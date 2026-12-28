@@ -1,0 +1,17 @@
+# Unreal and offline build output
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Packaged/
+PixelStreamingInfrastructure/
+.vs/
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+__pycache__/
+node_modules/
