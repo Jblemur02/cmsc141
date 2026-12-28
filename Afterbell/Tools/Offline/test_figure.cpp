@@ -105,8 +105,8 @@ int main()
 	{
 		Animator a; a.Reset(Look::Ren); PoseInput in; in.main = Gear::Refrain; in.vel = {speed, 0.f, 0.f};
 		float slid = 0.f, went = 0.f; Vec3 last; bool down = false;
-		for (int f = 0; f < 240; ++f) { in.pos.x += speed / 60.f; a.Tick(1.f / 60.f, in); const Vec3 foot = a.World(Joint::FootL).pos; const bool now = foot.z < 12.5f; if (f > 60) { if (now && down) { slid += Dist(foot, last); } went += speed / 60.f; } down = now; last = foot; }
-		CHECKM(slid < went * 0.30f, "feet do not skate at %.0f (%.0f%%)", static_cast<double>(speed), static_cast<double>(100.f * slid / went));
+		for (int f = 0; f < 240; ++f) { in.pos.x += speed / 60.f; a.Tick(1.f / 60.f, in); const Vec3 foot = a.World(Joint::FootL).pos; const bool now = foot.z < (speed < 200.f ? 9.5f : 12.5f); if (f > 60) { if (now && down) { slid += Dist(foot, last); } went += speed / 60.f; } down = now; last = foot; }
+		CHECKM(slid < went * 0.12f, "feet do not skate at %.0f (%.0f%%)", static_cast<double>(speed), static_cast<double>(100.f * slid / went));
 	}
 	// Scarf stays with him through a teleport and never enters the ground.
 	{

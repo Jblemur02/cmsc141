@@ -31,6 +31,8 @@ Mat3 Hold(const Vec3& blade, const Vec3& edge)
 	m.y = Cross(m.z, m.x);
 	return m;
 }
+/** Ground covered by one full cycle of both legs. */
+float StrideLength(float speed) { return Lerp(Lerp(70.f, 122.f, Smooth(30.f, 180.f, speed)), 262.f, Smooth(180.f, 620.f, speed)); }
 Vec3 Dir(float yaw, float pitch) { return {std::cos(pitch * kDeg) * std::cos(yaw * kDeg), std::cos(pitch * kDeg) * std::sin(yaw * kDeg), std::sin(pitch * kDeg)}; }
 bool Shieldy(Gear g) { return g == Gear::FrostShield; }
 Rot R(const Vec3& v) { return {v.x, v.y, v.z}; }
@@ -304,10 +306,12 @@ Stance Animator::Want(const PoseInput& in, const FigureDef& d, float& rate)
 	if (go > 0.f)
 	{
 		const Vec3 dir = Norm(local);
-		const float half = Lerp(35.f, 56.f, run) * Clamp(speed / 200.f, 0.35f, 1.15f), sprint = Smooth(620.f, 880.f, speed);
+		// While planted, a foot moves back exactly as fast as the body moves forward.
+		const float duty = Lerp(0.5f, 0.36f, run), half = StrideLength(speed) * duty * 0.5f, sprint = Smooth(620.f, 880.f, speed);
 		for (int i = 0; i < 2; ++i)
 		{
-			const float a = phase + (i ? kPi : 0.f), c = std::cos(a), up = std::max(0.f, -std::sin(a));
+			const float turns = phase / (2.f * kPi) + (i ? 0.5f : 0.f), u = turns - std::floor(turns), w = (u - duty) / (1.f - duty);
+			const float c = u < duty ? 1.f - 2.f * u / duty : -std::cos(kPi * w), up = u < duty ? 0.f : std::sin(kPi * w);
 			const Vec3 f = dir * (c * half) + Vec3(0.f, i ? 9.f : -9.f, up * Lerp(9.f, 30.f + 12.f * sprint, run) + (c < 0.f ? up * 16.f * run : 0.f));
 			s.foot[i] = Mix(s.foot[i], f, go);
 			s.toe[i] = go * (c > 0.f ? 16.f * up * run + 10.f * c * run : -46.f * run * up + 22.f * c * run);
@@ -526,7 +530,7 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	const Vec3 moved = in.pos - lastPos;
 	lastPos = in.pos;
 	const float speed = Len2D(in.vel) / d.scale;
-	const float cycle = d.beast ? Lerp(d.p.hip * 0.95f, d.p.hip * 2.6f, Smooth(260.f, 480.f, speed)) : Lerp(118.f, 250.f, Smooth(180.f, 620.f, speed));
+	const float cycle = d.beast ? Lerp(d.p.hip * 0.95f, d.p.hip * 2.6f, Smooth(260.f, 480.f, speed)) : StrideLength(speed);
 	phase = std::fmod(phase + speed * dt / cycle * 2.f * kPi, 2.f * kPi);
 	if (in.gait == Gait::Climb || in.gait == Gait::Ledge) { climb += std::min(Len(moved), 30.f) / (in.gait == Gait::Climb ? 21.f : 17.f); }
 	at = in.pos; facing = in.yaw;
