@@ -10,7 +10,6 @@
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
-#include "Misc/PackageName.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Sound/SoundWave.h"
 #include "StaticMeshAttributes.h"
@@ -79,6 +78,7 @@ UStaticMesh* MakeMesh(const FString& Folder, const FString& Name, const TArray<F
 	TArray<FStaticMaterial> Slots;
 	FMeshDescription* Desc = Mesh->CreateMeshDescription(0);
 	FStaticMeshAttributes Attributes(*Desc);
+	Attributes.Register();
 	TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
 	TVertexInstanceAttributesRef<FVector3f> Normals = Attributes.GetVertexInstanceNormals();
 	TVertexInstanceAttributesRef<FVector2f> UVs = Attributes.GetVertexInstanceUVs();
@@ -103,7 +103,7 @@ UStaticMesh* MakeMesh(const FString& Folder, const FString& Name, const TArray<F
 		for (int32 I = 0; I + 2 < P.Faces.Num(); I += 3)
 		{
 			const uint32 A = P.Faces[I], B = P.Faces[I + 1], C = P.Faces[I + 2];
-			if (A != B && B != C && A != C) { Desc->CreateTriangle(Group, {Made[A], Made[B], Made[C]}); }
+			if (A != B && B != C && A != C) { const FVertexInstanceID Three[3] = {Made[A], Made[B], Made[C]}; Desc->CreateTriangle(Group, MakeArrayView(Three, 3)); }
 		}
 	}
 	Mesh->CommitMeshDescription(0);

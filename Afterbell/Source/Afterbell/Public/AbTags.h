@@ -4,8 +4,8 @@
 /** Mutually exclusive states of a character. One Act tag and one Gait tag are present at any time. */
 namespace AbTags
 {
-	AFTERBELL_API FGameplayTag Act(uint8 Act);
-	AFTERBELL_API FGameplayTag Gait(uint8 Gait);
+	AFTERBELL_API FGameplayTag Act(uint8 Value);
+	AFTERBELL_API FGameplayTag Gait(uint8 Value);
 	/** Surface tags for hand-placed scenery. Add them to a component's Tags: Rough, NoClimb, Beam, Wire, Mirror, Water, Hot. */
 	AFTERBELL_API uint32 SurfaceBits(const TArray<FName>& Tags);
 

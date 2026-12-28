@@ -189,7 +189,8 @@ void Screens::Frame(float dt, Game& g, Prefs& p, const UiInput& input, float asp
 			const auto key = [&](Bind b) { return input.Has(p.key[static_cast<int>(b)]) || (!p.pad[static_cast<int>(b)].empty() && input.Has(p.pad[static_cast<int>(b)])); };
 			if (g.choosing && (key(Bind::Interact) || g.prompt.verb == Verb::Choose) && !g.duel.InFight()) { Open(Page::Choice); }
 			else if (!g.atShrine.empty()) { Open(Page::Shrine); }
-			else if (key(Bind::Pause)) { Open(Page::System); Sound("ui_ok"); }
+			// Browsers keep Escape for themselves while they hold the mouse, so a streamed game also pauses with P unless P does something else.
+			else if (key(Bind::Pause) || (streamed && input.Has("P") && std::find(std::begin(p.key), std::end(p.key), "P") == std::end(p.key))) { Open(Page::System); Sound("ui_ok"); }
 			else if (key(Bind::Skills)) { Open(Page::Skills); Sound("ui_ok"); }
 			else if (key(Bind::Map)) { Open(Page::Map); Sound("ui_ok"); }
 		}
@@ -317,7 +318,7 @@ void Screens::SlotsPage(Game&)
 		}
 		else if (Button(40 + i, 120.f, y + 114.f, 300.f, 52.f, "Import into slot" + n)) { wants.push_back({Want::Import, i}); }
 	}
-	Hint(slotMode ? "Import reads a save copied to the clipboard, or the newest file in Saved/Exports." : "Pick a slot. The game saves by itself at shrines and after every important moment.");
+	Hint(slotMode ? "Import reads a save copied to the clipboard, or the newest file in Saved/Afterbell/Export." : "Pick a slot. The game saves by itself at shrines and after every important moment.");
 }
 void Screens::SystemPage(Game& g)
 {

@@ -33,7 +33,7 @@ public:
 
 	/** The attack changed. Montage is empty unless one was assigned to the attack's data asset. */
 	UFUNCTION(BlueprintImplementableEvent, Category="Afterbell") void OnAttack(FName Attack, UAnimMontage* Montage);
-	UFUNCTION(BlueprintImplementableEvent, Category="Afterbell") void OnGait(FGameplayTag Gait);
+	UFUNCTION(BlueprintImplementableEvent, Category="Afterbell") void OnGait(FGameplayTag NewGait);
 	/** True when a skeletal mesh replaces the built-in figure. */
 	bool HasOwnMesh() const;
 

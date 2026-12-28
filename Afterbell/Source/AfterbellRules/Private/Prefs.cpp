@@ -78,7 +78,7 @@ void Prefs::Apply(ViewOptions& v) const
 {
 	v.sensitivity = Get(Opt::Sensitivity); v.padSensitivity = Get(Opt::PadSensitivity); v.shake = Get(Opt::Shake); v.motionBlur = Get(Opt::MotionBlur); v.fov = Get(Opt::Fov);
 	v.invertY = On(Opt::InvertY); v.holdPrompts = On(Opt::HoldPrompts); v.slowParry = On(Opt::SlowParry);
-	Tune().parryWindow = On(Opt::SlowParry) ? 0.250f : 0.150f;
+	Tune().parryExtra = On(Opt::SlowParry) ? 0.100f : 0.f;
 }
 std::string Prefs::Encode() const
 {

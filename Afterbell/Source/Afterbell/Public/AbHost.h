@@ -78,7 +78,7 @@ public:
 	void Register(AAbTile* Tile);
 	/** Height of the harbor tide, for the water material. */
 	void SetTide(float Rise);
-	void Unregister(AAbTile* Tile) { Tiles.Remove(Tile); }
+	void Unregister(AAbTile* Tile);
 	bool HasTiles() const { return Tiles.Num() > 0; }
 	/** True once the ground around the hero has streamed in. */
 	bool GroundReady() const { return bGroundReady; }

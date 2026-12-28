@@ -1,14 +1,10 @@
 """Builds every Unreal asset and the World Partition map from the project's own source.
 
 Run through Scripts/Setup.ps1, or in the editor's Python console:
-    import afterbell_setup; afterbell_setup.main([])
-
-Options:
-    --rebuild-map   place every world square again (hand-placed actors stay)
-    --quit          close the editor when finished
+    import afterbell_setup; afterbell_setup.main()
+    afterbell_setup.main(True)      places every world square again, hand-placed actors stay
 """
 import os
-import sys
 import traceback
 
 import unreal
@@ -128,7 +124,7 @@ class Graph:
         node = self.node(unreal.MaterialExpressionTextureSampleParameter2D, parameter_name=name, texture=load(TEXTURES + "/" + asset),
                          sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL if normal else unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
         if uv is not None:
-            self.join(uv, node, "UVs")
+            self.join(uv, node, "")  # texture coordinates are the first input
         return node
 
     def code(self, text, inputs, width=1):
@@ -394,7 +390,7 @@ def save():
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
 
 
-def main(options):
+def main(rebuild_map=False):
     say("engine " + unreal.SystemLibrary.get_engine_version())
     book = bake.catalogue()
     if not book:
@@ -423,20 +419,22 @@ def main(options):
     missing = bake.check()
     if missing:
         raise RuntimeError("Still missing: " + ", ".join(str(m) for m in missing))
-    world(book, "--rebuild-map" in options)
+    world(book, rebuild_map)
     save()
     say("finished, nothing missing")
 
 
 if __name__ == "__main__":
+    # Set by Setup.ps1. An environment variable survives project folders with spaces in their names.
+    WANTED = os.environ.get("AFTERBELL_SETUP", "").split()
     code = 0
     try:
-        main(sys.argv[1:])
+        main("rebuild-map" in WANTED)
     except Exception:
         code = 1
         unreal.log_error("Afterbell setup failed\n" + traceback.format_exc())
     # Setup.ps1 reads this file, because the editor's own exit code does not report script errors.
     with open(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "AfterbellSetup.txt"), "w") as note:
         note.write("ok" if code == 0 else "failed")
-    if "--quit" in sys.argv:
+    if "quit" in WANTED:
         unreal.SystemLibrary.quit_editor()

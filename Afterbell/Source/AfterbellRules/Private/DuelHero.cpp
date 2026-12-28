@@ -744,7 +744,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	{
 		const bool fresh = guardWant > 0.f;
 		const bool mash = hero.sinceGuard < 0.24f;
-		const float window = halfDraw ? Tune().halfDrawWindow : (mash ? 0.06f : Tune().parryWindow);
+		const float window = halfDraw ? Tune().halfDrawWindow : (mash ? 0.06f : Tune().parryWindow + Tune().parryExtra);
 		HeroEnter(Act::Guard, 0.f);
 		hero.parryT = fresh ? window : 0.f;
 		if (fresh) { hero.sinceGuard = 0.f; }

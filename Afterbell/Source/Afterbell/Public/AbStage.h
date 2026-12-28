@@ -1,4 +1,5 @@
 #pragma once
+#include "Components/ActorComponent.h"
 #include "GameFramework/Actor.h"
 #include "ab/Sound.h"
 #include "AbStage.generated.h"

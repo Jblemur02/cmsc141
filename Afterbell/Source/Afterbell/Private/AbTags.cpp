@@ -41,9 +41,9 @@ namespace AbTags
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Gait_Hook, "State.Gait.Hook");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Gait_Swim, "State.Gait.Swim");
 
-	FGameplayTag Act(uint8 Act)
+	FGameplayTag Act(uint8 Value)
 	{
-		switch (static_cast<ab::Act>(Act))
+		switch (static_cast<ab::Act>(Value))
 		{
 		case ab::Act::Free: return Act_Free;
 		case ab::Act::Attack: return Act_Attack;
@@ -67,9 +67,9 @@ namespace AbTags
 		default: return Act_Free;
 		}
 	}
-	FGameplayTag Gait(uint8 Gait)
+	FGameplayTag Gait(uint8 Value)
 	{
-		switch (static_cast<ab::Gait>(Gait))
+		switch (static_cast<ab::Gait>(Value))
 		{
 		case ab::Gait::Ground: return Gait_Ground;
 		case ab::Gait::Air: return Gait_Air;

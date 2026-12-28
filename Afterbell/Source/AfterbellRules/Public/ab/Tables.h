@@ -50,6 +50,8 @@ struct Tuning
 	float climbSpeed = 210.f, shimmySpeed = 190.f, slideTime = 0.75f, slideSpeed = 1050.f;
 	// Camera.
 	float camDistance = 420.f, camPivot = 150.f, camVerticalFov = 62.f, camSpeedFov = 6.f;
+	// Set by the player's options, never by the data asset.
+	float parryExtra = 0.f;
 };
 
 enum class Shape : uint8_t { Arc, Thrust, Ring, Disc, Shot };

@@ -86,6 +86,8 @@ static void Menus(Desk& d)
 	s.Home(Page::None);
 	// Browser play has a button for pause.
 	s.streamed = true; d.Idle(); d.Click(1920.f - 70.f, 50.f); CHECK(s.Now() == Page::System); s.streamed = false; s.Home(Page::None);
+	// A browser keeps Escape, so P pauses there, but only there.
+	d.Key("P"); CHECK(s.Now() == Page::None); s.streamed = true; d.Key("P"); CHECK(s.Now() == Page::System); s.streamed = false; s.Home(Page::None);
 	// Leaving and quitting ask first.
 	s.Open(Page::System); d.Idle(); s.Press("Quit to desktop"); d.Idle(); CHECK(!d.Wanted(Want::Quit)); d.Key("Escape");
 	s.Home(Page::None);
@@ -180,7 +182,9 @@ static void Settings(Desk& d)
 	for (int i = 0; i < kOpts; ++i) { CHECK(std::fabs(q.value[i] - p.value[i]) < 1e-3f); }
 	for (int i = 0; i < kBinds; ++i) { CHECK(q.key[i] == p.key[i] && q.pad[i] == p.pad[i]); }
 	Prefs z; z.Decode("nonsense;;fov=abc;=;jump="); CHECK(z.Get(Opt::Fov) == GetOpt(Opt::Fov).def && z.key[static_cast<int>(Bind::Jump)] == "SpaceBar");
-	ViewOptions v; p.Apply(v); CHECK(std::fabs(v.fov - 70.f) < 0.01f && std::fabs(Tune().parryWindow - 0.25f) < 1e-4f); q.Reset(); q.Apply(v); CHECK(std::fabs(Tune().parryWindow - 0.15f) < 1e-4f);
+	ViewOptions v; p.Apply(v); CHECK(std::fabs(v.fov - 70.f) < 0.01f && std::fabs(Tune().parryExtra - 0.1f) < 1e-4f); q.Reset(); q.Apply(v); CHECK(Tune().parryExtra == 0.f);
+	// Options leave a designer's own value alone.
+	const float window = Tune().parryWindow; Tune().parryWindow = 0.2f; q.Apply(v); CHECK(Tune().parryWindow == 0.2f); Tune().parryWindow = window;
 	// Any sequence of rebinding leaves every action with its own key.
 	uint32_t seed = 9; for (int n = 0; n < 400; ++n) { seed = seed * 1664525u + 1013904223u; p.Rebind(static_cast<Bind>((seed >> 8) % kBinds), GetBind(static_cast<Bind>((seed >> 18) % kBinds)).key, false); }
 	std::set<std::string> keys; for (const std::string& k : p.key) { CHECK(!k.empty()); keys.insert(k); } CHECK(keys.size() == static_cast<size_t>(kBinds));

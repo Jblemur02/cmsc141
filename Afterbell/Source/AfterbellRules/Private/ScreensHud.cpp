@@ -81,12 +81,12 @@ void Screens::Compass(const Game& g)
 		else { canvas.Box(x - 1.f, y - 3.f, 2.f, 8.f, kDim.Dim(0.7f * a)); }
 	}
 	const Vec3 me = g.stride.pos;
-	const auto mark = [&](const Vec3& p, const Ink& c, int sides, bool far)
+	const auto mark = [&](const Vec3& p, const Ink& c, int sides, bool distant)
 	{
 		float mx = 0.f;
-		if (!place(DirYaw(p - me), mx)) { if (!far) { return; } mx = Clamp(mx, cx - half + 10.f, cx + half - 10.f); }
+		if (!place(DirYaw(p - me), mx)) { if (!distant) { return; } mx = Clamp(mx, cx - half + 10.f, cx + half - 10.f); }
 		canvas.Disc(mx, y + 22.f, 7.f, c, sides);
-		if (far) { canvas.Text(mx, y + 32.f, 19.f, Num(static_cast<int>(Dist2D(p, me) / 100.f)) + " m", kPaper, Align::Centre, Face::Bold, true); }
+		if (distant) { canvas.Text(mx, y + 32.f, 19.f, Num(static_cast<int>(Dist2D(p, me) / 100.f)) + " m", kPaper, Align::Centre, Face::Bold, true); }
 	};
 	for (const Thing& t : g.world->things) { if (t.kind == ThingKind::Shrine && Dist2D(t.pos, me) < 30000.f && g.prog.shrines.count(t.id)) { mark(t.pos, kTeal, 4, false); } }
 	for (const Pin& p : g.prog.pins) { if (Dist2D(p.pos, me) < 60000.f) { mark(p.pos, kSky, 3, false); } }

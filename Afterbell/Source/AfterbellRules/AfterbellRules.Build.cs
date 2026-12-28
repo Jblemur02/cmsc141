@@ -9,6 +9,7 @@ public class AfterbellRules : ModuleRules
 		PCHUsage = PCHUsageMode.NoPCHs;
 		bUseUnity = false;
 		CppStandard = CppStandardVersion.Cpp20;
+		PrivateDefinitions.Add("AFTERBELLRULES_BUILD=1");
 		PublicDependencyModuleNames.Add("Core");
 	}
 }

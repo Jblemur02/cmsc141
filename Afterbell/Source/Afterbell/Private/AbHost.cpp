@@ -331,6 +331,7 @@ void UAbHost::Register(AAbTile* Tile)
 	Tiles.Add(Tile);
 	if (bReady) { Tile->Show(Data->Map.layers.test(static_cast<size_t>(Tile->Layer))); Tile->SetTide(Tide); }
 }
+void UAbHost::Unregister(AAbTile* Tile) { Tiles.Remove(Tile); }
 void UAbHost::SetTide(float Rise)
 {
 	Tide = Rise;

@@ -6,4 +6,8 @@
 #endif
 #ifdef _MSC_VER
 #pragma warning(disable : 4251 4275) // standard library members inside exported classes: every module here shares one toolchain
+#ifdef AFTERBELLRULES_BUILD
+// Unused parameters, narrowing and shadowing are checked by the offline build with -Wall -Wextra -Wshadow -Werror.
+#pragma warning(disable : 4100 4244 4267 4305 4456 4457 4458 4459)
+#endif
 #endif

@@ -139,7 +139,7 @@ void AAbStage::Dolls()
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const AAbHero* Hero = PC ? Cast<AAbHero>(PC->GetPawn()) : nullptr;
 	const bool bOwnHero = Hero && Hero->HasOwnMesh();
-	const auto Mesh = [this](const TArray<TObjectPtr<UStaticMesh>>& From, int32 I) { return From.IsValidIndex(I) ? From[I].Get() : nullptr; };
+	const auto Mesh = [](const TArray<TObjectPtr<UStaticMesh>>& From, int32 I) { return From.IsValidIndex(I) ? From[I].Get() : nullptr; };
 	constexpr int32 Slots = ab::kJoints + 3;
 	for (FDoll& D : Cast_) { D.bSeen = false; }
 	for (const std::unique_ptr<ab::Body>& Ptr : Troupe.bodies)

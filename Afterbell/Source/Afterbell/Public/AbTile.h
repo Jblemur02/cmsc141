@@ -1,4 +1,5 @@
 #pragma once
+#include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
 #include "ab/World.h"
 #include "AbTile.generated.h"
@@ -22,8 +23,8 @@ public:
 	/** Number of an ab::Layer. */
 	UPROPERTY(VisibleAnywhere, Category="Afterbell") uint8 Layer = 0;
 
-	static int32 Index(int32 X, int32 Y) { return X * ab::kTiles + Y; }
-	static FVector Corner(int32 X, int32 Y) { return FVector(-ab::kHalfMap + X * ab::kTile, -ab::kHalfMap + Y * ab::kTile, 0.0); }
+	static int32 Index(int32 Row, int32 Column) { return Row * ab::kTiles + Column; }
+	static FVector Corner(int32 Row, int32 Column) { return FVector(-ab::kHalfMap + Row * ab::kTile, -ab::kHalfMap + Column * ab::kTile, 0.0); }
 	static FIntPoint At(const ab::Vec3& P);
 	/** Creates the components. Returns false when this square has nothing on this layer. */
 	bool Build(const UAbCatalogue& Book, const ab::World& Map, int32 InX, int32 InY, uint8 InLayer);
