@@ -207,7 +207,7 @@ void Screens::SkillsPage(float dt, Game& g)
 			if (Button(30, tx, y, tw, 56.f, k > 1 ? "Refund " + Num(k) + " skills" : "Refund", safe ? "Free" : "Find safe ground", false, !safe) || (safe && in->Has("Gamepad_FaceButton_Left")))
 			{
 				const int at = node;
-				ask = {"Refund " + n.name + "?", k > 1 ? "These " + Num(k) + " skills are removed together and " + Num(k) + " points come back. They are ringed in red on the map." : "One point comes back.", "Refund", [this, &g, at] { g.RefundSkill(at); }};
+				ask = {"Refund " + n.name + "?", k > 1 ? "These " + Num(k) + " skills are removed together and " + Num(k) + " points come back. They are ringed in red on the map." : "One point comes back.", "Refund", [&g, at] { g.RefundSkill(at); }};
 				settle = 1; return;
 			}
 		}

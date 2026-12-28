@@ -48,6 +48,9 @@ public:
 	std::vector<std::unique_ptr<Body>> bodies;
 	std::vector<Model> models;
 
+	Cast() = default;
+	Cast(const Cast&) = delete;
+	Cast& operator=(const Cast&) = delete;
 	void Clear() { bodies.clear(); models.clear(); ghosts = 0; }
 	/** Call after Game::Tick with that frame's events still in place. */
 	void Tick(float dt, const Game& g);

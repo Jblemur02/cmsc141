@@ -5,7 +5,7 @@ namespace ab
 {
 namespace
 {
-constexpr float kLowTide = 100.f, kHighTide = 60.f, kTideRise = 170.f;
+constexpr float kLowTide = 100.f, kHighTide = 60.f;
 constexpr int kTrialFoes = -10, kDummies = -3;
 const char* kShrineIds[kRegions] = {"shrine-crownreach", "shrine-cedar", "shrine-harbor", "shrine-ash", "shrine-white", "shrine-court"};
 Region RegionOfBell(const Thing& t) { return t.region; }
@@ -766,7 +766,7 @@ void Game::Weather(float dt)
 float Game::WaterLevel(const Vec3& p) const
 {
 	const float base = World::WaterAt(p.x, p.y);
-	return tideHigh && p.x < -100000.f && base < 1.f ? base + kTideRise : base;
+	return tideHigh && base < 1.f ? base + kTideRise * World::TideShare(p.x) : base;
 }
 
 bool Game::MapSeen(const Vec3& p) const
