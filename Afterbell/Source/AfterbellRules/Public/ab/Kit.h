@@ -46,8 +46,10 @@ struct Hull
 	void Bound();
 	Hull Moved(const Vec3& at, float yaw, const Vec3& scale) const;
 	bool Contains(const Vec3& p, float grow = 0.f) const;
-	/** Swept sphere test. Returns the entry fraction, or -1. */
-	float Sweep(const Vec3& a, const Vec3& b, float grow, Vec3& normal) const;
+	/** Sweeps a vertical capsule core (radius `grow`, core height `tall`) and returns the entry fraction, or -1. */
+	float Sweep(const Vec3& a, const Vec3& b, float grow, float tall, Vec3& normal) const;
+	/** Depth of a vertical capsule inside this hull, or a negative value when apart. */
+	float Depth(const Vec3& p, float grow, float tall, Vec3& normal) const;
 };
 
 struct AFTERBELLRULES_API Builder
@@ -79,7 +81,7 @@ enum class Piece : uint8_t
 	Cedar, CedarSmall, Maple, DeadTree, Rock, Cliff, Boulder, Torii, Statue, Waterfall, WaterSheet,
 	Junk, JunkWreck, ArchRuin, TowerRuin, Torch, Bollard, Furnace, Chimney, Rail, LavaSheet, MirrorFloor,
 	Shrine, HiddenShrine, Lookout, RegionBell, Island, Column, Slab, Aqueduct, Monastery, SnowDrift, ArenaStone, ArenaDeck,
-	Ferry, FlatRoofHall, Count
+	Ferry, FlatRoofHall, Quay, Terrace, Winch, Lamp, LampLit, Seal, Count
 };
 constexpr int kPieces = static_cast<int>(Piece::Count);
 struct KitMesh

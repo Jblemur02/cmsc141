@@ -1,0 +1,94 @@
+#pragma once
+#include "ab/Duel.h"
+
+namespace ab
+{
+/** How Ren is moving. Walking and falling use the engine's own movement, the rest are custom modes. */
+enum class Gait : uint8_t { Ground, Air, Slide, Roll, Vault, Climb, Ledge, Mantle, WallRun, Swing, Dash, Cloud, Hook, Swim, Count };
+AFTERBELLRULES_API const char* GaitName(Gait g);
+
+struct StrideInput
+{
+	Vec3 move;                      // world direction, 0..1
+	float aimYaw = 0.f, aimPitch = 0.f;
+	bool sprint = false, jump = false, jumpHeld = false, drop = false, dropHeld = false, dash = false, hook = false, guardHeld = false;
+	float control = 1.f;            // share of input that combat allows
+	float runScale = 1.f;
+	bool canTraverse = true;        // false while an attack or stagger owns the body
+	float water = -1e9f;            // surface height here
+	Vec3 wind;                      // gusts, applied in the air
+};
+
+enum class Step : uint8_t { Jump, Land, HardLand, Roll, PerfectRoll, Vault, Grab, PullUp, Drop, WallKick, WallRun, Dash, Cloud, Hook, Swing, Slide, Splash, GripLow, Slip, Count };
+struct StepEvent { Step type; Vec3 pos; float v = 0.f; };
+
+/**
+ * The traversal brain. The host writes position, velocity and floor contact, calls Tick, then moves the
+ * capsule by `vel`. When `Scripted()` is true the capsule follows `pos` directly, without collision.
+ */
+class AFTERBELLRULES_API Stride
+{
+public:
+	Vec3 pos, vel;                  // feet
+	float yaw = 0.f;
+	bool grounded = true;
+	Vec3 floorNormal{0.f, 0.f, 1.f};
+	uint32_t floorTags = 0;
+
+	Gait gait = Gait::Ground;
+	float t = 0.f, hold = 0.f;      // time in gait and its length
+	float grip = 1.f;               // 0..1 for the meter
+	Vec3 wall;                      // outward normal of the surface in use
+	Vec3 ledge;                     // the grabbed edge, or the next handhold while climbing
+	bool hasHold = false;
+	float height = 180.f;
+	float landDamage = 0.f;         // set on hard landings, cleared by the host
+	bool braced = false;            // Anchor
+	std::vector<StepEvent> events;
+	std::vector<Vec3> anchors;      // lit bells for Sky Hook
+
+	void Bind(const SkillBook* b, const IWorldProbe* p) { book = b; probe = p; }
+	void Reset(const Vec3& at, float facing);
+	void Tick(float dt, const StrideInput& in);
+	bool Scripted() const { return gait == Gait::Vault || gait == Gait::Mantle || gait == Gait::Swing; }
+	bool OnWall() const { return gait == Gait::Climb || gait == Gait::Ledge || gait == Gait::WallRun; }
+	/** Gaits that own the body, so combat input waits. */
+	bool Busy() const { return Scripted() || gait == Gait::Climb || gait == Gait::Ledge || gait == Gait::Hook || gait == Gait::Swim; }
+	bool Airborne() const { return gait == Gait::Air || gait == Gait::Dash || gait == Gait::Cloud || gait == Gait::WallRun || gait == Gait::Hook; }
+	float GripSeconds() const { return Tune().gripSeconds * (book ? book->Mul(Stat::Grip) : 1.f); }
+	float CloudLeft() const { return gait == Gait::Cloud ? hold - t : 0.f; }
+	bool DashReady() const { return !dashed; }
+
+private:
+	bool Has(Ability a) const { return book && book->Has(a); }
+	float Mul(Stat s) const { return book ? book->Mul(s) : 1.f; }
+	void Enter(Gait g, float length = 0.f) { gait = g; t = 0.f; hold = length; }
+	void Emit(Step s, float v = 0.f) { events.push_back({s, pos, v}); }
+	void GroundTick(float dt, const StrideInput& in);
+	void AirTick(float dt, const StrideInput& in);
+	void ClimbTick(float dt, const StrideInput& in);
+	void LedgeTick(float dt, const StrideInput& in);
+	void WallRunTick(float dt, const StrideInput& in);
+	void Script(float dt, const StrideInput& in);
+	void Land(const StrideInput& in);
+	bool TryVault(const StrideInput& in, const Vec3& dir);
+	bool TryLedge(const Vec3& dir, float extra);
+	bool TryClimb(const Vec3& dir);
+	bool TryWallRun(const StrideInput& in);
+	bool TryBar(const Vec3& dir);
+	bool TryHook(const StrideInput& in);
+	bool TopOut(float up);
+	bool Eave();
+	bool FindTop(const Vec3& at, const Vec3& into, float lo, float hi, Vec3& edge) const;
+	void Warp(const Vec3& to, float arc, float seconds, Gait g);
+
+	const SkillBook* book = nullptr;
+	const IWorldProbe* probe = nullptr;
+	float jumpT = 9.f, offT = 9.f, rollT = 9.f, noGrab = 0.f, sprintT = 0.f, wallT = 0.f;
+	bool dashed = false, clouded = false, cornered = false, springy = false;
+	enum class Ends : uint8_t { Ground, Climb, Ledge } ends = Ends::Ground;
+	int kicks = 0;
+	Vec3 lastWall, from, to, bar;
+	float arcH = 0.f, exitSpeed = 0.f, fallV = 0.f;
+};
+} // namespace ab

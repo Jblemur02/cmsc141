@@ -71,21 +71,31 @@ bool Hull::Contains(const Vec3& p, float grow) const
 	return true;
 }
 
-float Hull::Sweep(const Vec3& a, const Vec3& b, float grow, Vec3& normal) const
+float Hull::Sweep(const Vec3& a, const Vec3& b, float grow, float tall, Vec3& normal) const
 {
-	float in = 0.f, out = 1.f;
-	bool entered = false;
+	float in = -1.f, out = 1.f;
 	const Vec3 dir = b - a;
 	for (const Plane& q : planes)
 	{
-		const float da = Dot(q.n, a) - q.d - grow, dd = Dot(q.n, dir);
+		const float da = Dot(q.n, a) - q.d - grow - std::max(0.f, -q.n.z * tall), dd = Dot(q.n, dir);
 		if (std::fabs(dd) < 1e-6f) { if (da > 0.f) { return -1.f; } continue; }
 		const float t = -da / dd;
-		if (dd < 0.f) { if (t > in) { in = t; normal = q.n; entered = true; } }
+		if (dd < 0.f) { if (t > in) { in = t; normal = q.n; } }
 		else { out = std::min(out, t); }
 		if (in > out) { return -1.f; }
 	}
-	return entered ? in : -1.f; // starting inside is not a hit
+	return in >= 0.f && in <= 1.f ? in : -1.f; // starting inside is not a hit
+}
+
+float Hull::Depth(const Vec3& p, float grow, float tall, Vec3& normal) const
+{
+	float best = 1e9f;
+	for (const Plane& q : planes)
+	{
+		const float d = q.d + grow + std::max(0.f, -q.n.z * tall) - Dot(q.n, p);
+		if (d < best) { best = d; normal = q.n; if (d < 0.f) { return d; } }
+	}
+	return best;
 }
 
 MeshPart& Builder::Part(Mat m)
