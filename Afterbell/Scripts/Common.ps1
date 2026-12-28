@@ -31,7 +31,7 @@ function Get-Engine([string]$EngineRoot) {
         foreach ($each in $installed) { $found.Add($each.Path) }
     }
     foreach ($path in $found) {
-        $file = Join-Path $path 'Engine\Build\Build.version'
+        $file = [IO.Path]::Combine($path, 'Engine\Build\Build.version')   # Join-Path fails when the drive is not connected
         if (-not (Test-Path $file)) { continue }
         $v = Get-Content $file -Raw | ConvertFrom-Json
         if ($v.MajorVersion -ne 5 -or $v.MinorVersion -lt 6) { continue }
@@ -47,10 +47,11 @@ function Get-Engine([string]$EngineRoot) {
     Stop-WithMessage 'Unreal Engine 5.6 or newer was not found. Install it with the Epic Games Launcher, or pass -EngineRoot "C:\Path\To\UE_5.8".'
 }
 
+# Visual Studio 2022 or newer, with the C++ tools. Older ones may also be installed, but Unreal no longer takes them.
 function Get-Compiler {
     $where = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (-not (Test-Path $where)) { return $null }
-    $json = (& $where -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json) -join "`n"
+    $json = (& $where -latest -version 17.8 -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json) -join "`n"
     $all = @($json | ConvertFrom-Json | ForEach-Object { $_ })
     if ($all.Count -eq 0) { return $null }
     $vs = $all[0]
@@ -65,25 +66,35 @@ function Test-Toolset($Engine) {
     $file = Join-Path $Engine.Root 'Engine\Config\Windows\Windows_SDK.json'
     $where = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (-not (Test-Path $file) -or -not (Test-Path $where)) { return }
-    $text = (Get-Content $file | Where-Object { $_ -notmatch '^\s*//' }) -join "`n"
-    $list = ($text | ConvertFrom-Json).PSObject.Properties['PreferredVisualCppVersions']
+    $text = (Get-Content $file | ForEach-Object { $_ -replace '//[^"]*$', '' }) -join "`n"
+    $text = $text -replace ',(\s*[\]}])', '$1'
+    try { $list = ($text | ConvertFrom-Json).PSObject.Properties['PreferredVisualCppVersions'] } catch { return }   # only a hint, so never stop here
     if (-not $list) { return }
     $wanted = @($list.Value | ForEach-Object { if ("$_" -match '^\s*(\d+\.\d+)') { $Matches[1] } } | Select-Object -Unique)
     if ($wanted.Count -eq 0) { return }
     $have = @(& $where -all -products '*' -property installationPath | ForEach-Object {
             $folder = Join-Path $_ 'VC\Tools\MSVC'
-            if (Test-Path $folder) { Get-ChildItem $folder -Directory | ForEach-Object { $_.Name } }
+            # Visual Studio can leave a folder with only half of a toolset, so look for the headers.
+            if (Test-Path $folder) { Get-ChildItem $folder -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'include\vector') } | ForEach-Object { $_.Name } }
         })
     foreach ($version in $have) { foreach ($each in $wanted) { if ($version.StartsWith("$each.")) { return } } }
-    return "Unreal $($Engine.Short) was made with MSVC toolset $($wanted -join ' or '), but only $($have -join ', ') is installed. " +
+    return "Unreal $($Engine.Short) was made with MSVC toolset $($wanted -join ' or '), but $(if ($have.Count) { 'only ' + ($have -join ', ') } else { 'none' }) is installed. " +
         "If compiling fails, open the Visual Studio Installer, choose Modify > Individual components and add the MSVC build tools $($wanted[0])."
+}
+
+# Waits for this one program. "Start-Process -Wait" would also wait for helpers that Unreal leaves running, such as its trace server.
+function Invoke-Program([string]$Program, [string]$Arguments) {
+    $run = Start-Process -FilePath $Program -ArgumentList $Arguments -NoNewWindow -PassThru
+    $null = $run.Handle   # Windows PowerShell 5.1 loses the exit code without this line
+    $run.WaitForExit()
+    return $run.ExitCode
 }
 
 # Runs a program, shows its output, and stops the script when it fails.
 function Invoke-Step([string]$What, [string]$Program, [string]$Arguments) {
     Write-Host "== $What" -ForegroundColor Cyan
-    $run = Start-Process -FilePath $Program -ArgumentList $Arguments -NoNewWindow -PassThru -Wait
-    if ($run.ExitCode -ne 0) { Stop-WithMessage "$What failed with code $($run.ExitCode). The lines above say why." }
+    $code = Invoke-Program $Program $Arguments
+    if ($code -ne 0) { Stop-WithMessage "$What failed with code $code. The lines above say why." }
 }
 
 function Write-BuildRecord($Engine, [string]$Step) {

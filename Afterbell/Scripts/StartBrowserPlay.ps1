@@ -39,7 +39,8 @@ Set-Content $tokenFile $token -NoNewline -Encoding ascii
 
 $address = 'localhost'
 if ($Share) {
-    $address = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address.IPAddress
+    $net = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1
+    $address = if ($net) { @($net.IPv4Address)[0].IPAddress }
     if (-not $address) { Stop-WithMessage 'This computer has no network address to share.' }
     Write-Host 'Windows may ask whether Node.js may use the network. Allow it for private networks only.'
 }

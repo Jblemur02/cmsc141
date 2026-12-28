@@ -1,6 +1,10 @@
 // Afterbell rules core. Engine independent: no Unreal header may be included from this folder.
 // Units are Unreal's: centimetres, degrees, seconds, X forward, Y right, Z up.
 #pragma once
+// In an editor build Unreal sets AFTERBELLRULES_API to the word DLLEXPORT, which only its own headers define.
+#if defined(_MSC_VER) && defined(AFTERBELLRULES_BUILD) && !defined(DLLEXPORT)
+#define DLLEXPORT __declspec(dllexport)
+#endif
 #ifndef AFTERBELLRULES_API
 #define AFTERBELLRULES_API
 #endif

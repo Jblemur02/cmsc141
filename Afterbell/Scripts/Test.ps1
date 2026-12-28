@@ -18,7 +18,7 @@ $ue = Get-Engine $EngineRoot
 $report = Join-Path $Root 'Saved\TestReport'
 if (Test-Path $report) { Remove-Item $report -Recurse }
 Write-Host '== Run the tests inside Unreal' -ForegroundColor Cyan
-$null = Start-Process -FilePath $ue.Editor -NoNewWindow -PassThru -Wait -ArgumentList "`"$Project`" -ExecCmds=`"Automation RunTests Afterbell; Quit`" -ReportExportPath=`"$report`" -TestExit=`"Automation Test Queue Empty`" -unattended -nullrhi -nosplash -stdout"
+$null = Invoke-Program $ue.Editor "`"$Project`" -ExecCmds=`"Automation RunTests Afterbell; Quit`" -ReportExportPath=`"$report`" -TestExit=`"Automation Test Queue Empty`" -unattended -nullrhi -nosplash -stdout"
 $index = Join-Path $report 'index.json'
 if (-not (Test-Path $index)) { Stop-WithMessage 'Unreal wrote no test report. Look in Saved\Logs\Afterbell.log.' }
 $result = Get-Content $index -Raw | ConvertFrom-Json

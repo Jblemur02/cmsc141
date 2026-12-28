@@ -26,13 +26,16 @@ if (Test-Path $note) { Remove-Item $note }
 $script = (Join-Path $Root 'Content\Python\afterbell_setup.py').Replace('\', '/')
 $env:AFTERBELL_SETUP = if ($RebuildMap) { 'quit rebuild-map' } else { 'quit' }
 Write-Host '== Make the assets and the map. The first run also compiles shaders and can take a long time.' -ForegroundColor Cyan
-$run = Start-Process -FilePath $ue.Editor -NoNewWindow -PassThru -Wait -ArgumentList "`"$Project`" -ExecutePythonScript=`"$script`" -unattended -nosplash -nopause -stdout"
+Write-Host '   If an editor window opens, leave it alone. It closes by itself.'
+$code = Invoke-Program $ue.Editor "`"$Project`" -ExecutePythonScript=`"$script`" -unattended -nosplash -nopause -stdout"
 $env:AFTERBELL_SETUP = $null
 if (-not (Test-Path $note) -or (Get-Content $note -Raw).Trim() -ne 'ok') {
-    Stop-WithMessage "The asset step did not finish (code $($run.ExitCode)). Search Saved\Logs\Afterbell.log for `"Afterbell setup`"."
+    Stop-WithMessage "The asset step did not finish (code $code). Search Saved\Logs\Afterbell.log for `"Afterbell setup`"."
 }
 if (-not $SkipHlod) {
-    Invoke-Step 'Build distant stand-ins' $ue.Editor "`"$Project`" /Game/Afterbell/Maps/Afterbell -run=WorldPartitionBuilderCommandlet -Builder=WorldPartitionHLODsBuilder -AllowCommandletRendering -unattended -nosplash -stdout"
+    Write-Host '== Build distant stand-ins' -ForegroundColor Cyan
+    $code = Invoke-Program $ue.Editor "`"$Project`" /Game/Afterbell/Maps/Afterbell -run=WorldPartitionBuilderCommandlet -Builder=WorldPartitionHLODsBuilder -AllowCommandletRendering -unattended -nosplash -stdout"
+    if ($code -ne 0) { Write-Warning "The distant stand-ins ended with code $code. The game works without them, but far buildings may pop in. The lines above say why." }
 }
 Write-BuildRecord $ue 'Setup'
 Write-Host 'Ready. Open Afterbell.uproject and press Play, or run Scripts\Package.ps1.' -ForegroundColor Green

@@ -7,8 +7,11 @@
 #include "AbHost.generated.h"
 
 class AAbTile;
+class AActor;
 class UAbCatalogue;
 class UAbSaves;
+class UWorld;
+struct FHitResult;
 
 /**
  * What the rules can feel of the world. The generated city is answered by the rules' own collision model, which also works

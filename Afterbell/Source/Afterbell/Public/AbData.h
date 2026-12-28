@@ -67,7 +67,7 @@ public:
 };
 
 USTRUCT(BlueprintType)
-struct FAbHitWindow
+struct FAbStrikeWindow
 {
 	GENERATED_BODY()
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack") float Start = 0.f;
@@ -90,7 +90,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack") float ChainAt = 0.3f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack") float CancelAt = 0.3f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack") float Lunge = 0.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack") TArray<FAbHitWindow> Windows;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Attack") TArray<FAbStrikeWindow> Windows;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Presentation") TObjectPtr<UAnimMontage> Montage;
 	void Apply() const;
 };

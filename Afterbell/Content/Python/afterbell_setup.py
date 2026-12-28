@@ -224,7 +224,8 @@ def land():
                  {"Tint": tint, "Soil": soil, "Paved": paved, "Share": share}, 3), P.MP_BASE_COLOR)
     g.out(g.code("return lerp(0.92, 0.5, Share) * (0.6 + lerp(Soil.g, Paved.g, Share) * 0.8);", {"Soil": soil, "Paved": paved, "Share": share}), P.MP_ROUGHNESS)
     g.out(g.code("return normalize(lerp(Soil, Paved, Share));", {"Soil": soil_n, "Paved": paved_n, "Share": share}, 3), P.MP_NORMAL)
-    return g.done(U.MATUSAGE_STATIC_MESH)
+    # The distant stand-ins draw the same squares as instances.
+    return g.done(U.MATUSAGE_STATIC_MESH, U.MATUSAGE_INSTANCED_STATIC_MESHES)
 
 
 def veil():
@@ -332,8 +333,11 @@ def world(book, rebuild):
     editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     data = unreal.get_editor_subsystem(unreal.DataLayerEditorSubsystem)
-    fresh = not assets.does_asset_exist(MAP)
-    if not fresh and not rebuild:
+    # The asset library cannot see maps, so look for the file. The note says that an earlier run got to the end.
+    fresh = not os.path.exists(content("Afterbell", "Maps", "Afterbell.umap"))
+    note = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "AfterbellMap.txt")
+    labels = set()
+    if not fresh and not rebuild and os.path.exists(note):
         say("the map exists, so it stays as it is (use -RebuildMap to place every square again)")
         return
     if fresh:
@@ -343,20 +347,26 @@ def world(book, rebuild):
         if not editor.load_level(MAP):
             raise RuntimeError("Could not open the map")
         partition = unreal.WorldPartitionBlueprintLibrary
-        squares = [d for d in (partition.get_actor_descs() or []) if str(d.get_editor_property("label")).split("_")[0] in set(bake.layer_rows())]
+        placed = list(partition.get_actor_descs() or [])
+        labels = {str(d.get_editor_property("label")) for d in placed}
+        squares = [d for d in placed if str(d.get_editor_property("label")).split("_")[0] in set(bake.layer_rows())]
         partition.load_actors([d.get_editor_property("guid") for d in squares])
         say("removed %d old squares" % bake.clear_squares())
 
-    far, _ = make(ROOT + "/Data/HLOD_Far", unreal.HLODLayer, unreal.HLODLayerFactory())
-    far.set_editor_property("layer_type", unreal.HLODLayerType.INSTANCING)
-    far.set_editor_property("loading_range", 180000.0)
     settings = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings()
     partition = settings.get_editor_property("world_partition")
-    if partition:
-        partition.set_editor_property("default_hlod_layer", far)
+    # A new map brings a layer that its streaming already knows. Our own is only for maps without one.
+    far = partition.get_editor_property("default_hlod_layer") if partition else None
+    if not far:
+        far, _ = make(ROOT + "/Data/HLOD_Far", unreal.HLODLayer, unreal.HLODLayerFactory())
+        far.set_editor_property("layer_type", unreal.HLODLayerType.INSTANCING)
+        far.set_editor_property("loading_range", 180000.0)
+        if partition:
+            partition.set_editor_property("default_hlod_layer", far)
 
-    if fresh:
+    if "Stage" not in labels:
         actors.spawn_actor_from_class(unreal.AbStage, unreal.Vector(0.0, 0.0, 0.0)).set_actor_label("Stage")
+    if "PlayerStart" not in labels:
         start = actors.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(2000.0, -11900.0, 4000.0))
         start.set_actor_label("PlayerStart")
         start.set_editor_property("is_spatially_loaded", False)
@@ -382,6 +392,8 @@ def world(book, rebuild):
             say("%s: %d squares" % (name, len(squares)))
     if not editor.save_current_level():
         raise RuntimeError("The map could not be saved")
+    with open(note, "w") as out:
+        out.write("ok")
 
 
 # ---- Everything ----
@@ -392,6 +404,8 @@ def save():
 
 def main(rebuild_map=False):
     say("engine " + unreal.SystemLibrary.get_engine_version())
+    # Right after the start the editor may still be listing its files, and would call existing assets missing.
+    unreal.AssetRegistryHelpers.get_asset_registry().wait_for_completion()
     book = bake.catalogue()
     if not book:
         raise RuntimeError("The AfterbellEditor module did not load")

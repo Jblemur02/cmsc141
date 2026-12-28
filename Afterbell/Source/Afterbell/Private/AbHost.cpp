@@ -5,6 +5,7 @@
 #include "AbTags.h"
 #include "AbTile.h"
 #include "AbUserSettings.h"
+#include "Components/PrimitiveComponent.h"
 #include "Components/WorldPartitionStreamingSourceComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/HitResult.h"

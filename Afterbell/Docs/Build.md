@@ -32,7 +32,7 @@ The scripts find Unreal by themselves. If you have several versions, or a source
 ## What Setup.ps1 does
 
 1. Compiles the editor (`AfterbellEditor Win64 Development`).
-2. Starts Unreal without a window and runs `Content/Python/afterbell_setup.py`. That script
+2. Starts the Unreal editor and runs `Content/Python/afterbell_setup.py`. An editor window may open and seem to hang. Leave it alone, it closes by itself. That script
    - reads the 600 skills and 738 links from `Content/Afterbell/Data/Afterbell-Skills.json`
    - makes one data asset for each weapon, attack, boss and foe
    - imports the textures and builds the materials

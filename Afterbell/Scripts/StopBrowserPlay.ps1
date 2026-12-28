@@ -18,7 +18,7 @@ function Stop-Tree([int]$Id) {
     Get-CimInstance Win32_Process -Filter "ParentProcessId=$Id" | ForEach-Object { Stop-Tree $_.ProcessId }
     Stop-Process -Id $Id -Force -ErrorAction SilentlyContinue
 }
-# The game is asked to close first, which saves when the hero stands on safe ground.
+# The game is asked to close first. Drawing off screen, it may have no window to ask, and is then ended after 8 seconds.
 if (Test-Ours $ids.Game) {
     $game = Get-Process -Id $ids.Game
     $null = & cmd /c "taskkill /PID $($ids.Game) /T >NUL 2>&1"
@@ -28,4 +28,4 @@ if (Test-Ours $ids.Game) {
 if (Test-Ours $ids.Signalling) { Stop-Tree $ids.Signalling }
 Remove-Item $state
 Remove-Item (Join-Path $Root 'Saved\BrowserPlay.token') -ErrorAction SilentlyContinue
-Write-Host 'Stopped.'
+Write-Host 'Stopped. Anything played since the last save may be lost, so use Pause > Save now before you stop.'

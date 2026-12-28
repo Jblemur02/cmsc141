@@ -13,7 +13,9 @@ void UAbUserSettings::Write(const ab::Prefs& Prefs, bool bHosted)
 	const auto Pick = [&Prefs](ab::Opt O) { return FMath::RoundToInt(Prefs.Get(O)); };
 	SetOverallScalabilityLevel(FMath::Clamp(Pick(ab::Opt::Quality), 0, 3));
 	SetResolutionScaleValueEx(Prefs.Get(ab::Opt::RenderScale));
-	SetFrameRateLimit(Caps[FMath::Clamp(Pick(ab::Opt::FrameCap), 0, 4)]);
+	// A stream shows 60 pictures a second at most, so a hosted game never draws more.
+	const float Cap = Caps[FMath::Clamp(Pick(ab::Opt::FrameCap), 0, 4)];
+	SetFrameRateLimit(bHosted ? (Cap > 0.f ? FMath::Min(Cap, 60.f) : 60.f) : Cap);
 	SetVSyncEnabled(!bHosted && Prefs.On(ab::Opt::VSync));
 	if (!bHosted && !GIsEditor)
 	{

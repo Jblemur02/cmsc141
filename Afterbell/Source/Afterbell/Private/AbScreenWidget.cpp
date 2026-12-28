@@ -10,6 +10,7 @@
 #include "Misc/Paths.h"
 #include "Rendering/DrawElements.h"
 #include "Rendering/SlateRenderer.h"
+#include "TextureResource.h"
 
 static TAutoConsoleVariable<bool> CVarUiSrgb(TEXT("ab.UiSrgb"), true, TEXT("Send interface colours as sRGB bytes. Turn off if panels look too dark or washed out."));
 

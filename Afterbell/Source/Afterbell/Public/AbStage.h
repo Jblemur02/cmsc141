@@ -91,6 +91,8 @@ private:
 	int32 ScarfPoints = 0;
 	bool bSpritesReady = false;
 	float Tide = 0.f;
+	// The light itself keeps only 8 bits a channel, too coarse to fade in small steps.
+	FLinearColor SunTint = FLinearColor::White;
 	FLinearColor Tint = FLinearColor(0.40f, 0.27f, 0.19f);
 	TSet<int32> Built;               // squares made by the fallback, as layer * 1024 + index
 };

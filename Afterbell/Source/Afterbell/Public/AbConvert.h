@@ -4,7 +4,8 @@
 #include <string>
 #include <string_view>
 
-DECLARE_LOG_CATEGORY_EXTERN(LogAfterbell, Log, All);
+// Exported, because the editor module logs here too.
+AFTERBELL_API DECLARE_LOG_CATEGORY_EXTERN(LogAfterbell, Log, All);
 
 /** The rules use the same units and axes as the engine, so these only change types. */
 namespace AbTo

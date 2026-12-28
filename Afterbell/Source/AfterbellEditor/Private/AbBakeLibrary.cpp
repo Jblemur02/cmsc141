@@ -179,7 +179,7 @@ UAbAttack* Attack(const FString& Folder, const ab::Move& M)
 	if (bNew)
 	{
 		A->Id = FName(*Id); A->Length = M.total; A->ChainAt = M.chainAt; A->CancelAt = M.cancelAt; A->Lunge = M.lunge;
-		for (const ab::Strike& S : M.strikes) { FAbHitWindow& W = A->Windows.AddDefaulted_GetRef(); W.Start = S.t0; W.End = S.t1; W.Damage = S.damage; W.GuardDamage = S.guard; }
+		for (const ab::Strike& S : M.strikes) { FAbStrikeWindow& W = A->Windows.AddDefaulted_GetRef(); W.Start = S.t0; W.End = S.t1; W.Damage = S.damage; W.GuardDamage = S.guard; }
 		Touch(A);
 	}
 	return A;

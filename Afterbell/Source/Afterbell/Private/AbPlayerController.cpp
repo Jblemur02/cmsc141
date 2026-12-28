@@ -121,7 +121,10 @@ void AAbPlayerController::Gather(float DeltaTime)
 
 	ab::Hands& H = C.Hands;
 	for (int32 I = 0; I < ab::kBinds; ++I) { H.hit[I] = Hits[I]; H.down[I] = Input->GetBoundActionValue(Actions[I]).Get<bool>(); }
-	const FVector2D Mouse = Input->GetBoundActionValue(LookMouse).Get<FVector2D>(), Look = Input->GetBoundActionValue(LookStick).Get<FVector2D>(), Move = Input->GetBoundActionValue(MoveStick).Get<FVector2D>();
+	// Enhanced Input hands over raw stick values, so a resting stick needs its own dead zone.
+	const auto Dead = [](const FVector2D& V) -> FVector2D { const double Size = V.Size(); return Size > 0.2 ? V * (FMath::Min((Size - 0.2) / 0.8, 1.0) / Size) : FVector2D(0.0, 0.0); };
+	const FVector2D Mouse = Input->GetBoundActionValue(LookMouse).Get<FVector2D>();
+	const FVector2D Look = Dead(Input->GetBoundActionValue(LookStick).Get<FVector2D>()), Move = Dead(Input->GetBoundActionValue(MoveStick).Get<FVector2D>());
 	H.mouseX = static_cast<float>(Mouse.X); H.mouseY = static_cast<float>(Mouse.Y);
 	H.lookX = static_cast<float>(Look.X); H.lookY = static_cast<float>(Look.Y);
 	H.moveX = static_cast<float>(Move.X); H.moveY = static_cast<float>(Move.Y);

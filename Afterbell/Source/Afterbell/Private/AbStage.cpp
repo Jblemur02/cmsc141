@@ -401,7 +401,8 @@ void AAbStage::Mood(float DeltaSeconds)
 	if (!Show || !Show->Regions.IsValidIndex(Region)) { return; }
 	const FAbRegionLook& L = Show->Regions[Region];
 	const float K = 1.f - FMath::Exp(-3.f * DeltaSeconds / FMath::Max(Show->FadeSeconds, 0.1f));
-	Sun->SetLightColor(FMath::Lerp(Sun->GetLightColor(), L.Sun, K));
+	SunTint = FMath::Lerp(SunTint, L.Sun, K);
+	Sun->SetLightColor(SunTint);
 	Sun->SetIntensity(FMath::Lerp(Sun->Intensity, L.SunLux, K));
 	Sun->SetWorldRotation(FQuat::Slerp(Sun->GetComponentQuat(), FRotator(L.SunPitch, L.SunYaw, 0.f).Quaternion(), K));
 	Sky->SetIntensity(FMath::Lerp(Sky->Intensity, L.SkyBrightness, K));

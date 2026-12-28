@@ -115,7 +115,7 @@ void UAbAttack::Apply() const
 	{
 		if (Key != M->id) { continue; }
 		M->total = FMath::Max(Length, 0.05f); M->chainAt = ChainAt; M->cancelAt = CancelAt; M->lunge = Lunge;
-		TArray<FAbHitWindow> Use = Windows;
+		TArray<FAbStrikeWindow> Use = Windows;
 		if (Montage)
 		{
 			// The animation is the authority on time. Damage still comes from the list above.
