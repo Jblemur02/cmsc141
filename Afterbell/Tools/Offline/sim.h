@@ -91,7 +91,7 @@ struct Bot
 	bool answer = true;
 	float guardLeft = 0.f, pressGap = 0.f;
 
-	void Think(Bench& b, float dt)
+	template <class Host> void Think(Host& b, float dt)
 	{
 		using namespace ab;
 		Duel& d = b.d;

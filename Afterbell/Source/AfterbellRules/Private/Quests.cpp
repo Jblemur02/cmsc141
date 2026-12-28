@@ -1,0 +1,364 @@
+#include "ab/Quests.h"
+#include <cstdio>
+
+namespace ab
+{
+Vec3 QuestLog::At(const std::string& thing) const
+{
+	const Thing* t = world->FindThing(thing);
+	if (t) { return t->pos; }
+	for (const Encounter& e : world->encounters) { if (e.id == thing) { return e.pos; } }
+	return {};
+}
+
+void QuestLog::Bind(const World* w, Progress* p, const IWorldProbe* pr)
+{
+	world = w; prog = p; probe = pr;
+	defs.clear();
+	const auto Step = [](Goal g, const char* text, std::vector<std::string> targets = {}, float seconds = 0.f, int need = 0) { QuestStep s; s.goal = g; s.text = text; s.targets = std::move(targets); s.seconds = seconds; s.need = need; return s; };
+	const auto Go = [](const char* text, const Vec3& at, float reach) { QuestStep s; s.goal = Goal::Reach; s.text = text; s.at = at; s.reach = reach; return s; };
+	const auto Kill = [](const char* text, Boss b) { QuestStep s; s.goal = Goal::Slay; s.text = text; s.boss = b; return s; };
+
+	{
+		QuestDef q; q.id = "last-ferry"; q.name = "The Last Ferry"; q.kind = QuestKind::Main; q.xp = 900;
+		q.steps = {Go("Follow the ferry to the docks, or go wherever you like", world->arenas[0].pos, 4500.f),
+			Step(Goal::SlayAny, "Defeat a guardian and take its weapon", {}, 0.f, 1),
+			Step(Goal::Bells, "Ring five regional bells. A bell wakes once a guardian of its region has fallen", {"bell-crownreach", "bell-cedar", "bell-harbor", "bell-ash", "bell-white"}, 0.f, 5),
+			Go("Cross to the Hanging Court", world->arenas[static_cast<int>(Boss::GateSculptor)].gate, 1600.f),
+			Kill("Defeat the Gate Sculptor", Boss::GateSculptor), Kill("Face the Last Ferryman", Boss::LastFerryman),
+			Step(Goal::Choose, "Answer the Ferryman")};
+		q.steps[2].reach = 0.f;
+		q.change = "The ferry has gone."; q.on = {Layer::FerryGone};
+		defs.push_back(q);
+	}
+	{
+		QuestDef q; q.id = "roof-key"; q.name = "The Courier's Wager"; q.kind = QuestKind::Deed; q.giver = "pell"; q.region = Region::Crownreach; q.xp = 450;
+		q.steps = {Step(Goal::Race, "Reach the ferry gate before Pell", {}, 48.f), Go("Use the key on the hall roof west of the tower", world->items.empty() ? Vec3() : OnLand(-170.f, -20.f, 4.5f), 700.f)};
+		q.thanks = "Fair is fair. The key fits the skylight of the old hall."; q.change = "The courier's hall is open: a stair, a skylight and a rope onto the west roofs.";
+		q.on = {Layer::RoofOpen}; q.off = {Layer::RoofShut};
+		defs.push_back(q);
+	}
+	{
+		QuestDef q; q.id = "blind-spirit"; q.name = "By Sound Alone"; q.kind = QuestKind::Deed; q.giver = "tam"; q.region = Region::CedarVale; q.xp = 450;
+		q.steps = {Step(Goal::Guide, "Whistle to lead the blind spirit back to the shrine")};
+		q.thanks = "It is home. Listen, the wood has gone quiet."; q.change = "The spirit keeps the shrine road. The Veiled no longer hunt in the Vale."; q.quiet = {"vale-veiled"};
+		defs.push_back(q);
+	}
+	{
+		QuestDef q; q.id = "tide-lamps"; q.name = "Five Lamps at Low Tide"; q.kind = QuestKind::Deed; q.giver = "mara"; q.region = Region::DrownedHarbor; q.xp = 450;
+		q.steps = {Step(Goal::Use, "Light all five dock lamps before the tide returns", {"dock-lamp-1", "dock-lamp-2", "dock-lamp-3", "dock-lamp-4", "dock-lamp-5"})};
+		q.thanks = "Look at that. Ships can find us again."; q.change = "The docks are lit and a new pier is open."; q.on = {Layer::DocksLit}; q.off = {Layer::DocksDark};
+		defs.push_back(q);
+	}
+	{
+		QuestDef q; q.id = "lower-streets"; q.name = "Clear the Lower Streets"; q.kind = QuestKind::Deed; q.giver = "foreman"; q.region = Region::AshSteps; q.xp = 450;
+		q.steps = {Step(Goal::Use, "Climb the furnaces and open three vents", {"vent-1", "vent-2", "vent-3"}), Step(Goal::Use, "Send the trapped workers to the shrine", {"evacuee-1", "evacuee-2", "evacuee-3", "evacuee-4"})};
+		q.thanks = "All four. I had written their names already."; q.change = "The lower road is clear and an ore rope runs above it."; q.on = {Layer::FurnaceClear}; q.off = {Layer::FurnaceBlocked};
+		defs.push_back(q);
+	}
+	{
+		QuestDef q; q.id = "bell-choir"; q.name = "The Missing Choir"; q.kind = QuestKind::Deed; q.giver = "abbess"; q.region = Region::WhiteCrown; q.xp = 450;
+		q.steps = {Step(Goal::Use, "Follow the singing and find five choristers", {"chorister-1", "chorister-2", "chorister-3", "chorister-4", "chorister-5"})};
+		q.thanks = "Five voices. I counted twice."; q.change = "The monastery lamp burns and a bell anchor hangs above the pass."; q.on = {Layer::ChoirFound}; q.off = {Layer::ChoirLost};
+		defs.push_back(q);
+	}
+	{
+		QuestDef q; q.id = "old-bridge"; q.name = "Raised from Below"; q.kind = QuestKind::Deed; q.giver = "mason"; q.region = Region::HangingCourt; q.xp = 450;
+		q.steps = {Step(Goal::Use, "Turn the three winches under the aqueduct", {"winch-1", "winch-2", "winch-3"})};
+		q.thanks = "She holds. Seven hundred years, and she holds."; q.change = "The old bridge reaches the Hanging Court."; q.on = {Layer::BridgeRaised}; q.off = {Layer::BridgeFallen};
+		defs.push_back(q);
+	}
+	const auto Side = [&](const char* id, const char* name, const char* giver, Region r, QuestStep s, const char* thanks, const char* change) { QuestDef q; q.id = id; q.name = name; q.giver = giver; q.region = r; q.steps = {std::move(s)}; q.thanks = thanks; q.change = change; defs.push_back(q); return defs.size() - 1; };
+	size_t i = Side("three-cats", "Three Cats", "asha", Region::Crownreach, Step(Goal::Use, "Find Asha's cats on the roofs", {"cat-1", "cat-2", "cat-3"}), "That is all of them. Take a lamp. It keeps the cold off.", "Asha's lamp travels with you: one more healing charge.");
+	defs[i].heals = 1;
+	i = Side("north-watch", "The Watch Has Turned", "captain", Region::Crownreach, Step(Goal::Clear, "Clear the north lane", {"north-lane"}), "The stores are open. Tell nobody it was a stranger.", "The lane patrols are gone from Crownreach.");
+	defs[i].quiet = {"north-lane", "west-lane"};
+	i = Side("mill-rope", "A Rope over the Gorge", "orla", Region::CedarVale, Step(Goal::Use, "Bring the iron hook from the crag", {"mill-hook"}), "There. Run it, ride it, I do not care. It holds.", "A rope and a footbridge cross the gorge by the mill.");
+	defs[i].on = {Layer::MillFixed}; defs[i].off = {Layer::Mill};
+	i = Side("nine-bells", "Nine Bells", "hunter", Region::CedarVale, Step(Goal::Clear, "Track and end the hound with nine bells", {"nine-bells"}), "Quiet. First quiet night in a month.", "The hounds have left the Vale road.");
+	defs[i].quiet = {"nine-bells", "vale-hounds"};
+	i = Side("name-boards", "Something to Bury", "net-mender", Region::DrownedHarbor, Step(Goal::Use, "Recover three name boards from the wrecks", {"board-1", "board-2", "board-3"}), "I will take you anywhere with a dock. No charge, ever.", "The net mender's boat runs between the Harbor and Crownreach.");
+	defs[i].stop = "ferry-gate";
+	i = Side("stolen-tools", "Three Husks, One Hammer", "smith", Region::AshSteps, Step(Goal::Clear, "Take back the tools by the ore tracks", {"tool-thieves"}), "Good steel. The lift runs again, by the way.", "The ore lift climbs to the Upper Step.");
+	defs[i].stop = "upper-step"; defs[i].quiet = {"tool-thieves"};
+	i = Side("warm-bread", "While It Is Warm", "porter", Region::WhiteCrown, Step(Goal::Deliver, "Carry the bread to the path-keeper while it is warm", {"path-keeper"}, 100.f), "He ate? Good. He says the cairn is yours to use.", "The path-keeper's cairn is a new resting place on the pass.");
+	defs[i].stop = "pass-cairn";
+	i = Side("three-names", "Names in the Stone", "scribe", Region::HangingCourt, Step(Goal::Use, "Find three carved names", {"name-1", "name-2", "name-3"}), "Read them aloud when you pass. That is all they want.", "The names are back in the wall. They will carry you to the bridge head.");
+	defs[i].stop = "bridge-head";
+
+	stopDefs = {{"ferry-gate", "Ferry Gate", OnLand(0.f, 138.f, 0.1f), 90.f}, {"upper-step", "The Upper Step", OnLand(436.f, -1150.f, 0.1f), 180.f},
+		{"pass-cairn", "Path-keeper's Cairn", OnLand(1124.f, -140.f, 0.1f), 0.f}, {"bridge-head", "The Bridge Head", OnLand(1070.f, 896.f, 0.1f), 180.f}};
+}
+
+const QuestDef* QuestLog::Def(const std::string& id) const { for (const QuestDef& d : defs) { if (d.id == id) { return &d; } } return nullptr; }
+const QuestDef* QuestLog::ByGiver(const std::string& thing) const { for (const QuestDef& d : defs) { if (!d.giver.empty() && d.giver == thing) { return &d; } } return nullptr; }
+const QuestStep* QuestLog::Current(const std::string& id) const
+{
+	const QuestDef* d = Def(id);
+	const QuestSave* s = State(id);
+	return d && s && !s->done && s->step < static_cast<int>(d->steps.size()) ? &d->steps[static_cast<size_t>(s->step)] : nullptr;
+}
+
+void QuestLog::Start(const std::string& id)
+{
+	const QuestDef* d = Def(id);
+	if (!d || State(id)) { return; }
+	prog->quests[id] = QuestSave();
+	if (prog->tracked.empty() || d->kind != QuestKind::Main) { prog->tracked = id; }
+	notes.push_back({NoteKind::Quest, d->name, d->steps[0].text});
+	Settle();
+}
+
+void QuestLog::Advance(const QuestDef& d)
+{
+	QuestSave& s = prog->quests[d.id];
+	if (s.done) { return; }
+	if (timed == d.id) { timed.clear(); course.clear(); }
+	++s.step;
+	s.got.clear();
+	changed = true;
+	if (s.step < static_cast<int>(d.steps.size())) { notes.push_back({NoteKind::Quest, d.name, d.steps[static_cast<size_t>(s.step)].text}); return; }
+	s.done = true;
+	xpEarned += d.xp;
+	if (!d.stop.empty()) { prog->stops.insert(d.stop); }
+	if (prog->tracked == d.id) { prog->tracked = Active("last-ferry") ? "last-ferry" : ""; }
+	notes.push_back({NoteKind::QuestDone, d.name, d.change});
+}
+
+void QuestLog::Collect(const QuestDef& d, const std::string& what)
+{
+	const QuestStep* step = Current(d.id);
+	QuestSave& s = prog->quests[d.id];
+	if (!step || !s.got.insert(what).second) { return; }
+	const int need = step->need ? step->need : static_cast<int>(step->targets.size());
+	if (static_cast<int>(s.got.size()) >= need) { Advance(d); return; }
+	char line[96];
+	std::snprintf(line, sizeof(line), "%d of %d", static_cast<int>(s.got.size()), need);
+	notes.push_back({NoteKind::Toast, d.name, line});
+}
+
+/** Steps that describe a state of the world finish at once when it is already true. */
+void QuestLog::Settle()
+{
+	for (const QuestDef& d : defs)
+	{
+		for (int guard = 0; guard < 12; ++guard)
+		{
+			const QuestStep* s = Current(d.id);
+			if (!s) { break; }
+			bool met = false;
+			switch (s->goal)
+			{
+			case Goal::SlayAny: met = prog->BossCount() >= s->need; break;
+			case Goal::Slay: met = prog->Has(s->boss); break;
+			case Goal::Bells: met = prog->OuterBells() >= s->need; break;
+			case Goal::Choose: met = prog->ending != Ending::None; break;
+			case Goal::Reach: met = d.id == "last-ferry" && (prog->quests[d.id].step == 0 ? prog->BossCount() > 0 : prog->Has(Boss::GateSculptor)); break;
+			case Goal::Clear: met = !s->targets.empty() && prog->cleared.count(s->targets[0]) > 0; break;
+			default: break;
+			}
+			if (!met) { break; }
+			Advance(d);
+		}
+	}
+}
+
+bool QuestLog::Wants(const Thing& t) const
+{
+	for (const QuestDef& d : defs)
+	{
+		const QuestStep* s = Current(d.id);
+		if (!s || (s->goal != Goal::Use && s->goal != Goal::Talk && s->goal != Goal::Deliver)) { continue; }
+		if (s->goal == Goal::Deliver && timed != d.id) { continue; }
+		for (const std::string& id : s->targets) { if (id == t.id) { return State(d.id)->got.count(id) == 0; } }
+	}
+	return false;
+}
+
+std::string QuestLog::Talk(const Thing& t)
+{
+	for (const QuestDef& d : defs)
+	{
+		const QuestStep* s = Current(d.id);
+		if (!s || (s->goal != Goal::Talk && s->goal != Goal::Deliver)) { continue; }
+		if (s->targets[0] == t.id && (s->goal != Goal::Deliver || timed == d.id)) { Advance(d); return t.text; }
+	}
+	const QuestDef* d = ByGiver(t.id);
+	if (!d) { return t.id == "path-keeper" && !Done("warm-bread") ? "Nothing comes up the pass any more. Not even bread." : t.text; }
+	if (Done(d->id)) { return d->thanks; }
+	const bool fresh = !State(d->id);
+	if (fresh) { Start(d->id); }
+	const QuestStep* s = Current(d->id);
+	if (s && (s->goal == Goal::Race || s->goal == Goal::Deliver) && timed != d->id)
+	{
+		timed = d->id; clock = 0.f; limit = s->seconds; mark = 0; course.clear();
+		if (s->goal == Goal::Race) { course = {OnLand(0.f, -84.f), OnLand(0.f, -40.f), OnLand(0.f, 4.f), OnLand(0.f, 48.f), OnLand(0.f, 92.f), OnLand(0.f, 134.f)}; }
+		notes.push_back({NoteKind::Hint, s->goal == Goal::Race ? "Go!" : "The bread is warm", s->text});
+	}
+	if (s && s->goal == Goal::Guide && !spiritOut) { spirit = At("blind-spirit"); spiritOut = true; notes.push_back({NoteKind::Hint, "Whistle", "Press interact away from people to whistle. The spirit walks toward what it hears within 25 m."}); }
+	return fresh || !s ? t.text : std::string(s->text) + ".";
+}
+
+bool QuestLog::Use(const Thing& t, bool tideHigh)
+{
+	for (const QuestDef& d : defs)
+	{
+		const QuestStep* s = Current(d.id);
+		if (!s || s->goal != Goal::Use) { continue; }
+		for (const std::string& id : s->targets)
+		{
+			if (id != t.id || State(d.id)->got.count(id)) { continue; }
+			if (t.kind == ThingKind::Lamp && tideHigh) { notes.push_back({NoteKind::Denied, "The sea is over the wick", "Wait for low tide."}); return true; }
+			Collect(d, id);
+			return true;
+		}
+	}
+	return false;
+}
+
+void QuestLog::TideRose()
+{
+	QuestSave* s = State("tide-lamps");
+	if (s && !s->done && !s->got.empty()) { s->got.clear(); notes.push_back({NoteKind::Toast, "Five Lamps at Low Tide", "The sea has taken the flames. Start again at low tide."}); }
+}
+
+void QuestLog::Cleared(const std::string& encounter)
+{
+	for (const QuestDef& d : defs)
+	{
+		const QuestStep* s = Current(d.id);
+		if (!s || s->goal != Goal::Clear) { continue; }
+		for (const std::string& id : s->targets) { if (id == encounter) { Collect(d, id); break; } }
+	}
+}
+void QuestLog::Beaten(Boss) { Settle(); }
+void QuestLog::BellRung()
+{
+	if (Active("last-ferry") && prog->OuterBells() == 5) { notes.push_back({NoteKind::Title, "Five bells answer", "The seal on the Hanging Court has broken."}); }
+	changed = true;
+	Settle();
+}
+void QuestLog::Choose(Ending e)
+{
+	if (prog->ending != Ending::None || e == Ending::None || !prog->Has(Boss::LastFerryman)) { return; }
+	prog->ending = e;
+	changed = true;
+	if (e == Ending::TakeSister) { notes.push_back({NoteKind::Ending, "She steps off the ferry", "Behind you the lamps go out one by one. Everyone in Crownreach wakes in a house they do not know."}); }
+	else { notes.push_back({NoteKind::Ending, "The ferry leaves without you", "She waves until the fog takes her. In Crownreach they are still singing, and they know every word."}); }
+	Settle();
+}
+
+void QuestLog::Whistle(const Vec3& at) { if (Active("blind-spirit") && spiritOut) { call = at; calling = 7.f; } }
+
+void QuestLog::Tick(float dt, const Vec3& hero, bool fighting, bool tideHigh)
+{
+	(void)tideHigh;
+	for (const QuestDef& d : defs)
+	{
+		const QuestStep* s = Current(d.id);
+		if (s && s->goal == Goal::Reach && Dist2D(hero, s->at) < s->reach && std::fabs(hero.z - s->at.z) < 1800.f) { Advance(d); Settle(); }
+	}
+	if (!timed.empty())
+	{
+		const QuestDef* d = Def(timed);
+		clock += dt;
+		while (mark < course.size() && Dist2D(hero, course[mark]) < 700.f) { ++mark; }
+		if (!course.empty() && mark >= course.size()) { Advance(*d); }
+		else if (clock > limit)
+		{
+			notes.push_back({NoteKind::Denied, course.empty() ? "The bread has gone cold" : "Pell got there first", "Talk again to try once more."});
+			timed.clear(); course.clear();
+		}
+	}
+	if (Active("blind-spirit"))
+	{
+		const Vec3 home = At("shrine-cedar");
+		if (!spiritOut) { spirit = At("blind-spirit"); spiritOut = true; }
+		calling -= dt;
+		const Vec3 to = Flat(call - spirit);
+		if (calling > 0.f && !fighting && Len(to) < 2500.f && Len(to) > 160.f)
+		{
+			for (const float turn : {0.f, 35.f, -35.f, 75.f, -75.f, 110.f, -110.f})
+			{
+				const Vec3 q = spirit + YawDir(DirYaw(to) + turn) * (320.f * dt), ahead = spirit + YawDir(DirYaw(to) + turn) * 45.f;
+				const float z = probe->Ground(ahead + Vec3(0.f, 0.f, 80.f), 320.f);
+				if (z < -1e8f || !probe->Free({ahead.x, ahead.y, z + 30.f}, 26.f, 130.f)) { continue; }
+				const float here = probe->Ground(q + Vec3(0.f, 0.f, 80.f), 320.f);
+				spirit = {q.x, q.y, here > -1e8f ? here : spirit.z};
+				break;
+			}
+		}
+		if (Dist2D(spirit, home) < 1300.f) { Advance(*Def("blind-spirit")); spiritOut = false; }
+	}
+}
+
+void QuestLog::Apply(World& w) const
+{
+	const auto Both = [&w](Layer on, Layer off, bool v) { w.SetLayer(on, v); w.SetLayer(off, !v); };
+	for (const QuestDef& d : defs)
+	{
+		if (d.kind == QuestKind::Main) { continue; }
+		const bool v = Done(d.id);
+		for (const Layer l : d.on) { w.SetLayer(l, v); }
+		for (const Layer l : d.off) { w.SetLayer(l, !v); }
+	}
+	// Pell's key opens the hall as soon as the race is won, so the roof itself can be reached for the second step.
+	const QuestSave* key = State("roof-key");
+	Both(Layer::RoofOpen, Layer::RoofShut, key && (key->done || key->step > 0));
+	Both(Layer::CourtOpen, Layer::CourtSealed, prog->OuterBells() >= 5);
+	Both(Layer::CityForgets, Layer::CityBefore, prog->ending == Ending::TakeSister);
+	w.SetLayer(Layer::FerryGone, prog->ending != Ending::None);
+}
+
+bool QuestLog::Quiet(const std::string& e) const
+{
+	for (const QuestDef& d : defs) { if (Done(d.id)) { for (const std::string& q : d.quiet) { if (q == e) { return true; } } } }
+	return false;
+}
+int QuestLog::ExtraHeals() const { int n = 0; for (const QuestDef& d : defs) { if (Done(d.id)) { n += d.heals; } } return n; }
+
+std::vector<Vec3> QuestLog::Markers(const std::string& id) const
+{
+	std::vector<Vec3> out;
+	const QuestDef* d = Def(id);
+	const QuestStep* s = Current(id);
+	if (!d || !s) { return out; }
+	const QuestSave& st = *State(id);
+	switch (s->goal)
+	{
+	case Goal::Reach: out.push_back(s->at); break;
+	case Goal::Race: out.push_back(timed == id && mark < course.size() ? course[mark] : At(d->giver)); break;
+	case Goal::Deliver: out.push_back(timed == id ? At(s->targets[0]) : At(d->giver)); break;
+	case Goal::Guide: out.push_back(spirit); out.push_back(At("shrine-cedar")); break;
+	case Goal::Slay: out.push_back(world->arenas[static_cast<int>(s->boss)].pos); break;
+	case Goal::SlayAny: out.push_back(world->arenas[0].pos); break;
+	case Goal::Bells:
+		for (int r = 0; r < 5; ++r)
+		{
+			const Region reg = static_cast<Region>(r);
+			if (prog->Rung(reg)) { continue; }
+			if (prog->RegionBeaten(reg)) { out.push_back(At(s->targets[static_cast<size_t>(r)])); continue; }
+			for (const Boss b : GetRegion(reg).bosses) { out.push_back(world->arenas[static_cast<int>(b)].pos); }
+		}
+		break;
+	case Goal::Choose: out.push_back(world->arenas[static_cast<int>(Boss::LastFerryman)].pos); break;
+	default: for (const std::string& t : s->targets) { if (!st.got.count(t)) { out.push_back(At(t)); } } break;
+	}
+	return out;
+}
+
+std::string QuestLog::Line(const std::string& id) const
+{
+	const QuestDef* d = Def(id);
+	const QuestStep* s = Current(id);
+	if (!d) { return {}; }
+	if (!s) { return Done(id) ? d->change : std::string(); }
+	std::string out = s->text;
+	const int need = s->goal == Goal::Bells || s->goal == Goal::Use ? (s->need ? s->need : static_cast<int>(s->targets.size())) : 0;
+	const int have = s->goal == Goal::Bells ? prog->OuterBells() : static_cast<int>(State(id)->got.size());
+	char tail[48];
+	if (need > 1) { std::snprintf(tail, sizeof(tail), " (%d/%d)", have, need); out += tail; }
+	if (timed == id) { std::snprintf(tail, sizeof(tail), "  %.0f s", static_cast<double>(std::max(0.f, limit - clock))); out += tail; }
+	return out;
+}
+} // namespace ab

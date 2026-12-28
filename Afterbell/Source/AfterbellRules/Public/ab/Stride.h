@@ -5,6 +5,7 @@ namespace ab
 {
 /** How Ren is moving. Walking and falling use the engine's own movement, the rest are custom modes. */
 enum class Gait : uint8_t { Ground, Air, Slide, Roll, Vault, Climb, Ledge, Mantle, WallRun, Swing, Dash, Cloud, Hook, Swim, Count };
+constexpr float kWalkAngle = 50.f, kWalkZ = 0.6428f; // steepest ground that can be walked
 AFTERBELLRULES_API const char* GaitName(Gait g);
 
 struct StrideInput
@@ -89,6 +90,7 @@ private:
 	enum class Ends : uint8_t { Ground, Climb, Ledge } ends = Ends::Ground;
 	int kicks = 0;
 	Vec3 lastWall, from, to, bar;
-	float arcH = 0.f, exitSpeed = 0.f, fallV = 0.f;
+	float arcH = 0.f, exitSpeed = 0.f, fallV = 0.f, stall = 0.f;
+	Vec3 lastAir;
 };
 } // namespace ab

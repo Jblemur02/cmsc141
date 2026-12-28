@@ -270,6 +270,13 @@ template <class F> void World::Near(const Vec3& lo, const Vec3& hi, F&& f) const
 	}
 }
 
+float World::Reach(const Vec3& a, const Vec3& b, float radius) const
+{
+	const Vec3 low(0.f, 0.f, radius);
+	const RayHit h = Sweep(a - low, b - low, radius, radius * 2.f);
+	return h.hit ? Clamp01(h.dist / std::max(Dist(a, b), 1.f)) : 1.f;
+}
+
 RayHit World::Sweep(const Vec3& a, const Vec3& b, float radius, float height) const
 {
 	RayHit out;

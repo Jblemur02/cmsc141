@@ -1,0 +1,72 @@
+#pragma once
+#include "ab/Tables.h"
+#include <map>
+#include <set>
+#include <string>
+
+namespace ab
+{
+constexpr int kMaxLevel = 240;
+constexpr int kHiddenShrines = 58;
+constexpr int kMasteryFoes = 5;
+
+/** Three challenges per trophy. Kept through death and unequipping. */
+struct Mastery
+{
+	int foes = 0;          // beaten with the unique heavy
+	bool counter = false;  // countered an elite
+	int best = 0;          // best result in the weapon trial
+	int modifier = 0;      // 0 none, 1 or 2
+	bool alternate = true; // use the alternate finisher once it is earned
+	bool TrialDone(Weapon w) const { return best >= GetWeapon(w).trialGoal; }
+	bool Done(Weapon w) const { return foes >= kMasteryFoes && counter && TrialDone(w); }
+};
+
+struct QuestSave { int step = 0; bool done = false; std::set<std::string> got; };
+struct Pin { Vec3 pos; int kind = 0; };
+enum class Ending : uint8_t { None, KeepMemories, TakeSister };
+
+/** Everything that survives a session. Skill points are always derived from this, never stored, so no reward can count twice. */
+struct AFTERBELLRULES_API Progress
+{
+	int level = 0, xp = 0;                      // level-ups gained, and progress to the next
+	uint32_t bosses = 0, bells = 0;             // bit per boss and per region
+	std::set<std::string> shrines, hidden, lookouts, notes, rescued, trials, stops, cleared;
+	Weapon slots[2] = {Weapon::Refrain, Weapon::Count};
+	int arts[4] = {-1, -1, -1, -1};
+	Mastery mastery[kWeapons];
+	std::map<std::string, QuestSave> quests;
+	std::string tracked;
+	std::vector<Pin> pins;
+	Vec3 safe;
+	float safeYaw = 0.f;
+	std::string rest;                           // last shrine rested at
+	Ending ending = Ending::None;
+	double seconds = 0.0;
+	int deaths = 0;
+	bool introSeen = false;
+
+	static int CostOf(int levelIndex) { return 150 + 18 * levelIndex / 5; }
+	/** Returns how many levels were gained. */
+	int AddXp(int amount);
+	bool Has(Boss b) const { return (bosses >> static_cast<int>(b)) & 1u; }
+	bool Owns(Weapon w) const { return w == Weapon::Refrain || (w != Weapon::Count && Has(static_cast<Boss>(static_cast<int>(w) - 1))); }
+	/** True only for the first victory. */
+	bool AwardBoss(Boss b);
+	int BossCount() const { return Bits(bosses); }
+	bool RegionBeaten(Region r) const { return Has(GetRegion(r).bosses[0]) || Has(GetRegion(r).bosses[1]); }
+	bool Rung(Region r) const { return (bells >> static_cast<int>(r)) & 1u; }
+	int OuterBells() const { return Bits(bells & 31u); }
+	int Points() const { return 2 + 2 * level + 5 * BossCount() + static_cast<int>(hidden.size()); }
+	bool Equip(int slot, Weapon w);
+	static int Bits(uint32_t v) { int n = 0; for (; v; v &= v - 1u) { ++n; } return n; }
+};
+
+constexpr int kSaveVersion = 1;
+/** Text form of a save: a header with the version and checksum, then the payload. Used by slots and by export. */
+AFTERBELLRULES_API std::string EncodeSave(const Progress& p, const SkillBook& book);
+/** Leaves the outputs untouched and explains why when the text is damaged, foreign or from a newer build. */
+AFTERBELLRULES_API bool DecodeSave(std::string_view text, Progress& p, SkillBook& book, std::string& error, int* droppedSkills = nullptr);
+/** Main slot first, then the backup. Returns 0 for main, 1 for backup, -1 when neither can be read. */
+AFTERBELLRULES_API int DecodeBest(std::string_view main, std::string_view backup, Progress& p, SkillBook& book, std::string& error);
+} // namespace ab

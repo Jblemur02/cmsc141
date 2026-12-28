@@ -262,7 +262,7 @@ void Maker::Crownreach()
 	w.PutAt(Piece::Crate, roof + Vec3(300.f, 0.f, 0.f), 0.f, {2.2f, 2.2f, 1.4f}, Layer::RoofShut);
 	w.PutAt(Piece::BellAnchor, roof + Vec3(300.f, 0.f, 900.f), 0.f, {1.f, 1.f, 1.f}, Layer::RoofOpen);
 	w.PutAt(Piece::Rope, roof + Vec3(-1000.f - 700.f, 300.f, 500.f), 0.f, {1.f, 1.f, 1.f}, Layer::RoofOpen);
-	w.PutAt(Piece::Stairs, w.items[static_cast<size_t>(court)].pos + Vec3(-1140.f, 0.f, 20.f), 0.f, {0.9f, 0.7f, 1.06f}, Layer::RoofOpen);
+	w.PutAt(Piece::Stairs, w.items[static_cast<size_t>(court)].pos + Vec3(0.f, -940.f, 20.f), 90.f, {0.9f, 0.7f, 1.06f}, Layer::RoofOpen);
 
 	// Encounters, one per route, plus the lanes.
 	Fight("market-watch", "Market watch", OnLand(0.f, 46.f), {Foe::Watchman, Foe::Watchman, Foe::Halberdier}, 13.f, false, {OnLand(0.f, 26.f), OnLand(0.f, 70.f)});
@@ -409,7 +409,7 @@ void Maker::Harbor()
 	for (int i = 0; i < 5; ++i)
 	{
 		// Lamps on the tide line. Their wicks only show at low water.
-		const Vec3 p = OnLand(-1322.f + 4.f * static_cast<float>(i % 2), 168.f + 22.f * static_cast<float>(i) - (i == 4 ? 4.f : 0.f));
+		const Vec3 p = OnLand(-1322.f + 4.f * static_cast<float>(i % 2), 168.f + 22.f * static_cast<float>(i) - (i == 4 ? 14.f : 0.f));
 		char id[16];
 		std::snprintf(id, sizeof(id), "dock-lamp-%d", i + 1);
 		w.PutAt(Piece::Lamp, p, 0.f, {1.f, 1.f, 1.f}, Layer::DocksDark);

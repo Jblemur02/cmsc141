@@ -108,6 +108,7 @@ public:
 	RayHit Ray(const Vec3& a, const Vec3& b) const override;
 	bool Free(const Vec3& feet, float radius, float height) const override;
 	float Ground(const Vec3& from, float drop) const override;
+	float Reach(const Vec3& a, const Vec3& b, float radius) const override;
 	/** Capsule sweep. `feet` are the capsule's lowest points. */
 	RayHit Sweep(const Vec3& a, const Vec3& b, float radius, float height) const;
 	/** Pushes a capsule out of anything it overlaps. */

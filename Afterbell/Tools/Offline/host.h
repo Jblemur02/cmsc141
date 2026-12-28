@@ -22,7 +22,7 @@ struct Walker
 			s.pos += left * (go / len);
 			left = left * (1.f - go / len);
 			Vec3 n = hit.normal;
-			if (walk && n.z < 0.69f)
+			if (walk && n.z < kWalkZ)
 			{
 				// Step over kerbs, as the engine does.
 				const Vec3 up(0.f, 0.f, 46.f);
@@ -32,7 +32,7 @@ struct Walker
 					if (!world->Sweep(s.pos + up, s.pos + up + fwd, radius, h).hit)
 					{
 						const RayHit down = world->Sweep(s.pos + up + fwd, s.pos + fwd - Vec3(0.f, 0.f, 2.f), radius, h);
-						if (down.hit && down.normal.z >= 0.69f) { s.pos = down.pos; return; }
+						if (down.hit && down.normal.z >= kWalkZ) { s.pos = down.pos; return; }
 					}
 				}
 				n = Norm(Flat(n), n);
@@ -69,8 +69,8 @@ struct Walker
 	{
 		using namespace ab;
 		const RayHit f = world->Sweep(s.pos + Vec3(0.f, 0.f, 4.f), s.pos - Vec3(0.f, 0.f, reach), radius, s.height - 6.f);
-		s.grounded = f.hit && f.normal.z >= 0.69f;
-		if (f.hit && f.normal.z >= 0.69f) { s.pos = f.pos + Vec3(0.f, 0.f, 0.4f); s.floorNormal = f.normal; s.floorTags = f.tags; }
+		s.grounded = f.hit && f.normal.z >= kWalkZ;
+		if (f.hit && f.normal.z >= kWalkZ) { s.pos = f.pos + Vec3(0.f, 0.f, 0.4f); s.floorNormal = f.normal; s.floorTags = f.tags; }
 		else { s.floorTags = 0; }
 	}
 };

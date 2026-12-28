@@ -22,6 +22,8 @@ struct IWorldProbe
 	virtual bool Free(const Vec3& feet, float radius, float height) const = 0;
 	/** Height of solid ground below, or -1e9 when there is none within the drop. */
 	virtual float Ground(const Vec3& from, float drop) const = 0;
+	/** Share of the way a sphere can travel from a to b. Used by the camera. */
+	virtual float Reach(const Vec3& a, const Vec3& b, float radius) const { (void)radius; const RayHit h = Ray(a, b); return h.hit ? h.dist / std::max(Dist(a, b), 1.f) : 1.f; }
 };
 
 enum class Act : uint8_t

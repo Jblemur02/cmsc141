@@ -54,14 +54,14 @@ bool Stride::TryVault(const StrideInput& in, const Vec3& dir)
 	if (!top.hit || top.normal.z < 0.6f) { return false; }
 	const float rise = top.pos.z - pos.z;
 	if (rise < 38.f) { return false; }
-	// Clear it entirely when the far side is open, otherwise finish on top.
-	const Vec3 far = low.pos + dir * 190.f;
-	const float ground = probe->Ground({far.x, far.y, top.pos.z + 60.f}, 420.f);
+	// Clear it entirely when the reachOut side is open, otherwise finish on top.
+	const Vec3 reachOut = low.pos + dir * 190.f;
+	const float ground = probe->Ground({reachOut.x, reachOut.y, top.pos.z + 60.f}, 420.f);
 	wall = low.normal;
 	ledge = top.pos;
-	if (ground > -1e8f && ground < top.pos.z - 30.f && probe->Free({far.x, far.y, std::max(ground, pos.z) + 6.f}, kRadius, 150.f) && !probe->Ray({over.x, over.y, top.pos.z + 40.f}, {far.x, far.y, top.pos.z + 40.f}).hit)
+	if (ground > -1e8f && ground < top.pos.z - 30.f && probe->Free({reachOut.x, reachOut.y, std::max(ground, pos.z) + 6.f}, kRadius, 150.f) && !probe->Ray({over.x, over.y, top.pos.z + 40.f}, {reachOut.x, reachOut.y, top.pos.z + 40.f}).hit)
 	{
-		Warp({far.x, far.y, std::max(ground, pos.z) + 4.f}, rise + 18.f, Clamp(200.f / std::max(Len2D(vel), 420.f), 0.24f, 0.44f), Gait::Vault);
+		Warp({reachOut.x, reachOut.y, std::max(ground, pos.z) + 4.f}, rise + 18.f, Clamp(200.f / std::max(Len2D(vel), 420.f), 0.24f, 0.44f), Gait::Vault);
 	}
 	else if (probe->Free({over.x + dir.x * 26.f, over.y + dir.y * 26.f, top.pos.z + 4.f}, kRadius - 6.f, 170.f)) { Warp({over.x + dir.x * 26.f, over.y + dir.y * 26.f, top.pos.z + 3.f}, 22.f, 0.26f, Gait::Vault); }
 	else { return false; }
@@ -308,6 +308,10 @@ void Stride::AirTick(float dt, const StrideInput& in)
 	const float rise = vel.z > 0.f && !in.jumpHeld ? 1.45f : 1.f;
 	vel = {f.x + in.wind.x * dt, f.y + in.wind.y * dt, std::max(vel.z - T.gravity * rise * dt, -3200.f)};
 	if (Len2D(vel) > 200.f && in.control > 0.5f) { yaw += Wrap180(DirYaw(vel) - yaw) * (1.f - std::exp(-7.f * dt)); }
+	// Wedged between steep faces: let a jump work, so nobody is ever stuck.
+	stall = Dist(pos, lastAir) < 60.f * dt ? stall + dt : 0.f;
+	lastAir = pos;
+	if (stall > 0.35f) { offT = 0.f; vel.z = std::max(vel.z, -60.f); }
 	if (!in.canTraverse) { return; }
 
 	if (jumpT < T.jumpBuffer && offT < T.edgeGrace && vel.z <= 40.f)
@@ -478,8 +482,8 @@ void Stride::ClimbTick(float dt, const StrideInput& in)
 		jumpT = 9.f;
 		if (up < -0.3f || !moving)
 		{
-			const bool far = Has(Ability::Backdraft);
-			vel = wall * (far ? 900.f : 520.f) + Vec3(0.f, 0.f, far ? 600.f : 520.f);
+			const bool reachOut = Has(Ability::Backdraft);
+			vel = wall * (reachOut ? 900.f : 520.f) + Vec3(0.f, 0.f, reachOut ? 600.f : 520.f);
 			yaw = DirYaw(wall); noGrab = 0.18f; lastWall = wall; ++kicks;
 			Enter(Gait::Air);
 			Emit(Step::WallKick, 1.f);
