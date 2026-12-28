@@ -16,6 +16,8 @@ $compiler = Get-Compiler
 Write-Host "Unreal Engine $($ue.Version)`n$($ue.Root)"
 if (-not $compiler) { Stop-WithMessage 'No C++ compiler was found. In the Visual Studio Installer, add the workload "Game development with C++".' }
 Write-Host $compiler
+$warning = Test-Toolset $ue
+if ($warning) { Write-Warning $warning }
 
 Invoke-Step 'Compile the editor' $ue.Build "AfterbellEditor Win64 Development -Project=`"$Project`" -WaitMutex"
 

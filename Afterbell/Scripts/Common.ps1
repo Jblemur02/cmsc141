@@ -59,6 +59,26 @@ function Get-Compiler {
     return "$($vs.displayName) $($vs.installationVersion), MSVC toolset $tools"
 }
 
+# Each engine lists the compiler toolsets it was made with. A newer toolset can fail inside the engine's own files.
+# Returns a warning, or nothing when a listed toolset is installed. Unreal picks a listed one by itself.
+function Test-Toolset($Engine) {
+    $file = Join-Path $Engine.Root 'Engine\Config\Windows\Windows_SDK.json'
+    $where = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (-not (Test-Path $file) -or -not (Test-Path $where)) { return }
+    $text = (Get-Content $file | Where-Object { $_ -notmatch '^\s*//' }) -join "`n"
+    $list = ($text | ConvertFrom-Json).PSObject.Properties['PreferredVisualCppVersions']
+    if (-not $list) { return }
+    $wanted = @($list.Value | ForEach-Object { if ("$_" -match '^\s*(\d+\.\d+)') { $Matches[1] } } | Select-Object -Unique)
+    if ($wanted.Count -eq 0) { return }
+    $have = @(& $where -all -products '*' -property installationPath | ForEach-Object {
+            $folder = Join-Path $_ 'VC\Tools\MSVC'
+            if (Test-Path $folder) { Get-ChildItem $folder -Directory | ForEach-Object { $_.Name } }
+        })
+    foreach ($version in $have) { foreach ($each in $wanted) { if ($version.StartsWith("$each.")) { return } } }
+    return "Unreal $($Engine.Short) was made with MSVC toolset $($wanted -join ' or '), but only $($have -join ', ') is installed. " +
+        "If compiling fails, open the Visual Studio Installer, choose Modify > Individual components and add the MSVC build tools $($wanted[0])."
+}
+
 # Runs a program, shows its output, and stops the script when it fails.
 function Invoke-Step([string]$What, [string]$Program, [string]$Arguments) {
     Write-Host "== $What" -ForegroundColor Cyan

@@ -4,7 +4,7 @@
 
 - Windows 11, or Windows 10 64-bit
 - **Unreal Engine 5.8** from the Epic Games Launcher. The code is written to work from 5.6 on, but the project file names 5.8.
-- **Visual Studio** with the workload *Game development with C++*. Use the version that Epic lists for your engine in its release notes.
+- **Visual Studio 2022** (17.14 or later) or **Visual Studio 2026**, with the workload *Game development with C++*. Unreal wants a certain MSVC toolset, and people report that Unreal 5.8 does not compile with toolset 14.51 or newer. `Setup.ps1` reads the right version from your engine and tells you if it is missing.
 - Plenty of free disk space. The engine and Visual Studio alone take tens of gigabytes.
 - A DirectX 12 graphics card
 - Optional: CMake, for the tests that run without Unreal
@@ -50,6 +50,8 @@ To do the asset step inside the editor, open **Tools > Execute Python Script** a
 |---|---|
 | *Unreal Engine 5.6 or newer was not found* | Pass `-EngineRoot` with your engine folder |
 | *No C++ compiler was found* | Open the Visual Studio Installer and add *Game development with C++* |
+| *Unreal ... was made with MSVC toolset ...* | In the Visual Studio Installer, choose **Modify > Individual components** and add the MSVC build tools that the message names |
+| Errors about `hash_map` in Unreal's own files | The same: the newest toolset no longer has it |
 | The editor step fails to compile | Read the first line with `error`. The code has not been compiled in Unreal before, so expect to fix a few lines |
 | *The asset step did not finish* | Search `Saved\Logs\Afterbell.log` for `Afterbell setup` |
 | The map is empty | Run `.\Scripts\Setup.ps1 -RebuildMap` |
