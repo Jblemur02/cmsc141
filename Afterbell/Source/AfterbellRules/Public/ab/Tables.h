@@ -180,6 +180,12 @@ AFTERBELLRULES_API const BossDef& GetBoss(Boss b);
 AFTERBELLRULES_API const FoeDef& GetFoe(Foe f);
 AFTERBELLRULES_API const RegionDef& GetRegion(Region r);
 AFTERBELLRULES_API Tuning& Tune();
+/** Writable tables. The host applies designer data to them once, before a game is set up. */
+AFTERBELLRULES_API WeaponDef& EditWeapon(Weapon w);
+AFTERBELLRULES_API BossDef& EditBoss(Boss b);
+AFTERBELLRULES_API FoeDef& EditFoe(Foe f);
+/** Every move of every weapon, boss and foe. */
+AFTERBELLRULES_API std::vector<Move*> AllMoves();
 
 struct ArtDef { Ability ability; const char* text; float cooldown, range, radius, damage; };
 /** The ten active spirit arts, in tree order. */

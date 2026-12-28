@@ -531,7 +531,10 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	lastPos = in.pos;
 	const float speed = Len2D(in.vel) / d.scale;
 	const float cycle = d.beast ? Lerp(d.p.hip * 0.95f, d.p.hip * 2.6f, Smooth(260.f, 480.f, speed)) : StrideLength(speed);
-	phase = std::fmod(phase + speed * dt / cycle * 2.f * kPi, 2.f * kPi);
+	const float before = phase;
+	phase += speed * dt / cycle * 2.f * kPi;
+	if ((in.gait == Gait::Ground && in.grounded && speed > 25.f) || in.gait == Gait::WallRun) { footfalls += static_cast<int>(std::floor(phase / kPi)) - static_cast<int>(std::floor(before / kPi)); }
+	phase = std::fmod(phase, 2.f * kPi);
 	if (in.gait == Gait::Climb || in.gait == Gait::Ledge) { climb += std::min(Len(moved), 30.f) / (in.gait == Gait::Climb ? 21.f : 17.f); }
 	at = in.pos; facing = in.yaw;
 	if (d.still) { const float hop = look == Look::Gull ? std::max(0.f, std::sin(clock * 3.f)) * 2.f * Smooth(4.f, 20.f, speed) : 0.f; for (Frame3& f : joints) { f = {}; } joints[0].pos = {0.f, 0.f, hop}; fresh = false; return; }

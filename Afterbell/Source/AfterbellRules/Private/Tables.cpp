@@ -308,9 +308,20 @@ std::vector<FoeDef> MakeFoes()
 }
 } // namespace
 
-const WeaponDef& GetWeapon(Weapon w) { static const std::vector<WeaponDef> t = MakeWeapons(); return t[static_cast<size_t>(w)]; }
-const BossDef& GetBoss(Boss b) { static const std::vector<BossDef> t = MakeBosses(); return t[static_cast<size_t>(b)]; }
-const FoeDef& GetFoe(Foe f) { static const std::vector<FoeDef> t = MakeFoes(); return t[static_cast<size_t>(f)]; }
+WeaponDef& EditWeapon(Weapon w) { static std::vector<WeaponDef> t = MakeWeapons(); return t[static_cast<size_t>(w)]; }
+const WeaponDef& GetWeapon(Weapon w) { return EditWeapon(w); }
+BossDef& EditBoss(Boss b) { static std::vector<BossDef> t = MakeBosses(); return t[static_cast<size_t>(b)]; }
+const BossDef& GetBoss(Boss b) { return EditBoss(b); }
+FoeDef& EditFoe(Foe f) { static std::vector<FoeDef> t = MakeFoes(); return t[static_cast<size_t>(f)]; }
+const FoeDef& GetFoe(Foe f) { return EditFoe(f); }
+std::vector<Move*> AllMoves()
+{
+	std::vector<Move*> all;
+	for (int i = 0; i < kWeapons; ++i) { WeaponDef& w = EditWeapon(static_cast<Weapon>(i)); for (Move& m : w.light) { all.push_back(&m); } all.push_back(&w.heavy); all.push_back(&w.finisher); all.push_back(&w.plunge); }
+	for (int i = 0; i < kBosses; ++i) { for (BossMove& m : EditBoss(static_cast<Boss>(i)).moves) { all.push_back(&m.move); } }
+	for (int i = 0; i <= static_cast<int>(Foe::Copy); ++i) { for (Move& m : EditFoe(static_cast<Foe>(i)).moves) { all.push_back(&m); } }
+	return all;
+}
 Tuning& Tune() { static Tuning t; return t; }
 
 const RegionDef& GetRegion(Region r)

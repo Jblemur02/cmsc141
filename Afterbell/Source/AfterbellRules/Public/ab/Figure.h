@@ -118,6 +118,7 @@ public:
 	std::array<Frame3, kJoints> joints;
 	Ribbon scarf[2];
 	float scale = 1.f;
+	int footfalls = 0;               // grows each time a foot lands
 
 	void Reset(Look l) { look = l; fresh = true; phase = 0.f; }
 	void Tick(float dt, const PoseInput& in, const IWorldProbe* probe = nullptr);
