@@ -1,0 +1,208 @@
+#include "ab/Cast.h"
+
+namespace ab
+{
+const Body* Cast::Find(int key) const
+{
+	for (const std::unique_ptr<Body>& b : bodies) { if (b->key == key) { return b.get(); } }
+	return nullptr;
+}
+Body& Cast::Take(int key, Look look)
+{
+	for (const std::unique_ptr<Body>& b : bodies)
+	{
+		if (b->key != key) { continue; }
+		if (b->look != look) { b->look = look; b->anim.Reset(look); b->fresh = true; }
+		b->seen = true;
+		return *b;
+	}
+	bodies.push_back(std::make_unique<Body>());
+	Body& b = *bodies.back();
+	b.key = key; b.look = look; b.seen = true;
+	b.anim.Reset(look);
+	return b;
+}
+
+void Cast::Ghost(const Game& g, const Event& e)
+{
+	const Fighter* f = g.duel.Find(e.a);
+	const bool foe = e.b == 1 && f;
+	if (foe && Dist2D(f->pos, g.stride.pos) > kFar) { return; }
+	const Look look = foe ? (f->IsBoss() ? LookOf(f->boss) : LookOf(f->kind)) : Look::Ren;
+	Body& b = Take(kGhostKey + ghosts++, look);
+	const float hit = e.v > 0.05f ? e.v : 0.f;
+	b.veil = foe ? Veil::Gold : Veil::Echo;
+	b.left = hit > 0.f ? hit + 0.28f : 0.45f;
+	b.shadow = false; b.fade = 0.75f;
+	if (foe) { b.pose = PoseOf(*f, &g.duel.boss); }
+	else
+	{
+		const Weapon w = g.duel.hero.Current();
+		b.pose = PoseOf(g.duel.hero, g.stride);
+		b.ghost = GetWeapon(w).light[2];
+	}
+	if (foe && f->mv) { b.ghost = *f->mv; }
+	b.pose.pos = e.pos; b.pose.yaw = Len2D(e.dir) > 0.01f ? DirYaw(e.dir) : b.pose.yaw; b.pose.vel = {};
+	b.pose.gait = Gait::Ground; b.pose.grounded = true; b.pose.armed = true;
+	b.pose.move = nullptr; b.pose.act = Act::Free;
+	if (hit > 0.f && !b.ghost.strikes.empty()) { b.pose.act = Act::Attack; b.pose.move = &b.ghost; b.pose.t = std::max(0.f, b.ghost.FirstHit() - hit); b.pose.hold = b.ghost.total; }
+	b.main = b.pose.main; b.off = b.pose.off;
+}
+
+void Cast::Tick(float dt, const Game& g)
+{
+	for (const std::unique_ptr<Body>& b : bodies) { b->seen = false; }
+	models.clear();
+	const Vec3 me = g.stride.pos;
+
+	{
+		Body& b = Take(kHeroKey, Look::Ren);
+		b.pose = PoseOf(g.duel.hero, g.stride);
+		b.main = b.pose.main; b.off = b.pose.off; b.awake = g.duel.hero.awake;
+		b.halo = g.duel.hero.Awake(Weapon::TollGlaive);
+		b.pose.vel = g.stride.vel + g.duel.hero.vel;
+	}
+
+	// The ferry leaves with her aboard and waits above the clouds until it is answered.
+	const Vec3 way = g.world->ferryTo - g.world->ferryFrom, boat = g.Ferry();
+	if (!g.world->layers.test(static_cast<size_t>(Layer::FerryGone)) && Len2D(way) > 1.f && g.Clock() < 170.0 && !g.prog.Has(Boss::Bellkeeper))
+	{
+		const float yaw = DirYaw(way), bob = 9.f * std::sin(static_cast<float>(std::fmod(g.Clock(), 1000.0)) * 0.9f);
+		models.push_back({kSisterKey, false, static_cast<int>(Piece::Ferry), boat + Vec3(0.f, 0.f, bob), {0.f, yaw, 0.f}, {1.f, 1.f, 1.f}, Veil::None});
+		Body& b = Take(kSisterKey, Look::Sister);
+		b.pose = PoseInput();
+		b.pose.pos = boat - YawDir(yaw) * 640.f + Vec3(0.f, 0.f, bob + 62.f); b.pose.yaw = DirYaw(me - boat); b.pose.talking = g.phase == Phase::Intro; b.pose.armed = false;
+	}
+
+	for (const Fighter& f : g.duel.foes)
+	{
+		if (Dist2D(f.pos, me) > kFar * 1.4f) { continue; }
+		Body& b = Take(kFoeKey + f.id, f.IsBoss() ? LookOf(f.boss) : LookOf(f.kind));
+		b.pose = PoseOf(f, &g.duel.boss);
+		b.main = b.pose.main; b.off = b.pose.off; b.shadow = f.shadow;
+		b.veil = f.kind == Foe::Copy ? Veil::Violet : Veil::None;
+		const float want = f.act == Act::Dead ? Clamp01(1.6f - f.t) : (f.hidden && f.reveal <= 0.f ? 0.10f : 1.f);
+		b.fade = Approach(b.fresh ? want : b.fade, want, dt * 5.f);
+	}
+
+	// People, animals and spirits. The nearest ones win when a square is crowded.
+	std::vector<std::pair<float, int>> close;
+	for (size_t i = 0; i < g.world->things.size(); ++i)
+	{
+		const Thing& t = g.world->things[i];
+		if (std::fabs(t.pos.x - me.x) > kFar + 3000.f || std::fabs(t.pos.y - me.y) > kFar + 3000.f || !g.ThingShown(i)) { continue; }
+		const float d = Dist2D(t.pos, me);
+		switch (t.kind)
+		{
+		case ThingKind::Resident: case ThingKind::LostSpirit: case ThingKind::Evacuee: case ThingKind::Chorister: if (d < kFar) { close.push_back({d, static_cast<int>(i)}); } break;
+		case ThingKind::Relic:
+			if (t.text == "cat") { if (d < kFar) { close.push_back({d, static_cast<int>(i)}); } }
+			else if (t.text == "hook") { models.push_back({kThingKey + static_cast<int>(i), true, static_cast<int>(Gear::Hook), t.pos + Vec3(0.f, 0.f, 24.f), {-70.f, t.yaw, 0.f}, {1.f, 1.f, 1.f}, Veil::None}); }
+			else if (t.text != "dummy") { models.push_back({kThingKey + static_cast<int>(i), false, static_cast<int>(Piece::Slab), t.pos + Vec3(0.f, 0.f, 46.f), {76.f, t.yaw, 0.f}, {0.16f, 0.32f, 0.20f}, Veil::None}); }
+			break;
+		case ThingKind::Supply: models.push_back({kThingKey + static_cast<int>(i), false, static_cast<int>(Piece::CedarSmall), t.pos, {0.f, static_cast<float>(i * 67 % 360), 0.f}, {0.16f, 0.16f, 0.09f}, Veil::None}); break;
+		default: break;
+		}
+	}
+	std::sort(close.begin(), close.end());
+	if (close.size() > static_cast<size_t>(kMostThings)) { close.resize(static_cast<size_t>(kMostThings)); }
+	for (const std::pair<float, int>& c : close)
+	{
+		const size_t i = static_cast<size_t>(c.second);
+		const Thing& t = g.world->things[i];
+		Body& b = Take(kThingKey + c.second, LookOf(t));
+		const Vec3 p = g.ThingPos(i);
+		const Vec3 v = b.fresh || dt <= 0.f ? Vec3() : (p - b.last) * (1.f / dt);
+		b.last = p;
+		b.pose.pos = p; b.pose.armed = false;
+		b.pose.vel = Len2D(v) > 700.f ? Vec3() : DampV(b.pose.vel, Flat(v), 8.f, dt);
+		const bool moves = Len2D(b.pose.vel) > 25.f;
+		b.pose.yaw = moves ? DirYaw(b.pose.vel) : t.yaw;
+		const float turn = Wrap180(DirYaw(me - p) - b.pose.yaw);
+		b.pose.talking = g.prompt.thing == c.second && g.prompt.verb == Verb::Talk;
+		if (b.pose.talking && !moves) { b.pose.yaw += Clamp(turn, -60.f, 60.f); }
+		b.pose.look = c.first < 700.f && std::fabs(turn) < 110.f ? Clamp(turn, -65.f, 65.f) : 0.f;
+		b.veil = t.kind == ThingKind::LostSpirit || t.look == 23 ? Veil::Pale : Veil::None;
+		b.shadow = b.veil == Veil::None;
+		b.fade = b.veil == Veil::Pale ? 0.7f : 1.f;
+	}
+
+	for (const Event& e : g.events) { if (e.type == Ev::EchoSpawn) { Ghost(g, e); } }
+
+	// Props that the duel creates.
+	for (const Prop& p : g.duel.props)
+	{
+		if (!p.alive || p.life <= 0.f || Dist2D(p.pos, me) > kFar) { continue; }
+		Piece piece = Piece::Count;
+		Veil veil = Veil::None;
+		switch (p.kind)
+		{
+		case PropKind::WebAnchor: piece = Piece::Barrel; veil = Veil::Pale; break;
+		case PropKind::DeadTree: piece = Piece::DeadTree; break;
+		case PropKind::ChainLink: piece = Piece::Bollard; veil = p.open ? Veil::Gold : Veil::None; break;
+		case PropKind::Vent: piece = Piece::Chimney; break;
+		case PropKind::Slab: piece = Piece::Slab; break;
+		case PropKind::Pillar: piece = Piece::Column; break;
+		case PropKind::Barrier: piece = Piece::Wall; veil = Veil::Echo; break;
+		case PropKind::Decoy: case PropKind::TideMark:
+		{
+			Body& b = Take(kGhostKey - 1 - p.id, Look::Ren);
+			if (b.fresh) { b.pose = PoseOf(g.duel.hero, g.stride); b.pose.act = Act::Free; b.pose.move = nullptr; b.pose.gait = Gait::Ground; b.pose.grounded = true; b.pose.vel = {}; }
+			b.pose.pos = p.pos; b.main = b.pose.main; b.off = b.pose.off;
+			b.veil = Veil::Echo; b.shadow = false; b.fade = 0.55f * Clamp01(p.life * 3.f);
+			break;
+		}
+		default: break;
+		}
+		if (piece == Piece::Count) { continue; }
+		const KitMesh& k = GetPiece(piece);
+		const float wide = std::max(std::max(k.hi.x, -k.lo.x), 1.f), deep = std::max(std::max(k.hi.y, -k.lo.y), 1.f), tall = std::max(k.hi.z, 1.f);
+		Vec3 s(p.radius / wide, p.radius / deep, p.height / tall);
+		if (piece == Piece::DeadTree) { const float u = p.height / tall; s = {u, u, u}; }
+		if (piece == Piece::Slab) { s.z = 1.4f; }
+		if (piece == Piece::Wall) { s = {0.4f, p.radius / deep, p.height / tall}; }
+		Vec3 at = p.pos;
+		if (piece == Piece::Slab) { at.z += 12.f; }
+		models.push_back({kGhostKey - 100000 + p.id, false, static_cast<int>(piece), at, {0.f, p.yaw, 0.f}, s, veil});
+	}
+	for (const Shot& s : g.duel.shots)
+	{
+		const bool arrow = s.hero && !s.wave && g.duel.hero.Current() == Weapon::HushBow;
+		if (arrow) { models.push_back({kGhostKey - 200000 + s.id, true, static_cast<int>(Gear::Arrow), s.pos, {std::atan2(s.vel.z, Len2D(s.vel)) / kDeg, DirYaw(s.vel), 0.f}, {1.f, 1.f, 1.f}, s.echo ? Veil::Echo : Veil::None}); }
+	}
+
+	for (size_t i = 0; i < bodies.size();)
+	{
+		Body& b = *bodies[i];
+		if (b.key >= kGhostKey) { b.seen = b.left > 0.f; b.left -= dt; b.pose.t += dt; if (b.left < 0.25f) { b.fade = std::min(b.fade, std::max(b.left, 0.f) * 3.f); } }
+		if (!b.seen) { b.fade -= dt * 3.f; if (b.fade <= 0.f || b.key == kSisterKey) { bodies[i] = std::move(bodies.back()); bodies.pop_back(); continue; } }
+		b.anim.Tick(dt, b.pose, b.key == kHeroKey || Dist2D(b.pose.pos, me) < 2500.f ? g.probe : nullptr);
+		b.fresh = false;
+		++i;
+	}
+}
+
+void Cast::Cloth(const Ribbon& r, MeshPart& out)
+{
+	const size_t n = r.p.size();
+	if (n < 2) { return; }
+	const uint32_t base = static_cast<uint32_t>(out.pos.size());
+	Vec3 side(0.f, 1.f, 0.f);
+	float along = 0.f;
+	for (size_t i = 0; i < n; ++i)
+	{
+		const Vec3 dir = Norm(r.p[std::min(i + 1, n - 1)] - r.p[i > 0 ? i - 1 : 0], {0.f, 0.f, -1.f});
+		// Cloth hangs with its width level, so it reads from behind and from the side.
+		Vec3 s = Cross(dir, Vec3(0.f, 0.f, 1.f));
+		if (Len(s) < 0.2f) { s = side; }
+		side = Norm(side * 0.6f + Norm(s) * (Dot(s, side) < 0.f ? -0.4f : 0.4f));
+		const float w = r.width * (0.75f + 0.45f * static_cast<float>(i) / static_cast<float>(n - 1)) * 0.5f;
+		const Vec3 nrm = Norm(Cross(dir, side));
+		if (i > 0) { along += Dist(r.p[i], r.p[i - 1]); }
+		out.pos.push_back(r.p[i] - side * w); out.pos.push_back(r.p[i] + side * w);
+		out.nrm.push_back(nrm); out.nrm.push_back(nrm);
+		out.uv.push_back({0.f, along / 40.f}); out.uv.push_back({w / 20.f, along / 40.f});
+		if (i + 1 < n) { const uint32_t a = base + static_cast<uint32_t>(i) * 2; for (const uint32_t k : {a, a + 1, a + 2, a + 2, a + 1, a + 3}) { out.idx.push_back(k); } }
+	}
+}
+} // namespace ab

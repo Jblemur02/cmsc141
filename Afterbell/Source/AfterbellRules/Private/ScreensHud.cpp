@@ -1,0 +1,243 @@
+#include "ab/Screens.h"
+#include "ScreenInk.h"
+#include <cstdio>
+
+namespace ab
+{
+namespace
+{
+std::string Num(int n) { return std::to_string(n); }
+std::string Clock(float s) { char b[32]; const int t = std::max(0, static_cast<int>(std::ceil(s))); std::snprintf(b, sizeof(b), "%d:%02d", t / 60, t % 60); return b; }
+} // namespace
+
+void Screens::Take(Game& g)
+{
+	for (const Note& n : g.notes)
+	{
+		switch (n.kind)
+		{
+		case NoteKind::Title: case NoteKind::Ending: cards.push_back({n.a, n.b, 0.f, true}); if (cards.size() > 4) { cards.erase(cards.begin()); } Sound(n.kind == NoteKind::Ending ? "toll" : "note"); break;
+		case NoteKind::Talk: talk = {n.a, n.b, 0.f, false}; Sound("talk"); break;
+		case NoteKind::Quest: toasts.push_back({n.a, n.b, 0.f, kBronze}); Sound("quest"); break;
+		case NoteKind::QuestDone: toasts.push_back({n.a + " complete", n.b, 0.f, kTeal}); Sound("quest"); break;
+		case NoteKind::Reward: toasts.push_back({n.a, n.b, 0.f, kTeal}); Sound(n.a.rfind("Level", 0) == 0 ? "level" : "note"); break;
+		case NoteKind::Denied: toasts.push_back({n.a, n.b, 0.f, kRed}); Sound("ui_back"); break;
+		default: toasts.push_back({n.a, n.b, 0.f, kDim}); Sound("note"); break;
+		}
+		if (toasts.size() > 5) { toasts.erase(toasts.begin()); }
+	}
+	g.notes.clear();
+}
+
+void Screens::Feed(float dt, Game&)
+{
+	for (size_t i = 0; i < toasts.size();) { toasts[i].t += dt; if (toasts[i].t > 6.f) { toasts.erase(toasts.begin() + static_cast<ptrdiff_t>(i)); } else { ++i; } }
+	float y = 190.f;
+	for (const Toast& t : toasts)
+	{
+		const float a = Clamp01(t.t * 5.f) * Clamp01((6.f - t.t) * 2.f), tw = 480.f, x = w - 60.f - tw + (1.f - Clamp01(t.t * 5.f)) * 40.f;
+		const float th = t.b.empty() ? 0.f : 22.f * canvas.textScale * 1.32f * static_cast<float>(canvas.Wrap(t.b, tw - 40.f, 22.f).size());
+		canvas.Box(x, y, tw, 52.f * canvas.textScale + th, kNight.Dim(0.78f * a)); canvas.Box(x, y, 4.f, 52.f * canvas.textScale + th, t.c.Dim(a));
+		canvas.Text(x + 22.f, y + 11.f, 25.f, t.a, kPaper.Dim(a), Align::Left, Face::Bold);
+		if (!t.b.empty()) { canvas.Para(x + 22.f, y + 11.f + 32.f * canvas.textScale, tw - 40.f, 22.f, t.b, kDim.Dim(a)); }
+		y += 62.f * canvas.textScale + th;
+	}
+	if (Menu()) { return; }
+	if (!cards.empty())
+	{
+		Card& c = cards.front();
+		c.t += dt;
+		const float len = cards.size() > 1 ? 3.0f : 4.6f, a = Clamp01(c.t * 2.5f) * Clamp01((len - c.t) * 2.f);
+		if (!c.a.empty()) { canvas.Text(w * 0.5f, 236.f, 64.f, c.a, kPaper.Dim(a), Align::Centre, Face::Title, true); }
+		const float tw = canvas.Measure(c.a, 64.f, Face::Title) * 0.5f;
+		if (!c.a.empty()) { canvas.Box(w * 0.5f - tw * a, 322.f, tw * 2.f * a, 2.f, kBronze.Dim(a)); }
+		canvas.Para(w * 0.5f - 520.f, c.a.empty() ? 300.f : 336.f, 1040.f, c.a.empty() ? 34.f : 27.f, c.b, (c.a.empty() ? kPaper : kDim).Dim(a), Face::Body, Align::Centre, true);
+		if (c.t > len) { cards.erase(cards.begin()); }
+	}
+	if (!talk.b.empty())
+	{
+		talk.t += dt;
+		const float len = 2.6f + 0.055f * static_cast<float>(talk.b.size()), a = Clamp01(talk.t * 5.f) * Clamp01((len - talk.t) * 3.f), pw = 1000.f;
+		const float lines = static_cast<float>(canvas.Wrap(talk.b, pw - 80.f, 28.f).size()), h = lines * 28.f * canvas.textScale * 1.32f + (talk.a.empty() ? 36.f : 74.f), y0 = 850.f - h;
+		canvas.Box(w * 0.5f - pw * 0.5f, y0, pw, h, kNight.Dim(0.74f * a));
+		if (!talk.a.empty()) { canvas.Text(w * 0.5f, y0 + 14.f, 24.f, talk.a, kBronze.Dim(a), Align::Centre, Face::Bold); }
+		canvas.Para(w * 0.5f - pw * 0.5f + 40.f, y0 + (talk.a.empty() ? 18.f : 50.f), pw - 80.f, 28.f, talk.b, kPaper.Dim(a), Face::Body, Align::Centre);
+		if (talk.t > len) { talk = {}; }
+	}
+}
+
+void Screens::Compass(const Game& g)
+{
+	const float cx = w * 0.5f, half = 330.f, y = 46.f;
+	canvas.Fade(cx - half, y - 16.f, half, 44.f, kNight.Dim(0.f), kNight.Dim(0.55f), true); canvas.Fade(cx, y - 16.f, half, 44.f, kNight.Dim(0.55f), kNight.Dim(0.f), true);
+	const auto place = [&](float yaw, float& x) { const float d = Wrap180(yaw - g.lens.yaw); x = cx + d / 80.f * half; return std::fabs(d) < 78.f; };
+	static const char* names[8] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+	float x = 0.f;
+	for (int i = 0; i < 24; ++i)
+	{
+		if (!place(static_cast<float>(i) * 15.f, x)) { continue; }
+		const float a = Clamp01((half - std::fabs(x - cx)) / 80.f);
+		if (i % 3 == 0) { canvas.Text(x, y - 13.f, i % 6 == 0 ? 25.f : 20.f, names[i / 3], (i % 6 == 0 ? kPaper : kDim).Dim(a), Align::Centre, Face::Bold); }
+		else { canvas.Box(x - 1.f, y - 3.f, 2.f, 8.f, kDim.Dim(0.7f * a)); }
+	}
+	const Vec3 me = g.stride.pos;
+	const auto mark = [&](const Vec3& p, const Ink& c, int sides, bool far)
+	{
+		float mx = 0.f;
+		if (!place(DirYaw(p - me), mx)) { if (!far) { return; } mx = Clamp(mx, cx - half + 10.f, cx + half - 10.f); }
+		canvas.Disc(mx, y + 22.f, 7.f, c, sides);
+		if (far) { canvas.Text(mx, y + 32.f, 19.f, Num(static_cast<int>(Dist2D(p, me) / 100.f)) + " m", kPaper, Align::Centre, Face::Bold, true); }
+	};
+	for (const Thing& t : g.world->things) { if (t.kind == ThingKind::Shrine && Dist2D(t.pos, me) < 30000.f && g.prog.shrines.count(t.id)) { mark(t.pos, kTeal, 4, false); } }
+	for (const Pin& p : g.prog.pins) { if (Dist2D(p.pos, me) < 60000.f) { mark(p.pos, kSky, 3, false); } }
+	if (!g.prog.tracked.empty()) { int n = 0; for (const Vec3& p : g.quests.Markers(g.prog.tracked)) { if (n++ < 3) { mark(p, kBronze, 4, n == 1); } } }
+}
+
+void Screens::Bars(const Game& g)
+{
+	const Hero& h = g.duel.hero;
+	const float mh = h.MaxHp(g.book), mg = h.MaxGuard(g.book);
+	const float x = 60.f, y = 958.f, hw = std::min(420.f * mh / 100.f, 640.f), gw = std::min(420.f * mg / 100.f, 640.f), hk = Clamp01(h.hp / mh);
+	hurt = std::max(hurt - 0.012f, hk);
+	canvas.Box(x - 3.f, y - 3.f, hw + 6.f, 22.f, kNight.Dim(0.75f)); canvas.Box(x, y, hw * hurt, 16.f, kPaper.Dim(0.35f)); canvas.Box(x, y, hw * hk, 16.f, hk < 0.3f ? kRed : Ink{0.72f, 0.24f, 0.18f, 1.f});
+	canvas.Box(x - 3.f, y + 24.f, gw + 6.f, 14.f, kNight.Dim(0.75f)); canvas.Box(x, y + 27.f, gw * Clamp01(h.guard / mg), 8.f, h.act == Act::GuardBroken ? kRed : kBronze);
+	for (int i = 0; i < std::max(h.heals, 0) && i < 9; ++i) { canvas.Disc(x + 10.f + 26.f * static_cast<float>(i), y + 60.f, 8.f, kGreen); }
+	// Echo charges: three cut diamonds that read by shape as well as colour.
+	for (int i = 0; i < 3; ++i)
+	{
+		const float cx = x + 18.f + 44.f * static_cast<float>(i), cy = y - 32.f;
+		canvas.Disc(cx, cy, 17.f, kNight.Dim(0.8f), 4);
+		if (i < h.charges) { canvas.Disc(cx, cy, 13.f, kSky, 4); } else { canvas.Ring(cx, cy, 13.f, 2.f, kSky.Dim(0.5f), 0.f, 360.f, 4); }
+	}
+	const Weapon now = h.Current(), other = h.slots[1 - h.active];
+	canvas.Text(x + 152.f, y - 48.f, 27.f, GetWeapon(now).name, kPaper, Align::Left, Face::Bold, true);
+	if (other != Weapon::Count && other != now) { const float tw = canvas.Measure(GetWeapon(now).name, 27.f, Face::Bold); canvas.Text(x + 172.f + tw, y - 44.f, 21.f, GetWeapon(other).name, kDim, Align::Left, Face::Body, true); }
+	if (h.awake > 0.f)
+	{
+		const float k = Clamp01(h.awake / std::max(h.awakeMax, 0.1f));
+		canvas.Text(x, y - 104.f, 30.f, GetWeapon(h.awakeWeapon).awakening, kSky, Align::Left, Face::Title, true); canvas.Box(x, y - 64.f, 300.f * k, 4.f, kSky);
+	}
+	else if (h.charges >= Tune().maxCharges) { canvas.Text(x, y - 92.f, 23.f, (in->gamepad ? "LB and LT to awaken" : KeyOf(Bind::Awaken) + " to awaken"), kSky.Dim(0.6f + 0.4f * std::sin(clock * 4.f)), Align::Left, Face::Bold, true); }
+
+	// Spirit arts sit on the right, each with its own key.
+	int shown = 0;
+	for (int i = 0; i < 4; ++i) { shown += h.arts[i] >= 0 ? 1 : 0; }
+	for (int i = 0; i < 4 && shown > 0; ++i)
+	{
+		const float bx = w - 60.f - 100.f * static_cast<float>(4 - i) + 12.f, by = 946.f;
+		canvas.Box(bx, by, 88.f, 72.f, kNight.Dim(0.7f)); canvas.Frame(bx, by, 88.f, 72.f, 2.f, kSchool[4].Dim(h.arts[i] >= 0 ? 0.9f : 0.3f));
+		if (h.arts[i] < 0) { continue; }
+		const float cool = h.artCool[h.arts[i]], all = GetArt(h.arts[i]).cooldown / g.book.Mul(Stat::ArtCooldown);
+		const std::string& name = g.graph.At(g.graph.NodeOf(GetArt(h.arts[i]).ability)).name;
+		const std::vector<std::string> l = canvas.Wrap(name, 82.f, 18.f, Face::Bold);
+		for (size_t k = 0; k < l.size() && k < 2; ++k) { canvas.Text(bx + 44.f, by + (l.size() > 1 ? 10.f : 22.f) + 24.f * static_cast<float>(k), 18.f, l[k], cool > 0.f ? kFaint : kPaper, Align::Centre, Face::Bold); }
+		if (cool > 0.f) { const float k = Clamp01(cool / std::max(all, 0.1f)); canvas.Box(bx + 2.f, by + 70.f - 68.f * k, 84.f, 68.f * k, kSchool[4].Dim(0.35f)); }
+		if (prefs->On(Opt::HoldPrompts)) { canvas.Text(bx + 44.f, by + 76.f, 18.f, in->gamepad ? (i == 0 ? "up" : i == 1 ? "right" : i == 2 ? "down" : "left") : KeyLabel(prefs->key[static_cast<int>(Bind::Art1) + i]), kDim, Align::Centre, Face::Bold, true); }
+	}
+}
+
+void Screens::Hud(float dt, Game& g)
+{
+	if (g.phase == Phase::Title) { return; }
+	if (g.phase == Phase::Intro)
+	{
+		const float bar = 92.f * Clamp01((6.6f - g.phaseT) * 2.f);
+		canvas.Box(0.f, 0.f, w, bar, {0.f, 0.f, 0.f, 1.f}); canvas.Box(0.f, 1080.f - bar, w, bar, {0.f, 0.f, 0.f, 1.f});
+		canvas.Box(0.f, 0.f, w, 1080.f, {0.f, 0.f, 0.f, Clamp01(1.f - g.phaseT * 1.1f)});
+		canvas.Text(w - 60.f, 1036.f, 21.f, KeyOf(Bind::Jump) + " to begin", kDim, Align::Right);
+		Feed(dt, g);
+		return;
+	}
+	const Hero& h = g.duel.hero;
+	const float hk = Clamp01(h.hp / h.MaxHp(g.book));
+	if (hk < lastHp - 0.001f) { hurtT = 0.5f; }
+	lastHp = hk; hurtT = std::max(0.f, hurtT - dt);
+	const float edge = std::max(hurtT * 0.9f, hk < 0.3f && g.phase == Phase::Play ? 0.22f + 0.08f * std::sin(clock * 5.f) : 0.f);
+	if (edge > 0.f) { const Ink c = kRed.Dim(edge), z = kRed.Dim(0.f); canvas.Fade(0.f, 0.f, w, 170.f, c, z); canvas.Fade(0.f, 910.f, w, 170.f, z, c); canvas.Fade(0.f, 0.f, 200.f, 1080.f, c, z, true); canvas.Fade(w - 200.f, 0.f, 200.f, 1080.f, z, c, true); }
+
+	Compass(g);
+	Bars(g);
+
+	// What to do next.
+	if (!g.prog.tracked.empty() && !g.duel.boss.Active())
+	{
+		const QuestDef* d = g.quests.Def(g.prog.tracked);
+		if (d) { canvas.Text(60.f, 40.f, 25.f, d->name, kBronze, Align::Left, Face::Bold, true); canvas.Para(60.f, 74.f, 470.f, 23.f, g.quests.Line(d->id), kPaper, Face::Body, Align::Left, true); }
+	}
+	float ty = 130.f;
+	const auto timer = [&](const std::string& a, float left) { canvas.Text(w * 0.5f, ty, 40.f, Clock(left), left < 10.f ? kRed : kPaper, Align::Centre, Face::Title, true); canvas.Text(w * 0.5f, ty + 48.f, 22.f, a, kDim, Align::Centre, Face::Body, true); ty += 84.f; };
+	if (g.trial.On()) { const Thing* t = g.world->FindThing(g.trial.id); const std::string name = t ? t->name : "Trial"; if (g.trial.limit > 0.f) { timer(g.trial.race ? name + ", flag " + Num(static_cast<int>(g.trial.mark) + 1) + " of " + Num(static_cast<int>(g.trial.course.size())) : name + ", wave " + Num(std::max(g.trial.wave, 1)) + " of 3", g.trial.limit - g.trial.t); } }
+	if (!g.quests.timed.empty()) { const QuestDef* d = g.quests.Def(g.quests.timed); timer(d ? d->name : "", g.quests.limit - g.quests.clock); }
+	if (World::RegionAt(g.stride.pos) == Region::DrownedHarbor && !g.duel.boss.Active()) { canvas.Text(w * 0.5f, ty, 23.f, (g.tideHigh ? "High water. Turns in " : "Low water. Turns in ") + Clock(g.tideLeft), g.tideHigh ? kSky : kDim, Align::Centre, Face::Bold, true); }
+
+	// Names, health and warnings over the people in the fight.
+	float sx = 0.f, sy = 0.f;
+	for (const Fighter& f : g.duel.foes)
+	{
+		if (!f.Alive() || f.IsBoss() || f.kind == Foe::Dummy || (f.hidden && f.reveal <= 0.f) || Dist(f.pos, g.stride.pos) > 3200.f) { continue; }
+		const bool locked = g.lock.id == f.id;
+		if (!locked && f.hp >= f.maxHp && f.guard >= f.maxGuard && f.mark <= 0.f) { continue; }
+		if (!Project(g, f.pos + Vec3(0.f, 0.f, f.height + 34.f), sx, sy)) { continue; }
+		canvas.Box(sx - 47.f, sy - 3.f, 94.f, 12.f, kNight.Dim(0.7f)); canvas.Box(sx - 45.f, sy - 1.f, 90.f * Clamp01(f.hp / f.maxHp), 5.f, kRed); canvas.Box(sx - 45.f, sy + 5.f, 90.f * Clamp01(f.guard / std::max(f.maxGuard, 1.f)), 2.f, kBronze);
+		if (locked) { canvas.Text(sx, sy - 32.f, 20.f, f.Name(), kPaper, Align::Centre, Face::Bold, true); }
+		if (f.mark > 0.f) { canvas.Ring(sx + 60.f, sy + 3.f, 7.f, 2.5f, kSchool[4]); }
+	}
+	if (const Fighter* f = g.duel.Find(g.lock.id))
+	{
+		if (Project(g, f->pos + Vec3(0.f, 0.f, f->height * 0.62f), sx, sy))
+		{
+			const Ink c = f->Open() ? kSky : kPaper;
+			canvas.Disc(sx, sy, 6.f, c); canvas.Ring(sx, sy, 17.f, 2.5f, c.Dim(0.9f), 30.f, 300.f);
+			const bool opened = (f->act == Act::GuardBroken || f->act == Act::Exposed);
+			if (opened) { canvas.Text(sx, sy + 26.f, 21.f, "Open", kSky, Align::Centre, Face::Bold, true); }
+		}
+	}
+	if (g.duel.boss.Active())
+	{
+		if (const Fighter* f = g.duel.Find(g.duel.boss.fighter))
+		{
+			const float bw = std::min(900.f, w - 1000.f > 500.f ? 900.f : w * 0.5f), x = w * 0.5f - bw * 0.5f, y = 880.f;
+			canvas.Text(x, y - 40.f, 30.f, f->Name(), kPaper, Align::Left, Face::Title, true); canvas.Text(x + bw, y - 32.f, 21.f, GetBoss(f->boss).title, kDim, Align::Right, Face::Body, true);
+			canvas.Box(x - 3.f, y - 3.f, bw + 6.f, 26.f, kNight.Dim(0.8f)); canvas.Box(x, y, bw * Clamp01(f->hp / f->maxHp), 12.f, kRed); canvas.Box(x, y + 15.f, bw * Clamp01(f->guard / std::max(f->maxGuard, 1.f)), 5.f, f->Open() ? kSky : kBronze);
+			if (g.duel.boss.id == Boss::PorcelainRegent) { for (int i = 0; i < 3; ++i) { const bool up = g.duel.boss.arm[i] > 0.f; canvas.Disc(x + bw * 0.5f - 30.f + 30.f * static_cast<float>(i), y + 34.f, 7.f, up ? kPaper : kFaint.Dim(0.5f)); } }
+		}
+	}
+
+	// Grip is shown beside the body, where the eyes already are.
+	const bool uses = g.stride.OnWall() || g.stride.grip < 0.995f;
+	gripT = Approach(gripT, uses ? 1.f : 0.f, dt * 4.f);
+	if (gripT > 0.f && Project(g, g.stride.pos + Vec3(0.f, 0.f, 120.f), sx, sy))
+	{
+		const Ink c = g.stride.grip < 0.25f ? kRed : kTeal;
+		canvas.Ring(sx + 78.f, sy, 22.f, 7.f, kNight.Dim(0.7f * gripT)); canvas.Ring(sx + 78.f, sy, 22.f, 5.f, c.Dim(gripT), 0.f, 360.f * Clamp01(g.stride.grip));
+		if (g.stride.gait == Gait::Ledge) { canvas.Text(sx + 78.f, sy + 30.f, 18.f, "Resting", kDim.Dim(gripT), Align::Centre, Face::Bold, true); }
+	}
+	if (g.stride.gait == Gait::Cloud) { canvas.Box(w * 0.5f - 90.f, 700.f, 180.f, 6.f, kNight.Dim(0.7f)); canvas.Box(w * 0.5f - 90.f, 700.f, 180.f * Clamp01(g.stride.CloudLeft() / Tune().cloudWalkTime), 6.f, kSky); }
+
+	if (g.prompt.verb != Verb::None && !g.duel.InFight() && talk.b.empty())
+	{
+		const float tw = canvas.Measure(g.prompt.text, 27.f, Face::Bold), kw = 58.f, x = w * 0.5f - (tw + kw + 34.f) * 0.5f, y = 770.f;
+		canvas.Box(x - 16.f, y - 10.f, tw + kw + 66.f, 56.f, kNight.Dim(0.72f));
+		canvas.Box(x, y, kw, 36.f, kPaper); canvas.Text(x + kw * 0.5f, y + 4.f, 24.f, KeyOf(Bind::Interact), kNight, Align::Centre, Face::Bold);
+		canvas.Text(x + kw + 18.f, y + 1.f, 27.f, g.prompt.text, g.prompt.verb == Verb::Asleep ? kDim : kPaper, Align::Left, Face::Bold);
+	}
+	if (g.phase == Phase::Dead)
+	{
+		const float a = Clamp01((g.phaseT - 0.6f) * 1.2f);
+		canvas.Box(0.f, 0.f, w, 1080.f, kNight.Dim(0.75f * a)); canvas.Text(w * 0.5f, 440.f, 72.f, "The river almost had you", kPaper.Dim(a), Align::Centre, Face::Title);
+		canvas.Text(w * 0.5f, 546.f, 27.f, "Returning to the last shrine. Mastery and points are kept.", kDim.Dim(a), Align::Centre);
+	}
+	Feed(dt, g);
+	if (streamed)
+	{
+		const float x = w - 104.f, y = 26.f;
+		const bool hot = Hot(x, y, 64.f, 56.f);
+		canvas.Box(x, y, 64.f, 56.f, hot ? Ink{0.20f, 0.42f, 0.42f, 0.95f} : kNight.Dim(0.7f)); canvas.Box(x + 22.f, y + 15.f, 7.f, 26.f, kPaper); canvas.Box(x + 36.f, y + 15.f, 7.f, 26.f, kPaper);
+		if (hot && click) { Open(Page::System); return; }
+	}
+	if (loading || g.travelling)
+	{
+		canvas.Box(0.f, 0.f, w, 1080.f, kNight); canvas.Ring(w * 0.5f, 500.f, 46.f, 8.f, kPaper.Dim(0.9f), clock * 160.f, 300.f); canvas.Text(w * 0.5f, 600.f, 28.f, "Crossing over", kDim, Align::Centre, Face::Title);
+	}
+}
+} // namespace ab

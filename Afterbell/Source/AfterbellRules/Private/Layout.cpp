@@ -646,7 +646,7 @@ void Maker::Court()
 	const Vec3 names[3] = {OnLand(962.f, 668.f), OnLand(1080.f, 598.f), At(1060.f, 886.f, 298.f)};
 	for (int i = 0; i < 3; ++i) { char id[16]; std::snprintf(id, sizeof(id), "name-%d", i + 1); w.AddThing(ThingKind::Relic, id, "Carved name", w.building, names[i], 0.f, "name"); }
 	for (int i = 0; i < 4; ++i) { char id[24]; std::snprintf(id, sizeof(id), "shade-%02d", i); Thing& t = w.AddThing(ThingKind::Resident, id, "Wandering spirit", w.building, OnLand(926.f + 9.f * static_cast<float>(i), 634.f), 0.f); t.look = 23; t.path = {t.pos, OnLand(926.f + 9.f * static_cast<float>(i), 648.f)}; t.reach = 160.f; }
-	Discovery("note-court", "A child's drawing", At(955.f, 893.f, 298.05f) + Vec3(900.f, -900.f, 0.f), "Two figures on a roof. One is coloured in. The other is only an outline.");
+	Discovery("note-court", "A child's drawing", At(955.f, 893.f, 298.05f) + Vec3(900.f, -900.f, 0.f), "Two figures on a roof. One is colored in. The other is only an outline.");
 
 	Fight("court-road", "Court road sentries", OnLand(800.f, 716.f), {Foe::Halberdier, Foe::Halberdier, Foe::Slinger}, 16.f);
 	Fight("bridge-guard", "Bridge guard", OnLand(1180.f, 886.f), {Foe::Bulwark, Foe::Chanter, Foe::Veiled}, 16.f);

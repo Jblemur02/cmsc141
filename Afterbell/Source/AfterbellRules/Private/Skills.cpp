@@ -72,7 +72,7 @@ bool SkillGraph::Load(std::string_view jsonText, std::string& error)
 	const auto fail = [&](const std::string& why) { error = why; *this = SkillGraph(); return false; };
 	if (root["version"].I() != 1) { return fail("unsupported skill file version"); }
 	const std::string origin = root["root"].S();
-	if (origin != "origin") { return fail("the free centre must be called origin"); }
+	if (origin != "origin") { return fail("the free center must be called origin"); }
 
 	const auto& js = root["schools"].Items();
 	if (js.size() != 6) { return fail("expected 6 schools"); }
@@ -162,7 +162,7 @@ bool SkillGraph::Load(std::string_view jsonText, std::string& error)
 		++reached;
 		for (const int l : At(i).links) { stack.push_back(l); }
 	}
-	if (reached != nodes.size()) { return fail("some nodes cannot be reached from the centre"); }
+	if (reached != nodes.size()) { return fail("some nodes cannot be reached from the center"); }
 	return true;
 }
 

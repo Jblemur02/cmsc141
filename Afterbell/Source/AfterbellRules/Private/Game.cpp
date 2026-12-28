@@ -132,7 +132,7 @@ bool Game::CanAct(const char* what)
 bool Game::BuySkill(int node)
 {
 	const int before = book.Count();
-	if (!book.Buy(node, prog.BossCount(), Unspent())) { Say(NoteKind::Denied, "Cannot learn that yet", book.GateMet(node, prog.BossCount()) ? "It needs a point and a path from the centre." : book.GateReason(node, prog.BossCount())); return false; }
+	if (!book.Buy(node, prog.BossCount(), Unspent())) { Say(NoteKind::Denied, "Cannot learn that yet", book.GateMet(node, prog.BossCount()) ? "It needs a point and a path from the center." : book.GateReason(node, prog.BossCount())); return false; }
 	const SkillNode& n = graph.At(node);
 	if (n.isAbility && n.school == School::Spirit) { for (int i = 0; i < 4; ++i) { if (prog.arts[i] < 0) { prog.arts[i] = ArtIndex(n.ability); break; } } }
 	ApplyLoadout();
