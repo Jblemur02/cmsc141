@@ -6,7 +6,8 @@ namespace ab
 {
 /**
  * Bones of a four-legged mount. Trunk, neck, head and tail run along X. Leg bones hang along -Z to the next
- * joint with X to the front. The same list serves the horse, the stag, the wolf, the ram and the lynx.
+ * joint with X to the front. The same list serves the horse, the stag, the wolf, the ram and the lynx: on a paw the
+ * cannon is the hand, the pastern the ball of the foot and the hoof the toes. Builds.cpp has the numbers of each.
  */
 enum class HB : uint8_t
 {
@@ -67,8 +68,8 @@ public:
 	/** The skeleton at rest, which the body is modelled around. */
 	static const std::array<Frame3, kHorseBones>& Standing(Mount m);
 	/** Share of the stride each foot spends on the ground at this pace, and the ground one stride covers. */
-	static float Duty(float pace);
-	static float Reach(float pace);
+	static float Duty(float pace, Mount m = Mount::Sable);
+	static float Reach(float pace, Mount m = Mount::Sable);
 	/** How far feet slid while they carried weight in the last Tick, in cm. For the tests. */
 	float slid = 0.f;
 

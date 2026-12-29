@@ -1,4 +1,4 @@
-// The horse holds together at every pace, keeps its hooves where it puts them, and beats the right rhythm.
+// Every mount holds together at every pace, keeps its feet where it puts them, and beats the right rhythm.
 #include "ab/Horse.h"
 #include "check.h"
 #include <cmath>
@@ -19,26 +19,45 @@ static float Stretch(const HorseRig& h)
 	for (const auto& p : pairs) { worst = std::max(worst, std::fabs(Dist(h.bones[N(p[0])].pos, h.bones[N(p[1])].pos) - Dist(rest[N(p[0])].pos, rest[N(p[1])].pos))); }
 	return worst;
 }
-int main()
+struct Hill : IWorldProbe
+{
+	float tilt = 0.f;                                    // rise per cm going north
+	float At(float x) const { return x * tilt; }
+	RayHit Ray(const Vec3& a, const Vec3& b) const override
+	{
+		RayHit h; const float da = a.z - At(a.x), db = b.z - At(b.x);
+		if (da >= 0.f && db < 0.f) { const float t = da / (da - db); h.hit = true; h.pos = Mix(a, b, t); h.dist = Dist(a, b) * t; h.normal = Norm({-tilt, 0.f, 1.f}); }
+		return h;
+	}
+	bool Free(const Vec3&, float, float) const override { return true; }
+	float Ground(const Vec3& from, float) const override { return At(from.x); }
+	float Reach(const Vec3&, const Vec3&, float) const override { return 1.f; }
+};
+static const HB kFeet[4] = {HB::HoofL, HB::HoofR, HB::HindL, HB::HindR};
+
+static void Test(Mount who)
 {
 	const float dt = 1.f / 60.f;
-	const auto& rest = HorseRig::Standing(Mount::Sable);
+	const char* id = GetMount(who).id;
+	const auto& rest = HorseRig::Standing(who);
+	const HorseShape& s = GetShape(who);
 	{
 		float worst = 0.f; for (const Frame3& b : rest) { worst = std::max(worst, Off(b.m)); }
-		CHECKM(worst < 0.001f, "standing bones are sound (%.4f)", static_cast<double>(worst));
+		CHECKM(worst < 0.001f, "%s: standing bones are sound (%.4f)", id, static_cast<double>(worst));
 		CHECK(std::fabs(rest[N(HB::HoofL)].pos.y + rest[N(HB::HoofR)].pos.y) < 0.01f && rest[N(HB::HoofR)].pos.y > 0.f);
-		CHECKM(rest[N(HB::Tail5)].pos.z > 30.f && rest[N(HB::Tail5)].pos.z < 70.f, "tail hangs (%.1f)", static_cast<double>(rest[N(HB::Tail5)].pos.z));
+		if (s.tail > 20.f) { CHECKM(rest[N(HB::Tail5)].pos.z > 30.f && rest[N(HB::Tail5)].pos.z < 70.f, "%s: tail hangs (%.1f)", id, static_cast<double>(rest[N(HB::Tail5)].pos.z)); }
 		// The solver finds the joints that the shape gives.
-		const HorseShape& s = GetShape(Mount::Sable);
-		CHECKM(Dist(rest[N(HB::RadiusR)].pos, s.fore[2]) < 4.f, "elbow (%.1f)", static_cast<double>(Dist(rest[N(HB::RadiusR)].pos, s.fore[2])));
-		CHECKM(Dist(rest[N(HB::TibiaR)].pos, s.hind[1]) < 7.f, "stifle (%.1f)", static_cast<double>(Dist(rest[N(HB::TibiaR)].pos, s.hind[1])));
-		CHECKM(Dist(rest[N(HB::ShankR)].pos, s.hind[2]) < 7.f, "hock (%.1f)", static_cast<double>(Dist(rest[N(HB::ShankR)].pos, s.hind[2])));
+		CHECKM(Dist(rest[N(HB::RadiusR)].pos, s.fore[2]) < 4.f, "%s: elbow (%.1f)", id, static_cast<double>(Dist(rest[N(HB::RadiusR)].pos, s.fore[2])));
+		CHECKM(Dist(rest[N(HB::TibiaR)].pos, s.hind[1]) < 7.f, "%s: stifle (%.1f)", id, static_cast<double>(Dist(rest[N(HB::TibiaR)].pos, s.hind[1])));
+		CHECKM(Dist(rest[N(HB::ShankR)].pos, s.hind[2]) < 7.f, "%s: hock (%.1f)", id, static_cast<double>(Dist(rest[N(HB::ShankR)].pos, s.hind[2])));
 	}
-	struct { const char* name; float pace; const char* order; float air; } gaits[] = {{"walk", 150.f, "2031", 0.f}, {"trot", 400.f, "", 0.f}, {"canter", 750.f, "2", 0.05f}, {"gallop", 1300.f, "2301", 0.2f}, {"race", 1950.f, "2301", 0.2f}};
+	struct { const char* name; float pace; const char* order; float air; } gaits[] = {{"walk", 150.f, "2031", 0.f}, {"trot", 400.f, "", 0.f}, {"canter", 750.f, "2", 0.05f}, {"gallop", 1300.f, "2301", 0.2f}, {"race", GetMount(who).gallop, "2301", 0.2f}};
+	float bow[5] = {}, once[5] = {};
+	int gait = 0;
 	for (const auto& g : gaits)
 	{
-		HorseRig h; h.Reset(Mount::Sable); HorseInput in; in.pace = g.pace; in.ridden = true;
-		float slid = 0.f, stretch = 0.f, off = 0.f, low = 0.f, pop = 0.f; std::string order; int beats = 0, floats = 0, frames = 0; Vec3 last;
+		HorseRig h; h.Reset(who); HorseInput in; in.pace = g.pace; in.ridden = true;
+		float slid = 0.f, stretch = 0.f, off = 0.f, low = 0.f, pop = 0.f, up = -90.f, dn = 90.f; std::string order; int beats = 0, floats = 0, gaps = 0, frames = 0; bool was = true; Vec3 last;
 		for (int i = 0; i < 600; ++i)
 		{
 			in.pos.x += in.pace * dt; h.Tick(dt, in);
@@ -46,23 +65,63 @@ int main()
 			++frames;
 			slid = std::max(slid, h.slid); stretch = std::max(stretch, Stretch(h)); for (const Frame3& b : h.bones) { off = std::max(off, Off(b.m)); }
 			pop = std::max(pop, Dist(last, h.bones[N(HB::Head)].pos)); last = h.bones[N(HB::Head)].pos;
-			for (const HB b : {HB::HoofL, HB::HoofR, HB::HindL, HB::HindR}) { low = std::min(low, h.bones[N(b)].pos.z - 6.f); }
-			for (const HorseRig::Fall& f : h.falls) { order += static_cast<char>('0' + f.foot); ++beats; CHECKM(std::fabs(f.pos.z) < 2.f, "%s: a hoof lands on the ground (%.1f)", g.name, static_cast<double>(f.pos.z)); }
-			bool carried = false; for (int k = 0; k < 4; ++k) { const HB b = k == 0 ? HB::HoofL : k == 1 ? HB::HoofR : k == 2 ? HB::HindL : HB::HindR; carried |= h.bones[N(b)].pos.z < 11.f; } floats += carried ? 0 : 1;
+			for (const HB b : kFeet) { low = std::min(low, h.bones[N(b)].pos.z - rest[N(b)].pos.z + 2.5f); }
+			// How far the back bends: the angle between the hips and the ribs.
+			const Vec3 a = h.bones[N(HB::Pelvis)].m.x, c = h.bones[N(HB::Chest)].m.x;
+			const float arch = (std::atan2(a.z, a.x) - std::atan2(c.z, c.x)) / kDeg; up = std::max(up, arch); dn = std::min(dn, arch);
+			for (const HorseRig::Fall& f : h.falls) { order += static_cast<char>('0' + f.foot); ++beats; CHECKM(std::fabs(f.pos.z) < 2.f, "%s %s: a foot lands on the ground (%.1f)", id, g.name, static_cast<double>(f.pos.z)); }
+			bool carried = false; for (const HB b : kFeet) { carried |= h.bones[N(b)].pos.z < rest[N(b)].pos.z + 2.5f; } floats += carried ? 0 : 1; gaps += was && !carried ? 1 : 0; was = carried;
 		}
-		const float want = 4.f * g.pace / HorseRig::Reach(g.pace) * 8.f;
-		CHECKM(slid < 4.f, "%s: hooves hold the ground (%.2f cm in a frame)", g.name, static_cast<double>(slid));
-		CHECKM(stretch < 0.05f, "%s: bones keep their length (%.3f)", g.name, static_cast<double>(stretch));
-		CHECKM(off < 0.002f, "%s: bones are sound (%.4f)", g.name, static_cast<double>(off));
-		CHECKM(low > -3.f, "%s: hooves stay out of the ground (%.1f)", g.name, static_cast<double>(low));
-		CHECKM(pop < 9.f, "%s: the head moves smoothly (%.1f)", g.name, static_cast<double>(pop));
-		CHECKM(std::fabs(static_cast<float>(beats) - want) <= 4.f, "%s: %d hoofbeats, %.0f expected", g.name, beats, static_cast<double>(want));
-		if (g.order[0] && g.order[1]) { CHECKM((order + order).find(std::string(g.order) + g.order) != std::string::npos, "%s: the feet fall in the right order (%s)", g.name, order.substr(0, 12).c_str()); }
-		CHECKM(g.air > 0.f ? floats > static_cast<int>(static_cast<float>(frames) * g.air * 0.5f) : floats < frames / 3, "%s: %d of %d frames off the ground", g.name, floats, frames);
+		const float want = 4.f * g.pace / HorseRig::Reach(g.pace, who) * 8.f;
+		bow[gait] = up - dn; once[gait] = static_cast<float>(gaps) / (g.pace / HorseRig::Reach(g.pace, who) * 8.f); ++gait;
+		std::printf("  %-8s %-7s slip %.2f cm a frame, %d beats, %d%% in the air, back bends %.0f degrees\n", id, g.name, static_cast<double>(slid), beats, floats * 100 / frames, static_cast<double>(up - dn));
+		CHECKM(slid < 4.f, "%s %s: feet hold the ground (%.2f cm in a frame)", id, g.name, static_cast<double>(slid));
+		CHECKM(stretch < 0.05f, "%s %s: bones keep their length (%.3f)", id, g.name, static_cast<double>(stretch));
+		CHECKM(off < 0.002f, "%s %s: bones are sound (%.4f)", id, g.name, static_cast<double>(off));
+		CHECKM(low > -3.f, "%s %s: feet stay out of the ground (%.1f)", id, g.name, static_cast<double>(low));
+		CHECKM(pop < 9.f, "%s %s: the head moves smoothly (%.1f)", id, g.name, static_cast<double>(pop));
+		CHECKM(std::fabs(static_cast<float>(beats) - want) <= 4.f, "%s %s: %d beats, %.0f expected", id, g.name, beats, static_cast<double>(want));
+		if (g.order[0] && g.order[1]) { CHECKM((order + order).find(std::string(g.order) + g.order) != std::string::npos, "%s %s: the feet fall in the right order (%s)", id, g.name, order.substr(0, 12).c_str()); }
+		CHECKM(g.air > 0.f ? floats > static_cast<int>(static_cast<float>(frames) * g.air * 0.5f) : floats < frames / 3, "%s %s: %d of %d frames off the ground", id, g.name, floats, frames);
+	}
+	// A wolf and a lynx bound: the back bends, and nothing touches the ground twice in every stride. Hooves do it once.
+	const bool paws = who == Mount::Rill || who == Mount::Veil;
+	CHECKM(paws ? bow[4] > 42.f : bow[4] < 30.f, "%s: the back bends %.0f degrees at speed", id, static_cast<double>(bow[4]));
+	if (paws) { CHECKM(once[4] > 1.7f, "%s: %.2f flights a stride", id, static_cast<double>(once[4])); }
+	// Up and down a slope of twenty degrees: feet that stand are on the ground.
+	for (const float way : {1.f, -1.f})
+	{
+		Hill hill; hill.tilt = 0.36f; HorseRig h; h.Reset(who); HorseInput in; in.ridden = true; in.pace = 600.f; in.yaw = way > 0.f ? 0.f : 180.f; in.pos.x = way * -3000.f; in.pos.z = hill.At(in.pos.x);
+		float gap = 0.f, slid = 0.f;
+		for (int i = 0; i < 400; ++i)
+		{
+			in.pos.x += way * in.pace * dt; in.pos.z = hill.At(in.pos.x); h.Tick(dt, in, &hill);
+			if (i < 60) { continue; }
+			slid = std::max(slid, h.slid);
+			for (const HorseRig::Fall& f : h.falls) { gap = std::max(gap, std::fabs(f.pos.z - hill.At(f.pos.x))); }
+		}
+		CHECKM(gap < 9.f && slid < 5.f, "%s: feet on a slope are %.1f cm off and slip %.1f", id, static_cast<double>(gap), static_cast<double>(slid));
+	}
+	// A jump: feet gathered on the way up, reaching down before the landing, and a landing on the fore feet.
+	{
+		HorseRig h; h.Reset(who); HorseInput in; in.ridden = true; in.pace = 1200.f;
+		for (int i = 0; i < 180; ++i) { in.pos.x += in.pace * dt; h.Tick(dt, in); }
+		in.grounded = false; in.rise = GetMount(who).jump; float tuck = 0.f, reach = 0.f; bool landed = false;
+		while (true)
+		{
+			in.pos.x += in.pace * dt; in.pos.z += in.rise * dt; in.rise -= 1780.f * dt;
+			if (in.pos.z <= 0.f) { break; }
+			h.Tick(dt, in); CHECK(h.falls.empty());
+			const float fore = std::min(h.bones[N(HB::HoofL)].pos.z, h.bones[N(HB::HoofR)].pos.z);
+			if (in.rise > 200.f) { tuck = std::max(tuck, fore); } reach = fore;
+		}
+		in.pos.z = 0.f; in.grounded = true; in.rise = 0.f; h.Tick(dt, in);
+		for (const HorseRig::Fall& f : h.falls) { landed |= f.foot < 2 && f.force > 0.9f; }
+		CHECKM(tuck > 30.f && reach < tuck - 15.f && landed, "%s: folds its fore feet %.0f cm up, comes down with them at %.0f", id, static_cast<double>(tuck), static_cast<double>(reach));
 	}
 	// Everything at once: starts, turns, stops, jumps, slopes and rearing.
 	{
-		HorseRig h; h.Reset(Mount::Sable); HorseInput in; in.ridden = true; float stretch = 0.f, off = 0.f, jerk = 0.f; Vec3 last[kHorseBones]; bool first = true; int falls = 0; const char* where = ""; float when = 0.f;
+		HorseRig h; h.Reset(who); HorseInput in; in.ridden = true; float stretch = 0.f, off = 0.f, jerk = 0.f; Vec3 last[kHorseBones]; bool first = true; int falls = 0; const char* where = ""; float when = 0.f;
 		for (int i = 0; i < 3600; ++i)
 		{
 			const float t = static_cast<float>(i) * dt, wave = 0.5f + 0.5f * std::sin(t * 0.6f);
@@ -73,9 +132,13 @@ int main()
 			stretch = std::max(stretch, Stretch(h)); for (const Frame3& b : h.bones) { off = std::max(off, Off(b.m)); }
 			for (int b = 0; b < kHorseBones; ++b) { const Vec3 p = h.bones[static_cast<size_t>(b)].pos; if (!first && b < static_cast<int>(HB::Tail1)) { const float d = Dist(p, last[b]); if (d > jerk) { jerk = d; where = HorseBoneName(b); when = t; } } last[b] = p; } first = false;
 		}
-		CHECKM(stretch < 0.05f && off < 0.002f, "a wild ride keeps her whole (%.3f, %.4f)", static_cast<double>(stretch), static_cast<double>(off));
-		CHECKM(jerk < 24.f, "and without jumps in the body (%s %.1f cm in a frame at %.2f)", where, static_cast<double>(jerk), static_cast<double>(when));
-		CHECKM(falls > 200, "%d hoofbeats", falls);
+		CHECKM(stretch < 0.05f && off < 0.002f, "%s: a wild ride keeps it whole (%.3f, %.4f)", id, static_cast<double>(stretch), static_cast<double>(off));
+		CHECKM(jerk < 24.f, "%s: and without jumps in the body (%s %.1f cm in a frame at %.2f)", id, where, static_cast<double>(jerk), static_cast<double>(when));
+		CHECKM(falls > 200, "%s: %d beats", id, falls);
 	}
+}
+int main()
+{
+	for (int i = 0; i < kMounts; ++i) { Test(static_cast<Mount>(i)); }
 	return Done("horse");
 }
