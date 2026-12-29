@@ -13,7 +13,7 @@ enum class Mat : uint8_t
 	Snow, Ice, Basalt, Lava, Water, Mirror, Porcelain, PorcelainBlue, Rope, Rock, Sand, Sail,
 	SpiritCyan, SpiritGold, SpiritViolet,
 	Skin, Hair, Ivory, Ink, Hakama, Leather, RobeRed, ArmorDark, Mask, Steel, SkinPale, ClothGrey, Fur,
-	PaperDim, LanternRed, Needles, Weeds, Flame, SoulFlame, Salt, RedEarth, RedRock, Mud, Count
+	PaperDim, LanternRed, Needles, Weeds, Flame, SoulFlame, Salt, RedEarth, RedRock, Mud, Blossom, Count
 };
 constexpr int kMats = static_cast<int>(Mat::Count);
 enum class Pattern : uint8_t { Plain, Tiles, Planks, Blocks, Weave, Ground, Foliage, Bark, Swirl, Water, Paper };
@@ -128,7 +128,11 @@ enum class Piece : uint8_t
 	Ferry, FlatRoofHall, Quay, Terrace, Winch, Lamp, LampLit, Seal, Brazier, BrazierLit, FrostBasin, WindChimes,
 	Lion, SerpentBanner, BellFrame, WatchTower, CrateStack, CoveredCart, Armory, Scaffold, Chest, ChestOpen, Skiff,
 	// Dressing: small things without collision that World::Dress scatters, and the far karst towers.
-	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Reeds, Count
+	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Reeds,
+	// Orchard of Names, Mirror Coast and Stillwater Reach: FarOrchardKit.cpp, FarMirrorKit.cpp, FarStillwaterKit.cpp.
+	NameTree, FruitTree, GreatTree, RootBridge, RootRamp, RootColumn, TreeHouse, NameWall, SapPress,
+	Lighthouse, LighthouseRuin, SaltMirror, TideHall, TideArcade, CliffWalk, SaltCones, LimeHouse,
+	Terminal, PaperBoats, PaperBarge, Archive, ArchiveTower, FareGate, PageLines, LakeLamp, Causeway, StiltHouse, Count
 };
 constexpr int kPieces = static_cast<int>(Piece::Count);
 struct KitMesh

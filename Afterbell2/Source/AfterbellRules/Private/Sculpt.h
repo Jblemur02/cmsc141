@@ -50,4 +50,49 @@ void ArmoryPiece(Builder& b);
 void ScaffoldPiece(Builder& b);
 void ChestPiece(Builder& b, bool open);
 void SkiffPiece(Builder& b);
+
+/** Parts of houses and trees from Pieces.cpp, for pieces that live in other files. */
+namespace kit
+{
+void Plinth(Builder& b, float hx, float hy, float top, Mat m = Mat::Stone);
+void Storey(Builder& b, float hx, float hy, float z0, float h, bool door, bool shopfront = false);
+void Skirt(Builder& b, float hx, float hy, float z, float out, float drop);
+void Posts(Builder& b, float hx, float hy, float z0, float z1, int nx, int ny, float r = 11.f);
+void Window(Builder& b, const Vec3& c, const Vec3& out, float w, float h, bool lit = true);
+void Rail(Builder& b, const Vec3& a, const Vec3& c, bool solid = true);
+void Grow(Builder& b, Rng& r, const Vec3& from, const Vec3& dir, float len, float rad, int depth, Mat bark, Mat leaf, const Vec3& heart);
+void Roots(Builder& b, Rng& r, Mat bark, float rad, float z = 0.f);
+void Fire(Builder& b, Mat m, const Vec3& at, float wide, float tall);
+} // namespace kit
+
+// FarOrchardKit.cpp
+void NameTreePiece(Builder& b);
+void FruitTreePiece(Builder& b);
+void GreatTreePiece(Builder& b);
+void RootBridgePiece(Builder& b);
+void RootRampPiece(Builder& b);
+void RootColumnPiece(Builder& b);
+void TreeHousePiece(Builder& b);
+void NameWallPiece(Builder& b);
+void SapPressPiece(Builder& b);
+// FarMirrorKit.cpp
+void LighthousePiece(Builder& b);
+void LighthouseRuinPiece(Builder& b);
+void SaltMirrorPiece(Builder& b);
+void TideHallPiece(Builder& b);
+void TideArcadePiece(Builder& b);
+void CliffWalkPiece(Builder& b);
+void SaltConesPiece(Builder& b);
+void LimeHousePiece(Builder& b);
+// FarStillwaterKit.cpp
+void TerminalPiece(Builder& b);
+void PaperBoatsPiece(Builder& b);
+void PaperBargePiece(Builder& b);
+void ArchivePiece(Builder& b);
+void ArchiveTowerPiece(Builder& b);
+void FareGatePiece(Builder& b);
+void PageLinesPiece(Builder& b);
+void LakeLampPiece(Builder& b);
+void CausewayPiece(Builder& b);
+void StiltHousePiece(Builder& b);
 } // namespace ab

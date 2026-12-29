@@ -66,6 +66,7 @@ const MatDef& GetMat(Mat m)
 		{"RedEarth", 0.260f, 0.120f, 0.055f, 0.93f, 0.f, 0.f, Pattern::Ground, 400.f, false},
 		{"RedRock", 0.300f, 0.140f, 0.075f, 0.90f, 0.f, 0.f, Pattern::Ground, 800.f, false},
 		{"Mud", 0.070f, 0.058f, 0.042f, 0.42f, 0.f, 0.f, Pattern::Ground, 400.f, false},
+		{"Blossom", 0.720f, 0.430f, 0.460f, 0.80f, 0.f, 0.f, Pattern::Foliage, 100.f, true},
 	};
 	static_assert(sizeof(defs) / sizeof(defs[0]) == static_cast<size_t>(kMats));
 	return defs[static_cast<int>(m)];
@@ -87,6 +88,7 @@ const PaintDef& GetPaint(Mat m)
 		{"Cloth", 0.36f, 0.030f, 0.030f}, {"Plain", 0.11f, 0.095f, 0.090f}, {"Plain", 1.25f, 1.15f, 0.98f}, {"Plain", 1.0f, 1.02f, 1.06f}, {"Plain", 0.96f, 0.62f, 0.43f}, {"Cloth", 0.30f, 0.29f, 0.28f}, {"Bark", 2.2f, 1.9f, 1.5f},
 		{"Paper", 0.42f, 0.35f, 0.27f}, {"Paper", 1.5f, 0.016f, 0.007f}, {"Needles", 1.f, 1.f, 1.f}, {"Weeds", 1.f, 1.f, 1.f}, {"Plain", 2.f, 0.52f, 0.06f}, {"Plain", 0.16f, 1.24f, 1.8f},
 		{"Snow", 0.94f, 0.88f, 0.80f}, {"Earth", 2.1f, 1.30f, 0.85f}, {"Rock", 1.60f, 0.82f, 0.50f}, {"Earth", 0.60f, 0.64f, 0.66f},
+		{"Leaves", 1.25f, 0.78f, 0.82f},
 	};
 	static_assert(sizeof(defs) / sizeof(defs[0]) == static_cast<size_t>(kMats));
 	return defs[static_cast<int>(m)];
