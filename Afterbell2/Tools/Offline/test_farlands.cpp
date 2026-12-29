@@ -6,6 +6,7 @@ namespace
 {
 bool talk = false;
 const char* only = "";
+const char* what = "";
 
 const Route* RouteOf(const char* id) { for (const Route& r : W->routes) { if (r.id == id) { return &r; } } return nullptr; }
 
@@ -76,6 +77,45 @@ void Cliffs()
 	}
 	CHECKM(swum[0] < 0.1f && swum[1] > 3.f && took[1] > took[0] + 3.f, "low water %.0f s with %.1f swimming, high water %.0f s with %.1f", took[0], swum[0], took[1], swum[1]);
 }
+/** Over the archives: up the outside of a tower, four roofs, the lintel of the street gate, a bar over a gap too wide to jump, and up the last tower. */
+void Roofs()
+{
+	const Route* r = RouteOf("trial-roofs");
+	CHECKM(r && r->way.size() == 11, "%s", "the archive roofs have eleven marks");
+	if (!r) { return; }
+	// Once as she comes, once with the skill that turns a bar into a swing.
+	for (const bool skilled : {false, true})
+	{
+		Runner n(r->way[0] + Vec3(0.f, 0.f, 20.f), DirYaw(r->way[1] - r->way[0])); n.log = talk;
+		n.deep = 1000.f; if (skilled) { n.Give(Ability::BeamSwing); }
+		bool ok = true;
+		for (size_t i = 1; i < r->way.size() && ok; ++i)
+		{
+			const bool climb = i == 1 || i + 1 == r->way.size();
+			if (!climb) { const bool beam = i == 5 || i == 6; ok = n.Go(r->way[i], 30.f, beam ? 90.f : 200.f, !beam, true, i != 6, beam ? 34.f : 260.f); }
+			else
+			{
+				// A tower has a gallery at every floor, open on one side only. She walks round to the opening below, and up she goes.
+				const Placement* tower = nullptr;
+				for (const Placement& p : W->items) { if (p.piece == Piece::ArchiveTower && Dist2D(p.pos, r->way[i]) < 700.f) { tower = &p; } }
+				for (int f = i == 1 ? 0 : 1; tower && ok && f < (i == 1 ? 2 : 4); ++f)
+				{
+					const float top = 555.f + 500.f * static_cast<float>(f), side = f < 3 ? 90.f * static_cast<float>(f + 1) : 270.f;
+					if (f > 0 && i == 1) { ok = n.Go(tower->pos + YawDir(tower->yaw + side) * 440.f + Vec3(0.f, 0.f, top - 500.f), 12.f, 60.f, false, false, false, 200.f); }
+					if (f > 1) { ok = n.Go(tower->pos + YawDir(tower->yaw + side) * 370.f + Vec3(0.f, 0.f, top - 500.f), 12.f, 60.f, false, false, false, 200.f); }
+					ok = ok && n.Go({tower->pos.x, tower->pos.y, tower->pos.z + top}, 40.f, 640.f, f == 1 && i > 1, f == 1 && i > 1, true, 90.f);
+					if (talk) { std::printf("floor %d %d at %.1f %.1f %.1f\n", f, ok, n.walk.s.pos.x / 100, n.walk.s.pos.y / 100, n.walk.s.pos.z / 100); }
+				}
+				ok = ok && tower && n.Go(r->way[i], 12.f, 130.f, false, false, false, 120.f);
+			}
+			if (talk) { std::printf("mark %zu %d at %.1f %.1f %.1f of %.1f %.1f %.1f, %.0f s\n", i, ok, n.walk.s.pos.x / 100, n.walk.s.pos.y / 100, n.walk.s.pos.z / 100, r->way[i].x / 100, r->way[i].y / 100, r->way[i].z / 100, n.time); }
+		}
+		CHECKM(ok, "the roofs%s end at (%.0f, %.0f, %.0f)", skilled ? " with a swing" : "", n.walk.s.pos.x / 100, n.walk.s.pos.y / 100, n.walk.s.pos.z / 100);
+		CHECKM((n.used[static_cast<int>(Gait::Swing)] > 0) == skilled, "swinging for %d ticks", n.used[static_cast<int>(Gait::Swing)]);
+		CHECKM(n.steps[static_cast<int>(Step::Slip)] == 0 && n.damage < 40.f, "%d slips, %.0f health lost", n.steps[static_cast<int>(Step::Slip)], n.damage);
+		n.Print(skilled ? "archive roofs, swing" : "archive roofs");
+	}
+}
 /** From somewhere on the ground beside it, with nothing but hands, feet and a jump. */
 bool Reach(const Vec3& goal, std::string& how)
 {
@@ -85,18 +125,19 @@ bool Reach(const Vec3& goal, std::string& how)
 	Nav nav{*W};
 	std::vector<Vec3> way;
 	if (nav.Path(Road(goal), goal, way, 150.f, 90000) && !way.empty() && Near(way.back())) { how = "on foot"; return true; }
-	for (const float r : {500.f, 900.f, 1400.f, 2000.f, 6000.f, 9000.f})
+	for (const float r : {500.f, 900.f, 1400.f, 2000.f, 6000.f, 9000.f, 14000.f})
 	{
 		for (int i = 0; i < 12; ++i)
 		{
 			Vec3 p = goal + YawDir(30.f * static_cast<float>(i)) * r;
 			p.z = W->Ground({p.x, p.y, World::Height(p.x, p.y) + 120.f}, 400.f);
-			if (p.z < -1e8f || p.z > goal.z + 200.f || p.z < World::WaterAt(p.x, p.y) - 60.f || (r > 5000.f && p.z > 600.f) || !W->Free(p + Vec3(0.f, 0.f, 24.f), 34.f, 140.f)) { continue; }
+			if (p.z < -1e8f || p.z > goal.z + 200.f || p.z < World::WaterAt(p.x, p.y) - 60.f || (r > 5000.f && p.z > goal.z + 400.f) || !W->Free(p + Vec3(0.f, 0.f, 24.f), 34.f, 140.f)) { continue; }
+			Runner n(p + Vec3(0.f, 0.f, 10.f), DirYaw(goal - p));
+			if (!n.Go(goal, r > 5000.f ? 120.f : 60.f, 170.f, r > 1000.f, true, true, 90.f) || !Near(n.walk.s.pos)) { continue; }
+			// And the place she set out from can be walked to.
 			Nav there{*W};
 			std::vector<Vec3> road;
-			if (!there.Path(Road(p), p, road, 150.f, 90000)) { continue; }
-			Runner n(p + Vec3(0.f, 0.f, 10.f), DirYaw(goal - p));
-			if (n.Go(goal, r > 5000.f ? 120.f : 60.f, 170.f, r > 1000.f, true, true, 90.f) && Near(n.walk.s.pos)) { how = "by hand from " + std::to_string(static_cast<int>(r)) + " cm, yaw " + std::to_string(30 * i) + ", " + std::to_string(static_cast<int>(n.time)) + " s"; return true; }
+			if (there.Path(Road(p), p, road, 150.f, 90000)) { how = "by hand from " + std::to_string(static_cast<int>(r)) + " cm, yaw " + std::to_string(30 * i) + ", " + std::to_string(static_cast<int>(n.time)) + " s"; return true; }
 		}
 	}
 	return false;
@@ -107,6 +148,7 @@ void Hidden()
 	const size_t want[] = {10, 7, 6};
 	for (int k = 0; k < 3; ++k)
 	{
+		if (*what && std::strcmp(what, GetRegion(mine[k]).name)) { continue; }
 		size_t n = 0;
 		for (const Thing& t : W->things)
 		{
@@ -129,13 +171,14 @@ void Hidden()
 
 int main(int argc, char** argv)
 {
-	talk = argc > 1; only = argc > 2 ? argv[2] : "";
+	talk = argc > 1; only = argc > 2 ? argv[2] : ""; what = argc > 3 ? argv[3] : "";
 	std::string err;
 	if (!graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)) { std::puts(err.c_str()); return 1; }
 	World world; world.Build(); world.BuildSolids(); W = &world;
 	const auto On = [](const char* n) { return !*only || !std::strcmp(only, n); };
 	if (On("roots")) { Roots(); }
 	if (On("cliffs")) { Cliffs(); }
+	if (On("roofs")) { Roofs(); }
 	if (On("hidden")) { Hidden(); }
 	return Done("farlands");
 }

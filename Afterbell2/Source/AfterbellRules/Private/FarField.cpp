@@ -86,9 +86,9 @@ int FarField::Row(const Vec2& a, const Vec2& b, float side, float from, float ga
 		// Find where the street ends and the ground settles.
 		const float x = a.x + dx * t, y = a.y + dy * t;
 		float d = from; bool found = false;
-		for (; d < from + 11.f && !found; d += 0.8f) { const float px = x + ox * d, py = y + oy * d; found = !Laid(px, py) && std::fabs(FarHeight(px, py) - FarHeight(px + ox * 1.6f, py + oy * 1.6f)) < 0.22f; }
+		for (; d < from + 11.f && !found; d += 0.8f) { const float px = x + ox * d, py = y + oy * d; found = !Laid(px, py) && std::fabs(FarHeight(px, py) - FarHeight(px + ox * 1.6f, py + oy * 1.6f)) < settle; }
 		const float back = d + h.hx + rng.R(0.2f, 1.1f), cx = x + ox * back, cy = y + oy * back;
-		if (found && Fits(cx, cy, yaw, h.hx, h.hy, gap * 0.5f) && Rough(cx, cy, yaw, h.hx, h.hy) < 1.3f)
+		if (found && Fits(cx, cy, yaw, h.hx, h.hy, gap * 0.5f) && Rough(cx, cy, yaw, h.hx, h.hy) < steep)
 		{
 			// An empty lot is `Piece::Count`: nothing goes there.
 			if (h.piece != Piece::Count) { Raise(h.piece, cx, cy, yaw + rng.R(-1.5f, 1.5f), h.hx, h.hy, h.size); ++n; }

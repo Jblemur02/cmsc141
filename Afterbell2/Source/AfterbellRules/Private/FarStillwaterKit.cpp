@@ -157,7 +157,7 @@ void ArchivePiece(B& b)
 	// The roof. A cornice wide enough to run on, the leads, and glass ridges to vault or slide between.
 	b.Box(Mat::StoneDark, {0.f, 0.f, kTop + 14.f}, {kX + 90.f, kY + 90.f, 16.f}, {}, true, ST_Rough);
 	const float up = kTop + 30.f;
-	for (const float s : {-1.f, 1.f}) { b.Box(Mat::StoneDark, {s * (kX + 70.f), 0.f, up + 28.f}, {14.f, kY + 84.f, 28.f}, {}, true, ST_Rough); if (s < 0.f) { b.Box(Mat::StoneDark, {0.f, s * (kY + 70.f), up + 28.f}, {kX + 56.f, 14.f, 28.f}, {}, true, ST_Rough); } }
+	for (const float s : {-1.f, 1.f}) { b.Box(Mat::StoneDark, {s * (kX + 70.f), 0.f, up + 28.f}, {14.f, kY + 84.f, 28.f}, {}, true, ST_Rough); if (s < 0.f) { b.Box(Mat::StoneDark, {0.f, s * (kY + 70.f), up + 9.f}, {kX + 56.f, 14.f, 9.f}, {}, true, ST_Rough); } }
 	for (const float y : {-720.f, 640.f})
 	{
 		const float len = 380.f, half = 210.f, wall = 78.f, peak = 210.f;

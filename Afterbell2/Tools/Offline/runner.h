@@ -14,6 +14,7 @@ struct Runner
 	SkillBook book;
 	StrideInput in;
 	float time = 0.f, damage = 0.f, top = -1e9f;
+	float deep = 700.f;              // how far down she must see a floor before she jumps
 	float tide = 0.f;                // how high the sea stands over its low mark
 	int used[static_cast<int>(Gait::Count)] = {};
 	int steps[static_cast<int>(Step::Count)] = {};
@@ -62,7 +63,7 @@ struct Runner
 				{
 					// Jump when the roof is about to end.
 					const float g = W->Ground(p + d * 130.f + Vec3(0.f, 0.f, 60.f), 320.f);
-					if (g < -1e8f || g < p.z - 190.f) { in.jump = W->Ground(p + d * 130.f + Vec3(0.f, 0.f, 60.f), 700.f) > -1e8f || W->Ground(p + d * 420.f, 700.f) > -1e8f; }
+					if (g < -1e8f || g < p.z - 190.f) { in.jump = W->Ground(p + d * 130.f + Vec3(0.f, 0.f, 60.f), deep) > -1e8f || W->Ground(p + d * 420.f, deep) > -1e8f; }
 				}
 				if (jumpy && goal.z - p.z > 110.f && Dist2D(p, goal) < 420.f && std::fmod(time, 0.4f) < 0.02f) { in.jump = true; }
 				if (stuck > 0.12f && (climb || jumpy)) { in.jump = true; }

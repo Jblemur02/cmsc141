@@ -21,6 +21,7 @@ struct FarField
 	std::vector<Plan> built;
 	int shrines = 0;
 	const char* tag;                 // names the hidden shrines of the region
+	float steep = 1.3f, settle = 0.22f; // how uneven a building plot may be, and how level the ground must be where a front begins, in metres
 
 	FarField(World& world, Region r, uint32_t seed, const char* word);
 
