@@ -182,6 +182,8 @@ void Cover()
 	CHECK(b.Ammunition() == 9 && b.d.lodged.size() == 1);
 	b.d.hero.pos = {0.f, 0.f, 0.f}; b.Look(man); b.d.Find(man)->hp = 5.f; b.Shoot(); b.Run(0.8f); b.in.aim = false;
 	CHECK(!b.d.Find(man)->Alive() && b.d.lodged.size() == 2);
+	// The body goes and the arrows lie on the ground where it was.
+	{ Range l(Weapon::YewLongbow, 10); const int gone = l.Put(Foe::Watchman, 1200.f, 0.f, 180.f, 7, true); l.d.Find(gone)->act = Act::Reel; l.d.Find(gone)->hold = 60.f; l.Look(gone); l.Shoot(); l.Run(0.5f); CHECK(l.d.lodged.size() == 1 && l.d.lodged[0].pos.z > 60.f); l.d.ClearFoes(); l.Run(0.2f); CHECK(l.d.lodged.size() == 1 && l.d.lodged[0].pos.z < 10.f); }
 	b.d.hero.pos = b.d.Find(man)->pos + Vec3(-70.f, 0.f, 0.f); b.Run(0.4f);
 	CHECK(b.Ammunition() == 10 && b.d.lodged.empty());
 }
@@ -912,9 +914,9 @@ void Handling()
 	const float halt = Loads(0.f), gallop = Loads(1900.f);
 	CHECKM(gallop > halt * 1.25f && gallop < 8.f, "%.2f s at a halt, %.2f at a gallop", static_cast<double>(halt), static_cast<double>(gallop));
 	// A soldier who is busy with his ramrod is easier to hurt.
-	const auto Hurts = [](bool busy) { Range r(Weapon::YewLongbow); const int id = r.Put(Foe::Musketeer, 1200.f, 0.f, 180.f, 7, true); Fighter* f = r.d.Find(id); f->hp = f->maxHp = f->guard = f->maxGuard = 900.f; f->act = busy ? Act::Reload : Act::Stagger; f->hold = 60.f; f->t = 0.f; r.Look(id); r.Shoot(); r.Run(0.5f); return 900.f - r.Hp(id); };
-	const float busy = Hurts(true), idle = Hurts(false);
-	CHECKM(idle > 5.f && std::fabs(busy / idle - kReloadHurt) < 0.02f, "%.1f while loading, %.1f otherwise", static_cast<double>(busy), static_cast<double>(idle));
+	const auto Hurts = [](bool busy, float* said) { Range r(Weapon::YewLongbow); const int id = r.Put(Foe::Musketeer, 1200.f, 0.f, 180.f, 7, true); Fighter* f = r.d.Find(id); f->hp = f->maxHp = f->guard = f->maxGuard = 900.f; f->act = busy ? Act::Reload : Act::Stagger; f->hold = 60.f; f->t = 0.f; r.Look(id); r.in.aim = r.in.loose = true; r.Run(2.f); *said = r.d.foresight.share * 900.f; r.in.loose = false; r.Run(0.5f); return 900.f - r.Hp(id); };
+	float told[2]; const float busy = Hurts(true, told), idle = Hurts(false, told + 1);
+	CHECKM(idle > 5.f && std::fabs(busy / idle - kReloadHurt) < 0.02f && std::fabs(told[0] - busy) < 1.5f && std::fabs(told[1] - idle) < 1.5f, "%.1f while loading, %.1f otherwise", static_cast<double>(busy), static_cast<double>(idle));
 	// What goes through the first man is weaker for the second.
 	{
 		Weapon great = Weapon::Count;

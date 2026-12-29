@@ -317,6 +317,15 @@ void Saddle()
 	r.Key(Bind::Light) = true; for (int i = 0; i < 60; ++i) { r.Step(YawDir(g.lens.yaw)); }
 	r.Key(Bind::Light) = false; r.Step(YawDir(g.lens.yaw)); r.Step(YawDir(g.lens.yaw));
 	CHECK(r.count[Ev::Loose] == 1);
+	// The carbine steadies while the horse is reined in, and no other way.
+	r.Own(Weapon::RoadCarbine, 5); r.For(0.3f);
+	const auto Gallop = [&](float s) { for (float t = 0.f; t < s; t += 1.f / 60.f) { r.Step(YawDir(g.stride.yaw)); } };
+	r.Key(Bind::Guard) = false; if (!g.duel.hero.drawn) { r.Tap(Bind::Ranged, 0.f); }
+	Gallop(1.5f); r.Key(Bind::Guard) = true; Gallop(1.f);
+	const float wide = g.duel.hero.aim.spread;
+	r.Key(Bind::Slide) = true; Gallop(0.4f);
+	const float tight = g.duel.hero.aim.spread;
+	CHECKM(g.Aiming() && g.stride.Riding() && g.stride.Braking() && tight < wide * 0.4f, "%.2f at a gallop, %.2f reined in", static_cast<double>(wide), static_cast<double>(tight));
 }
 
 // --- Who hands them out ----------------------------------------------------------------------------------------------
