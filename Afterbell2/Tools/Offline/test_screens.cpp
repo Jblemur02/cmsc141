@@ -218,6 +218,35 @@ static void Hands_(Desk& d)
 	{ Hands h; h.down[static_cast<int>(Bind::Forward)] = h.down[static_cast<int>(Bind::Right)] = true; const Pad r = c.Read(0.016f, h, g, p); CHECKM(std::fabs(Len(r.move) - 1.f) < 0.01f, "length %.2f", static_cast<double>(Len(r.move))); }
 }
 
+/** What the pages promise must be what the world holds: whoever adds a land, a boss or a skill does not have to look for the numbers. */
+static void Counts(Desk& d)
+{
+	Screens& s = d.s; Game& g = d.r.g;
+	int bells = 0, shrines = 0;
+	for (const Thing& t : d.r.world.things) { bells += t.kind == ThingKind::RegionBell ? 1 : 0; shrines += t.kind == ThingKind::HiddenShrine ? 1 : 0; }
+	const auto Of = [&](const char* label, int have, int all)
+	{
+		const std::string want = std::to_string(have) + " of " + std::to_string(all);
+		bool named = false, right = false;
+		float row = -1.f;
+		for (const Canvas::Cmd& c : s.canvas.cmds) { if (c.kind == Canvas::Kind::Text && c.text == label) { named = true; row = c.y; } }
+		for (const Canvas::Cmd& c : s.canvas.cmds) { right = right || (c.kind == Canvas::Kind::Text && std::fabs(c.y - row) < 16.f && c.text.rfind(want, 0) == 0 && (c.text.size() == want.size() || c.text[want.size()] == ' ')); }
+		CHECKM(named && right, "the row '%s' does not say '%s'", label, want.c_str());
+	};
+	int mastered = 0; for (int i = 0; i < kWeapons; ++i) { mastered += g.prog.mastery[i].Done(static_cast<Weapon>(i)) ? 1 : 0; }
+	int rung = 0; for (int i = 0; i < kRegions; ++i) { rung += g.prog.Rung(static_cast<Region>(i)) ? 1 : 0; }
+	int bosses = 0; for (const Arena& a : d.r.world.arenas) { bosses += a.radius > 0.f ? 1 : 0; }
+	const int skills = static_cast<int>(g.graph.Nodes().size());
+	s.Home(Page::System); d.Idle();
+	Of("Skills learned", g.book.Count(), skills); Of("Trophies", g.prog.BossCount(), bosses); Of("Bells rung", rung, bells);
+	Of("Hidden shrines", static_cast<int>(g.prog.hidden.size()), shrines); Of("Weapons mastered", mastered, kWeapons);
+	g.atShrine = "shrine-crownreach"; s.Home(Page::Shrine); d.Idle();
+	Of("Face a boss again", g.prog.BossCount(), bosses);
+	g.atShrine.clear(); s.Home(Page::Skills); d.Idle();
+	CHECKM(d.Shows((std::to_string(g.book.Count()) + " of " + std::to_string(skills) + " learned").c_str()), "the skill page does not count %d skills", skills);
+	s.Home(Page::None); d.Idle();
+}
+
 static void Show(Desk& d)
 {
 	// The bot fights through the first stage while the cast and effects are drawn from two sides.
@@ -248,7 +277,7 @@ static void Show(Desk& d)
 int main()
 {
 	Desk d;
-	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d);
+	Menus(d); SkillMap(d); Counts(d); WorldMap(d); Settings(d); Hands_(d); Show(d);
 	for (const std::string& id : d.sounds) { bool found = false; for (const SoundDef& s : Sounds()) { found = found || id == s.id; } CHECKM(found, "no sound called %s", id.c_str()); }
 	return Done("screens");
 }

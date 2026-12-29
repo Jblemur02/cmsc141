@@ -348,15 +348,15 @@ void Screens::SystemPage(Game& g)
 	const auto line = [&](const char* a, const std::string& b) { canvas.Text(x + 36.f, ty, 25.f, a, kDim); canvas.Text(x + pw - 36.f, ty, 25.f, b, kPaper, Align::Right, Face::Bold); ty += 44.f; };
 	line("Time played", Num(static_cast<int>(g.prog.seconds / 3600.0)) + " h " + Num(static_cast<int>(g.prog.seconds / 60.0) % 60) + " min");
 	line("Level", Num(g.prog.level) + (g.prog.level < kMaxLevel ? "   (" + Num(g.prog.xp) + " of " + Num(g.XpNext()) + " to the next)" : ""));
-	line("Skills learned", Num(g.book.Count()) + " of 600   (" + Num(g.Unspent()) + " to spend)");
-	line("Trophies", Num(g.prog.BossCount()) + " of 12");
+	line("Skills learned", Num(g.book.Count()) + " of " + Num(static_cast<int>(g.graph.Nodes().size())) + "   (" + Num(g.Unspent()) + " to spend)");
+	line("Trophies", Num(g.prog.BossCount()) + " of " + Num(kBosses));
 	int rung = 0; for (int i = 0; i < kRegions; ++i) { rung += g.prog.Rung(static_cast<Region>(i)) ? 1 : 0; }
-	line("Bells rung", Num(rung) + (g.prog.Has(Boss::GateSculptor) ? " of 12" : " of 6"));
+	line("Bells rung", Num(rung) + " of " + Num(kRegions));
 	line("Hidden shrines", Num(static_cast<int>(g.prog.hidden.size())) + " of " + Num(kHiddenShrines));
 	int done = 0; for (const QuestDef& d : g.quests.defs) { done += g.quests.Done(d.id) ? 1 : 0; }
 	line("Quests finished", Num(done) + " of " + Num(static_cast<int>(g.quests.defs.size())));
 	int mastered = 0; for (int i = 0; i < kWeapons; ++i) { mastered += g.prog.mastery[i].Done(static_cast<Weapon>(i)) ? 1 : 0; }
-	line("Weapons mastered", Num(mastered) + " of 13");
+	line("Weapons mastered", Num(mastered) + " of " + Num(kWeapons));
 	line("Deaths", Num(g.prog.deaths));
 	Hint(in->gamepad ? "B resumes" : "Esc resumes");
 }
@@ -472,7 +472,7 @@ void Screens::ShrinePage(Game& g)
 	if (row(2, "Trophies and loadout", std::string(GetWeapon(g.duel.hero.slots[0]).name))) { Open(Page::Trophies); return; }
 	if (row(3, "Spirit arts")) { Open(Page::Arts); return; }
 	if (row(4, "Travel", Num(static_cast<int>(g.Stops().size())) + " places")) { Open(Page::Travel); return; }
-	if (row(5, "Face a boss again", Num(g.prog.BossCount()) + " of 12", g.prog.BossCount() == 0)) { Open(Page::Rematch); return; }
+	if (row(5, "Face a boss again", Num(g.prog.BossCount()) + " of " + Num(kBosses), g.prog.BossCount() == 0)) { Open(Page::Rematch); return; }
 	if (row(6, "Save now", "Slot " + Num(slot + 1))) { wants.push_back({Want::Save, slot}); }
 	if (row(7, "Leave the shrine") || back) { back = false; g.atShrine.clear(); Home(Page::None); wants.push_back({Want::Unpause, 0}); }
 }

@@ -747,7 +747,7 @@ void Game::Interact()
 	case Verb::Survey: prog.lookouts.insert(t.id); GiveXp(100, t.name.c_str()); Say(NoteKind::Toast, "Map updated", "The land around this lookout is drawn."); wantSave = true; break;
 	case Verb::Ring:
 		prog.bells |= 1u << static_cast<int>(t.region);
-		Say(NoteKind::Title, t.name, FarShore(t.region) ? (prog.FarBells() < 5 ? std::to_string(prog.FarBells()) + " of 5 bells answer on this shore." : "It can be heard across the strait.") : prog.OuterBells() < 5 ? std::to_string(prog.OuterBells()) + " of 5 bells answer." : "It can be heard across the river.");
+		Say(NoteKind::Title, t.name, FarShore(t.region) ? (prog.FarBells() < kShoreRegions - 1 ? std::to_string(prog.FarBells()) + " of " + std::to_string(kShoreRegions - 1) + " bells answer on this shore." : "It can be heard across the strait.") : prog.OuterBells() < kShoreRegions - 1 ? std::to_string(prog.OuterBells()) + " of " + std::to_string(kShoreRegions - 1) + " bells answer." : "It can be heard across the river.");
 		GiveXp(200, "Bell restored");
 		quests.BellRung();
 		ApplyWorld();
