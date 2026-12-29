@@ -517,7 +517,7 @@ void Duel::InfuseFar(Fighter& f, float& dmg, float& guard)
 	case Element::Water: f.wet = std::max(f.wet, 5.4f); dmg *= 1.04f; break;
 	case Element::Stone: guard *= 1.4f; break;
 	case Element::Wood: HealUp(dmg * 0.07f); break;
-	case Element::Light: if (f.hidden) { f.reveal = std::max(f.reveal, 5.f); } dmg *= Ghostly(f) ? 1.35f : 1.06f; break;
+	case Element::Light: if (f.hidden) { f.reveal = std::max(f.reveal, f.IsBoss() ? 5.f : 10.f); } dmg *= Ghostly(f) ? 1.35f : 1.06f; break;
 	default: return;
 	}
 	Credit(hero.infused);

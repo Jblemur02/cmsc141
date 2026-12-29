@@ -554,9 +554,106 @@ static void Waking()
 	CHECK(gust > plain + 90.f); CHECK(twice < gust + 30.f);
 }
 
+/** The smaller promises, each against the same scene without its element. */
+static void Plain()
+{
+	{
+		// With only a foe in the way the wall finds other ground, and none of it is where he stands.
+		for (const float y : {0.f, 60.f, 120.f})
+		{
+			Bench b; Init(b); const int id = b.d.AddFoe(Foe::Watchman, {190.f, y, 0.f}, 180.f, -1); Cast(b, Element::Stone);
+			CHECK(b.seen[Ev::Raise] + b.seen[Ev::Deny] == 1);
+			for (const Prop& p : b.d.props) { const Vec3 d = Foe_(b, id).pos - p.pos; CHECKM(p.kind != PropKind::Rampart || std::fabs(Dot(d, YawDir(p.yaw))) > 22.f + 30.f || std::fabs(Dot(d, YawRight(p.yaw))) > p.radius + 30.f, "a wall stands in a guard at %.0f", D(y)); }
+		}
+	}
+	{
+		// Blows wear stone down before its time. Ice costs the one who strikes it his warmth.
+		float stood[2] = {}, worn[2] = {}; bool cold[2] = {};
+		for (int ice = 0; ice < 2; ++ice)
+		{
+			Bench b; Init(b); b.d.hero.elementOther[2] = true;
+			Cast(b, ice ? Element::Frost : Element::Stone, ice != 0); b.Run(0.5f);
+			float hp = 0.f;
+			const int id = b.d.AddFoe(Foe::Halberdier, {300.f, 0.f, 0.f}, 180.f, -1);
+			while (Props(b, PropKind::Rampart) > 0 && stood[ice] < 12.f) { b.d.hero.pos = {}; Foe_(b, id).pos = {300.f, 0.f, 0.f}; Foe_(b, id).aware = true; b.Tick(); stood[ice] += 1.f / 60.f; for (const Prop& p : b.d.props) { if (p.kind == PropKind::Rampart) { hp = std::max(hp, p.hp); worn[ice] = std::max(worn[ice], hp - p.hp); } } cold[ice] = cold[ice] || Foe_(b, id).chill > 1.f; }
+		}
+		std::printf("  a halberd is through stone in %.1f s and through ice in %.1f\n", D(stood[0]), D(stood[1]));
+		CHECKM(worn[0] > 20.f && worn[1] > 20.f, "worn by %.0f and %.0f", D(worn[0]), D(worn[1])); CHECK(!cold[0] && cold[1]);
+	}
+	{
+		// Thorns cost whoever wades along them, but never the last of it.
+		float lost[2] = {};
+		for (int on = 0; on < 2; ++on)
+		{
+			Bench b; Init(b); b.d.hero.elementOther[6] = true;
+			const int id = b.d.AddFoe(Foe::Watchman, {900.f, 20.f, 0.f}, 180.f, -1); Foe_(b, id).aware = true;
+			if (on) { Cast(b, Element::Wood, true); }
+			for (int i = 0; i < 150; ++i) { b.d.hero.pos = {}; b.d.hero.hp = 100.f; b.Tick(); }
+			lost[on] = Foe_(b, id).maxHp - Foe_(b, id).hp;
+			if (on) { Foe_(b, id).hp = 2.f; Foe_(b, id).pos = {360.f, 10.f, 0.f}; for (int i = 0; i < 120; ++i) { b.d.hero.pos = {}; b.d.hero.hp = 100.f; b.Tick(); } CHECK(Foe_(b, id).hp >= 1.f); }
+		}
+		CHECKM(lost[0] <= 0.f && lost[1] >= 3.f, "%.0f lost, %.0f in thorns", D(lost[0]), D(lost[1]));
+	}
+	{
+		// A gale catches the arrow that flies through it.
+		int hits[2] = {};
+		for (int on = 0; on < 2; ++on)
+		{
+			Bench b; Init(b); b.d.hero.elementOther[3] = true; b.in.aimPoint = {500.f, 0.f, 0.f};
+			const int id = b.d.AddFoe(Foe::Slinger, {1300.f, 0.f, 0.f}, 180.f, -1); Foe_(b, id).aware = true;
+			for (int i = 0; i < 1200 && b.d.shots.empty(); ++i) { b.Tick(); }
+			const float hp = b.d.hero.hp;
+			if (on) { b.in.aimYaw = DirYaw(Foe_(b, id).pos); b.in.aimPoint = Norm(Foe_(b, id).pos) * 500.f; Cast(b, Element::Wind, true); }
+			b.Run(1.2f); hits[on] = b.d.hero.hp < hp ? 1 : 0;
+		}
+		CHECKM(hits[0] == 1 && hits[1] == 0, "an arrow hit %d without and %d with the gale", hits[0], hits[1]);
+	}
+	{
+		// The crack throws a guard off his feet.
+		Bench b; Init(b); b.d.hero.elementOther[5] = true; const int id = b.d.AddFoe(Foe::Halberdier, {500.f, 0.f, 0.f}, 180.f, -1);
+		Cast(b, Element::Stone, true); bool fell = false; for (int i = 0; i < 60; ++i) { b.Tick(); fell = fell || Foe_(b, id).act == Act::Stagger; } CHECK(fell);
+	}
+	{
+		// A heavy cut tears the thread, and that hurts more than the cut alone.
+		float hurt[2] = {}, guard[2] = {};
+		for (int tie = 0; tie < 2; ++tie)
+		{
+			Bench b; Init(b); const int id = b.d.AddFoe(Foe::Bulwark, {150.f, 0.f, 0.f}, 180.f, -1);
+			Fighter& f = Foe_(b, id); f.hp = f.maxHp = f.guard = f.maxGuard = 900.f; f.bind = tie ? 4.f : 0.f; b.in.lock = id;
+			for (int i = 0; i < 90; ++i) { b.in.heavy = i == 0; f.cool = 9.f; b.Tick(); }
+			hurt[tie] = 900.f - f.hp; guard[tie] = 900.f - f.guard; CHECK(f.bind <= 0.f);
+		}
+		CHECKM(hurt[0] > 0.f && hurt[1] > hurt[0] + 12.f && guard[1] > guard[0] + 12.f, "%.0f and %.0f, bound %.0f and %.0f", D(hurt[0]), D(guard[0]), D(hurt[1]), D(guard[1]));
+	}
+	{
+		// What stays on the blade: water soaks, stone breaks guard, light keeps the hidden in sight. Then the heavy cut and who stands beside it.
+		struct Out { float wet, guard, reveal, beside, wetBeside; bool stopped; } o[kElements + 1] = {};
+		for (int e = 3; e < kElements; ++e)
+		{
+			// Wind stands in for a plain blade: its infusion is not under test.
+			for (int heavy = 0; heavy < 2; ++heavy)
+			{
+				Bench b; Init(b);
+				const int id = b.d.AddFoe(heavy ? Foe::Bulwark : Foe::Veiled, {150.f, 0.f, 0.f}, 180.f, -1), by = b.d.AddFoe(Foe::Halberdier, {180.f, 235.f, 0.f}, 180.f, -1);
+				Fighter& f = Foe_(b, id); f.hp = f.maxHp = f.guard = f.maxGuard = 900.f; f.reveal = 0.f; f.hidden = heavy == 0;
+				b.d.hero.infused = static_cast<Element>(e); b.d.hero.infuse = e == 3 ? 0.f : 9.f; b.in.lock = id;
+				const float g = Foe_(b, by).guard;
+				for (int i = 0; i < 70; ++i) { b.in.light = !heavy && i == 0; b.in.heavy = heavy && i == 0; f.cool = Foe_(b, by).cool = 9.f; f.pos = {150.f, 0.f, 0.f}; b.Tick(); o[e].stopped = o[e].stopped || (heavy && Foe_(b, by).act == Act::Stagger); if (!heavy) { o[e].guard = std::max(o[e].guard, 900.f - f.guard); } else { o[e].wetBeside = std::max(o[e].wetBeside, Foe_(b, by).wet); o[e].beside = std::max(o[e].beside, g - Foe_(b, by).guard); } }
+				if (!heavy) { o[e].wet = f.wet; o[e].reveal = f.reveal; }
+			}
+		}
+		CHECKM(o[4].wet > 3.f && o[3].wet <= 0.f, "water left it %.1f s wet", D(o[4].wet));
+		CHECKM(o[5].guard > o[3].guard * 1.25f && o[3].guard > 0.f, "%.0f guard under stone, %.0f plain", D(o[5].guard), D(o[3].guard));
+		CHECKM(o[7].reveal > 8.f && o[3].reveal < 5.f, "shown for %.1f s, plain %.1f", D(o[7].reveal), D(o[3].reveal));
+		CHECKM(o[4].wetBeside > 4.f && o[3].wetBeside <= 0.f, "the splash left its neighbour %.1f s wet", D(o[4].wetBeside));
+		CHECKM(o[5].beside > o[3].beside + 15.f, "the quake took %.0f guard beside it, a plain cut %.0f", D(o[5].beside), D(o[3].beside));
+		CHECK(o[7].stopped && !o[3].stopped);
+	}
+}
+
 int main()
 {
 	gJson = ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json");
-	Lightning(); Others(); Water(); Stone(); Wood(); Dawn(); Pairs(); Forms(); Guardians(); Waking();
+	Lightning(); Others(); Water(); Stone(); Wood(); Dawn(); Pairs(); Forms(); Plain(); Guardians(); Waking();
 	return Done("elements");
 }
