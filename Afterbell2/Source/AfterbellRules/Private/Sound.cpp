@@ -70,7 +70,8 @@ void Pluck(Mix1& m, float t0, float f, float amp, float ring = 1.6f, float brigh
 	const float period = static_cast<float>(m.rate) / f - 0.5f;
 	const size_t whole = static_cast<size_t>(period); const float frac = period - static_cast<float>(whole);
 	std::vector<float> d(whole + 2);
-	float lp = 0.f; for (float& v : d) { lp += bright * ((m.rng.F() * 2.f - 1.f) - lp); v = lp; }
+	float lp = 0.f, lean = 0.f; for (float& v : d) { lp += bright * ((m.rng.F() * 2.f - 1.f) - lp); v = lp; lean += v; }
+	for (float& v : d) { v -= lean / static_cast<float>(d.size()); }   // a string that starts off centre pushes the whole mix aside for seconds
 	const float loss = std::pow(0.001f, 1.f / (f * ring * 1.6f));
 	size_t w = 0; float prev = 0.f;
 	for (size_t i = 0; i < n; ++i)
@@ -154,7 +155,7 @@ const std::vector<Family>& Families()
 }
 const char* const kCues[] = {"none", "elbow", "taps", "lowbell", "crouch", "inhale", "arms", "draw", "chant", "dive", "scrape", "flash", "fan", "stomp"};
 const char* const kLands[] = {"crownreach", "cedar", "harbor", "ash", "white", "court",
-	"delta", "ochre", "basalt"};
+	"delta", "ochre", "basalt", "orchard", "mirror", "stillwater"};
 constexpr int kScored = static_cast<int>(sizeof(kLands) / sizeof(kLands[0]));
 
 /** Impact on a body or armour: transient, the weapon's own ring, then weight. */
@@ -172,7 +173,8 @@ struct Land { float root; float bpm; int scale[5]; uint32_t seed; };
 const Land kLand[] = {
 	{146.83f, 66.f, {0, 2, 5, 7, 9}, 11}, {130.81f, 56.f, {0, 3, 5, 7, 10}, 23}, {110.f, 60.f, {0, 1, 5, 7, 8}, 37},
 	{98.f, 72.f, {0, 2, 3, 7, 8}, 41}, {164.81f, 52.f, {0, 2, 3, 7, 9}, 53}, {123.47f, 58.f, {0, 1, 5, 6, 10}, 67},
-	{174.61f, 63.f, {0, 2, 4, 7, 9}, 79}, {103.83f, 76.f, {0, 1, 4, 7, 8}, 83}, {92.5f, 50.f, {0, 3, 5, 6, 10}, 97}};
+	{174.61f, 63.f, {0, 2, 4, 7, 9}, 79}, {103.83f, 76.f, {0, 1, 4, 7, 8}, 83}, {92.5f, 50.f, {0, 3, 5, 6, 10}, 97},
+	{155.56f, 84.f, {0, 2, 4, 7, 11}, 101}, {138.59f, 60.f, {0, 2, 4, 6, 9}, 103}, {87.31f, 48.f, {0, 2, 3, 7, 10}, 107}};
 float Note(const Land& l, int degree) { const int o = degree >= 0 ? degree / 5 : -((4 - degree) / 5), d = degree - o * 5; return l.root * std::pow(2.f, static_cast<float>(l.scale[d]) / 12.f + static_cast<float>(o)); }
 
 /** Sixteen bars. Quiet walking music: drone, koto phrases that repeat with small changes, a flute that answers. */
@@ -280,6 +282,131 @@ void Weather(Mix1& m, int land)
 	default: for (int i = 0; i < 5; ++i) { Voices(m, len * static_cast<float>(i) / 5.f, len / 3.4f, i % 2 ? 87.31f : 92.5f, 0.26f, 420.f, 760.f); } for (int i = 0; i < 4; ++i) { Modes(m, T(), 196.f, kBell, 0.05f, 0.8f); } break;
 	}
 	Room(m, 0.35f, 1.8f);
+}
+
+/** Twenty bars of three. A cradle song under the fruit trees: low string, two light ones, and somebody who hums each name back. */
+void Cradle(Mix1& m, const Land& l)
+{
+	const float beat = m.Seconds() / 60.f;
+	const auto At = [&](int bar, float b) { return (static_cast<float>(bar) * 3.f + b) * beat; };
+	const int ground[4] = {0, 3, 1, 4}, tune[2][5] = {{7, 8, 9, 8, 5}, {9, 8, 7, 5, 6}};
+	const float at[5] = {0.f, 1.f, 1.5f, 2.f, 3.f}, held[5] = {0.9f, 0.4f, 0.4f, 0.8f, 2.4f};
+	for (int bar = 0; bar < 20; ++bar)
+	{
+		const int low = ground[(bar / 2) % 4];
+		Pluck(m, At(bar, 0.f), Note(l, low - 5), 0.5f, 2.6f, 0.35f); Pluck(m, At(bar, 1.f), Note(l, low + 2), 0.28f, 1.2f); Pluck(m, At(bar, 2.f), Note(l, low + 3), 0.24f, 1.2f);
+		if (bar % 2 == 0) { Tone(m, At(bar, 0.f), beat * 7.f, Note(l, low - 5), Note(l, low - 5), 0.15f, 0.f, beat * 2.f, 0.002f, 0.4f); }
+		// The tune is given on wood and string, and two bars later it comes back without words.
+		if (bar % 5 == 0) { const int* n = tune[(bar / 5) % 2]; for (int k = 0; k < 5; ++k) { Pluck(m, At(bar, at[k]), Note(l, n[k]), 0.55f, 1.8f, 0.7f); Modes(m, At(bar, at[k]), Note(l, n[k] + 5), kWood, 0.10f, 2.2f); } }
+		if (bar % 5 == 2) { const int* n = tune[(bar / 5) % 2]; for (int k = 0; k < 5; ++k) { Voices(m, At(bar, at[k]), beat * (held[k] + 0.5f), Note(l, n[k] - 5), 0.34f, 480.f, 900.f); } }
+		if (bar == 9 || bar == 19) { Flute(m, At(bar, 0.f), beat * 2.2f, Note(l, 9), 0.14f); }
+	}
+	Room(m, 0.7f, 2.4f);
+}
+/** Sixteen bars that read the same from either end: every phrase in glass is answered by its own reflection. */
+void Reflection(Mix1& m, const Land& l)
+{
+	const float beat = m.Seconds() / 64.f;
+	int phrase[2][8] = {}; int at = 6;
+	for (auto& p : phrase) { for (int& n : p) { at = std::clamp(at + static_cast<int>(m.rng.Next() % 5u) - 2, 3, 11); n = m.rng.F() < 0.36f ? -99 : at; } }
+	for (int bar = 0; bar < 16; ++bar)
+	{
+		const int half = bar < 8 ? bar : 15 - bar; const bool back = bar >= 8;
+		const float t = static_cast<float>(bar) * 4.f * beat;
+		if (bar % 2 == 0) { const float f = Note(l, half < 4 ? -5 : -3); Tone(m, t, beat * 9.f, f, f, 0.18f, 0.f, beat * 3.f, 0.003f, 0.3f); Voices(m, t, beat * 8.f, Note(l, half < 4 ? 0 : 2), 0.11f, 610.f, 1430.f); }
+		if (half % 4 == 3) { continue; }
+		for (int e = 0; e < 8; ++e)
+		{
+			const int n = phrase[(half / 2) % 2][back ? 7 - e : e]; if (n == -99) { continue; }
+			const float when = t + static_cast<float>(e) * 0.5f * beat;
+			Modes(m, when, Note(l, n), kGlass, 0.11f, 1.6f); Pluck(m, when, Note(l, n), 0.30f, 2.4f, 0.8f);
+			// The reflection lies under the note, a little late and a little dim.
+			Pluck(m, when + beat * 0.75f, Note(l, 9 - n), 0.16f, 2.2f, 0.3f);
+		}
+	}
+	for (const int bar : {3, 11}) { Flute(m, static_cast<float>(bar) * 4.f * beat, beat * 1.2f, Note(l, 9), 0.13f); Flute(m, (static_cast<float>(bar) * 4.f + 1.6f) * beat, beat * 2.f, Note(l, 7), 0.13f); }
+	for (int i = 0; i < 4; ++i) { Hiss(m, m.Seconds() * static_cast<float>(i) / 4.f, m.Seconds() / 4.6f, 320.f, 1100.f, 0.8f, 0.10f, 1); }
+	Room(m, 0.95f, 3.2f);
+}
+/** Sixteen slow bars on the lake. Tally strokes, four and then a rest where the fifth should be; an oar; one bell that nobody answers. */
+void Tally(Mix1& m, const Land& l)
+{
+	const float beat = m.Seconds() / 64.f;
+	const auto At = [&](int bar, float b) { return (static_cast<float>(bar) * 4.f + b) * beat; };
+	for (int bar = 0; bar < 16; ++bar)
+	{
+		if (bar % 2 == 0) { Tone(m, At(bar, 0.f), beat * 9.f, l.root * 0.5f, l.root * 0.5f, 0.26f, 0.f, beat * 2.5f, 0.002f, 0.3f); Voices(m, At(bar, 0.f), beat * 8.4f, Note(l, bar % 8 == 6 ? 1 : 3), 0.22f, 380.f, 700.f); Voices(m, At(bar, 0.f), beat * 8.4f, Note(l, bar % 8 == 4 ? 7 : 5), 0.10f, 420.f, 820.f); }
+		if (bar % 4 < 2) { const int n = 5 + (bar % 8) / 2; for (int k = 0; k < 4; ++k) { Pluck(m, At(bar, 0.8f * static_cast<float>(k)), Note(l, k == 3 ? n + 2 : n), 0.42f, 2.8f, 0.45f); } }
+		if (bar % 8 == 2) { float t = At(bar, 1.f); for (const int n : {12, 11, 8, 10}) { const float len = beat * (n == 10 ? 2.8f : 0.9f); Flute(m, t, len, Note(l, n), 0.15f, 0.99f); t += len + beat * 0.1f; } }
+		Hiss(m, At(bar, 0.f), beat * 1.9f, 240.f, 620.f, 1.1f, 0.12f, 1); if (bar % 2) { Modes(m, At(bar, 2.f), 190.f, kWood, 0.14f, 1.2f); }
+	}
+	Modes(m, At(0, 0.f), l.root * 2.f, kBell, 0.13f, 1.1f); Modes(m, At(8, 0.f), l.root * 2.f, kBell, 0.10f, 1.1f);
+	Room(m, 0.85f, 3.f);
+}
+/** What each of the three brings to the drums. */
+void EastFight(Mix1& m, const Land& l, int land, bool boss)
+{
+	const float s = m.Seconds() / 256.f;
+	for (int bar = 0; bar < 16; ++bar)
+	{
+		const auto At = [&](float q) { return (static_cast<float>(bar) * 16.f + q) * s; };
+		if (land == 9)
+		{
+			// Pruning poles against the beat, in threes, and a branch that gives way.
+			for (int k = 0; k < 6; ++k) { Modes(m, At(16.f / 6.f * static_cast<float>(k)), k % 3 ? 540.f : 405.f, kWood, k % 3 ? 0.24f : 0.42f, 1.5f); }
+			if (bar % 4 == 1) { for (int k = 0; k < 3; ++k) { Voices(m, At(4.f * static_cast<float>(k)), s * 3.6f, Note(l, 5 + k), 0.30f, 700.f, 1200.f); } }
+			if (bar % 8 == 7) { for (int k = 0; k < 6; ++k) { Hiss(m, At(8.f + 0.7f * static_cast<float>(k)), 0.05f, 2100.f - 200.f * static_cast<float>(k), 700.f, 1.8f, 0.5f, 0, 0.012f); } }
+		}
+		else if (land == 10)
+		{
+			// Glass up one bar and down the next, and the sea drawing breath under it.
+			for (int k = 0; k < 8; ++k) { const int up = bar % 2 ? 7 - k : k; Modes(m, At(2.f * static_cast<float>(k)), Note(l, 5 + up), kGlass, 0.15f, 0.7f); }
+			if (bar % 2 == 0) { Hiss(m, At(0.f), s * 30.f, 260.f, 1500.f, 1.f, 0.24f, 1); }
+			if (bar % 4 == 3) { Modes(m, At(12.f), 2350.f, kBlade, 0.12f, 1.2f); }
+		}
+		else
+		{
+			// Oars, four strokes and a rest, a low bell, and men who count.
+			if (bar % 5 != 4) { Hiss(m, At(0.f), s * 7.f, 200.f, 760.f, 1.3f, 0.40f, 1); Modes(m, At(7.f), 150.f, kWood, 0.5f, 1.1f); }
+			if (bar % 4 == 0) { Modes(m, At(0.f), l.root, kBell, 0.24f, 0.8f); }
+			for (const float q : {0.f, 4.f, 8.f}) { Voices(m, At(q), s * 3.f, Note(l, bar % 4 == 2 ? 1 : 0), 0.34f, 360.f, 640.f); }
+		}
+	}
+	Fight(m, l, boss);
+}
+/** Air for the same three. */
+void EastWeather(Mix1& m, int land)
+{
+	const float len = m.Seconds();
+	const auto T = [&] { return m.rng.F() * len; };
+	for (int i = 0; i < 5; ++i) { const float f = land == 9 ? 420.f : land == 10 ? 560.f : 230.f; Hiss(m, len * static_cast<float>(i) / 5.f, len / 2.7f, f * m.rng.R(0.7f, 1.f), f * m.rng.R(1.1f, 1.8f), 0.9f, land == 10 ? 0.55f : 0.34f, 1); }
+	if (land == 9)
+	{
+		// Leaves, bees at the fallen plums, a plum that falls, and a whisper that could be anybody's name.
+		for (int i = 0; i < 46; ++i) { Hiss(m, T(), m.rng.R(0.2f, 0.5f), 3000.f, 4300.f, 1.3f, 0.07f, 1); }
+		for (int i = 0; i < 6; ++i) { const float t = T(), f = m.rng.R(168.f, 214.f); Tone(m, t, 2.2f, f, f * 1.06f, 0.045f, 0.f, 0.6f, 0.03f, 23.f); Tone(m, t, 2.2f, f * 2.f, f * 2.12f, 0.02f, 0.f, 0.6f, 0.03f, 23.f); }
+		for (int i = 0; i < 5; ++i) { const float t = T(); Tone(m, t, 0.12f, 140.f, 70.f, 0.20f, 0.03f); Hiss(m, t, 0.1f, 900.f, 500.f, 1.f, 0.12f, 0, 0.02f); }
+		for (int i = 0; i < 4; ++i) { const float t = T(); Hiss(m, t, 0.24f, 1500.f, 2300.f, 5.f, 0.20f, 1); Hiss(m, t + 0.22f, 0.4f, 2500.f, 1100.f, 5.f, 0.16f, 1); }
+		for (int i = 0; i < 8; ++i) { const float t = T(), f = m.rng.R(2600.f, 3300.f); for (int k = 0; k < 2 + i % 3; ++k) { Tone(m, t + 0.14f * static_cast<float>(k), 0.11f, f, f * 0.86f, 0.035f, 0.06f, 0.012f); } }
+	}
+	else if (land == 10)
+	{
+		// Surf that comes in on salt, gulls, and the mirrors ticking as they warm.
+		for (int i = 0; i < 3; ++i) { const float t = len * static_cast<float>(i) / 3.f; Hiss(m, t, len / 3.6f, 260.f, 1300.f, 0.7f, 0.55f, 1); Hiss(m, t + 2.6f, 2.4f, 5200.f, 2600.f, 1.2f, 0.16f, 1); }
+		for (int i = 0; i < 5; ++i) { const float t = T(), f = m.rng.R(1300.f, 1600.f); for (int k = 0; k < 2 + i % 3; ++k) { Tone(m, t + 0.40f * static_cast<float>(k), 0.34f, f, f * 0.62f, 0.05f, 0.f, 0.05f, 0.03f, 19.f); } }
+		for (int i = 0; i < 9; ++i) { Modes(m, T(), m.rng.R(1900.f, 3100.f), kGlass, 0.028f, 1.8f); }
+		for (int i = 0; i < 24; ++i) { Hiss(m, T(), 0.03f, 5200.f, 3600.f, 2.f, 0.09f, 0, 0.008f); }
+	}
+	else
+	{
+		// Small waves under hulls, wet paper, a rope that takes the strain, a loon, and a ferry bell a long way off.
+		for (int i = 0; i < 22; ++i) { const float f = m.rng.R(300.f, 700.f); Tone(m, T(), 0.10f, f, f * 1.6f, 0.07f, 0.035f); }
+		for (int i = 0; i < 12; ++i) { const float t = T(); for (int k = 0; k < 5; ++k) { Hiss(m, t + 0.045f * static_cast<float>(k), 0.05f, 2300.f, 3100.f, 1.6f, 0.10f, 0, 0.012f); } }
+		for (int i = 0; i < 4; ++i) { Tone(m, T(), 1.1f, 128.f, 104.f, 0.09f, 0.f, 0.25f, 0.06f, 15.f); }
+		for (int i = 0; i < 2; ++i) { const float t = len * (0.2f + 0.5f * static_cast<float>(i)); Tone(m, t, 0.9f, 620.f, 830.f, 0.07f, 0.f, 0.25f, 0.01f, 6.f); Tone(m, t + 0.9f, 1.5f, 830.f, 560.f, 0.07f, 0.f, 0.08f, 0.012f, 6.f); }
+		Modes(m, len * 0.45f, 174.6f, kBell, 0.07f, 0.9f);
+	}
+	Room(m, 0.4f, 2.f);
 }
 
 struct Item { SoundDef def; float seconds; float peak; void (*make)(Mix1&, int); int arg; };
@@ -413,12 +540,23 @@ std::vector<Item> MakeItems()
 		Loop(std::string("fight_") + kLands[r], 64.f * 60.f / (kLand[r].bpm + 50.f), 0.75f, [](Mix1& m, int a) { m.rng = Rng(kLand[a].seed + 100u); LocalFight(m, a); Fight(m, kLand[a], false); }, r);
 		Loop(std::string("boss_") + kLands[r], 64.f * 60.f / (kLand[r].bpm + 72.f), 0.8f, [](Mix1& m, int a) { m.rng = Rng(kLand[a].seed + 200u); LocalFight(m, a); Fight(m, kLand[a], true); }, r);
 	}
+	// The eastern lands of the second shore: air, a walk, a fight and a guardian each, and what their ground says to a boot.
+	for (int r = 9; r < 12; ++r)
+	{
+		Loop(std::string("air_") + kLands[r], 18.f, 0.5f, [](Mix1& m, int a) { EastWeather(m, a); }, r);
+		Loop(std::string("walk_") + kLands[r], (r == 9 ? 60.f : 64.f) * 60.f / kLand[r].bpm, 0.62f, [](Mix1& m, int a) { m.rng = Rng(kLand[a].seed); a == 9 ? Cradle(m, kLand[a]) : a == 10 ? Reflection(m, kLand[a]) : Tally(m, kLand[a]); }, r);
+		Loop(std::string("fight_") + kLands[r], 64.f * 60.f / (kLand[r].bpm + (r == 9 ? 34.f : 58.f)), 0.75f, [](Mix1& m, int a) { m.rng = Rng(kLand[a].seed + 100u); EastFight(m, kLand[a], a, false); }, r);
+		Loop(std::string("boss_") + kLands[r], 64.f * 60.f / (kLand[r].bpm + (r == 9 ? 52.f : 78.f)), 0.8f, [](Mix1& m, int a) { m.rng = Rng(kLand[a].seed + 200u); EastFight(m, kLand[a], a, true); }, r);
+	}
 	for (int take = 0; take < 3; ++take)
 	{
 		const char c = static_cast<char>('a' + take);
 		One(std::string("step_mud_") + c, 0.3f, 0.42f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Tone(m, 0.f, 0.12f, 96.f * j, 58.f, 0.7f, 0.03f); Hiss(m, 0.f, 0.10f, 620.f * j, 300.f, 1.1f, 0.9f, 0, 0.022f); Hiss(m, 0.09f, 0.12f, 900.f * j, 1900.f, 2.2f, 0.4f, 1); });
 		One(std::string("step_sand_") + c, 0.26f, 0.38f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Hiss(m, 0.f, 0.20f, 2600.f * j, 1500.f, 1.1f, 0.9f, 1); Tone(m, 0.f, 0.08f, 88.f * j, 60.f, 0.4f, 0.02f); });
 		One(std::string("step_grit_") + c, 0.22f, 0.42f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); for (int i = 0; i < 6; ++i) { Modes(m, 0.013f * static_cast<float>(i) * m.rng.R(0.5f, 1.5f), m.rng.R(900.f, 2400.f), kStone, 0.32f, 0.5f); } Tone(m, 0.f, 0.1f, 128.f * j, 74.f, 0.7f, 0.02f); });
+		One(std::string("step_root_") + c, 0.26f, 0.4f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Tone(m, 0.f, 0.10f, 118.f * j, 66.f, 0.6f, 0.03f); Modes(m, 0.004f, 240.f * j, kWood, 0.30f, 0.6f); Hiss(m, 0.f, 0.12f, 2700.f * j, 1700.f, 1.2f, 0.30f, 1); });
+		One(std::string("step_salt_") + c, 0.24f, 0.4f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); for (int i = 0; i < 9; ++i) { Hiss(m, 0.011f * static_cast<float>(i) * m.rng.R(0.6f, 1.4f), 0.03f, 4300.f * j, 2900.f, 2.4f, 0.6f, 0, 0.007f); } Tone(m, 0.f, 0.08f, 104.f * j, 68.f, 0.4f, 0.02f); });
+		One(std::string("step_silt_") + c, 0.28f, 0.4f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Tone(m, 0.f, 0.11f, 90.f * j, 56.f, 0.6f, 0.03f); Hiss(m, 0.f, 0.09f, 760.f * j, 380.f, 1.f, 0.7f, 0, 0.02f); for (int i = 0; i < 3; ++i) { Hiss(m, 0.07f + 0.04f * static_cast<float>(i), 0.05f, 2300.f, 3000.f, 1.5f, 0.28f, 0, 0.012f); } });
 	}
 	// Wood under load, a drum that lets go, and the desert's wind when it means it.
 	One("winch", 1.8f, 0.7f, [](Mix1& m, int) { Modes(m, 0.f, 210.f, kWood, 0.9f, 1.4f); Modes(m, 0.05f, 415.f, kBronze, 0.25f, 0.6f); for (int i = 0; i < 13; ++i) { Modes(m, 0.22f + 0.11f * static_cast<float>(i), 720.f + 16.f * static_cast<float>(i % 3), kWood, 0.34f, 0.7f); } Hiss(m, 0.2f, 1.4f, 240.f, 330.f, 9.f, 0.9f, 1); });
@@ -540,7 +678,9 @@ Heard Footfall(Region r, uint32_t tags, float speed, bool wet)
 {
 	static uint32_t turn = 0; ++turn;
 	const char* f = "tile";
-	switch (r) { case Region::CedarVale: f = "leaf"; break; case Region::DrownedHarbor: f = "wood"; break; case Region::AshSteps: f = "ash"; break; case Region::WhiteCrown: f = "snow"; break; case Region::HangingCourt: f = "stone"; break; case Region::ReedDelta: f = "mud"; break; case Region::OchreExpanse: f = "sand"; break; case Region::BasaltMarch: f = "grit"; break; default: break; }
+	switch (r) { case Region::CedarVale: f = "leaf"; break; case Region::DrownedHarbor: f = "wood"; break; case Region::AshSteps: f = "ash"; break; case Region::WhiteCrown: f = "snow"; break; case Region::HangingCourt: f = "stone"; break;
+		case Region::ReedDelta: f = "mud"; break; case Region::OchreExpanse: f = "sand"; break; case Region::BasaltMarch: f = "grit"; break;
+		case Region::OrchardOfNames: f = "root"; break; case Region::MirrorCoast: f = "salt"; break; case Region::StillwaterReach: f = "silt"; break; default: break; }
 	if (tags & ST_Beam) { f = "wood"; } if (tags & ST_Wire) { f = "wire"; } if (tags & ST_Mirror) { f = "tile"; } if (wet || (tags & ST_Water)) { f = "water"; }
 	return H(std::string("step_") + f + "_" + static_cast<char>('a' + static_cast<char>(turn * 7u % 3u)), Clamp(0.35f + speed * 0.0006f, 0.35f, 0.95f), 0.94f + 0.03f * static_cast<float>(turn * 5u % 5u));
 }

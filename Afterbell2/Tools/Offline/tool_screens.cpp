@@ -52,7 +52,7 @@ int main(int argc, char** argv)
 	g.NewGame(); r.Run(7.f); r.said.clear();
 	g.duel.hero.charges = 2; g.duel.hero.hp = 71.f; g.duel.hero.guard = 64.f;
 	r.Teleport(OnLand(-1.f, -108.f, 0.1f), 180.f); r.Run(0.3f); g.duel.hero.hp = 71.f; g.duel.hero.guard = 64.f;
-	g.notes.push_back({NoteKind::Reward, "Hidden shrine", "One skill point. 1 of 58."}); g.notes.push_back({NoteKind::Quest, "The Last Ferry", "Follow the ferry to the gate."}); g.notes.push_back({NoteKind::Title, "Crownreach", "Follow the ferry, or go anywhere."});
+	g.notes.push_back({NoteKind::Reward, "Hidden shrine", "One skill point. 1 of 116."}); g.notes.push_back({NoteKind::Quest, "The Last Ferry", "Follow the ferry to the gate."}); g.notes.push_back({NoteKind::Title, "Crownreach", "Follow the ferry, or go anywhere."});
 	shot("hud");
 	// A stocked save for the menus.
 	for (int i = 0; i < 7; ++i) { g.prog.AwardBoss(static_cast<Boss>(i)); }

@@ -13,7 +13,7 @@ enum class Mat : uint8_t
 	Snow, Ice, Basalt, Lava, Water, Mirror, Porcelain, PorcelainBlue, Rope, Rock, Sand, Sail,
 	SpiritCyan, SpiritGold, SpiritViolet,
 	Skin, Hair, Ivory, Ink, Hakama, Leather, RobeRed, ArmorDark, Mask, Steel, SkinPale, ClothGrey, Fur,
-	PaperDim, LanternRed, Needles, Weeds, Flame, SoulFlame, Salt, RedEarth, RedRock, Mud, Count
+	PaperDim, LanternRed, Needles, Weeds, Flame, SoulFlame, Salt, RedEarth, RedRock, Mud, Blossom, Count
 };
 constexpr int kMats = static_cast<int>(Mat::Count);
 enum class Pattern : uint8_t { Plain, Tiles, Planks, Blocks, Weave, Ground, Foliage, Bark, Swirl, Water, Paper };
@@ -133,7 +133,11 @@ enum class Piece : uint8_t
 	StiltHouse, ReedHall, Boardwalk, SluiceGate, WaterMill, MarketBarge, LanternRaft, NetRack,
 	Tent, ShadeSail, WindMast, WindFlag, RockArch, Hoodoo, SaltHeap, WellSweep,
 	QuarryHouse, Derrick, LiftFrame, LiftCar, LiftRope, BasaltColumns, BlockStack, ChainBridge,
-	CrossingSpan, CrossingSlope, CrossingStub, CrossingStump, CrossingPier, CrossingGate, CrossingLeaf, Willow, Palm, Count
+	CrossingSpan, CrossingSlope, CrossingStub, CrossingStump, CrossingPier, CrossingGate, CrossingLeaf, Willow, Palm,
+	// The second shore, east: Orchard of Names, Mirror Coast and Stillwater Reach.
+	NameTree, FruitTree, GreatTree, RootBridge, RootRamp, RootColumn, TreeHouse, NameWall, SapPress,
+	Lighthouse, LighthouseRuin, SaltMirror, TideHall, TideArcade, CliffWalk, SaltCones, LimeHouse,
+	Terminal, PaperBoats, PaperBarge, Archive, ArchiveTower, FareGate, PageLines, LakeLamp, Causeway, LakeHouse, Count
 };
 constexpr int kPieces = static_cast<int>(Piece::Count);
 struct KitMesh

@@ -6,6 +6,7 @@ using namespace ab;
 namespace
 {
 bool talk = false;
+const char* only = "";                // one garrison, by its id
 struct Raid : Rig
 {
 	const Outpost& o;
@@ -98,6 +99,7 @@ void Layout()
 	Raid r;
 	for (const Outpost& o : r.world.outposts)
 	{
+		if (*only && o.id != only) { continue; }
 		const char* n = o.name.c_str();
 		const size_t want[4] = {8, 12, 16, 22};
 		CHECKM(o.guards.size() == want[static_cast<int>(o.size)], "%s has %zu guards", n, o.guards.size());
@@ -261,6 +263,7 @@ void Every(int shard, int shards)
 	{
 		if (static_cast<int>(i) % shards != shard) { continue; }
 		Raid r(i);
+		if (*only && r.o.id != only) { continue; }
 		const Outpost& o = r.o;
 		const char* n = o.name.c_str();
 		r.d.invincible = true;
@@ -315,6 +318,7 @@ void Every(int shard, int shards)
 int main(int argc, char** argv)
 {
 	talk = argc > 2;
+	only = argc > 3 ? argv[3] : "";
 	const char* part = argc > 1 ? argv[1] : "";
 	const auto On = [part](const char* n) { return !*part || !std::strcmp(part, n); };
 	if (On("layout")) { Layout(); }

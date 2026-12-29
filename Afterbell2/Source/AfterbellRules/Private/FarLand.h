@@ -31,6 +31,8 @@ void FarRoads(std::vector<std::vector<Vec3>>& out);
 void FarWild(World& w);
 /** What people built between the Hanging Court and the quarry: the crossing, then one region each, then their twelve garrisons. */
 void FarCrossing(World& w); void FarDelta(World& w); void FarOchre(World& w); void FarBasalt(World& w); void FarForts(World& w);
+/** What people built in the Orchard of Names, on the Mirror Coast and at Stillwater. Their garrisons come with them. */
+void FarOrchard(World& w); void FarMirror(World& w); void FarStillwater(World& w);
 /** The rim of the first shore is cleft where the aqueduct leaves it. This is the highest the ground may stand there. */
 float FarCleft(float x, float y);
 } // namespace ab
