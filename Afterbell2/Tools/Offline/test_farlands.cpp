@@ -1,5 +1,7 @@
-// The Orchard of Names, the Mirror Coast and Stillwater: the three ways to cross them, and every hidden place reached on foot, by hand or by a leap.
+// The Orchard of Names, the Mirror Coast and Stillwater: the three ways to cross them, the tide, the trials, and every hidden place reached on foot, by hand or by a leap.
+// Usage: test_farlands [talk [roots|cliffs|roofs|hidden|tide|trials [part of a region's name]]]
 #include "runner.h"
+#include "rig.h"
 using namespace ab;
 
 namespace
@@ -148,7 +150,7 @@ void Hidden()
 	const size_t want[] = {10, 7, 6};
 	for (int k = 0; k < 3; ++k)
 	{
-		if (*what && std::strcmp(what, GetRegion(mine[k]).name)) { continue; }
+		if (!std::strstr(GetRegion(mine[k]).name, what)) { continue; }
 		size_t n = 0;
 		for (const Thing& t : W->things)
 		{
@@ -167,6 +169,74 @@ void Hidden()
 		CHECKM(n == want[k], "%s has %zu hidden shrines", GetRegion(mine[k]).name, n);
 	}
 }
+/** The sea on the pans keeps its hours in the game itself: it rises, a swimmer floats, it says so, and it turns back for a duel. */
+void Tides(Rig& r)
+{
+	Game& g = r.g;
+	const Arena* ring = nullptr;
+	for (const Arena& a : r.world.arenas) { if (a.boss == Boss::ReefKnight) { ring = &a; } }
+	CHECK(ring != nullptr); if (!ring) { return; }
+	// A pan outside the ring, bare at low water.
+	Vec3 pan;
+	for (int i = 0; i < 72 && Len2D(pan) < 1.f; ++i)
+	{
+		const Vec3 q = ring->pos + YawDir(5.f * static_cast<float>(i)) * (ring->radius + 1600.f); const Vec3 at = OnLand(q.x / kM, q.y / kM);
+		if (World::TideShare(at.x, at.y) > 0.99f && World::WaterAt(at.x, at.y) > at.z - 40.f && World::WaterAt(at.x, at.y) < at.z + 30.f && r.world.Ground(at + Vec3(0.f, 0.f, 200.f), 400.f) < at.z + 20.f) { pan = at; }
+	}
+	CHECKM(Len2D(pan) > 1.f, "%s", "a pan beside the ring");
+	r.Teleport(pan); r.Run(0.5f);
+	const float low = g.WaterLevel(pan);
+	CHECKM(!g.tideHigh && low - pan.z < 40.f && g.stride.gait != Gait::Swim, "low water stands %.0f cm deep", low - pan.z);
+	const size_t from = r.said.size();
+	for (int i = 0; i < 60 * 130 && !g.tideHigh; ++i) { r.Tick(); }
+	r.Run(1.f);
+	const float high = g.WaterLevel(pan);
+	CHECKM(g.tideHigh && std::fabs(high - low - kTideRise) < 1.f, "the sea rose by %.0f cm", high - low);
+	CHECKM(g.stride.gait == Gait::Swim, "gait %d in %.0f cm of water", static_cast<int>(g.stride.gait), high - g.stride.pos.z);
+	int told = 0; for (size_t i = from; i < r.said.size(); ++i) { told += r.said[i].a == "The tide is in" ? 1 : 0; }
+	CHECKM(told == 1, "told of the tide %d times", told);
+	// The lake of Stillwater and the streets of Saltglass do not move.
+	CHECK(std::fabs(g.WaterLevel(OnLand(100.f, 5650.f)) - World::WaterAt(100.f * kM, 5650.f * kM)) < 0.1f);
+	CHECK(World::WaterAt(1290.f * kM, 4870.f * kM) + kTideRise * World::TideShare(1290.f * kM, 4870.f * kM) < World::Height(1290.f * kM, 4870.f * kM));
+	// The guardian of the Low-Water Ring is met on wet sand, whatever the hour.
+	r.Teleport(ring->pos); r.Run(0.3f);
+	if (!g.duel.boss.Active()) { g.duel.StartBoss(Boss::ReefKnight, ring->pos + Vec3(600.f, 0.f, 0.f), 180.f, ring->pos, ring->radius, false); }    // until his own fight is written, the duel is opened by hand
+	r.Run(0.4f);
+	CHECKM(g.duel.boss.Active() && !g.tideHigh, "fighting %d at %s water", g.duel.boss.Active(), g.tideHigh ? "high" : "low");
+	const float left = g.tideLeft; for (int i = 0; i < 60 * 4 && g.duel.boss.Active(); ++i) { g.duel.hero.hp = 100.f; r.Tick(); }
+	CHECKM(!g.tideHigh && g.tideLeft >= std::min(left, 20.f) - 5.f, "%.0f s of low water left", g.tideLeft);
+}
+/** The six stones that start a trial. Three of them measure the regional ways, and every flag can be claimed. */
+void Trials(Rig& r)
+{
+	Game& g = r.g;
+	for (const char* id : {"trial-roots", "trial-cliffs", "trial-roofs"})
+	{
+		const Thing* t = r.world.FindThing(id); const Route* way = RouteOf(id);
+		CHECKM(t && way && t->text == "race" && Dist2D(t->pos, way->way[0]) < 1500.f, "%s stands at its start", id);
+		if (!t || !way) { continue; }
+		CHECKM(r.Touch(id, Verb::Trial) && g.trial.On(), "%s does not begin", id);
+		CHECKM(g.trial.race && g.trial.course.size() == way->way.size() - 1 && Dist(g.trial.course.back(), way->way.back()) < 1.f, "%s has %zu flags", id, g.trial.course.size());
+		const float limit = g.trial.limit;
+		for (size_t i = 1; i < way->way.size(); ++i) { if (!g.trial.On()) { break; } CHECKM(g.trial.mark >= i - 1, "%s stops at flag %zu of %zu", id, g.trial.mark, i); r.Teleport(way->way[i] + Vec3(0.f, 0.f, 10.f)); r.Run(0.05f); }
+		CHECKM(!g.trial.On() && g.prog.trials.count(id) == 1, "%s is won", id);
+		if (talk) { std::printf("%-14s %2zu flags, %.0f s allowed\n", id, way->way.size() - 1, limit); }
+	}
+	for (const char* id : {"trial-orchard", "trial-mirror", "trial-stillwater"})
+	{
+		const Thing* t = r.world.FindThing(id);
+		CHECKM(t != nullptr, "%s", id); if (!t) { continue; }
+		CHECKM(r.Touch(id, Verb::Trial) && g.trial.On(), "%s does not begin", id);
+		int waves = 0; size_t most = 0;
+		for (int i = 0; i < 60 * 40 && g.trial.On(); ++i)
+		{
+			size_t alive = 0; for (const Fighter& f : g.duel.foes) { alive += f.Alive() && f.kind != Foe::Dummy ? 1u : 0u; }
+			if (alive > 0) { most = std::max(most, alive); waves = std::max(waves, g.trial.wave); for (Fighter& f : g.duel.foes) { if (f.kind == Foe::Dummy) { continue; } CHECKM(Dist2D(f.pos, t->pos) < 1500.f, "%s sends a foe %.0f m away", id, Dist2D(f.pos, t->pos) / 100.f); f.hp = 0.f; } g.duel.ClearFoes(-1); }
+			r.Tick();
+		}
+		CHECKM(waves == 3 && most == 3 && g.prog.trials.count(id) == 1, "%s: %d waves of %zu", id, waves, most);
+	}
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -174,11 +244,14 @@ int main(int argc, char** argv)
 	talk = argc > 1; only = argc > 2 ? argv[2] : ""; what = argc > 3 ? argv[3] : "";
 	std::string err;
 	if (!graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)) { std::puts(err.c_str()); return 1; }
-	World world; world.Build(); world.BuildSolids(); W = &world;
+	static Rig rig; W = &rig.world;
 	const auto On = [](const char* n) { return !*only || !std::strcmp(only, n); };
 	if (On("roots")) { Roots(); }
 	if (On("cliffs")) { Cliffs(); }
 	if (On("roofs")) { Roofs(); }
 	if (On("hidden")) { Hidden(); }
+	if (On("tide") || On("trials")) { rig.g.NewGame(); rig.Run(8.f); }
+	if (On("tide")) { Tides(rig); }
+	if (On("trials")) { Trials(rig); }
 	return Done("farlands");
 }

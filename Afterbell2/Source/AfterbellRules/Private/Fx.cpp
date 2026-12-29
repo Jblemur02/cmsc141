@@ -445,9 +445,10 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 	// Weather lives in a box around the camera and wraps, so it costs the same everywhere.
 	const Region r = World::RegionAt(g.stride.pos);
 	const bool snow = r == Region::WhiteCrown, ash = r == Region::AshSteps, leaf = r == Region::Crownreach || r == Region::CedarVale;
-	const int n = static_cast<int>((snow ? 420.f : (ash ? 260.f : (leaf ? 70.f : 110.f))) * density);
+	const bool petal = r == Region::OrchardOfNames, spray = r == Region::MirrorCoast, scrap = r == Region::StillwaterReach;
+	const int n = static_cast<int>((snow ? 420.f : (ash ? 260.f : (leaf || scrap ? 70.f : 110.f))) * density);
 	const float box = snow ? 1800.f : 2600.f;
-	const Vec3 drift = (snow ? Vec3(120.f, 160.f, -190.f) : (ash ? Vec3(40.f, 60.f, 70.f) : (leaf ? Vec3(60.f, 90.f, -70.f) : Vec3(20.f, 14.f, 10.f)))) + g.wind * 0.6f;
+	const Vec3 drift = (snow ? Vec3(120.f, 160.f, -190.f) : (ash ? Vec3(40.f, 60.f, 70.f) : (leaf || petal ? Vec3(60.f, 90.f, -70.f) : spray ? Vec3(110.f, -150.f, 26.f) : scrap ? Vec3(-26.f, 34.f, -38.f) : Vec3(20.f, 14.f, 10.f)))) + g.wind * 0.6f;
 	for (int i = 0; i < n; ++i)
 	{
 		const uint32_t k = static_cast<uint32_t>(i);
@@ -459,6 +460,10 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 		if (snow) { Dot3(Sheet::Smoke, p, 2.6f + 2.2f * Hash(k + 9u), {0.92f, 0.95f, 1.f, 0.85f * fade}, right, up); }
 		else if (ash) { if (i % 3) { Dot3(Sheet::Smoke, p, 3.2f, {0.20f, 0.18f, 0.17f, 0.8f * fade}, right, up); } else { Dot3(Sheet::Glow, p, 3.f, {5.f, 1.6f, 0.4f, fade}, right, up); } }
 		else if (leaf) { const float spin = clock * 2.f + static_cast<float>(i); Dot3(Sheet::Smoke, p, 5.f, r == Region::Crownreach ? Tint{0.62f, 0.16f, 0.06f, 0.95f * fade} : Tint{0.22f, 0.34f, 0.10f, 0.9f * fade}, right * std::cos(spin), up * (0.5f + 0.5f * std::sin(spin * 0.7f)) + right * (0.4f * std::sin(spin))); }
+		// Petals over the Orchard, spray with the sun in it on the Coast, and at Stillwater scraps of paper that turn as they come down.
+		else if (petal) { const float spin = clock * 1.6f + static_cast<float>(i); Dot3(Sheet::Smoke, p, 3.6f, i % 4 ? Tint{0.95f, 0.88f, 0.84f, 0.9f * fade} : Tint{0.88f, 0.52f, 0.50f, 0.9f * fade}, right * std::cos(spin), up * (0.4f + 0.6f * std::sin(spin * 0.8f)) + right * (0.4f * std::sin(spin))); }
+		else if (spray) { if (i % 5) { Dot3(Sheet::Smoke, p, 2.2f, {0.90f, 0.94f, 0.96f, 0.45f * fade}, right, up); } else { Dot3(Sheet::Glow, p, 2.f, {1.6f, 1.7f, 1.7f, 0.7f * fade * Clamp01(std::sin(clock * 3.f + static_cast<float>(i)))}, right, up); } }
+		else if (scrap) { const float spin = clock * 1.2f + static_cast<float>(i) * 1.7f; Dot3(Sheet::Smoke, p, 5.5f, {0.86f, 0.82f, 0.72f, 0.95f * fade}, right * std::cos(spin), up * (0.35f + 0.65f * std::fabs(std::sin(spin * 0.6f)))); }
 		else { Dot3(Sheet::Glow, p, 2.4f, {0.5f, 0.9f, 1.0f, 0.5f * fade}, right, up); }
 	}
 }
