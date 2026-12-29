@@ -237,6 +237,7 @@ public:
 	float Muffle() const;
 	bool Soft(const Vec3& p) const;      // ground that keeps a footprint
 	void NewNight();
+	void NewWatch();
 
 private:
 	void Place(const Vec3& p, float yaw);

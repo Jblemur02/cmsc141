@@ -185,6 +185,40 @@ static void Flight()
 	for (const size_t i : all) { CHECKM(r.g.folk[i].mood == Folk::Mood::Stroll, "%s did not come back", r.world.things[i].id.c_str()); }
 }
 
+/** At ten in the evening guards trade their posts. Nobody does while he is after her. */
+static void NextWatch()
+{
+	Rig r; Begin(r);
+	int camps = 0, moved = 0, still = 0, late = 0, lost = 0;
+	for (const Outpost& o : r.world.outposts)
+	{
+		const int id = kCamps + static_cast<int>(&o - r.world.outposts.data());
+		// She waits far off, where they cannot see her.
+		Vec3 me = o.pos + YawDir(DirYaw(o.pos - o.road[0])) * (o.radius + 3800.f); me.z = r.world.MeshHeight(me.x, me.y);
+		for (const bool alarm : {true, false})
+		{
+			r.d.ClearFoes(); r.g.prog.hour = 21.9f; r.Teleport(me, 0.f); r.Run(0.5f);
+			std::map<int, Vec3> post;                 // where each man of the watch belongs
+			for (Fighter& f : r.d.foes) { if (f.encounter == id && f.Alive() && f.beat.size() == 1) { post[f.id] = f.beat[0]; if (alarm) { f.aware = true; f.lead = me; } } }
+			if (post.empty()) { continue; }
+			r.g.prog.hour = 21.9999f;
+			r.Tick(); r.Tick(); r.Tick();
+			CHECK(r.g.prog.hour >= 22.f);
+			int trades = 0;
+			for (const Fighter& f : r.d.foes) { if (post.count(f.id) && (f.beat.size() != 1 || Dist2D(f.beat[0], post[f.id]) > 1.f)) { ++trades; } }
+			if (alarm) { still += trades; continue; }
+			++camps; moved += trades;
+			// A minute later somebody stands at every one of those places again.
+			std::vector<Vec3> now;
+			for (int k = 0; k < 60 * 60; ++k) { r.Tick(); }
+			for (const Fighter& f : r.d.foes) { if (f.encounter == id && f.Alive()) { now.push_back(f.pos); lost += f.aware ? 1 : 0; } }
+			for (const auto& [man, at] : post) { bool held = false; for (const Vec3& p : now) { held = held || Dist2D(p, at) < 120.f; } if (!held) { ++late; std::printf("  %s: nobody at %.0f %.0f\n", o.id.c_str(), D(at.x), D(at.y)); } }
+		}
+	}
+	std::printf("  %d camps, %d guards took another place\n", camps, moved);
+	CHECKM(camps > 20 && moved > camps, "%d camps, %d changes", camps, moved); CHECKM(still == 0, "%d left while they were after her", still); CHECKM(late == 0, "%d places stayed empty", late); CHECK(lost == 0);
+}
+
 /** A deer lets her walk by and bolts from a run. */
 static void Deer()
 {
@@ -295,7 +329,7 @@ int main(int argc, char** argv)
 {
 	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const char* what = argc > 1 ? argv[1] : "all";
-	const struct { const char* name; void (*go)(); } all[] = {{"hours", Hours}, {"shelter", Shelter}, {"lanterns", Lanterns}, {"crowds", Crowds}, {"flight", Flight}, {"deer", Deer}, {"prints", Footprints}, {"noise", Quietly}};
+	const struct { const char* name; void (*go)(); } all[] = {{"hours", Hours}, {"shelter", Shelter}, {"lanterns", Lanterns}, {"crowds", Crowds}, {"flight", Flight}, {"deer", Deer}, {"watch", NextWatch}, {"prints", Footprints}, {"noise", Quietly}};
 	for (const auto& [name, go] : all) { if (!std::strcmp(what, "all") || !std::strcmp(what, name)) { std::printf("%s\n", name); go(); } }
 	return Done("people");
 }

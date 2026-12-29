@@ -45,11 +45,51 @@ float Game::Muffle() const
 	return left;
 }
 
+/** Guards relieve one another. Two men who are at peace trade their places, and until they have walked over nobody stands there. */
+void Game::NewWatch()
+{
+	for (size_t i = 0; i < posts.size(); ++i)
+	{
+		if (!posts[i].out || posts[i].rang) { continue; }
+		bool alarm = false;
+		std::vector<Fighter*> men;
+		for (Fighter& f : duel.foes)
+		{
+			const bool walks = f.role == Role::Watch || f.role == Role::Shield || f.role == Role::Musket;
+			if (f.encounter != kCamps + static_cast<int>(i) || !f.Alive()) { continue; }
+			alarm = alarm || f.aware;
+			if (walks && f.mind == Mind::Calm && f.doubt <= 0.f && f.act == Act::Free && !f.march && !f.errand && !f.beat.empty()) { men.push_back(&f); }
+		}
+		if (alarm) { continue; }
+		const auto Next = [](const Fighter& f) { return f.beat[f.leg % f.beat.size()]; };
+		while (men.size() > 1)
+		{
+			Fighter* a = men.back();
+			men.pop_back();
+			size_t best = men.size();
+			float close = 4000.f;
+			for (size_t k = 0; k < men.size(); ++k)
+			{
+				const float d = Dist2D(Next(*a), Next(*men[k]));
+				if (d < 300.f || d > close || !Traffic::Walkable(*world, a->pos, Next(*men[k])) || !Traffic::Walkable(*world, men[k]->pos, Next(*a))) { continue; }
+				close = d; best = k;
+			}
+			if (best == men.size()) { continue; }
+			Fighter* b = men[best];
+			men.erase(men.begin() + static_cast<std::ptrdiff_t>(best));
+			std::swap(a->beat, b->beat); std::swap(a->leg, b->leg); std::swap(a->faces, b->faces); std::swap(a->home, b->home);
+			a->idle = b->idle = 0.f;
+		}
+	}
+}
+
 void Game::Skies(float dt)
 {
 	const float was = prog.hour;
 	prog.hour += dt / Sky::kHour;
 	if (was < Sky::kDusk && prog.hour >= Sky::kDusk) { NewNight(); }
+	// Six in the morning, two in the afternoon and ten at night.
+	if (static_cast<int>((was + 2.f) / 8.f) != static_cast<int>((prog.hour + 2.f) / 8.f)) { NewWatch(); }
 	if (prog.hour >= 24.f) { prog.hour -= 24.f; }
 	sky.day = Sky::Daylight(prog.hour);
 	const Region r = here == Region::Count ? World::RegionAt(stride.pos) : here;
