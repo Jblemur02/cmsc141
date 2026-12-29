@@ -273,6 +273,11 @@ std::vector<uint8_t> Screens::MapPicture(int size)
 				case Mat::Sand: k = {0.62f, 0.56f, 0.43f}; break;
 				case Mat::Rock: case Mat::Stone: case Mat::StoneDark: k = {0.48f, 0.47f, 0.44f}; break;
 				case Mat::Cobble: k = {0.58f, 0.53f, 0.45f}; break;
+				case Mat::StoneMoss: k = {0.42f, 0.45f, 0.36f}; break;
+				case Mat::Salt: k = {0.78f, 0.76f, 0.71f}; break;
+				case Mat::RedEarth: k = {0.56f, 0.38f, 0.26f}; break;
+				case Mat::RedRock: k = {0.52f, 0.32f, 0.22f}; break;
+				case Mat::Mud: k = {0.34f, 0.32f, 0.25f}; break;
 				default: k = {0.50f, 0.44f, 0.34f}; break;
 				}
 				k = k * light;

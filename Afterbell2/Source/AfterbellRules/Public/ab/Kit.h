@@ -13,7 +13,7 @@ enum class Mat : uint8_t
 	Snow, Ice, Basalt, Lava, Water, Mirror, Porcelain, PorcelainBlue, Rope, Rock, Sand, Sail,
 	SpiritCyan, SpiritGold, SpiritViolet,
 	Skin, Hair, Ivory, Ink, Hakama, Leather, RobeRed, ArmorDark, Mask, Steel, SkinPale, ClothGrey, Fur,
-	PaperDim, LanternRed, Needles, Weeds, Flame, SoulFlame, Count
+	PaperDim, LanternRed, Needles, Weeds, Flame, SoulFlame, Salt, RedEarth, RedRock, Mud, Count
 };
 constexpr int kMats = static_cast<int>(Mat::Count);
 enum class Pattern : uint8_t { Plain, Tiles, Planks, Blocks, Weave, Ground, Foliage, Bark, Swirl, Water, Paper };

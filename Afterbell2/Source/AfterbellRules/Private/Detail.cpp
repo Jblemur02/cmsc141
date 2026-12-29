@@ -28,7 +28,7 @@ float Fbm3(Vec3 p, int oct, uint32_t s)
 	return sum;
 }
 bool Wooden(Mat m) { return m == Mat::WoodDark || m == Mat::WoodRed; }
-bool Rough(Mat m) { return m == Mat::Rock || m == Mat::StoneMoss || m == Mat::Snow; }
+bool Rough(Mat m) { return m == Mat::Rock || m == Mat::StoneMoss || m == Mat::Snow || m == Mat::RedRock; }
 float Weather(const Vec3& p, float size)
 {
 	const float big = Fbm3(p * (1.f / (size * 0.42f)), 3, 11u) - 0.44f;

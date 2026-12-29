@@ -1,4 +1,6 @@
 #include "ab/World.h"
+#include "ab/FarPlan.h"
+#include "FarLand.h"
 #include <cstdio>
 
 // Where everything stands. Coordinates in this file are metres: X north, Y east, matching the map screen.
@@ -128,6 +130,7 @@ struct Maker
 			const float x = r.R(-1250.f, 1950.f), y = r.R(-1900.f, 1900.f), k = r.R(0.55f, 1.25f), wide = 34.f * k;
 			const Vec3 at = OnLand(x, y);
 			if (at.z < 500.f || at.z > 21000.f) { continue; }
+			if (y > 1800.f && std::fabs(x - 930.f) < 140.f) { continue; } // the cleft in the rim, where the aqueduct leaves
 			const Vec3 p = Flat(at);
 			bool ok = true;
 			for (const std::vector<Vec3>& road : w.roads) { for (size_t i = 0; ok && i + 1 < road.size(); ++i) { Vec3 a, b; ok = SegSeg(p, p, Flat(road[i]), Flat(road[i + 1]), a, b) > (wide + 34.f) * kM; } }
@@ -709,14 +712,14 @@ void Maker::Wilds()
 		w.Put(Piece::Cliff, c[0], c[1], c[2], -2.f, {c[3], c[3], c[3]});
 		w.Put(Piece::Waterfall, c[0] + 11.f * c[3] * std::cos(c[2] * kDeg), c[1] + 11.f * c[3] * std::sin(c[2] * kDeg) + 5.f, c[2], 20.f * c[3], {0.8f, 0.9f, 0.7f * c[3]});
 	}
-	// Water covers every tile that dips below sea level.
+	// Water covers every tile that dips below sea level. The lake and the river of the second shore stand higher and have only their baked panes.
 	for (int ix = 0; ix < kLandRows; ++ix)
 	{
 		for (int iy = 0; iy < kLandCols; ++iy)
 		{
 			const float cx = (static_cast<float>(ix) + 0.5f) * kTile + kMapSouth, cy = (static_cast<float>(iy) + 0.5f) * kTile + kMapWest;
 			bool wet = false;
-			for (int k = 0; k < 144 && !wet; ++k) { wet = World::Height(cx + (static_cast<float>(k % 12) - 5.5f) * kTile / 12.f, cy + (static_cast<float>(k / 12) - 5.5f) * kTile / 12.f) < 0.f; }
+			for (int k = 0; k < 144 && !wet; k += cy > kFarShore ? 5 : 1) { wet = World::Height(cx + (static_cast<float>(k % 12) - 5.5f) * kTile / 12.f, cy + (static_cast<float>(k / 12) - 5.5f) * kTile / 12.f) < 0.f; }
 			if (wet) { w.building = World::RegionAt({cx, cy, 0.f}); w.PutAt(Piece::WaterSheet, {cx, cy, 0.f}); }
 		}
 	}
@@ -753,8 +756,9 @@ void World::Build()
 {
 	items.clear(); things.clear(); encounters.clear(); bars.clear(); anchors.clear(); routes.clear(); roads.clear(); giants.clear();
 	RoadLines(roads);
-	// A guardian without an arena yet waits, out of reach, in the middle of its region.
+	// A guardian without an arena yet waits, out of reach, on the ground that was levelled for it.
 	for (int i = 0; i < kBosses; ++i) { Arena& a = arenas[i]; a = Arena(); a.boss = static_cast<Boss>(i); a.pos = a.gate = Centre(GetBoss(a.boss).region); }
+	for (int i = 0; i < kFarPlots; ++i) { const FarPlot& p = Plot(i); if (p.kind == PlotKind::Arena) { Arena& a = arenas[p.boss]; a.pos = p.pos; a.radius = p.radius; a.yaw = p.yaw; a.gate = p.gate; } }
 	Maker m{*this, Rng{2207u}, {}};
 	m.Crownreach();
 	m.Cedar();
