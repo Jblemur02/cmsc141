@@ -9,7 +9,9 @@ bool MakeRanged(Gear g, Builder& b);
 /** Where a crossbow holds its string, where a barrel ends and where a disc turns, measured from the hand. */
 Vec3 NutOf();
 float MuzzleOf(Gear g);
+Vec3 BoreOf(Gear musket);
 Vec3 DiscCentre();
+Vec3 CradleOf(Gear sling);
 float LengthOf(Gear projectile);
 Gear PouchOf(Ammo a);
 

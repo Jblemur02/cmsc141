@@ -63,7 +63,18 @@ void Cast::Ranged(const Game& g)
 				if (left == 0 && have > 0) { Show(kBelt + 5, Gear::Bolt, grip.Apply((NutOf() + Vec3(0.6f, 0.f, 0.2f)) * k), grip.m, k); }
 				else if (held && h.act == Act::Reload && h.aim.part == 1 && have > 0) { const Frame3 hand = b.anim.World(Joint::HandL); Show(kBelt + 5, Gear::Bolt, hand.Apply(Vec3(-4.f, 0.f, -9.f) * k) - grip.m.x * (16.f * k), grip.m, k); }
 			}
-			else if (d.style == Style::Musket && h.act == Act::Reload && h.aim.part == 2) { const Vec3 way = grip.m.x * -1.f; Show(kBelt + 5, Gear::Ramrod, fingers, Toward(way, grip.m.y), k); }
+			else if (d.style == Style::Musket && h.act == Act::Reload && h.aim.part == 2)
+			{
+				// Along the bore, as far up as her hand is.
+				const Vec3 mouth = grip.Apply(BoreOf(b.main) * k);
+				Show(kBelt + 5, Gear::Ramrod, mouth + grip.m.x * Dot(fingers - mouth, grip.m.x), Toward(grip.m.x * -1.f, grip.m.y), k);
+			}
+			else if (now == Weapon::ShepherdsSling)
+			{
+				// A stone in the cradle, until it is on its way and the next one is found.
+				Strung(b, nullptr);
+				if (have > 0 && h.aim.sinceShot > 0.4f) { Show(kBelt + 5, Gear::Pebble, grip.Apply(CradleOf(b.main) * k), grip.m, k); }
+			}
 			else { Strung(b, nullptr); }
 			const Gear pouch = PouchOf(d.ammo);
 			if (pouch != Gear::None) { bool hip = false; const Frame3 f = StowPouch(pouch, hip); Put(kBelt + 1, pouch, hip ? pelvis : chest, f); }

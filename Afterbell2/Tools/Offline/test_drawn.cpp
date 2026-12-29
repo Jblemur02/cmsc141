@@ -48,6 +48,13 @@ struct Stage : Rig
 		for (int i = 0; i < 90; ++i) { Step(); p.light = false; if (d.hero.aim.sinceShot < 0.1f) { return; } }
 		CHECKM(false, "%s was never loosed", GetWeapon(w).name);
 	}
+	/** Whistles, walks up and mounts. */
+	void Ride()
+	{
+		p.mount = true; Step(); p.mount = false; For(4.f);
+		for (int i = 0; i < 300 && !g.steed.Near(g.stride.pos); ++i) { p.move = Norm(Flat(g.steed.pos - g.stride.pos)); Step(); }
+		p.move = {}; p.mount = true; Step(); p.mount = false; For(1.2f);
+	}
 	const Body& Ren() const { return *cast.Find(Cast::kHeroKey); }
 	const Model* Of(Gear gear, float near = 260.f) const { for (const Model& m : cast.models) { if (m.gear && m.mesh == static_cast<int>(gear) && Dist(m.pos, Ren().pose.pos + Vec3(0.f, 0.f, 100.f)) < near) { return &m; } } return nullptr; }
 	Vec3 At(Joint j) const { return Ren().anim.World(j).pos; }
@@ -210,6 +217,43 @@ void Things()
 	CHECKM(steps.size() == 4 && rod[2] && !rod[0] && !rod[3], "%zu stages, rod %d %d %d %d", steps.size(), rod[0], rod[1], rod[2], rod[3]);
 	for (const auto& [a, x] : steps) { for (const auto& [b, y] : steps) { if (a < b) { CHECKM(Apart(x, y) > 9.f, "stages %d and %d look alike (%.0f)", a, b, Apart(x, y)); } } }
 	for (const char* id : {"report", "powder", "ball", "ram", "ready"}) { bool some = false; for (const int h : m.heard) { some |= h == FindSound(id); } CHECKM(some, "%s was not heard", id); }
+	// Each family looks closer in its own way, and lets go of it again.
+	{
+		std::map<Style, float> seen;
+		for (int i = 1; i < kStyles; ++i) { const Style st = static_cast<Style>(i); Stage v; v.Place(); v.Own(OneOf(st)); v.For(0.5f); const float wide = v.g.lens.fov; v.Aim(OneOf(st)); seen[st] = v.g.lens.fov / wide; v.p = {}; v.For(1.5f); CHECKM(std::fabs(v.g.lens.fov - wide) < 1.f, "%s stays close", StyleName(st)); }
+		CHECKM(seen[Style::Longbow] < seen[Style::Musket] && seen[Style::Musket] < seen[Style::Crossbow] && seen[Style::Crossbow] < seen[Style::Bow] && seen[Style::Bow] < seen[Style::Shortbow] && seen[Style::Shortbow] < seen[Style::Thrown] && seen[Style::Thrown] < 0.95f, "longbow %.2f, musket %.2f, crossbow %.2f, bow %.2f, shortbow %.2f, knives %.2f",
+			static_cast<double>(seen[Style::Longbow]), static_cast<double>(seen[Style::Musket]), static_cast<double>(seen[Style::Crossbow]), static_cast<double>(seen[Style::Bow]), static_cast<double>(seen[Style::Shortbow]), static_cast<double>(seen[Style::Thrown]));
+	}
+	// The rod goes down the bore, on foot and in the saddle, and her hand goes with it.
+	for (int n = 0; n < 4; ++n)
+	{
+		const Weapon g = n == 0 ? Weapon::GateMusket : n == 1 ? Weapon::RainBell : Weapon::RoadCarbine;
+		Vec3 lo{1e9f, 1e9f, 1e9f}, hi = -lo;
+		for (const MeshPart& part : GetGear(static_cast<Gear>(g)).parts) { for (const Vec3& v : part.pos) { hi.x = std::max(hi.x, v.x); } }
+		for (const MeshPart& part : GetGear(static_cast<Gear>(g)).parts) { for (const Vec3& v : part.pos) { if (v.x > hi.x - 0.5f) { lo.y = std::min(lo.y, v.y); hi.y = std::max(hi.y, v.y); lo.z = std::min(lo.z, v.z); hi.z = std::max(hi.z, v.z); } } }
+		const Vec3 bore{0.f, (lo.y + hi.y) * 0.5f, (lo.z + hi.z) * 0.5f};
+		Stage k;
+		k.Place(n == 3 ? 90.f : 0.f); k.Own(g); if (n == 3) { k.Ride(); CHECK(k.g.stride.Riding()); }
+		k.Aim(g); k.Fire(g); k.For(0.7f); k.p.guard = false; k.p.reload = true; k.Step(); k.p.reload = false;
+		float beside = 0.f, off = 0.f, top = -1e9f, low = 1e9f;
+		for (int i = 0; i < 900 && k.d.hero.act == Act::Reload; ++i)
+		{
+			k.Step();
+			const Model* q = k.Of(Gear::Ramrod, 320.f);
+			if (!q || k.d.hero.aim.part != 2 || k.d.hero.aim.load < k.d.hero.aim.span * 0.2f) { continue; }
+			const Frame3 gun = k.Ren().anim.World(Joint::Grip);
+			const Vec3 at = gun.m.Inv(q->pos - gun.pos) * (1.f / k.Ren().anim.scale) - bore;
+			beside = std::max(beside, Len(Vec3(0.f, at.y, at.z))); top = std::max(top, at.x); low = std::min(low, at.x);
+			off = std::max(off, Dist(q->pos, k.Ren().anim.World(Joint::HandR).Apply({-3.f, 0.f, -9.f})));
+		}
+		CHECKM(beside < 0.5f && off < 5.f && low > hi.x && top > low + 5.f, "%s: rod %.1f cm beside the bore, %.1f from her fingers, moved %.0f cm", GetWeapon(g).name, beside, off, top - low);
+	}
+	// The stone leaves the cradle with the throw.
+	Stage s;
+	s.Place(); s.Own(Weapon::ShepherdsSling); s.Aim(Weapon::ShepherdsSling);
+	CHECK(s.Of(Gear::Pebble, 160.f));
+	s.Fire(Weapon::ShepherdsSling); s.For(0.2f); CHECK(!s.Of(Gear::Pebble, 160.f));
+	s.For(0.5f); CHECK(s.Of(Gear::Pebble, 160.f));
 	// A disc comes back to a hand that is empty until then.
 	const Weapon wheel = OneOf(Style::Chakram);
 	Stage w;
@@ -223,9 +267,7 @@ void Saddle()
 {
 	Stage r;
 	r.Place(90.f); r.Own(Weapon::StreetShortbow, 12); r.For(0.3f);
-	r.p.mount = true; r.Step(); r.p.mount = false; r.For(4.f);
-	for (int i = 0; i < 300 && !r.g.steed.Near(r.g.stride.pos); ++i) { r.p.move = Norm(Flat(r.g.steed.pos - r.g.stride.pos)); r.Step(); }
-	r.p.move = {}; r.p.mount = true; r.Step(); r.p.mount = false; r.For(1.2f);
+	r.Ride();
 	CHECK(r.g.stride.Riding());
 	r.Aim(Weapon::StreetShortbow);
 	// She turns above the waist as far as a body does, and the arrow points where she looks.

@@ -260,12 +260,13 @@ void Musket(Builder& b, Weapon w)
 	else if (Own(w, 7u) > 0.4f) { b.Ball(f.trim, {-22.f, 2.f, -5.4f}, {3.2f, 0.7f, 1.6f}, 12, 6); b.Ball(f.trim, {-22.f, -2.f, -5.4f}, {3.2f, 0.7f, 1.6f}, 12, 6); }
 }
 
+float Cord(Weapon w) { return 46.f + 6.f * Own(w, 3u); }
 void SlingOf(Builder& b, Weapon w)
 {
 	const bool coins = std::string(GetArm(w).family) == "Coin sling", core = w == Weapon::ShepherdsSling;
 	const Finish f = core ? Finish{Mat::Rope, Mat::Rope, Mat::Bronze, Mat::Leather, Mat::ClothTeal} : FinishOf(w);
 	const Vec3 up{0.f, 0.f, 1.f};
-	const float L = 46.f + 6.f * Own(w, 3u);
+	const float L = Cord(w);
 	for (const float s : {-1.f, 1.f})
 	{
 		Vec3 last{-2.f, s * 0.4f, 0.f};
@@ -277,7 +278,7 @@ void SlingOf(Builder& b, Weapon w)
 	// The cradle, folded round whatever it holds.
 	Skin(b, core ? Mat::Leather : f.wrap, {{{L - 6.f, 0.f, -0.6f}, 2.2f, 0.7f}, {{L - 2.f, 0.f, -1.6f}, 3.9f, 1.3f}, {{L + 2.f, 0.f, -2.f}, 4.3f, 1.5f}, {{L + 6.f, 0.f, -1.4f}, 3.6f, 1.2f}, {{L + 8.6f, 0.f, -0.6f}, 1.8f, 0.6f}}, up, 14, 0.3f);
 	if (coins) { for (int i = 0; i < 4; ++i) { const float z = 0.f + 0.55f * static_cast<float>(i); Rod(b, i % 2 ? Mat::Gold : Mat::Bronze, {L + 1.6f + 0.2f * static_cast<float>(i), 0.2f, z}, {L + 1.6f + 0.2f * static_cast<float>(i), 0.2f, z + 0.45f}, 2.7f, 2.7f, 16); } }
-	else { b.Boulder(core ? Mat::Rock : w == Weapon::CoalFinch ? Mat::Lava : w == Weapon::SaltWind ? Mat::Ivory : Mat::Rock, {L + 1.8f, 0.f, 0.6f}, {3.1f, 2.7f, 2.5f}, static_cast<uint32_t>(w) + 5u, 12, 9); }
+	else if (!core) { b.Boulder(w == Weapon::CoalFinch ? Mat::Lava : w == Weapon::SaltWind ? Mat::Ivory : Mat::Rock, {L + 1.8f, 0.f, 0.6f}, {3.1f, 2.7f, 2.5f}, static_cast<uint32_t>(w) + 5u, 12, 9); }
 }
 
 void Knife(Builder& b, Weapon w)
@@ -358,7 +359,9 @@ bool BowTips(Gear g, Vec3& top, Vec3& low, Vec3& rest)
 }
 Vec3 NutOf() { return {kNut + 1.4f, 0.f, 3.8f}; }
 float MuzzleOf(Gear g) { return BarrelOf(static_cast<Weapon>(g)); }
+Vec3 BoreOf(Gear g) { return {MuzzleOf(g), 0.f, 2.6f}; }       // the barrel lies on top of the stock
 Vec3 DiscCentre() { return {kDiscAt, 0.f, 0.f}; }
+Vec3 CradleOf(Gear sling) { return {Cord(static_cast<Weapon>(sling)) + 1.8f, 0.f, 0.6f}; }
 Gear FlightOf(Ammo a, Weapon w)
 {
 	switch (a)

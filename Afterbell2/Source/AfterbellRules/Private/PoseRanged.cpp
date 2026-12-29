@@ -135,7 +135,7 @@ Hands Load(const PoseInput& in, float clock, float& lefty, float& slide)
 			const Vec3 mouth = h.l + Vec3(0.f, 4.f, 6.f) + h.blade * (muzzle - slide), hip{-2.f, 26.f, -20.f}, over = mouth + h.blade * 9.f + Vec3(-7.f, 5.f, 0.f);
 			if (a.stage == 0) { const float pour = Smooth(0.30f, 0.5f, q) * (1.f - Smooth(0.86f, 1.f, q)); h.r = Mix(hip, over + Vec3(0.f, 0.f, 3.f * std::sin(clock * 21.f) * pour), pour); h.elbow = 0.8f * pour; }
 			else if (a.stage == 1) { const float put = Smooth(0.34f, 0.62f, q); h.r = Mix(hip, over - h.blade * (6.f * Smooth(0.7f, 0.9f, q)), put); h.elbow = 0.6f * put; }
-			else { const float stroke = 0.5f + 0.5f * std::cos(Clamp01((q - 0.12f) / 0.76f) * 6.f * kPi); h.r = over + h.blade * (4.f + 26.f * stroke); h.elbow = 0.8f; }
+			else { const float stroke = 0.5f + 0.5f * std::cos(Clamp01((q - 0.12f) / 0.76f) * 6.f * kPi); const bool low = in.main == Gear::RoadCarbine; h.r = over + h.blade * (saddle ? -7.f + 16.f * stroke : 4.f + 24.f * stroke) + (saddle ? Vec3(2.5f, 5.5f, 0.f) : low ? Vec3(-0.8f, 2.2f, 0.f) : Vec3(1.9f, 5.6f, 0.f)); h.elbow = 0.8f; }
 			h.r = {std::min(h.r.x, 46.f), h.r.y, std::min(h.r.z, 78.f)};
 			h.nod = -12.f;
 			return h;
