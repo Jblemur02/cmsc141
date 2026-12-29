@@ -216,7 +216,9 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	if (!f.Alive() || std::find(f.hitBy.begin(), f.hitBy.end(), key) != f.hitBy.end()) { return false; }
 	f.hitBy.push_back(key);
 	if (f.hitBy.size() > 48) { f.hitBy.erase(f.hitBy.begin(), f.hitBy.begin() + 16); }
-	f.aware = true;
+	Rouse(f);
+	f.lost = 0.f; f.lead = hero.pos; f.errand = false;
+	noises.push_back({f.pos, 1000.f});
 	fightT = 5.f;
 
 	const bool heavy = (s.flags & SF_Heavy) != 0, art = (s.flags & SF_Spirit) != 0;
@@ -352,6 +354,8 @@ void Duel::Kill(Fighter& f, bool finisher)
 	f.t = 0.f;
 	f.mv = nullptr;
 	f.vel = {};
+	f.errand = false;
+	f.keep = f.keep || f.role != Role::None;
 	if (f.kind == Foe::Copy) { return; }
 	if (marked && hero.Awake(Weapon::Refrain) && Has(Ability::LongRest) && !longRest) { longRest = true; hero.awake += 2.f; }
 	if (finisher)
@@ -566,25 +570,27 @@ void Duel::FoeTick(Fighter& f, float dt)
 	f.guard = std::min(f.maxGuard, f.guard + f.maxGuard * 0.035f * dt);
 	if (f.IsBoss()) { BossTick(f, dt); return; }
 
-	if (!f.aware)
+	if (f.errand)
 	{
-		const float sight = f.kind == Foe::Slinger ? 1700.f : 1200.f;
-		const bool seen = dist < sight && std::fabs(hero.pos.z - f.pos.z) < 500.f && std::fabs(Wrap180(DirYaw(to) - f.yaw)) < 75.f && Clear(f.pos + Vec3(0.f, 0.f, 140.f), hero.pos + Vec3(0.f, 0.f, 120.f));
-		// Hooves and whistles carry. Walls swallow half of them.
-		const bool heard = noise > 0.f && dist < noise && std::fabs(hero.pos.z - f.pos.z) < 700.f && (dist < noise * 0.5f || Clear(f.pos + Vec3(0.f, 0.f, 150.f), hero.pos + Vec3(0.f, 0.f, 150.f)));
-		if ((dist < 330.f && std::fabs(hero.pos.z - f.pos.z) < 260.f) || seen || heard)
+		// Straight to the bell, whatever is behind him.
+		if (Dist2D(f.goal, f.pos) > 130.f) { Stroll(f, f.goal, d->speed * 1.35f, dt); } else { f.yaw += Clamp(Wrap180(f.faces - f.yaw), -360.f * dt, 360.f * dt); }
+		return;
+	}
+	if (!f.aware) { Watch(f, dt); return; }
+	if (f.encounter >= 0)
+	{
+		// Hunters go to where they last saw her. When she is not there they search, and then they give up.
+		const Vec3 eye = f.pos + Vec3(0.f, 0.f, f.height * 0.86f);
+		const bool sees = (seen > 0.2f || dist < 240.f) && (Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 55.f : 120.f)) || Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 80.f : 168.f)));
+		if (sees || dist < 160.f) { f.lost = 0.f; f.lead = hero.pos; }
+		else { f.lost += dt; }
+		if (f.lost > 7.f)
 		{
-			f.aware = true;
-			for (Fighter& g : foes) { if (g.encounter == f.encounter && g.Alive() && Dist(g.pos, f.pos) < 1400.f) { g.aware = true; } }
-		}
-		else
-		{
-			// A slow patrol around the post.
-			const float a = clock * 14.f + static_cast<float>(f.id * 57);
-			const Vec3 post = f.home + YawDir(a) * 150.f - f.pos;
-			if (Len2D(post) > 40.f && f.kind != Foe::Slinger) { f.yaw += Clamp(Wrap180(DirYaw(post) - f.yaw), -90.f * dt, 90.f * dt); f.vel = Norm(Flat(post)) * 85.f; }
+			f.aware = false; f.doubt = 0.62f; f.mind = Mind::Search; f.mindT = 0.f; f.idle = 0.f; f.goal = f.lead;
+			Emit(Ev::Lost, f.pos + Vec3(0.f, 0.f, f.height), {}, f.id);
 			return;
 		}
+		if (f.lost > 0.8f) { want3 = Flat(f.lead - f.pos); wantDist = Len2D(want3); if (wantDist > 130.f) { Stroll(f, f.lead, d->speed * 0.9f, dt); } else { f.yaw += std::sin(clock * 2.6f) * 130.f * dt; } if (f.lost < 3.f) { fightT = std::max(fightT, 1.5f); } return; }
 	}
 	if (Dist(f.pos, f.home) > 4200.f && dist > 1600.f) { f.aware = false; f.hp = f.maxHp; f.pos = f.home; return; }
 	fightT = std::max(fightT, 4.f);
@@ -826,7 +832,15 @@ void Duel::ShotTick(float dt)
 		{
 			for (const Prop& p : props) { if (p.kind == PropKind::SaltWard && p.alive && Dist(p.pos, s.pos) < p.radius) { slow = 0.22f; } }
 		}
+		if (s.lure) { s.vel.z -= 980.f * dt; }
 		const Vec3 a = s.pos, b = s.pos + s.vel * (dt * slow);
+		if (s.lure)
+		{
+			const RayHit h = probe ? probe->Ray(a, b) : RayHit();
+			s.pos = h.hit ? h.pos : b;
+			if (h.hit || s.life <= 0.f) { s.life = 0.f; noises.push_back({s.pos, 1250.f}); Emit(Ev::Clack, s.pos, h.normal); }
+			continue;
+		}
 		if (!s.wave && probe)
 		{
 			const RayHit h = probe->Ray(a, b);
@@ -930,7 +944,8 @@ void Duel::Sub(float dt, const HeroInput& in)
 		dt *= 0.06f; // the world holds its breath, but the input buffer keeps the press
 	}
 	lockId = in.lock;
-	noise = in.noise;
+	noise = in.noise; seen = in.seen; ducked = in.crouched; covered = in.covered;
+	heard.swap(noises); noises.clear();
 	input_move = in.move;
 	hidingHero = hero.act == Act::Dead;
 	HeroTick(dt, in);
@@ -956,7 +971,7 @@ void Duel::Sub(float dt, const HeroInput& in)
 		parryRow = 0; pincerRun = 0; lastParried = -1;
 		Emit(Ev::FightEnd, hero.pos);
 	}
-	foes.erase(std::remove_if(foes.begin(), foes.end(), [](const Fighter& f) { return f.act == Act::Dead && f.t > 6.f; }), foes.end());
+	foes.erase(std::remove_if(foes.begin(), foes.end(), [](const Fighter& f) { return f.act == Act::Dead && f.t > 6.f && !f.keep; }), foes.end());
 }
 
 void Duel::Step(float dt, const HeroInput& in)
@@ -970,13 +985,13 @@ void Duel::Step(float dt, const HeroInput& in)
 		if (!first)
 		{
 			// Presses belong to the first slice only. Held buttons stay held.
-			now.light = now.heavy = now.guard = now.dodge = now.echo = now.awaken = now.swap = now.sheathe = now.heal = now.cast = false;
+			now.slay = now.knock = now.light = now.heavy = now.guard = now.dodge = now.echo = now.awaken = now.swap = now.sheathe = now.heal = now.cast = false;
 			now.art = -1;
 		}
 		first = false;
 		Sub(kStep, now);
 	}
-	if (first && (in.light || in.heavy || in.dodge || in.echo || in.awaken || in.swap || in.sheathe || in.heal || in.cast || in.art >= 0))
+	if (first && (in.slay || in.knock || in.light || in.heavy || in.dodge || in.echo || in.awaken || in.swap || in.sheathe || in.heal || in.cast || in.art >= 0))
 	{
 		// A very fast frame that did not reach a full slice must still not swallow a press.
 		Sub(kStep, now);

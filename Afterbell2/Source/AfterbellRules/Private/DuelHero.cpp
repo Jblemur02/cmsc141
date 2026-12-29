@@ -795,6 +795,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 		else { want = Want::Heal; wantT = Tune().inputBuffer; }
 	}
 	lightHold = in.lightHeld ? lightHold + dt : 0.f;
+	if ((in.slay || in.knock) && (hero.act == Act::Free || hero.act == Act::Guard)) { SlayStart(in); }
 	HeroStart(in);
 	if (want != Want::None && (wantT -= dt) <= 0.f) { want = Want::None; }
 
@@ -804,6 +805,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	hero.t += dt * (hero.act == Act::Attack ? hero.rate : 1.f);
 	switch (hero.act)
 	{
+	case Act::Slay: SlayTick(dt, in); break;
 	case Act::Free:
 		hero.control = 1.f;
 		if (hero.comboT > 0.55f) { hero.combo = 0; }

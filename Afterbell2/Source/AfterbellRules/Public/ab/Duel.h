@@ -29,8 +29,16 @@ struct IWorldProbe
 enum class Act : uint8_t
 {
 	Free, Attack, Charge, Guard, Dodge, Stagger, GuardBroken, Heal, Cast, Pincer, Awaken, Sheathe, Rush, Reel,
-	Lifted, Suspended, Exposed, Dead, Dormant
+	Lifted, Suspended, Exposed, Dead, Dormant,
+	Slay, Held                       // a hero's takedown, and the foe in her hands
 };
+
+/** What an unaware foe is thinking. Once `aware` is set it hunts, and this rests at Calm. */
+enum class Mind : uint8_t { Calm, Curious, Search };
+/** A guard's duty at an outpost. */
+enum class Role : uint8_t { None, Watch, Archer, Runner, Captain, Shield, Musket };
+/** How a takedown is made. */
+enum class Way : uint8_t { None, Behind, Hidden, Above, Ledge };
 
 enum class Ev : uint8_t
 {
@@ -38,7 +46,8 @@ enum class Ev : uint8_t
 	EchoSpawn, EchoHit, PincerStart, PincerBlocked, AwakenStart, AwakenEnd, Swap, HealStart, HealDone, Art, Mark, Reveal,
 	PropHit, PropBroken, Expose, Floor, Footstep, CopyBurst, HymnBreak, HymnFail, Wave, Eruption, Volley, Chain, DecoySwap,
 	Rewind, Deflect, LastCrossing, HeroDown, FightStart, FightEnd, MasteryKill, EliteCounter, Trial, Fear, Deny,
-	Cast, Bolt, Burst, Burn
+	Cast, Bolt, Burst, Burn,
+	Doubt, Spotted, Lost, Found, Slay, Toss, Clack, Alarm
 };
 struct Event
 {
@@ -82,6 +91,18 @@ struct Fighter
 	float mark = 0.f, split = 0.f, reveal = 0.f, slow = 0.f, cool = 0.f, strafe = 1.f, sinceParried = 9.f, chargeYaw = 0.f;
 	float wet = 0.f, burn = 0.f, chill = 0.f, react = 0.f; // what the elements have done to it, in seconds left
 	bool struckTree = false, missedCharge = false, evaded = false;
+	// Stealth. `doubt` fills to 1, and then it knows.
+	Mind mind = Mind::Calm;
+	Role role = Role::None;
+	float doubt = 0.f, mindT = 0.f, lost = 0.f, idle = 0.f;
+	Vec3 lead;                       // where it last saw or heard something
+	std::vector<Vec3> beat;          // the round it walks
+	size_t leg = 0;
+	float faces = 0.f;               // where it looks from its post
+	bool errand = false;             // running to `goal`, whatever happens round it
+	Vec3 goal, was;
+	float stuck = 0.f, detour = 0.f;
+	bool asleep = false, keep = false, found = false, carried = false, stowed = false; // a body: knocked out, stays, seen by a friend, on her shoulder, out of sight
 	bool warped = false;             // the rules moved this fighter, so the host must follow
 	std::vector<uint64_t> hitBy;
 	bool Alive() const { return act != Act::Dead; }
@@ -99,7 +120,11 @@ struct Shot
 	int from = 0, pierce = 0;
 	uint32_t serial = 0;
 	uint16_t flags = 0;
+	bool lure = false;               // a stone thrown to be heard
 };
+/** Something that can be heard for one moment. */
+struct Noise { Vec3 pos; float reach = 900.f; };
+struct SlayMark { int id = -1; Way way = Way::None; bool fatal = true; };
 
 /** A cut that lands later: echoes, repeated bells, falling volleys and eruptions. */
 struct Later
@@ -130,6 +155,9 @@ struct HeroInput
 	float fallSpeed = 0.f;
 	float pace = 0.f;                // the speed of the horse under a mounted cut
 	float noise = 0.f;               // how far this moment can be heard
+	float seen = 1.f;                // how far she can be seen, against standing in plain light
+	bool crouched = false, covered = false, hanging = false; // low, behind reeds or a screen, and from a ledge
+	bool slay = false, knock = false; // a takedown, and one that only puts to sleep
 };
 
 struct Ally { int id = 0; Vec3 pos; float hp = 60.f; };
@@ -173,6 +201,9 @@ struct Hero
 	bool Awake(Weapon w) const { return awake > 0.f && awakeWeapon == w; }
 	float MaxHp(const SkillBook& b) const { return Tune().heroHealth * b.Mul(Stat::MaxHealth); }
 	float MaxGuard(const SkillBook& b) const { return Tune().heroGuard * b.Mul(Stat::MaxGuard); }
+	int prey = -1;                   // the foe in a takedown
+	Way way = Way::None;
+	bool gentle = false;
 	bool Busy() const { return act != Act::Free && act != Act::Guard; }
 };
 
@@ -206,6 +237,7 @@ public:
 	bool invincible = false;         // practice and debug only
 	bool raining = false;            // open ground is wet
 	float noise = 0.f;
+	std::vector<Noise> noises;       // heard once, then forgotten
 
 	Duel() = default;
 	Duel(const Duel&) = delete;      // moves in progress point into the object
@@ -235,6 +267,16 @@ public:
 	bool SaddleStrike(int id);
 	float ElementCooldown(Element e) const { return GetElement(e).cooldown - (hero.elementDepth[static_cast<int>(e)] > 0 ? 1.f : 0.f); }
 	static Move AltFinisher(Weapon w);
+	/** The unaware foe a takedown would take now, if any. */
+	SlayMark SlayTarget(bool crouched, bool covered, bool airborne, bool hanging) const;
+	/** A stone that falls where it is thrown and is heard there. */
+	void Toss(const Vec3& from, const Vec3& vel);
+	/** It knows. Friends within earshot learn it too. */
+	void Rouse(Fighter& f);
+	/** How quickly this foe notices her now, in doubt per second. 0 when it cannot see her. */
+	float Sees(const Fighter& f) const;
+	/** Someone was seen or heard at `at`: everyone in the encounter goes to look. */
+	void Warn(int encounter, const Vec3& at, float doubt);
 
 private:
 	void Sub(float dt, const HeroInput& in);
@@ -256,6 +298,10 @@ private:
 	void HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot);
 	bool HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t serial, int window, bool echo, float dmgMul, float guardMul, bool clean = false);
 	void FoeTick(Fighter& f, float dt);
+	void Watch(Fighter& f, float dt);
+	void SlayStart(const HeroInput& in);
+	void SlayTick(float dt, const HeroInput& in);
+	void Stroll(Fighter& f, const Vec3& to, float speed, float dt);
 	void BossTick(Fighter& f, float dt);
 	void BossChoose(Fighter& f, float dist);
 	void FoeBegin(Fighter& f, const Move& m, int index);
@@ -316,6 +362,9 @@ private:
 	std::vector<int> volleyFoes, sweepFoes;
 	std::vector<Shot> newShots;         // projectiles made while the list is being walked
 	int tokens = 0;
+	float seen = 1.f;                   // from the last input
+	bool ducked = false, covered = false;
+	std::vector<Noise> heard;           // this slice's noises
 	float in_pitch = 0.f, guardWant = 0.f, dodgeCool = 0.f, fearT = 7.f;
 	Vec3 aim_point, input_move;
 	bool pincerFirst = false;
