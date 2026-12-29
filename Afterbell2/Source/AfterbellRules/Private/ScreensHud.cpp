@@ -91,6 +91,8 @@ void Screens::Compass(const Game& g)
 	for (const Thing& t : g.world->things) { if (t.kind == ThingKind::Shrine && Dist2D(t.pos, me) < 30000.f && g.prog.shrines.count(t.id)) { mark(t.pos, kTeal, 4, false); } }
 	for (const Pin& p : g.prog.pins) { if (Dist2D(p.pos, me) < 60000.f) { mark(p.pos, kSky, 3, false); } }
 	if (g.steed.Out() && !g.Riding()) { mark(g.steed.marked ? g.steed.goal : g.steed.pos, kPaper, 0, g.steed.marked); }
+	Vec3 post;
+	if (g.PostAt(post)) { mark(post, kPaper, 0, true); }
 	if (!g.prog.tracked.empty()) { int n = 0; for (const Vec3& p : g.quests.Markers(g.prog.tracked)) { if (n++ < 3) { mark(p, kBronze, 4, n == 1); } } }
 }
 
@@ -209,6 +211,13 @@ void Screens::Stirrup(const Game& g)
 	const auto Say = [&](const std::string& text, float y, float a) { const float tw = canvas.Measure(text, 24.f, Face::Bold), kw = canvas.Measure(key, 22.f, Face::Bold) + 24.f, x = w * 0.5f - (tw + kw + 16.f) * 0.5f; canvas.Box(x - 14.f, y - 8.f, tw + kw + 44.f, 46.f * canvas.textScale, kNight.Dim(0.70f * a)); canvas.Box(x, y - 1.f, kw, 32.f * canvas.textScale, kPaper.Dim(a)); canvas.Text(x + kw * 0.5f, y + 2.f, 22.f, key, kNight.Dim(a), Align::Centre, Face::Bold); canvas.Text(x + kw + 16.f, y + 1.f, 24.f, text, kPaper.Dim(a), Align::Left, Face::Bold); };
 	const bool calm = g.phase == Phase::Play && !g.duel.boss.Active() && !g.trial.On() && talk.b.empty() && g.wheel == 0;
 	if (!g.prog.called && calm && !g.duel.InFight()) { Say("Call " + name, 706.f, 1.f); return; }
+	if (g.Riding() && g.book.Has(Ability::StirrupCut) && g.stride.Pace() > 500.f && g.stride.grounded)
+	{
+		// The beat of the lead hoof: the bar closes on it and lights up while a cut would pass the rim of a shield.
+		const float off = g.stride.OffBeat(), x = w * 0.5f, y = 1010.f, wide = 8.f + Clamp01(off / 0.25f) * 54.f;
+		const Ink c = off < Game::kOnBeat ? kBronze : kDim.Dim(0.6f);
+		canvas.Box(x - wide - 3.f, y - 9.f, 6.f, 18.f, c); canvas.Box(x + wide - 3.f, y - 9.f, 6.f, 18.f, c); canvas.Disc(x, y, off < Game::kOnBeat ? 6.f : 3.5f, c, 4);
+	}
 	if (g.Riding() || !g.steed.Out()) { return; }
 	if (calm && g.stride.grounded && g.steed.Near(g.stride.pos)) { Say("Ride " + name, 706.f, 1.f); return; }
 	float sx = 0.f, sy = 0.f;

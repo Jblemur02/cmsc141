@@ -194,7 +194,7 @@ void Duel::CastElement(const HeroInput& in)
 }
 
 /** Ren starts this one from a horse's back, so the leap begins high. */
-bool Duel::SaddleStrike(int id)
+bool Duel::SaddleStrike(int id, float pace)
 {
 	Fighter* f = Find(id);
 	if (!f || !f->Alive() || hero.act == Act::Dead) { return false; }
@@ -206,11 +206,12 @@ bool Duel::SaddleStrike(int id)
 		if (z < -1e8f || !probe->Free({land.x, land.y, z + 12.f}, 30.f, 170.f) || !Clear(hero.pos + Vec3(0.f, 0.f, 200.f), land + Vec3(0.f, 0.f, 160.f))) { return false; }
 		land.z = z;
 	}
-	const float span = Clamp(Dist(land, hero.pos) / 1700.f, 0.24f, 0.52f);
+	const bool flies = Has(Ability::FlyingExit);
+	const float span = Clamp(Dist(land, hero.pos) / 1700.f, 0.24f, flies ? 0.72f : 0.52f), rush = flies ? 1.f + 0.5f * Smooth(300.f, 1900.f, pace) : 1.f;
 	Move m = GetWeapon(hero.Current()).heavy;
 	m.id = "saddle_strike"; m.lunge = 0.f; m.clip = Clip::HeavyDown; m.total = span + 0.55f; m.chainAt = span + 0.32f; m.cancelAt = span + 0.36f;
 	Strike s;
-	s.t0 = span - 0.03f; s.t1 = span + 0.10f; s.a0 = 70.f; s.a1 = -70.f; s.reach = 290.f; s.damage = 46.f; s.guard = 40.f; s.push = 300.f; s.flags = SF_Heavy;
+	s.t0 = span - 0.03f; s.t1 = span + 0.10f; s.a0 = 70.f; s.a1 = -70.f; s.reach = 290.f; s.damage = 46.f * rush; s.guard = 40.f * rush; s.push = 300.f; s.flags = SF_Heavy;
 	m.strikes = {s};
 	const int keep = lockId;
 	lockId = id;

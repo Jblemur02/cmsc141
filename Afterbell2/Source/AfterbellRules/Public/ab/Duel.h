@@ -296,7 +296,7 @@ public:
 	/** Rain, a puddle or a wave has soaked it, so lightning jumps from it. */
 	bool Soaked(const Fighter& f) const;
 	/** A leap from the saddle that ends in a heavy cut. False when the foe cannot be reached. */
-	bool SaddleStrike(int id);
+	bool SaddleStrike(int id, float pace = 0.f);
 	float ElementCooldown(Element e) const { return GetElement(e).cooldown - (hero.elementDepth[static_cast<int>(e)] > 0 ? 1.f : 0.f); }
 	static Move AltFinisher(Weapon w);
 	/** Seconds a cast stays on her blade. */

@@ -212,7 +212,7 @@ PoseInput PoseOf(const Hero& h, const Stride& st)
 	if (st.Riding())
 	{
 		// She faces where the horse does and turns at the waist to strike. The blade stays put away until then.
-		p.yaw = st.yaw; p.grounded = true;
+		p.yaw = st.yaw; p.grounded = true; p.low = st.reins.low;
 		p.twist = h.act == Act::Attack || h.act == Act::Cast || h.act == Act::Charge ? Clamp(Wrap180(h.yaw - st.yaw), -75.f, 75.f) : 0.f;
 		p.armed = h.act == Act::Attack || h.act == Act::Charge || h.act == Act::Guard;
 	}
@@ -373,6 +373,7 @@ Stance Animator::Want(const PoseInput& in, const FigureDef& d, float& rate)
 
 	// Crouching folds the knees and brings the weight forward, whatever the feet are doing.
 	crouch = Damp(crouch, in.low && in.gait == Gait::Ground ? 1.f : 0.f, 10.f, 1.f / 60.f);
+	duck = Damp(duck, in.low && in.gait == Gait::Ride ? 1.f : 0.f, 12.f, 1.f / 60.f);
 	if (crouch > 0.01f)
 	{
 		const float k = crouch;
@@ -521,7 +522,7 @@ void Animator::Sit(Stance& s, const PoseInput& in, const FigureDef& d, float w) 
 	const Vec3 hip = Mix(calm, level, ease) - Vec3(0.f, 0.f, d.p.hip);
 	s.hip = Mix(s.hip, hip, w);
 	s.pelvis = Mix(s.pelvis, s.pelvis + Vec3(pitch * 0.55f, 0.f, roll * 0.9f), w);
-	s.chest = Mix(s.chest, s.chest + Vec3(-pitch * 0.5f, in.twist * 0.8f, -roll * 0.45f), w);
+	s.chest = Mix(s.chest, s.chest + Vec3(-pitch * 0.5f - 58.f * duck, in.twist * 0.8f, -roll * 0.45f), w);
 	s.head.y = Lerp(s.head.y, s.head.y - in.twist * 0.15f, w);
 	s.whole = s.whole * (1.f - w); s.lift *= 1.f - w; s.knees = w;
 	for (int i = 0; i < 2; ++i)

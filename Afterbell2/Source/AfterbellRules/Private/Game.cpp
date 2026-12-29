@@ -911,6 +911,8 @@ void Game::RideKey()
 	const Hero& h = duel.hero;
 	if (h.warping || phase != Phase::Play) { return; }
 	if (Riding()) { StepDown(); return; }
+	// In the moment after a running dismount she is still at hand, and the key is a whistle all the same.
+	if (homeT > 3.f && SendHome()) { return; }
 	if (steed.Near(stride.pos) && steed.state != Ride::Leaving)
 	{
 		// Beside her the key means one thing. A press in mid-step is kept for a moment.
@@ -930,9 +932,11 @@ void Game::Whistle()
 	if (duel.boss.Active()) { No("She will not cross into a bell's arena. She waits outside."); return; }
 	if (trial.On()) { No("This trial is run on foot."); return; }
 	if (stride.gait == Gait::Swim) { No("Find dry ground first."); return; }
+	if (SendHome()) { return; }
 	if (steed.state == Ride::Coming && steed.t < 2.f) { return; }
 	steps.push_back({Step::Call, stride.pos, 1.f});
 	noise = std::max(noise, 2000.f);
+	prog.post.clear();
 	Vec3 spot;
 	bool reach = false;
 	const float water = World::Height(stride.pos.x, stride.pos.y) > WaterLevel(stride.pos) ? -1e9f : WaterLevel(stride.pos);
@@ -957,9 +961,16 @@ void Game::MountUp()
 	if (h.act == Act::Guard || h.act == Act::Attack) { h.act = Act::Free; h.t = 0.f; h.mv = nullptr; }
 	h.vel = h.push = {};
 	h.warping = true; h.warpFrom = stride.pos; h.warpTo = at; h.warpT = 0.f; h.warpSpan = 0.38f; h.warpArc = 0.f;
+	const Vec3 run = RunningStart();
 	const float facing = steed.yaw;
+	swing = 0.f; homeT = 0.f; prog.post.clear();
+	if (Len(run) > 1.f)
+	{
+		// She comes round while Ren swings up, and is already moving when the seat is found.
+		swingTo = DirYaw(run); swing = Wrap180(swingTo - facing); h.warpSpan = 0.22f + std::fabs(swing) * 0.0008f;
+	}
 	steed.state = Ride::Ridden; steed.t = 0.f; steed.marked = false; steed.vel = {};
-	stride.Saddle(at, facing, m.canter, m.gallop, m.turn, m.jump);
+	stride.Saddle(at, Wrap180(facing + swing), m.canter, m.gallop, m.turn, m.jump, run);
 	stride.pos = h.warpFrom;
 	dry = at;
 	lock.Release();
@@ -990,6 +1001,7 @@ void Game::StepDown()
 	stride.Unsaddle(at, facing, rolling ? ahead * 640.f : Vec3());
 	if (rolling) { steed.Halt(at, facing, ahead * (pace * 0.85f)); } else { steed.Wait(at, facing); }
 	if (!ok) { steed.Leave(); }
+	homeT = rolling ? 5.f : 0.f;
 }
 
 /** Off the horse at once, wherever that is. She turns up at `horse`. */
@@ -1003,18 +1015,20 @@ void Game::Unseat(const Vec3& horse, float facing)
 bool Game::SaddleStrike()
 {
 	int id = -1;
-	if (const Fighter* f = duel.Find(lock.id)) { if (f->Alive() && Dist(f->pos, stride.pos) < 1000.f) { id = f->id; } }
+	const bool flies = book.Has(Ability::FlyingExit);
+	const auto Fits = [&](const Fighter& f) { return Dist(f.pos, stride.pos) < 1000.f || (flies && Dist(f.pos, stride.pos) < 1450.f && f.pos.z - probe->Ground(f.pos + Vec3(0.f, 0.f, 40.f), 200.f) < 60.f); };
+	if (const Fighter* f = duel.Find(lock.id)) { if (f->Alive() && Fits(*f)) { id = f->id; } }
 	float low = 1e9f;
 	for (const Fighter& f : duel.foes)
 	{
 		if (id >= 0 || !f.Alive() || f.act == Act::Dormant || (f.hidden && f.reveal <= 0.f && !f.aware)) { continue; }
 		const float d = Dist(f.pos, stride.pos), off = std::fabs(Wrap180(DirYaw(f.pos - stride.pos) - lens.yaw));
-		if (d > 900.f || off > 42.f) { continue; }
+		if (off > (flies ? 60.f : 42.f) || (d > 900.f && !(flies && Fits(f)))) { continue; }
 		if (d + off * 8.f < low) { low = d + off * 8.f; id = f.id; }
 	}
 	const Vec3 at = stride.pos;
 	const float facing = stride.yaw, pace = stride.Pace();
-	if (id < 0 || !duel.SaddleStrike(id)) { duel.events.push_back({Ev::Deny, at, {}, 0, 0, 0.f, "no target"}); return false; }
+	if (id < 0 || !duel.SaddleStrike(id, pace)) { duel.events.push_back({Ev::Deny, at, {}, 0, 0, 0.f, "no target"}); return false; }
 	stride.Unsaddle(at, duel.hero.yaw, {});
 	if (pace > 300.f) { steed.Halt(at, facing, YawDir(facing) * (pace * 0.8f)); } else { steed.Wait(at, facing); }
 	return true;
@@ -1023,6 +1037,8 @@ bool Game::SaddleStrike()
 void Game::Steeds(float dt)
 {
 	const Hero& h = duel.hero;
+	homeT = std::max(0.f, homeT - dt);
+	Posted();
 	if (Riding())
 	{
 		if (!stride.Riding()) { const Vec3 p = dry; steed.Wait(p, steed.yaw); Say(NoteKind::Toast, std::string(GetMount(steed.who).name) + " will not swim", "She waits where the ground is dry."); }
@@ -1173,6 +1189,7 @@ void Game::Tick(float dt, const Pad& pad)
 	si.hook = pad.echo && air && !lockIn && book.Has(Ability::SkyHook);
 	si.control = dead ? 0.f : riding ? 1.f : hero.control;
 	si.crowd = crowd * (pad.sprint ? 1.75f : 1.f);
+	if (riding) { Reining(si); }
 	si.canTraverse = !dead && (hero.act == Act::Free || hero.act == Act::Guard);
 	si.water = WaterLevel(stride.pos);
 	if (World::Height(stride.pos.x, stride.pos.y) > si.water) { si.water = -1e9f; }
@@ -1191,10 +1208,12 @@ void Game::Tick(float dt, const Pad& pad)
 	{
 		const float k = Clamp01(hero.warpT / std::max(hero.warpSpan, 0.01f));
 		stride.pos = Mix(hero.warpFrom, hero.warpTo, k) + Vec3(0.f, 0.f, hero.warpArc * 4.f * k * (1.f - k));
+		if (riding && swing != 0.f) { stride.yaw = Wrap180(swingTo - swing * (1.f - Smooth(0.f, 1.f, k))); }
 		if (stride.gait != Gait::Roll) { stride.vel = {}; }
 		placed = true;
 	}
-	else { stride.Tick(dt, si); }
+	else { if (swing != 0.f) { stride.yaw = swingTo; swing = 0.f; } stride.Tick(dt, si); }
+	if (riding && stride.reins.pivot > 0.f && lock.id < 0 && std::fabs(pad.turn) < 0.01f) { lens.yaw = Wrap180(lens.yaw + Wrap180(stride.reins.way - lens.yaw) * (1.f - std::exp(-3.5f * dt))); }
 	for (const StepEvent& e : stride.events)
 	{
 		steps.push_back(e);
@@ -1224,6 +1243,7 @@ void Game::Tick(float dt, const Pad& pad)
 	hi.lock = lock.id;
 	hi.airborne = !stride.grounded && !owned && !riding;
 	hi.mounted = riding; hi.pace = riding ? stride.Pace() : 0.f;
+	if (riding) { hi.saddle = stride.yaw; hi.beat = stride.OffBeat() < kOnBeat; }
 	if (riding) { noise = std::max(noise, stride.Pace() > 1300.f ? 1700.f : stride.Pace() > 500.f ? 1000.f : 0.f); }
 	else if (stride.grounded && !dead) { const float s = Len2D(stride.vel); noise = std::max(noise, s > 640.f ? 950.f : s > 300.f ? 460.f : s > 60.f ? (stride.crouched ? 70.f : 210.f) : 0.f) * (hush > 0.f ? 0.f : worn.Loudness() * (stride.crouched && worn.Two(ArmorSet::NightHeron) ? 0.55f : 1.f)); }
 	hi.crouched = stride.crouched; hi.covered = covered; hi.hanging = stride.gait == Gait::Ledge;

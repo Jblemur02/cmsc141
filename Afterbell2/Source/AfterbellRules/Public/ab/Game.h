@@ -107,6 +107,7 @@ public:
 	float lit = 0.85f;                   // light on her, 0.55 in deep shade to 1.15 beside a lamp
 	bool covered = false;                // low, among reeds
 	static constexpr int kLures = 3;
+	static constexpr float kOnBeat = 0.07f;   // seconds either side of the lead hoof in which a cut counts as timed
 	bool InReeds(const Vec3& p) const;
 	std::vector<Post> posts;             // one per outpost
 	/** The occupied outpost she is in, if any. */
@@ -161,6 +162,8 @@ public:
 	int Unspent() const { return prog.Points() - book.Count(); }
 	bool BossReady(Boss b) const;
 	double Clock() const { return clock; }
+	/** The safe post a horse was sent ahead to, while she is out of sight. */
+	bool PostAt(Vec3& at) const;
 
 	// What the newer stats do outside a fight. Stations, tools and sights of later parts ask here as well.
 	float TrailSight() const { return 4500.f * book.Mul(Stat::TrailSight); }
@@ -194,6 +197,15 @@ private:
 	void Unseat(const Vec3& horse, float facing);
 	bool SaddleStrike();
 	void Steeds(float dt);
+	// Rider, in SkillsRider.cpp.
+	void Reining(StrideInput& si) const;
+	/** The speed she keeps when she mounts out of a run, or nothing. */
+	Vec3 RunningStart() const;
+	/** Homeward: a whistle right after a running dismount sends the horse ahead instead of calling her. */
+	bool SendHome();
+	/** Brings the horse out at the post she was sent to once Ren is near. */
+	void Posted();
+	float homeT = 0.f, swing = 0.f, swingTo = 0.f;
 	void Shade(float dt, const Pad& pad);
 	void Bodies();
 	void PutDown();
