@@ -57,7 +57,7 @@ void ReadNames(const Json& a, std::set<std::string>& out)
 Vec3 ReadPoint(const Json& a)
 {
 	if (a.Items().size() != 3) { return {}; }
-	const auto f = [&a](size_t i) { const float v = a.Items()[i].F(); return v > -4e5f && v < 4e5f ? v : 0.f; };
+	const auto f = [&a](size_t i) { const float v = a.Items()[i].F(); return v > -7e5f && v < 7e5f ? v : 0.f; }; // the second shore ends at 6144 m
 	return {f(0), f(1), f(2)};
 }
 const char* kHeader = "AFTERBELL-SAVE";

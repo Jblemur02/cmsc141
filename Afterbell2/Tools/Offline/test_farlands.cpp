@@ -1,5 +1,5 @@
 // The Orchard of Names, the Mirror Coast and Stillwater: the three ways to cross them, the tide, the trials, and every hidden place reached on foot, by hand or by a leap.
-// Usage: test_farlands [talk [roots|cliffs|roofs|hidden|tide|trials|ferry [part of a region's name]]]
+// Usage: test_farlands [talk [roots|cliffs|roofs|hidden|tide|trials|places|ferry [part of a region's name]]]
 #include "runner.h"
 #include "rig.h"
 using namespace ab;
@@ -259,6 +259,46 @@ void Ferry(Rig& r)
 	CHECKM(Dist2D(g.stride.pos, home->pos) < 600.f && std::fabs(g.stride.pos.z - home->pos.z) < 200.f && World::RegionAt(g.stride.pos) == Region::HangingCourt, "landed at (%.0f, %.0f, %.0f)", g.stride.pos.x / 100, g.stride.pos.y / 100, g.stride.pos.z / 100);
 	CHECK(r.saves > 0 && Dist2D(g.prog.safe, g.stride.pos) < 300.f);
 }
+/** Everything one can kneel at, climb, read or ring in the three lands, by the game's own rules, and all of it again after loading. */
+void Places(Rig& r)
+{
+	Game& g = r.g;
+	int prayed = 0, seen = 0, notes = 0;
+	for (const char* id : {"shrine-orchard", "shrine-mirror", "shrine-stillwater"})
+	{
+		CHECKM(r.Touch(id, Verb::Rest) && g.atShrine == id && g.prog.shrines.count(id), "cannot rest at %s", id);
+		g.atShrine.clear(); r.Run(0.3f); r.Clear(60.f);
+	}
+	for (const Thing& t : r.world.things)
+	{
+		if (t.region < Region::OrchardOfNames || t.camp >= 0) { continue; }
+		if (t.kind != ThingKind::HiddenShrine && t.kind != ThingKind::Lookout && t.kind != ThingKind::Discovery && t.kind != ThingKind::RegionBell) { continue; }
+		r.Clear(60.f);
+		// One of them is dry only while the tide is out.
+		for (int i = 0; i < 60 * 70 && g.tideHigh && World::TideShare(t.pos.x, t.pos.y) > 0.5f; ++i) { r.Tick(); }
+		if (t.kind == ThingKind::HiddenShrine) { const int before = g.prog.Points(); CHECKM(r.Touch(t.id, Verb::Pray) && g.prog.hidden.count(t.id) && g.prog.Points() > before, "%s gives nothing", t.id.c_str()); ++prayed; CHECKM(!r.Touch(t.id, Verb::Pray), "%s gives twice", t.id.c_str()); }
+		if (t.kind == ThingKind::Lookout) { CHECKM(r.Touch(t.id, Verb::Survey) && g.prog.lookouts.count(t.id) && g.MapSeen(t.pos + Vec3(20000.f, 0.f, 0.f)), "%s shows nothing", t.id.c_str()); ++seen; }
+		if (t.kind == ThingKind::Discovery) { CHECKM(r.Touch(t.id, Verb::Read), "%s cannot be read", t.id.c_str()); ++notes; }
+		if (t.kind == ThingKind::RegionBell)
+		{
+			CHECKM(r.Touch(t.id, Verb::Asleep) && !g.prog.Rung(t.region), "%s rings too early", t.id.c_str());
+			g.prog.AwardBoss(GetRegion(t.region).bosses[0]); r.Run(0.2f);
+			CHECKM(r.Touch(t.id, Verb::Ring) && g.prog.Rung(t.region), "%s does not ring", t.id.c_str());
+		}
+	}
+	std::printf("  %d shrines, %d lookouts, %d notes\n", prayed, seen, notes);
+	CHECK(prayed == 23 && seen >= 6 && notes >= 9);
+	const std::string text = g.SaveText(); std::string error;
+	CHECKM(g.LoadGame(text, "", error) && g.SaveText() == text, "%s", error.c_str()); r.Run(0.3f);
+	CHECK(static_cast<int>(g.prog.hidden.size()) == prayed && static_cast<int>(g.prog.lookouts.size()) == seen && g.prog.FarBells() == 2 && g.prog.Rung(Region::StillwaterReach));
+	CHECKM(g.prog.safe.y > kFarShore && World::RegionAt(g.stride.pos) >= Region::OrchardOfNames, "loaded at (%.0f, %.0f)", g.stride.pos.x / 100, g.stride.pos.y / 100);
+	// From the last bell on the lake back to the first shrine of the Orchard.
+	for (const char* id : {"shrine-orchard", "shrine-mirror", "shrine-stillwater"})
+	{
+		CHECKM(g.Travel(id), "cannot travel to %s", id); r.Tick(); r.Run(0.5f);
+		CHECKM(g.stride.grounded && Dist2D(g.stride.pos, r.world.FindThing(id)->pos) < 700.f, "%s drops one at (%.0f, %.0f)", id, g.stride.pos.x / 100, g.stride.pos.y / 100);
+	}
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -272,9 +312,10 @@ int main(int argc, char** argv)
 	if (On("cliffs")) { Cliffs(); }
 	if (On("roofs")) { Roofs(); }
 	if (On("hidden")) { Hidden(); }
-	if (On("tide") || On("trials") || On("ferry")) { rig.g.NewGame(); rig.Run(8.f); }
+	if (On("tide") || On("trials") || On("ferry") || On("places")) { rig.g.NewGame(); rig.Run(8.f); }
 	if (On("tide")) { Tides(rig); }
 	if (On("trials")) { Trials(rig); }
+	if (On("places")) { Places(rig); }
 	if (On("ferry")) { Ferry(rig); }
 	return Done("farlands");
 }
