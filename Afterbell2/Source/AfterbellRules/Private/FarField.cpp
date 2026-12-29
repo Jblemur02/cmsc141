@@ -158,6 +158,18 @@ void FarField::Hidden(const Vec3& at, const char* where)
 	w.AddThing(ThingKind::HiddenShrine, std::string("hidden-") + tag + "-" + std::to_string(++shrines), "Hidden shrine", region, at, 0.f, where);
 	keep.push_back({at.x / kM, at.y / kM, 2.4f});
 }
+/** People about their work, each up and down a line of their own. The ones with something to say come later. */
+void FarField::Folk(const char* const (&names)[3], const float (&way)[8][4])
+{
+	for (int i = 0; i < 8; ++i)
+	{
+		char id[32];
+		std::snprintf(id, sizeof(id), "%s-folk-%02d", tag, i);
+		const Vec3 a = OnLand(way[i][0], way[i][1]), b = OnLand(way[i][2], way[i][3]);
+		Thing& t = w.AddThing(ThingKind::Resident, id, names[i % 3], region, a, DirYaw(b - a));
+		t.look = 1 + (i + 1) % 4; t.path = {a, b};
+	}
+}
 void FarField::Trial(const char* id, const char* name, float x, float y, const char* rule)
 {
 	w.Put(Piece::Column, x, y, 0.f, 0.f, {0.4f, 0.4f, 0.25f});

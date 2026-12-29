@@ -1,7 +1,9 @@
 // The Orchard of Names, the Mirror Coast and Stillwater: the three ways to cross them, the tide, the trials, and every hidden place reached on foot, by hand or by a leap.
-// Usage: test_farlands [talk [roots|cliffs|roofs|hidden|tide|trials|places|ferry [part of a region's name]]]
+// Usage: test_farlands [talk [roots|cliffs|roofs|hidden|tide|trials|places|ferry|folk [part of a region's name]]]
 #include "runner.h"
 #include "rig.h"
+#include <set>
+#include "ab/Cast.h"
 using namespace ab;
 
 namespace
@@ -299,6 +301,44 @@ void Places(Rig& r)
 		CHECKM(g.stride.grounded && Dist2D(g.stride.pos, r.world.FindThing(id)->pos) < 700.f, "%s drops one at (%.0f, %.0f)", id, g.stride.pos.x / 100, g.stride.pos.y / 100);
 	}
 }
+/** Somebody lives in every land over there, and speaks of it and not of the city on the first shore. */
+void Folk(Rig& r)
+{
+	std::map<std::string, std::set<Region>> heard;
+	for (int k = 0; k < kRegions; ++k)
+	{
+		const Region land = static_cast<Region>(k);
+		int folk = 0, spoke = 0; std::set<std::string> lines;
+		for (const Thing& t : r.world.things)
+		{
+			if (t.kind != ThingKind::Resident || t.region != land || t.camp >= 0 || t.look >= 20 || !t.text.empty() || r.g.quests.ByGiver(t.id)) { continue; }
+			++folk;
+			if (folk > 8) { continue; }
+			r.Clear(60.f);
+			const size_t from = r.said.size();
+			if (!r.Touch(t.id, Verb::Talk)) { continue; }
+			r.Tick();
+			for (size_t i = from; i < r.said.size(); ++i) { if (r.said[i].kind == NoteKind::Talk && r.said[i].a == t.name) { ++spoke; lines.insert(r.said[i].b); heard[r.said[i].b].insert(FarShore(land) ? land : Region::Crownreach); break; } }
+		}
+		if (talk) { std::printf("  %s: %d people, %d of them talk, %zu things to say\n", GetRegion(land).name, folk, spoke, lines.size()); }
+		CHECKM(spoke == std::min(folk, 8), "%s: %d people, only %d of them talk", GetRegion(land).name, folk, spoke);      // wherever on their way they are met
+		CHECKM(!FarShore(land) || (folk >= 6 && lines.size() >= 3), "%s: %d people, %zu things to say", GetRegion(land).name, folk, lines.size());
+	}
+	// She is seen for the whole of a long walk by somebody who stands beyond the end of it, and not only while she is near home.
+	const int id = r.world.ThingIndex("delta-folk-00"); const std::vector<Vec3>& way = r.world.things[static_cast<size_t>(id)].path;
+	const Vec3 off = way[1] + Norm(Flat(way[1] - way[0])) * 5000.f;
+	Cast cast; int near_ = 0, seen = 0;
+	r.Teleport(OnLand(off.x / kM, off.y / kM));
+	for (int i = 0; i < 60 * 150; ++i)
+	{
+		r.Tick();
+		if (i % 60 || Dist2D(r.g.ThingWay(static_cast<size_t>(id)), r.g.stride.pos) > Cast::kFar - 200.f) { continue; }
+		cast.Tick(1.f / 60.f, r.g); ++near_;
+		seen += cast.Find(Cast::kThingKey + id) ? 1 : 0;
+	}
+	CHECKM(near_ > 60 && seen == near_, "in sight for %d of %d seconds", seen, near_);
+	for (const auto& l : heard) { CHECKM(l.second.size() == 1, "said in %zu lands: %s", l.second.size(), l.first.c_str()); }
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -314,6 +354,6 @@ int main(int argc, char** argv)
 	if (On("hidden")) { Hidden(); }
 	// Each of these begins its own game, so that none inherits a fight from the one before it.
 	const auto Fresh = [&](const char* n, void (*part)(Rig&)) { if (On(n)) { rig.g.NewGame(); rig.Run(8.f); part(rig); } };
-	Fresh("tide", Tides); Fresh("trials", Trials); Fresh("places", Places); Fresh("ferry", Ferry);
+	Fresh("tide", Tides); Fresh("trials", Trials); Fresh("places", Places); Fresh("ferry", Ferry); Fresh("folk", Folk);
 	return Done("farlands");
 }

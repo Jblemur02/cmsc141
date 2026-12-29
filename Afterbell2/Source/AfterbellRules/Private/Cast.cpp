@@ -126,8 +126,8 @@ void Cast::Tick(float dt, const Game& g)
 	for (size_t i = 0; i < g.world->things.size(); ++i)
 	{
 		const Thing& t = g.world->things[i];
-		if (std::fabs(t.pos.x - me.x) > kFar + 3000.f || std::fabs(t.pos.y - me.y) > kFar + 3000.f || !g.ThingShown(i)) { continue; }
-		const float d = Dist2D(t.pos, me);
+		if (!Near(t, me, kFar + 3000.f) || !g.ThingShown(i)) { continue; }
+		const float d = Dist2D(g.ThingWay(i), me);
 		switch (t.kind)
 		{
 		case ThingKind::Resident: case ThingKind::LostSpirit: case ThingKind::Evacuee: case ThingKind::Chorister: if (d < kFar) { close.push_back({d, static_cast<int>(i)}); } break;

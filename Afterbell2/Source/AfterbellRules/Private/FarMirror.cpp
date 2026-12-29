@@ -320,5 +320,7 @@ void FarMirror(World& w)
 	Hamlets(f);
 	Pans(f);
 	Country(f);
+	f.Folk({"Lens grinder", "Lime burner", "Shell gatherer"}, {{1289.f, 4795.f, 1254.f, 4795.f}, {1310.f, 4780.f, 1345.f, 4786.f}, {1247.f, 4833.f, 1267.f, 4851.f}, {1240.f, 4906.f, 1248.f, 4921.f},
+		{1323.f, 4860.f, 1352.f, 4851.f}, {1355.f, 4897.f, 1361.f, 4877.f}, {1302.f, 4828.f, 1294.f, 4853.f}, {1342.f, 4945.f, 1363.f, 4923.f}});
 }
 } // namespace ab

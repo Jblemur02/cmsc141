@@ -594,19 +594,36 @@ std::string Game::Voice(const Thing& t) const
 {
 	if (prog.ending == Ending::TakeSister && t.region == Region::Crownreach) { return "Sorry. Have we met? There is a lamp here I do not remember lighting."; }
 	if (!t.text.empty()) { return t.text; }
+	if (FarShore(t.region) && t.look < 20)
+	{
+		static const char* far[kRegions - kShoreRegions][4] = {
+			{"Eels up, prices down. Enjoy it while the gates hold.", "Step where the boards are dark. The pale ones are new, and nobody trusts them yet.", "My mother hung a lantern here. I hang two. It is not a contest.", "When the levee bell rings, leave the pots."},
+			{"Shade is free until noon. After that we talk.", "Read the flags before you read the map.", "The salt counts everybody. It has not been wrong yet.", "Water first, then news. That is the order here."},
+			{"If the rope hums, step off. If it stops humming, run.", "We have been selling this hole for a hundred years, and it is still ours.", "The rock pays in the morning and collects at night.", "They dug down to find the noise. It moved."},
+			{"That tree was my neighbor. He blooms better than he spoke.", "Eat what falls. Never ask whose it was.", "Do not carve here. It grows back with your hand in it.", "A root came up in the kitchen. We set it a place."},
+			{"Look at the pans, not into them.", "Low water is short. Count out loud.", "We whitewash every spring. The sea prefers the old color.", "You will see more of yourself here than you came for."},
+			{"Fold it once more. It floats longer with a straight keel.", "There is no wind on the lake. Nobody remembers sending it away.", "Fares are due before boarding. Boarding is due eventually.", "Keep your voice down near the shelves. The names sleep lightly."}};
+		return far[static_cast<int>(t.region) - kShoreRegions][static_cast<size_t>(&t - world->things.data()) % 4]; // neighbors say different things
+	}
 	static const char* lines[] = {"Three tolls tonight. It is usually one.", "Keep off the bridge until the watch has passed.", "I set out a second cup. Habit.", "They say the ferry only stops for people who are missed.",
 		"Mind the wet tiles.", "The Bellkeeper used to nod to us.", "Paper boats at the canal, if you have a name to write."};
 	if (t.look >= 20) { return "It looks at you, then at the river."; }
 	return lines[static_cast<size_t>(Hash2(static_cast<int>(t.pos.x), static_cast<int>(t.pos.y)) * 6.99f)];
 }
 
-Vec3 Game::ThingPos(size_t i) const
+Vec3 Game::ThingWay(size_t i) const
 {
 	const Thing& t = world->things[i];
 	if (t.id == "blind-spirit" && quests.spiritOut) { return quests.spirit; }
 	if (t.path.size() < 2) { return t.pos; }
 	const float len = std::max(Dist2D(t.path[0], t.path[1]), 1.f), walk = std::fmod(static_cast<float>(std::fmod(clock, 36000.0)) * 95.f + 777.f * static_cast<float>(i), len * 2.f);
-	Vec3 p = Mix(t.path[0], t.path[1], walk > len ? 2.f - walk / len : walk / len);
+	return Mix(t.path[0], t.path[1], walk > len ? 2.f - walk / len : walk / len);
+}
+Vec3 Game::ThingPos(size_t i) const
+{
+	Vec3 p = ThingWay(i);
+	const Thing& t = world->things[i];
+	if (t.path.size() < 2 || (t.id == "blind-spirit" && quests.spiritOut)) { return p; }
 	const float z = Dist2D(p, stride.pos) < 6000.f ? probe->Ground(p + Vec3(0.f, 0.f, 160.f), 500.f) : -1e9f;
 	if (z > -1e8f) { p.z = z; }
 	return p;
@@ -650,10 +667,9 @@ void Game::FindPrompt()
 	for (size_t i = 0; i < world->things.size(); ++i)
 	{
 		const Thing& t = world->things[i];
-		if (t.reach <= 0.f || std::fabs(t.pos.x - stride.pos.x) > 3200.f || std::fabs(t.pos.y - stride.pos.y) > 3200.f || !ThingShown(i)) { continue; }
-		const Vec3 p = ThingPos(i);
-		const float d = Dist2D(p, stride.pos);
-		if (d > t.reach || std::fabs(p.z - stride.pos.z) > 260.f) { continue; }
+		if (t.reach <= 0.f || !Near(t, stride.pos, 3200.f) || !ThingShown(i)) { continue; }
+		const float d = Dist2D(ThingWay(i), stride.pos);
+		if (d > t.reach || std::fabs(ThingPos(i).z - stride.pos.z) > 260.f) { continue; }
 		Verb v = Verb::None;
 		std::string say;
 		switch (t.kind)
@@ -1060,7 +1076,7 @@ void Game::Steeds(float dt)
 				for (size_t i = 0; i < world->things.size(); ++i)
 				{
 					const Thing& t = world->things[i];
-					if (t.kind == ThingKind::Resident && t.look < 20 && std::fabs(t.pos.x - stride.pos.x) < 3000.f && std::fabs(t.pos.y - stride.pos.y) < 3000.f && Dist(ThingPos(i), stride.pos) < 800.f) { ++n; }
+					if (t.kind == ThingKind::Resident && t.look < 20 && Near(t, stride.pos, 900.f) && Dist(ThingPos(i), stride.pos) < 800.f) { ++n; }
 				}
 				crowd = n >= 3 ? 540.f : 1e9f;
 			}

@@ -166,6 +166,7 @@ public:
 	/** What the map shows: circles in x and y, with their radius in z. */
 	std::vector<Vec3> MapEyes() const;
 	Vec3 ThingPos(size_t i) const;       // residents walk
+	Vec3 ThingWay(size_t i) const;       // the same without asking for the ground under them
 	bool ThingShown(size_t i) const;
 	Vec3 Ferry() const;
 	float WaterLevel(const Vec3& p) const;

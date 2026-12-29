@@ -59,6 +59,12 @@ struct Thing
 	int look = 0;                         // outfit or animal kind
 	int camp = -1;                        // only here once this outpost is free
 };
+/** False when a thing is certainly further than `r` from `at`. People walk away from the spot they are filed under. */
+inline bool Near(const Thing& t, const Vec3& at, float r)
+{
+	if (t.path.size() > 1) { r += Dist2D(t.path[0], t.path[1]); }
+	return std::fabs(t.pos.x - at.x) <= r && std::fabs(t.pos.y - at.y) <= r;
+}
 struct Encounter
 {
 	std::string id, name;

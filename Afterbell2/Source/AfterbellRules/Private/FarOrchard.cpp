@@ -351,5 +351,7 @@ void FarOrchard(World& w)
 	Company(f);
 	PlumBlind(f); SapHouse(f); RootChapel(f); BriarManor(f);
 	Country(f);
+	f.Folk({"Name keeper", "Sap drawer", "Gardener"}, {{1255.f, 3560.f, 1270.f, 3550.f}, {1345.f, 3699.f, 1310.f, 3693.f}, {1198.f, 3473.f, 1191.f, 3445.f}, {1213.f, 3542.f, 1236.f, 3534.f},
+		{1232.f, 3486.f, 1253.f, 3494.f}, {1329.f, 3394.f, 1323.f, 3416.f}, {1371.f, 3695.f, 1381.f, 3682.f}, {1169.f, 3573.f, 1153.f, 3606.f}});
 }
 } // namespace ab

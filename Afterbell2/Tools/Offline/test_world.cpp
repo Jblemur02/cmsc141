@@ -95,7 +95,7 @@ int main(int argc, char** argv)
 		}
 		CHECKM(in == 0, "%s walks through something %d times of 61, last at (%.1f, %.1f) m", t.id.c_str(), in, at.x / 100, at.y / 100);
 	}
-	CHECKM(people > 60, "%d people on the second shore", people);
+	CHECKM(people > 80, "%d people on the second shore", people);
 	// Nothing stands in the way on its roads. A horse needs two lanes' width of the four metres round the middle, whatever it has to go round.
 	if (shard == 0)
 	{

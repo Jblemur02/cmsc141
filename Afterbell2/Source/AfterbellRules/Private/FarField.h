@@ -53,6 +53,7 @@ struct FarField
 	void Bell(const char* id, const char* name, const char* plot);
 	void Look(const char* id, const char* name, const Vec3& at, bool platform = true);
 	void Hidden(const Vec3& at, const char* where);
+	void Folk(const char* const (&names)[3], const float (&way)[8][4]);
 	void Discovery(const char* id, const char* name, const Vec3& at, const char* text) { w.AddThing(ThingKind::Discovery, id, name, region, at, 0.f, text); }
 	void Trial(const char* id, const char* name, float x, float y, const char* rule);
 	void Herbs(float x, float y) { w.AddThing(ThingKind::Supply, "supply-" + std::to_string(w.things.size()), "Healing herbs", region, OnLand(x, y)); }
