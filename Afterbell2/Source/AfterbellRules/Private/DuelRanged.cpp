@@ -577,6 +577,7 @@ void Duel::ShotLands(Shot& s, Fighter& f, const Contact& c)
 	const bool strong = f.elite || f.IsBoss(), windup = f.act == Act::Attack && f.mv && f.t < f.mv->FirstHit(), opened = f.Open(), aware = f.aware, post = f.kind == Foe::Dummy;
 	const bool infused = s.infused, quiet = v.fate == Fate::Quiet, plate = f.kind == Foe::Bulwark && v.why[0] == 'P';
 	bool landed = true;
+	s.landed = true;
 	striking = s.arm;
 	if (quiet)
 	{
@@ -600,7 +601,7 @@ void Duel::ShotLands(Shot& s, Fighter& f, const Contact& c)
 		if (killed && (s.prime || quiet)) { Emit(Ev::MasteryKill, f.pos, {}, static_cast<int>(s.arm)); GainCharge(s.gain); HealUp(ModValue(ModEffect::HealOnKill, 0.f)); }
 		if (strong && windup) { Emit(Ev::EliteCounter, f.pos, {}, static_cast<int>(s.arm), f.id); }
 		if (landed && s.prime && s.mend > 0.f) { GuardUp(s.mend); }
-		if (landed && s.pull >= kFull && s.arm != Weapon::HushBow && CoreIndex(s.arm) < 0) { TrialMark(s.arm, ++fullRow); }
+		if (landed && s.pull >= kFull && !IsTrophy(s.arm) && CoreIndex(s.arm) < 0) { TrialMark(s.arm, ++fullRow); }
 	}
 	float reach = 130.f;
 	if (Sign(s.arm).impact)

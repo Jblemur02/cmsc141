@@ -341,10 +341,22 @@ void Screens::Hud(float dt, Game& g)
 	{
 		if (const Fighter* f = g.duel.Find(g.duel.boss.fighter))
 		{
-			const float bw = std::min(900.f, w - 1000.f > 500.f ? 900.f : w * 0.5f), x = w * 0.5f - bw * 0.5f, y = 880.f;
-			canvas.Text(x, y - 40.f, 30.f, f->Name(), kPaper, Align::Left, Face::Title, true); canvas.Text(x + bw, y - 32.f, 21.f, GetBoss(f->boss).title, kDim, Align::Right, Face::Body, true);
+			const float bw = std::min(900.f, w - 1000.f > 500.f ? 900.f : w * 0.5f), x = w * 0.5f - bw * 0.5f, y = 880.f, big = canvas.textScale;
+			// Every line of words grows away from the bar, so that large text never lies on it.
+			canvas.Text(x, y - 5.f - 35.f * big, 30.f, f->Name(), kPaper, Align::Left, Face::Title, true); canvas.Text(x + bw, y - 7.f - 25.f * big, 21.f, GetBoss(f->boss).title, kDim, Align::Right, Face::Body, true);
 			canvas.Box(x - 3.f, y - 3.f, bw + 6.f, 26.f, kNight.Dim(0.8f)); canvas.Box(x, y, bw * Clamp01(f->hp / f->maxHp), 12.f, kRed); canvas.Box(x, y + 15.f, bw * Clamp01(f->guard / std::max(f->maxGuard, 1.f)), 5.f, f->Open() ? kSky : kBronze);
 			if (g.duel.boss.id == Boss::PorcelainRegent) { for (int i = 0; i < 3; ++i) { const bool up = g.duel.boss.arm[i] > 0.f; canvas.Disc(x + bw * 0.5f - 30.f + 30.f * static_cast<float>(i), y + 34.f, 7.f, up ? kPaper : kFaint.Dim(0.5f)); } }
+			// The Sand Auditor adds up the volleys she comes through. The last one breaks him.
+			if (g.duel.boss.id == Boss::SandAuditor) { for (int i = 0; i < g.duel.reed.need; ++i) { const float at = x + bw * 0.5f - 15.f * static_cast<float>(g.duel.reed.need - 1) + 30.f * static_cast<float>(i); canvas.Disc(at, y + 38.f, 10.f, kNight.Dim(0.7f)); canvas.Disc(at, y + 38.f, 7.f, i < g.duel.reed.clean ? kSky : kDim.Dim(0.6f)); } }
+			if (g.duel.boss.lineT > 0.f) { canvas.Text(w * 0.5f, y - 16.f - 70.f * big, 25.f, g.duel.boss.line, (f->Open() ? kSky : kPaper).Dim(Clamp01(g.duel.boss.lineT * 2.5f)), Align::Centre, Face::Body, true); }
+			// What the guardian is doing that only he does: a word, how long it lasts, and how much of it is done.
+			if (const BossSign sign = g.duel.BossSays(); sign.text[0])
+			{
+				const float half = 150.f, mid = x + bw * 0.5f, under = y + 27.f + 27.f * big;
+				canvas.Text(mid, y + 27.f, 21.f, sign.text, kPaper, Align::Centre, Face::Bold, true);
+				if (sign.part > 0.f) { canvas.Box(mid - half, under, half * 2.f, 4.f, kNight.Dim(0.8f)); canvas.Box(mid - half * Clamp01(sign.part), under, half * 2.f * Clamp01(sign.part), 4.f, kSky); }
+				for (int i = 0; i < sign.pips; ++i) { const float at = mid + half + 24.f + 20.f * static_cast<float>(i); canvas.Disc(at, y + 39.f, 8.f, kNight.Dim(0.7f)); canvas.Disc(at, y + 39.f, 6.f, i < sign.lit ? kSky : kDim.Dim(0.7f)); }
+			}
 		}
 	}
 

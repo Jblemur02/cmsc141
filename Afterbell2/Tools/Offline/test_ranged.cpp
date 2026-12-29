@@ -15,7 +15,7 @@ struct Range : Bench
 	bool track = false;
 	explicit Range(Weapon w, int ammo = 20)
 	{
-		d.Reset(11); d.Bind(&book, &world);
+		d.Reset(11); d.Bind(&book, &world); reins = false;
 		d.hero.slots[0] = Weapon::Refrain; d.hero.slots[1] = Weapon::TollGlaive;
 		d.hero.ranged = w; d.hero.drawn = true;
 		for (int& n : d.bag.count) { n = ammo; }

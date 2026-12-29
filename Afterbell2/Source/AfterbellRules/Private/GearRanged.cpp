@@ -179,12 +179,7 @@ void Bow(Builder& b, Weapon w)
 	}
 	else if (st == Style::Shortbow) { Bind(0.52f, 2.4f, f.trim, 1.18f); Ribbon2(b, f.wrap, {0.8f, -6.f, 1.4f}, Norm(Vec3(-0.6f, -0.2f, 0.3f)), 9.f, 1.8f); }
 	else { Bind(0.44f, 2.6f, f.wrap, 1.16f); Bind(0.72f, 2.f, f.trim, 1.2f); }
-	if (w == Weapon::LedgerBow)
-	{
-		// The auditor counts misses on it.
-		for (const float side : {-1.f, 1.f}) { Rod(b, Mat::Bronze, {5.f, side * 9.f, 0.f}, {3.f, side * 27.f, 0.f}, 0.35f, 0.35f, 6); for (int i = 0; i < 7; ++i) { b.Ball(i < 3 ? Mat::Gold : Mat::WoodRed, {4.9f - 0.3f * static_cast<float>(i), side * (11.f + 2.2f * static_cast<float>(i)), 0.f}, {1.15f, 0.95f, 1.15f}, 9, 6); } }
-	}
-	else if (Own(w, 7u) > 0.5f) { b.Ball(f.trim, {2.6f, 12.f, 0.f}, {0.9f, 1.8f, 1.2f}, 8, 6); b.Ball(f.trim, {2.6f, -12.f, 0.f}, {0.9f, 1.8f, 1.2f}, 8, 6); }
+	if (Own(w, 7u) > 0.5f) { b.Ball(f.trim, {2.6f, 12.f, 0.f}, {0.9f, 1.8f, 1.2f}, 8, 6); b.Ball(f.trim, {2.6f, -12.f, 0.f}, {0.9f, 1.8f, 1.2f}, 8, 6); }
 	Skin(b, f.wrap, {{{2.f, 7.4f, 1.8f}, 0.5f, 0.7f}, {{2.f, 10.f, 1.8f}, 0.4f, 0.7f}}, up, 6, 0.8f);
 }
 
@@ -351,7 +346,7 @@ bool BowTips(Gear g, Vec3& top, Vec3& low, Vec3& rest)
 {
 	const Style s = StyleOf(g);
 	const Weapon w = static_cast<Weapon>(g);
-	if (HeldLikeBow(s)) { const Stave t = StaveOf(w); top = w == Weapon::HushBow ? Vec3(-13.73f, 78.f, 0.f) : Along(t, 1.f); rest = {top.x, 0.f, 0.f}; }
+	if (HeldLikeBow(s)) { const Stave t = StaveOf(w); top = w == Weapon::HushBow ? Vec3(-13.73f, 78.f, 0.f) : w == Weapon::LedgerBow ? Vec3(-17.26f, 84.f, 0.f) : Along(t, 1.f); rest = {top.x, 0.f, 0.f}; }
 	else if (s == Style::Crossbow) { top = {kProd - 7.4f, ProdOf(w), 1.9f}; rest = {kProd - 11.f, 0.f, 3.6f}; }
 	else { return false; }
 	low = {top.x, -top.y, top.z};

@@ -1,6 +1,8 @@
 #pragma once
 #include "ab/Gear.h"
 #include "ab/Ranged.h"
+#include "ab/Arsenal.h"
+#include "ab/DuelReed.h"
 #include "ab/Tables.h"
 #include <vector>
 
@@ -64,7 +66,9 @@ struct Event
 
 enum class PropKind : uint8_t
 {
-	WebAnchor, DeadTree, ChainLink, Vent, Slab, Pillar, WireAnchor, Decoy, SaltWard, Barrier, RainMark, TideMark, Count
+	WebAnchor, DeadTree, ChainLink, Vent, Slab, Pillar, WireAnchor, Decoy, SaltWard, Barrier, RainMark, TideMark,
+	Basket, Omen, Beast, Crack, Rubble, Cage, Ridge,
+	Root, SealStand, SunLamp, Reflector, AnchorFoot, Page, Briar, Thorn, Trace, Count
 };
 struct Prop
 {
@@ -111,6 +115,8 @@ struct Fighter
 	bool warped = false;             // the rules moved this fighter, so the host must follow
 	bool spent = false;              // a musketeer who has fired and not loaded again
 	float lift = 0.f;                // degrees above level that he aims
+	float bare = 0.f, caged = 0.f, afloat = 0.f, keel = 0.f; // seconds with its shield thrown up, in a cage and on the water, and the height it was lifted from
+	Vec3 drift;                      // where the water carries it
 	std::vector<uint64_t> hitBy;
 	bool Alive() const { return act != Act::Dead; }
 	bool IsBoss() const { return boss != Boss::Count; }
@@ -129,6 +135,7 @@ struct Shot
 	uint32_t serial = 0;
 	uint16_t flags = 0;
 	bool lure = false;               // a stone thrown to be heard
+	bool landed = false;             // it has struck somebody
 	// Loosed by hand: everything below is only read when `arm` names a weapon.
 	Weapon arm = Weapon::Count;
 	Ammo ammo = Ammo::None;
@@ -269,8 +276,46 @@ struct BossFight
 	int since = 0, breath = 0, struck = 0, cycles = 0;
 	int order[4] = {0, 1, 2, 3};
 	bool hanging = false, chained = false, rematch = false;
+	const char* line = "";           // why a guardian stands open, or why a blow did nothing
+	float lineT = 0.f;               // seconds left to read it
+	int pose = 0;                    // a stance that says what he will allow, see DeltaStance
 	bool Active() const { return fighter >= 0; }
 };
+
+/**
+ * What the guardians of the Orchard, the Mirror Coast and Stillwater keep between two blows. One of them fights at a time,
+ * so they share it. `mode` is the Notary's clause, the Knight's tide or what the Keeper's hands are doing.
+ */
+struct DeltaFight
+{
+	int mode = 0;
+	float t = 0.f, wait = 9.f;       // time in this mode, and until the next round
+	float tide = 1.f;                // 1 high water, 0 the sand is bare
+	float turn = 1.f;                // which way the reflector travels, slowing to 0 before it turns back
+	float shade = 0.f, glare = 0.f;  // seconds of this noon she stood in the shadow, and how long it has burned
+	int hand = 0;                    // which hand holds the coin: 0 left, 1 right
+	int pass = 0, passes = 0;        // of this shuffle
+	bool hop = false;                // the coin of this pass comes back to the hand it left
+	int pages = 0, caught = 0, copies = 0;
+	int lit = 0, cut = 0;            // roots of this round
+	Move last[2], copy;              // her last two different cuts, and his way of writing one down
+	float sinceSeal = 9.f;
+	int aim = -1;                    // the prop her swing is meant for
+};
+/** What the trophies of those six keep while they are awake. */
+struct DeltaArms
+{
+	float stamp = 0.f;               // Signet: the blow that waits for a parry
+	int shards = 0;                  // Breakwater
+	float shardForce = 0.f, held = 0.f;
+	int pierced = -1;                // Noon: the last foe on the point
+	int trace = -1;                  // Marginalia: the line in the air
+	int count = 0;                   // towards the mastery trial
+	std::vector<int> thorned;        // New Growth: who has been caught
+	bool dragged = false;
+};
+/** One line under a guardian's bar: what his own rule is doing right now. */
+struct BossSign { const char* text = ""; float part = 0.f; int pips = 0, lit = 0; };
 
 class AFTERBELLRULES_API Duel
 {
@@ -284,6 +329,10 @@ public:
 	std::vector<Event> events;
 	std::vector<Stuck> lodged;       // arrows, bolts and blades that can be pulled out again
 	BossFight boss;
+	ReedFight reed;                // the six guardians and weapons of DuelReed.cpp
+	ReedArms reedArms;
+	DeltaFight delta;
+	DeltaArms arms;
 	bool invincible = false;         // practice and debug only
 	bool raining = false;            // open ground is wet
 	bool freezing = false, scorching = false;   // blows struck in the snow chill, spells in the ash burn
@@ -351,8 +400,13 @@ public:
 	Verdict Judge(const Shot& s, const Fighter& f) const;
 	/** An unaware guard, as a quiet hit or a takedown needs him. */
 	bool Unaware(const Fighter& f) const;
+	/** What the HUD says under the bar. Empty for the first shore, whose rules show on the body alone. */
+	BossSign BossSays() const;
+	/** The Lensmaker's noon does not reach here. */
+	bool Shaded(const Vec3& p) const;
 
 private:
+	friend struct FarB;              // DuelDelta.h: six guardians of the second shore and their arms
 	friend struct RangedCall;
 	struct Contact { int foe = -1; bool wall = false, passed = false; Vec3 pos, normal{0.f, 0.f, 1.f}; };
 	void RangedPress(float dt, HeroInput& in);
@@ -474,6 +528,35 @@ private:
 	void BossRules(float dt);
 	void RegentArm(int arm, float amount, Fighter& f);
 	void ExposeBoss(Fighter& f, float seconds, const char* why);
+
+	// The first half of the far shore, in DuelReed.cpp. Each is one line at the place that calls it.
+	void ReedStart();
+	void ReedInput(float dt, const HeroInput& in);
+	void ReedCrowd();
+	void ReedRules(Fighter& f, float dt);
+	bool ReedWalk(Fighter& f, float dt);
+	void ReedAim(const Fighter& f, Vec3& to, float& dist) const;
+	bool ReedShoot(Fighter& f, const Strike& s);
+	void ReedAfter(Fighter& f, const Move& m);
+	bool ReedBare(Fighter& f, const Strike& s);
+	void ReedBite(Fighter& f, const Strike& s, bool echo, float& dmg, float& g, bool& deflect, const char*& why);
+	void ReedLanded(Fighter& f, const Strike& s, const Vec3& dir, uint32_t serial, bool echo);
+	bool ReedProp(Prop& p, const Strike& s, const Vec3& from, float yaw, uint32_t serial, float p0, float p1, float reachMul);
+	void ReedMove(Move& m, bool heavy) const;
+	void ReedCut(const Vec3& fwd);
+	void ReedMiss(const Shot& s);
+	void ReedRest(bool call);
+	void ReedTick(float dt);
+	bool ReedBegin(Fighter& f, const char* id);
+	void ReedOmen(const Vec3& at, float radius, float delay, float damage, float guard, int flags, int from, const char* tag);
+	void ReedKnock();
+	void ReedCall();
+	void ReedLocks(Fighter& f, float dt);
+	void ReedBaskets(Fighter& f, float dt);
+	void ReedVolleys(Fighter& f);
+	void ReedHerd(Fighter& f, float dt);
+	void ReedCracks(Fighter& f, float dt);
+	void ReedStones(Fighter& f, float dt);
 
 public:
 	/** Second Wind: a timed landing roll makes the ground dodge ready again. */

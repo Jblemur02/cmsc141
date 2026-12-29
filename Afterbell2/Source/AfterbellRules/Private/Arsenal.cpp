@@ -1,4 +1,6 @@
+#include "ab/Arsenal.h"
 #include "ab/Ranged.h"
+#include "Reed.h"
 #include <deque>
 #include <iterator>
 #include <unordered_map>
@@ -105,6 +107,7 @@ void AddArms(std::vector<WeaponDef>& w)
 		d.mods[1] = {"Steady", "Finishers restore 10 guard", ModEffect::GuardOnFinisher, 10.f};
 		d.sound = f.sound; d.stanceYaw = f.stance; d.hands = f.hands;
 		RangedTrial(static_cast<Weapon>(i), d);
+		ReedArm(static_cast<Weapon>(i), d);
 		w.push_back(std::move(d));
 	}
 }

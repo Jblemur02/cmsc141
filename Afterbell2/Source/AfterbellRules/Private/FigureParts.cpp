@@ -324,9 +324,12 @@ void Handle(Builder& b, Mat m, float x0, float x1, float r) { Rod(b, m, {x0, 0.f
 void Shaft(Builder& b, Mat m, float x0, float x1, float r) { Rod(b, m, {x0, 0.f, 0.f}, {x1, 0.f, 0.f}, r, r, 10); for (float x = x0 + 14.f; x < x1; x += 34.f) { Rod(b, Mat::Bronze, {x, 0.f, 0.f}, {x + 2.6f, 0.f, 0.f}, r + 0.7f, r + 0.7f, 10); } }
 void Tassel(Builder& b, float x) { Rod(b, Mat::ClothRed, {x, 0.f, -1.f}, {x, 0.6f, -13.f}, 0.5f, 0.5f, 5); b.Ball(Mat::ClothRed, {x, 0.6f, -14.f}, {1.6f, 1.6f, 1.8f}, 7, 5); Loft(b, Mat::ClothRed, {{-14.f, 1.f, 1.f, x, 0.6f}, {-19.f, 2.2f, 2.2f, x, 0.8f}, {-29.f, 2.8f, 2.8f, x, 1.f}}, 10, 5, 0.25f); }
 
+#include "FiguresDelta.inc"
+
+bool ReedGear(Gear g, Builder& b);
 void MakeGear(Gear g, Builder& b)
 {
-	if (MakeRanged(g, b)) { return; }
+	if (ReedGear(g, b) || DeltaGear(g, b) || MakeRanged(g, b)) { return; }
 	switch (GripOf(g))
 	{
 	case Gear::Refrain:
@@ -409,6 +412,8 @@ void Animal(FigureDef& d, Mat hide, float len, float girth, float leg, float nec
 	for (const Joint j : {Joint::ForeL, Joint::ForeR, Joint::ShinL, Joint::ShinR}) { With(d, j, [&](Builder& b) { Loft(b, hide, {{2.f, girth * 0.18f, girth * 0.17f}, {-leg * 0.42f, girth * 0.11f, girth * 0.1f}, {-leg * 0.5f, girth * 0.12f, girth * 0.12f}}, 8); b.Ball(hide, {girth * 0.08f, 0.f, -leg * 0.48f}, {girth * 0.22f, girth * 0.15f, girth * 0.1f}, 8, 6); }); }
 	With(d, Joint::Tail, [&](Builder& b) { Rod(b, hide, {0.f, 0.f, 0.f}, {-tail * 0.5f, 0.f, tail * 0.1f}, girth * 0.16f, girth * 0.13f, 8); Rod(b, hide, {-tail * 0.5f, 0.f, tail * 0.1f}, {-tail, 0.f, tail * 0.5f}, girth * 0.13f, girth * 0.04f, 8); });
 }
+
+#include "FiguresReed.inc"
 
 std::vector<FigureDef> MakeFigures()
 {
@@ -521,13 +526,9 @@ std::vector<FigureDef> MakeFigures()
 		With(d, Joint::Head, [](Builder& b) { b.Ball(Mat::Ink, {0.f, 0.f, 16.f}, {9.f, 7.8f, 11.f}, 12, 9); for (const float s : {-1.f, 1.f}) { b.Ball(Mat::SpiritViolet, {8.4f, s * 3.2f, 16.6f}, {0.8f, 1.2f, 0.6f}, 7, 5); } });
 		Extra(d, Joint::Pelvis, [](Builder& b) { b.Lantern({10.f, 21.f, 2.f}, 0.34f); });
 	}
+	ReedFigures(Def);
+	DeltaFigures(Def);
 	for (const Measured& m : kPeople) { all[static_cast<size_t>(m.look)].p = m.p; }
-	// Until each has a body of its own, the guardians of the far shore borrow one.
-	{
-		const std::pair<Look, Look> lent[] = {{Look::LockWarden, Look::SnowMarshal}, {Look::BasketMaker, Look::SilkWidow}, {Look::SandAuditor, Look::MothOracle}, {Look::CopperHerdsman, Look::Bulwark}, {Look::PillarBearer, Look::KilnSaint}, {Look::CaveListener, Look::Husk},
-			{Look::Graftmother, Look::AntlerKing}, {Look::WaxNotary, Look::Chanter}, {Look::Lensmaker, Look::GlassDancer}, {Look::ReefKnight, Look::Bellkeeper}, {Look::Archivist, Look::LastFerryman}, {Look::KeeperOfFares, Look::MuteChoir}};
-		for (const auto& [to, from] : lent) { all[static_cast<size_t>(to)] = all[static_cast<size_t>(from)]; }
-	}
 	for (FigureDef& d : all) { for (KitMesh& m : d.parts) { m.id = d.id; Bound(m); } }
 	return all;
 }
@@ -541,7 +542,7 @@ const KitMesh& GetGear(Gear g)
 #define AB_ARM(Code, ...) #Code,
 #include "ab/Arms.inc"
 #undef AB_ARM
-			"WatchSword", "Halberd", "Sling", "Censer", "TowerShield", "Hook", "Halo", "Arrow", "Bolt", "Dart", "Pebble", "Ramrod", "Quiver", "BoltCase", "ShotPouch"};
+			"WatchSword", "Halberd", "Sling", "Censer", "TowerShield", "Hook", "Halo", "Arrow", "Bolt", "Dart", "Pebble", "Ramrod", "Quiver", "BoltCase", "ShotPouch", "ReefPike", "Ledger"};
 		std::vector<KitMesh> v(static_cast<size_t>(kGears));
 		for (int i = 0; i < kGears; ++i) { Builder b; MakeGear(static_cast<Gear>(i), b); KitMesh& m = v[static_cast<size_t>(i)]; m.id = names[i]; m.parts = std::move(b.parts); Bound(m); }
 		return v;

@@ -103,7 +103,7 @@ void Cast::Tick(float dt, const Game& g)
 		b.pose = PoseOf(f, &g.duel.boss);
 		b.main = b.pose.main; b.off = b.pose.off; b.shadow = f.shadow;
 		b.veil = f.kind == Foe::Copy ? Veil::Violet : Veil::None;
-		const float want = f.act == Act::Dead ? (f.keep ? (f.stowed ? 0.25f : 1.f) : Clamp01(1.6f - f.t)) : (f.hidden && f.reveal <= 0.f ? 0.10f : 1.f);
+		const float want = f.act == Act::Dead ? (f.keep ? (f.stowed ? 0.25f : 1.f) : Clamp01(1.6f - f.t)) : (f.hidden && f.reveal <= 0.f ? (f.boss == Boss::BasketMaker ? 0.f : 0.10f) : 1.f);
 		b.fade = Approach(b.fresh ? want : b.fade, want, dt * 5.f);
 	}
 
@@ -203,6 +203,9 @@ void Cast::Tick(float dt, const Game& g)
 		if (piece == Piece::Slab) { at.z += 12.f; }
 		models.push_back({kGhostKey - 100000 + p.id, false, static_cast<int>(piece), at, {0.f, p.yaw, 0.f}, s, veil});
 	}
+	Delta(g);
+	Reed(g);
+
 	for (size_t i = 0; i < bodies.size();)
 	{
 		Body& b = *bodies[i];

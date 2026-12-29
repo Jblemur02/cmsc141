@@ -92,6 +92,7 @@ struct Arena
 	Vec3 pos;
 	float radius = 1500.f, yaw = 0.f;
 	Vec3 gate;                            // where the player respawns nearby
+	bool Open() const { return Dist2D(gate, pos) > 1.f; } // false until somebody has built it into the land
 };
 struct Sway { Vec3 a, b; };               // cable end points
 struct Route { const char* id; const char* name; std::vector<Vec3> way; };

@@ -15,7 +15,7 @@ enum class Look : uint8_t
 	Watchman, Halberdier, Slinger, Chanter, Hound, Bulwark, Veiled, Husk, Singer, Dummy,
 	Bellkeeper, SilkWidow, AntlerKing, MothOracle, PorcelainRegent, KeelEater, KilnSaint, GlassDancer, SnowMarshal, MuteChoir, GateSculptor, LastFerryman,
 	LockWarden, BasketMaker, SandAuditor, CopperHerdsman, PillarBearer, CaveListener, Graftmother, WaxNotary, Lensmaker, ReefKnight, Archivist, KeeperOfFares,
-	Sable, Count
+	Sable, CopperBull, Count
 };
 constexpr int kLooks = static_cast<int>(Look::Count);
 
@@ -34,7 +34,8 @@ enum class Gear : uint8_t
 #define AB_ARM(Code, ...) Code,
 #include "ab/Arms.inc"
 #undef AB_ARM
-	WatchSword, Halberd, Sling, Censer, TowerShield, Hook, Halo, Arrow, Bolt, Dart, Pebble, Ramrod, Quiver, BoltCase, ShotPouch, Count, None = Count
+	WatchSword, Halberd, Sling, Censer, TowerShield, Hook, Halo, Arrow, Bolt, Dart, Pebble, Ramrod, Quiver, BoltCase, ShotPouch,
+	ReefPike, Ledger, Count, None = Count
 };
 constexpr int kGears = static_cast<int>(Gear::Count);
 
@@ -109,6 +110,7 @@ struct PoseInput
 	bool low = false, gentle = false, carried = false, loaded = false; // crouched, a knockout, across a shoulder, and the one who carries
 	Way way = Way::None;           // of a takedown
 	Aiming aim;
+	int stance = 0;                // of a guardian who shows what he will allow
 };
 AFTERBELLRULES_API PoseInput PoseOf(const Hero& h, const Stride& s);
 AFTERBELLRULES_API PoseInput PoseOf(const Fighter& f, const BossFight* boss = nullptr);

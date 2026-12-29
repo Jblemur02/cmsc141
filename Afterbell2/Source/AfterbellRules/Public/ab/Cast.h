@@ -76,6 +76,8 @@ private:
 	void Ranged(const Game& g);
 	/** The string of a bow in somebody's hands, to `fingers` or to its rest. */
 	void Strung(Body& b, const Vec3* fingers);
+	void Reed(const Game& g);
+	void Delta(const Game& g);
 	int ghosts = 0;
 };
 } // namespace ab

@@ -371,10 +371,53 @@ static void Shooting(Desk& d)
 	g.atShrine.clear(); s.Home(Page::None);
 }
 
+/** Under and over a guardian's bar: his name, what has just been said, and the word for what his own rule is doing. None of it lies on a bar. */
+static void Guardian(Desk& d)
+{
+	Game& g = d.r.g;
+	g.NewGame(); g.SkipIntro(); g.choosing = false; d.s.Home(Page::None);
+	for (const float size : {1.f, 1.3f})
+	{
+		d.prefs.Set(Opt::TextScale, size);
+		for (int b = 0; b < kBosses; ++b)
+		{
+			g.duel.StartBoss(static_cast<Boss>(b), g.stride.pos + Vec3(900.f, 0.f, 0.f), 180.f, {}, 2400.f, false);
+			g.duel.boss.line = "Strike the foot he stands on";
+			for (int mode = 0; mode < 4; ++mode)
+			{
+				g.duel.boss.lineT = 3.f; g.duel.delta.mode = mode; g.duel.delta.lit = 1; g.duel.delta.passes = 3; g.duel.delta.cut = 1; g.duel.delta.tide = 0.6f;
+				d.Idle(2);
+				int on = 0, words = 0;
+				for (const Canvas::Cmd& t : d.s.canvas.cmds)
+				{
+					const float tw = d.ruler.Width(t.text, t.size, t.face), x0 = t.align == Align::Left ? t.x : (t.align == Align::Right ? t.x - tw : t.x - tw * 0.5f);
+					if (t.kind != Canvas::Kind::Text || t.y < 740.f || t.y > 960.f || x0 < 440.f || x0 + tw > 1480.f) { continue; }
+					++words;
+					// Letters hang a fifth of their size below the line, and what is lower than a tray is a bar.
+					for (const Canvas::Cmd& m : d.s.canvas.cmds)
+					{
+						for (size_t k = 0; k + 5 < m.i.size(); k += 3)
+						{
+							// Boxes only: two triangles over four corners in a row.
+							const uint32_t q = m.i[k];
+							if (m.i[k + 1] != q + 1 || m.i[k + 2] != q + 2 || m.i[k + 3] != q || m.i[k + 4] != q + 2 || m.i[k + 5] != q + 3) { continue; }
+							const UiVertex &a = m.v[q], &z = m.v[q + 2];
+							on += z.x - a.x > 60.f && z.y > a.y && z.y - a.y < 30.f && a.x < x0 + tw && z.x > x0 && a.y < t.y + t.size * 1.16f && z.y > t.y + t.size * 0.2f;
+						}
+					}
+				}
+				CHECKM(words >= 3 && on == 0, "%s, text %.1f, state %d: %d of %d pieces of text lie on a bar", GetBoss(static_cast<Boss>(b)).name, static_cast<double>(size), mode, on, words);
+			}
+			g.duel.EndBoss(); g.duel.ClearFoes(-1);
+		}
+	}
+	d.prefs.Reset();
+}
+
 int main()
 {
 	Desk d;
-	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d); Shooting(d);
+	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Guardian(d); Show(d); Shooting(d);
 	for (const std::string& id : d.sounds) { bool found = false; for (const SoundDef& s : Sounds()) { found = found || id == s.id; } CHECKM(found, "no sound called %s", id.c_str()); }
 	return Done("screens");
 }
