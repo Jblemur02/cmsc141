@@ -24,7 +24,7 @@ struct FarShot
 
 	/** How she walks, for whoever aims at her or runs after her. */
 	static void Watch(Duel& d, float dt);
-	/** Whoever backs away with a string drawn is followed into the blow. One step aside still gets out of it. */
+	/** Whoever backs away with a string drawn is followed into the blow. A dodge still gets out of it. */
 	static Vec3 Follow(const Duel& d, const Fighter& f);
 	/** The same for what he throws: where she will be if she keeps walking. */
 	static Vec3 Lead(const Duel& d, const Fighter& f, float speed);

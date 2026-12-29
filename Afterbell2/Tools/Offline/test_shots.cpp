@@ -381,6 +381,31 @@ void Reach()
 	CHECK(calm > 300.f && calm < 380.f && hunted > 600.f);
 }
 
+/** Backing away or walking along in front of him with the string drawn is no way to stay whole. A dodge is. */
+void Chased()
+{
+	// 0 he has not been shot at, 1 he has, 2 she dodges
+	const auto Blow_ = [](const char* id, float off, const Vec3& walk, int how) {
+		Range r(Weapon::YewLongbow);
+		r.Meet(Boss::KeeperOfFares, off, 4000.f);
+		r.LookAt(r.F()); r.in.aim = true; r.in.move = walk; r.Run(0.5f);
+		const Vec3 at = r.d.hero.pos;
+		r.F().pos = at + Vec3(off, 0.f, 0.f); r.F().yaw = 180.f;
+		Fighter& f = r.F();
+		for (const BossMove& m : GetBoss(Boss::KeeperOfFares).moves) { if (std::strcmp(m.move.id, id) == 0) { f.act = Act::Attack; f.mv = &m.move; f.t = 0.f; f.serial = 0x60000000u; } }
+		r.d.boss.hunt = how > 0 ? 9.f : 0.f;
+		const float first = f.mv->FirstHit(); const float last = f.mv->total + 1.6f;
+		for (float t = 0.f; t < last; t += 1.f / 60.f) { r.F().cool = 99.f; if (how == 2 && t > first - 0.08f && t < first - 0.06f) { r.in.dodge = true; } r.Tick(); }
+		return 100.f - r.d.hero.hp;
+	};
+	const Vec3 back(-1.f, 0.f, 0.f), along(0.f, 1.f, 0.f);
+	const float calm = Blow_("fare_weight", 620.f, back, 0), after = Blow_("fare_weight", 620.f, back, 1), rolled = Blow_("fare_weight", 620.f, back, 2);
+	const float wide = Blow_("fare_coins", 1700.f, along, 0), led = Blow_("fare_coins", 1700.f, along, 1);
+	std::printf("  backing away from the weight: %.0f before a shot, %.0f after, %.0f with a dodge. Walking along before the coins: %.0f and %.0f\n", D(calm), D(after), D(rolled), D(wide), D(led));
+	CHECK(calm == 0.f && after > 15.f && rolled == 0.f);
+	CHECK(wide == 0.f && led > 8.f);
+}
+
 /** One arrow or several at whatever stands in the arena. */
 void Things()
 {
@@ -740,6 +765,21 @@ void Rates()
 		for (int i = 0; i < 20; ++i) { r.d.quiver->undone[static_cast<int>(Weapon::WatchCrossbow)] = 0; r.in.loose = true; r.Tick(dt); r.in.loose = false; r.Run(0.9f + 0.0011f * static_cast<float>(i), dt); }
 		CHECKM(r.seen[Ev::Loose] == 20, "%d of 20 taps at %d", r.seen[Ev::Loose], fps);
 	}
+	// The trigger is let go while she reels, and pressed again before she has her aim back. That is a press.
+	for (const int fps : {30, 60, 144})
+	{
+		Range r(Weapon::WatchCrossbow);
+		const float dt = 1.f / static_cast<float>(fps);
+		r.in.aim = true; r.Run(0.6f, dt); r.in.loose = true; r.Run(0.1f, dt);
+		CHECK(r.seen[Ev::Loose] == 1);
+		r.d.quiver->undone[static_cast<int>(Weapon::WatchCrossbow)] = 0;
+		Strike hard; hard.damage = 5.f; hard.guard = 200.f; hard.flags = SF_Heavy | SF_Unblockable;
+		r.d.Hit(hard, r.d.hero.pos + Vec3(100.f, 0.f, 0.f), nullptr); r.Tick(dt);
+		CHECKM(r.d.hero.act != Act::Aim, "act %d", static_cast<int>(r.d.hero.act));
+		r.in.loose = false; r.Run(0.1f, dt); r.d.quiver->undone[static_cast<int>(Weapon::WatchCrossbow)] = 0;
+		r.in.loose = true; r.Run(2.5f, dt);
+		CHECKM(r.seen[Ev::Loose] == 2, "%d shots at %d", r.seen[Ev::Loose], fps);
+	}
 	// Soldiers: one ball to a report, whatever the frame rate, and about as many reports.
 	int least = 1000, most = 0;
 	for (const int fps : {30, 50, 60, 144})
@@ -842,7 +882,8 @@ void Starts()
 		r.LookAt(r.F()); r.Shoot(0.f, 0.6f);
 		CHECKM(!r.d.boss.Active() && r.d.shots.empty(), "%s: %zu still fly", GetWeapon(w).name, r.d.shots.size());
 		int all = r.d.quiver->Of(extra.ammo); for (const Stuck& k : r.d.lodged) { all += k.ammo == extra.ammo; }
-		CHECKM(all == 30 && r.d.lodged.size() == 2, "%s: %d arrows, %zu to be found", GetWeapon(w).name, all, r.d.lodged.size());
+		int in = 0; for (const Stuck& k : r.d.lodged) { in += k.foe >= 0; }
+		CHECKM(all == 30 && r.d.lodged.size() == 2 && in == 1, "%s: %d arrows, %zu to be found, %d of them in him", GetWeapon(w).name, all, r.d.lodged.size(), in);
 	}
 }
 
@@ -912,7 +953,7 @@ void Again()
 int main()
 {
 	Families(); Debt(); Collect(); Lessons(); Rain(); Beams();
-	Wards(); Reach(); Things(); Stops(); Copies(); Heard();
+	Wards(); Reach(); Chased(); Things(); Stops(); Copies(); Heard();
 	Archers(); Rates(); Starts(); Again();
 	return Done("shots");
 }
