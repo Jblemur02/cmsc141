@@ -167,14 +167,18 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 		if (held >= 0.f) { tap = held < kWheelHold; held = -1.f; }
 	};
 	const bool chord = h.gamepad && on(Bind::Guard), callPad = chord && on(Bind::Interact), castPad = chord && on(Bind::Heavy);
-	Hold(on(Bind::Mount) || callPad, hit(Bind::Mount) || (callPad && hit(Bind::Interact)), mountHeld, out.mount, 2);
-	Hold(on(Bind::Element) || castPad, hit(Bind::Element) || (castPad && hit(Bind::Heavy)), elementHeld, out.cast, 1);
+	// One of the two at a time: whichever was down first has her hands, and the other is not heard until it is let go.
+	const bool casting = elementHeld >= 0.f && (on(Bind::Element) || castPad);
+	Hold(on(Bind::Mount) || callPad, !casting && (hit(Bind::Mount) || (callPad && hit(Bind::Interact))), mountHeld, out.mount, 2);
+	const bool calling = mountHeld >= 0.f || out.mount;
+	Hold(on(Bind::Element) || castPad, !calling && (hit(Bind::Element) || (castPad && hit(Bind::Heavy))), elementHeld, out.cast, 1);
+	if (out.cast) { out.mount = false; }
 	if (callPad) { out.interact = false; }
 	if (castPad)
 	{
 		out.heavy = out.heavyHeld = false;
 		// A third button, while both are still down, asks for the second form.
-		if (hit(Bind::Jump)) { out.cast = out.castOther = true; out.wheel = 0; elementHeld = -1.f; }
+		if (hit(Bind::Jump) && !calling) { out.cast = out.castOther = true; out.wheel = 0; elementHeld = -1.f; }
 		out.jump = out.jumpHeld = false;
 	}
 	if (out.cast && !h.gamepad && on(Bind::Guard)) { out.castOther = true; }
