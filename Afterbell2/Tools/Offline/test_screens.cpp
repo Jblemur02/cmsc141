@@ -162,8 +162,8 @@ static void WorldMap(Desk& d)
 	const size_t pins = g.prog.pins.size(); d.Click(420.f, 800.f); CHECKM(g.prog.pins.size() == pins + 1, "%d pins", static_cast<int>(g.prog.pins.size()));
 	d.Idle(); s.Press("Remove this pin"); d.Idle(); CHECK(g.prog.pins.size() == pins);
 	s.Home(Page::None);
-	const std::vector<uint8_t> px = Screens::MapPicture(128); CHECK(px.size() == 128u * 128u * 4u);
-	int blue = 0; for (size_t i = 0; i < px.size(); i += 4) { blue += px[i + 2] > px[i] + 10 ? 1 : 0; } CHECKM(blue > 400 && blue < 8000, "%d water cells", blue);
+	const std::vector<uint8_t> px = Screens::MapPicture(128); CHECK(px.size() == 128u * 256u * 4u);
+	int blue = 0; for (size_t i = 0; i < px.size(); i += 4) { blue += px[i + 2] > px[i] + 10 ? 1 : 0; } CHECKM(blue > 400 && blue < 22000, "%d water cells", blue);
 	// Travel from the shrine page.
 	for (const Thing& t : d.r.world.things) { if (t.kind == ThingKind::Shrine) { g.prog.shrines.insert(t.id); } }
 	g.atShrine = "shrine-crownreach"; s.Open(Page::Travel); d.Idle(); s.Press("Cedar Shrine"); d.Idle();

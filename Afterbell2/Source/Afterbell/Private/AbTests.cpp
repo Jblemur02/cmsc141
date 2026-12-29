@@ -25,7 +25,7 @@ bool FAbCatalogueTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Weapons"), Book->Weapons.Num(), static_cast<int32>(ab::kWeapons));
 	TestEqual(TEXT("Bosses"), Book->Bosses.Num(), static_cast<int32>(ab::kBosses));
 	TestEqual(TEXT("Building pieces"), Book->Pieces.Num(), static_cast<int32>(ab::kPieces));
-	TestEqual(TEXT("Land squares"), Book->Land.Num(), static_cast<int32>(ab::kTiles * ab::kTiles));
+	TestEqual(TEXT("Land squares"), Book->Land.Num(), static_cast<int32>(ab::kLandRows * ab::kLandCols));
 	TestEqual(TEXT("World layers"), Book->Layers.Num(), static_cast<int32>(ab::kLayers));
 	for (const TObjectPtr<UStaticMesh>& Mesh : Book->Pieces) { TestTrue(TEXT("Every piece has a mesh"), Mesh != nullptr); }
 	for (const TObjectPtr<USoundWave>& Wave : Book->Sounds) { TestTrue(TEXT("Every sound is there"), Wave != nullptr); }

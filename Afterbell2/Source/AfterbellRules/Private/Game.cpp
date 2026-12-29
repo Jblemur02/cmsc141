@@ -7,7 +7,8 @@ namespace
 {
 constexpr float kLowTide = 100.f, kHighTide = 60.f;
 constexpr int kTrialFoes = -10, kDummies = -3;
-const char* kShrineIds[kRegions] = {"shrine-crownreach", "shrine-cedar", "shrine-harbor", "shrine-ash", "shrine-white", "shrine-court"};
+const char* kShrineIds[kRegions] = {"shrine-crownreach", "shrine-cedar", "shrine-harbor", "shrine-ash", "shrine-white", "shrine-court",
+	"shrine-delta", "shrine-ochre", "shrine-basalt", "shrine-orchard", "shrine-mirror", "shrine-stillwater"};
 Region RegionOfBell(const Thing& t) { return t.region; }
 } // namespace
 
@@ -250,6 +251,7 @@ void Game::Arrive()
 
 bool Game::BossReady(Boss b) const
 {
+	if (b != Boss::Count && !GetBoss(b).built) { return false; }
 	if (b == Boss::GateSculptor) { return prog.OuterBells() >= 5; }
 	if (b == Boss::LastFerryman) { return prog.OuterBells() >= 5 && prog.Has(Boss::GateSculptor); }
 	return b != Boss::Count;
@@ -1072,10 +1074,15 @@ float Game::WaterLevel(const Vec3& p) const
 
 bool Game::MapSeen(const Vec3& p) const
 {
-	if (Dist2D(p, stride.pos) < 12000.f) { return true; }
-	for (const std::string& id : prog.lookouts) { const Thing* t = world->FindThing(id); if (t && Dist2D(t->pos, p) < 48000.f) { return true; } }
-	for (const std::string& id : prog.shrines) { const Thing* t = world->FindThing(id); if (t && Dist2D(t->pos, p) < 20000.f) { return true; } }
+	for (const Vec3& e : MapEyes()) { if (Dist2D(e, p) < e.z) { return true; } }
 	return false;
+}
+std::vector<Vec3> Game::MapEyes() const
+{
+	std::vector<Vec3> out{{stride.pos.x, stride.pos.y, 12000.f}};
+	for (const std::string& id : prog.lookouts) { if (const Thing* t = world->FindThing(id)) { out.push_back({t->pos.x, t->pos.y, 48000.f}); } }
+	for (const std::string& id : prog.shrines) { if (const Thing* t = world->FindThing(id)) { out.push_back({t->pos.x, t->pos.y, 20000.f}); } }
+	return out;
 }
 
 Vec3 Game::Ferry() const

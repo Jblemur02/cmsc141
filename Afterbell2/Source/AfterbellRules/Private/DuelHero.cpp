@@ -34,7 +34,7 @@ Move Duel::AltFinisher(Weapon w)
 	Move m = GetWeapon(w).finisher;
 	const float end = m.LastHit();
 	const float dmg = m.strikes.back().damage;
-	switch (w)
+	switch (KinOf(w))
 	{
 	case Weapon::Refrain: case Weapon::ShardRapier: case Weapon::BriarSpear:
 		m.strikes.push_back(MakeThrust(end + 0.14f, end + 0.24f, 380.f, 60.f, dmg * 0.7f, 20.f, SF_Heavy | SF_Finisher)); break;

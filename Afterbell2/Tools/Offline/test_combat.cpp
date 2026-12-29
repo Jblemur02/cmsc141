@@ -402,6 +402,7 @@ static void Bosses()
 	for (int i = 0; i < kBosses; ++i)
 	{
 		const Boss who = static_cast<Boss>(i);
+		if (!GetBoss(who).built) { std::printf("%-20s not built yet\n", GetBoss(who).id); continue; }
 		int win = 0, good = 0, idle = 0;
 		float t = 0.f, gt = 0.f;
 		int exposed = 0;

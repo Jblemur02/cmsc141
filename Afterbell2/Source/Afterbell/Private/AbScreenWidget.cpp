@@ -52,7 +52,7 @@ void UAbScreenWidget::NativeOnInitialized()
 		WhiteBrush.SetResourceObject(White);
 		WhiteBrush.ImageSize = FVector2D(4.0, 4.0);
 	}
-	if (const UAbHost* Host = UAbHost::Get(this)) { if (Host->Catalogue() && Host->Catalogue()->MapPicture) { MapBrush.SetResourceObject(Host->Catalogue()->MapPicture); MapBrush.ImageSize = FVector2D(1024.0, 1024.0); } }
+	if (const UAbHost* Host = UAbHost::Get(this)) { if (Host->Catalogue() && Host->Catalogue()->MapPicture) { MapBrush.SetResourceObject(Host->Catalogue()->MapPicture); MapBrush.ImageSize = FVector2D(2048.0, 1024.0); } }
 }
 void UAbScreenWidget::NativeConstruct() { Super::NativeConstruct(); Ruler.Owner = this; if (UAbHost* Host = UAbHost::Get(this)) { Host->Ruler = &Ruler; } }
 void UAbScreenWidget::NativeDestruct() { if (UAbHost* Host = UAbHost::Get(this)) { if (Host->Ruler == &Ruler) { Host->Ruler = nullptr; } } Super::NativeDestruct(); }

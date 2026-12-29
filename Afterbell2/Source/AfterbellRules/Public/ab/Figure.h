@@ -14,6 +14,7 @@ enum class Look : uint8_t
 	Ren, Sister, Town0, Town1, Town2, Town3, Town4, Town5, Cat, Deer, Gull, Shade,
 	Watchman, Halberdier, Slinger, Chanter, Hound, Bulwark, Veiled, Husk, Singer, Dummy,
 	Bellkeeper, SilkWidow, AntlerKing, MothOracle, PorcelainRegent, KeelEater, KilnSaint, GlassDancer, SnowMarshal, MuteChoir, GateSculptor, LastFerryman,
+	LockWarden, BasketMaker, SandAuditor, CopperHerdsman, PillarBearer, CaveListener, Graftmother, WaxNotary, Lensmaker, ReefKnight, Archivist, KeeperOfFares,
 	Sable, Count
 };
 constexpr int kLooks = static_cast<int>(Look::Count);
@@ -27,10 +28,12 @@ enum class Joint : uint8_t
 constexpr int kJoints = static_cast<int>(Joint::Count);
 AFTERBELLRULES_API const char* JointName(Joint j);
 
-/** Things that can be held. The first thirteen follow the Weapon list. The blade runs along +X from the hand, its edge faces +Y. */
+/** Things that can be held. The first 150 are the Weapon list. The blade runs along +X from the hand, its edge faces +Y. */
 enum class Gear : uint8_t
 {
-	Refrain, TollGlaive, SpindleKnives, BriarSpear, DustFans, RegentSwords, AnchorAxe, CinderMaul, ShardRapier, FrostShield, HushBow, MasonStaff, OarOfNight,
+#define AB_ARM(Code, ...) Code,
+#include "ab/Arms.inc"
+#undef AB_ARM
 	WatchSword, Halberd, Sling, Censer, TowerShield, Hook, Halo, Arrow, Count, None = Count
 };
 constexpr int kGears = static_cast<int>(Gear::Count);
@@ -65,6 +68,8 @@ AFTERBELLRULES_API Look LookOf(const Thing& t);
 AFTERBELLRULES_API Look LookOf(Mount m);
 /** What a weapon puts in the left hand, if anything. */
 AFTERBELLRULES_API Gear OffHandOf(Weapon w);
+/** The one of the first thirteen, or of the soldiers' arms, that is held, swung and put away the same way. */
+AFTERBELLRULES_API Gear GripOf(Gear g);
 
 /** Everything the body needs to know about the frame. Built from the rules by the helpers below. */
 struct PoseInput

@@ -15,7 +15,7 @@ AAbTile::AAbTile()
 
 FIntPoint AAbTile::At(const ab::Vec3& P)
 {
-	return FIntPoint(FMath::Clamp(FMath::FloorToInt32((P.x + ab::kHalfMap) / ab::kTile), 0, ab::kTiles - 1), FMath::Clamp(FMath::FloorToInt32((P.y + ab::kHalfMap) / ab::kTile), 0, ab::kTiles - 1));
+	return FIntPoint(FMath::Clamp(FMath::FloorToInt32((P.x - ab::kMapSouth) / ab::kTile), 0, ab::kLandRows - 1), FMath::Clamp(FMath::FloorToInt32((P.y - ab::kMapWest) / ab::kTile), 0, ab::kLandCols - 1));
 }
 
 template <class T> T* AAbTile::Add(const TCHAR* Name, EComponentMobility::Type Mobility)

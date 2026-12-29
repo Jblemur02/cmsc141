@@ -151,6 +151,8 @@ public:
 
 	std::vector<Stop> Stops() const;
 	bool MapSeen(const Vec3& p) const;
+	/** What the map shows: circles in x and y, with their radius in z. */
+	std::vector<Vec3> MapEyes() const;
 	Vec3 ThingPos(size_t i) const;       // residents walk
 	bool ThingShown(size_t i) const;
 	Vec3 Ferry() const;

@@ -710,11 +710,11 @@ void Maker::Wilds()
 		w.Put(Piece::Waterfall, c[0] + 11.f * c[3] * std::cos(c[2] * kDeg), c[1] + 11.f * c[3] * std::sin(c[2] * kDeg) + 5.f, c[2], 20.f * c[3], {0.8f, 0.9f, 0.7f * c[3]});
 	}
 	// Water covers every tile that dips below sea level.
-	for (int ix = 0; ix < kTiles; ++ix)
+	for (int ix = 0; ix < kLandRows; ++ix)
 	{
-		for (int iy = 0; iy < kTiles; ++iy)
+		for (int iy = 0; iy < kLandCols; ++iy)
 		{
-			const float cx = (static_cast<float>(ix) + 0.5f) * kTile - kHalfMap, cy = (static_cast<float>(iy) + 0.5f) * kTile - kHalfMap;
+			const float cx = (static_cast<float>(ix) + 0.5f) * kTile + kMapSouth, cy = (static_cast<float>(iy) + 0.5f) * kTile + kMapWest;
 			bool wet = false;
 			for (int k = 0; k < 144 && !wet; ++k) { wet = World::Height(cx + (static_cast<float>(k % 12) - 5.5f) * kTile / 12.f, cy + (static_cast<float>(k / 12) - 5.5f) * kTile / 12.f) < 0.f; }
 			if (wet) { w.building = World::RegionAt({cx, cy, 0.f}); w.PutAt(Piece::WaterSheet, {cx, cy, 0.f}); }
@@ -753,6 +753,8 @@ void World::Build()
 {
 	items.clear(); things.clear(); encounters.clear(); bars.clear(); anchors.clear(); routes.clear(); roads.clear(); giants.clear();
 	RoadLines(roads);
+	// A guardian without an arena yet waits, out of reach, in the middle of its region.
+	for (int i = 0; i < kBosses; ++i) { Arena& a = arenas[i]; a = Arena(); a.boss = static_cast<Boss>(i); a.pos = a.gate = Centre(GetBoss(a.boss).region); }
 	Maker m{*this, Rng{2207u}, {}};
 	m.Crownreach();
 	m.Cedar();

@@ -325,7 +325,7 @@ void Tassel(Builder& b, float x) { Rod(b, Mat::ClothRed, {x, 0.f, -1.f}, {x, 0.6
 
 void MakeGear(Gear g, Builder& b)
 {
-	switch (g)
+	switch (GripOf(g))
 	{
 	case Gear::Refrain:
 		Handle(b, Mat::Leather, -15.f, 8.f, 1.5f); b.Ball(Mat::Gold, {-15.5f, 0.f, 0.f}, {1.6f, 1.9f, 1.9f}, 10, 7);
@@ -525,6 +525,12 @@ std::vector<FigureDef> MakeFigures()
 		Extra(d, Joint::Pelvis, [](Builder& b) { b.Lantern({10.f, 21.f, 2.f}, 0.34f); });
 	}
 	for (const Measured& m : kPeople) { all[static_cast<size_t>(m.look)].p = m.p; }
+	// Until each has a body of its own, the guardians of the far shore borrow one.
+	{
+		const std::pair<Look, Look> lent[] = {{Look::LockWarden, Look::SnowMarshal}, {Look::BasketMaker, Look::SilkWidow}, {Look::SandAuditor, Look::MothOracle}, {Look::CopperHerdsman, Look::Bulwark}, {Look::PillarBearer, Look::KilnSaint}, {Look::CaveListener, Look::Husk},
+			{Look::Graftmother, Look::AntlerKing}, {Look::WaxNotary, Look::Chanter}, {Look::Lensmaker, Look::GlassDancer}, {Look::ReefKnight, Look::Bellkeeper}, {Look::Archivist, Look::LastFerryman}, {Look::KeeperOfFares, Look::MuteChoir}};
+		for (const auto& [to, from] : lent) { all[static_cast<size_t>(to)] = all[static_cast<size_t>(from)]; }
+	}
 	for (FigureDef& d : all) { for (KitMesh& m : d.parts) { m.id = d.id; Bound(m); } }
 	return all;
 }
@@ -534,14 +540,18 @@ const FigureDef& GetFigure(Look l) { static const std::vector<FigureDef> all = M
 const KitMesh& GetGear(Gear g)
 {
 	static const std::vector<KitMesh> all = [] {
-		static const char* names[kGears] = {"Refrain", "TollGlaive", "SpindleKnives", "BriarSpear", "DustFans", "RegentSwords", "AnchorAxe", "CinderMaul", "ShardRapier", "FrostShield", "HushBow", "MasonStaff", "OarOfNight", "WatchSword", "Halberd", "Sling", "Censer", "TowerShield", "Hook", "Halo", "Arrow"};
+		static const char* names[kGears] = {
+#define AB_ARM(Code, ...) #Code,
+#include "ab/Arms.inc"
+#undef AB_ARM
+			"WatchSword", "Halberd", "Sling", "Censer", "TowerShield", "Hook", "Halo", "Arrow"};
 		std::vector<KitMesh> v(static_cast<size_t>(kGears));
 		for (int i = 0; i < kGears; ++i) { Builder b; MakeGear(static_cast<Gear>(i), b); KitMesh& m = v[static_cast<size_t>(i)]; m.id = names[i]; m.parts = std::move(b.parts); Bound(m); }
 		return v;
 	}();
 	return all[static_cast<size_t>(g)];
 }
-float GearReach(Gear g) { return g == Gear::None ? 0.f : (g == Gear::FrostShield || g == Gear::TowerShield ? 34.f : (g == Gear::HushBow ? 30.f : GetGear(g).hi.x)); }
+float GearReach(Gear g) { const Gear k = GripOf(g); return g == Gear::None ? 0.f : (k == Gear::FrostShield || k == Gear::TowerShield ? 34.f : (k == Gear::HushBow ? 30.f : GetGear(g).hi.x)); }
 const char* JointName(Joint j)
 {
 	static const char* names[kJoints] = {"Pelvis", "Chest", "Head", "ArmL", "ForeL", "HandL", "ArmR", "ForeR", "HandR", "LegL", "ShinL", "FootL", "LegR", "ShinR", "FootR", "Grip", "GripL", "Back", "Tail", "ArmL2", "ForeL2", "HandL2", "ArmR2", "ForeR2", "HandR2", "ArmL3", "ForeL3", "HandL3", "ArmR3", "ForeR3", "HandR3"};
@@ -566,5 +576,6 @@ Look LookOf(const Thing& t)
 	if (t.kind == ThingKind::Chorister) { return Look::Town4; }
 	switch (t.look) { case 20: return Look::Cat; case 21: return Look::Deer; case 22: return Look::Gull; case 23: return Look::Shade; default: return static_cast<Look>(static_cast<int>(Look::Town0) + std::clamp(t.look, 0, 5)); }
 }
-Gear OffHandOf(Weapon w) { return w == Weapon::SpindleKnives ? Gear::SpindleKnives : (w == Weapon::DustFans ? Gear::DustFans : (w == Weapon::RegentSwords ? Gear::RegentSwords : Gear::None)); }
+Gear GripOf(Gear g) { return static_cast<int>(g) < kWeapons ? static_cast<Gear>(KinOf(static_cast<Weapon>(g))) : g; }
+Gear OffHandOf(Weapon w) { return GetWeapon(w).hands == 3 ? static_cast<Gear>(w) : Gear::None; }
 } // namespace ab

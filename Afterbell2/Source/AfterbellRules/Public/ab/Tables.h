@@ -5,21 +5,33 @@
 
 namespace ab
 {
-enum class Region : uint8_t { Crownreach, CedarVale, DrownedHarbor, AshSteps, WhiteCrown, HangingCourt, Count };
+enum class Region : uint8_t
+{
+	Crownreach, CedarVale, DrownedHarbor, AshSteps, WhiteCrown, HangingCourt,
+	ReedDelta, OchreExpanse, BasaltMarch, OrchardOfNames, MirrorCoast, StillwaterReach, Count
+};
 enum class Boss : uint8_t
 {
 	Bellkeeper, SilkWidow, AntlerKing, MothOracle, PorcelainRegent, KeelEater,
-	KilnSaint, GlassDancer, SnowMarshal, MuteChoir, GateSculptor, LastFerryman, Count
+	KilnSaint, GlassDancer, SnowMarshal, MuteChoir, GateSculptor, LastFerryman,
+	LockWarden, BasketMaker, SandAuditor, CopperHerdsman, PillarBearer, CaveListener,
+	Graftmother, WaxNotary, Lensmaker, ReefKnight, Archivist, KeeperOfFares, Count
 };
+/** Refrain, the 24 trophies in boss order, then the rest of the catalogue. */
 enum class Weapon : uint8_t
 {
-	Refrain, TollGlaive, SpindleKnives, BriarSpear, DustFans, RegentSwords, AnchorAxe,
-	CinderMaul, ShardRapier, FrostShield, HushBow, MasonStaff, OarOfNight, Count
+#define AB_ARM(Code, ...) Code,
+#include "ab/Arms.inc"
+#undef AB_ARM
+	Count
 };
 constexpr int kRegions = static_cast<int>(Region::Count);
 constexpr int kBosses = static_cast<int>(Boss::Count);
 constexpr int kWeapons = static_cast<int>(Weapon::Count);
+constexpr int kShoreRegions = 6, kShoreBosses = 12;   // on each shore
+inline bool FarShore(Region r) { return static_cast<int>(r) >= kShoreRegions; }
 inline Weapon TrophyOf(Boss b) { return static_cast<Weapon>(static_cast<int>(b) + 1); }
+inline bool IsTrophy(Weapon w) { return w != Weapon::Refrain && static_cast<int>(w) <= kBosses; }
 
 /** Powers that bells and shrines wake. Ren starts with the first. The last four live on the far shore. */
 enum class Element : uint8_t { Lightning, Fire, Frost, Wind, Water, Stone, Wood, Light, Count };
@@ -172,6 +184,7 @@ struct BossDef
 	float preferred;       // spacing it tries to keep
 	float pause;           // rest between attacks
 	std::vector<BossMove> moves;
+	bool built = true;     // false while its own fight is still to be written and it borrows another's
 };
 
 struct FoeDef

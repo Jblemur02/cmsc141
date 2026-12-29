@@ -195,6 +195,13 @@ void UAbPresentation::Fill()
 	Set(ab::Region::AshSteps, C(1.f, 0.55f, 0.32f), 4.6f, -16.f, 160.f, C(0.30f, 0.17f, 0.11f), 0.026f, 1.7f, 6200.f, {C(0.15f, 0.12f, 0.12f), C(0.42f, 0.27f, 0.20f), C(0.90f, 0.34f, 0.12f)}, {0.15f, 0.f, 0.f, 0.f, 0.7f});
 	Set(ab::Region::WhiteCrown, C(0.88f, 0.94f, 1.f), 2.6f, -26.f, 105.f, C(0.52f, 0.59f, 0.66f), 0.020f, 1.f, 7000.f, {C(0.46f, 0.55f, 0.64f), C(0.74f, 0.80f, 0.86f), C(0.30f, 0.30f, 0.28f)}, {0.30f, 0.f, 0.f, 1.f, 0.8f});
 	Set(ab::Region::HangingCourt, C(1.f, 0.72f, 0.48f), 4.2f, -9.f, 135.f, C(0.46f, 0.40f, 0.42f), 0.008f, 1.5f, 6400.f, {C(0.17f, 0.25f, 0.42f), C(0.72f, 0.54f, 0.46f), C(1.90f, 1.05f, 0.50f)}, {0.20f, 0.10f, 0.f, 0.f, 0.6f});
+	// Across the strait: warm marsh haze at dusk, a white sky over salt, slate and dust, blossom light, hard sun on the sea, and the still grey lake.
+	Set(ab::Region::ReedDelta, C(1.f, 0.80f, 0.56f), 2.6f, -14.f, 95.f, C(0.44f, 0.42f, 0.36f), 0.024f, 1.05f, 6400.f, {C(0.36f, 0.42f, 0.48f), C(0.78f, 0.68f, 0.52f), C(0.90f, 0.56f, 0.26f)}, {0.70f, 0.55f, 0.f, 0.f, 0.40f});
+	Set(ab::Region::OchreExpanse, C(1.f, 0.90f, 0.72f), 6.5f, -48.f, 140.f, C(0.62f, 0.50f, 0.36f), 0.012f, 1.25f, 5900.f, {C(0.34f, 0.46f, 0.60f), C(0.84f, 0.72f, 0.54f), C(0.70f, 0.50f, 0.28f)}, {0.f, 0.f, 0.f, 0.f, 0.80f});
+	Set(ab::Region::BasaltMarch, C(0.92f, 0.94f, 1.f), 2.0f, -36.f, 120.f, C(0.28f, 0.30f, 0.33f), 0.020f, 1.f, 6900.f, {C(0.25f, 0.29f, 0.34f), C(0.50f, 0.52f, 0.54f), C(0.16f, 0.14f, 0.12f)}, {0.35f, 0.15f, 0.f, 0.f, 0.65f});
+	Set(ab::Region::OrchardOfNames, C(1.f, 0.88f, 0.84f), 3.0f, -28.f, 110.f, C(0.50f, 0.44f, 0.46f), 0.018f, 1.1f, 6500.f, {C(0.46f, 0.52f, 0.62f), C(0.82f, 0.74f, 0.74f), C(0.60f, 0.40f, 0.36f)}, {0.40f, 0.20f, 0.f, 0.f, 0.35f});
+	Set(ab::Region::MirrorCoast, C(1.f, 0.96f, 0.88f), 7.0f, -40.f, 75.f, C(0.52f, 0.60f, 0.66f), 0.010f, 1.2f, 6200.f, {C(0.22f, 0.42f, 0.62f), C(0.76f, 0.84f, 0.88f), C(0.80f, 0.70f, 0.50f)}, {0.30f, 0.20f, 0.f, 0.f, 0.85f});
+	Set(ab::Region::StillwaterReach, C(0.86f, 0.90f, 1.f), 1.4f, -20.f, 100.f, C(0.40f, 0.44f, 0.48f), 0.030f, 1.f, 7100.f, {C(0.38f, 0.43f, 0.48f), C(0.64f, 0.68f, 0.71f), C(0.20f, 0.20f, 0.20f)}, {0.70f, 0.60f, 0.f, 0.f, 0.10f});
 }
 
 void UAbCatalogue::Apply() const

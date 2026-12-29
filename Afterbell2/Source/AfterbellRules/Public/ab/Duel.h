@@ -1,5 +1,6 @@
 #pragma once
 #include "ab/Gear.h"
+#include "ab/Arsenal.h"
 #include "ab/Tables.h"
 #include <vector>
 
@@ -204,7 +205,8 @@ struct Hero
 	float control = 1.f;             // share of locomotion input the host should allow
 	bool lastCrossingUsed = false;
 	Weapon Current() const { return slots[active]; }
-	bool Awake(Weapon w) const { return awake > 0.f && awakeWeapon == w; }
+	/** Every weapon that is neither Refrain nor a trophy shares the stance that echoes light finishers. */
+	bool Awake(Weapon w) const { return awake > 0.f && (awakeWeapon == w || (w == Weapon::Refrain && awakeWeapon != Weapon::Count && static_cast<int>(awakeWeapon) > kBosses)); }
 	float MaxHp(const SkillBook& b) const { return Tune().heroHealth * b.Mul(Stat::MaxHealth); }
 	float MaxGuard(const SkillBook& b) const { return Tune().heroGuard * b.Mul(Stat::MaxGuard); }
 	int prey = -1;                   // the foe in a takedown

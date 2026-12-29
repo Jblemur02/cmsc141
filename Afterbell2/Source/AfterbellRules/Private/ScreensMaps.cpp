@@ -247,16 +247,17 @@ void Screens::SkillsPage(float dt, Game& g)
 
 std::vector<uint8_t> Screens::MapPicture(int size)
 {
-	std::vector<uint8_t> out(static_cast<size_t>(size * size * 4), 255);
-	const float step = 2.f * kHalfMap / static_cast<float>(size);
-	std::vector<float> h(static_cast<size_t>((size + 1) * (size + 1)));
-	for (int r = 0; r <= size; ++r) { for (int c = 0; c <= size; ++c) { h[static_cast<size_t>(r * (size + 1) + c)] = World::Height(kHalfMap - static_cast<float>(r) * step, -kHalfMap + static_cast<float>(c) * step); } }
+	const int wide = size * kLandCols / kLandRows;
+	std::vector<uint8_t> out(static_cast<size_t>(size * wide * 4), 255);
+	const float step = (kMapNorth - kMapSouth) / static_cast<float>(size);
+	std::vector<float> h(static_cast<size_t>((size + 1) * (wide + 1)));
+	for (int r = 0; r <= size; ++r) { for (int c = 0; c <= wide; ++c) { h[static_cast<size_t>(r * (wide + 1) + c)] = World::Height(kMapNorth - static_cast<float>(r) * step, kMapWest + static_cast<float>(c) * step); } }
 	for (int r = 0; r < size; ++r)
 	{
-		for (int c = 0; c < size; ++c)
+		for (int c = 0; c < wide; ++c)
 		{
-			const float x = kHalfMap - (static_cast<float>(r) + 0.5f) * step, y = -kHalfMap + (static_cast<float>(c) + 0.5f) * step;
-			const float a = h[static_cast<size_t>(r * (size + 1) + c)], b = h[static_cast<size_t>(r * (size + 1) + c + 1)], d = h[static_cast<size_t>((r + 1) * (size + 1) + c)];
+			const float x = kMapNorth - (static_cast<float>(r) + 0.5f) * step, y = kMapWest + (static_cast<float>(c) + 0.5f) * step;
+			const float a = h[static_cast<size_t>(r * (wide + 1) + c)], b = h[static_cast<size_t>(r * (wide + 1) + c + 1)], d = h[static_cast<size_t>((r + 1) * (wide + 1) + c)];
 			const Vec3 n = Norm(Vec3((d - a) / step, (a - b) / step, 1.f));
 			const float light = Clamp(0.62f + 0.55f * Dot(n, Norm(Vec3(0.55f, -0.55f, 0.62f))), 0.35f, 1.25f), wet = World::WaterAt(x, y);
 			Vec3 k;
@@ -276,7 +277,7 @@ std::vector<uint8_t> Screens::MapPicture(int size)
 				}
 				k = k * light;
 			}
-			const size_t o = static_cast<size_t>((r * size + c) * 4);
+			const size_t o = static_cast<size_t>((r * wide + c) * 4);
 			out[o] = static_cast<uint8_t>(Clamp01(k.x) * 255.f); out[o + 1] = static_cast<uint8_t>(Clamp01(k.y) * 255.f); out[o + 2] = static_cast<uint8_t>(Clamp01(k.z) * 255.f);
 		}
 	}
@@ -308,34 +309,38 @@ void Screens::MapPage(float dt, Game& g)
 		dragX = in->px; dragY = in->py;
 		if (!held) { dragging = false; tap = dragged <= 6.f; }
 	}
-	mapX = Clamp(mapX, -2048.f, 2048.f); mapY = Clamp(mapY, -2048.f, 2048.f);
+	constexpr float south = kMapSouth / kM, north = kMapNorth / kM, west = kMapWest / kM, east = kMapEast / kM;
+	mapX = Clamp(mapX, south, north); mapY = Clamp(mapY, west, east);
 	const auto sx = [&](const Vec3& p) { return cx + (p.y / kM - mapY) * mapZoom; };
 	const auto sy = [&](const Vec3& p) { return cy - (p.x / kM - mapX) * mapZoom; };
 	Back0();
 
 	// Picture, clipped to the page by adjusting its texture coordinates.
 	{
-		const float x0 = std::max(0.f, cx + (-2048.f - mapY) * mapZoom), x1 = std::min(mw, cx + (2048.f - mapY) * mapZoom), y0 = std::max(92.f, cy - (2048.f - mapX) * mapZoom), y1 = std::min(1080.f, cy - (-2048.f - mapX) * mapZoom);
+		const float x0 = std::max(0.f, cx + (west - mapY) * mapZoom), x1 = std::min(mw, cx + (east - mapY) * mapZoom), y0 = std::max(92.f, cy - (north - mapX) * mapZoom), y1 = std::min(1080.f, cy - (south - mapX) * mapZoom);
 		if (x1 > x0 && y1 > y0)
 		{
-			const auto u = [&](float x) { return ((x - cx) / mapZoom + mapY + 2048.f) / 4096.f; };
-			const auto v = [&](float y) { return (2048.f - (mapX - (y - cy) / mapZoom)) / 4096.f; };
+			const auto u = [&](float x) { return ((x - cx) / mapZoom + mapY - west) / (east - west); };
+			const auto v = [&](float y) { return (north - (mapX - (y - cy) / mapZoom)) / (north - south); };
 			canvas.Map(x0, y0, x1 - x0, y1 - y0, u(x0), v(y0), u(x1), v(y1), {0.86f, 0.84f, 0.80f, 1.f});
 		}
 		// Land nobody has shown you yet stays under fog. Runs of cells merge into one quad.
-		const float cell = 64.f;
-		for (int r = 0; r < 64; ++r)
+		constexpr float cell = 64.f;
+		constexpr int rows = kLandRows * 2, cols = kLandCols * 2;
+		const std::vector<Vec3> eyes = g.MapEyes();
+		const auto Seen = [&eyes](float x, float y) { for (const Vec3& e : eyes) { if ((e.x - x) * (e.x - x) + (e.y - y) * (e.y - y) < e.z * e.z) { return true; } } return false; };
+		for (int r = 0; r < rows; ++r)
 		{
-			const float wx = 2048.f - cell * (static_cast<float>(r) + 0.5f), ty = cy - (wx + cell * 0.5f - mapX) * mapZoom, by = ty + cell * mapZoom;
+			const float wx = north - cell * (static_cast<float>(r) + 0.5f), ty = cy - (wx + cell * 0.5f - mapX) * mapZoom, by = ty + cell * mapZoom;
 			if (by < 92.f || ty > 1080.f) { continue; }
 			int from = -1;
-			for (int c = 0; c <= 64; ++c)
+			for (int c = 0; c <= cols; ++c)
 			{
-				const bool fog = c < 64 && !g.MapSeen(Vec3(wx * kM, (-2048.f + cell * (static_cast<float>(c) + 0.5f)) * kM, 0.f));
+				const bool fog = c < cols && !Seen(wx * kM, (west + cell * (static_cast<float>(c) + 0.5f)) * kM);
 				if (fog && from < 0) { from = c; }
 				if (!fog && from >= 0)
 				{
-					const float fx0 = std::max(0.f, cx + (-2048.f + cell * static_cast<float>(from) - mapY) * mapZoom), fx1 = std::min(mw, cx + (-2048.f + cell * static_cast<float>(c) - mapY) * mapZoom), fy = std::max(ty, 92.f);
+					const float fx0 = std::max(0.f, cx + (west + cell * static_cast<float>(from) - mapY) * mapZoom), fx1 = std::min(mw, cx + (west + cell * static_cast<float>(c) - mapY) * mapZoom), fy = std::max(ty, 92.f);
 					canvas.Box(fx0, fy, fx1 - fx0, by - fy, {0.07f, 0.10f, 0.11f, 0.90f});
 					from = -1;
 				}

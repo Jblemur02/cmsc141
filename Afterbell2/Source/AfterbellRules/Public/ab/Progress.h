@@ -2,6 +2,7 @@
 #include "ab/Gear.h"
 #include "ab/Steed.h"
 #include "ab/Tables.h"
+#include <bitset>
 #include <map>
 #include <set>
 #include <string>
@@ -35,6 +36,7 @@ struct AFTERBELLRULES_API Progress
 	uint32_t bosses = 0, bells = 0;             // bit per boss and per region
 	std::set<std::string> shrines, hidden, lookouts, notes, rescued, trials, stops, cleared;
 	Weapon slots[2] = {Weapon::Refrain, Weapon::Count};
+	std::bitset<kWeapons> arms;                 // everything in hand that is neither Refrain nor a trophy
 	int arts[4] = {-1, -1, -1, -1};
 	Mastery mastery[kWeapons];
 	std::map<std::string, QuestSave> quests;
@@ -60,13 +62,17 @@ struct AFTERBELLRULES_API Progress
 	/** Returns how many levels were gained. */
 	int AddXp(int amount);
 	bool Has(Boss b) const { return (bosses >> static_cast<int>(b)) & 1u; }
-	bool Owns(Weapon w) const { return w == Weapon::Refrain || (w != Weapon::Count && Has(static_cast<Boss>(static_cast<int>(w) - 1))); }
+	bool Owns(Weapon w) const { return w == Weapon::Refrain || (w != Weapon::Count && (IsTrophy(w) ? Has(static_cast<Boss>(static_cast<int>(w) - 1)) : arms.test(static_cast<size_t>(w)))); }
+	/** True only the first time. Trophies come from their guardians alone. */
+	bool Grant(Weapon w);
 	/** True only for the first victory. */
 	bool AwardBoss(Boss b);
 	int BossCount() const { return Bits(bosses); }
 	bool RegionBeaten(Region r) const { return Has(GetRegion(r).bosses[0]) || Has(GetRegion(r).bosses[1]); }
 	bool Rung(Region r) const { return (bells >> static_cast<int>(r)) & 1u; }
 	int OuterBells() const { return Bits(bells & 31u); }
+	/** The five bells of the far shore, without the one at Stillwater Reach. */
+	int FarBells() const { return Bits((bells >> kShoreRegions) & 31u); }
 	bool Has(Element e) const { return (elements >> static_cast<int>(e)) & 1u; }
 	bool Has(Mount m) const { return (mounts >> static_cast<int>(m)) & 1u; }
 	int Points() const { return 2 + 2 * level + 5 * BossCount() + static_cast<int>(hidden.size()); }
@@ -74,7 +80,7 @@ struct AFTERBELLRULES_API Progress
 	static int Bits(uint32_t v) { int n = 0; for (; v; v &= v - 1u) { ++n; } return n; }
 };
 
-constexpr int kSaveVersion = 3;
+constexpr int kSaveVersion = 4;
 /** Text form of a save: a header with the version and checksum, then the payload. Used by slots and by export. */
 AFTERBELLRULES_API std::string EncodeSave(const Progress& p, const SkillBook& book);
 /** Leaves the outputs untouched and explains why when the text is damaged, foreign or from a newer build. */

@@ -82,7 +82,7 @@ int main()
 				for (size_t k = 0; k < m->strikes.size(); ++k)
 				{
 					const Strike& s = m->strikes[k];
-					const bool sweep = s.shape == Shape::Arc && (m->clip == Clip::SlashR || m->clip == Clip::SlashL || m->clip == Clip::HeavySweep) && (d.hands != 3 || k % 2 == 0) && static_cast<Weapon>(w) != Weapon::FrostShield && static_cast<Weapon>(w) != Weapon::HushBow;
+					const bool sweep = s.shape == Shape::Arc && (m->clip == Clip::SlashR || m->clip == Clip::SlashL || m->clip == Clip::HeavySweep) && (d.hands != 3 || k % 2 == 0) && KinOf(static_cast<Weapon>(w)) != Weapon::FrostShield && static_cast<Weapon>(w) != Weapon::HushBow;
 					if (!sweep || t < s.t0 + 0.03f || t > s.t1) { continue; }
 					const Vec3 b = At(a, Joint::Grip).m.x; const float seen = std::atan2(b.y, b.x) / kDeg, lo = std::min(s.a0, s.a1) - 34.f, hi = std::max(s.a0, s.a1) + 34.f;
 					++checked; aimed += seen >= lo && seen <= hi;
@@ -100,10 +100,11 @@ int main()
 	CHECKM(checked > 60 && aimed * 100 >= checked * 92, "blades point where the hit window is (%d of %d frames)", aimed, checked);
 	// Stances differ from one weapon to the next.
 	{
-		std::vector<Animator> v(static_cast<size_t>(kWeapons));
-		for (int w = 0; w < kWeapons; ++w) { PoseInput in; in.main = static_cast<Gear>(w); in.off = OffHandOf(static_cast<Weapon>(w)); in.hands = GetWeapon(static_cast<Weapon>(w)).hands; v[static_cast<size_t>(w)].Reset(Look::Ren); Settle(v[static_cast<size_t>(w)], in); }
+		constexpr int grips = static_cast<int>(Weapon::OarOfNight) + 1;
+		std::vector<Animator> v(static_cast<size_t>(grips));
+		for (int w = 0; w < grips; ++w) { PoseInput in; in.main = static_cast<Gear>(w); in.off = OffHandOf(static_cast<Weapon>(w)); in.hands = GetWeapon(static_cast<Weapon>(w)).hands; v[static_cast<size_t>(w)].Reset(Look::Ren); Settle(v[static_cast<size_t>(w)], in); }
 		float least = 1e9f; for (size_t i = 0; i < v.size(); ++i) { for (size_t j = i + 1; j < v.size(); ++j) { least = std::min(least, Dist(At(v[i], Joint::HandR).pos, At(v[j], Joint::HandR).pos) + 30.f * Dist(At(v[i], Joint::Grip).m.x, At(v[j], Joint::Grip).m.x) + Dist(At(v[i], Joint::HandL).pos, At(v[j], Joint::HandL).pos)); } }
-		CHECKM(least > 14.f, "no two weapons share an idle stance (closest %.1f)", static_cast<double>(least));
+		CHECKM(least > 14.f, "no two grips share an idle stance (closest %.1f)", static_cast<double>(least));
 	}
 	// Warnings: hold each cue on the same body and compare outlines.
 	{

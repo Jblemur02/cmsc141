@@ -35,8 +35,8 @@ int main(int argc, char** argv)
 	for (const Placement& p : w.items) { U(f, static_cast<uint32_t>(p.piece)); U(f, static_cast<uint32_t>(p.layer)); for (const float v : {p.pos.x, p.pos.y, p.pos.z, p.yaw, p.scale.x, p.scale.y, p.scale.z}) { F(f, v); } }
 	constexpr int n = 1025; // 4 m preview grid
 	U(f, n);
-	for (int y = 0; y < n; ++y) { for (int x = 0; x < n; ++x) { const float cx = -kHalfMap + static_cast<float>(x) * 400.f, cy = -kHalfMap + static_cast<float>(y) * 400.f; F(f, World::Height(cx, cy)); } }
-	for (int y = 0; y < n; ++y) { for (int x = 0; x < n; ++x) { const float cx = -kHalfMap + static_cast<float>(x) * 400.f, cy = -kHalfMap + static_cast<float>(y) * 400.f; const Vec3 nn = Norm({World::Height(cx - 200.f, cy) - World::Height(cx + 200.f, cy), World::Height(cx, cy - 200.f) - World::Height(cx, cy + 200.f), 400.f}); U(f, static_cast<uint32_t>(World::GroundMat(cx, cy, World::Height(cx, cy), nn.z))); } }
+	for (int y = 0; y < n; ++y) { for (int x = 0; x < n; ++x) { const float cx = kMapSouth + static_cast<float>(x) * 400.f, cy = kMapWest + static_cast<float>(y) * 400.f; F(f, World::Height(cx, cy)); } }
+	for (int y = 0; y < n; ++y) { for (int x = 0; x < n; ++x) { const float cx = kMapSouth + static_cast<float>(x) * 400.f, cy = kMapWest + static_cast<float>(y) * 400.f; const Vec3 nn = Norm({World::Height(cx - 200.f, cy) - World::Height(cx + 200.f, cy), World::Height(cx, cy - 200.f) - World::Height(cx, cy + 200.f), 400.f}); U(f, static_cast<uint32_t>(World::GroundMat(cx, cy, World::Height(cx, cy), nn.z))); } }
 	std::fclose(f);
 	std::printf("%zu placements, %zu things, %zu encounters, %zu kit triangles\n", w.items.size(), w.things.size(), w.encounters.size(), tris);
 	return 0;

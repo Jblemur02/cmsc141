@@ -8,9 +8,12 @@
 namespace ab
 {
 constexpr float kM = 100.f;                 // centimetres in a metre
-constexpr float kHalfMap = 2048.f * kM;
+/** The land runs four kilometres north to south and eight west to east. The far shore lies east of kFarShore. */
+constexpr float kMapSouth = -2048.f * kM, kMapNorth = 2048.f * kM;   // x
+constexpr float kMapWest = -2048.f * kM, kMapEast = 6144.f * kM;     // y
+constexpr float kFarShore = 2048.f * kM;
 constexpr float kTile = 128.f * kM;
-constexpr int kTiles = 32;
+constexpr int kLandRows = 32, kLandCols = 64;                        // squares along x and along y
 constexpr float kGrid = 2.f * kM;           // terrain vertex spacing
 constexpr int kTileVerts = 65;
 constexpr float kDress = 16.f * kM;         // a square of dressing

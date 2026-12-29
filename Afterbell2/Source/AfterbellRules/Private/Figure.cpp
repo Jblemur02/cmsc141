@@ -56,14 +56,14 @@ Mat3 Half(const Mat3& a, const Mat3& b)
 /** Ground covered by one full cycle of both legs. */
 float StrideLength(float speed) { return Lerp(Lerp(70.f, 122.f, Smooth(30.f, 180.f, speed)), 262.f, Smooth(180.f, 620.f, speed)); }
 Vec3 Dir(float yaw, float pitch) { return {std::cos(pitch * kDeg) * std::cos(yaw * kDeg), std::cos(pitch * kDeg) * std::sin(yaw * kDeg), std::sin(pitch * kDeg)}; }
-bool Shieldy(Gear g) { return g == Gear::FrostShield; }
+bool Shieldy(Gear g) { return GripOf(g) == Gear::FrostShield; }
 Rot R(const Vec3& v) { return {v.x, v.y, v.z}; }
 Vec3 Flip(const Vec3& v) { return {v.x, -v.y, v.z}; }
 
 /** How each weapon is carried when nothing is happening. */
 void Carry(Stance& s, Gear g, bool upright)
 {
-	switch (g)
+	switch (GripOf(g))
 	{
 	case Gear::Refrain: s.hand[1] = {9.f, 27.f, -20.f}; s.blade = {0.52f, 0.30f, -0.80f}; s.edge = {0.8f, 0.2f, 0.5f}; break;
 	case Gear::TollGlaive:
@@ -567,12 +567,13 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 	J(Joint::Back) = {chest.m, chest.Apply({-26.f, 0.f, 46.f})};
 	J(Joint::Tail) = {pelvis.m, pelvis.Apply({-14.f, 0.f, 0.f})};
 
-	const bool bow = held == Gear::HushBow;
+	const bool bow = GripOf(held) == Gear::HushBow;
 	// Put away: light blades hang at the hip, long ones cross the back.
 	const auto Stow = [&] {
-		const bool light = stowed == Gear::Refrain || stowed == Gear::SpindleKnives || stowed == Gear::DustFans || stowed == Gear::RegentSwords || stowed == Gear::ShardRapier || stowed == Gear::WatchSword || stowed == Gear::Hook;
+		const Gear kin = GripOf(stowed);
+		const bool light = kin == Gear::Refrain || kin == Gear::SpindleKnives || kin == Gear::DustFans || kin == Gear::RegentSwords || kin == Gear::ShardRapier || kin == Gear::WatchSword || kin == Gear::Hook;
 		if (light) { J(Joint::Grip) = {pelvis.m * Hold({-0.80f, -0.16f, -0.52f}, {0.f, 0.f, 1.f}), pelvis.Apply({14.f, -19.f, 12.f})}; J(Joint::GripL) = {pelvis.m * Hold({-0.80f, 0.16f, -0.52f}, {0.f, 0.f, 1.f}), pelvis.Apply({14.f, 19.f, 12.f})}; }
-		else { J(Joint::Grip) = {chest.m * Hold({0.f, 0.52f, stowed == Gear::HushBow ? 0.f : 0.85f}, stowed == Gear::FrostShield ? Vec3(-0.2f, 0.85f, -0.52f) : Vec3(-1.f, 0.f, 0.f)), chest.Apply({-19.f, 0.f, 20.f})}; J(Joint::GripL) = J(Joint::Grip); }
+		else { J(Joint::Grip) = {chest.m * Hold({0.f, 0.52f, kin == Gear::HushBow ? 0.f : 0.85f}, kin == Gear::FrostShield ? Vec3(-0.2f, 0.85f, -0.52f) : Vec3(-1.f, 0.f, 0.f)), chest.Apply({-19.f, 0.f, 20.f})}; J(Joint::GripL) = J(Joint::Grip); }
 	};
 	// Legs.
 	for (int i = 0; i < 2; ++i)

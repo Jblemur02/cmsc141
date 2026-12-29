@@ -24,7 +24,7 @@ int main(int argc, char** argv)
 	CHECKM(count[ThingKind::Lookout] >= 7, "%d lookouts", count[ThingKind::Lookout]);
 	std::map<Region, int> perRegion;
 	for (const Thing& t : w.things) { if (t.kind == ThingKind::HiddenShrine) { ++perRegion[t.region]; } }
-	for (int r = 0; r < kRegions; ++r) { CHECKM(perRegion[static_cast<Region>(r)] >= 8, "%s has %d hidden shrines", GetRegion(static_cast<Region>(r)).name, perRegion[static_cast<Region>(r)]); }
+	for (int r = 0; r < kShoreRegions; ++r) { CHECKM(perRegion[static_cast<Region>(r)] >= 8, "%s has %d hidden shrines", GetRegion(static_cast<Region>(r)).name, perRegion[static_cast<Region>(r)]); }
 
 	// Footing. Things that stand on quest scenery are checked with that scenery switched on.
 	for (const Thing& t : w.things)
@@ -49,6 +49,7 @@ int main(int argc, char** argv)
 	for (const Encounter& e : w.encounters) { const float g = w.Ground(e.pos + Vec3(0.f, 0.f, 60.f), 400.f); CHECKM(std::fabs(g - e.pos.z) < 40.f, "encounter %s at %.0f, ground %.0f", e.id.c_str(), e.pos.z, g); }
 	for (const Arena& a : w.arenas)
 	{
+		if (!GetBoss(a.boss).built) { continue; }
 		int open = 0;
 		for (int i = 0; i < 48; ++i)
 		{
@@ -83,7 +84,7 @@ int main(int argc, char** argv)
 		Walk(what + " arrival", from, end, 380.f);
 	};
 	const Vec3 home = At("shrine-crownreach");
-	const char* shrines[kRegions] = {"shrine-crownreach", "shrine-cedar", "shrine-harbor", "shrine-ash", "shrine-white", "shrine-court"};
+	const char* shrines[kShoreRegions] = {"shrine-crownreach", "shrine-cedar", "shrine-harbor", "shrine-ash", "shrine-white", "shrine-court"};
 	Road("Crownreach to Cedar Vale", home, {2, 3}, At(shrines[1]));
 	Road("Crownreach to the Harbor", home, {4}, At(shrines[2]));
 	Road("Crownreach to the Ash Steps", home, {0}, At(shrines[3]));
@@ -96,6 +97,7 @@ int main(int argc, char** argv)
 	const Vec3 head = OnLand(1070.f, 896.f);
 	for (const Arena& a : w.arenas)
 	{
+		if (!GetBoss(a.boss).built) { continue; }
 		const int r = static_cast<int>(GetBoss(a.boss).region);
 		Walk(std::string("arena of ") + GetBoss(a.boss).name, r == 5 ? head : At(shrines[r]), a.pos, 400.f);
 		Walk(std::string("respawn gate of ") + GetBoss(a.boss).name, r == 5 ? head : At(shrines[r]), a.gate, 300.f);

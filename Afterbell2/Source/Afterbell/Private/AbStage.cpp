@@ -730,7 +730,7 @@ void AAbStage::Fallback()
 		{
 			for (int32 Y = Mid.Y - R; Y <= Mid.Y + R; ++Y)
 			{
-				if (FMath::Max(FMath::Abs(X - Mid.X), FMath::Abs(Y - Mid.Y)) != R || X < 0 || Y < 0 || X >= ab::kTiles || Y >= ab::kTiles) { continue; }
+				if (FMath::Max(FMath::Abs(X - Mid.X), FMath::Abs(Y - Mid.Y)) != R || X < 0 || Y < 0 || X >= ab::kLandRows || Y >= ab::kLandCols) { continue; }
 				if (Built.Contains(AAbTile::Index(X, Y))) { continue; }
 				if (Budget-- <= 0) { return; }
 				Built.Add(AAbTile::Index(X, Y));

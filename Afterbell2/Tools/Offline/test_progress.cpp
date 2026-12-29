@@ -16,7 +16,7 @@ int main()
 	CHECK(ups == 240 && p.level == 240 && p.xp == 0);
 	p.AddXp(1000000);
 	CHECK(p.level == 240);
-	for (int b = 0; b < kBosses; ++b) { CHECK(p.AwardBoss(static_cast<Boss>(b))); CHECK(!p.AwardBoss(static_cast<Boss>(b))); }
+	for (int b = 0; b < kShoreBosses; ++b) { CHECK(p.AwardBoss(static_cast<Boss>(b))); CHECK(!p.AwardBoss(static_cast<Boss>(b))); }
 	for (int i = 0; i < kHiddenShrines; ++i) { p.hidden.insert("hidden-" + std::to_string(i)); }
 	CHECKM(p.Points() == 600, "%d points", p.Points());
 

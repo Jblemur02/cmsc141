@@ -615,15 +615,15 @@ int32 UAbBakeLibrary::BakeFigures()
 int32 UAbBakeLibrary::BakeLand(int32 First, int32 Last)
 {
 	UAbCatalogue* Book = Catalogue();
-	constexpr int32 Squares = ab::kTiles * ab::kTiles, N = ab::kTileVerts;
+	constexpr int32 Squares = ab::kLandRows * ab::kLandCols, N = ab::kTileVerts;
 	Book->Land.SetNum(Squares);
 	Book->Water.SetNum(Squares);
 	const int32 WaterMat = static_cast<int32>(ab::Mat::Water);
 	UMaterialInterface* Wet = Book->KitMaterials.IsValidIndex(WaterMat) ? Book->KitMaterials[WaterMat].Get() : nullptr;
 	int32 Count = 0;
-	for (int32 X = FMath::Max(First, 0); X <= FMath::Min(Last, ab::kTiles - 1); ++X)
+	for (int32 X = FMath::Max(First, 0); X <= FMath::Min(Last, ab::kLandRows - 1); ++X)
 	{
-		for (int32 Y = 0; Y < ab::kTiles; ++Y)
+		for (int32 Y = 0; Y < ab::kLandCols; ++Y)
 		{
 			const FVector Base = AAbTile::Corner(X, Y);
 			const float Bx = static_cast<float>(Base.X), By = static_cast<float>(Base.Y);
@@ -699,17 +699,18 @@ int32 UAbBakeLibrary::BakeLand(int32 First, int32 Last)
 bool UAbBakeLibrary::BakeFarLand()
 {
 	UAbCatalogue* Book = Catalogue();
-	constexpr int32 N = 129;
-	constexpr float Step = 2.f * ab::kHalfMap / (N - 1);
+	constexpr int32 N = 129, M = 257;     // points along x and along y
+	constexpr float Step = (ab::kMapNorth - ab::kMapSouth) / (N - 1);
+	static_assert((M - 1) * ab::kLandRows == (N - 1) * ab::kLandCols);
 	TArray<FPart> Parts;
 	Parts.SetNum(2);
 	FPart& Ground = Parts[0];
 	Ground.Slot = TEXT("Land"); Ground.Material = Book->LandMaterial;
-	for (int32 J = 0; J < N; ++J)
+	for (int32 J = 0; J < M; ++J)
 	{
 		for (int32 I = 0; I < N; ++I)
 		{
-			const float X = -ab::kHalfMap + I * Step, Y = -ab::kHalfMap + J * Step;
+			const float X = ab::kMapSouth + I * Step, Y = ab::kMapWest + J * Step;
 			// Each point takes the lowest land around it, and sinks a little more, so the coarse copy never pokes through the real one.
 			float Low = 1e9f;
 			for (int32 V = -4; V <= 4; ++V) { for (int32 U = -4; U <= 4; ++U) { Low = FMath::Min(Low, ab::World::Height(X + U * Step * 0.25f, Y + V * Step * 0.25f)); } }
@@ -720,7 +721,7 @@ bool UAbBakeLibrary::BakeFarLand()
 			C.Colour = GroundKind(X, Y);
 		}
 	}
-	for (int32 J = 0; J + 1 < N; ++J) { for (int32 I = 0; I + 1 < N; ++I) { const uint32 A = J * N + I; Ground.Faces.Append({A, A + N, A + 1, A + 1, A + N, A + N + 1}); } }
+	for (int32 J = 0; J + 1 < M; ++J) { for (int32 I = 0; I + 1 < N; ++I) { const uint32 A = J * N + I; Ground.Faces.Append({A, A + N, A + 1, A + 1, A + N, A + N + 1}); } }
 	FPart& Sea = Parts[1];
 	const int32 WaterMat = static_cast<int32>(ab::Mat::Water);
 	Sea.Slot = TEXT("Water"); Sea.Material = Book->KitMaterials.IsValidIndex(WaterMat) ? Book->KitMaterials[WaterMat].Get() : nullptr;
@@ -737,14 +738,15 @@ bool UAbBakeLibrary::BakeFarLand()
 bool UAbBakeLibrary::BakeMapPicture(int32 Size)
 {
 	const std::vector<uint8_t> Picture = ab::Screens::MapPicture(Size);
-	if (Picture.size() != static_cast<size_t>(Size) * static_cast<size_t>(Size) * 4u) { return false; }
+	const int32 Wide = Size * ab::kLandCols / ab::kLandRows;
+	if (Picture.size() != static_cast<size_t>(Size) * static_cast<size_t>(Wide) * 4u) { return false; }
 	TArray<uint8> Swapped;
 	Swapped.SetNumUninitialized(static_cast<int32>(Picture.size()));
 	for (int32 I = 0; I < Swapped.Num(); I += 4) { const size_t K = static_cast<size_t>(I); Swapped[I] = Picture[K + 2]; Swapped[I + 1] = Picture[K + 1]; Swapped[I + 2] = Picture[K]; Swapped[I + 3] = Picture[K + 3]; }
 	bool bNew = false;
 	UTexture2D* Texture = Asset<UTexture2D>(kBaked, TEXT("T_Map"), bNew);
 	Texture->PreEditChange(nullptr);
-	Texture->Source.Init(Size, Size, 1, 1, TSF_BGRA8, Swapped.GetData());
+	Texture->Source.Init(Wide, Size, 1, 1, TSF_BGRA8, Swapped.GetData());
 	Texture->SRGB = true;
 	Texture->CompressionSettings = TC_EditorIcon;
 	Texture->MipGenSettings = TMGS_NoMipmaps;
@@ -793,9 +795,9 @@ TArray<AAbTile*> UAbBakeLibrary::PlaceSquares(int32 Layer)
 	const UAbCatalogue* Book = Catalogue();
 	TSet<FIntPoint> Used;
 	for (const ab::Placement& P : Land().items) { if (static_cast<int32>(P.layer) == Layer) { Used.Add(AAbTile::At(P.pos)); } }
-	for (int32 X = 0; X < ab::kTiles; ++X)
+	for (int32 X = 0; X < ab::kLandRows; ++X)
 	{
-		for (int32 Y = 0; Y < ab::kTiles; ++Y)
+		for (int32 Y = 0; Y < ab::kLandCols; ++Y)
 		{
 			if (Layer != 0 && !Used.Contains(FIntPoint(X, Y))) { continue; }
 			AAbTile* Tile = World->SpawnActor<AAbTile>(AAbTile::StaticClass(), FTransform(AAbTile::Corner(X, Y)));
@@ -829,7 +831,7 @@ TArray<FString> UAbBakeLibrary::Check()
 	for (int32 I = 0; I < B->Joints.Num(); ++I) { if (!ab::GetFigure(static_cast<ab::Look>(I / ab::kJoints)).parts[static_cast<size_t>(I % ab::kJoints)].parts.empty() && !B->Joints[I]) { Out.Add(FString::Printf(TEXT("figure part %d"), I)); } }
 	Need(Full(B->Gear, ab::kGears), TEXT("gear"));
 	for (int32 I = 0; I < ab::kLooks; ++I) { const ab::FigureDef& D = ab::GetFigure(static_cast<ab::Look>(I)); Need(!D.modelled || (B->Bodies.IsValidIndex(I) && B->Bodies[I]), TEXT("body of ") + AbTo::Str(D.id)); }
-	Need(B->Land.Num() == ab::kTiles * ab::kTiles && !B->Land.ContainsByPredicate([](const TSoftObjectPtr<UStaticMesh>& P) { return P.IsNull(); }), TEXT("land squares"));
+	Need(B->Land.Num() == ab::kLandRows * ab::kLandCols && !B->Land.ContainsByPredicate([](const TSoftObjectPtr<UStaticMesh>& P) { return P.IsNull(); }), TEXT("land squares"));
 	Need(B->FarLand != nullptr, TEXT("distant land"));
 	Need(Full(B->KitMaterials, ab::kMats), TEXT("kit materials"));
 	Need(Full(B->BodyMaterials, ab::kMats), TEXT("figure materials"));

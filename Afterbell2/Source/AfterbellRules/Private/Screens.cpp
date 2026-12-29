@@ -21,6 +21,7 @@ void Screens::Open(Page p)
 	else { stack.push_back(p); }
 	Fresh();
 	pick = 0; fade = 0.f;
+	sheet = 0;
 	if (p == Page::Map) { mapZoom = 0.f; mapPick.clear(); }
 }
 void Screens::Back()
@@ -490,9 +491,11 @@ void Screens::TravelPage(Game& g)
 void Screens::RematchPage(Game& g)
 {
 	Head("Face a boss again", "No second trophy, but every lesson still counts");
-	for (int i = 0; i < kBosses; ++i)
+	if (g.prog.bosses >> kShoreBosses) { if (Button(2, 370.f, 940.f, 320.f, 56.f, sheet ? "The near shore" : "The far shore")) { sheet = 1 - sheet; return; } }
+	else { sheet = 0; }
+	for (int i = 0; i < kShoreBosses; ++i)
 	{
-		const Boss b = static_cast<Boss>(i);
+		const Boss b = static_cast<Boss>(i + sheet * kShoreBosses);
 		const float cw = std::min(760.f, (w - 220.f) / 2.f), x = 90.f + (cw + 40.f) * static_cast<float>(i / 6), y = 180.f + 120.f * static_cast<float>(i % 6);
 		const bool has = g.prog.Has(b);
 		if (Button(10 + i, x, y, cw, 70.f, has ? GetBoss(b).name : "Not yet met", has ? GetRegion(GetBoss(b).region).name : "", false, !has)) { if (g.Rematch(b)) { Home(Page::None); wants.push_back({Want::Unpause, 0}); } return; }
@@ -526,13 +529,27 @@ void Screens::TrophyPage(Game& g)
 {
 	Back0();
 	if (Tabs()) { return; }
-	for (int i = 0; i < kWeapons; ++i)
+	// Refrain and the guardians of the near shore, then whatever else is in hand, thirteen to a sheet.
+	std::vector<int> list;
+	for (int i = 0; i <= kShoreBosses; ++i) { list.push_back(i); }
+	for (int i = kShoreBosses + 1; i < kWeapons; ++i) { if (g.prog.Owns(static_cast<Weapon>(i))) { list.push_back(i); } }
+	constexpr int rows = 13;
+	const int sheets = (static_cast<int>(list.size()) + rows - 1) / rows;
+	sheet = std::clamp(sheet, 0, sheets - 1);
+	if (std::find(list.begin(), list.end(), pick) == list.end()) { pick = 0; }
+	for (int n = 0; n < rows && n + sheet * rows < static_cast<int>(list.size()); ++n)
 	{
+		const int i = list[static_cast<size_t>(n + sheet * rows)];
 		const Weapon wp = static_cast<Weapon>(i);
 		const bool own = g.prog.Owns(wp);
 		const char* worn = g.prog.slots[0] == wp ? "Slot 1" : (g.prog.slots[1] == wp ? "Slot 2" : "");
-		if (Button(100 + i, 90.f, 130.f + 64.f * static_cast<float>(i), 520.f, 56.f, own ? GetWeapon(wp).name : GetBoss(static_cast<Boss>(i - 1)).name, own ? worn : "Undefeated", pick == i, !own)) { pick = i; }
-		if (focus == 100 + i) { pick = i; }
+		if (Button(300 + i, 90.f, 130.f + 64.f * static_cast<float>(n), 520.f, 56.f, own ? GetWeapon(wp).name : GetBoss(static_cast<Boss>(i - 1)).name, own ? worn : "Undefeated", pick == i, !own)) { pick = i; }
+		if (focus == 300 + i) { pick = i; }
+	}
+	if (sheets > 1)
+	{
+		if (Button(290, 90.f, 966.f, 250.f, 48.f, "Previous", "", false, sheet == 0) && sheet > 0) { --sheet; pick = list[static_cast<size_t>(sheet * rows)]; return; }
+		if (Button(291, 360.f, 966.f, 250.f, 48.f, "Next", Num(sheet + 1) + " of " + Num(sheets), false, sheet == sheets - 1) && sheet < sheets - 1) { ++sheet; pick = list[static_cast<size_t>(sheet * rows)]; return; }
 	}
 	const float x = 670.f, pw = w - x - 90.f;
 	Panel(x, 130.f, pw, 860.f, 0.75f);

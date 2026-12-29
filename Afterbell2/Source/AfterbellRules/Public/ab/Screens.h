@@ -126,6 +126,7 @@ private:
 	Prefs* prefs = nullptr;
 	float w = 1920.f, clock = 0.f, lastX = -1.f, lastY = -1.f, repeat = 0.f, repeatNode = 0.f, hurt = 0.f, hurtT = 0.f, lastHp = 1.f, gripT = 0.f, fade = 0.f;
 	int focus = -1, navX = 0, navY = 0, stepX = 0, scroll = 0, capture = -1, pick = 0, group = 0, slotMode = 0, settle = 0, askSide = 1;
+	int sheet = 0;                       // which page of a long list
 	bool ok = false, click = false, held = false, dragging = false, back = false, typing = false;
 	float dragX = 0.f, dragY = 0.f, dragged = 0.f;
 	// Cached route for the selected node.

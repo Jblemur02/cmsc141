@@ -1,4 +1,5 @@
 #include "ab/World.h"
+#include "FarLand.h"
 #include "Sites.h"
 #include <array>
 #include <iterator>
@@ -203,7 +204,10 @@ float Land(float x, float y, bool terraced)
 float World::Height(float cx, float cy)
 {
 	const float x = cx / kM, y = cy / kM;
-	const float h = Land(x, y, true);
+	// The rim of the first shore falls to the strait within three hundred metres.
+	constexpr float shore = kFarShore / kM;
+	if (y >= shore + 300.f) { return FarHeight(x, y) * kM; }
+	const float h = y <= shore ? Land(x, y, true) : Lerp(Land(x, y, true), FarHeight(x, y), Smooth(shore, shore + 300.f, y));
 	const int pool = PoolAt(x, y);
 	return (pool >= 0 ? std::min(h, PoolLevel(pool) - 2.1f) : h) * kM;
 }
@@ -218,17 +222,20 @@ void RoadLines(std::vector<std::vector<Vec3>>& out)
 		for (int i = 0; i < r.n; ++i) { line.push_back(Vec3(r.p[i].x, r.p[i].y, r.p[i].z) * kM); }
 		out.push_back(std::move(line));
 	}
+	FarRoads(out);
 }
 
 float World::WaterAt(float cx, float cy)
 {
+	if (cy > kFarShore) { return FarWater(cx / kM, cy / kM) * kM; }
 	const int pool = PoolAt(cx / kM, cy / kM);
 	return pool >= 0 ? PoolLevel(pool) * kM : 0.f;
 }
 
 Vec3 World::Centre(Region r)
 {
-	constexpr float c[kRegions][3] = {{0.f, 0.f, 8.f}, {250.f, 900.f, 62.f}, {-1250.f, 250.f, 3.2f}, {350.f, -1150.f, 120.f}, {1500.f, -250.f, 262.f}, {960.f, 880.f, 300.f}};
+	if (FarShore(r)) { return FarCentre(r) * kM; }
+	constexpr float c[kShoreRegions][3] = {{0.f, 0.f, 8.f}, {250.f, 900.f, 62.f}, {-1250.f, 250.f, 3.2f}, {350.f, -1150.f, 120.f}, {1500.f, -250.f, 262.f}, {960.f, 880.f, 300.f}};
 	const float* v = c[static_cast<int>(r)];
 	return Vec3(v[0], v[1], v[2]) * kM;
 }
@@ -236,9 +243,10 @@ Region World::RegionAt(const Vec3& p)
 {
 	// The Court floats over Cedar Vale and White Crown, so height decides there.
 	if (Dist2D(p, Centre(Region::HangingCourt)) < 420.f * kM) { return Region::HangingCourt; }
-	Region best = Region::Crownreach;
+	const bool beyond = p.y > kFarShore;
+	Region best = beyond ? Region::ReedDelta : Region::Crownreach;
 	float d = 1e12f;
-	for (int i = 0; i < kRegions; ++i)
+	for (int i = beyond ? kShoreRegions : 0; i < (beyond ? kRegions : kShoreRegions); ++i)
 	{
 		const float e = Dist2D(p, Centre(static_cast<Region>(i))) - (i == 0 ? 160.f * kM : 0.f);
 		if (e < d) { d = e; best = static_cast<Region>(i); }
@@ -249,6 +257,7 @@ Region World::RegionAt(const Vec3& p)
 Mat World::GroundMat(float cx, float cy, float cz, float up)
 {
 	const float x = cx / kM, y = cy / kM, z = cz / kM;
+	if (cy > kFarShore) { return FarGround(x, y, z, up); }
 	const float n = Fbm(x * 0.03f, y * 0.03f, 3, 91u);
 	if (City(x, y) > 0.97f) { return Mat::Cobble; }
 	for (const Road& r : kRoads)
@@ -285,18 +294,18 @@ Vec3 OnLand(float mx, float my, float lift) { return {mx * kM, my * kM, World::H
 
 float World::GridAt(int ix, int iy) const
 {
-	constexpr int n = kTiles * (kTileVerts - 1) + 1;
-	ix = std::clamp(ix, 0, n - 1);
-	iy = std::clamp(iy, 0, n - 1);
-	if (grid.empty()) { grid.assign(static_cast<size_t>(n) * static_cast<size_t>(n), 1e9f); }
-	float& v = grid[static_cast<size_t>(iy) * static_cast<size_t>(n) + static_cast<size_t>(ix)];
-	if (v > 1e8f) { v = Height(-kHalfMap + static_cast<float>(ix) * kGrid, -kHalfMap + static_cast<float>(iy) * kGrid); }
+	constexpr int nx = kLandRows * (kTileVerts - 1) + 1, ny = kLandCols * (kTileVerts - 1) + 1;
+	ix = std::clamp(ix, 0, nx - 1);
+	iy = std::clamp(iy, 0, ny - 1);
+	if (grid.empty()) { grid.assign(static_cast<size_t>(nx) * static_cast<size_t>(ny), 1e9f); }
+	float& v = grid[static_cast<size_t>(iy) * static_cast<size_t>(nx) + static_cast<size_t>(ix)];
+	if (v > 1e8f) { v = Height(kMapSouth + static_cast<float>(ix) * kGrid, kMapWest + static_cast<float>(iy) * kGrid); }
 	return v;
 }
 
 float World::MeshHeight(float x, float y) const
 {
-	const float fx = (x + kHalfMap) / kGrid, fy = (y + kHalfMap) / kGrid;
+	const float fx = (x - kMapSouth) / kGrid, fy = (y - kMapWest) / kGrid;
 	const int ix = static_cast<int>(std::floor(fx)), iy = static_cast<int>(std::floor(fy));
 	const float tx = fx - static_cast<float>(ix), ty = fy - static_cast<float>(iy);
 	const float a = GridAt(ix, iy), b = GridAt(ix + 1, iy), c = GridAt(ix, iy + 1), d = GridAt(ix + 1, iy + 1);

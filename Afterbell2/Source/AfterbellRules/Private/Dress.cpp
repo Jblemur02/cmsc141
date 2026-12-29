@@ -6,7 +6,7 @@ namespace ab
 void World::Dress(int cx, int cy, std::vector<Placement>& out) const
 {
 	const float x0 = static_cast<float>(cx) * kDress, y0 = static_cast<float>(cy) * kDress;
-	if (std::max(std::fabs(x0 + kDress * 0.5f), std::fabs(y0 + kDress * 0.5f)) > kHalfMap - kDress) { return; }
+	if (x0 < kMapSouth + kDress || x0 + kDress > kMapNorth - kDress || y0 < kMapWest + kDress || y0 + kDress > kMapEast - kDress) { return; }
 	Rng r(static_cast<uint32_t>(cx * 7349 + 100003) * 31u ^ static_cast<uint32_t>(cy * 9151 + 200003) * 17u);
 	constexpr int n = 14;
 	const float step = kDress / static_cast<float>(n);
