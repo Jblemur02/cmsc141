@@ -80,14 +80,15 @@ def keeleater(_):
         p = top(u); L = .09 - .05 * u; add(long(horn([p - [.0, 0, .02], p + [-L * .5, 0, L * .7], p + [-L * 1.2, 0, L * 1.0]], [.017 - .008 * u, .010 - .004 * u, .001], "claw", "body", 7, name="spine")))
     e = joint[-1]; d = down[-1]; up = norm(np.array([0, 0, 1.0]) - d * d[2]); a = np.radians(np.linspace(100, -84, 9)); root = e + np.outer(np.cos(a), d) * .01 - d * .10 + np.outer(np.sin(a), up) * .034; tip = e - d * .04 + np.outer(.13 + .17 * np.abs(np.sin(a)) ** 1.5, d) + np.outer(np.sin(a) * np.where(np.sin(a) < 0, .035, .27), up); add([along_chain(p, joint, names, .10, "Pelvis") for p in fan(root, tip, "finskin", "body", seed=6, name="fluke")])
     # Hands with webs, feet with three clawed toes.
+    heels = {}
     for p in hands(o, "drowned", .0060, 1.90, .7, "claw", .042):
         add(p)
     for sd in "LR":
         fi = [H[f"finger{i}-1.{sd}"] * .15 + H[f"finger{i}-2.{sd}"] * .85 for i in range(2, 6)]; ro = [H[f"finger{i}-1.{sd}"] for i in range(2, 6)]; add([p for p in fan(ro, fi, "finskin", "Hand" + sd, .0012, .30, "web", None, 3, 0) if p.name == "web"])
-        f = H[f"foot.{sd}"]; x = norm((o.h.tail[f"foot.{sd}"] - f) * [1, 1, 0]); R = np.stack([x, [-x[1], x[0], 0], UP]); c = Block((-14, -16, -1), (28, 16, 20), .6); c.add(Line([(-2, 0, 15), (-.5, 0, 9), (3, 0, 5.5)], [6.2, 6.2, 5.6]), 1).add(Ball((-6, 0, 4), (4, 4.4, 4.2)), 3); z = []
+        f = H[f"foot.{sd}"]; x = norm((o.h.tail[f"foot.{sd}"] - f) * [1, 1, 0]); R = np.stack([x, [-x[1], x[0], 0], UP]); c = Block((-14, -16, -1), (28, 16, 20), .6); c.add(Line([(-.5, 0, 9.5), (.5, 0, 7.5), (3, 0, 5.5)], [5.4, 5.8, 5.6]), 1).add(Ball((-6, 0, 4), (4, 4.4, 4.2)), 3); z = []
         for a in (-26, 0, 26):
             u = np.array([math.cos(math.radians(a)), math.sin(math.radians(a)), 0]); c.add(Line([u * 2 + [0, 0, 5.5], u * 12 + [0, 0, 5.2], u * 20 + [0, 0, 2.6]], [3.8, 3.1, 2.3]), 1.8); z.append((u * 20 + [0, 0, 2.8], u))
-        c.cut(Bar((8, 0, -3), (40, 40, 3.0)), .3).ripple(lambda p: .22 * noise(p, 1.8, 4)); foot = worn(c.piece("foot", "drowned", 3600, "Foot" + sd), dark=.3); set_down(foot, [f[0], f[1], 0], R); add(foot); base = np.array([f[0], f[1], 0])
+        c.cut(Bar((8, 0, -3), (40, 40, 3.0)), .3).ripple(lambda p: .22 * noise(p, 1.8, 4)); foot = worn(c.piece("foot", "drowned", 3600, "Foot" + sd), dark=.3); set_down(foot, [f[0], f[1], 0], R); add(foot); heels[sd] = foot.v; base = np.array([f[0], f[1], 0])
         for p, u in z:
             add(shade(rod("claw", (np.array([p - u * 1.5, p + u * 3 + [0, 0, .8], p + u * 7 + [0, 0, -2.2]]) / 100) @ R + base, [.019, .014, .001], 8, "claw", "Foot" + sd), lambda v: np.full(len(v), .9)))
         add([p for p in fan([(z[i][1] * 6 + [0, 0, 4]) / 100 @ R + base for i in range(3)], [(z[i][1] * 21 + [0, 0, 1.4]) / 100 @ R + base for i in range(3)], "finskin", "Foot" + sd, .003, .35, "web", None, 2, 0) if p.name == "web"])
@@ -112,6 +113,9 @@ def keeleater(_):
     q = hoop.point(np.array(0.0), np.array(z), .040); add(chain(np.array([q + [0, 0, -.075], q + [.012, .01, -.20], q + [.010, -.01, -.34]]), .046, .0095, "rustiron", "Chest"))
     for sd, s in (("L", 1), ("R", -1)):
         e, w = H[f"lowerarm01.{sd}"], H[f"wrist.{sd}"]; d = norm(w - e); c = e + (w - e) * .80; rr = float(np.percentile(np.linalg.norm((skin.v - c) - np.outer((skin.v - c) @ d, d), axis=1)[(np.abs((skin.v - c) @ d) < .02) & (np.linalg.norm(skin.v - c, axis=1) < .14)], 92)); add(lathe(c, d, [(rr - .012, -.036), (rr + .010, -.034), (rr + .015, -.026), (rr + .009, -.020), (rr + .009, .020), (rr + .015, .026), (rr + .010, .034), (rr - .012, .036)], "rustiron", "Fore" + sd, 22)); y = norm(np.cross(d, [1, 0, 0])) * -s; p = c + y * (rr + .012); add(chain(np.array([p, p + [0, s * .02, -.09], p + [.01, s * .03, -.24]]), .042, .0085, "rustiron", "Fore" + sd))
+    # Old rope wound round the ankles, over the joint where the foot turns in the shin.
+    for sd in "LR":
+        f = H[f"foot.{sd}"]; near_ = [v[(np.linalg.norm(v[:, :2] - f[:2], axis=1) < .13) & (v[:, 2] > .05) & (v[:, 2] < .26)] for v in (skin.v, heels[sd])]; w = Round(t, near_, [f[0], f[1], 0], UP, np.linspace(.08, .24, 6), pad=.0, ease=2); g = np.linspace(0, TAU * 4, 110); add(rod("anklerope", w.point(g, .112 + .078 * g / g[-1] + .004 * np.sin(g * 1.5), .010), .0135, 7, "ropewet", "Shin" + sd, True, 1.0, .14))
     for k, (a0, z0, a1, z1) in enumerate(((.95, S[2] + .06, -1.0, W - .01), (.80, S[2] + .08, -.70, W + .015), (-2.2, S[2] - .02, 2.0, W + .02))):
         u = np.linspace(0, 1, 46); line = np.array([on((np.cos(a0 + (a1 - a0) * x) * .42, np.sin(a0 + (a1 - a0) * x) * .42, z0 + (z1 - z0) * x), .010) for x in u]); add(rod("rope", line, .0125, 7, "ropewet", "body", True, 1.0, .14))
     # Rags, weed and barnacles.
