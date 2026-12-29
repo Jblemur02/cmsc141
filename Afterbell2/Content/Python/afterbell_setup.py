@@ -370,7 +370,9 @@ float Fray = Mid.r * 0.45 + Mid.g * 0.25 + Far.b * 0.30 - 0.5;
 float Paved = Weights.r, Grass = saturate((Colour.g - 0.5 + Fray * 0.9) * 2.6 + 0.5), Rock = saturate((Colour.b - 0.5 - Fray * 0.9) * 3.0 + 0.5), Snow = saturate((Share - 0.5 + Fray * 0.9) * 4.0 + 0.5);
 Grass *= 1.0 - Paved;
 float Coast = saturate((170.0 - Here.z) / 60.0) * (1.0 - Paved);
-float Ash = saturate((520.0 - length(Here.xy / 100.0 - float2(380.0, -1260.0))) / 130.0);
+float Crater = length(Here.xy / 100.0 - float2(380.0, -1260.0)), Ash = saturate((520.0 - Crater) / 130.0);
+// The same ash falls thinner on the hills around. Bare green there would turn yellow in the orange light of the Ash Steps.
+float Dust = saturate((1120.0 - Crater) / 420.0) * 0.8;
 // Beyond the strait the same pictures carry other ground, by place: red desert, black quarry, mud under the reeds, and salt where there would be snow.
 // The shapes follow FarLand.cpp, which also gives the vertices their weights.
 float2 Spot = Here.xy / 100.0;
@@ -448,7 +450,8 @@ BRANCH if (Off > 0.0)
   C = lerp(C, C1 * W1 + C2 * W2 + Turf * W3 + (Big * 0.7 + C4 * 0.3) * W4 + C5 * W5 + C6 * W6, Off * 0.85);
 }
 C *= lerp(0.72, 1.22, Far.r) * lerp(0.86, 1.12, Mid.g);
-C = lerp(C, dot(C, float3(0.3, 0.6, 0.1)) * float3(0.42, 0.37, 0.36), Ash * (1.0 - W5));
+C = lerp(C, dot(C, float3(0.3, 0.6, 0.1)) * float3(0.86, 0.84, 0.86), Dust * (1.0 - W5));
+C = lerp(C, dot(C, float3(0.3, 0.6, 0.1)) * lerp(0.42, 0.50, Dust) * float3(1.0, 0.88, 0.86), Ash * (1.0 - W5));
 float Soaked = max(Wet, Reed * W2 * 0.8) * (1.0 - W5) * (1.0 - W3 * 0.55) * saturate(G.z * 1.3);
 float Pool = Puddle * saturate((G.z - 0.955) * 40.0) * (W1 + W2) * saturate((Mid.b * 0.75 + Far.b * 0.85 - 0.60 - M.b * 0.8) * 8.0);
 float2 Rings = 0;

@@ -87,7 +87,7 @@ void QuestLog::Bind(const World* w, Progress* p, const IWorldProbe* pr)
 	i = Side("three-names", "Names in the Stone", "scribe", Region::HangingCourt, Step(Goal::Use, "Find three carved names", {"name-1", "name-2", "name-3"}), "Read them aloud when you pass. That is all they want.", "The names are back in the wall. They will carry you to the bridge head.");
 	defs[i].stop = "bridge-head";
 
-	stopDefs = {{"ferry-gate", "Ferry Gate", OnLand(0.f, 138.f, 0.1f), 90.f}, {"upper-step", "The Upper Step", OnLand(436.f, -1150.f, 0.1f), 180.f},
+	stopDefs = {{"ferry-gate", "Ferry Gate", OnLand(0.f, 138.f, 0.1f), 90.f}, {"upper-step", "The Upper Step", Vec3(447.f, -1148.f, 136.1f) * kM, 180.f},
 		{"pass-cairn", "Path-keeper's Cairn", OnLand(1124.f, -140.f, 0.1f), 0.f}, {"bridge-head", "The Bridge Head", OnLand(1070.f, 896.f, 0.1f), 180.f}};
 }
 

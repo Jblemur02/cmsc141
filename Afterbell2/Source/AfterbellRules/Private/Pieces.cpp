@@ -450,7 +450,7 @@ void GateArch(B& b)
 		const float a0 = kPi * static_cast<float>(i) / 14.f, a1 = kPi * static_cast<float>(i + 1) / 14.f;
 		const Vec3 p0(0.f, std::cos(a0) * 700.f, 320.f + std::sin(a0) * 600.f), p1(0.f, std::cos(a1) * 700.f, 320.f + std::sin(a1) * 600.f);
 		for (const float x : {-440.f, 440.f}) { b.Quad(Mat::Stone, {x, p0.y, p0.z}, {x, p1.y, p1.z}, {x, p1.y, 930.f}, {x, p0.y, 930.f}, {x, 0.f, 0.f}); }
-		b.Quad(Mat::StoneDark, {-440.f, p0.y, p0.z}, {440.f, p0.y, p0.z}, {440.f, p1.y, p1.z}, {-440.f, p1.y, p1.z}, {0.f, -p0.y, -300.f});
+		b.Quad(Mat::Stone, {-440.f, p0.y, p0.z}, {440.f, p0.y, p0.z}, {440.f, p1.y, p1.z}, {-440.f, p1.y, p1.z}, {0.f, -p0.y, -300.f});
 	}
 	b.Box(Mat::Stone, {0.f, 0.f, 1360.f}, {540.f, 1660.f, 20.f}, {}, true, ST_Rough);
 	Storey(b, 330.f, 760.f, 1380.f, 340.f, false);

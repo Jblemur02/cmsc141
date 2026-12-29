@@ -4,6 +4,7 @@
 #include "ways.h"
 #include "ab/FarPlan.h"
 #include "ab/Progress.h"
+#include "ab/Quests.h"
 #include <cstdlib>
 #include <initializer_list>
 #include <map>
@@ -57,6 +58,29 @@ int main(int argc, char** argv)
 			CHECKM(room, "no room to stand at %s (%s)", t.id.c_str(), t.text.c_str());
 		}
 		for (const Thing& o : w.things) { if (&o != &t && t.kind == ThingKind::HiddenShrine && o.kind == ThingKind::HiddenShrine) { CHECKM(Dist(o.pos, t.pos) > (FarShore(t.region) || FarShore(o.region) ? 6000.f : 800.f), "%s and %s are too close", o.id.c_str(), t.id.c_str()); } }
+	}
+	// Whoever travels must arrive in the open, not below a floor or a retaining block.
+	{
+		const auto Open = [&](const std::string& id, const Vec3& at)
+		{
+			const float g = w.Ground(at + Vec3(0.f, 0.f, 60.f), 300.f);
+			CHECKM(std::fabs(g - at.z) < 40.f && w.Free({at.x, at.y, g + 14.f}, 34.f, 1500.f), "the travel stop %s lies at %.0f, ground %.0f, or has something over it", id.c_str(), at.z, g);
+		};
+		const QuestLog log;
+		for (const Stop& s : log.stopDefs) { Open(s.id, s.pos); }
+	}
+	// Retaining blocks are heavy: their foot reaches the ground, or another block below.
+	for (const Placement& p : w.items)
+	{
+		if (p.piece != Piece::Terrace) { continue; }
+		const float foot = p.pos.z - 900.f * p.scale.z;
+		float gap = 0.f;
+		for (int i = 0; i < 25; ++i)
+		{
+			const Vec3 q = p.pos + (YawDir(p.yaw) * (p.scale.x * static_cast<float>(i / 5 - 2)) + YawRight(p.yaw) * (p.scale.y * static_cast<float>(i % 5 - 2))) * 480.f;
+			gap = std::max(gap, foot - std::max(w.Ground({q.x, q.y, foot + 100.f}, 3000.f), World::Height(q.x, q.y)));
+		}
+		CHECKM(gap < 20.f, "the retaining block at %.0f %.0f %.1f hangs %.0f cm over the ground", p.pos.x / kM, p.pos.y / kM, p.pos.z / kM, gap);
 	}
 	for (const Encounter& e : w.encounters) { const float g = w.Ground(e.pos + Vec3(0.f, 0.f, 60.f), 400.f); CHECKM(std::fabs(g - e.pos.z) < 40.f, "encounter %s at %.0f, ground %.0f", e.id.c_str(), e.pos.z, g); }
 	for (const Arena& a : w.arenas)

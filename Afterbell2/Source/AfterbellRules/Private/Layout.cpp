@@ -511,7 +511,8 @@ void Maker::Ash()
 		{
 			const float y = -1180.f + 21.f * static_cast<float>(k);
 			const Vec3 at((x + 6.f) * kM, y * kM, (120.f + up) * kM);
-			w.PutAt(Piece::Terrace, at, 0.f, {1.f, 1.f, 1.f});
+			w.PutAt(Piece::Terrace, at, 0.f, {1.f, 1.05f, 1.f}); // side by side without a slot to fall into
+			if (i > 1) { w.PutAt(Piece::Terrace, at - Vec3(0.f, 0.f, 900.f), 0.f, {1.f, 1.05f, 1.f}); } // the ground stays level while the steps climb: the upper ones stand on a second block
 			if (k != 1) { w.PutAt(k == 0 ? (i % 2 ? Piece::HouseTall : Piece::HouseTower) : Piece::HouseLow, at + Vec3(280.f, k == 0 ? -250.f : 280.f, -30.f), 180.f); }
 			else { w.PutAt(Piece::LanternPost, at + Vec3(-300.f, 480.f, 0.f), 0.f); }
 		}
@@ -674,7 +675,13 @@ void Maker::Court()
 		const float x = 620.f + 40.f * static_cast<float>(i), g = World::Height(x * kM, 566.f * kM) / kM;
 		if (g > 172.f || g < 96.f || i == 5 || i == 9 || i == 10) { continue; }
 		w.PutAt(Piece::Aqueduct, At(x, 566.f, 146.f), 0.f);
-		if (g < 142.f) { w.PutAt(Piece::Terrace, At(x - 17.f, 566.f, 143.f), 0.f, {0.36f, 0.32f, (143.f - g + 4.f) / 9.f}); }
+		if (g < 142.f)
+		{
+			// The pillar stands 17 m from the middle of its span, and its foot reaches the lowest ground below it.
+			float low = g;
+			for (int k = 0; k < 9; ++k) { low = std::min(low, World::Height((x - 17.f + 3.6f * static_cast<float>(k / 3 - 1)) * kM, (566.f + 3.2f * static_cast<float>(k % 3 - 1)) * kM) / kM); }
+			w.PutAt(Piece::Terrace, At(x - 17.f, 566.f, 143.f), 0.f, {0.36f, 0.32f, (143.f - low + 4.f) / 9.f});
+		}
 	}
 	w.Put(Piece::ArchRuin, 958.f, 664.f, 30.f); w.Put(Piece::ArchRuin, 916.f, 634.f, 100.f); w.Put(Piece::HouseLow, 968.f, 636.f, 150.f);
 	Look("look-court", "Bridge Head", At(1062.f, 906.f, 298.f));

@@ -204,18 +204,18 @@ void LionPiece(B& b)
 	b.SolidHull({{-70.f, -44.f, 120.f}, {-70.f, 44.f, 120.f}, {72.f, -44.f, 120.f}, {72.f, 44.f, 120.f}, {-40.f, -34.f, 230.f}, {-40.f, 34.f, 230.f}, {66.f, -34.f, 285.f}, {66.f, 34.f, 285.f}});
 	if (!b.fine)
 	{
-		b.Box(Mat::StoneMoss, {0.f, 0.f, 60.f - kDeep * 0.5f}, {92.f, 62.f, 60.f + kDeep * 0.5f}, {}, false);
-		b.Ball(Mat::Stone, {-18.f, 0.f, 165.f}, {60.f, 44.f, 55.f}, 10, 8); b.Ball(Mat::Stone, {30.f, 0.f, 240.f}, {46.f, 44.f, 48.f}, 10, 8);
+		b.Box(Mat::Granite, {0.f, 0.f, 60.f - kDeep * 0.5f}, {92.f, 62.f, 60.f + kDeep * 0.5f}, {}, false);
+		b.Ball(Mat::Granite, {-18.f, 0.f, 165.f}, {60.f, 44.f, 55.f}, 10, 8); b.Ball(Mat::Granite, {30.f, 0.f, 240.f}, {46.f, 44.f, 48.f}, 10, 8);
 		return;
 	}
-	b.Bevel(Mat::Rock, {0.f, 0.f, 6.f}, {104.f, 74.f, 18.f}, {}, 4.f); b.Bevel(Mat::Rock, {0.f, 0.f, -60.f}, {108.f, 78.f, 60.f}, {}, 4.f);
-	b.Bevel(Mat::Rock, {0.f, 0.f, 62.f}, {86.f, 56.f, 44.f}, {}, 3.f); b.Bevel(Mat::Rock, {0.f, 0.f, 112.f}, {99.f, 69.f, 9.f}, {}, 3.f); b.Bevel(Mat::Rock, {0.f, 0.f, 98.f}, {92.f, 62.f, 6.f}, {}, 2.f);
+	b.Bevel(Mat::Granite, {0.f, 0.f, 6.f}, {104.f, 74.f, 18.f}, {}, 4.f); b.Bevel(Mat::Granite, {0.f, 0.f, -60.f}, {108.f, 78.f, 60.f}, {}, 4.f);
+	b.Bevel(Mat::Granite, {0.f, 0.f, 62.f}, {86.f, 56.f, 44.f}, {}, 3.f); b.Bevel(Mat::Granite, {0.f, 0.f, 112.f}, {99.f, 69.f, 9.f}, {}, 3.f); b.Bevel(Mat::Granite, {0.f, 0.f, 98.f}, {92.f, 62.f, 6.f}, {}, 2.f);
 	for (const float s : {-1.f, 1.f}) // a framed panel with a carved scroll on every face
 	{
-		for (const float t : {-1.f, 1.f}) { b.Bevel(Mat::Rock, {t * 72.f, s * 57.f, 62.f}, {6.f, 4.f, 32.f}, {}, 1.4f); b.Bevel(Mat::Rock, {0.f, s * 57.f, 62.f + t * 28.f}, {72.f, 4.f, 5.f}, {}, 1.4f); b.Bevel(Mat::Rock, {s * 87.f, t * 42.f, 62.f}, {4.f, 6.f, 32.f}, {}, 1.4f); b.Bevel(Mat::Rock, {s * 87.f, 0.f, 62.f + t * 28.f}, {4.f, 42.f, 5.f}, {}, 1.4f); }
+		for (const float t : {-1.f, 1.f}) { b.Bevel(Mat::Granite, {t * 72.f, s * 57.f, 62.f}, {6.f, 4.f, 32.f}, {}, 1.4f); b.Bevel(Mat::Granite, {0.f, s * 57.f, 62.f + t * 28.f}, {72.f, 4.f, 5.f}, {}, 1.4f); b.Bevel(Mat::Granite, {s * 87.f, t * 42.f, 62.f}, {4.f, 6.f, 32.f}, {}, 1.4f); b.Bevel(Mat::Granite, {s * 87.f, 0.f, 62.f + t * 28.f}, {4.f, 42.f, 5.f}, {}, 1.4f); }
 		std::vector<B::Knot> curl;
 		for (int i = 0; i <= 44; ++i) { const float a = 0.30f * static_cast<float>(i), q = 21.f - 0.42f * static_cast<float>(i); curl.push_back({Vec3(std::cos(a) * q * 1.6f, s * 57.5f, 62.f + std::sin(a) * q), 3.f}); }
-		b.Limb(Mat::Rock, curl, 6);
+		b.Limb(Mat::Granite, curl, 6);
 	}
 	using namespace sdf;
 	const auto Curl = [](const Vec3& p, const Vec3& c, float r) // a knob of mane with a spiral cut into it
@@ -232,7 +232,7 @@ void LionPiece(B& b)
 		if (d.x > 0.42f || d.z < -0.78f) { continue; } // the face stays clear
 		curls.push_back(Vec3(18.f, 0.f, 244.f) + Vec3(d.x * 42.f, d.y * 42.f, d.z * 44.f));
 	}
-	b.Blob(Mat::Rock, {-92.f, -58.f, 114.f}, {100.f, 58.f, 306.f}, 2.1f, [&](const Vec3& w)
+	b.Blob(Mat::Granite, {-92.f, -58.f, 114.f}, {100.f, 58.f, 306.f}, 2.1f, [&](const Vec3& w)
 	{
 		const Vec3 p = Mirror(w);
 		// Haunches, a deep chest and straight forelegs.
