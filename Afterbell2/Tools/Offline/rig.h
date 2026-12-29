@@ -20,9 +20,11 @@ struct Rig
 	int saves = 0;
 	std::string slot, backup;
 
-	Rig()
+	/** `extra` adds to the world before anything solid is built from it. */
+	explicit Rig(void (*extra)(ab::World&) = nullptr)
 	{
 		world.Build();
+		if (extra) { extra(world); }
 		world.BuildSolids();
 		std::string err;
 		if (!g.Setup(&world, &world, ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)) { std::puts(err.c_str()); std::exit(2); }

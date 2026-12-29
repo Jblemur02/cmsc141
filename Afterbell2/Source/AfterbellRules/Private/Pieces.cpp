@@ -1377,6 +1377,11 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::Lion, "Lion", LionPiece); Put(Piece::SerpentBanner, "SerpentBanner", SerpentBannerPiece); Put(Piece::BellFrame, "BellFrame", BellFramePiece); Put(Piece::WatchTower, "WatchTower", WatchTowerPiece);
 		Put(Piece::CrateStack, "CrateStack", CrateStackPiece); Put(Piece::CoveredCart, "CoveredCart", CoveredCartPiece); Put(Piece::Armory, "Armory", ArmoryPiece); Put(Piece::Scaffold, "Scaffold", ScaffoldPiece);
 		Put(Piece::Chest, "Chest", [](B& b) { ChestPiece(b, false); }); Put(Piece::ChestOpen, "ChestOpen", [](B& b) { ChestPiece(b, true); }); Put(Piece::Skiff, "Skiff", SkiffPiece);
+		Put(Piece::MillTower, "MillTower", MillTowerPiece); Put(Piece::MillSails, "MillSails", MillSailsPiece); Put(Piece::BronzeSwitch, "BronzeSwitch", BronzeSwitchPiece); Put(Piece::GateFrame, "GateFrame", GateFramePiece); Put(Piece::Portcullis, "Portcullis", PortcullisPiece);
+		Put(Piece::VineCurtain, "VineCurtain", VineCurtainPiece); Put(Piece::FordPost, "FordPost", FordPostPiece); Put(Piece::IceSlab, "IceSlab", IceSlabPiece); Put(Piece::IceCracked, "IceCracked", IceCrackedPiece); Put(Piece::Raft, "Raft", RaftPiece);
+		Put(Piece::StonePlate, "StonePlate", StonePlatePiece); Put(Piece::CrackedSlab, "CrackedSlab", CrackedSlabPiece); Put(Piece::RootBank, "RootBank", RootBankPiece); Put(Piece::LensStand, "LensStand", LensStandPiece); Put(Piece::StoneStep, "StoneStep", StoneStepPiece); Put(Piece::Loft, "Loft", LoftPiece);
+		Put(Piece::FieldStone, "FieldStone", FieldStonePiece); Put(Piece::MillWheel, "MillWheel", MillWheelPiece); Put(Piece::LiftStone, "LiftStone", LiftStonePiece); Put(Piece::OrchardWell, "OrchardWell", OrchardWellPiece); Put(Piece::LampTower, "LampTower", LampTowerPiece);
+		Put(Piece::ThornHedge, "ThornHedge", ThornHedgePiece); Put(Piece::OilJar, "OilJar", OilJarPiece); Put(Piece::RootUp, "RootUp", [](B& b) { RootPiece(b, false); }); Put(Piece::RootDown, "RootDown", [](B& b) { RootPiece(b, true); }); Put(Piece::Rampart, "Rampart", [](B& b) { RampartPiece(b, false); }); Put(Piece::IceWall, "IceWall", [](B& b) { RampartPiece(b, true); });
 		Put(Piece::Lamp, "Lamp", [](B& b) { LampOf(b, false); }); Put(Piece::LampLit, "LampLit", [](B& b) { LampOf(b, true); });
 	}
 	return list[static_cast<int>(p)];

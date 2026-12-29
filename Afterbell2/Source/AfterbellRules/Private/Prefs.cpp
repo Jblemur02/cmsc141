@@ -170,7 +170,14 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 	Hold(on(Bind::Mount) || callPad, hit(Bind::Mount) || (callPad && hit(Bind::Interact)), mountHeld, out.mount, 2);
 	Hold(on(Bind::Element) || castPad, hit(Bind::Element) || (castPad && hit(Bind::Heavy)), elementHeld, out.cast, 1);
 	if (callPad) { out.interact = false; }
-	if (castPad) { out.heavy = out.heavyHeld = false; }
+	if (castPad)
+	{
+		out.heavy = out.heavyHeld = false;
+		// A third button, while both are still down, asks for the second form.
+		if (hit(Bind::Jump)) { out.cast = out.castOther = true; out.wheel = 0; elementHeld = -1.f; }
+		out.jump = out.jumpHeld = false;
+	}
+	if (out.cast && !h.gamepad && on(Bind::Guard)) { out.castOther = true; }
 	if (out.wheel != 0) { out.pointX = h.mouseX + h.lookX * 900.f * dt; out.pointY = -h.mouseY - h.lookY * 900.f * dt; out.turn = out.look = 0.f; }
 	if (h.gamepad && g.steed.state == Ride::Ridden && out.heavy) { out.takedown = true; out.heavy = false; }
 	if (h.gamepad)

@@ -370,14 +370,22 @@ const RegionDef& GetRegion(Region r)
 const ElementDef& GetElement(Element e)
 {
 	static const ElementDef t[kElements] = {
-		{"lightning", "Lightning", "Storm Needle", "A narrow bolt at a foe in sight. From a wet target it leaps to two more.", "Yours from the start", 6.f},
-		{"fire", "Fire", "Cinder Wake", "A burning crescent. A heavy cut against a burning foe bursts outward.", "The first roadside brazier outside Crownreach", 6.f},
-		{"frost", "Frost", "Stillwater", "A cone of cold that slows. A heavy cut shatters a chilled guard.", "The harbor shrine", 6.f},
-		{"wind", "Wind", "Hollow Gale", "A gust that turns arrows and throws light foes. In the air it lifts you once.", "The wind chimes of Cedar Vale", 6.f},
-		{"water", "Water", "Floodgate", "", "A mill on the far shore", 6.f},
-		{"stone", "Stone", "Rampart", "", "A quarry lift on the far shore", 6.f},
-		{"wood", "Wood", "Green Thread", "", "An orchard well on the far shore", 6.f},
-		{"light", "Light", "First Dawn", "", "A tower on the far shore", 6.f}};
+		{"lightning", "Lightning", "Storm Needle", "A narrow bolt at a foe in sight. From a wet target it leaps to two more. Bronze draws it.", "Yours from the start", 6.f,
+			"Storm Spear", "A thrown bolt that goes through everyone on its line."},
+		{"fire", "Fire", "Cinder Wake", "A burning crescent. A heavy cut against a burning foe bursts outward.", "The first roadside brazier outside Crownreach", 6.f,
+			"Ember Road", "A line of fire that burns on where it lies."},
+		{"frost", "Frost", "Stillwater", "A cone of cold that slows, and longer on wet skin. A heavy cut shatters a chilled guard.", "The harbor shrine", 6.f,
+			"Glass Wall", "A thin wall of ice. It chills whoever strikes it, and does not last."},
+		{"wind", "Wind", "Hollow Gale", "A gust that turns arrows, throws light foes and carries a fire on. In the air it lifts you once.", "The wind chimes of Cedar Vale", 6.f,
+			"Low Tower", "A standing vortex that draws foes to its middle."},
+		{"water", "Water", "Floodgate", "A low surge. It soaks foes, puts out fires and pushes the light ones back. Lightning goes further in the wet.", "A mill wheel in the Reed Delta", 6.f,
+			"Sinkwater", "A shallow whirlpool that pulls foes in and leaves them soaked."},
+		{"stone", "Stone", "Rampart", "A wall on firm ground. Arrows, blows and charges stop at it. The first charge to meet it stops for good.", "A quarry lift in the Basalt March", 6.f,
+			"Faultline", "A narrow crack that runs along the ground and opens under what it meets."},
+		{"wood", "Wood", "Green Thread", "Binds one foe where it stands, or draws down a root that hangs too high. Fire burns the binding away.", "A well in the Orchard of Names", 6.f,
+			"Low Thorns", "A knee-high hedge. Foes walk round it, or bleed."},
+		{"light", "Light", "First Dawn", "Shows what hides and what is not there. Spirits cannot bear it. In the dark it shows Ren as well.", "A lamp tower on the Mirror Coast", 6.f,
+			"Second Self", "A silhouette that walks on alone. Foes go after it."}};
 	return t[static_cast<int>(e)];
 }
 

@@ -128,7 +128,10 @@ enum class Piece : uint8_t
 	Ferry, FlatRoofHall, Quay, Terrace, Winch, Lamp, LampLit, Seal, Brazier, BrazierLit, FrostBasin, WindChimes,
 	Lion, SerpentBanner, BellFrame, WatchTower, CrateStack, CoveredCart, Armory, Scaffold, Chest, ChestOpen, Skiff,
 	// Dressing: small things without collision that World::Dress scatters, and the far karst towers.
-	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Reeds, Count
+	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Reeds,
+	// What the elements work on, the far shore's sources, and what the powers put up. Fieldworks.cpp.
+	MillTower, MillSails, BronzeSwitch, GateFrame, Portcullis, VineCurtain, FordPost, IceSlab, IceCracked, Raft, StonePlate, CrackedSlab, RootBank, RootUp, RootDown, LensStand, StoneStep, FieldStone,
+	MillWheel, LiftStone, OrchardWell, LampTower, Rampart, IceWall, ThornHedge, OilJar, Loft, Count
 };
 constexpr int kPieces = static_cast<int>(Piece::Count);
 struct KitMesh

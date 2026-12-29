@@ -38,6 +38,7 @@ struct Model
 	Rot rot;
 	Vec3 scale{1.f, 1.f, 1.f};
 	Veil veil = Veil::None;
+	bool solid = false;              // the host gives it collision, as World::SetLoose does for the rules
 };
 
 /** Decides which characters and loose models are visible, and poses them. The host only mirrors these lists. */
@@ -51,6 +52,7 @@ public:
 	static constexpr int kFoeKey = 1000;
 	static constexpr int kThingKey = 100000;
 	static constexpr int kGhostKey = 1000000;
+	static constexpr int kMarkKey = 500000;
 	static constexpr float kFar = 9000.f;
 	static constexpr int kMostThings = 40;
 	std::vector<std::unique_ptr<Body>> bodies;
@@ -72,6 +74,7 @@ public:
 private:
 	Body& Take(int key, Look look);
 	void Ghost(const Game& g, const Event& e);
+	void Fieldworks(const Game& g);
 	int ghosts = 0;
 };
 } // namespace ab

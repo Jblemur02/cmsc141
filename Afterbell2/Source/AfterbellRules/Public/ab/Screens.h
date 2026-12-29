@@ -91,6 +91,13 @@ private:
 	void Compass(const Game& g);
 	void Emblem(int element, float x, float y, float r, const Ink& c);
 	void Horse(float x, float y, float r, const Ink& c);
+	static const Ink& Tone(int element);
+	// ScreensPowers.cpp
+	std::string FormLine(const Game& g, int e) const;
+	void DialForm(const Game& g, int e);
+	void Powers(const Game& g, float& ty);
+	void ElementStrip(Game& g);
+	void ElementEntry(Game& g, int e);
 	void Dial(const Game& g);
 	void Stirrup(const Game& g);
 	void Sneak(const Game& g);

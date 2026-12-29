@@ -68,7 +68,7 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	Json j = Json::Object();
 	j.Set("level", p.level).Set("xp", p.xp).Set("bosses", static_cast<int>(p.bosses)).Set("bells", static_cast<int>(p.bells));
 	j.Set("shrines", Names(p.shrines)).Set("hidden", Names(p.hidden)).Set("lookouts", Names(p.lookouts)).Set("notes", Names(p.notes));
-	j.Set("rescued", Names(p.rescued)).Set("trials", Names(p.trials)).Set("stops", Names(p.stops)).Set("cleared", Names(p.cleared));
+	j.Set("rescued", Names(p.rescued)).Set("trials", Names(p.trials)).Set("marks", Names(p.marks)).Set("stops", Names(p.stops)).Set("cleared", Names(p.cleared));
 	Json arms = Json::Array();
 	for (int i = 0; i < kWeapons; ++i) { if (p.arms.test(static_cast<size_t>(i))) { arms.Push(GetWeapon(static_cast<Weapon>(i)).id); } }
 	j.Set("arms", arms);
@@ -131,7 +131,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	p.bells = static_cast<uint32_t>(j["bells"].I()) & ((1u << kRegions) - 1u);
 	for (int r = 0; r < kRegions; ++r) { if (p.Rung(static_cast<Region>(r)) && !p.RegionBeaten(static_cast<Region>(r))) { p.bells &= ~(1u << r); } }
 	ReadNames(j["shrines"], p.shrines); ReadNames(j["hidden"], p.hidden); ReadNames(j["lookouts"], p.lookouts); ReadNames(j["notes"], p.notes);
-	ReadNames(j["rescued"], p.rescued); ReadNames(j["trials"], p.trials); ReadNames(j["stops"], p.stops); ReadNames(j["cleared"], p.cleared);
+	ReadNames(j["rescued"], p.rescued); ReadNames(j["trials"], p.trials); ReadNames(j["marks"], p.marks); ReadNames(j["stops"], p.stops); ReadNames(j["cleared"], p.cleared);
 	// 3 to 4: the far shore and its weapons. Nothing of it is in an older save.
 	for (const Json& a : j["arms"].Items()) { for (int i = kBosses + 1; i < kWeapons; ++i) { if (a.S() == GetWeapon(static_cast<Weapon>(i)).id) { p.arms.set(static_cast<size_t>(i)); } } }
 	while (p.hidden.size() > static_cast<size_t>(kHiddenShrines)) { p.hidden.erase(std::prev(p.hidden.end())); }
