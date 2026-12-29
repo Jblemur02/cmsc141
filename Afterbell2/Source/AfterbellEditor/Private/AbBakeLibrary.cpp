@@ -192,7 +192,9 @@ FVector3f GroundNormal(float X, float Y, float Step)
 FVector4f GroundKind(float X, float Y)
 {
 	const ab::Mat M = ab::World::GroundMat(X, Y, ab::World::Height(X, Y), GroundNormal(X, Y, 100.f).Z);
-	return FVector4f(M == ab::Mat::Cobble ? 1.f : 0.f, M == ab::Mat::Grass ? 1.f : 0.f, M == ab::Mat::Rock || M == ab::Mat::Basalt ? 1.f : 0.f, M == ab::Mat::Snow ? 1.f : 0.f);
+	// Salt lies where snow would: the land material tells them apart by the place, and tints earth and rock the same way.
+	const bool bRock = M == ab::Mat::Rock || M == ab::Mat::Basalt || M == ab::Mat::RedRock || M == ab::Mat::StoneMoss;
+	return FVector4f(M == ab::Mat::Cobble ? 1.f : 0.f, M == ab::Mat::Grass ? 1.f : 0.f, bRock ? 1.f : 0.f, M == ab::Mat::Snow || M == ab::Mat::Salt ? 1.f : 0.f);
 }
 /** The same at every vertex of one square and two rows round it. */
 struct FCover
@@ -730,6 +732,18 @@ bool UAbBakeLibrary::BakeFarLand()
 	const float Columns[4] = {-Far, ab::kTideEdge - ab::kTideFade, ab::kTideEdge, Far};
 	for (const float X : Columns) { for (const float Y : {-Far, Far}) { FCorner& C = Sea.Corners.AddDefaulted_GetRef(); C.Pos = FVector3f(X, Y, -60.f); C.Normal = FVector3f(0.f, 0.f, 1.f); C.UV = FVector2f(X / 900.f, Y / 900.f); } }
 	for (uint32 I = 0; I < 6; I += 2) { Sea.Faces.Append({I, I + 1, I + 2, I + 2, I + 1, I + 3}); }
+	// The lake of the second shore lies far above the sea, so it needs panes of its own.
+	for (int32 J = 0; J + 1 < M; ++J)
+	{
+		for (int32 I = 0; I + 1 < N; ++I)
+		{
+			const float X = ab::kMapSouth + I * Step, Y = ab::kMapWest + J * Step, Level = Y > ab::kFarShore ? ab::World::WaterAt(X + Step * 0.5f, Y + Step * 0.5f) : 0.f;
+			if (Level < 2700.f) { continue; }
+			const uint32 V = static_cast<uint32>(Sea.Corners.Num());
+			for (const FVector2f& P : {FVector2f(X, Y), FVector2f(X + Step, Y), FVector2f(X, Y + Step), FVector2f(X + Step, Y + Step)}) { FCorner& C = Sea.Corners.AddDefaulted_GetRef(); C.Pos = FVector3f(P.X, P.Y, Level - 60.f); C.Normal = FVector3f(0.f, 0.f, 1.f); C.UV = FVector2f(P.X / 900.f, P.Y / 900.f); }
+			Sea.Faces.Append({V, V + 2, V + 1, V + 1, V + 2, V + 3});
+		}
+	}
 	Book->FarLand = MakeMesh(FString(kBaked) / TEXT("Land"), TEXT("SM_FarLand"), Parts, nullptr, ESolid::None, false);
 	Touch(Book);
 	return Book->FarLand != nullptr;
