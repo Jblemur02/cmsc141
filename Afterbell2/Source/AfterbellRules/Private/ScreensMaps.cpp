@@ -1,6 +1,7 @@
 // The zoomable skill map and the world map. Both draw only what is in view.
 #include "ab/Screens.h"
 #include "ScreenInk.h"
+#include "Sites.h"
 #include <cctype>
 
 namespace ab
@@ -356,6 +357,13 @@ void Screens::MapPage(float dt, Game& g)
 			if (!inside((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, 60.f) || !g.MapSeen(road[i])) { continue; }
 			canvas.Line(x0, y0, x1, y1, std::max(1.6f, 4.f * mapZoom), Ink{0.86f, 0.78f, 0.62f, 0.55f});
 		}
+	}
+	// The side roads of the garrisons, thinner.
+	for (int i = 0; i < kSpots; ++i)
+	{
+		const Lane l = SpotLane(i);
+		if (!inside(sx(l.to), sy(l.to), 60.f) || !g.MapSeen(l.to)) { continue; }
+		canvas.Line(sx(l.from), sy(l.from), sx(l.to), sy(l.to), std::max(1.2f, 2.6f * mapZoom), Ink{0.86f, 0.78f, 0.62f, 0.45f});
 	}
 
 	struct Mark { std::string id, name, what; Vec3 pos; bool stop = false; };
