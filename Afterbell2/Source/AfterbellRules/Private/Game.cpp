@@ -624,6 +624,8 @@ Vec3 Game::ThingPos(size_t i) const
 	Vec3 p = ThingWay(i);
 	const Thing& t = world->things[i];
 	if (t.path.size() < 2 || (t.id == "blind-spirit" && quests.spiritOut)) { return p; }
+	// The way runs straight from end to end, so a hump between them would swallow whoever crosses it.
+	p.z = std::max(p.z, World::Height(p.x, p.y));
 	const float z = Dist2D(p, stride.pos) < 6000.f ? probe->Ground(p + Vec3(0.f, 0.f, 160.f), 500.f) : -1e9f;
 	if (z > -1e8f) { p.z = z; }
 	return p;

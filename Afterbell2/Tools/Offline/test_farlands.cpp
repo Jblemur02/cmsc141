@@ -338,6 +338,15 @@ void Folk(Rig& r)
 	}
 	CHECKM(near_ > 60 && seen == near_, "in sight for %d of %d seconds", seen, near_);
 	for (const auto& l : heard) { CHECKM(l.second.size() == 1, "said in %zu lands: %s", l.second.size(), l.first.c_str()); }
+	// A deer crosses a hump on its hooves, near her and far from her, and not through the hill.
+	const size_t deer = static_cast<size_t>(r.world.ThingIndex("deer-01")); const Vec3 lawn = r.world.things[deer].path[0];
+	for (const float away : {20.f, 72.f})
+	{
+		r.Teleport(OnLand(lawn.x / kM, lawn.y / kM - away));
+		float low = 0.f, high = 0.f;
+		for (int i = 0; i < 60 * 45; ++i) { r.Tick(); if (i % 6 == 0) { const Vec3 at = r.g.ThingPos(deer); const float h = World::Height(at.x, at.y); low = std::min(low, at.z - h); high = std::max(high, at.z - h); } }
+		CHECKM(low > -25.f && high < 45.f, "the deer walks %.0f cm in the ground and %.0f cm over it, seen from %.0f m", -low, high, away);
+	}
 }
 } // namespace
 
