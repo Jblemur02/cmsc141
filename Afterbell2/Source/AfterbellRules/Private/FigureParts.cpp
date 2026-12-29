@@ -401,7 +401,15 @@ void MakeGear(Gear g, Builder& b)
 		for (int i = 0; i < 6; ++i) { const float x = -54.f - 5.f * static_cast<float>(i); Wrap(b, Mat::ArmorDark, 0.f, 3.2f, 2.f, 0.7f, 8, 0.f); MeshPart& p = b.Part(Mat::ArmorDark); const size_t n = p.pos.size() / static_cast<size_t>(i + 1); for (size_t q = p.pos.size() - n; q < p.pos.size(); ++q) { p.pos[q].x += x; if (i % 2) { std::swap(p.pos[q].y, p.pos[q].z); } } }
 		break;
 	case Gear::CinderMaul:
-		Shaft(b, Mat::Leather, -50.f, 66.f, 2.4f); Plate(b, Mat::Basalt, {74.f, 0.f, 0.f}, {13.f, 25.f, 13.f}); for (const float s : {-1.f, 1.f}) { Plate(b, Mat::Bronze, {74.f, s * 22.f, 0.f}, {14.4f, 3.f, 14.4f}); Plate(b, Mat::Lava, {74.f, s * 9.f, 0.f}, {13.3f, 1.3f, 13.3f}); } Plate(b, Mat::Lava, {74.f, 0.f, 0.f}, {13.4f, 1.1f, 13.4f});
+		// A small furnace on a pole: four drums of basalt with the fire showing between them, and a bronze face at each end.
+		Shaft(b, Mat::Leather, -50.f, 60.f, 2.4f); Turned(b, Mat::Bronze, {0.f, 0.f, 0.f}, false, {{0.2f, -56.f}, {2.6f, -55.f}, {4.4f, -52.f}, {3.4f, -49.f}, {2.4f, -48.f}}, 12);
+		Turned(b, Mat::Bronze, {0.f, 0.f, 0.f}, false, {{2.5f, 44.f}, {4.8f, 46.f}, {5.2f, 50.f}, {6.6f, 58.f}, {6.8f, 64.f}}, 12); Turned(b, Mat::Bronze, {74.f, 0.f, 0.f}, true, {{10.f, -2.f}, {14.2f, -1.7f}, {14.4f, 0.f}, {14.2f, 1.7f}, {10.f, 2.f}}, 16);
+		Turned(b, Mat::Lava, {74.f, 0.f, 0.f}, true, {{10.8f, -20.f}, {11.4f, -10.f}, {11.6f, 0.f}, {11.4f, 10.f}, {10.8f, 20.f}}, 16);
+		for (const float s : {-1.f, 1.f})
+		{
+			for (const float y : {5.6f, 14.4f}) { Turned(b, Mat::Basalt, {74.f, s * y, 0.f}, true, {{9.6f, -3.4f}, {12.4f, -3.2f}, {13.6f, -2.2f}, {13.6f, 2.2f}, {12.4f, 3.2f}, {9.6f, 3.4f}}, 8); }
+			Turned(b, Mat::Bronze, {74.f, s * 23.f, 0.f}, true, s > 0.f ? std::vector<Vec2>{{9.6f, -3.6f}, {13.4f, -3.2f}, {14.4f, -1.6f}, {14.4f, 2.6f}, {13.2f, 4.4f}, {10.4f, 4.6f}, {9.4f, 3.2f}, {0.2f, 3.2f}} : std::vector<Vec2>{{0.2f, -3.2f}, {9.4f, -3.2f}, {10.4f, -4.6f}, {13.2f, -4.4f}, {14.4f, -2.6f}, {14.4f, 1.6f}, {13.4f, 3.2f}, {9.6f, 3.6f}}, 16);
+		}
 		break;
 	case Gear::ShardRapier:
 		Handle(b, Mat::Leather, -11.f, 5.f, 1.2f); Wrap(b, Mat::Steel, 0.f, 6.f, 6.f, 0.6f, 14, 3.f, -100.f, 100.f); Rod(b, Mat::Steel, {5.f, -7.f, 0.f}, {5.f, 7.f, 0.f}, 0.8f, 0.8f); Curved(b, Mat::Ice, 6.f, 96.f, 0.f, 1.5f, 0.6f, 1.1f, 8); for (int i = 0; i < 4; ++i) { Curved(b, Mat::Ice, 8.f + 10.f * static_cast<float>(i), 13.f, i % 2 ? 6.f : -6.f, 1.4f, 0.2f, 0.6f, 4); }
