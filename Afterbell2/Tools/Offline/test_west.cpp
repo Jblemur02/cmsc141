@@ -311,7 +311,10 @@ void Drop()
 	CHECKM(r.Go(rim->path[0], 8.f, 60.f, false, false) && r.g.Aboard() >= 0, "onto the rim lift: %s", At());
 	r.Wait(0.2f);
 	CHECKM(r.Press(Verb::Use), "the brake: %s", r.g.prompt.text.c_str());
-	r.Wait(5.f); const float mid = r.Pos().z; r.Wait(16.f);
+	r.Wait(5.f); const float mid = r.Pos().z;
+	// Whoever leaves the game halfway down finds herself on the ground she came from. A lift is no place to wake up.
+	const std::string saved = r.g.SaveText();
+	r.Wait(16.f);
 	CHECKM(mid < rim->path[0].z - 500.f && mid > rim->path[1].z + 500.f && std::fabs(r.Pos().z - rim->path[1].z) < 40.f, "down %.0f m in one ride", (rim->path[0].z - r.Pos().z) / 100);
 	// The other car came up meanwhile. That is what makes it a pair.
 	int up = 0; for (const Game::Car& c : r.g.cars) { if (&w.carriers[static_cast<size_t>(c.carrier)] == rim && std::fabs(c.pos.z - rim->path[0].z) < 20.f) { ++up; } }
@@ -330,6 +333,14 @@ void Drop()
 	CHECKM(std::fabs(r.Pos().z - pit->path[1].z) < 40.f, "on the floor of the pit: %s", At());
 	CHECKM(r.Go(pit->path[1] + Vec3(0.f, 1500.f, 0.f), 8.f, 200.f, true), "and out: %s", At());
 	CHECKM(r.lost < 1.f, "the whole way down costs %.0f health", r.lost);
+	{
+		Rig back; std::string error; CHECKM(back.g.LoadGame(saved, {}, error), "%s", error.c_str()); back.Run(1.f);
+		CHECKM(Dist(back.g.stride.pos, rim->path[0]) < 1500.f && back.g.stride.grounded, "saved on the lift, awake at %.0f %.0f %.0f", back.g.stride.pos.x / 100, back.g.stride.pos.y / 100, back.g.stride.pos.z / 100);
+		// A save from before that was so: no ground under it, so the shrine it is.
+		back.g.prog.rest = "shrine-basalt"; back.g.prog.safe = Mix(rim->path[0], rim->path[1], 0.5f);
+		CHECK(back.g.LoadGame(back.g.SaveText(), {}, error)); back.Run(1.f);
+		CHECKM(Dist2D(back.g.stride.pos, w.FindThing("shrine-basalt")->pos) < 600.f && back.g.stride.grounded, "a place in the air, awake at %.0f %.0f %.0f", back.g.stride.pos.x / 100, back.g.stride.pos.y / 100, back.g.stride.pos.z / 100);
+	}
 	// The lifts are there for a reason: over the edge beside them it is a plain fall, with nothing to hold on to.
 	Hiker fool; fool.Set(lip + Vec3(-960.f, -900.f, 20.f), 90.f); float still = 0.f;
 	for (float t = 0.f; t < 8.f && fool.lost < 1.f && fool.d.hero.act != Act::Dead; t += 1.f / 60.f)

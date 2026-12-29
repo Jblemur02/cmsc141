@@ -120,8 +120,10 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	duel.Rest();
 	duel.hero.heals += quests.ExtraHeals();
 	duel.hero.act = Act::Free;
-	const bool good = probe->Ground(prog.safe + Vec3(0.f, 0.f, 80.f), 400.f) > -1e8f;
-	Place(good ? prog.safe : world->start, good ? prog.safeYaw : world->startYaw);
+	// Where nothing holds her up any more she wakes at the shrine she rested at, and not at the far end of the world.
+	Vec3 at = prog.safe; float yaw = prog.safeYaw;
+	if (probe->Ground(at + Vec3(0.f, 0.f, 80.f), 400.f) < -1e8f && !AtRest(at, yaw)) { at = world->start; yaw = world->startYaw; }
+	Place(at, yaw);
 	phase = Phase::Play; phaseT = 0.f;
 	if (!prog.introSeen) { phase = Phase::Intro; spoke = 0; }
 	else if (!quests.State("last-ferry")) { quests.Start("last-ferry"); }
@@ -1137,6 +1139,16 @@ Vec3 Game::Ferry() const
 	return Mix(world->ferryFrom, world->ferryTo, Smooth(0.f, 150.f, t));
 }
 
+bool Game::AtRest(Vec3& p, float& yaw) const
+{
+	const Thing* s = world->FindThing(prog.rest);
+	if (!s) { return false; }
+	p = s->pos + YawDir(s->yaw) * 260.f; yaw = s->yaw + 180.f;
+	const float z = probe->Ground(p + Vec3(0.f, 0.f, 200.f), 900.f);
+	if (z > -1e8f) { p.z = z; }
+	return true;
+}
+
 void Game::Respawn()
 {
 	const int fell = lastBoss;
@@ -1151,9 +1163,8 @@ void Game::Respawn()
 	stride.landDamage = 0.f;
 	Vec3 p = prog.safe;
 	float yaw = prog.safeYaw;
-	const Thing* s = world->FindThing(prog.rest);
 	if (fell >= 0) { const Arena& a = world->arenas[fell]; p = a.gate; yaw = DirYaw(a.pos - a.gate); if (prog.Has(a.boss)) { rematch = fell; } }
-	else if (s) { p = s->pos + YawDir(s->yaw) * 260.f; yaw = s->yaw + 180.f; }
+	else { AtRest(p, yaw); }
 	const float z = probe->Ground(p + Vec3(0.f, 0.f, 200.f), 900.f);
 	if (z > -1e8f) { p.z = z; }
 	lastBoss = -1;
@@ -1302,7 +1313,7 @@ void Game::Tick(float dt, const Pad& pad)
 		if (pad.interact) { Interact(); }
 		const Region now = World::RegionAt(stride.pos);
 		if (now != here) { if (here != Region::Count && !duel.InFight()) { Say(NoteKind::Title, GetRegion(now).name, GetRegion(now).tagline); } here = now; }
-		if ((safeT -= dt) <= 0.f) { safeT = 2.f; if (SafeGround() && (stride.gait == Gait::Ground || (stride.Riding() && steed.state == Ride::Ridden)) && World::RegionAt(stride.pos) == here) { prog.safe = stride.pos; prog.safeYaw = stride.yaw; } }
+		if ((safeT -= dt) <= 0.f) { safeT = 2.f; if (SafeGround() && aboard < 0 && (stride.gait == Gait::Ground || (stride.Riding() && steed.state == Ride::Ridden)) && World::RegionAt(stride.pos) == here) { prog.safe = stride.pos; prog.safeYaw = stride.yaw; } }
 		if ((saveT += dt) > 90.f && SafeGround()) { saveT = 0.f; wantSave = true; }
 	}
 	for (Note& n : quests.notes) { notes.push_back(std::move(n)); }

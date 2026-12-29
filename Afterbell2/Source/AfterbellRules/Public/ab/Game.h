@@ -177,6 +177,8 @@ public:
 
 private:
 	void Place(const Vec3& p, float yaw);
+	/** In front of the shrine she rested at last. False when there is none. */
+	bool AtRest(Vec3& p, float& yaw) const;
 	void ApplyLoadout();
 	void ApplyWorld();
 	void Say(NoteKind k, std::string a, std::string b = {}) { notes.push_back({k, std::move(a), std::move(b)}); }
