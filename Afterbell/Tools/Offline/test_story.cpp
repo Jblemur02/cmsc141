@@ -96,7 +96,7 @@ static void Quests(Rig& r, bool walkAll)
 
 int main(int argc, char** argv)
 {
-	std::setvbuf(stdout, nullptr, _IOLBF, 0);
+	std::setvbuf(stdout, nullptr, _IOLBF, 4096);   // Windows ends the program when the size is 0
 	const char* what = argc > 1 ? argv[1] : "all";
 	const auto Want = [what](const char* n) { return !std::strcmp(what, "all") || !std::strcmp(what, n); };
 	if (Want("quests")) { Rig r; Begin(r); r.d.invincible = true; Quests(r, true); r.d.invincible = false; }

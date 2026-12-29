@@ -42,7 +42,12 @@ struct Model
 class AFTERBELLRULES_API Cast
 {
 public:
-	static constexpr int kHeroKey = 1, kSisterKey = 2, kFoeKey = 1000, kThingKey = 100000, kGhostKey = 1000000;
+	// One line each: the Windows compiler refuses a list of these in an exported class.
+	static constexpr int kHeroKey = 1;
+	static constexpr int kSisterKey = 2;
+	static constexpr int kFoeKey = 1000;
+	static constexpr int kThingKey = 100000;
+	static constexpr int kGhostKey = 1000000;
 	static constexpr float kFar = 9000.f;
 	static constexpr int kMostThings = 40;
 	std::vector<std::unique_ptr<Body>> bodies;

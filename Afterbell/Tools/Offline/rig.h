@@ -73,10 +73,31 @@ struct Rig
 		if (!nav.Path(g.stride.pos, goal, path, reach, 250000)) { return false; }
 		const float end = time + seconds;
 		size_t i = 0;
+		Vec3 mark = g.stride.pos;
+		float next = time + 1.5f;
 		while (time < end)
 		{
 			if (g.phase == Phase::Dead) { return false; }
 			if (Foes()) { Fight(); if (!Foes() && !nav.Path(g.stride.pos, goal, path, reach, 250000)) { return false; } if (!Foes()) { i = 0; } continue; }
+			// Fallen off a stair and running into a wall: step aside and look for a new way, as a player would.
+			if (time > next)
+			{
+				if (Dist(g.stride.pos, mark) < 60.f)
+				{
+					const Vec3 into = Norm(Flat((i < path.size() ? path[i] : goal) - g.stride.pos));
+					bool found = false;
+					for (const Vec3& away : {Vec3(-into.y, into.x, 0.f), Vec3(into.y, -into.x, 0.f), into * -1.f})
+					{
+						Pad step;
+						step.move = away; step.sprint = true;
+						for (int k = 0; k < 40; ++k) { Tick(step); }
+						if (nav.Path(g.stride.pos, goal, path, reach, 250000)) { found = true; break; }
+					}
+					if (!found) { return false; }
+					i = 0;
+				}
+				mark = g.stride.pos; next = time + 1.5f;
+			}
 			while (i < path.size() && Dist2D(path[i], g.stride.pos) < 120.f) { ++i; }
 			if (i >= path.size()) { return true; }
 			Pad p;

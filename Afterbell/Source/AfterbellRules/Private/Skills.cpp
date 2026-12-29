@@ -341,7 +341,7 @@ SkillRoute SkillBook::CheapestRoute(int target, int bosses) const
 		const int kInf = 1 << 20;
 		std::vector<std::vector<int>> dp(full + 1, std::vector<int>(static_cast<size_t>(n), kInf));
 		std::vector<std::vector<std::pair<int, int>>> from(full + 1, std::vector<std::pair<int, int>>(static_cast<size_t>(n), {-1, 0}));
-		for (size_t t = 0; t < terms.size(); ++t) { dp[1u << t][static_cast<size_t>(terms[t])] = weight(terms[t]); }
+		for (size_t t = 0; t < terms.size(); ++t) { dp[size_t{1} << t][static_cast<size_t>(terms[t])] = weight(terms[t]); }
 		for (unsigned m = 1; m <= full; ++m)
 		{
 			for (int v = 0; v < n; ++v)
