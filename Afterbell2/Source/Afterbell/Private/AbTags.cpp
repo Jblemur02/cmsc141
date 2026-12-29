@@ -40,6 +40,7 @@ namespace AbTags
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Gait_Cloud, "State.Gait.Cloud");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Gait_Hook, "State.Gait.Hook");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Gait_Swim, "State.Gait.Swim");
+	UE_DEFINE_GAMEPLAY_TAG_STATIC(Gait_Ride, "State.Gait.Ride");
 
 	FGameplayTag Act(uint8 Value)
 	{
@@ -85,6 +86,7 @@ namespace AbTags
 		case ab::Gait::Cloud: return Gait_Cloud;
 		case ab::Gait::Hook: return Gait_Hook;
 		case ab::Gait::Swim: return Gait_Swim;
+		case ab::Gait::Ride: return Gait_Ride;
 		default: return Gait_Ground;
 		}
 	}

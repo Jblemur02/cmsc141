@@ -109,6 +109,24 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 {
 	clock += dt;
 	const Vec3 up(0.f, 0.f, 1.f);
+	for (const Cast::Hoof& h : cast.hooves)
+	{
+		// Water jumps up round a hoof, ahead of it most of all. Dry ground gives dust.
+		const float k = Clamp01(h.speed / 1500.f) * Clamp(h.force, 0.4f, 1.3f);
+		if (k < 0.12f) { continue; }
+		if (!h.wet) { Puff(h.pos + up * 8.f, 1 + static_cast<int>(3.f * k), 16.f + 22.f * k, {kDust.r, kDust.g, kDust.b, kDust.a * 0.55f}, 90.f + 130.f * k); continue; }
+		const Vec3 way = Norm(Flat(g.stride.vel), {1.f, 0.f, 0.f});
+		for (int i = 0; i < static_cast<int>(6.f + 22.f * k) && motes.size() < 900; ++i)
+		{
+			Mote m;
+			const Vec3 out = YawDir(Rand(0.f, 360.f));
+			m.p = h.pos + out * Rand(4.f, 9.f) + up * 3.f; m.v = out * Rand(60.f, 90.f + 170.f * k) + way * (h.speed * Rand(0.05f, 0.22f)) + up * Rand(90.f, 170.f + 240.f * k);
+			m.life = Rand(0.22f, 0.5f); m.size = Rand(1.4f, 3.2f); m.fall = 1100.f; m.drag = 0.8f; m.stretch = 0.022f; m.c = {0.34f, 0.40f, 0.43f, 0.8f}; m.sheet = Sheet::Streak;
+			motes.push_back(m);
+		}
+		Puff(h.pos + up * 10.f, 1 + static_cast<int>(2.f * k), 14.f + 16.f * k, {0.50f, 0.56f, 0.59f, 0.16f}, 80.f + 90.f * k);
+		Hoop(h.pos + up * 1.5f, 8.f, 34.f + 26.f * k, 0.42f, 1.6f, {0.30f, 0.36f, 0.38f, 0.6f}, up);
+	}
 	for (const Event& e : g.events)
 	{
 		const Vec3 mid = e.pos + Vec3(0.f, 0.f, 110.f);

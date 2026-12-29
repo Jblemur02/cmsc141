@@ -114,19 +114,30 @@ def build(name, t, pieces, folder, ratios=(1.0,), uv_scale=5.0, extra=None):
             shade = [first[1][near.query(p.v)[1]] for p in ps]
         sheets = {}
         for p, ao in zip(ps, shade):
-            n = normals(p.v, p.f); w = follow(p, t, frames, W, tree, ids); uv = p.uv if p.uv is not None else box_uv(p, uv_scale); s = sheets.setdefault(p.mat, Sheet())
-            top = np.argsort(-w, 1)[:, :4]; tw = np.take_along_axis(w, top, 1); tw /= tw.sum(1, keepdims=True); bw = np.floor(tw * 255 + .5).astype(int); bw[:, 0] += 255 - bw.sum(1)
-            for q, c in zip(p.f, uv):
-                r = [s.add((id(p), i, round(float(c[k][0]), 4), round(float(c[k][1]), 4)), (p.v[i], n[i], c[k], ao[i], top[i], bw[i])) for k, i in enumerate(q)]
-                for k in range(1, len(r) - 1):
-                    s.idx += [r[0], r[k], r[k + 1]]
+            pack(sheets, p, ao, follow(p, t, frames, W, tree, ids), p.uv if p.uv is not None else box_uv(p, uv_scale))
         lods.append(sheets)
+    bind = []
+    for m in MAIN:
+        p, r = frames[m]; x, z = r[0] * [1, -1, 1], r[2] * [1, -1, 1]; bind.append((p * [100, -100, 100], x, np.cross(z, x), z))
+    write(name, folder, bind, lods); return frames
+
+
+def pack(sheets, piece, shade, weights, uv):
+    """Adds a piece to the sheet of its material. `weights` holds one column per bone."""
+    n = normals(piece.v, piece.f); s = sheets.setdefault(piece.mat, Sheet()); top = np.argsort(-weights, 1)[:, :4]; tw = np.take_along_axis(weights, top, 1); tw = tw / tw.sum(1, keepdims=True); bw = np.floor(tw * 255 + .5).astype(int); bw[:, 0] += 255 - bw.sum(1)
+    for q, c in zip(piece.f, uv):
+        r = [s.add((id(piece), i, round(float(c[k][0]), 4), round(float(c[k][1]), 4)), (piece.v[i], n[i], c[k], shade[i], top[i], bw[i])) for k, i in enumerate(q)]
+        for k in range(1, len(r) - 1):
+            s.idx += [r[0], r[k], r[k + 1]]
+
+
+def write(name, folder, bind, lods):
+    """The file the editor reads. `bind`: position in centimetres and three axes for every main bone, in the game's space."""
     with open(f"{folder}/{name}.abm", "wb") as f:
         put = lambda k, *a: f.write(struct.pack("<" + k, *a))
-        f.write(b"ABM1"); put("II", len(MAIN), len(lods))
-        for m in MAIN:
-            p, r = frames[m]; x, z = r[0] * [1, -1, 1], r[2] * [1, -1, 1]; y = np.cross(z, x)
-            put("12f", *(p * [100, -100, 100]), *x, *y, *z)
+        f.write(b"ABM1"); put("II", len(bind), len(lods))
+        for p, x, y, z in bind:
+            put("12f", *p, *x, *y, *z)
         for sheets in lods:
             put("I", len(sheets))
             for mat, s in sheets.items():
@@ -135,7 +146,6 @@ def build(name, t, pieces, folder, ratios=(1.0,), uv_scale=5.0, extra=None):
                 f.write(np.array([[a[2][0], 1 - a[2][1]] for a in r], "<f4").tobytes()); f.write((np.clip([a[3] for a in r], 0, 1) * np.ones(len(r)) * 255).astype("u1").tobytes())
                 f.write(np.array([a[4] for a in r], "u1").tobytes()); f.write(np.array([a[5] for a in r], "u1").tobytes()); f.write(np.array(s.idx, "<u4").tobytes())
     print(name, "vertices", [sum(len(s.rows) for s in l.values()) for l in lods], "triangles", [sum(len(s.idx) for s in l.values()) // 3 for l in lods], flush=True)
-    return frames
 
 
 def proportions(frames):

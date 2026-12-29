@@ -17,7 +17,7 @@ TEXTURES = BAKED + "/Textures"
 SOUNDS = BAKED + "/Sounds"
 LAYERS = ROOT + "/Data/Layers"
 MAP = ROOT + "/Maps/Afterbell"
-SETS = ["Bark", "Blocks", "BlocksDark", "BlocksMoss", "Bronze", "Cloth", "Earth", "Grass", "Paper", "Plain", "Plaster", "Rock", "Rope", "Sand", "Slabs", "Snow", "Tile", "Timber", "TimberRed"]
+SETS = ["Bark", "Blanket", "Blocks", "BlocksDark", "BlocksMoss", "Bronze", "Cloth", "Earth", "Grass", "Hair", "Hide", "Paper", "Plain", "Plaster", "Rock", "Rope", "Sand", "Slabs", "Snow", "Tile", "Timber", "TimberRed"]
 CARDS = ["Leaves", "Needles", "Weeds"]
 WEATHER = MATERIALS + "/MPC_Weather"
 
@@ -488,7 +488,7 @@ def flesh():
     picture, masks = g.texture("Colour", "T_Plain_C"), g.texture("Masks", "T_Plain_M")
     base = g.code("return saturate(C * Tint.rgb * lerp(0.35, 1.0, Shade) * lerp(1.0, 0.86, Wet));", {"C": picture, "Tint": g.colour("Tint", (1.0, 1.0, 1.0, 1.0)), "Shade": (g.node(unreal.MaterialExpressionVertexColor), "R"), "Wet": g.weather("Wet")}, 3)
     g.out(base, P.MP_BASE_COLOR)
-    g.out(g.code("return Base * float3(1.0, 0.42, 0.28) * 0.6;", {"Base": base}, 3), P.MP_SUBSURFACE_COLOR)
+    g.out(g.code("return Base * float3(1.0, 0.52, 0.38) * 0.35;", {"Base": base}, 3), P.MP_SUBSURFACE_COLOR)
     g.out(g.scalar("Thin", 0.55), P.MP_OPACITY)
     g.out(g.code("return saturate(M.g * RoughBy * lerp(1.0, 0.72, Wet));", {"M": masks, "RoughBy": g.scalar("Roughness", 1.0), "Wet": g.weather("Wet")}), P.MP_ROUGHNESS)
     g.out(g.scalar("Specular", 0.42), P.MP_SPECULAR)
@@ -525,6 +525,9 @@ def people():
         lib.update_material_instance(made)
 
     for name, (kind, tint, rough, metal, soak) in book["fabric"].items():
+        if kind == "Glow":
+            surface(name, load(MATERIALS + "/M_BodyGlow"), {}, {"Glow": rough}, tint)
+            continue
         surface(name, thin, {"Colour": "%s/T_%s_C" % (TEXTURES, kind), "Normal": "%s/T_%s_N" % (TEXTURES, kind), "Masks": "%s/T_%s_M" % (TEXTURES, kind)}, {"Roughness": rough, "Metal": metal, "Soak": soak, "Luck": 0.5}, tint)
     for name, row in book["looks"].items():
         if row["skin"]:

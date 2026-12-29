@@ -392,6 +392,61 @@ def Rope(out):
 
 
 @surface
+def Hide(out):
+    """A horse's summer coat, hair lying along V, neutral. 40 cm across."""
+    s = 610
+    bend = noise(s, 2, 30, 1.6) * 14
+    a = shift(noise(s + 1, 60, 1000, 0.45, 1.0, 14.0), bend, 0) + 0.6 * shift(noise(s + 2, 30, 700, 0.6, 1.0, 9.0), -bend, 0)
+    tuft = noise(s + 3, 10, 120, 1.1, 1.0, 3.0)
+    h = a * 1.1 + tuft * 1.6 + noise(s + 4, 3, 24, 1.6) * 2.0
+    t = 0.5 * (1 + 0.16 * a + 0.12 * tuft + 0.10 * noise(s + 5, 2, 16, 1.5))
+    save(out, "Hide", np.repeat(np.clip(t, 0.05, 1)[..., None], 3, -1), h, 0.44 + 0.05 * a - 0.03 * tuft, 0.42, 1024)
+
+
+@surface
+def Hair(out):
+    """Long coarse hair along V, neutral. 10 cm across."""
+    s = 620
+    wave = noise(s, 1, 6, 1.5, 1.0, 1.0) * 10
+    strand = shift(noise(s + 1, 24, 900, 0.5, 1.0, 60.0), wave, 0)
+    clump = shift(noise(s + 2, 6, 40, 1.0, 1.0, 14.0), wave, 0)
+    h = strand * 2.6 + clump * 6
+    t = 0.5 * (1 + 0.30 * strand + 0.22 * clump)
+    save(out, "Hair", np.repeat(np.clip(t, 0.04, 1.2)[..., None], 3, -1), h, 0.46 + 0.07 * strand, 0.6, 1024)
+
+
+@surface
+def Blanket(out):
+    """A dark saddle cloth with a woven border. V runs from the hem up, the pattern repeats four times across. 40 cm across."""
+    s = 630
+    k = 100
+    x, y = (XX + noise(s, 3, 60, 1.4) * 3) / N, (YY + noise(s + 1, 3, 60, 1.4) * 3) / N
+    px, py = x * k, y * k
+    over = (np.floor(px) + np.floor(py)) % 2
+    a, b = np.sin(np.pi * (px % 1)) ** 0.7, np.sin(np.pi * (py % 1)) ** 0.7
+    weave = np.where(over > 0.5, a * (0.55 + 0.45 * b), b * (0.55 + 0.45 * a))
+    # pictures are stored top down: v counts from the hem
+    v = 1 - y
+    cx, cy = np.floor(px) / k, 1 - (np.floor(py) + 0.5) / k
+    u = (cx * 4) % 1
+    band = lambda lo, hi: (cy > lo) & (cy < hi)
+    gold = band(0.03, 0.05) | band(0.27, 0.29) | band(0.33, 0.34)
+    m = np.abs(u - 0.5) * 0.25 + np.abs(cy - 0.16)
+    gold |= band(0.055, 0.265) & (np.abs(m - 0.09) < 0.011)
+    gold |= m < 0.028
+    red = band(0.055, 0.265) & (m > 0.036) & (m < 0.070)
+    q = np.abs(((cx * 8) % 1) - 0.5) * 0.125 + np.abs(((cy - 0.45) * 8) % 1 - 0.5) * 0.125
+    gold |= (cy > 0.40) & (q < 0.012)
+    base = np.array([0.030, 0.025, 0.027])
+    c = np.broadcast_to(base, (N, N, 3)).copy()
+    c[red] = np.array([0.130, 0.016, 0.014])
+    c[gold] = np.array([0.215, 0.150, 0.072])
+    worn = 0.62 + 0.38 * weave + 0.12 * noise(s + 2, 3, 60, 1.2)
+    c = c * np.clip(worn, 0.2, 1.4)[..., None]
+    save(out, "Blanket", c, weave * 9 + noise(s + 3, 200, 1000, 0.4) + (gold | red) * 3.0, 0.88 + 0.03 * noise(s + 4, 20, 300, 1.0), 0.55, 1024)
+
+
+@surface
 def Noise(out):
     """Three soft wrapping noises for clouds, puddles and wear. Even spread from 0 to 1."""
     from PIL import Image

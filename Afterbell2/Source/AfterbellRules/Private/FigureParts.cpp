@@ -403,6 +403,9 @@ std::vector<FigureDef> MakeFigures()
 		With(d, Joint::Pelvis, [](Builder& b) { for (const float s : {-1.f, 1.f}) { b.Cloth(Mat::Rope, {{14.5f, 7.f + s * 1.5f, 9.f}, {17.6f, 7.f + s * 3.f, -8.f}, {18.6f, 7.f + s * 3.6f, -24.f - 8.f * s}}, {0.f, 1.f, 0.f}, 4.f); } b.Ball(Mat::Rope, {14.4f, 7.f, 10.f}, {2.4f, 3.4f, 2.8f}, 8, 6); Loft(b, Mat::Hakama, {{12.f, 13.f, 15.6f}, {0.f, 15.6f, 18.4f}, {-14.f, 17.f, 20.4f}}, 30, 11, 0.07f); });
 		d.main = Gear::Refrain;
 	}
+	{ // The horse. All of her is one modelled body on her own skeleton.
+		FigureDef& d = Def(Look::Sable, "Sable", 1.f); d.mount = d.modelled = d.still = true;
+	}
 	{ // His sister: the same scarf colour as a sash, older than she should be.
 		FigureDef& d = Def(Look::Sister, "Sister", 0.88f); Wear w; w.skin = Mat::Skin; w.top = w.sleeve = Mat::Ivory; w.trouser = Mat::Ivory; w.belt = Mat::ClothTeal; w.trim = Mat::ClothTeal; w.cut = 3; w.robe = true; w.hem = 78.f; w.flare = 0.72f; w.bulk = 0.84f; Body(d, w);
 	}
@@ -440,7 +443,7 @@ std::vector<FigureDef> MakeFigures()
 	}
 	{ // Silk Widow: black silk, red wire, six thin spindles behind her.
 		FigureDef& d = Def(Look::SilkWidow, "SilkWidow", 1.16f); Wear w; w.skin = Mat::Mask; w.top = w.sleeve = Mat::Ink; w.trim = Mat::ClothRed; w.belt = Mat::ClothRed; w.trouser = Mat::Ink; w.cut = 3; w.robe = true; w.hem = 84.f; w.flare = 0.95f; w.bulk = 0.84f; Body(d, w); d.main = d.off = Gear::SpindleKnives; d.hands = 3;
-		With(d, Joint::Chest, [](Builder& b) { for (int i = 0; i < 3; ++i) { for (const float s : {-1.f, 1.f}) { const float e = 0.9f - 0.7f * static_cast<float>(i); const Vec3 a{-10.f, s * 6.f, 26.f}, c{-34.f, s * (34.f + 8.f * static_cast<float>(i)), 40.f + 34.f * e}, f{-20.f, s * (66.f + 6.f * static_cast<float>(i)), 26.f + 62.f * e - 30.f}; Rod(b, Mat::ArmorDark, a, c, 1.8f, 1.5f, 7); Rod(b, Mat::ArmorDark, c, f, 1.5f, 0.2f, 7); b.Ball(Mat::ClothRed, c, {2.4f, 2.4f, 2.4f}, 8, 6); } } });
+		Extra(d, Joint::Chest, [](Builder& b) { for (int i = 0; i < 3; ++i) { for (const float s : {-1.f, 1.f}) { const float e = 0.9f - 0.7f * static_cast<float>(i); const Vec3 a{-10.f, s * 6.f, 26.f}, c{-34.f, s * (34.f + 8.f * static_cast<float>(i)), 40.f + 34.f * e}, f{-20.f, s * (66.f + 6.f * static_cast<float>(i)), 26.f + 62.f * e - 30.f}; Rod(b, Mat::ArmorDark, a, c, 1.8f, 1.5f, 7); Rod(b, Mat::ArmorDark, c, f, 1.5f, 0.2f, 7); b.Ball(Mat::ClothRed, c, {2.4f, 2.4f, 2.4f}, 8, 6); } } });
 	}
 	{ // Antler King: bark, moss and a crown of thorns.
 		FigureDef& d = Def(Look::AntlerKing, "AntlerKing", 1.75f); d.p.shoulderW = 25.f; Wear w; w.skin = w.top = w.sleeve = Mat::Fur; w.trouser = Mat::Bark; w.trim = Mat::Leaf; w.belt = Mat::Bark; w.boot = Mat::Bark; w.cut = 1; w.face = false; w.bulk = 1.4f; w.robe = true; w.longSleeve = false; w.hem = 48.f; w.flare = 0.95f; Body(d, w); d.main = Gear::BriarSpear; d.hands = 2;
@@ -450,7 +453,7 @@ std::vector<FigureDef> MakeFigures()
 	{ // Moth Oracle: a mask between dusty wings.
 		FigureDef& d = Def(Look::MothOracle, "MothOracle", 1.33f); Wear w; w.skin = Mat::Mask; w.top = w.sleeve = Mat::ClothCream; w.trim = Mat::Gold; w.trouser = Mat::Ivory; w.cut = 7; w.face = false; w.robe = true; w.hem = 92.f; w.flare = 0.8f; w.bulk = 0.84f; Body(d, w); d.main = d.off = Gear::DustFans; d.hands = 3;
 		With(d, Joint::Head, [](Builder& b) { for (const float s : {-1.f, 1.f}) { Vec3 a{4.f, s * 3.f, 29.f}; for (int i = 0; i < 6; ++i) { const Vec3 c = a + Vec3(1.f, s * (2.f + static_cast<float>(i)), 5.f - 0.8f * static_cast<float>(i)); Rod(b, Mat::Fur, a, c, 0.6f, 0.5f, 5); Rod(b, Mat::Fur, a, a + Vec3(-3.f, s * 3.f, 3.f), 0.4f, 0.1f, 4); a = c; } b.Ball(Mat::Ink, {7.6f, s * 4.f, 18.f}, {1.6f, 2.6f, 3.2f}, 9, 7); } });
-		With(d, Joint::Back, [](Builder& b) { for (const float s : {-1.f, 1.f}) { std::vector<Vec3> g; const int cols = 9, rows = 7; for (int r = 0; r < rows; ++r) { for (int c = 0; c < cols; ++c) { const float u = static_cast<float>(c) / 8.f, v = static_cast<float>(r) / 6.f, a = Lerp(66.f, -62.f, u) * kDeg, len = (84.f - 26.f * std::fabs(std::sin(u * kPi * 1.5f))) * v; g.push_back({-4.f - 16.f * v * v, s * (6.f + std::cos(a) * len), std::sin(a) * len}); } } b.Smoothed(Mat::ClothCream, g, cols, rows, {60.f, 0.f, 0.f}); b.Smoothed(Mat::ClothCream, g, cols, rows, {60.f, 0.f, 0.f}, true); for (const float z : {24.f, -20.f}) { b.Ball(Mat::Ink, {-13.f, s * 48.f, z}, {4.f, 10.f, 10.f}, 12, 8); b.Ball(Mat::Gold, {-13.f, s * 48.f, z}, {4.6f, 6.4f, 6.4f}, 12, 8); b.Ball(Mat::Ink, {-13.f, s * 48.f, z}, {5.f, 3.f, 3.f}, 10, 6); } } });
+		Extra(d, Joint::Back, [](Builder& b) { for (const float s : {-1.f, 1.f}) { std::vector<Vec3> g; const int cols = 9, rows = 7; for (int r = 0; r < rows; ++r) { for (int c = 0; c < cols; ++c) { const float u = static_cast<float>(c) / 8.f, v = static_cast<float>(r) / 6.f, a = Lerp(66.f, -62.f, u) * kDeg, len = (84.f - 26.f * std::fabs(std::sin(u * kPi * 1.5f))) * v; g.push_back({-4.f - 16.f * v * v, s * (6.f + std::cos(a) * len), std::sin(a) * len}); } } b.Smoothed(Mat::ClothCream, g, cols, rows, {60.f, 0.f, 0.f}); b.Smoothed(Mat::ClothCream, g, cols, rows, {60.f, 0.f, 0.f}, true); for (const float z : {24.f, -20.f}) { b.Ball(Mat::Ink, {-13.f, s * 48.f, z}, {4.f, 10.f, 10.f}, 12, 8); b.Ball(Mat::Gold, {-13.f, s * 48.f, z}, {4.6f, 6.4f, 6.4f}, 12, 8); b.Ball(Mat::Ink, {-13.f, s * 48.f, z}, {5.f, 3.f, 3.f}, 10, 6); } } });
 	}
 	{ // Porcelain Regent: six arms, blue flowers, violet cracks.
 		FigureDef& d = Def(Look::PorcelainRegent, "PorcelainRegent", 2.15f); d.arms = 6; d.p.shoulderW = 25.f; d.p.shoulderZ = 34.f; Wear w; w.skin = Mat::Porcelain; w.top = w.sleeve = w.trouser = Mat::Porcelain; w.plate = Mat::Porcelain; w.plateTrim = Mat::PorcelainBlue; w.plates = w.gloves = true; w.trim = Mat::PorcelainBlue; w.belt = Mat::Ink; w.boot = Mat::Porcelain; w.cut = 1; w.face = false; w.bulk = 1.22f; Body(d, w); d.main = d.off = Gear::RegentSwords; d.hands = 3; d.halo = false;
@@ -487,7 +490,7 @@ std::vector<FigureDef> MakeFigures()
 	{ // Mute Choir: five veils sharing one body.
 		FigureDef& d = Def(Look::MuteChoir, "MuteChoir", 1.7f); Wear w; w.skin = Mat::Mask; w.top = w.sleeve = Mat::Snow; w.trim = Mat::Ink; w.trouser = Mat::Snow; w.belt = Mat::Ink; w.cut = 5; w.robe = true; w.hem = 92.f; w.flare = 1.05f; w.face = false; w.bulk = 1.04f; Body(d, w); d.main = Gear::HushBow;
 		With(d, Joint::Head, [](Builder& b) { b.Ball(Mat::Mask, {0.8f, 0.f, 16.f}, {8.8f, 7.6f, 11.4f}, 14, 10); Rod(b, Mat::Ink, {9.4f, -4.f, 10.f}, {9.4f, 4.f, 10.f}, 0.4f, 0.4f, 4); for (int i = 0; i < 5; ++i) { Rod(b, Mat::Ink, {9.6f, -3.6f + 1.8f * static_cast<float>(i), 8.6f}, {9.6f, -3.6f + 1.8f * static_cast<float>(i), 11.4f}, 0.3f, 0.3f, 4); } });
-		With(d, Joint::Chest, [](Builder& b) { for (const float s : {-1.f, 1.f}) { for (int i = 0; i < 2; ++i) { const Vec3 o{-8.f - 7.f * static_cast<float>(i), s * (24.f + 12.f * static_cast<float>(i)), 46.f - 14.f * static_cast<float>(i)}; b.Ball(Mat::Snow, o, {8.f, 8.f, 9.f}, 12, 9); b.Ball(Mat::Mask, o + Vec3(4.f, 0.f, -1.f), {5.4f, 5.4f, 7.f}, 10, 8); b.Ball(Mat::Ink, o + Vec3(9.f, 0.f, -4.f), {0.9f, 1.6f, 2.f}, 8, 6); Loft(b, Mat::Snow, {{o.z - 6.f, 7.f, 8.f, o.x, o.y}, {o.z - 30.f, 9.f, 10.f, o.x + 2.f, o.y * 0.8f}, {o.z - 54.f, 7.f, 8.f, o.x + 4.f, o.y * 0.5f}}, 12, 6, 0.1f); } } });
+		Extra(d, Joint::Chest, [](Builder& b) { for (const float s : {-1.f, 1.f}) { for (int i = 0; i < 2; ++i) { const Vec3 o{-8.f - 7.f * static_cast<float>(i), s * (24.f + 12.f * static_cast<float>(i)), 46.f - 14.f * static_cast<float>(i)}; b.Ball(Mat::Snow, o, {8.f, 8.f, 9.f}, 12, 9); b.Ball(Mat::Mask, o + Vec3(4.f, 0.f, -1.f), {5.4f, 5.4f, 7.f}, 10, 8); b.Ball(Mat::Ink, o + Vec3(9.f, 0.f, -4.f), {0.9f, 1.6f, 2.f}, 8, 6); Loft(b, Mat::Snow, {{o.z - 6.f, 7.f, 8.f, o.x, o.y}, {o.z - 30.f, 9.f, 10.f, o.x + 2.f, o.y * 0.8f}, {o.z - 54.f, 7.f, 8.f, o.x + 4.f, o.y * 0.5f}}, 12, 6, 0.1f); } } });
 	}
 	{ // Gate Sculptor: unfinished stone held together by bronze.
 		FigureDef& d = Def(Look::GateSculptor, "GateSculptor", 2.2f); d.p.shoulderW = 28.f; Wear w; w.skin = w.top = w.sleeve = w.trouser = w.boot = Mat::Stone; w.plate = Mat::StoneDark; w.plateTrim = Mat::Bronze; w.trim = Mat::Bronze; w.belt = Mat::Bronze; w.plates = w.gloves = true; w.cut = 1; w.face = false; w.bulk = 1.5f; Body(d, w); d.main = Gear::MasonStaff; d.hands = 2;
@@ -497,7 +500,7 @@ std::vector<FigureDef> MakeFigures()
 	{ // The Last Ferryman: straw hat, grey coat, a lantern where a heart would be.
 		FigureDef& d = Def(Look::LastFerryman, "LastFerryman", 1.33f); Wear w; w.skin = Mat::Ink; w.top = w.sleeve = Mat::ClothGrey; w.trim = Mat::SpiritViolet; w.trouser = Mat::Ink; w.belt = Mat::Rope; w.cut = 4; w.robe = true; w.hem = 90.f; w.flare = 0.95f; w.gloves = true; w.plate = Mat::Ink; w.face = false; w.bulk = 0.96f; Body(d, w); d.main = Gear::OarOfNight; d.hands = 2;
 		With(d, Joint::Head, [](Builder& b) { b.Ball(Mat::Ink, {0.f, 0.f, 16.f}, {9.f, 7.8f, 11.f}, 12, 9); for (const float s : {-1.f, 1.f}) { b.Ball(Mat::SpiritViolet, {8.4f, s * 3.2f, 16.6f}, {0.8f, 1.2f, 0.6f}, 7, 5); } });
-		With(d, Joint::Pelvis, [](Builder& b) { b.Lantern({10.f, 21.f, 2.f}, 0.34f); });
+		Extra(d, Joint::Pelvis, [](Builder& b) { b.Lantern({10.f, 21.f, 2.f}, 0.34f); });
 	}
 	for (const Measured& m : kPeople) { all[static_cast<size_t>(m.look)].p = m.p; }
 	for (FigureDef& d : all) { for (KitMesh& m : d.parts) { m.id = d.id; Bound(m); } }
@@ -532,6 +535,8 @@ Look LookOf(Foe f)
 	}
 }
 Look LookOf(Boss b) { return static_cast<Look>(static_cast<int>(Look::Bellkeeper) + static_cast<int>(b)); }
+/** Until the others have bodies of their own they borrow hers. */
+Look LookOf(Mount) { return Look::Sable; }
 Look LookOf(const Thing& t)
 {
 	if (t.kind == ThingKind::LostSpirit) { return Look::Shade; }

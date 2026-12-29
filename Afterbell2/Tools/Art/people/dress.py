@@ -371,12 +371,18 @@ class Tailor:
             i = int(d.argmax()); pick.append(i); d = np.minimum(d, np.linalg.norm(p - p[i], axis=1))
         return p[pick], q[pick], c
 
-    def locs(self, mat, count=150, length=(.045, .085), radius=.0068):
+    def locs(self, mat, count=150, length=(.045, .085), radius=.0068, fall=0.0):
+        """`fall` lets long ones hang from their own weight, parted off the face."""
         P, N, c = self.roots(count); vs, fs, base = [], [], 0
         for p, n in zip(P, N):
             L = self.rng.uniform(*length) * (1.1 if n[2] > .5 else .85); d = norm(n + self.rng.normal(0, .28, 3) + np.array([.10, 0, .15])); q = p - n * .004; line = [q]
+            if fall > 0:
+                front = smooth(p[0] - c[0], .0, .07); s = 1.0 if p[1] + self.rng.normal(0, .006) > 0 else -1.0
+                d = norm(n * .55 + self.rng.normal(0, .12, 3) + np.array([-.55 * front, s * .75 * front, -.15 * (1 - front)]))
             for i in range(7):
-                away = q - c; d = norm(d + np.array([0, 0, -.30 - .25 * (1 - n[2])]) + self.rng.normal(0, .16, 3) + norm(away) * .10); q = q + d * L / 7
+                away = q - c; d = norm(d + np.array([0, 0, -.30 - .25 * (1 - n[2]) - fall]) + self.rng.normal(0, .16 if fall <= 0 else .07, 3) + norm(away) * .10); q = q + d * L / 7
+                if fall > 0 and q[2] < c[2] + .055 and q[0] > c[0] + .02 and abs(q[1]) < .074:
+                    q = np.array([q[0], s * .074, q[2]])
                 out = q - c; r = np.linalg.norm(out); lim = np.linalg.norm(p - c) + .004
                 if r < lim:
                     q = c + out / r * lim

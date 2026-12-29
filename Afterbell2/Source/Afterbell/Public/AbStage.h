@@ -78,6 +78,8 @@ private:
 	void Dolls();
 	void Props();
 	void Cloth();
+	void Weave(UProceduralMeshComponent* Sheet, int32& Had, const ab::MeshPart& Part, ab::Mat Look);
+	void Storm();
 	void Cues();
 	void Mood(float DeltaSeconds);
 	void Weather(const FAbRegionLook& L, const FVector& Eye, float K);
@@ -93,6 +95,8 @@ private:
 	UPROPERTY() TObjectPtr<UAbHost> Host;
 	UPROPERTY() TObjectPtr<const UAbCatalogue> Book;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Scarves;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Reins;
+	UPROPERTY() TObjectPtr<UPointLightComponent> Spark;            // lightning
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Sprites;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pool;     // every shape ever made, so none is collected
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Voices;
@@ -103,7 +107,7 @@ private:
 	TArray<FDoll> Cast_;
 	TArray<FProp> Loose;
 	FLoop Ambience, Music, Rush;
-	int32 ScarfPoints = 0;
+	int32 ScarfPoints = 0, ReinPoints = 0;
 	bool bSpritesReady = false;
 	float Tide = 0.f;
 	// The light itself keeps only 8 bits a channel, too coarse to fade in small steps.

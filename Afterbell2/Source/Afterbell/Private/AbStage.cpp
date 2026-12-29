@@ -76,6 +76,9 @@ AAbStage::AAbStage()
 	Scarves = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Scarves"));
 	Scarves->SetupAttachment(RootComponent);
 	Scarves->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Reins = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Reins"));
+	Reins->SetupAttachment(RootComponent);
+	Reins->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Sprites = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Sprites"));
 	Sprites->SetupAttachment(RootComponent);
 	Sprites->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -147,6 +150,16 @@ void AAbStage::BeginPlay()
 		Lights.Add(L);
 	}
 	Bulbs.SetNum(Lights.Num());
+	Spark = NewObject<UPointLightComponent>(this);
+	Spark->SetMobility(EComponentMobility::Movable);
+	Spark->SetupAttachment(RootComponent);
+	Spark->IntensityUnits = ELightUnits::Candelas;
+	Spark->SetIntensity(0.f);
+	Spark->SetAttenuationRadius(2600.f);
+	Spark->SetLightColor(FLinearColor(0.42f, 0.78f, 1.f));
+	Spark->SetCastShadows(false);
+	Spark->SetVisibility(false);
+	Spark->RegisterComponent();
 	const auto Note = [this](const ab::Placement& P)
 	{
 		const FTransform At(FRotator(0.f, P.yaw, 0.f), AbTo::Vec(P.pos), AbTo::Vec(P.scale));
@@ -250,15 +263,20 @@ void AAbStage::Dolls()
 		}
 		if (D->Skin)
 		{
-			std::array<ab::Frame3, ab::kBones> Bones;
-			for (int32 I = 0; I < ab::kMainBones; ++I) { Bones[static_cast<size_t>(I)] = B.anim.World(static_cast<ab::Joint>(I)); }
-			ab::HalfBones(Bones);
+			std::array<ab::Frame3, ab::kBones> Own;
+			if (!B.steed)
+			{
+				for (int32 I = 0; I < ab::kMainBones; ++I) { Own[static_cast<size_t>(I)] = B.anim.World(static_cast<ab::Joint>(I)); }
+				ab::HalfBones(Own);
+			}
+			const int32 Count = B.steed ? ab::kHorseBones : ab::kBones;
 			// The component stands at the feet without a turn of its own, and every bone is measured from there.
 			const FVector Feet = AbTo::Vec(B.pose.pos);
-			FTransform Pose[ab::kBones + 1];
-			for (int32 I = 0; I < ab::kBones; ++I) { const ab::Frame3& F = Bones[static_cast<size_t>(I)]; Pose[I + 1] = FTransform(AbTo::Quat(F.m), (AbTo::Vec(F.pos) - Feet) / Def.scale); }
+			static_assert(ab::kHorseBones >= ab::kBones);
+			FTransform Pose[ab::kHorseBones + 1];
+			for (int32 I = 0; I < Count; ++I) { const ab::Frame3 F = B.steed ? B.steed->World(static_cast<ab::HB>(I)) : Own[static_cast<size_t>(I)]; Pose[I + 1] = FTransform(AbTo::Quat(F.m), (AbTo::Vec(F.pos) - Feet) / Def.scale); }
 			D->Skin->SetWorldTransform(FTransform(FQuat::Identity, Feet, FVector(Def.scale)));
-			D->Skin->Pose(MakeArrayView(Pose, ab::kBones + 1));
+			D->Skin->Pose(MakeArrayView(Pose, Count + 1));
 			if (!FMath::IsNearlyEqual(D->Fade, B.fade, 0.004f)) { D->Skin->SetCustomPrimitiveDataFloat(0, B.fade); }
 		}
 		static constexpr ab::Joint Hands[3] = {ab::Joint::Grip, ab::Joint::GripL, ab::Joint::Back};
@@ -271,6 +289,7 @@ void AAbStage::Dolls()
 			if (!FMath::IsNearlyEqual(D->Fade, B.fade, 0.004f)) { C->SetCustomPrimitiveDataFloat(0, B.fade); }
 		}
 		D->Fade = B.fade;
+		if (B.steed) { continue; }                // her hooves are heard in Cues
 		if (B.anim.footfalls != D->Falls)
 		{
 			D->Falls = B.anim.footfalls;
@@ -318,14 +337,8 @@ void AAbStage::Props()
 	for (int32 I = Loose.Num() - 1; I >= 0; --I) { if (!Loose[I].bSeen) { Give(Loose[I].Shape); Loose.RemoveAtSwap(I); } }
 }
 
-void AAbStage::Cloth()
+void AAbStage::Weave(UProceduralMeshComponent* Sheet, int32& Had, const ab::MeshPart& Part, ab::Mat Look)
 {
-	ab::MeshPart Part;
-	for (const std::unique_ptr<ab::Body>& B : Host->Core().Troupe.bodies)
-	{
-		if (!ab::GetFigure(B->look).scarf || B->veil != ab::Veil::None) { continue; }
-		for (const ab::Ribbon& R : B->anim.scarf) { ab::Cast::Cloth(R, Part); }
-	}
 	TArray<FVector> Points, Normals;
 	TArray<FVector2D> UV;
 	const int32 N = static_cast<int32>(Part.pos.size());
@@ -338,17 +351,41 @@ void AAbStage::Cloth()
 	static const TArray<FVector2D> NoUV;
 	static const TArray<FLinearColor> NoColour;
 	static const TArray<FProcMeshTangent> NoTangent;
-	if (N != ScarfPoints)
+	if (N != Had)
 	{
 		TArray<int32> Faces;
 		for (const uint32_t I : Part.idx) { Faces.Add(static_cast<int32>(I)); }
-		ScarfPoints = N;
-		if (N == 0) { Scarves->ClearAllMeshSections(); return; }
-		Scarves->CreateMeshSection_LinearColor(0, Points, Faces, Normals, UV, NoUV, NoUV, NoUV, NoColour, NoTangent, false);
-		const int32 Teal = static_cast<int32>(ab::Mat::ClothTeal);
-		if (Book->KitMaterials.IsValidIndex(Teal)) { Scarves->SetMaterial(0, Book->KitMaterials[Teal]); }
+		Had = N;
+		if (N == 0) { Sheet->ClearAllMeshSections(); return; }
+		Sheet->CreateMeshSection_LinearColor(0, Points, Faces, Normals, UV, NoUV, NoUV, NoUV, NoColour, NoTangent, false);
+		const int32 Slot = static_cast<int32>(Look);
+		if (Book->KitMaterials.IsValidIndex(Slot)) { Sheet->SetMaterial(0, Book->KitMaterials[Slot]); }
 	}
-	else if (N > 0) { Scarves->UpdateMeshSection_LinearColor(0, Points, Normals, UV, NoUV, NoUV, NoUV, NoColour, NoTangent); }
+	else if (N > 0) { Sheet->UpdateMeshSection_LinearColor(0, Points, Normals, UV, NoUV, NoUV, NoUV, NoColour, NoTangent); }
+}
+
+void AAbStage::Cloth()
+{
+	ab::MeshPart Teal, Hide;
+	for (const std::unique_ptr<ab::Body>& B : Host->Core().Troupe.bodies)
+	{
+		if (B->steed) { for (const ab::Ribbon& R : B->rein) { ab::Cast::Cloth(R, Hide); } }
+		if (!ab::GetFigure(B->look).scarf || B->veil != ab::Veil::None) { continue; }
+		for (const ab::Ribbon& R : B->anim.scarf) { ab::Cast::Cloth(R, Teal); }
+	}
+	Weave(Scarves, ScarfPoints, Teal, ab::Mat::ClothTeal);
+	Weave(Reins, ReinPoints, Hide, ab::Mat::Leather);
+}
+
+/** A bolt lights the street for a moment, and everything that mirrors it. */
+void AAbStage::Storm()
+{
+	ab::Vec3 At;
+	const float Power = Host->Core().Fx.Flash(At);
+	Spark->SetVisibility(Power > 0.01f);
+	if (Power <= 0.01f) { return; }
+	Spark->SetWorldLocation(AbTo::Vec(At) + FVector(0.0, 0.0, 60.0));
+	Spark->SetIntensity(Power * 260.f);
 }
 
 // ---- Frame ----
@@ -365,9 +402,13 @@ void AAbStage::Tick(float DeltaSeconds)
 		C.Fx.Tick(Step, C.Game, C.Troupe);
 		Cues();
 	}
+	// The world slows while an element is being picked.
+	const float Rate = Host->Holding() ? 1.f : C.Game.TimeScale();
+	if (!FMath::IsNearlyEqual(GetWorldSettings()->TimeDilation, Rate, 0.001f)) { UGameplayStatics::SetGlobalTimeDilation(this, Rate); }
 	Dolls();
 	Props();
 	Cloth();
+	Storm();
 	Mood(DeltaSeconds);
 	Loops(DeltaSeconds);
 	Fallback();
@@ -459,6 +500,12 @@ void AAbStage::Cues()
 		}
 	}
 	for (const ab::StepEvent& E : G.steps) { Play(ab::Hear(E), AbTo::Vec(E.pos)); }
+	for (const ab::Cast::Hoof& H : Host->Core().Troupe.hooves)
+	{
+		ab::Heard Beat = ab::Hoofbeat(G.stride.Riding() ? G.stride.floorTags : 0u, H.wet, H.speed);
+		Beat.volume *= FMath::Clamp(0.45f + 0.55f * H.force, 0.3f, 1.2f);
+		Play(Beat, AbTo::Vec(H.pos));
+	}
 }
 
 void AAbStage::Loop(FLoop& Channel, int32 Sound, float Loud, float DeltaSeconds, float Rate)

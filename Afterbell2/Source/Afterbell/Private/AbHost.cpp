@@ -131,6 +131,10 @@ const TCHAR* UAbHost::EventName(ab::Ev E)
 	case ab::Ev::Trial: return TEXT("Trial");
 	case ab::Ev::Fear: return TEXT("Fear");
 	case ab::Ev::Deny: return TEXT("Deny");
+	case ab::Ev::Cast: return TEXT("Cast");
+	case ab::Ev::Bolt: return TEXT("Bolt");
+	case ab::Ev::Burst: return TEXT("Burst");
+	case ab::Ev::Burn: return TEXT("Burn");
 	}
 	return TEXT("Unknown");
 }

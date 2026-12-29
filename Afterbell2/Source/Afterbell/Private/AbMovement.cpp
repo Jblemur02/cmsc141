@@ -42,7 +42,7 @@ void UAbMovement::Resize(float Height)
 void UAbMovement::Steer()
 {
 	const ab::Stride& S = UAbHost::Get(this)->Core().Game.stride;
-	const bool bNative = S.gait == ab::Gait::Ground || S.gait == ab::Gait::Slide || S.gait == ab::Gait::Roll;
+	const bool bNative = S.gait == ab::Gait::Ground || S.gait == ab::Gait::Slide || S.gait == ab::Gait::Roll || S.gait == ab::Gait::Ride;
 	if (bNative && S.grounded) { if (MovementMode != MOVE_Walking) { SetMovementMode(MOVE_Walking); } }
 	else if (MovementMode != MOVE_Custom || CustomMovementMode != static_cast<uint8>(S.gait)) { SetMovementMode(MOVE_Custom, static_cast<uint8>(S.gait)); }
 }

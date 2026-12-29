@@ -6,7 +6,7 @@ namespace ab
 namespace
 {
 constexpr int kStanceFloats = static_cast<int>(sizeof(Stance) / sizeof(float));
-static_assert(sizeof(Stance) == sizeof(float) * (12 * 3 + 7));
+static_assert(sizeof(Stance) == sizeof(float) * (12 * 3 + 8));
 Stance Blend(const Stance& a, const Stance& b, float t)
 {
 	Stance r;
@@ -208,6 +208,13 @@ PoseInput PoseOf(const Hero& h, const Stride& st)
 	p.gait = st.gait; p.gaitT = st.t; p.gaitHold = st.hold; p.grounded = st.grounded; p.wall = st.wall; p.ledge = st.ledge; p.hasHold = st.hasHold; p.awake = h.awake;
 	p.armed = st.gait != Gait::Climb && st.gait != Gait::Ledge && st.gait != Gait::Mantle && st.gait != Gait::Swing && st.gait != Gait::Swim;
 	p.main = static_cast<Gear>(static_cast<int>(h.Current())); p.off = OffHandOf(h.Current()); p.hands = GetWeapon(h.Current()).hands;
+	if (st.Riding())
+	{
+		// She faces where the horse does and turns at the waist to strike. The blade stays put away until then.
+		p.yaw = st.yaw; p.grounded = true;
+		p.twist = h.act == Act::Attack || h.act == Act::Cast || h.act == Act::Charge ? Clamp(Wrap180(h.yaw - st.yaw), -75.f, 75.f) : 0.f;
+		p.armed = h.act == Act::Attack || h.act == Act::Charge || h.act == Act::Guard;
+	}
 	return p;
 }
 PoseInput PoseOf(const Fighter& f, const BossFight* boss)
@@ -394,9 +401,16 @@ Stance Animator::Want(const PoseInput& in, const FigureDef& d, float& rate)
 	case Gait::Cloud: { const float w = std::sin(clock * 5.f); s.whole = {-26.f - 8.f * Smooth(200.f, 900.f, speed), 0.f, 4.f * w}; s.pivot = 100.f; Free(); s.hand[0] = {-14.f, -48.f, 26.f + 4.f * w}; s.hand[1] = {-14.f, 48.f, 26.f - 4.f * w}; s.blade = {-0.8f, 0.6f, 0.f}; s.foot[0] = {4.f, -8.f, 18.f + 5.f * w}; s.foot[1] = {-26.f, 9.f, 12.f - 5.f * w}; s.toe[0] = s.toe[1] = -44.f; rate = 8.f; break; }
 	case Gait::Hook: s.whole = {-20.f, 0.f, 0.f}; s.pivot = 100.f; Free(); s.hand[0] = {30.f, -8.f, 84.f}; s.hand[1] = {-24.f, 32.f, 0.f}; s.foot[0] = {-4.f, -8.f, 22.f}; s.foot[1] = {-30.f, 9.f, 12.f}; s.toe[0] = s.toe[1] = -40.f; rate = 14.f; break;
 	case Gait::Swim: { const float a = clock * 4.2f; s.whole = {-58.f, 0.f, 0.f}; s.pivot = 110.f; Free(); s.hand[0] = {24.f * std::cos(a) + 12.f, -36.f, 34.f + 26.f * std::sin(a)}; s.hand[1] = {24.f * std::cos(a) + 12.f, 36.f, 34.f + 26.f * std::sin(a)}; s.foot[0] = {-12.f + 13.f * std::sin(a * 1.6f), -10.f, 12.f}; s.foot[1] = {-12.f - 13.f * std::sin(a * 1.6f), 10.f, 12.f}; s.toe[0] = s.toe[1] = -50.f; rate = 10.f; break; }
+	case Gait::Ride:
+	{
+		const float quick = Smooth(700.f, 1900.f, speed);
+		s.join = 0.f; s.pelvis = {-3.f - 9.f * quick, 0.f, 0.f}; s.chest = {-2.f - 17.f * quick, 0.f, 0.f}; s.head = {4.f + 22.f * quick, in.look, 0.f}; s.hip = {}; rate = 12.f;
+		s.hand[0] = {26.f, -8.f, 2.f}; s.hand[1] = {26.f, 8.f, 2.f};
+		break;
+	}
 	default: break;
 	}
-	if (in.gait != Gait::Ground && in.gait != Gait::Air) { return s; }
+	if (in.gait != Gait::Ground && in.gait != Gait::Air && in.gait != Gait::Ride) { return s; }
 
 	const float h01 = in.hold > 0.f ? Clamp01(in.t / in.hold) : 0.f;
 	switch (in.act)
@@ -427,6 +441,45 @@ Stance Animator::Want(const PoseInput& in, const FigureDef& d, float& rate)
 	return s;
 }
 
+/** Puts a rider on the horse as it stands this very frame: seat in the saddle, feet in the stirrups, free hands on the reins. */
+void Animator::Sit(Stance& s, const PoseInput& in, const FigureDef& d, float w) const
+{
+	const HorseRig& h = *in.horse;
+	const HorseShape& S = GetShape(h.Who());
+	const Frame3 me{Mat3::From({0.f, facing, 0.f}), at};
+	const auto Local = [&](const Vec3& v) { return me.Inv(v) * (1.f / d.scale); };
+	const float quick = Smooth(700.f, 1900.f, Len2D(in.vel));
+	const Vec3 seat = Local(h.On(HB::Loin, S.seat));
+	const Vec3 fwd = me.m.Inv(h.World(HB::Loin).m.x), right = me.m.Inv(h.World(HB::Loin).m.y);
+	const float pitch = std::asin(Clamp(fwd.z, -1.f, 1.f)) / kDeg, roll = std::asin(Clamp(-right.z, -1.f, 1.f)) / kDeg;
+	// At speed she stands in the stirrups and lets her knees take the bounce.
+	const Vec3 calm{seat.x - 3.f, seat.y, seat.z + 11.f + 6.f * quick};
+	const Vec3 level{S.seat.x / d.scale - 3.f, seat.y, S.seat.z / d.scale + 11.f + 6.f * quick};
+	const float ease = 0.45f * quick * (1.f - Smooth(10.f, 26.f, std::fabs(seat.z - S.seat.z / d.scale)));
+	const Vec3 hip = Mix(calm, level, ease) - Vec3(0.f, 0.f, d.p.hip);
+	s.hip = Mix(s.hip, hip, w);
+	s.pelvis = Mix(s.pelvis, s.pelvis + Vec3(pitch * 0.55f, 0.f, roll * 0.9f), w);
+	s.chest = Mix(s.chest, s.chest + Vec3(-pitch * 0.5f, in.twist * 0.8f, -roll * 0.45f), w);
+	s.head.y = Lerp(s.head.y, s.head.y - in.twist * 0.15f, w);
+	s.whole = s.whole * (1.f - w); s.lift *= 1.f - w; s.knees = w;
+	for (int i = 0; i < 2; ++i)
+	{
+		Vec3 iron = S.stirrup; if (i == 0) { iron.y = -iron.y; }
+		const Vec3 f = Local(h.On(HB::Loin, iron));
+		s.foot[i] = Mix(s.foot[i], f + Vec3(-3.f, 0.f, 0.f), w); s.toe[i] = Lerp(s.toe[i], 9.f, w);
+	}
+	// The chest is where Solve will put it.
+	const Mat3 pelvis = Mat3::From(R(s.pelvis));
+	const Vec3 chest = Vec3(0.f, 0.f, d.p.hip) + s.hip + pelvis.Apply({d.p.lean, 0.f, d.p.waist});
+	const bool busy = in.act == Act::Attack || in.act == Act::Charge || in.act == Act::Guard || in.act == Act::Cast || in.act == Act::Heal || in.act == Act::Awaken;
+	for (int i = 0; i < 2; ++i)
+	{
+		if (i == 1 && busy) { continue; }
+		if (i == 0 && in.act == Act::Heal) { continue; }
+		const Vec3 rein = Local(h.On(HB::Neck1, S.horn + Vec3(17.f, i ? 7.f : -7.f, 17.f)));
+		s.hand[i] = Mix(s.hand[i], rein - chest, w);
+	}
+}
 void Animator::Limb(const Vec3& a, const Vec3& target, float l0, float l1, const Vec3& pole, Joint upper, Joint lower, Joint end, const Vec3& fwd, bool leg)
 {
 	const Vec3 d = target - a, n = Norm(d, {0.f, 0.f, -1.f});
@@ -467,7 +520,7 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 		const Mat3 foot = Mat3::From({s.toe[i], s.pelvis.y * 0.6f + side * 7.f, 0.f});
 		const Vec3 ankle = s.foot[i] + foot.Apply({-s.toe[i] < 0.f ? 0.f : 0.f, 0.f, p.ankle}) + Vec3(0.f, 0.f, std::max(0.f, std::sin(-s.toe[i] * kDeg)) * 12.f);
 		const Joint a = i ? Joint::LegR : Joint::LegL, b = i ? Joint::ShinR : Joint::ShinL, c = i ? Joint::FootR : Joint::FootL;
-		Limb(root, ankle, p.thigh, p.shin, pelvis.m.x + Vec3(0.f, side * 0.16f, 0.f) + pelvis.m.z * 0.15f, a, b, c, foot.x, true);
+		Limb(root, ankle, p.thigh, p.shin, pelvis.m.x + Vec3(0.f, side * (0.16f + 0.55f * s.knees), 0.f) + pelvis.m.z * (0.15f + 0.35f * s.knees), a, b, c, foot.x, true);
 		J(c).m = foot;
 	}
 	// Arms. The right hand leads, the left joins the shaft when asked.
@@ -562,7 +615,12 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	if ((in.gait == Gait::Ground && in.grounded && speed > 25.f) || in.gait == Gait::WallRun) { footfalls += static_cast<int>(std::floor(phase / kPi)) - static_cast<int>(std::floor(before / kPi)); }
 	phase = std::fmod(phase, 2.f * kPi);
 	if (in.gait == Gait::Climb || in.gait == Gait::Ledge) { climb += std::min(Len(moved), 30.f) / (in.gait == Gait::Climb ? 21.f : 17.f); }
-	at = in.pos; facing = in.yaw;
+	// Into the saddle and out of it the body travels, although the rules move her at once.
+	const bool rides = in.gait == Gait::Ride && in.horse;
+	if (rides != rode && !fresh && Dist(moved, {}) < 420.f) { swing = (at - in.pos); swingT = 0.f; }
+	rode = rides; swingT += dt;
+	const float gone = Smooth(0.f, 0.36f, swingT);
+	at = in.pos + (swingT < 0.36f ? swing * (1.f - gone) + Vec3(0.f, 0.f, 26.f * std::sin(gone * kPi)) : Vec3()); facing = in.yaw;
 	if (d.still) { const float hop = look == Look::Gull ? std::max(0.f, std::sin(clock * 3.f)) * 2.f * Smooth(4.f, 20.f, speed) : 0.f; for (Frame3& f : joints) { f = {}; } joints[0].pos = {0.f, 0.f, hop}; fresh = false; return; }
 	if (d.beast) { Beast(in, d); fresh = false; return; }
 
@@ -589,6 +647,8 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	// Full turns must not unwind the long way round.
 	for (float Vec3::*axis : {&Vec3::x, &Vec3::y, &Vec3::z}) { now.whole.*axis += 360.f * std::round((want.whole.*axis - now.whole.*axis) / 360.f); }
 	now = fresh ? want : Blend(want, now, std::exp(-rate * dt));
+	if (in.horse && in.gait == Gait::Ride) { Sit(now, in, d, Smooth(0.f, 0.34f, in.gaitT)); }
+	else { now.knees = 0.f; }
 	Solve(now, d);
 
 	if (d.arms > 2)
@@ -627,7 +687,7 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 		{
 			const Vec3 root = c.Apply(Vec3(i ? -11.5f : -8.f, i ? -11.f : -15.f, 41.f - 3.f * static_cast<float>(i)) * d.scale);
 			if (scarf[i].p.empty() || fresh) { scarf[i].Start(root, i ? 9 : 11, 10.5f, i ? 13.f : 16.f); for (size_t k = 1; k < scarf[i].p.size(); ++k) { scarf[i].p[k] = scarf[i].old[k] = root + back * (7.f * static_cast<float>(k)) - Vec3(0.f, 0.f, 7.f * static_cast<float>(k)); } }
-			scarf[i].Tick(dt, root, back + c.m.y * (i ? -0.8f : -1.5f), wind, in.pos.z, in.pos, 21.f);
+			scarf[i].Tick(dt, root, back + c.m.y * (i ? -0.8f : -1.5f), wind, in.pos.z, rides ? World(Joint::Pelvis).pos - Vec3(0.f, 0.f, 60.f) : in.pos, 21.f);
 		}
 	}
 	fresh = false;

@@ -1,0 +1,40 @@
+// Bone frames of the horse in many moments, for the sculptor and for contact sheets. "rest" writes the skeleton the body is modelled around.
+#include "ab/Horse.h"
+#include <cstdio>
+#include <cstring>
+using namespace ab;
+static void Put(std::FILE* f, const Frame3& x) { for (const Vec3& v : {x.pos, x.m.x, x.m.y, x.m.z}) { std::fprintf(f, " %.4f %.4f %.4f", static_cast<double>(v.x), static_cast<double>(v.y), static_cast<double>(v.z)); } }
+int main(int argc, char** argv)
+{
+	if (argc < 3) { return 1; }
+	std::FILE* f = std::fopen(argv[1], "w");
+	if (!f) { return 1; }
+	if (!std::strcmp(argv[2], "rest"))
+	{
+		const auto& r = HorseRig::Standing(Mount::Sable);
+		for (int i = 0; i < kHorseBones; ++i) { std::fprintf(f, "%s", HorseBoneName(i)); Put(f, r[static_cast<size_t>(i)]); std::fprintf(f, "\n"); }
+		std::fclose(f); return 0;
+	}
+	const auto Line = [&](const char* name, const HorseRig& h) { std::fprintf(f, "%s", name); for (const Frame3& b : h.bones) { Put(f, b); } std::fprintf(f, "\n"); };
+	const float paces[] = {150.f, 400.f, 750.f, 1300.f, 1950.f};
+	const char* names[] = {"walk", "trot", "canter", "gallop", "race"};
+	const float dt = 1.f / 120.f;
+	for (int g = 0; g < 5; ++g)
+	{
+		HorseRig h; h.Reset(Mount::Sable); HorseInput in; in.pace = paces[g]; in.ridden = true;
+		for (int i = 0; i < 480; ++i) { in.pos.x += in.pace * dt; h.Tick(dt, in); }
+		int next = 0; float last = 2.f;
+		for (int i = 0; i < 900 && next < 8; ++i) { in.pos.x += in.pace * dt; h.Tick(dt, in); const float aim = static_cast<float>(next) / 8.f; if ((next == 0 && h.phase < last && last > 0.8f && h.phase < 0.2f) || (next > 0 && h.phase >= aim)) { char n[32]; std::snprintf(n, sizeof n, "%s%d", names[g], next); Line(n, h); ++next; } last = h.phase; }
+	}
+	{
+		HorseRig h; h.Reset(Mount::Sable); HorseInput in;
+		for (int i = 0; i < 200; ++i) { h.Tick(dt, in); } Line("stand", h);
+		h.Rear(); for (int i = 0; i < 65; ++i) { h.Tick(dt, in); } Line("rear", h);
+		in.pace = 1300.f; for (int i = 0; i < 240; ++i) { in.pos.x += in.pace * dt; h.Tick(dt, in); }
+		in.grounded = false; in.rise = 730.f; int n = 0; for (int i = 0; i < 98; ++i) { in.pos.x += in.pace * dt; in.pos.z += in.rise * dt; in.rise -= 1780.f * dt; h.Tick(dt, in); if (i == 14 || i == 46 || i == 88) { char t[16]; std::snprintf(t, sizeof t, "jump%d", n++); Line(t, h); } }
+		in.grounded = true; in.pos.z = 0.f; in.rise = 0.f; for (int i = 0; i < 12; ++i) { in.pos.x += in.pace * dt; h.Tick(dt, in); } Line("land", h);
+		in.braking = true; for (int i = 0; i < 40; ++i) { in.pace = std::max(0.f, in.pace - 2600.f * dt); in.pos.x += in.pace * dt; h.Tick(dt, in); } Line("brake", h);
+	}
+	std::fclose(f);
+	return 0;
+}

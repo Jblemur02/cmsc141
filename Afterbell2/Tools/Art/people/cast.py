@@ -73,7 +73,10 @@ class Outfit:
             if p is not None:
                 d = np.abs(p.v[:, 2] - (self.waist - .012)); near = np.hypot(p.v[:, 0], p.v[:, 1]) < .24; p.v[:, :2] *= (1 - by * (1 - smooth(d, .035, .13)) * near)[:, None]
         if hasattr(self, "legs"):
-            tuck(self.legs, self.skirt, .045, .075)
+            long = self.skirt.v[:, 2].min() < .22 * self.k
+            if long:  # nothing but the feet shows under a robe
+                slim(self.legs, self.H, .34, self.waist - .10, self.waist - .32)
+            under_hem(self.legs, self.skirt); tuck(self.legs, self.skirt, .20 if long else .045, .075); crumbs(self.legs)
 
     def around(self):
         return [x.v for x in (getattr(self, "skirt", None), getattr(self, "legs", None)) if x is not None] + [torso_only(self.t, self.shirt.v) if hasattr(self, "shirt") else self.skin]
@@ -155,7 +158,7 @@ class Outfit:
     def legplates(self, mat, trim=None, thigh=(.18, .94), shin=(.10, .86), rows=(7, 7), wide=.075):
         if hasattr(self, "legs") and rows[1]:  # loose cloth would bulge through the greaves
             from scipy.spatial import cKDTree
-            _, i = cKDTree(self.t.v).query(self.legs.v); m = np.char.startswith(self.t.part[i], "shin") & (self.t.t[i] > shin[0] + .06); f = [k for k, y in enumerate(self.legs.f) if not all(m[j] for j in y)]; self.legs.uv = [self.legs.uv[k] for k in f] if self.legs.uv else None; self.legs.f = [self.legs.f[k] for k in f]
+            knee = self.H["lowerleg01.L"][2]; slim(self.legs, self.H, .45, knee + .10, knee - .02); _, i = cKDTree(self.t.v).query(self.legs.v); m = np.char.startswith(self.t.part[i], "shin") & (self.t.t[i] > shin[0] + .06); f = [k for k, y in enumerate(self.legs.f) if not all(m[j] for j in y)]; self.legs.uv = [self.legs.uv[k] for k in f] if self.legs.uv else None; self.legs.f = [self.legs.f[k] for k in f]; crumbs(self.legs)
         for s in "LR":
             for (a, b), (lo, hi), n, name in ((("upperleg01", "lowerleg01"), thigh, rows[0], "thigh"), (("lowerleg01", "foot"), shin, rows[1], "shin")):
                 if not n:
@@ -242,7 +245,7 @@ def chanter(_):
 
 def bulwark(_):
     o = Outfit(1.86, .9, gender=1, age=.55, muscle=.95, weight=.85, height=.6, ideal=.3, race=WEST, details={"torso/torso-scale-horiz-incr": .4, "neck/neck-scale-horiz-incr": .6})
-    o.trousers("ink", 1.62, .05); o.top("ink", 1.92, .012, .016); o.coat("hakama", o.H["lowerleg01.L"][2] - .04, 1.3, 20, 8); o.boots("blackleather", .5)
+    o.trousers("ink", 1.62, .05); o.top("ink", 1.92, .012, .016); o.coat("hakama", o.H["lowerleg01.L"][2] - .04, 1.3, 20, 8); o.boots("blackleather", .80)
     o.vest("bronze", "lace", .046, .052, "lacquer"); o.pauldrons("bronze", "lace", 5, .046, .046, -.05, 82, "lacquer", .22, .024); o.sash("maroon", "leather", .09, buckle="bronze"); o.tassets("bronze", "lace", .36, .056, .048, trim="lacquer", start=-.045, grow=.26); o.legplates("bronze", "lacquer", rows=(0, 5), shin=(.06, .84), wide=.09)
     o.bracers("bronze", "lacquer", .16, .92); o.gloves("blackleather"); o.headskin("ink"); o.add(helmet(o.t, "bronze", "lacquer", None, "bronze", "lace", crest="gold")); m = o.mask("lacquer", (.098, .080, .118), (.020, 0, -.034))
     for s in (1, -1):
@@ -310,7 +313,7 @@ def townsfolk(size, gender, age, race, tone, top, low, trim, sash, seed, robe=Fa
             o.add(straw(o.t, "straw", .28, .125, cord="ink", tilt=3))
         if extra:
             extra(o)
-        return o.done(dict(tone=tone, brow=(.05, .04, .035) if colour != "greyhair" else (.55, .53, .50), beard=stubble, blush=.35, seed=seed, age=old, brow_thick=1.1 if gender > .5 else .85, liner=0 if gender > .5 else .35, lips=(.52, .27, .23) if gender > .5 else (.60, .24, .22)), dict(iris=(.13 + .1 * rng.random(), .075, .04)))
+        return o.done(dict(tone=tone, brow=(.05, .04, .035) if colour != "greyhair" else (.55, .53, .50), beard=stubble, goatee=getattr(o, "goatee", 0.0), blush=.35, seed=seed, age=old, brow_thick=1.1 if gender > .5 else .85, liner=0 if gender > .5 else .35, lips=(.52, .27, .23) if gender > .5 else (.60, .24, .22)), dict(iris=(.13 + .1 * rng.random(), .075, .04)))
     return make
 
 
@@ -326,7 +329,7 @@ def cape(mat):
 
 
 def aged(o):
-    o.add(beard(o.t, "greyhair", .10, 120))
+    o.goatee = .95       # painted by the skin, which looks better this short than strands do
 
 
 def apron(mat):
@@ -346,7 +349,7 @@ def sister(_):
     o = Outfit(1.62, .2, .2, gender=0, age=.36, muscle=.4, weight=.22, height=.45, ideal=.9, race=(.62, .18, .20), details={"head/head-scale-horiz-decr": .2, "nose/nose-width2-decr": .3, "eyes/*-eye-scale-incr": .35, "cheek/*-cheek-bones-incr": .3})
     o.trousers("cream", 1.7, .02); o.top("ivory", .55, .014, .022); o.coat("ivory", .07, 1.55, 6, 10, .07); o.boots("cream", .86)
     o.sleeves("ivory", 1.92, .100, .20); o.cross("teal", .036, .005); o.sash("teal", "cream", .12, tails="teal", tail_len=.5)
-    o.add(o.t.cap("hair", .003), o.t.locs("hair", 170, (.10, .17), .0060))
+    o.add(o.t.cap("hair", .003), o.t.locs("hair", 190, (.13, .20), .0058, fall=.55))
     return o.done(dict(tone=(.52, .34, .24), brow=(.06, .045, .04), blush=.35, seed=21, brow_thick=.8, liner=.4, lips=(.50, .24, .21)), dict(iris=(.20, .115, .05)))
 
 
@@ -451,8 +454,8 @@ def snowmarshal(_):
     for i in range(620):  # fur over the shoulders
         a = TAU * rng.random(); r = .06 + .13 * rng.random(); h = tr.find_nearest(Vector((c[0] - .01 + math.cos(a) * r, math.sin(a) * r * 1.5, c[2] + .03))); q, z = np.array(h[0]), np.array(h[1]); d = norm(np.array([math.cos(a), math.sin(a), -.35]) + z * .8 + rng.normal(0, .25, 3)); L = rng.uniform(.05, .10); parts.append(o.t.tube([q, q + d * L * .5 + z * .012, q + d * L + [0, 0, -.025]], np.array([.0065, .0075, .001]), 4))
     o.add(join("fur", parts, "snowfur", "Chest", .8)); n, m = 40, 60; rd = Round(o.t, [torso_only(o.t, o.shirt.v), o.skirt.v], [0, 0, 0], (0, 0, 1), np.linspace(o.H["lowerleg01.L"][2], o.H["upperarm01.L"][2], 14), pad=.05, near=.03, ease=4); a = np.radians(np.linspace(100, 260, m)); z = np.linspace(o.H["upperarm01.L"][2] + .02, .16, n); v = np.concatenate([rd.point(a, np.full(m, x), .010 + .22 * (i / n) ** 1.4 + .018 * np.sin(a * 17) * (i / n)) for i, x in enumerate(z)]); v[:, 2] = np.repeat(z, m); pin = np.repeat(1 - smooth(np.linspace(0, 1, n), .01, .06), m); f = dress.grid(None, None, n, m)
-    p = Piece("cloak", o.t.drape(v, f, pin, 34, .02, bend=1.5, extra=[(o.skirt.v, o.skirt.f)]), f, "navy", "skirt", keep=.8); p.grid = (n, m, False); o.add(outward(p, np.array([.3, 0, .8]))); o.add(helmet(o.t, "iron", "gold", "white", "iron", "navy", crest="gold")); o.add(beard(o.t, "greyhair", .13, 170, width=1.5), cropped(o.t, "greyhair", 120), o.t.cap("greyhair", .002))
-    return o.done(dict(tone=(.80, .64, .56), brow=(.75, .74, .73), blush=1.0, seed=33, age=.9, beard=.3, brow_thick=1.6), dict(iris=(.45, .62, .75)))
+    p = Piece("cloak", o.t.drape(v, f, pin, 34, .02, bend=1.5, extra=[(o.skirt.v, o.skirt.f)]), f, "navy", "skirt", keep=.8); p.grid = (n, m, False); clear_of(p, [x for x in o.out if x.name in ("skirtplates", "vest", "breast", "rim", "sash", "belt")]); o.add(outward(p, np.array([.3, 0, .8]))); o.add(helmet(o.t, "iron", "gold", "white", "iron", "navy", crest="gold")); o.add(cropped(o.t, "greyhair", 120), o.t.cap("greyhair", .002))
+    return o.done(dict(tone=(.80, .64, .56), brow=(.75, .74, .73), blush=1.0, seed=33, age=.9, beard=.3, goatee=1.0, brow_thick=1.6), dict(iris=(.45, .62, .75)))
 
 
 def mutechoir(_):
@@ -473,7 +476,7 @@ def lastferryman(_):
     o.sleeves("grey", 1.85, .12, .22); o.cross("ink", .050, .006); o.sash("tan", None, .06, tails="tan", tail_len=.5); o.cords("tan", ((30, 110, .10), (250, 330, .10))); cape("straw")(o); o.headskin("ink"); k = o.mask("ink", (.090, .072, .115), (.012, 0, -.022))
     for s in (1, -1):
         o.add(mark(o.t, k, [(s * .022, .010), (s * .034, .013), (s * .046, .010)], .007, "violet"))
-    o.add(straw(o.t, "straw", .36, .15, cord="ink", tilt=5)); o.gloves("ink"); o.add(beard(o.t, "greyhair", .16, 130))
+    o.add(straw(o.t, "straw", .36, .15, cord="ink", tilt=5)); o.gloves("ink")
     return o.done(None, None, False)
 
 

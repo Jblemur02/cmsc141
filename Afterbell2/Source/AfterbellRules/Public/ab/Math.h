@@ -93,6 +93,16 @@ struct Mat3
 	}
 };
 
+/** A place and a turn. */
+struct Frame3
+{
+	Mat3 m;
+	Vec3 pos;
+	Vec3 Apply(const Vec3& v) const { return m.Apply(v) + pos; }
+	Vec3 Inv(const Vec3& v) const { return m.Inv(v - pos); }
+	Frame3 operator*(const Frame3& o) const { return {m * o.m, Apply(o.pos)}; }
+};
+
 struct Xform
 {
 	Vec3 pos;

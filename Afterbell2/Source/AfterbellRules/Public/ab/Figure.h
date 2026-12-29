@@ -1,5 +1,6 @@
 #pragma once
 #include "ab/Kit.h"
+#include "ab/Horse.h"
 #include "ab/Stride.h"
 #include <array>
 
@@ -12,7 +13,8 @@ enum class Look : uint8_t
 {
 	Ren, Sister, Town0, Town1, Town2, Town3, Town4, Town5, Cat, Deer, Gull, Shade,
 	Watchman, Halberdier, Slinger, Chanter, Hound, Bulwark, Veiled, Husk, Singer, Dummy,
-	Bellkeeper, SilkWidow, AntlerKing, MothOracle, PorcelainRegent, KeelEater, KilnSaint, GlassDancer, SnowMarshal, MuteChoir, GateSculptor, LastFerryman, Count
+	Bellkeeper, SilkWidow, AntlerKing, MothOracle, PorcelainRegent, KeelEater, KilnSaint, GlassDancer, SnowMarshal, MuteChoir, GateSculptor, LastFerryman,
+	Sable, Count
 };
 constexpr int kLooks = static_cast<int>(Look::Count);
 
@@ -50,6 +52,7 @@ struct FigureDef
 	int hands = 1;                 // 1, 2 or 3 as in WeaponDef
 	Gear main = Gear::None, off = Gear::None;
 	bool scarf = false, halo = false;
+	bool mount = false;            // moved by a HorseRig instead of an Animator
 	bool modelled = false;         // drawn as one skinned body. `parts` then only holds what is added to it.
 	std::array<KitMesh, kJoints> parts;
 	size_t Triangles() const { size_t n = 0; for (const KitMesh& k : parts) { n += k.Triangles(); } return n; }
@@ -59,6 +62,7 @@ AFTERBELLRULES_API const KitMesh& GetGear(Gear g);
 AFTERBELLRULES_API Look LookOf(Foe f);
 AFTERBELLRULES_API Look LookOf(Boss b);
 AFTERBELLRULES_API Look LookOf(const Thing& t);
+AFTERBELLRULES_API Look LookOf(Mount m);
 /** What a weapon puts in the left hand, if anything. */
 AFTERBELLRULES_API Gear OffHandOf(Weapon w);
 
@@ -80,16 +84,11 @@ struct PoseInput
 	float awake = 0.f;
 	Gear main = Gear::None, off = Gear::None;
 	int hands = 1;
+	const HorseRig* horse = nullptr; // under the rider, already moved this frame
+	float twist = 0.f;             // how far a rider turns to strike
 };
 AFTERBELLRULES_API PoseInput PoseOf(const Hero& h, const Stride& s);
 AFTERBELLRULES_API PoseInput PoseOf(const Fighter& f, const BossFight* boss = nullptr);
-
-struct Frame3
-{
-	Mat3 m;
-	Vec3 pos;
-	Vec3 Apply(const Vec3& v) const { return m.Apply(v) + pos; }
-};
 
 /** Bones of a modelled body: the first fifteen joints, then one between each pair of neighbours that takes half of the turn, so that elbows and shoulders keep their shape. */
 constexpr int kMainBones = 15, kBones = 29;
@@ -115,6 +114,7 @@ struct Stance
 	Vec3 whole;                             // turns the entire figure about its middle
 	float toe[2] = {0.f, 0.f};
 	float elbow = 0.f, elbowL = 0.f;        // 0 hangs, 1 lifted
+	float knees = 0.f;                      // 1 round the ribs of a horse
 	float join = 0.f;                       // left hand sits on the shaft
 	float pivot = 90.f, lift = 0.f;
 };
@@ -139,6 +139,7 @@ public:
 private:
 	void Solve(const Stance& s, const FigureDef& d);
 	void Beast(const PoseInput& in, const FigureDef& d);
+	void Sit(Stance& s, const PoseInput& in, const FigureDef& d, float w) const;
 	Stance Want(const PoseInput& in, const FigureDef& d, float& rate);
 	Stance Rest(const PoseInput& in, const FigureDef& d) const;
 	void Strike(Stance& s, const PoseInput& in, const FigureDef& d) const;
@@ -148,7 +149,9 @@ private:
 	bool fresh = true;
 	float phase = 0.f, clock = 0.f, climb = 0.f, drop[2] = {0.f, 0.f}, run = 0.f;
 	Stance now;
-	Vec3 at, lastPos;
+	Vec3 at, lastPos, swing;                // swing: from where she was to the saddle, or back, while it fades
+	bool rode = false;
+	float swingT = 9.f;
 	float facing = 0.f;
 	Gear held = Gear::None, stowed = Gear::None;
 };

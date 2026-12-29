@@ -110,6 +110,36 @@ def on_arm(t, v, side, start=.40, radius=.078):
     return out
 
 
+def slim(piece, h, k, top, full):
+    """Draws leg cloth towards the leg inside it: not at all at height `top`, by `k` from `full` down."""
+    for s in "LR":
+        line = np.array([h[f"{b}.{s}"] for b in ("upperleg01", "lowerleg01", "foot")]); v = piece.v; on = (v[:, 1] > 0) == (line[1, 1] > 0); z = np.clip(v[:, 2], line[2, 2], line[0, 2])
+        c = np.stack([np.interp(z, line[::-1, 2], line[::-1, i]) for i in (0, 1)], 1); w = (k * np.clip((top - v[:, 2]) / max(top - full, 1e-6), 0, 1) * on)[:, None]; piece.v[:, :2] = v[:, :2] * (1 - w) + c * w
+
+
+def crumbs(piece, least=.08):
+    """Forgets the small scraps that are left when most of a layer has been cut away."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    if not piece.f:
+        return
+    e = np.array([(q[i], q[i - 1]) for q in piece.f for i in range(len(q))]); n = len(piece.v); _, g = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False)
+    own = np.array([g[q[0]] for q in piece.f]); size = np.bincount(own, minlength=g.max() + 1); keep = [i for i, a in enumerate(own) if size[a] >= least * size.max() and size[a] > 24]
+    piece.uv = [piece.uv[i] for i in keep] if piece.uv else None; piece.f = [piece.f[i] for i in keep]
+
+
+def clear_of(piece, others, gap=.014, wide=5.0, tall=.035):
+    """Moves hanging cloth outward until it hangs over what is worn beneath it."""
+    q = np.concatenate([o.v for o in others]); a, r = np.degrees(np.arctan2(q[:, 1], q[:, 0])), np.hypot(q[:, 0], q[:, 1]); v = piece.v; b, s = np.degrees(np.arctan2(v[:, 1], v[:, 0])), np.hypot(v[:, 0], v[:, 1]); need = np.zeros(len(v))
+    for i in range(len(v)):
+        m = (np.abs((a - b[i] + 180) % 360 - 180) < wide) & (np.abs(q[:, 2] - v[i, 2]) < tall); need[i] = max(0, r[m].max() + gap - s[i]) if m.any() else 0
+    n, m = piece.grid[:2]; g = need.reshape(n, m)
+    for i in range(1, n):  # what is pushed out above stays out below
+        g[i] = np.maximum(g[i], g[i - 1] * .985)
+    from scipy import ndimage
+    g = np.maximum(ndimage.gaussian_filter(g, (1.2, 2.0), mode="nearest"), g * .8).reshape(-1); piece.v[:, 0] += np.cos(np.radians(b)) * g; piece.v[:, 1] += np.sin(np.radians(b)) * g
+
+
 def tuck(inner, outer, reach=.035, edge=.012, only=None):
     """Drops the faces of an inner layer that lie under an outer one, so that nothing pokes through."""
     from scipy.spatial import cKDTree
@@ -130,6 +160,19 @@ def tuck(inner, outer, reach=.035, edge=.012, only=None):
     if group is not None and len(group) == len(hit):
         inner.group = np.unique(group[used], return_inverse=True)[1]
     inner.uv = [inner.uv[k] for k in keep] if inner.uv is not None else None; inner.f = [[back[i] for i in inner.f[k]] for k in keep]; inner.v = inner.v[used]
+
+
+def under_hem(inner, outer, gap=.011, bloom=.85):
+    """Draws trousers in below a tunic's hem and lets them fill out again further down."""
+    from scipy.spatial import cKDTree
+    o = outer.v; a = np.arctan2(o[:, 1], o[:, 0]); r = np.hypot(o[:, 0], o[:, 1]); k = 48
+    b = ((a + math.pi) / (2 * math.pi) * k).astype(int) % k; hem = np.array([o[b == i, 2].min() if (b == i).any() else np.nan for i in range(k)])
+    ok = ~np.isnan(hem); hem = np.interp(np.arange(k), np.arange(k)[ok], hem[ok]); hem = (np.roll(hem, 1) + hem * 2 + np.roll(hem, -1)) / 4
+    tree = cKDTree(np.column_stack([np.cos(a) * .22, np.sin(a) * .22, o[:, 2]])); p = inner.v; A = np.arctan2(p[:, 1], p[:, 0]); R = np.hypot(p[:, 0], p[:, 1])
+    h = np.interp(((A + math.pi) / (2 * math.pi) * k) % k, np.arange(k + 1), np.append(hem, hem[0])); near = p[:, 2] < h + .16
+    q = tree.query(np.column_stack([np.cos(A) * .22, np.sin(A) * .22, np.maximum(p[:, 2], h + .004)]), 6)[1]; most = r[q].min(1) - gap + np.maximum(h - p[:, 2], 0) * bloom
+    w = .012; soft = most - w * np.log1p(np.exp(np.clip((most - R) / w, -50, 50))) + 0.0; new = np.where(near, np.minimum(R, np.where(R > most - 3 * w, soft, R)), R)
+    p[:, :2] *= (new / np.maximum(R, 1e-6))[:, None]
 
 
 def collar(t, on, mat, low, wide=.045, thick=.005, back=.012, lift=.002, left_over=True, end=.085, deep=.125, name="collar"):

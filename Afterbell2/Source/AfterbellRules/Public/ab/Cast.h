@@ -20,6 +20,8 @@ struct Body
 	float awake = 0.f;
 	Animator anim;
 	PoseInput pose;
+	std::unique_ptr<HorseRig> steed; // a mount's own skeleton
+	Ribbon rein[2];                  // left and right, from the bit to the rider's hands
 	// Bookkeeping.
 	bool seen = false, fresh = true;
 	float left = 1e9f;               // seconds a ghost still lives
@@ -45,6 +47,7 @@ public:
 	// One line each: the Windows compiler refuses a list of these in an exported class.
 	static constexpr int kHeroKey = 1;
 	static constexpr int kSisterKey = 2;
+	static constexpr int kSteedKey = 3;
 	static constexpr int kFoeKey = 1000;
 	static constexpr int kThingKey = 100000;
 	static constexpr int kGhostKey = 1000000;
@@ -52,11 +55,14 @@ public:
 	static constexpr int kMostThings = 40;
 	std::vector<std::unique_ptr<Body>> bodies;
 	std::vector<Model> models;
+	/** Hooves that came down in the last Tick. */
+	struct Hoof { Vec3 pos; float force; float speed; bool wet; };
+	std::vector<Hoof> hooves;
 
 	Cast() = default;
 	Cast(const Cast&) = delete;
 	Cast& operator=(const Cast&) = delete;
-	void Clear() { bodies.clear(); models.clear(); ghosts = 0; }
+	void Clear() { bodies.clear(); models.clear(); hooves.clear(); ghosts = 0; }
 	/** Call after Game::Tick with that frame's events still in place. */
 	void Tick(float dt, const Game& g);
 	const Body* Find(int key) const;
