@@ -116,7 +116,7 @@ def build(name, t, pieces, folder, ratios=(1.0,), uv_scale=5.0, extra=None):
             for q, c in zip(p.f, uv):
                 r = [s.add((id(p), i, round(float(c[k][0]), 4), round(float(c[k][1]), 4)), (p.v[i], n[i], c[k], ao[i], top[i], bw[i])) for k, i in enumerate(q)]
                 for k in range(1, len(r) - 1):
-                    s.idx += [r[0], r[k + 1], r[k]]
+                    s.idx += [r[0], r[k], r[k + 1]]
         lods.append(sheets)
     with open(f"{folder}/{name}.abm", "wb") as f:
         put = lambda k, *a: f.write(struct.pack("<" + k, *a))

@@ -149,11 +149,11 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		for (Trail& k : trails) { if (k.key == b->key) { t = &k; } }
 		if (!t) { trails.emplace_back(); t = &trails.back(); t->key = b->key; }
 		t->live = true; t->idle = 0.f;
-		t->tint = b->veil == Veil::Echo ? kEcho : (b->key == Cast::kHeroKey ? BladeTint(g.duel.hero.Current()) : (m.Unblockable() ? kDanger : Tint{2.8f, 2.5f, 2.1f, 1.f}));
+		t->tint = b->veil == Veil::Echo ? kEcho : (b->key == Cast::kHeroKey ? BladeTint(g.duel.hero.Current()) : (m.Unblockable() ? kDanger : Tint{0.9f, 0.85f, 0.8f, 1.f}));
 		if (b->key == Cast::kHeroKey && b->awake > 0.f) { t->tint = {t->tint.r * 1.8f, t->tint.g * 1.8f, t->tint.b * 1.8f, 1.f}; }
 		Vec3 p, q;
 		b->anim.Blade(p, q);
-		if (t->a.empty() || Dist(t->b.back(), q) > 4.f) { t->a.push_back(Mix(p, q, 0.35f)); t->b.push_back(q); t->age.push_back(0.f); }
+		if (t->a.empty() || Dist(t->b.back(), q) > 4.f) { t->a.push_back(Mix(p, q, 0.55f)); t->b.push_back(q); t->age.push_back(0.f); }
 	}
 	for (size_t i = 0; i < trails.size();)
 	{
@@ -276,8 +276,21 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 	{
 		for (size_t i = 1; i < t.a.size() && quads[1].size() < kQuads[1] * 4; ++i)
 		{
-			const Tint c0 = Fade(t.tint, Clamp01(1.f - t.age[i - 1] / 0.16f) * 0.8f), c1 = Fade(t.tint, Clamp01(1.f - t.age[i] / 0.16f) * 0.8f);
-			quads[1].push_back({t.a[i - 1], {0.f, 0.05f}, c0}); quads[1].push_back({t.b[i - 1], {0.f, 0.62f}, c0}); quads[1].push_back({t.b[i], {1.f, 0.62f}, c1}); quads[1].push_back({t.a[i], {1.f, 0.05f}, c1});
+			// A fast blade moves far between two frames. A curve through its places keeps the edge round.
+			const size_t w = i > 1 ? i - 2 : 0, z = std::min(i + 1, t.a.size() - 1);
+			const auto Curve = [&](const std::vector<Vec3>& p, float k)
+			{
+				const Vec3 &p0 = p[w], &p1 = p[i - 1], &p2 = p[i], &p3 = p[z];
+				return (p1 * 2.f + (p2 - p0) * k + (p0 * 2.f - p1 * 5.f + p2 * 4.f - p3) * (k * k) + (p1 * 3.f - p0 - p2 * 3.f + p3) * (k * k * k)) * 0.5f;
+			};
+			const auto Shade = [&](float k) { const float s = Clamp01(1.f - Lerp(t.age[i - 1], t.age[i], k) / 0.16f); return Fade(t.tint, s * s * 0.42f); };
+			const int steps = std::clamp(static_cast<int>(Dist(t.b[i - 1], t.b[i]) / 14.f), 1, 6);
+			for (int n = 0; n < steps && quads[1].size() < kQuads[1] * 4; ++n)
+			{
+				const float k0 = static_cast<float>(n) / static_cast<float>(steps), k1 = static_cast<float>(n + 1) / static_cast<float>(steps);
+				const Tint c0 = Shade(k0), c1 = Shade(k1);
+				quads[1].push_back({Curve(t.a, k0), {0.f, 0.f}, c0}); quads[1].push_back({Curve(t.b, k0), {0.f, 0.5f}, c0}); quads[1].push_back({Curve(t.b, k1), {1.f, 0.5f}, c1}); quads[1].push_back({Curve(t.a, k1), {1.f, 0.f}, c1});
+			}
 		}
 	}
 	for (const Mote& m : motes)
