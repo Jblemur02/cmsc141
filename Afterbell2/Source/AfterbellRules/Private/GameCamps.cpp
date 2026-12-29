@@ -224,6 +224,7 @@ void Game::CampUse()
 		if (!o.story.empty()) { Say(NoteKind::Talk, "", o.story); }
 		events.push_back({Ev::Reveal, o.chest + Vec3(0.f, 0.f, 60.f), {}, 0, 0, 0.f, ""});
 		GiveXp(120 + 60 * tier, "");
+		Rounds(1 + tier / 2);
 		Armory(o);
 		wantSave = true;
 		break;

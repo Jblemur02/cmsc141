@@ -222,6 +222,25 @@ void Load()
 	CHECK(h.act == Act::Reload && r.Said(NoteKind::Talk, "rivets") == 1);
 }
 
+void Loading()
+{
+	// R answers whatever stands near and only loads out of reach of it. The key of its own loads anywhere.
+	const auto Beside = [](Bind b)
+	{
+		Street r;
+		r.Own(Weapon::WatchCrossbow, 6);
+		r.d.quiver->undone[static_cast<int>(Weapon::WatchCrossbow)] = static_cast<uint8_t>(GetRanged(Weapon::WatchCrossbow).stages);
+		const Thing* t = r.world.FindThing("shrine-crownreach");
+		r.Teleport(t->pos + YawDir(t->yaw) * 130.f, t->yaw + 180.f); r.For(0.4f); r.d.foes.clear();
+		r.Tap(Bind::Ranged, 0.5f);
+		CHECKM(r.d.hero.drawn && r.g.prompt.verb == Verb::Rest && r.d.WantsLoading(), "prompt %d", static_cast<int>(r.g.prompt.verb));
+		r.Tap(b, 0.1f);
+		return std::pair<bool, bool>(!r.g.atShrine.empty(), r.d.hero.act == Act::Reload);
+	};
+	CHECKM(Beside(Bind::Interact) == std::make_pair(true, false), "%s", "R at a shrine");
+	CHECKM(Beside(Bind::Reload) == std::make_pair(false, true), "%s", "the reload key at a shrine");
+}
+
 void Buttons()
 {
 	Street r;
@@ -561,6 +580,7 @@ void Armories()
 		const auto Down = [&] { for (Fighter& f : r.d.foes) { if (f.encounter == kCamps + static_cast<int>(i)) { f.hp = 0.f; f.act = Act::Dead; f.t = 0.f; } } };
 		const auto Box = [&] { r.Warp(o.chest, o.chestYaw + 180.f); r.For(0.4f); g.prog.keys.insert(o.id); r.Press(Verb::Key); r.For(0.2f); return r.Press(Verb::Open); };
 		const auto Take = [&] { Down(); r.For(9.f); return g.prog.freed.count(o.id) == 1; };
+		if (rob) { r.Own(Weapon::StreetShortbow, 0); }
 		r.Warp(o.chest, o.chestYaw + 180.f); r.For(0.4f);
 		if (rob)
 		{
@@ -570,10 +590,13 @@ void Armories()
 		else { CHECK(Take()); }
 		r.For(0.3f);
 		CHECKM(g.prog.Owns(Weapon::RoadCarbine) && r.Of(Ammo::Shot) == 10, "%s: %d rounds", rob ? "robbed" : "freed", r.Of(Ammo::Shot));
+		if (rob) { CHECKM(r.Of(Ammo::Arrow) == GetAmmo(Ammo::Arrow).lot * 2 && r.Of(Ammo::Knife) == 0, "%d arrows and %d knives for somebody with a bow", r.Of(Ammo::Arrow), r.Of(Ammo::Knife)); }
 		r.d.quiver->Of(Ammo::Shot) = 0;
 		if (rob) { CHECK(Take()); } else { CHECK(Box()); }
 		r.For(0.3f);
-		CHECKM(r.Of(Ammo::Shot) == 0 && r.Said(NoteKind::Title, "Road Carbine is yours") == 1, "%s", "only once");
+		// The musket and its rounds come once. The chest beside the strongbox holds two lots for whoever can already fire them.
+		const int chest = rob ? 0 : GetAmmo(Ammo::Shot).lot * 2;
+		CHECKM(r.Of(Ammo::Shot) == chest && r.Said(NoteKind::Title, "Road Carbine is yours") == 1, "%d rounds the second time", r.Of(Ammo::Shot));
 	}
 }
 } // namespace
@@ -582,7 +605,7 @@ int main(int argc, char** argv)
 {
 	const char* part = argc > 1 ? argv[1] : "";
 	const auto On = [part](const char* n) { return !*part || !std::strcmp(part, n); };
-	if (On("hands")) { Keys(); Hit(); Load(); Buttons(); Saddle(); }
+	if (On("hands")) { Keys(); Hit(); Load(); Loading(); Buttons(); Saddle(); }
 	if (On("ways")) { Errands(); Wager(); Powder(); }
 	if (On("posts")) { Garrisons(); Alarm(); Volley(); Armories(); }
 	return Done("marks");

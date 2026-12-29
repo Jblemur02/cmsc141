@@ -216,6 +216,7 @@ private:
 	void Hand(Weapon w, int rounds, const char* from);
 	void Gifts();
 	void Armory(const Outpost& o);
+	void Rounds(int lots);
 	void HearShot(const Event& e);
 	void Frame(const Pad& pad, LensInput& li);
 	Vec3 Rein(const Vec3& move) const;

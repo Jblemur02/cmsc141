@@ -74,6 +74,19 @@ void Game::Provision(const Thing& shrine)
 	if (!got.empty()) { Say(NoteKind::Toast, "Training supplies", got); }
 }
 
+/** What lies beside a strongbox: something for everything she can fire, shot included. Two lots in the larger places. */
+void Game::Rounds(int lots)
+{
+	std::string got;
+	for (int i = 1; i < kAmmos; ++i)
+	{
+		const Ammo a = static_cast<Ammo>(i);
+		const int n = Uses(a) ? duel.Fill(a, GetAmmo(a).lot * lots) : 0;
+		if (n > 0) { got += (got.empty() ? "" : ", ") + Counted(a, n); }
+	}
+	if (!got.empty()) { Say(NoteKind::Toast, "From the ammunition chest", got); }
+}
+
 /** Gives a ranged weapon and what it fires. Whoever has one already gets the rounds and silver for the rest. */
 void Game::Hand(Weapon w, int rounds, const char* from)
 {
