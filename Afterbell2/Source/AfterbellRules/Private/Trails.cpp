@@ -200,6 +200,18 @@ void ShoalPiece(B& b)
 		const float s = i < 5 ? r.R(26.f, 46.f) : r.R(5.f, 16.f), side = r.P(0.5f) ? 1.f : -1.f;
 		b.Boulder(r.P(0.6f) ? Mat::StoneMoss : Mat::StoneDark, {r.R(-1620.f, 1620.f), side * r.R(i < 5 ? 430.f : 260.f, 520.f), s * 0.1f}, {s * r.R(1.f, 1.6f), s, s * r.R(0.6f, 1.f)}, static_cast<uint32_t>(i) + 11u, b.fine ? 14 : 8, b.fine ? 9 : 5);
 	}
+	// The water hides the sand, so both edges stand up in long lips that are dry at low tide: the ford is the lane between them.
+	for (const float side : {-1.f, 1.f})
+	{
+		float x = -1600.f + r.R(0.f, 160.f);
+		while (x < 1500.f)
+		{
+			const float half = r.R(150.f, 330.f), wide = r.R(46.f, 84.f), y = side * (520.f + 34.f * std::sin(x * 0.0031f + side) + r.R(-16.f, 16.f));
+			b.Boulder(Mat::Sand, {x + half, y, 12.f}, {half, wide, r.R(38.f, 46.f)}, static_cast<uint32_t>(x + 5000.f), b.fine ? 26 : 10, b.fine ? 12 : 5);
+			if (r.P(0.5f)) { b.Boulder(Mat::Weeds, {x + half * r.R(0.6f, 1.4f), y + side * r.R(8.f, 30.f), 47.f}, {r.R(16.f, 40.f), r.R(10.f, 18.f), r.R(4.f, 8.f)}, static_cast<uint32_t>(x + 9000.f), b.fine ? 12 : 6, b.fine ? 6 : 4); }
+			x += half * 2.f + r.R(40.f, 210.f);
+		}
+	}
 	b.SolidHull({{-1700.f, -470.f, 0.f}, {1700.f, -470.f, 0.f}, {1700.f, 470.f, 0.f}, {-1700.f, 470.f, 0.f}, {-1600.f, -540.f, 0.f}, {1600.f, -540.f, 0.f}, {1600.f, 540.f, 0.f}, {-1600.f, 540.f, 0.f}, {-1900.f, -760.f, -190.f}, {1900.f, -760.f, -190.f}, {1900.f, 760.f, -190.f}, {-1900.f, 760.f, -190.f}}, ST_Shallow);
 }
 
