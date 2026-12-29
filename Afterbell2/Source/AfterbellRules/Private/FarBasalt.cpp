@@ -151,7 +151,7 @@ void FarBasalt(World& w)
 	s.Fight("basalt-shelf", "Wreckers on the shelf", -1782.f, 4690.f, {Foe::Veiled, Foe::Slinger, Foe::Hound}, 16.f);
 	s.Fight("basalt-back", "Patrol on the back road", -880.f, 5250.f, {Foe::Watchman, Foe::Halberdier, Foe::Slinger}, 16.f);
 
-	const float folk[][4] = {{-1016.f, 4414.f, -1070.f, 4414.5f}, {-985.f, 4418.f, -950.f, 4424.f}, {-1001.f, 4425.f, -1010.f, 4425.f}, {-992.f, 4380.f, -994.f, 4350.f}, {-945.f, 4432.f, -930.f, 4434.f}, {-1012.f, 4654.f, -980.f, 4654.f}};
+	const float folk[][4] = {{-1016.f, 4415.5f, -1070.f, 4416.f}, {-985.f, 4418.f, -950.f, 4424.f}, {-1001.f, 4425.f, -1010.f, 4425.f}, {-992.f, 4379.5f, -994.f, 4349.5f}, {-945.5f, 4436.f, -930.5f, 4438.f}, {-1012.f, 4654.f, -980.f, 4654.f}};
 	for (int i = 0; i < 6; ++i)
 	{
 		char id[24]; std::snprintf(id, sizeof(id), "basalt-folk-%02d", i);

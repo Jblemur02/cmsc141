@@ -292,7 +292,8 @@ std::vector<uint8_t> Screens::MapPicture(int size)
 void Screens::MapPage(float dt, Game& g)
 {
 	const float panel = 430.f, mw = w - panel, cx = mw * 0.5f, cy = 586.f;
-	const float low = 960.f / 4096.f;
+	constexpr float south = kMapSouth / kM, north = kMapNorth / kM, west = kMapWest / kM, east = kMapEast / kM;
+	const float low = std::min(960.f / (north - south), mw / (east - west)); // both shores on one page
 	if (mapZoom <= 0.f) { mapX = g.stride.pos.x / kM; mapY = g.stride.pos.y / kM; mapZoom = 0.62f; }
 	const float zoomBy = in->wheel * 0.18f + (in->gamepad ? in->zoom * dt * 1.8f : 0.f);
 	if (zoomBy != 0.f && (in->gamepad || in->px < mw))
@@ -314,7 +315,6 @@ void Screens::MapPage(float dt, Game& g)
 		dragX = in->px; dragY = in->py;
 		if (!held) { dragging = false; tap = dragged <= 6.f; }
 	}
-	constexpr float south = kMapSouth / kM, north = kMapNorth / kM, west = kMapWest / kM, east = kMapEast / kM;
 	mapX = Clamp(mapX, south, north); mapY = Clamp(mapY, west, east);
 	const auto sx = [&](const Vec3& p) { return cx + (p.y / kM - mapY) * mapZoom; };
 	const auto sy = [&](const Vec3& p) { return cy - (p.x / kM - mapX) * mapZoom; };
@@ -437,7 +437,7 @@ void Screens::MapPage(float dt, Game& g)
 		if (show.id == mapPick && show.id.rfind("pin:", 0) == 0) { if (Button(12, tx, y, tw, 58.f, "Remove this pin")) { const size_t i = static_cast<size_t>(std::atoi(show.id.c_str() + 4)); if (i < g.prog.pins.size()) { g.prog.pins.erase(g.prog.pins.begin() + static_cast<ptrdiff_t>(i)); g.wantSave = true; } mapPick.clear(); } }
 	}
 	if (Button(13, tx, 900.f, tw, 54.f, "Center on Ren")) { mapX = g.stride.pos.x / kM; mapY = g.stride.pos.y / kM; }
-	if (Button(14, tx, 962.f, tw, 54.f, "Show everything")) { mapZoom = low; mapX = mapY = 0.f; }
+	if (Button(14, tx, 962.f, tw, 54.f, "Show everything")) { mapZoom = low; mapX = (south + north) * 0.5f; mapY = (west + east) * 0.5f; }
 	canvas.Text(40.f, 1036.f, 21.f, in->gamepad ? "Left stick moves, triggers zoom, A picks" : "Drag to move, wheel to zoom", kPaper, Align::Left, Face::Body, true);
 }
 } // namespace ab

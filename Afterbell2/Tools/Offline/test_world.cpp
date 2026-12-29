@@ -78,6 +78,23 @@ int main(int argc, char** argv)
 		CHECKM(over < h + 60.f && w.Free({i.pos.x, i.pos.y, h + 20.f}, 30.f, 100.f), "reeds at (%.0f, %.0f) m grow in a building", i.pos.x / 100, i.pos.y / 100);
 	}
 	CHECKM(reeds > 700, "%d beds of reeds on the second shore", reeds);
+	// Its people stand and stroll on dry, open ground: not through a brazier, a heap of salt or a tent.
+	int people = 0;
+	for (const Thing& t : w.things)
+	{
+		if (t.kind != ThingKind::Resident || t.pos.y < kFarShore) { continue; }
+		++people;
+		const Vec3 from = t.path.size() > 1 ? t.path[0] : t.pos, to = t.path.size() > 1 ? t.path[1] : t.pos;
+		int in = 0; Vec3 at;
+		for (int k = 0; k <= 60; ++k)
+		{
+			const Vec3 q = Mix(from, to, static_cast<float>(k) / 60.f);
+			const float g = w.Ground(q + Vec3(0.f, 0.f, 160.f), 500.f);
+			if (g < -1e8f || World::WaterAt(q.x, q.y) > g || !w.Free({q.x, q.y, g + 14.f}, 30.f, 164.f)) { ++in; at = q; }
+		}
+		CHECKM(in == 0, "%s walks through something %d times of 61, last at (%.1f, %.1f) m", t.id.c_str(), in, at.x / 100, at.y / 100);
+	}
+	CHECKM(people > 60, "%d people on the second shore", people);
 	// Nothing stands in the way on its roads. A horse needs two lanes' width of the four metres round the middle, whatever it has to go round.
 	if (shard == 0)
 	{

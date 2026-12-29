@@ -9,7 +9,7 @@ namespace ab
 {
 namespace
 {
-uint32_t Seed(const Vec3& p) { return static_cast<uint32_t>(static_cast<int>(p.x * 1.3f) * 73856093 ^ static_cast<int>(p.y * 1.7f) * 19349663 ^ static_cast<int>(p.z * 2.1f) * 83492791); }
+uint32_t Seed(const Vec3& p) { return static_cast<uint32_t>(static_cast<int>(p.x * 1.3f)) * 73856093u ^ static_cast<uint32_t>(static_cast<int>(p.y * 1.7f)) * 19349663u ^ static_cast<uint32_t>(static_cast<int>(p.z * 2.1f)) * 83492791u; }
 float Hash3(int x, int y, int z, uint32_t s) { return Hash2(x + z * 5701, y - z * 3907, s + static_cast<uint32_t>(z) * 977u); }
 /** Smooth value noise in space, 0..1. */
 float Noise3(const Vec3& p, uint32_t s)

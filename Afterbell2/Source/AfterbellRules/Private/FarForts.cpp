@@ -285,7 +285,7 @@ void CaravanArch(World& w)
 	c.Stand(c.heavy, 14.f, -3.f, 0.f, Role::Shield); c.Stand(c.odd, -8.f, 1.f, 0.f);
 	c.Lead({{-4.f, -5.f}, {5.f, -7.f}, {5.f, 5.5f}, {-4.f, 3.f}});
 	c.o.spare = c.At(-11.5f, -18.f, 0.35f); c.Banner(24.5f, -9.f); c.Stall(2.f, -2.f);
-	c.Done("Tents for sleeping, tents for trade, one tent for being angry in. That one is always booked.", "Wheels first, blades after. People stand still while they wait. Wagons do not.", {-7.f, -6.5f}, "I paid to pass under the arch. Then I paid to come back. Then I noticed the desert on both sides of it.", {10.f, -2.f}, {{27.f, 0.f}, {15.f, 0.f}});
+	c.Done("Tents for sleeping, tents for trade, one tent for being angry in. That one is always booked.", "Wheels first, blades after. People stand still while they wait. Wagons do not.", {-7.f, -6.5f}, "I paid to pass under the arch. Then I paid to come back. Then I noticed the desert on both sides of it.", {11.f, -3.f}, {{27.f, 0.f}, {15.f, 0.f}});
 }
 void SunBastion(World& w)
 {

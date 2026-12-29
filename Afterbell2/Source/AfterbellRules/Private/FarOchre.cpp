@@ -171,7 +171,7 @@ void FarOchre(World& w)
 	s.Fight("ochre-coast", "A lost spirit on the dune road", -1470.f, 2788.f, {Foe::Husk, Foe::Singer}, 14.f, true);
 	s.Fight("ochre-north", "Watch at the quarry road", -1176.f, 4090.f, {Foe::Bulwark, Foe::Chanter, Foe::Watchman}, 16.f);
 
-	const float folk[][4] = {{-1150.f, 3492.f, -1196.f, 3508.f}, {-1140.f, 3474.f, -1128.f, 3486.f}, {-1096.f, 3458.f, -1088.f, 3467.f}, {-1132.f, 3512.f, -1135.f, 3552.f}, {-1118.f, 3322.f, -1098.f, 3316.f}, {-1168.f, 3476.f, -1150.f, 3488.f}, {-1035.f, 2896.f, -1020.f, 2888.f}};
+	const float folk[][4] = {{-1149.5f, 3494.5f, -1195.5f, 3510.5f}, {-1140.f, 3474.f, -1128.f, 3486.f}, {-1094.5f, 3456.5f, -1086.5f, 3465.5f}, {-1133.5f, 3512.f, -1132.5f, 3551.5f}, {-1118.f, 3324.f, -1098.f, 3318.f}, {-1168.f, 3476.f, -1150.f, 3488.f}, {-1035.5f, 2896.f, -1020.5f, 2888.f}};
 	for (int i = 0; i < 7; ++i)
 	{
 		char id[24]; std::snprintf(id, sizeof(id), "ochre-folk-%02d", i);

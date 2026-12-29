@@ -205,7 +205,7 @@ void FarDelta(World& w)
 	s.Fight("delta-gate", "Watch at the salt road", -700.f, 2702.f, {Foe::Bulwark, Foe::Halberdier, Foe::Chanter}, 16.f);
 
 	// People about their work. The ones with something to say come later.
-	const float folk[][4] = {{250.f, 2895.f, 250.f, 2960.f}, {214.f, 2888.f, 240.f, 2888.f}, {200.f, 2850.f, 200.f, 2892.f}, {173.f, 2804.f, 173.f, 2870.f}, {224.f, 2904.f, 224.f, 2918.f}, {262.f, 2867.f, 282.f, 2827.f}, {502.f, 2736.f, 488.f, 2734.f}, {248.f, 2975.f, 251.f, 3018.f}};
+	const float folk[][4] = {{250.f, 2895.f, 250.f, 2960.f}, {214.5f, 2888.f, 239.5f, 2888.f}, {200.f, 2849.5f, 200.f, 2891.5f}, {173.f, 2804.f, 173.f, 2870.f}, {224.f, 2904.f, 224.f, 2918.f}, {262.f, 2867.f, 282.f, 2827.f}, {502.f, 2736.f, 488.f, 2734.f}, {248.f, 2975.f, 251.f, 3018.f}};
 	for (int i = 0; i < 8; ++i)
 	{
 		char id[24]; std::snprintf(id, sizeof(id), "delta-folk-%02d", i);
