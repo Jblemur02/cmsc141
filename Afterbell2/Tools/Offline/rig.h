@@ -25,7 +25,7 @@ struct Rig
 		world.Build();
 		world.BuildSolids();
 		std::string err;
-		if (!g.Setup(&world, &world, ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)) { std::puts(err.c_str()); std::exit(2); }
+		if (!g.Setup(&world, &world, ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json"), err)) { std::puts(err.c_str()); std::exit(2); }
 		walk.world = &world;
 		in.lock = -1;
 	}
@@ -162,12 +162,25 @@ struct Rig
 	bool Clear(float seconds)
 	{
 		const float end = time + seconds;
+		float left = 0.f, since = time;
+		int turn = 0;
 		while (time < end)
 		{
 			if (g.phase == ab::Phase::Dead) { return false; }
 			bool any = false;
-			for (const ab::Fighter& f : g.duel.foes) { any = any || (f.Alive() && f.kind != ab::Foe::Dummy && Dist(f.pos, g.stride.pos) < 6000.f); }
+			float hp = g.duel.hero.hp;
+			for (const ab::Fighter& f : g.duel.foes) { const bool one = f.Alive() && f.kind != ab::Foe::Dummy && Dist(f.pos, g.stride.pos) < 6000.f; any = any || one; hp += one ? f.hp : 0.f; }
 			if (!any) { return true; }
+			if (hp != left) { left = hp; since = time; }
+			// Nobody can hit anybody, because one side stands on a roof or a bridge. A player would walk out from under it.
+			if (time - since > 12.f)
+			{
+				ab::Pad away;
+				away.move = ab::YawDir(75.f + 110.f * static_cast<float>(turn++)); away.sprint = true;
+				for (int k = 0; k < 150; ++k) { Tick(away); }
+				since = time;
+				continue;
+			}
 			Fight();
 		}
 		return false;

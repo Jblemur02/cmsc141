@@ -168,7 +168,7 @@ static void Outside()
 
 int main()
 {
-	gJson = ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json");
+	gJson = ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json");
 	Blade(); Wards(); Echoes(); Spirits(); Vigors(); Awakenings(); Outside();
 	return Done("effects");
 }

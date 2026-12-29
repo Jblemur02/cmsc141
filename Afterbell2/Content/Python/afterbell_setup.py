@@ -750,7 +750,7 @@ def main(rebuild_map=False, only=()):
             raise RuntimeError("There is no step called " + name)
     want = lambda name: not only or name in only
     if want("tables"):
-        refused = bake.bake_skills(content("Afterbell", "Data", "Afterbell-Skills.json"))
+        refused = bake.bake_skills(content("Afterbell", "Data", "Afterbell-Skills-v2.json"))
         if refused:
             raise RuntimeError("The skill map was refused: " + str(refused))
         say("%d data assets created" % bake.bake_tables())

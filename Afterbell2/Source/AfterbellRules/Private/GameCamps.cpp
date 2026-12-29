@@ -136,7 +136,8 @@ void Game::Liberate(size_t i)
 		else if (f.asleep) { ++spared; }
 	}
 	prog.freed.insert(o.id);
-	prog.wardrobe.silver += 80 + 50 * tier; prog.wardrobe.salvage += 3 + 2 * tier;
+	roads.Free(static_cast<int>(i), prog.freed, prog.hunted, prog.rescued);
+	prog.wardrobe.silver += 80 + 50 * tier; prog.wardrobe.salvage += SalvageYield(3 + 2 * tier);
 	GiveXp(260 + 140 * tier, "");
 	Say(NoteKind::Title, o.name, spared > 0 ? "The garrison lays down its arms." : "The garrison is gone.");
 	Say(NoteKind::Reward, "A safe road", "You can travel here, and there are people on it again.");
@@ -213,14 +214,15 @@ void Game::CampUse()
 		const ArmorSet set = static_cast<ArmorSet>(static_cast<int>(o.region));
 		const GearSlot slot = static_cast<GearSlot>(tier);
 		const bool fresh = w.Grant(set, slot);
-		const int silver = 120 + 70 * tier;
-		w.silver += silver; w.salvage += 6 + 3 * tier; w.ingots += 1 + tier / 2;
+		const int silver = 120 + 70 * tier, scrap = SalvageYield(6 + 3 * tier);
+		w.silver += silver; w.salvage += scrap; w.ingots += 1 + tier / 2;
 		char b[96];
-		std::snprintf(b, sizeof(b), "%d silver, %d salvage.", silver, 6 + 3 * tier);
+		std::snprintf(b, sizeof(b), "%d silver, %d salvage.", silver, scrap);
 		Say(NoteKind::Reward, fresh ? GetSet(set).piece[tier] : "Strongbox", b);
 		if (!o.story.empty()) { Say(NoteKind::Talk, "", o.story); }
 		events.push_back({Ev::Reveal, o.chest + Vec3(0.f, 0.f, 60.f), {}, 0, 0, 0.f, ""});
 		GiveXp(120 + 60 * tier, "");
+		Reward("chest-" + o.id, o.size == Camp::Fortress ? 1 : 0, Rarity::Uncommon);
 		wantSave = true;
 		break;
 	}

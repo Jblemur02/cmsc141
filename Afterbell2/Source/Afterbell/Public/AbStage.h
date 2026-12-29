@@ -118,7 +118,9 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Ground;   // every set of small things ever made
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lights;
 	struct FPatch { FIntPoint At; TArray<UInstancedStaticMeshComponent*> Sets; };
-	struct FLamp { FVector Pos; float Reach = 0.f; bool bRed = true, bSoul = false; uint8 Layer = 0; };
+	/** Post is the lamp's place in the rules, when it is one that a keeper lights. */
+	struct FLamp { FVector Pos; float Reach = 0.f; bool bRed = true, bSoul = false; uint8 Layer = 0; int32 Post = -1; };
+	static constexpr int32 Carried = 4;    // the last lamps of the list walk about in somebody's hand
 	struct FBulb { int32 Lamp = -1; float Power = 0.f; bool bKeep = false; };
 	TArray<UInstancedStaticMeshComponent*> SpareGround;
 	TArray<FPatch> Patches;
@@ -126,6 +128,6 @@ private:
 	TArray<FBulb> Bulbs;
 	std::vector<ab::Placement> Laid;
 	FAbRegionLook Now;              // the weather as it stands now, on its way to the region's own
-	float Shelter = 0.f, LampClock = 0.f;
+	float Shelter = 0.f, LampClock = 0.f, SkyPower = 1.f;
 	TSet<int32> Built;               // squares made by the fallback, as layer * 1024 + index
 };

@@ -157,7 +157,7 @@ private:
 	Look look = Look::Ren;
 	bool fresh = true;
 	float phase = 0.f, clock = 0.f, climb = 0.f, drop[2] = {0.f, 0.f}, run = 0.f;
-	float crouch = 0.f;
+	float crouch = 0.f, duck = 0.f;
 	Stance now;
 	Vec3 at, lastPos, swing;                // swing: from where she was to the saddle, or back, while it fades
 	bool rode = false;

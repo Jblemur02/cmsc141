@@ -4,6 +4,18 @@
 #include <cstring>
 using namespace ab;
 
+/** At night the watch above a terrace wall does not see her until she stands right under it, where nobody can reach anybody. She walks off until they lose her. */
+static void Leave(Rig& r)
+{
+	for (int turn = 0; turn < 30 && !r.g.SafeGround(); ++turn)
+	{
+		Vec3 from = r.g.stride.pos;
+		float close = 1e9f;
+		for (const Fighter& f : r.d.foes) { const float d = Dist(f.pos, r.g.stride.pos); if (f.Alive() && f.aware && d < close) { close = d; from = f.pos; } }
+		Pad p; p.move = YawDir(DirYaw(r.g.stride.pos - from) + 47.f * static_cast<float>(turn % 5 - 2)); p.sprint = true;
+		for (int k = 0; k < 120 && !r.g.SafeGround(); ++k) { r.Tick(p); }
+	}
+}
 static void Begin(Rig& r) { r.g.NewGame(); r.g.SkipIntro(); r.g.view = {}; }
 static bool Reload(Rig& r) { const std::string t = r.g.SaveText(); std::string e; const bool ok = r.g.LoadGame(t, "", e) && r.g.SaveText() == t; r.Run(0.2f); return ok; }
 
@@ -88,7 +100,7 @@ static void Quests(Rig& r, bool walkAll)
 	CHECK(r.Said(NoteKind::QuestDone, "") == 14);
 	const std::vector<Stop> stops = g.Stops();
 	CHECKM(stops.size() == 4, "%zu stops", stops.size());
-	for (const Stop& s : stops) { r.Clear(60.f); r.Run(5.f); CHECKM(g.Travel(s.id), "cannot travel to %s", s.id); r.Tick(); r.Run(1.f); CHECKM(g.stride.grounded && Dist2D(g.stride.pos, s.pos) < 700.f, "%s drops you %.0f cm away", s.id, Dist2D(g.stride.pos, s.pos)); }
+	for (const Stop& s : stops) { r.Clear(60.f); r.Run(5.f); Leave(r); CHECKM(g.Travel(s.id), "cannot travel to %s", s.id); r.Tick(); r.Run(1.f); CHECKM(g.stride.grounded && Dist2D(g.stride.pos, s.pos) < 700.f, "%s drops you %.0f cm away", s.id, Dist2D(g.stride.pos, s.pos)); }
 	const int xp = g.prog.level * 100000 + g.prog.xp;
 	g.quests.Start("three-cats"); r.Touch("asha", Verb::Talk); r.Run(0.5f);
 	CHECK(g.prog.level * 100000 + g.prog.xp == xp);
@@ -139,7 +151,8 @@ int main(int argc, char** argv)
 		CHECK(g.choosing && g.prog.quests["last-ferry"].step == 6);
 		const int points = g.prog.Points();
 		std::printf("  ending reached at level %d with %d points earned, %.0f min of play, %d deaths\n", g.prog.level + 1, points, g.prog.seconds / 60.0, g.prog.deaths);
-		CHECKM(points >= 150 && points <= 200, "%d points at the ending", points);
+		// One shore's story with no garrison freed is under half of the way to the 300 to 400 that test_progress works out for both.
+		CHECKM(points >= 115 && points <= 160, "%d points at the ending", points);
 		g.Choose(Ending::TakeSister);
 		r.Run(1.f);
 		CHECK(g.quests.Done("last-ferry") && r.world.layers.test(static_cast<size_t>(Layer::CityForgets)) && !r.world.layers.test(static_cast<size_t>(Layer::CityBefore)));

@@ -141,6 +141,9 @@ const TCHAR* UAbHost::EventName(ab::Ev E)
 	case ab::Ev::Toss: return TEXT("Toss");
 	case ab::Ev::Clack: return TEXT("Clack");
 	case ab::Ev::Alarm: return TEXT("Alarm");
+	case ab::Ev::Omen: return TEXT("Omen");
+	case ab::Ev::Thunder: return TEXT("Thunder");
+	case ab::Ev::Bang: return TEXT("Bang");
 	case ab::Ev::Burst: return TEXT("Burst");
 	case ab::Ev::Burn: return TEXT("Burn");
 	}
@@ -279,7 +282,8 @@ void UAbHost::Serve(const ab::Request& R)
 	{
 	case ab::Want::New:
 		C.Troupe.Clear(); C.Fx.Clear();
-		C.Game.NewGame();
+		// Every game rolls its own perks and finds. The picture tour always gets the same ones.
+		C.Game.NewGame(UAbTour::Wanted() ? 0u : static_cast<uint32_t>(FMath::RandRange(1, 0x3FFFFFFF)));
 		C.Screens.slot = R.slot; C.Screens.Home(ab::Page::None);
 		AwaitGround();
 		OnGame.Broadcast(TEXT("NewGame"));

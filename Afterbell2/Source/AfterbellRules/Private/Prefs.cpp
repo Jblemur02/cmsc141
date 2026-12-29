@@ -26,7 +26,9 @@ const OptDef& GetOpt(Opt o)
 		{"window", "Window", "", OptGroup::Graphics, 1.f, 0.f, 2.f, 1.f, {"Full screen", "Borderless", "Windowed"}},
 		{"vsync", "Vertical sync", "Off keeps input delay lowest.", OptGroup::Graphics, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}},
 		{"cap", "Frame rate limit", "", OptGroup::Graphics, 2.f, 0.f, 4.f, 1.f, {"30", "60", "120", "144", "None"}},
-		{"weather", "Weather particles", "Snow, ash and leaves. Combat cues are never reduced.", OptGroup::Graphics, 1.f, 0.f, 1.f, 0.1f, {}}};
+		{"weather", "Weather particles", "Snow, ash and leaves. Combat cues are never reduced.", OptGroup::Graphics, 1.f, 0.f, 1.f, 0.1f, {}},
+		{"captions", "Captions for sounds", "Writes down hoofbeats, bells, howling and other sounds that warn of somebody on the road.", OptGroup::Comfort, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}},
+		{"bearings", "Direction of sounds", "Marks the direction of those sounds round the middle of the screen.", OptGroup::Comfort, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}}};
 	return t[static_cast<int>(o)];
 }
 const BindDef& GetBind(Bind b)

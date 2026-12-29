@@ -52,7 +52,7 @@ void Cast::Ghost(const Game& g, const Event& e)
 void Cast::Tick(float dt, const Game& g)
 {
 	for (const std::unique_ptr<Body>& b : bodies) { b->seen = false; }
-	models.clear(); hooves.clear();
+	models.clear(); hooves.clear(); lights.clear();
 	const Vec3 me = g.stride.pos;
 
 	// The horse first, because the rider sits on her back as it is this frame.
@@ -69,6 +69,7 @@ void Cast::Tick(float dt, const Game& g)
 		const Vec3 v = ridden ? g.stride.vel : s.vel;
 		in.pace = Dot(Flat(v), YawDir(in.yaw)); in.side = Dot(Flat(v), YawRight(in.yaw)); in.rise = v.z;
 		in.turn = ridden ? g.stride.Turning() : s.turn; in.grounded = !ridden || g.stride.grounded; in.braking = ridden && g.stride.Braking();
+		if (ridden) { in.beat = g.stride.HoofBeat(); }
 		in.minding = !ridden && Dist2D(me, in.pos) < 1500.f; in.mind = me + Vec3(0.f, 0.f, 160.f);
 		for (const StepEvent& e : g.steps) { if (e.type == Step::Rear) { b.steed->Rear(); } }
 		b.steed->Tick(dt, in, g.probe);
@@ -82,6 +83,8 @@ void Cast::Tick(float dt, const Game& g)
 		b.pose.horse = under; b.pose.loaded = g.load >= 0;
 		b.main = b.pose.main; b.off = b.pose.off; b.awake = g.duel.hero.awake;
 		b.halo = g.duel.hero.Awake(Weapon::TollGlaive);
+		const Wardrobe& k = g.prog.wardrobe;
+		for (int i = 0; i < kGearSlots; ++i) { b.dress[i] = static_cast<int8_t>(k.Shown(static_cast<GearSlot>(i))); b.fitting[i] = static_cast<int8_t>(k.worn[i] < 0 ? 0 : Wardrobe::Fittings(k.rank[k.worn[i]][i])); }
 		b.pose.vel = g.stride.vel + g.duel.hero.vel;
 	}
 
@@ -106,6 +109,8 @@ void Cast::Tick(float dt, const Game& g)
 		const float want = f.act == Act::Dead ? (f.keep ? (f.stowed ? 0.25f : 1.f) : Clamp01(1.6f - f.t)) : (f.hidden && f.reveal <= 0.f ? 0.10f : 1.f);
 		b.fade = Approach(b.fresh ? want : b.fade, want, dt * 5.f);
 	}
+
+	Strangers(dt, g);
 
 	// What changes in an outpost: the strongbox, the flag, the spare key and the stall.
 	for (size_t i = 0; i < g.world->outposts.size(); ++i)
@@ -153,7 +158,7 @@ void Cast::Tick(float dt, const Game& g)
 		b.pose.pos = p; b.pose.armed = false;
 		b.pose.vel = Len2D(v) > 700.f ? Vec3() : DampV(b.pose.vel, Flat(v), 8.f, dt);
 		const bool moves = Len2D(b.pose.vel) > 25.f;
-		b.pose.yaw = moves ? DirYaw(b.pose.vel) : t.yaw;
+		b.pose.yaw = moves ? DirYaw(b.pose.vel) : i < g.folk.size() && g.folk[i].mood != Folk::Mood::Stroll ? g.folk[i].yaw : t.yaw;
 		const float turn = Wrap180(DirYaw(me - p) - b.pose.yaw);
 		b.pose.talking = g.prompt.thing == c.second && g.prompt.verb == Verb::Talk;
 		if (b.pose.talking && !moves) { b.pose.yaw += Clamp(turn, -60.f, 60.f); }
@@ -224,7 +229,7 @@ void Cast::Tick(float dt, const Game& g)
 		if (!p->steed) { continue; }
 		const HorseRig& h = *p->steed;
 		const HorseShape& s = GetShape(h.Who());
-		const Body* rider = under == &h ? Find(kHeroKey) : nullptr;
+		const Body* rider = under == &h ? Find(kHeroKey) : p->rider ? Find(p->rider) : nullptr;
 		for (int i = 0; i < 2; ++i)
 		{
 			const float side = i ? 1.f : -1.f;

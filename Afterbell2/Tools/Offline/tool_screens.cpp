@@ -1,4 +1,4 @@
-// Renders the interface to a list of drawing commands for a preview page.  tool_screens <out.json> [aspect] [gamepad]
+// Renders the interface to a list of drawing commands for a preview page.  tool_screens <out.json> [aspect] [gamepad 0 or 1] [text size]
 #include "ab/Screens.h"
 #include "rig.h"
 #include "type.h"
@@ -8,12 +8,13 @@ static void Put(FILE* f, const std::string& s) { std::fputc('"', f); for (const 
 int main(int argc, char** argv)
 {
 	const float aspect = argc > 2 ? std::strtof(argv[2], nullptr) : 16.f / 9.f;
-	const bool pad = argc > 3;
+	const bool pad = argc > 3 && argv[3][0] != '0';
 	Rig r;
 	Game& g = r.g;
 	TypeRuler ruler(AB_ROOT);
 	if (!ruler.ok) { std::puts("fonts missing"); return 1; }
 	Prefs prefs;
+	if (argc > 4) { prefs.Set(Opt::TextScale, std::strtof(argv[4], nullptr)); }
 	Screens s;
 	s.version = "Development build";
 	s.slots[0] = {true, false, "Crownreach, level 23", "Bellkeeper and 3 more trophies. 6 h 12 min."};
@@ -52,8 +53,28 @@ int main(int argc, char** argv)
 	g.NewGame(); r.Run(7.f); r.said.clear();
 	g.duel.hero.charges = 2; g.duel.hero.hp = 71.f; g.duel.hero.guard = 64.f;
 	r.Teleport(OnLand(-1.f, -108.f, 0.1f), 180.f); r.Run(0.3f); g.duel.hero.hp = 71.f; g.duel.hero.guard = 64.f;
-	g.notes.push_back({NoteKind::Reward, "Hidden shrine", "One skill point. 1 of 58."}); g.notes.push_back({NoteKind::Quest, "The Last Ferry", "Follow the ferry to the gate."}); g.notes.push_back({NoteKind::Title, "Crownreach", "Follow the ferry, or go anywhere."});
+	g.notes.push_back({NoteKind::Reward, "Hidden shrine", "One skill point. 1 of 116."}); g.notes.push_back({NoteKind::Quest, "The Last Ferry", "Follow the ferry to the gate."}); g.notes.push_back({NoteKind::Title, "Crownreach", "Follow the ferry, or go anywhere."});
 	shot("hud");
+	g.duel.hero.burn = 2.1f; g.duel.hero.chill = 1.2f; g.duel.hero.snare = 1.8f; g.duel.hero.shield = 5.f; shot("hud-held"); g.duel.hero.burn = g.duel.hero.chill = g.duel.hero.snare = g.duel.hero.shield = 0.f;
+	// On the road: what is heard, and dealing with a merchant.
+	{
+		Prefs quiet = prefs;
+		prefs.Set(Opt::Captions, 1.f); prefs.Set(Opt::Bearings, 1.f);
+		g.notes.clear();
+		const Vec3 me = g.stride.pos;
+		const auto Heard_ = [&](Omen o, float turn, float metres) { g.signs.push_back({o, me + YawDir(g.lens.yaw + turn) * (metres * kM), metres, 0.5f}); };
+		g.signs.clear(); Heard_(Omen::Birds, 150.f, 92.f); Heard_(Omen::Bell, -64.f, 38.f); Heard_(Omen::Hooves, 38.f, 170.f);
+		g.hearsay.push_back({me + YawDir(g.lens.yaw + 20.f) * 21000.f, 100.f, "a patrol"});
+		shot("road-heard");
+		g.signs.clear(); prefs = quiet;
+		const auto stop = [&g](Band b) { for (size_t i = 0; i < g.roads.parties.size(); ++i) { if (g.roads.parties[i].band == b && g.roads.parties[i].on) { g.barter = static_cast<int>(i); break; } } };
+		stop(Band::Walkers);
+		g.prog.wardrobe.silver = 118; g.prompt = {Verb::Hail, g.barter, "Walk on"};
+		shot("barter");
+		stop(Band::Merchant); g.atTrader = g.StallHere().id; g.prog.wardrobe.silver = 460; shot("merchant");
+		g.Deal(3); shot("merchant-haggled"); g.LeaveStall(); s.Home(Page::None);
+		g.barter = -1; g.prompt = {};
+	}
 	// A stocked save for the menus.
 	for (int i = 0; i < 7; ++i) { g.prog.AwardBoss(static_cast<Boss>(i)); }
 	g.prog.level = 40; g.prog.xp = 90; g.prog.seconds = 40210.0; g.prog.deaths = 14;
@@ -66,8 +87,19 @@ int main(int argc, char** argv)
 	s.Open(Page::System); shot("system");
 	s.Open(Page::Skills); shot("skills");
 	s.node = g.graph.NodeOf(Ability::ThreadStep); shot("skills-route");
-	s.viewZoom = 4.2f; s.viewX = g.graph.At(s.node).x; s.viewY = g.graph.At(s.node).y; shot("skills-near");
-	s.node = g.graph.NodeOf(Ability::DrawCut); s.viewX = g.graph.At(s.node).x; s.viewY = g.graph.At(s.node).y; shot("skills-refund");
+	const auto look = [&](Ability a, float zoom) { s.node = g.graph.NodeOf(a); s.viewZoom = zoom; s.viewX = g.graph.At(s.node).x; s.viewY = g.graph.At(s.node).y; };
+	look(Ability::ThreadStep, 4.2f); shot("skills-near");
+	look(Ability::DrawCut, 4.2f); shot("skills-refund");
+	look(Ability::CloudWalk, 2.2f); shot("skills-mid");
+	look(Ability::ReturnStroke, 9.f); shot("skills-close");
+	for (const Ability a : {Ability::LowBranch, Ability::Rime, Ability::ReedCover}) { g.BuyRoute(g.graph.NodeOf(a)); }
+	g.notes.clear(); s.node = -1; s.viewZoom = Screens::kFitZoom; s.viewX = s.viewY = 0.f; s.Press("Frontier"); shot("frontier");
+	look(Ability::Homeward, 2.2f); shot("frontier-mid");
+	look(Ability::TwinShadow, 4.6f); shot("frontier-near");
+	look(Ability::Rime, 13.f); shot("frontier-close");
+	look(Ability::Masterwork, 1.12f); shot("frontier-waiting");
+	s.node = -1; s.viewZoom = Screens::kFitZoom; s.viewX = s.viewY = 0.f; s.search = "guard"; s.stateMask = 0; shot("frontier-search");
+	s.search.clear(); s.stateMask = 2; shot("frontier-filter"); s.stateMask = 0;
 	s.Open(Page::Map); shot("map");
 	s.Press("Show everything"); shot("map-all");
 	s.Open(Page::Trophies); s.Press("Toll Glaive"); shot("trophies");
@@ -76,7 +108,26 @@ int main(int argc, char** argv)
 		s.Open(Page::Gear); shot("gear-bare");
 		k.Grant(ArmorSet::NightHeron, GearSlot::Head); k.Grant(ArmorSet::NightHeron, GearSlot::Bracers); k.Grant(ArmorSet::Kilnplate, GearSlot::Chest); k.Grant(ArmorSet::Mossweave, GearSlot::Head); k.Grant(ArmorSet::ReefGuard, GearSlot::Head);
 		k.silver = 640; k.salvage = 31; k.ingots = 2; k.rank[0][0] = 2; k.edge[0] = 4;
-		s.Back(); s.Home(Page::None); g.atShrine = "shrine-crownreach"; s.Open(Page::System); s.Open(Page::Gear); shot("gear"); s.Press("Refrain +4"); shot("gear-weapon"); g.atShrine.clear();
+		s.Back(); s.Home(Page::None); g.atShrine = "shrine-crownreach"; s.Open(Page::System); s.Open(Page::Gear); shot("gear"); s.Press("Refrain +4"); shot("gear-weapon");
+		// A bag from a long journey, a piece one step from its last tier, and a seal to spend.
+		k.seals = 3; k.silver = 4200; k.salvage = 140; k.ingots = 9; k.seed = 77;
+		for (int i = 0; i < 14; ++i) { k.Gain((i * 7) % FindCount(), static_cast<Rarity>(i % 5)); }
+		const auto first = [&](FindKind kind, Rarity rare) { const Find* best = nullptr; for (const Find& q : k.finds) { if (q.Def().kind == kind && (!best || q.traits.rarity == rare)) { best = &q; } } return best ? best->id : 0u; };
+		k.HangUp(first(FindKind::Charm, Rarity::Rare), Peg::CharmLeft); k.HangUp(first(FindKind::Saddle, Rarity::Epic), Peg::Saddle); k.HangUp(first(FindKind::Pouch, Rarity::Uncommon), Peg::Pouch);
+		for (int i = 0; i < kGearSlots; ++i) { k.Grant(ArmorSet::NightHeron, static_cast<GearSlot>(i)); k.Wear(ArmorSet::NightHeron, static_cast<GearSlot>(i)); }
+		k.Grant(ArmorSet::Kilnplate, GearSlot::Head); k.contract = {Job::Patrols, 4, 1, g.world->outposts[1].id};
+		const auto press = [&](const std::string& label) { UiInput in; in.gamepad = pad; s.Press(label); for (int i = 0; i < 3; ++i) { s.Frame(0.033f, g, prefs, in, aspect, &ruler); } };
+		s.Home(Page::None); s.Open(Page::System); s.Open(Page::Gear); press("Empty"); shot("gear-charm");
+		press("Night Heron hood +2"); press("Kilnplate mask"); shot("gear-other"); press("Smith"); shot("gear-smith"); press("Look"); shot("gear-look");
+		press("Toll Glaive"); press("Smith"); k.arms[static_cast<int>(Weapon::TollGlaive)] = k.Of(Weapon::TollGlaive); k.arms[static_cast<int>(Weapon::TollGlaive)].deed = 500; shot("gear-hone");
+		if (const Find* q = k.FindById(k.hung[static_cast<int>(Peg::Saddle)])) { press(q->Def().name); shot("gear-saddle"); press("Smith"); shot("gear-saddle-smith"); }
+		s.Home(Page::None); s.Open(Page::Shrine); for (size_t i = 0; i < k.finds.size(); i += 3) { g.Stash(k.finds[i].id, true); } press("Stash"); shot("stash");
+		s.Home(Page::None); g.atShrine.clear();
+		const Outpost& stall = g.world->outposts[1];
+		const Vec3 back = g.stride.pos;
+		g.prog.freed.insert(stall.id);
+		for (const Thing& t : r.world.things) { if (t.id == "freed-" + stall.id + "-trader") { g.stride.pos = t.pos + Vec3(150.f, 0.f, 0.f); } }
+		g.atTrader = stall.id; shot("trade"); k.contract.have = 4; shot("trade-done"); g.atTrader.clear(); s.Home(Page::None); g.prog.freed.erase(stall.id); g.stride.pos = back;
 	}
 	s.Open(Page::Arts); shot("arts");
 	s.Open(Page::Journal); shot("journal");

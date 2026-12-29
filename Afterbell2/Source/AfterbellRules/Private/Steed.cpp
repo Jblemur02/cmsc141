@@ -149,7 +149,7 @@ void Steed::Tick(float dt, const World& w, const IWorldProbe& p, const Vec3& her
 	case Ride::Coming:
 	{
 		const Vec3 to = Flat(goal - pos);
-		const float d = Len(to), v = std::min(cruise, std::sqrt(2.f * 1000.f * std::max(d - 8.f, 0.f)) + 40.f);
+		const float d = Len(to), v = std::min(cruise * haste, std::sqrt(2.f * 1000.f * haste * haste * std::max(d - 8.f, 0.f)) + 40.f);
 		const bool ok = Step(Norm(to, YawDir(yaw)) * v, 9.f);
 		if (d > 30.f) { Face(DirYaw(to), 320.f); }
 		late = ok ? 0.f : late + dt;

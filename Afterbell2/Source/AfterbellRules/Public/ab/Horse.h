@@ -44,6 +44,7 @@ struct HorseInput
 	bool grounded = true, braking = false, ridden = false;
 	bool minding = false;          // looks at `mind`
 	Vec3 mind;
+	float beat = -1.f;             // the share of a stride to keep to, or less than nothing for its own
 };
 
 /** Moves a mount's skeleton: four beats at a walk, two at a trot, three at a canter, four again at a gallop. */
@@ -69,6 +70,8 @@ public:
 	/** Share of the stride each foot spends on the ground at this pace, and the ground one stride covers. */
 	static float Duty(float pace);
 	static float Reach(float pace);
+	/** Share of the stride at which the leading fore hoof lands. */
+	static float Lead(float pace);
 	/** How far feet slid while they carried weight in the last Tick, in cm. For the tests. */
 	float slid = 0.f;
 
