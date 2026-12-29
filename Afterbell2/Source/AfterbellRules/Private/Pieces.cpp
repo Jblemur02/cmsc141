@@ -1377,6 +1377,9 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::Lion, "Lion", LionPiece); Put(Piece::SerpentBanner, "SerpentBanner", SerpentBannerPiece); Put(Piece::BellFrame, "BellFrame", BellFramePiece); Put(Piece::WatchTower, "WatchTower", WatchTowerPiece);
 		Put(Piece::CrateStack, "CrateStack", CrateStackPiece); Put(Piece::CoveredCart, "CoveredCart", CoveredCartPiece); Put(Piece::Armory, "Armory", ArmoryPiece); Put(Piece::Scaffold, "Scaffold", ScaffoldPiece);
 		Put(Piece::Chest, "Chest", [](B& b) { ChestPiece(b, false); }); Put(Piece::ChestOpen, "ChestOpen", [](B& b) { ChestPiece(b, true); }); Put(Piece::Skiff, "Skiff", SkiffPiece);
+		Put(Piece::FallenTree, "FallenTree", FallenTreePiece); Put(Piece::LongCedar, "LongCedar", LongCedarPiece); Put(Piece::Shoal, "Shoal", ShoalPiece); Put(Piece::MudBank, "MudBank", MudBankPiece); Put(Piece::Scree, "Scree", ScreePiece);
+		Put(Piece::Withy, "Withy", WithyPiece); Put(Piece::WithyLit, "WithyLit", WithyLitPiece); Put(Piece::Beacon, "Beacon", BeaconPiece); Put(Piece::BeaconLit, "BeaconLit", BeaconLitPiece); Put(Piece::Skerry, "Skerry", SkerryPiece);
+		Put(Piece::Snare, "Snare", SnarePiece); Put(Piece::SnareCut, "SnareCut", SnareCutPiece); Put(Piece::TrailMark, "TrailMark", TrailMarkPiece);
 		Put(Piece::Lamp, "Lamp", [](B& b) { LampOf(b, false); }); Put(Piece::LampLit, "LampLit", [](B& b) { LampOf(b, true); });
 	}
 	return list[static_cast<int>(p)];

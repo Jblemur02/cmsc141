@@ -6,11 +6,11 @@ const MountDef& GetMount(Mount m)
 {
 	static const MountDef t[kMounts] = {
 		{"sable", "Sable", "A black horse with ink in her mane. Fast on any road.", "She has always been yours", 1080.f, 1950.f, 1.f, 730.f, 150.f},
-		{"bracken", "Bracken", "A stag that clears what a horse would refuse.", "Cedar Vale", 980.f, 1800.f, 1.15f, 880.f, 148.f},
-		{"rill", "Rill", "A silver wolf. Quiet, and quick through the shallows.", "Drowned Harbor", 1000.f, 1820.f, 1.35f, 700.f, 112.f},
-		{"flint", "Flint", "A caravan horse that never tires.", "Beyond the river", 1060.f, 1880.f, 0.95f, 700.f, 150.f},
-		{"slate", "Slate", "A cliff ram. No slope is too steep.", "Beyond the river", 900.f, 1650.f, 1.2f, 860.f, 128.f},
-		{"veil", "Veil", "A dusk lynx that few ever hear.", "Beyond the river", 1040.f, 1900.f, 1.4f, 800.f, 108.f}};
+		{"bracken", "Bracken", "A stag that clears what a horse would refuse.", "Cut the snare in Cedar Vale", 980.f, 1800.f, 1.15f, 930.f, 148.f},
+		{"rill", "Rill", "A silver wolf. Shallows and mud do not slow her.", "Relight the beacon in Drowned Harbor", 1000.f, 1820.f, 1.35f, 700.f, 112.f},
+		{"flint", "Flint", "A dun caravan horse that never tires, least of all on sand.", "Bring the herd home in the Ochre Expanse", 1060.f, 1880.f, 0.95f, 700.f, 150.f},
+		{"slate", "Slate", "A cliff ram. He climbs scree that others refuse.", "Mend the quarry lifts in the Basalt March", 900.f, 1650.f, 1.2f, 745.f, 128.f},
+		{"veil", "Veil", "A dusk lynx. Guards hear her late, if at all.", "Heal the grove in the Orchard of Names", 1040.f, 1900.f, 1.4f, 745.f, 108.f}};
 	return t[static_cast<int>(m)];
 }
 

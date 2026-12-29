@@ -50,6 +50,8 @@ public:
 	/** Runs on for a moment after Ren has left the saddle, then waits. */
 	void Halt(const Vec3& at, float facing, const Vec3& speed);
 	void Wait(const Vec3& at, float facing);
+	/** A few steps at a walk, for an animal that is making up its mind. No more than four metres. */
+	void Stroll(const Vec3& to, float pace) { goal = to; cruise = pace; marked = false; late = 0.f; Enter(Ride::Coming); }
 	void Leave();
 	void Tick(float dt, const World& w, const IWorldProbe& p, const Vec3& hero);
 	bool Near(const Vec3& hero) const { return (state == Ride::Waiting || (state == Ride::Coming && t > 0.4f)) && Dist2D(hero, pos) < kReach && std::fabs(hero.z - pos.z) < 130.f; }

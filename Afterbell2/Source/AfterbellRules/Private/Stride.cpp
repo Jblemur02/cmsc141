@@ -726,7 +726,9 @@ float Stride::Veer(float heading, float reach) const
 		{
 			const Vec3 q = pos + d * s;
 			const float g = probe->Ground({q.x, q.y, z + 100.f}, 330.f);
-			if (g < -1e8f || std::fabs(g - z) > 85.f || !probe->Free({q.x, q.y, g + 58.f}, 52.f, 150.f)) { return false; }
+			if (g < -1e8f || std::fabs(g - z) > 85.f) { return false; }
+			// A mount that leaps this high runs straight at what it can clear.
+			if (!probe->Free({q.x, q.y, g + 58.f}, 52.f, 150.f)) { if (rideJump > 850.f && probe->Free({q.x, q.y, g + 192.f}, 40.f, 90.f)) { continue; } return false; }
 			z = g;
 		}
 		return true;
@@ -735,6 +737,41 @@ float Stride::Veer(float heading, float reach) const
 	const float first = veer != 0.f ? (veer > 0.f ? 1.f : -1.f) : (turnRate < 0.f ? -1.f : 1.f);
 	for (const float a : {16.f, 30.f, 46.f, 64.f}) { for (const float s : {first, -first}) { if (Open(heading + a * s)) { return a * s; } } }
 	return 0.f;
+}
+
+/** Looks for a narrow way `far` ahead along `dir`. True when there is one, with how far its middle lies to the right. */
+bool Stride::Trail(const Vec3& dir, float far, float& off) const
+{
+	const Vec3 r = YawRight(DirYaw(dir)), c = pos + dir * far;
+	const float up = 230.f + far * 0.15f, down = (grounded ? 120.f : 520.f) + far * 0.2f, step = 34.f + far * 0.02f;
+	const auto On = [&](float o) { const RayHit h = probe->Ray(c + r * o + Vec3(0.f, 0.f, up), c + r * o - Vec3(0.f, 0.f, down)); return h.hit && (h.tags & ST_Trail) != 0u; };
+	float lo = 1e9f, hi = -1e9f;
+	for (int i = -6; i <= 6; ++i) { const float o = step * static_cast<float>(i); if (On(o)) { lo = std::min(lo, o); hi = std::max(hi, o); } }
+	if (lo > hi) { return false; }
+	// Both edges to a hand's breadth, or the middle would jump about from look to look.
+	for (float s = step * 0.5f; s > 6.f; s *= 0.5f) { lo += On(lo - s) ? -s : 0.f; hi += On(hi + s) ? s : 0.f; }
+	off = (lo + hi) * 0.5f;
+	return true;
+}
+/** Sure feet: finds the line of a narrow way under or ahead of the animal, on the ground and in the middle of a leap. */
+void Stride::FindTrail(float dt, const Vec3& move, bool on)
+{
+	trailT = std::max(0.f, trailT - dt);
+	if ((trailLook -= dt) > 0.f) { return; }
+	trailLook = 0.07f;
+	const Vec3 dir = on && trailT > 0.f ? trailDir : on ? YawDir(yaw) : move;
+	Vec3 p[2];
+	int n = 0;
+	for (const float far : {20.f, 420.f, 860.f, 1400.f})
+	{
+		if (n == 2 || (n == 0 && far < 100.f && !on)) { continue; }
+		float mid = 0.f;
+		if (Trail(dir, far, mid)) { p[n++] = pos + dir * far + YawRight(DirYaw(dir)) * mid; }
+	}
+	if (n < 2) { return; }
+	const Vec3 line = Norm(Flat(p[1] - p[0]));
+	if (Dot(line, dir) < 0.85f) { return; }
+	trailAt = p[0]; trailDir = line; trailT = 0.4f;
 }
 
 void Stride::RideTick(float dt, const StrideInput& in)
@@ -749,7 +786,20 @@ void Stride::RideTick(float dt, const StrideInput& in)
 		rideFall = std::min(rideFall, vel.z);
 		vel.z = std::max(vel.z - T.gravity * dt, -2600.f);
 		if (push > 0.1f) { turnRate = Damp(turnRate, Clamp(Wrap180(DirYaw(in.move) - yaw) * 1.4f, -45.f, 45.f), 5.f, dt); yaw = Wrap180(yaw + turnRate * dt); }
-		const Vec3 flat = YawDir(yaw) * pace;
+		Vec3 flat = YawDir(yaw) * pace;
+		if (!(in.shy & ST_Trail) && push > 0.1f)
+		{
+			// Over a narrow way the leap is bent to come down on it.
+			FindTrail(dt, Norm(Flat(vel), YawDir(yaw)), true);
+			if (trailT > 0.f && Dot(trailDir, Norm(Flat(in.move))) > 0.8f)
+			{
+				const Vec3 side = YawRight(DirYaw(trailDir));
+				const float want0 = Clamp(Dot(trailAt - pos, side) * 3.2f, -300.f, 300.f), have = Dot(vel, side);
+				vel += side * (Damp(have, want0, 7.f, dt) - have);
+				yaw = Wrap180(yaw + Clamp(Wrap180(DirYaw(trailDir) - yaw), -50.f * dt, 50.f * dt));
+				flat = trailDir * pace + side * Dot(vel, side);
+			}
+		}
 		vel.x = Damp(vel.x, flat.x, 2.f, dt); vel.y = Damp(vel.y, flat.y, 2.f, dt);
 		return;
 	}
@@ -764,8 +814,9 @@ void Stride::RideTick(float dt, const StrideInput& in)
 	airT = rideFall = 0.f;
 
 	braking = in.dropHeld;
-	const float wade = in.water - pos.z, deep = in.water > -1e8f ? Smooth(25.f, 75.f, wade) : 0.f;
-	float want = braking ? 0.f : (in.sprint ? rideGallop : rideCanter) * (push < 0.1f ? 0.f : push);
+	const float wade = in.water - pos.z, deep = in.water > -1e8f ? Smooth(in.ford - 50.f, in.ford, wade) : 0.f;
+	const float climb = -Dot(Flat(floorNormal), YawDir(yaw)) / std::max(floorNormal.z, 0.3f);
+	float want = braking ? 0.f : (in.sprint && !in.spent ? rideGallop : rideCanter) * (push < 0.1f ? 0.f : push) * in.going * (1.f - in.steep * Smooth(0.36f, 1.f, climb));
 	want = std::min(want, Lerp(1e5f, 480.f, deep));
 	want = std::min(want, in.crowd);
 	const float swift = Smooth(200.f, 1900.f, pace);
@@ -773,7 +824,20 @@ void Stride::RideTick(float dt, const StrideInput& in)
 	{
 		// She has eyes of her own: a post or a parked cart is passed, not struck. A wall across the way still stops her.
 		if ((veerT -= dt) <= 0.f) { veerT = 0.08f; veer = pace > 120.f || std::fabs(Wrap180(DirYaw(in.move) - yaw)) < 30.f ? Veer(DirYaw(in.move), Clamp(pace * 0.48f, 300.f, 860.f)) : 0.f; }
-		const float off = Wrap180(DirYaw(in.move) + veer - yaw), most = Lerp(215.f, 88.f, swift) * rideTurn;
+		// Sure feet keep to the middle of a narrow way by themselves. Ren only says whether to go on.
+		float steer = DirYaw(in.move) + veer;
+		if (!(in.shy & ST_Trail))
+		{
+			const bool on = (floorTags & ST_Trail) != 0u;
+			if (on || pace > 420.f) { FindTrail(dt, Norm(Flat(in.move)), on); }
+			if (trailT > 0.f && std::fabs(Wrap180(DirYaw(trailDir) - DirYaw(in.move))) < (on ? 60.f : 34.f))
+			{
+				// Aim at a point on its middle, further ahead the faster she goes.
+				const Vec3 aim = trailAt + trailDir * (Dot(Flat(pos - trailAt), trailDir) + 190.f + pace * 0.42f) - pos;
+				if (on || std::fabs(Wrap180(DirYaw(aim) - DirYaw(in.move))) < 26.f) { steer = DirYaw(aim); veer = 0.f; }
+			}
+		}
+		const float off = Wrap180(steer - yaw), most = Lerp(215.f, 88.f, swift) * rideTurn;
 		turnRate = Damp(turnRate, Clamp(off * 3.4f, -most, most), 9.f, dt);
 		want *= Lerp(1.f, 0.30f, Smooth(45.f, 140.f, std::fabs(off)));
 		if (pace < 90.f && std::fabs(off) > 80.f) { want = 0.f; }
@@ -792,6 +856,21 @@ void Stride::RideTick(float dt, const StrideInput& in)
 	{
 		const float room = std::max(nose.dist - 112.f, 0.f), into = std::max(0.f, -Dot(ahead, Norm(Flat(nose.normal))));
 		pace = std::min(pace, Lerp(1e5f, room * 9.f, Smooth(0.15f, 0.5f, into)));
+	}
+	// Ground it will not trust, seen in good time to stop short of it. Once on such ground it may walk off.
+	balkT = std::max(0.f, balkT - dt);
+	if (in.shy != 0u && !(floorTags & in.shy))
+	{
+		const float far = 190.f + pace * pace / 5200.f;
+		for (float s = 130.f; s <= far; s += 60.f)
+		{
+			const Vec3 q = pos + ahead * s;
+			const RayHit f = probe->Ray(q + Vec3(0.f, 0.f, 120.f + s * 0.5f), q - Vec3(0.f, 0.f, 160.f + s * 0.4f));
+			if (!f.hit || !(f.tags & in.shy)) { continue; }
+			pace = std::min(pace, std::sqrt(2.f * 2400.f * std::max(s - 135.f, 0.f)));
+			if (pace < 60.f && push > 0.1f && balkT <= 0.f) { balkT = 4.f; Emit(Step::Balk, static_cast<float>(f.tags & in.shy)); }
+			break;
+		}
 	}
 	if (in.dash && sideT <= 0.f && pace > 140.f)
 	{
