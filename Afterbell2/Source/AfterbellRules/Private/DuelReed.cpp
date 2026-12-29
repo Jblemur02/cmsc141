@@ -71,9 +71,26 @@ void Duel::ReedInput(float dt, const HeroInput& in)
 	(void)dt;
 }
 
+/** Stones, baskets and standing cattle take up room. They shove, and they are never a wall: nobody can be shut in by them. */
+void Duel::ReedCrowd()
+{
+	if (hero.warping || reed.riding || hero.act == Act::Dead || hero.act == Act::Dodge) { return; }
+	for (const Prop& p : props)
+	{
+		const bool solid = (p.kind == PropKind::Rubble && p.open && p.life > 0.4f) || (p.kind == PropKind::Basket && p.alive) || (p.kind == PropKind::Beast && reed.stage != 2);
+		const Vec3 off = Flat(hero.pos - p.pos);
+		const float in = p.radius + hero.radius - Len2D(off);
+		if (!solid || in <= 0.f || hero.pos.z > p.pos.z + p.height * 0.8f) { continue; }
+		const Vec3 n = Norm(off, YawRight(p.yaw));
+		const float room = std::min(in * 14.f, 460.f), has = Dot(Flat(hero.push), n);
+		if (has < room) { hero.push += n * (room - has); }
+	}
+}
+
 void Duel::ReedRules(Fighter& f, float dt)
 {
 	reed.t += dt;
+	ReedCrowd();
 	switch (boss.id)
 	{
 	case Boss::LockWarden: ReedLocks(f, dt); break;
@@ -427,7 +444,7 @@ void Duel::ReedHerd(Fighter& f, float dt)
 		const Vec3 off = Flat(c.pos - boss.centre);
 		const bool edge = Len2D(off) > boss.radius * 0.88f && Dot(off, YawDir(c.yaw)) > 0.f;
 		const Vec3 aim = edge ? boss.centre : hero.pos;
-		const float rate = edge ? 190.f : 42.f;
+		const float rate = edge ? 190.f : (d.t < 1.5f ? 68.f : 42.f);    // called out tight, so that whoever stands still has them on her
 		if (edge) { c.pace = std::max(c.pace - 2200.f * dt, 520.f); }
 		c.yaw += Clamp(Wrap180(DirYaw(aim - c.pos) - c.yaw), -rate * dt, rate * dt);
 		c.pos += YawDir(c.yaw) * (c.pace * dt);
@@ -704,7 +721,8 @@ void Duel::ReedCut(const Vec3& fwd)
 	if (hero.Awake(Weapon::ReedWhip) && big)
 	{
 		Fighter* f = Find(lastHitFoe);
-		if (f && f->Alive() && Dist2D(f->pos, hero.pos) < 720.f)
+		// A trap that is still shut is not woven twice.
+		if (f && f->Alive() && Dist2D(f->pos, hero.pos) < 720.f && (f->caged <= 0.f || f->id != reedArms.cageFoe))
 		{
 			for (Prop& p : props) { if (p.id == reedArms.cage) { p.life = 0.f; } }
 			if (Fighter* old = Find(reedArms.cageFoe)) { old->caged = 0.f; }
@@ -724,11 +742,11 @@ void Duel::ReedCut(const Vec3& fwd)
 		{
 			Emit(Ev::Chain, hero.pos, f->pos, f->id, 1, 0.f, "crook");
 			// The harder it was coming, the harder it goes.
-			const bool charging = f->act == Act::Attack && f->mv && f->t < f->mv->LastHit();
+			const bool swinging = f->act == Act::Attack && f->mv, charging = reedArms.rush == f->id || (swinging && f->t < f->mv->LastHit());
 			if (f->IsBoss() || f->giant)
 			{
 				HurtFoe(*f, Blow(100.f, (charging ? 40.f : 24.f) * more, 36.f, SF_Heavy | SF_Chain, 0.f), hero.pos, nextSerial++, 0, false, 1.f, 1.f);
-				if (f->Alive() && !f->Open()) { f->yaw = Wrap180(f->yaw + 140.f); f->chargeYaw = f->yaw; if (charging && f->t < f->mv->FirstHit()) { FoeEnter(*f, Act::Reel, 0.7f); } }
+				if (f->Alive() && !f->Open()) { f->yaw = Wrap180(f->yaw + 140.f); f->chargeYaw = f->yaw; if (swinging && f->t < f->mv->FirstHit()) { FoeEnter(*f, Act::Reel, 0.7f); } }
 			}
 			else
 			{
@@ -866,6 +884,14 @@ void Duel::ReedTick(float dt)
 	}
 	ReedArms& a = reedArms;
 	if (a.knocks > 0 && (a.knockT -= dt) <= 0.f) { ReedKnock(); }
+	// Whoever was coming at her when the crook went out. Its own cut may have stopped them by the time it closes.
+	if (!hero.Awake(Weapon::HerdCrook) || hero.act != Act::Attack || !hero.heavyMove || !hero.mv) { a.rush = -1; }
+	else if (hero.t < hero.mv->FirstHit())
+	{
+		const Fighter* f = Find(lockId);
+		if (!f) { f = Find(PickTarget(hero.pos, hero.yaw, 720.f)); }
+		if (f && f->act == Act::Attack && f->mv && f->t < f->mv->LastHit()) { a.rush = f->id; }
+	}
 	if (a.cageFoe >= 0)
 	{
 		Fighter* f = Find(a.cageFoe);
@@ -873,7 +899,7 @@ void Duel::ReedTick(float dt)
 		else
 		{
 			for (Prop& p : props) { if (p.id == a.cage) { p.pos = f->pos; } }
-			if ((a.cageT -= dt) <= 0.f) { a.cageT = 0.4f; HurtFoe(*f, Blow(100.f, 6.f * ModValue(ModEffect::AwakenDamage, 1.f), 7.f, SF_Chain, 0.f), f->pos + YawDir(f->yaw) * 40.f, nextSerial++, 0, false, 1.f, 1.f); }
+			if ((a.cageT -= dt) <= 0.f) { a.cageT = 0.4f; HurtFoe(*f, Blow(100.f, 6.f * ModValue(ModEffect::AwakenDamage, 1.f), 7.f, SF_Chain, 0.f), f->pos + YawRight(f->yaw) * 40.f, nextSerial++, 0, false, 1.f, 1.f); }    // from all round, so no shield is in its way
 		}
 	}
 	if (a.driven.id >= 0)

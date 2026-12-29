@@ -121,7 +121,7 @@ void Duel::EndBoss()
 	if (!boss.Active()) { return; }
 	ClearFoes(-2);
 	for (Prop& p : props) { if (p.kind <= PropKind::Slab || ReedProps(p.kind)) { p.life = 0.f; } }
-	boss = BossFight();
+	boss = BossFight(); reed = ReedFight();
 }
 
 void Duel::FoeEnter(Fighter& f, Act a, float hold)
@@ -236,7 +236,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	if (f.Open()) { dmg *= 1.4f; }
 	const Vec3 dir = Norm(Flat(f.pos - from));
 	const float side = std::fabs(Wrap180(DirYaw(from - f.pos) - f.yaw));
-	const bool front = side < 70.f && !ReedBare(f, s);
+	const bool front = !ReedBare(f, s) && side < 70.f;
 	bool deflect = false;
 	const char* why = "";
 
@@ -383,7 +383,7 @@ void Duel::Kill(Fighter& f, bool finisher)
 		for (Shot& s : shots) { s.life = 0.f; }
 		later.clear();
 		EndAwaken(false);
-		boss = BossFight();
+		boss = BossFight(); reed = ReedFight();
 		hitStop = 0.35f;
 		Emit(Ev::BossDown, f.pos, {}, b, again ? 1 : 0, 0.f, GetBoss(f.boss).name);
 		return;

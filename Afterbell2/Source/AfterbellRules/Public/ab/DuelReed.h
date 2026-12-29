@@ -62,6 +62,7 @@ struct ReedArms
 	/** A foe on the end of the crook, running where it is sent. */
 	struct Driven { int id = -1; Vec3 dir; float t = 0.f, force = 0.f; std::vector<int> met; };
 	Driven driven;
+	int rush = -1;                       // who was attacking her when the crook went out
 	int knockFoe = -1, knocks = 0;   // Deep Knock
 	float knockT = 0.f;
 	int cage = -1, cageFoe = -1, cageHits = 0;

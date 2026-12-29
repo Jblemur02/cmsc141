@@ -187,12 +187,12 @@ void AddReedBosses(std::vector<BossDef>& b)
 			{Bm("audit_dune", Clip::HeavyDown, Cue::Stomp, 1.80f, -760.f, 100.f, {RingS(0.86f, 1.26f, 60.f, 560.f, 74.f, 13.f, 22.f, L)}), 0.f, 420.f, 2.6f, 0}}});
 	b.push_back({"copper_herdsman", "The Copper Herdsman", "Who lost only one", Region::OchreExpanse,
 		"His herd takes every blow meant for him. When he calls the stampede it leaves him bare. Ride wide round it, come at him from behind, then get down: a cut from the saddle only glances off the crook.",
-		1750.f, 250.f, 70.f, 265.f, 320.f, false, 360.f, 1.05f,
-		{{Bm("herd_hook", Clip::SlashR, Cue::DrawBack, 1.50f, 160.f, 220.f, {Arc(0.68f, 0.82f, 110.f, -80.f, 420.f, 19.f, 28.f)}), 0.f, 500.f, 3.f, 0},
+		1950.f, 250.f, 70.f, 265.f, 320.f, false, 360.f, 1.05f,
+		{{Bm("herd_hook", Clip::SlashR, Cue::DrawBack, 1.50f, 160.f, 220.f, {Arc(0.68f, 0.82f, 110.f, -80.f, 420.f, 22.f, 30.f)}), 0.f, 500.f, 3.f, 0},
 			{Bm("herd_prod", Clip::Thrust, Cue::TwoTaps, 1.60f, 460.f, 200.f, {Thr(0.80f, 0.92f, 460.f, 50.f, 19.f, 30.f)}), 200.f, 1000.f, 2.2f, 0},
-			{Bm("herd_bell", Clip::Raise, Cue::LowBell, 1.90f, 0.f, 90.f, {RingS(0.98f, 1.55f, 80.f, 800.f, 76.f, 18.f, 28.f, L)}), 0.f, 760.f, 1.6f, 0},
+			{Bm("herd_bell", Clip::Raise, Cue::LowBell, 1.90f, 0.f, 90.f, {RingS(0.98f, 1.55f, 80.f, 800.f, 76.f, 20.f, 28.f, L)}), 0.f, 760.f, 1.6f, 0},
 			{Bm("herd_brand", Clip::HeavyDown, Cue::Flash, 1.80f, 60.f, 200.f, {DiscS(1.04f, 1.18f, 300.f, 220.f, 26.f, 44.f, U | H)}), 120.f, 720.f, 1.5f, 0},
-			{Bm("herd_whirl", Clip::HeavySweep, Cue::RaisedElbow, 2.10f, 160.f, 180.f, {Arc(0.84f, 1.00f, 150.f, -150.f, 420.f, 19.f, 28.f), Arc(1.34f, 1.52f, -150.f, 150.f, 430.f, 22.f, 32.f, H)}), 0.f, 520.f, 2.0f, 0},
+			{Bm("herd_whirl", Clip::HeavySweep, Cue::RaisedElbow, 2.10f, 160.f, 180.f, {Arc(0.84f, 1.00f, 150.f, -150.f, 420.f, 22.f, 30.f), Arc(1.34f, 1.52f, -150.f, 150.f, 430.f, 26.f, 34.f, H)}), 0.f, 520.f, 2.0f, 0},
 			{Bm("herd_toss", Clip::Throw, Cue::Fan, 1.60f, 0.f, 220.f, {ShotS(0.86f, 3, 13.f, 1500.f, 13.f, 16.f)}), 420.f, 3600.f, 2.0f, 0},
 			{Bm("herd_call", Clip::Raise, Cue::Chant, 1.70f, 0.f, 200.f, {DiscS(1.34f, 1.44f, 0.f, 160.f, 6.f, 10.f, 0)}), 0.f, 0.f, 0.f, 0},
 			{Bm("herd_lean", Clip::Raise, Cue::None, 9.00f, 0.f, 60.f, {}), 0.f, 0.f, 0.f, 0}}});

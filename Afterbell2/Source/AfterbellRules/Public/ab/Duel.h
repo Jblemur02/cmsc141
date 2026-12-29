@@ -402,6 +402,7 @@ private:
 	// The first half of the far shore, in DuelReed.cpp. Each is one line at the place that calls it.
 	void ReedStart();
 	void ReedInput(float dt, const HeroInput& in);
+	void ReedCrowd();
 	void ReedRules(Fighter& f, float dt);
 	bool ReedWalk(Fighter& f, float dt);
 	void ReedAim(const Fighter& f, Vec3& to, float& dist) const;

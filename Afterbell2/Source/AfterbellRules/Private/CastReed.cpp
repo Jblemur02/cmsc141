@@ -34,8 +34,8 @@ void Cast::Reed(const Game& g)
 		{
 			Body& b = Take(kGhostKey - 1 - p.id, Look::CopperBull);
 			b.pose = PoseInput();
-			b.pose.pos = p.pos; b.pose.yaw = p.yaw; b.pose.vel = YawDir(p.yaw) * p.hp; b.pose.armed = false;
-			b.main = b.off = Gear::None; b.shadow = true; b.fade = 1.f;
+			b.pose.pos = p.pos; b.pose.yaw = p.yaw; b.pose.vel = YawDir(p.yaw) * (u.boss.Active() ? p.hp : 0.f); b.pose.armed = false;
+			b.main = b.off = Gear::None; b.shadow = true; b.fade = Clamp01(p.life);
 			break;
 		}
 		case PropKind::Rubble:

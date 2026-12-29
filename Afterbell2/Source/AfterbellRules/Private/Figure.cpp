@@ -577,6 +577,8 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 		const bool light = kin == Gear::Refrain || kin == Gear::SpindleKnives || kin == Gear::DustFans || kin == Gear::RegentSwords || kin == Gear::ShardRapier || kin == Gear::WatchSword || kin == Gear::Hook;
 		if (light) { J(Joint::Grip) = {pelvis.m * Hold({-0.80f, -0.16f, -0.52f}, {0.f, 0.f, 1.f}), pelvis.Apply({14.f, -19.f, 12.f})}; J(Joint::GripL) = {pelvis.m * Hold({-0.80f, 0.16f, -0.52f}, {0.f, 0.f, 1.f}), pelvis.Apply({14.f, 19.f, 12.f})}; }
 		else { J(Joint::Grip) = {chest.m * Hold({0.f, 0.52f, kin == Gear::HushBow ? 0.f : 0.85f}, kin == Gear::FrostShield ? Vec3(-0.2f, 0.85f, -0.52f) : Vec3(-1.f, 0.f, 0.f)), chest.Apply({-19.f, 0.f, 20.f})}; J(Joint::GripL) = J(Joint::Grip); }
+		// A strung bow lies flat on her back, its limbs from hip to shoulder, instead of running through her.
+		if (kin == Gear::HushBow) { J(Joint::Grip) = J(Joint::GripL) = {chest.m * Hold({-1.f, 0.f, 0.f}, {0.f, 0.52f, 0.85f}), chest.Apply({-23.f, 0.f, 20.f})}; }
 	};
 	// Legs.
 	for (int i = 0; i < 2; ++i)
