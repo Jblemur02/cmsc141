@@ -2,6 +2,7 @@
 #include "rig.h"
 #include "ab/Cast.h"
 #include "ab/Fx.h"
+#include "ab/Sound.h"
 #include <cstring>
 #include <memory>
 #include <set>
@@ -430,6 +431,10 @@ static void Awakenings()
 		y.Run(1.6f);
 		bled[on] = before - y.d.Find(a)->hp - y.d.Find(b)->hp - y.d.Find(id)->hp;
 		CHECKM(on ? y.Best(Weapon::PruningHook) >= 3 : y.Best(Weapon::PruningHook) == 0, "%d on thorns", y.Best(Weapon::PruningHook));
+		// A hedge of hers sounds of green wood, not of the Basket Maker's ground.
+		int sap = 0, all = 0;
+		for (const Event& e : y.log) { if (e.type == Ev::Eruption) { ++all; sap += Hear(e, y.d).sound == FindSound("finish_sap"); } }
+		CHECKM(sap == all && (all > 0) == (on == 1), "%d of %d hedges sound of wood", sap, all);
 		// Nothing flies through a hedge.
 		Yard z; z.Hold(Weapon::PruningHook, on == 1); z.in.lock = z.Put(Foe::Bulwark, 300.f);
 		z.in.heavy = true; z.Run(0.9f);
@@ -500,6 +505,18 @@ static void Awakenings()
 		y.Run(1.f); CHECK(y.Props(PropKind::Trace) == 0);
 	}
 	CHECKM(side[0] == 0.f && side[1] > 30.f && turned[1] >= 90.f, "%.0f %.0f, turned %.0f", Do(side[0]), Do(side[1]), Do(turned[1]));
+	{ // The next heavy cut draws the last one again too, across somebody who came to stand there since.
+		float over[2] = {};
+		for (int on = 0; on < 2; ++on)
+		{
+			Yard y; y.Hold(Weapon::QuillSaber, on == 1);
+			y.in.aimYaw = 0.f; y.d.hero.yaw = 0.f; y.in.heavy = true; y.Run(1.1f);
+			const Vec3 at = y.d.hero.pos + YawDir(50.f) * 330.f; const int mid = y.Put(Foe::Dummy, at.x, at.y);
+			y.d.hero.pos = y.d.hero.pos - YawDir(0.f) * 700.f; y.in.aimYaw = 100.f; y.d.hero.yaw = 100.f; y.in.heavy = true; y.Run(1.1f);
+			over[on] = y.d.Find(mid)->maxHp - y.d.Find(mid)->hp;
+		}
+		CHECKM(over[0] == 0.f && over[1] > 20.f, "drawn again by a heavy cut: %.0f without it, %.0f with it", Do(over[0]), Do(over[1]));
+	}
 
 	int felt[3] = {}; float held[3] = {};
 	for (int how = 0; how < 3; ++how)

@@ -97,7 +97,7 @@ void FarB::Cut(Duel& d, const HeroInput& in)
 		at.z = h.pos.z;
 		d.AddProp(PropKind::Thorn, at, 165.f, 190.f, 1.f, std::min(std::max(h.awake, 2.f), 6.f));
 		d.props.back().yaw = DirYaw(dir); d.props.back().t = 0.f;
-		d.Emit(Ev::Eruption, at, {}, -1, 0, 165.f, "thorns");
+		d.Emit(Ev::Eruption, at, {}, -1, 0, 165.f, "growth");
 		break;
 	}
 	case Weapon::SunLance:

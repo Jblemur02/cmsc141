@@ -44,6 +44,7 @@ private:
 	void Strip(const Vec3& a, const Vec3& b, float w0, float w1, const Tint& c);
 	bool ReedEvent(const Event& e, const Game& g);
 	void ReedDraw(const Vec3& eye, const Vec3& right, const Vec3& up, const Game& g);
+	bool DeltaEvent(const Event& e);
 	void DeltaTick(const Game& g, const Cast& cast);
 	void Delta(const Vec3& eye, const Vec3& right, const Vec3& up, const Game& g);
 	Vec3 fist[2];                    // of the Keeper of Fares, for the light on them

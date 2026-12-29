@@ -15,6 +15,25 @@ Tint DeltaDim(const Tint& t, float a) { return {t.r, t.g, t.b, t.a * a}; }
 bool DeltaMove(const Fighter& f, const char* id) { return f.act == Act::Attack && f.mv && std::string_view(f.mv->id) == id; }
 } // namespace
 
+/** True when the event is one of ours and needs nothing else. */
+bool Effects::DeltaEvent(const Event& e)
+{
+	const std::string_view tag = e.tag;
+	const Vec3 up(0.f, 0.f, 1.f);
+	if (e.type == Ev::Eruption && (tag == "growth" || tag == "windfall"))
+	{
+		// Wood that comes out of the ground. No fire in it.
+		Puff(e.pos + up * 20.f, 8, 50.f, {0.27f, 0.31f, 0.19f, 0.45f}, 280.f); Sparks(e.pos + up * 30.f, up, 34, kDeltaThorn, 900.f, 5.f);
+		if (tag == "windfall") { Sparks(e.pos + up * 60.f, up, 14, kDeltaRoot, 520.f, 7.f); }
+		return true;
+	}
+	if (e.type != Ev::Mark) { return false; }
+	if (tag == "page") { Sparks(e.pos, up, 16, kDeltaInk, 380.f, 4.f); Hoop(e.pos, 20.f, 96.f, 0.35f, 5.f, kDeltaInk, up); return true; }
+	if (tag == "stamp") { Hoop(e.pos + up * 200.f, 90.f, 30.f, 0.3f, 7.f, kDeltaWax, up); return true; }
+	if (tag == "trace") { Sparks(e.pos + up * 110.f, up, 10, kDeltaInk, 260.f, 3.f); return true; }
+	return false;
+}
+
 /** Twenty times a second. */
 void Effects::DeltaTick(const Game& g, const Cast& cast)
 {

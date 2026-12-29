@@ -142,7 +142,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 	for (const Event& e : g.events)
 	{
 		const Vec3 mid = e.pos + Vec3(0.f, 0.f, 110.f);
-		if (ReedEvent(e, g)) { continue; }
+		if (ReedEvent(e, g) || DeltaEvent(e)) { continue; }
 		switch (e.type)
 		{
 		case Ev::Hit: Sparks(e.pos.z > g.stride.pos.z + 60.f ? e.pos : mid, e.dir, e.b ? 26 : 16, kSpark, 900.f, 5.f); break;
