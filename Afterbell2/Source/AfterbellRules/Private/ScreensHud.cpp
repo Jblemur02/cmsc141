@@ -29,7 +29,7 @@ void Screens::Take(Game& g)
 	g.notes.clear();
 }
 
-void Screens::Feed(float dt, Game&)
+void Screens::Feed(float dt, Game& g)
 {
 	for (size_t i = 0; i < toasts.size();) { toasts[i].t += dt; if (toasts[i].t > 6.f) { toasts.erase(toasts.begin() + static_cast<ptrdiff_t>(i)); } else { ++i; } }
 	float y = 190.f;
@@ -42,7 +42,7 @@ void Screens::Feed(float dt, Game&)
 		if (!t.b.empty()) { canvas.Para(x + 22.f, y + 11.f + 32.f * canvas.textScale, tw - 40.f, 22.f, t.b, kDim.Dim(a)); }
 		y += 62.f * canvas.textScale + th;
 	}
-	if (Menu()) { return; }
+	if (Menu() || g.wheel != 0) { return; }          // titles and talk wait until the wheel is closed
 	if (!cards.empty())
 	{
 		Card& c = cards.front();
@@ -258,7 +258,7 @@ void Screens::Sneak(const Game& g)
 		float sx = 0.f, sy = 0.f;
 		if (f.mind != Mind::Calm && Project(g, f.pos + Vec3(0.f, 0.f, f.height + 46.f), sx, sy)) { canvas.Text(sx, sy - 22.f, 38.f, f.mind == Mind::Curious ? "?" : "...", c, Align::Centre, Face::Title, true); }
 	}
-	if (g.mark.way != Way::None && talk.b.empty())
+	if (g.mark.way != Way::None && talk.b.empty() && g.wheel == 0)
 	{
 		const std::string say = g.mark.way == Way::Above ? "Drop on them" : g.mark.way == Way::Ledge ? "Pull them over" : !g.mark.fatal ? "Ambush. This one will survive it" : "Take down. Hold to spare";
 		const float tw = canvas.Measure(say, 27.f, Face::Bold), kw = 58.f, bx = x - (tw + kw + 34.f) * 0.5f, by = 702.f;
@@ -430,7 +430,7 @@ void Screens::Hud(float dt, Game& g)
 	}
 	if (g.stride.gait == Gait::Cloud) { canvas.Box(w * 0.5f - 90.f, 700.f, 180.f, 6.f, kNight.Dim(0.7f)); canvas.Box(w * 0.5f - 90.f, 700.f, 180.f * Clamp01(g.stride.CloudLeft() / Tune().cloudWalkTime), 6.f, kSky); }
 
-	if (g.prompt.verb != Verb::None && !g.duel.InFight() && talk.b.empty())
+	if (g.prompt.verb != Verb::None && !g.duel.InFight() && talk.b.empty() && g.wheel == 0)
 	{
 		const float tw = canvas.Measure(g.prompt.text, 27.f, Face::Bold), kw = 58.f, x = w * 0.5f - (tw + kw + 34.f) * 0.5f, y = 770.f;
 		canvas.Box(x - 16.f, y - 10.f, tw + kw + 66.f, 56.f, kNight.Dim(0.72f));

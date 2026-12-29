@@ -42,6 +42,28 @@ struct Desk
 		}
 		return n;
 	}
+	/** Pairs of lines that are written over each other. */
+	int Crossed() const
+	{
+		struct Line_ { float x0, x1, y0, y1; const std::string* t; };
+		std::vector<Line_> all;
+		for (const Canvas::Cmd& c : s.canvas.cmds)
+		{
+			if (c.kind != Canvas::Kind::Text || c.ink.a < 0.25f || c.text.empty()) { continue; }
+			const float tw = ruler.Width(c.text, c.size, c.face), x0 = c.align == Align::Left ? c.x : (c.align == Align::Right ? c.x - tw : c.x - tw * 0.5f);
+			all.push_back({x0, x0 + tw, c.y + c.size * 0.22f, c.y + c.size * 0.98f, &c.text});
+		}
+		int n = 0;
+		for (size_t i = 0; i < all.size(); ++i)
+		{
+			for (size_t j = i + 1; j < all.size(); ++j)
+			{
+				if (*all[i].t == *all[j].t || all[i].x1 < all[j].x0 + 2.f || all[j].x1 < all[i].x0 + 2.f || all[i].y1 < all[j].y0 + 2.f || all[j].y1 < all[i].y0 + 2.f) { continue; }      // the same words twice are a shadow
+				if (n++ < 3) { std::printf("  '%s' over '%s'\n", all[i].t->c_str(), all[j].t->c_str()); }
+			}
+		}
+		return n;
+	}
 };
 
 static void Menus(Desk& d)
@@ -111,7 +133,30 @@ static void Menus(Desk& d)
 			}
 		}
 	}
-	g.choosing = false; g.atShrine.clear(); d.aspect = 16.f / 9.f; d.prefs.Reset(); s.Home(Page::None);
+	g.choosing = false; g.atShrine.clear();
+	// The wheel of mounts over the street, at every size of text and with a title waiting. Every sector says what it is for and how it is earned.
+	s.Home(Page::None);
+	const uint32_t had = g.prog.mounts;
+	for (const float a : {16.f / 9.f, 21.f / 9.f, 4.f / 3.f})
+	{
+		for (const float size : {0.9f, 1.f, 1.3f})
+		{
+			d.aspect = a; d.prefs.Set(Opt::TextScale, size); g.wheel = 0; d.Idle(400);
+			g.notes.push_back({NoteKind::Title, "Crownreach", "Follow the ferry, or go anywhere."});
+			g.wheel = 2;
+			for (int i = 0; i < kMounts; ++i)
+			{
+				g.prog.mounts = 1u | (i % 2 ? 1u << i : 0u); g.wheelPick = i; d.Idle(30);
+				const MountDef& m = GetMount(static_cast<Mount>(i));
+				CHECKM(d.Shows(m.name) && d.Shows(m.text) && d.Shows(m.where), "%s, %s: the wheel does not say enough", m.name, i % 2 ? "won" : "not won");
+				CHECKM(!d.Shows("go anywhere"), "a title lies over the wheel");
+				const int out = d.Outside(true), over = d.Crossed();
+				CHECKM(out == 0 && over == 0, "%s, aspect %.2f, text %.1f: %d outside, %d over another", m.name, static_cast<double>(a), static_cast<double>(size), out, over);
+			}
+			g.wheel = 0; g.wheelPick = -1; d.Idle(30); CHECKM(d.Shows("go anywhere"), "the title is lost");
+		}
+	}
+	g.prog.mounts = had; d.aspect = 16.f / 9.f; d.prefs.Reset(); d.Idle(400);
 }
 
 static void SkillMap(Desk& d)
