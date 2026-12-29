@@ -19,7 +19,9 @@ Frame3 Aim(const Vec3& at, const Vec3& down, const Vec3& fwd)
 	Frame3 f;
 	f.pos = at;
 	f.m.z = -Norm(down, {0.f, 0.f, -1.f});
-	f.m.y = Norm(Cross(f.m.z, fwd), {0.f, 1.f, 0.f});
+	// A front that lies along the limb says nothing, but the axes must still be square, or the skin on them would shear.
+	const Vec3 any = std::fabs(f.m.z.y) < 0.9f ? Vec3(0.f, 1.f, 0.f) : Vec3(1.f, 0.f, 0.f);
+	f.m.y = Norm(Cross(f.m.z, fwd), Norm(any - f.m.z * Dot(any, f.m.z)));
 	f.m.x = Cross(f.m.y, f.m.z);
 	return f;
 }
@@ -96,7 +98,7 @@ void Carry(Stance& s, Gear g, bool upright)
 	case Gear::SpindleKnives: s.hand[1] = {25.f, 13.f, 8.f}; s.blade = {0.55f, -0.5f, 0.62f}; s.edge = {0.8f, 0.f, -0.6f}; s.hand[0] = {20.f, -16.f, -6.f}; s.blade2 = {0.7f, 0.5f, -0.4f}; break;
 	case Gear::BriarSpear: s.hand[1] = {-6.f, 18.f, 2.f}; s.blade = {0.94f, -0.16f, 0.24f}; s.edge = {0.f, 0.f, 1.f}; s.join = 40.f; break;
 	case Gear::DustFans: s.hand[1] = {27.f, 24.f, 22.f}; s.blade = {0.5f, 0.28f, 0.8f}; s.edge = {0.7f, -0.7f, 0.f}; s.hand[0] = {18.f, -27.f, 0.f}; s.blade2 = {0.6f, -0.4f, -0.5f}; break;
-	case Gear::RegentSwords: s.hand[1] = {16.f, 31.f, -10.f}; s.blade = {0.72f, 0.42f, -0.52f}; s.edge = {0.4f, 0.f, 0.9f}; s.hand[0] = {20.f, -29.f, 4.f}; s.blade2 = {0.78f, -0.30f, 0.50f}; break;
+	case Gear::RegentSwords: s.hand[1] = {16.f, 31.f, -10.f}; s.blade = {0.72f, 0.42f, -0.52f}; s.edge = {0.4f, 0.f, 0.9f}; s.hand[0] = {20.f, -31.f, 0.f}; s.blade2 = {0.70f, -0.62f, 0.34f}; break;
 	case Gear::AnchorAxe: s.hand[1] = {13.f, 18.f, 16.f}; s.blade = {-0.42f, 0.46f, 0.78f}; s.edge = {0.8f, 0.f, 0.5f}; s.join = -30.f; break;
 	case Gear::CinderMaul: s.hand[1] = {16.f, 17.f, -10.f}; s.blade = {0.50f, 0.52f, -0.70f}; s.edge = {0.6f, -0.6f, 0.f}; s.join = -30.f; break;
 	case Gear::ShardRapier: s.hand[1] = {37.f, 10.f, 20.f}; s.blade = {0.97f, -0.05f, 0.18f}; s.edge = {0.f, 1.f, 0.2f}; s.hand[0] = {-20.f, -22.f, 22.f}; s.elbowL = 0.5f; break;
@@ -585,7 +587,16 @@ void Animator::Limb(const Vec3& a, const Vec3& target, float l0, float l1, const
 {
 	const Vec3 d = target - a, n = Norm(d, {0.f, 0.f, -1.f});
 	const float D = Clamp(Len(d), std::fabs(l0 - l1) + 2.f, l0 + l1 - 0.6f), c = Clamp((l0 * l0 + D * D - l1 * l1) / (2.f * l0 * D), -1.f, 1.f);
-	const Vec3 side = Norm(pole - n * Dot(pole, n), {leg ? 1.f : -1.f, 0.f, 0.1f});
+	Vec3 side = Norm(pole - n * Dot(pole, n), {leg ? 1.f : -1.f, 0.f, 0.1f});
+	if (!leg)
+	{
+		// When a hand passes the line its elbow hangs from, the elbow would change sides from one frame to the next. It swings round instead.
+		Vec3& last = elbow[upper == Joint::ArmL ? 0 : upper == Joint::ArmR ? 1 : 2 + (static_cast<int>(upper) - static_cast<int>(Joint::ArmL2)) / 3];
+		const Vec3 was = Norm(last - n * Dot(last, n), side);
+		const float turn = std::acos(Clamp(Dot(was, side), -1.f, 1.f)) / kDeg;
+		if (!fresh && turn > elbowMost) { const float swung = std::copysign(elbowMost, Dot(Cross(was, side), n)) * kDeg; side = was * std::cos(swung) + Cross(n, was) * std::sin(swung); }
+		last = side;
+	}
 	const Vec3 mid = a + n * (l0 * c) + side * (l0 * std::sqrt(std::max(0.f, 1.f - c * c))), tip = a + n * D;
 	const Vec3 front = leg ? side : -side;
 	joints[static_cast<size_t>(upper)] = Aim(a, mid - a, front);
@@ -676,18 +687,27 @@ void Animator::More(float dt, const PoseInput& in, const FigureDef& d)
 		{
 			const float side = i % 2 ? 1.f : -1.f;
 			const bool upper = i < 2;
-			const float alive = Clamp01(in.arms[upper ? 1 : 2]);
+			// The fight forgets its arms when he dies. What is broken stays broken.
+			const float alive = in.act == Act::Dead && Shed(upper ? 1 : 2) ? 0.f : Clamp01(in.arms[upper ? 1 : 2]);
 			const Vec3 from = d.more[upper ? 0 : 1], root = chest.Apply({from.x, side * (d.p.shoulderW + from.y), d.p.shoulderZ + from.z});
 			const float sway = 3.f * std::sin(clock * 1.4f + static_cast<float>(i));
 			Vec3 t = upper ? Vec3(10.f, side * 58.f, 62.f + sway) : Vec3(22.f, side * 50.f, -6.f + sway), b = upper ? Norm(Vec3(0.25f, side, 0.62f)) : Norm(Vec3(0.55f, side, -0.55f));
 			const float a = Lerp(side * 96.f, side * -58.f, thrash);
 			t = Mix(t, Vec3(8.f, side * 6.f, upper ? 48.f : 8.f) + Dir(a, upper ? 24.f : -14.f) * 44.f, w); b = Mix(b, Dir(a, upper ? 16.f : -10.f), w);
 			t = Mix(Vec3(6.f, side * 30.f, -14.f), t, alive); b = Mix(Vec3(0.2f, side * 0.2f, -1.f), b, alive);
-			Limb(root, chest.pos + chest.m.Apply(t), d.p.upper, d.p.fore, chest.m.Apply({-0.7f, side * 0.4f, -0.6f}), set[i][0], set[i][1], set[i][2], {}, false);
+			// A blow can be cut short at any moment, by an arm that breaks for one, and the hands must not jump then.
+			const float keep = fresh ? 0.f : std::exp(-20.f * dt);
+			claw[i] = Mix(t, claw[i], keep); point[i] = Norm(Mix(b, point[i], keep), b);
+			Limb(root, chest.pos + chest.m.Apply(claw[i]), d.p.upper, d.p.fore, chest.m.Apply({-0.7f, side * 0.4f, -0.6f}), set[i][0], set[i][1], set[i][2], {}, false);
 			Frame3& hand = J(set[i][2]);
-			if (d.giant) { Grasp(hand.m, chest.m.Apply(b), i % 2 == 0); }
-			else { hand.m = Hold(chest.m.Apply(b), {0.f, 0.f, -1.f}); hand.pos += hand.m.Apply({0.f, 0.f, 6.f}); }
+			if (d.giant) { Grasp(hand.m, chest.m.Apply(point[i]), i % 2 == 0); }
+			else { hand.m = Hold(chest.m.Apply(point[i]), {0.f, 0.f, -1.f}); hand.pos += hand.m.Apply({0.f, 0.f, 6.f}); }
 		}
+	}
+	else
+	{
+		// Bones without a use rest on the chest. Left alone, the scale below would multiply them again every frame until they are no numbers any more.
+		for (int j = static_cast<int>(Joint::ArmL2); j <= static_cast<int>(Joint::HandR3); ++j) { J(static_cast<Joint>(j)) = chest; }
 	}
 	J(Joint::Jaw) = head; J(Joint::LidL) = J(Joint::LidR) = chest; J(Joint::Tail1) = J(Joint::Tail2) = J(Joint::Tail3) = pelvis;
 	if (!d.giant) { return; }
@@ -708,23 +728,36 @@ void Animator::More(float dt, const PoseInput& in, const FigureDef& d)
 		J(Joint::LidR) = {chest.m * Mat3::From({0.f, turn, 0.f}), chest.Apply(d.lid)};
 		J(Joint::LidL) = {chest.m * Mat3::From({0.f, -turn, 0.f}), chest.Apply({d.lid.x, -d.lid.y, d.lid.z})};
 	}
-	if (d.links[0] > 0.f)
+}
+
+/** The Keel Eater's tail. It keeps its place in the world for a moment when he turns, so a spin drags it round instead of carrying it like a pole. */
+void Animator::Drag(float dt, const PoseInput& in, const FigureDef& d)
+{
+	const auto J = [this](Joint j) -> Frame3& { return joints[static_cast<size_t>(j)]; };
+	const Frame3 pelvis = J(Joint::Pelvis);
+	const float go = Smooth(20.f, 140.f, Len2D(in.vel) / d.scale), share[3] = {0.46f, 0.34f, 0.20f}, most[3] = {95.f, 60.f, 55.f};
+	Vec3 p = pelvis.Apply(d.tail * d.scale);
+	// Behind him while he stands, and toward his feet once he lies down.
+	const Vec3 rear = Flat(pelvis.m.x + pelvis.m.z);
+	const float sink = std::max(0.f, p.z / d.scale - 16.f);
+	float before = facing + std::atan2(-rear.y, -rear.x) / kDeg;
+	const float root = before;
+	// It swings against the turn of the body, each link a little later than the one before.
+	float want = in.act == Act::Dead ? 70.f : -(now.chest.y + now.pelvis.y) * 1.15f;
+	for (int i = 0; i < 3; ++i)
 	{
-		// The tail swings against the turn of the body, each link a little later than the one before.
-		const float go = Smooth(20.f, 140.f, Len2D(in.vel) / d.scale), share[3] = {0.46f, 0.34f, 0.20f};
-		Vec3 p = pelvis.Apply(d.tail);
-		const float sink = std::max(0.f, p.z - 16.f), back = std::atan2(pelvis.m.x.y, pelvis.m.x.x) / kDeg + 180.f;
-		float want = in.act == Act::Dead ? 70.f : -(now.chest.y + now.pelvis.y) * 1.15f;
-		for (int i = 0; i < 3; ++i)
-		{
-			whip[i] = Damp(whip[i], want, 9.f - 2.f * static_cast<float>(i), dt);
-			want = whip[i] * 1.35f;
-			const float lag = 0.9f * static_cast<float>(i), sway = std::sin(clock * 1.25f - lag) * (5.f + 5.f * static_cast<float>(i)) + std::sin(phase - lag) * 11.f * go;
-			const float down = Clamp(sink * share[i] / d.links[i], 0.f, 0.93f), yaw = back + whip[i] + sway;
-			const Vec3 dir{std::cos(yaw * kDeg) * std::sqrt(1.f - down * down), std::sin(yaw * kDeg) * std::sqrt(1.f - down * down), -down};
-			J(static_cast<Joint>(static_cast<int>(Joint::Tail1) + i)) = Aim(p, dir, {0.f, 0.f, 1.f});
-			p += dir * d.links[i];
-		}
+		whip[i] = Damp(whip[i], want, 9.f - 2.f * static_cast<float>(i), dt);
+		want = whip[i] * 1.35f;
+		const float lag = 0.9f * static_cast<float>(i), sway = in.act == Act::Dead ? 0.f : std::sin(clock * 1.25f - lag) * (5.f + 5.f * static_cast<float>(i)) + std::sin(phase - lag) * 11.f * go;
+		const float to = root + whip[i] + sway;
+		drag[i] = fresh ? to : drag[i] + Wrap180(to - drag[i]) * (1.f - std::exp(-(13.f - 2.f * static_cast<float>(i)) * dt));
+		// No link bends further than its joint allows.
+		drag[i] = before + Clamp(Wrap180(drag[i] - before), -most[i], most[i]);
+		before = drag[i];
+		const float down = Clamp(sink * share[i] / d.links[i], 0.f, 0.93f), flat = std::sqrt(1.f - down * down), yaw = (drag[i] - facing) * kDeg;
+		const Vec3 dir{std::cos(yaw) * flat, std::sin(yaw) * flat, -down};
+		J(static_cast<Joint>(static_cast<int>(Joint::Tail1) + i)) = Aim(p, dir, {0.f, 0.f, 1.f});
+		p += dir * (d.links[i] * d.scale);
 	}
 }
 
@@ -739,7 +772,7 @@ void Animator::Fall(float dt, const PoseInput& in, const FigureDef& d, const IWo
 	for (int i = 0; i < 6; ++i)
 	{
 		Broken& b = loose[static_cast<size_t>(i)];
-		const bool gone = in.arms[i / 2] <= 0.f, left = i % 2 == 0;
+		const bool gone = in.arms[i / 2] <= 0.f || (in.act == Act::Dead && b.away && b.back <= 0.f), left = i % 2 == 0;
 		const float side = left ? -1.f : 1.f;
 		const Frame3 fore = World(set[i][0]), hand = World(set[i][1]);
 		if (gone && !b.away)
@@ -765,9 +798,11 @@ void Animator::Fall(float dt, const PoseInput& in, const FigureDef& d, const IWo
 		{
 			b.back = 0.f;
 			b.vel.z -= 1300.f * dt;
+			// It looks for the ground from a little above where it was, or a wall beside him would lift it onto its top.
+			const float over = b.pos.z + 40.f;
 			b.pos += b.vel * dt;
 			float floor = in.pos.z;
-			if (probe) { const RayHit h = probe->Ray(b.pos + Vec3(0.f, 0.f, 120.f), b.pos - Vec3(0.f, 0.f, 500.f)); if (h.hit) { floor = h.pos.z; } }
+			if (probe) { const RayHit h = probe->Ray({b.pos.x, b.pos.y, std::max(over, b.pos.z)}, b.pos - Vec3(0.f, 0.f, 500.f)); if (h.hit) { floor = h.pos.z; } }
 			if (b.pos.z < floor + thick)
 			{
 				b.pos.z = floor + thick;
@@ -858,6 +893,7 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	if (d.beast) { Beast(in, d); fresh = false; return; }
 
 	float rate = 12.f;
+	elbowMost = 1100.f * dt;
 	Stance want = Want(in, d, rate);
 	if (look == Look::Husk || look == Look::Shade) { want.hand[0].x += 12.f; want.chest.x -= look == Look::Husk ? 14.f : 0.f; want.lift += look == Look::Shade ? 10.f + 4.f * std::sin(clock * 1.7f) : 0.f; }
 	if (in.act == Act::Guard && look == Look::Bulwark) { want.hip.z -= 6.f; }
@@ -891,6 +927,7 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	const Vec3 mid{0.f, 0.f, now.pivot};
 	for (Frame3& f : joints) { f.pos = (spin.Apply(f.pos - mid) + mid + Vec3(0.f, 0.f, now.lift)) * d.scale; f.m = spin * f.m; }
 	if (d.giant && d.arms > 2) { Fall(dt, in, d, probe); }
+	if (d.giant && d.links[0] > 0.f) { Drag(dt, in, d); }
 
 	if (d.scarf)
 	{

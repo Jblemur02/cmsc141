@@ -139,17 +139,19 @@ static void Stretch()
 		poses.push_back({"idle", in}); in.vel = {190.f * d.scale, 0.f, 0.f}; poses.push_back({"walk", in}); in.vel = {};
 		for (int b = 0; b < kBosses; ++b) { if (LookOf(static_cast<Boss>(b)) == l) { for (const BossMove& m : GetBoss(static_cast<Boss>(b)).moves) { in.act = Act::Attack; in.move = &m.move; in.t = m.move.FirstHit() * 0.7f; poses.push_back({std::string(m.move.id) + " warning", in}); in.t = m.move.FirstHit() + 0.05f; poses.push_back({std::string(m.move.id) + " blow", in}); } } }
 		in.move = nullptr; in.act = Act::Exposed; in.t = 1.f; in.hold = 3.f; in.vent = 1.f; poses.push_back({"exposed", in});
-		float worst = 0.f, low = 0.f; std::string where, deep;
+		float worst = 0.f, low = 0.f, thin = 0.f; std::string where, deep, afar;
 		for (const auto& p : poses)
 		{
 			Animator a; a.Reset(l); Settle(a, p.second, 1.2f);
 			Pose now; a.Bones(now); for (Frame3& f : now) { f.pos = f.pos * (1.f / d.scale); }
 			float deepest = 0.f; const float share = Torn(s.lods[0], bind, now, deepest); if (deepest < low) { low = deepest; deep = p.first; }
 			if (share > worst) { worst = share; where = p.first; }
+			for (size_t k = 1; k < s.lods.size(); ++k) { float dummy = 0.f; const float more = Torn(s.lods[k], bind, now, dummy); if (more > thin) { thin = more; afar = p.first + " at level " + std::to_string(k); } }
 		}
 		// The measure must be able to fail: with the bones in the wrong order it has to cry out.
 		{ Animator a; a.Reset(l); Settle(a, poses[0].second, 0.5f); Pose now; a.Bones(now); for (Frame3& f : now) { f.pos = f.pos * (1.f / d.scale); } std::reverse(now.begin(), now.begin() + kGiantMain); float dummy = 0.f; const float bad = Torn(s.lods[0], bind, now, dummy); CHECKM(bad > 0.32f, "%s: a wrong skeleton shows (%.2f%%)", d.id, static_cast<double>(bad)); }
 		CHECKM(worst < 0.22f, "%s: skin holds together in %zu poses (%.2f%% of the edges tear in %s)", d.id, poses.size(), static_cast<double>(worst), where.c_str());
+		CHECKM(thin < 0.7f, "%s: and so do the levels for a distance (%.2f%% in %s)", d.id, static_cast<double>(thin), afar.c_str());
 		CHECKM(low > -8.f, "%s stays above the floor (%.1f in %s)", d.id, static_cast<double>(low), deep.c_str());
 		std::printf("  %s: at worst %.2f%% of the edges stretch (%s), lowest point %.1f (%s)\n", d.id, static_cast<double>(worst), where.c_str(), static_cast<double>(low), deep.c_str());
 	}
@@ -193,8 +195,9 @@ static void Parts()
 		in.act = Act::Attack; in.move = bite; float wide = 0.f, shut = 90.f;
 		for (float t = 0.f; t < bite->total; t += 1.f / 60.f) { in.t = t; a.Tick(1.f / 60.f, in); const float g = Turned(a.World(Joint::Head).m, a.World(Joint::Jaw).m); if (t < bite->FirstHit()) { wide = std::max(wide, g); } else if (t > bite->LastHit()) { shut = std::min(shut, g); } }
 		CHECKM(rest < 9.f && wide > 26.f && shut < 12.f, "his jaw stands at %.0f, opens to %.0f and closes to %.0f degrees", static_cast<double>(rest), static_cast<double>(wide), static_cast<double>(shut));
-		in.move = lash; float lo = 1e9f, hi = -1e9f, sunk = 1e9f; for (float t = 0.f; t < lash->total; t += 1.f / 60.f) { in.t = t; a.Tick(1.f / 60.f, in); const Frame3 tip = a.World(Joint::Tail3); const Vec3 end = tip.Apply({0.f, 0.f, -d.links[2] * d.scale}); lo = std::min(lo, end.y); hi = std::max(hi, end.y); sunk = std::min(sunk, end.z); }
+		in.move = lash; float lo = 1e9f, hi = -1e9f, sunk = 1e9f, one = 180.f, other = -180.f; for (float t = 0.f; t < lash->total; t += 1.f / 60.f) { in.t = t; a.Tick(1.f / 60.f, in); const Frame3 tip = a.World(Joint::Tail3); const Vec3 end = tip.Apply({0.f, 0.f, -d.links[2] * d.scale}); lo = std::min(lo, end.y); hi = std::max(hi, end.y); sunk = std::min(sunk, end.z); const Frame3 hips = a.World(Joint::Pelvis); const Vec3 from = hips.m.Inv(end - a.World(Joint::Tail1).pos); const float bend = std::atan2(from.y, -from.x) / kDeg; one = std::min(one, bend); other = std::max(other, bend); }
 		CHECKM(hi - lo > 200.f && sunk > 0.f, "his tail sweeps %.0f cm and stays off the floor (%.0f)", static_cast<double>(hi - lo), static_cast<double>(sunk));
+		CHECKM(other - one > 70.f, "it lashes by itself, from %.0f to %.0f degrees against his hips", static_cast<double>(one), static_cast<double>(other));
 	}
 	// The Sculptor drives his chisel with the left hand and his hammer with the right.
 	{
@@ -225,7 +228,7 @@ static void Reins()
 			for (const bool left : {true, false}) { const Frame3 hand = a.World(left ? Joint::HandL : Joint::HandR), fore = a.World(left ? Joint::ForeL : Joint::ForeR); thumb = std::min(thumb, hand.m.y.z * (left ? 1.f : -1.f)); wrist = std::min(wrist, Dot(hand.m.z, fore.m.z)); apart = std::max(apart, Dist(a.Rein(left), hand.pos)); }
 			room = std::min(room, Dist(a.World(Joint::HandL).Apply({-4.f, 0.f, -8.f}), a.World(Joint::HandR).Apply({-4.f, 0.f, -8.f})));
 		}
-		CHECKM(thumb > 0.75f && wrist > 0.55f && apart < 14.f && room > 9.f, "at %.0f her thumbs point up (%.2f), her wrists are straight (%.2f), the rein is in the fist (%.0f cm) and the fists do not touch (%.0f cm)", static_cast<double>(pace), static_cast<double>(thumb), static_cast<double>(wrist), static_cast<double>(apart), static_cast<double>(room));
+		CHECKM(thumb > 0.75f && wrist > 0.55f && apart < 14.f && room > 9.f, "at %.0f his thumbs point up (%.2f), his wrists are straight (%.2f), the rein is in the fist (%.0f cm) and the fists do not touch (%.0f cm)", static_cast<double>(pace), static_cast<double>(thumb), static_cast<double>(wrist), static_cast<double>(apart), static_cast<double>(room));
 	}
 }
 /** Ren has no finger bones, so the hands are modelled around a handle: no thumb may stick out and no finger may lie open. */
@@ -277,7 +280,15 @@ static void Chains()
 		loose = std::max({loose, near, held - 60.f});
 	}
 	CHECKM(posts == 3 && Count() > 8 && loose < 60.f, "%d posts, %d pieces of chain, %.0f cm loose", posts, Count(), static_cast<double>(loose));
-	r.d.boss.chained = false; cast.Tick(1.f / 60.f, r.g); CHECKM(Count() == 0, "%d pieces of chain after it broke", Count());
+	// A post that breaks lets its chain fall. It lies there for a while, on the ground from end to end, and the other two still hold.
+	const auto Highest = [&cast](const Vec3& post) { float z = -1e9f; for (const Model& m : cast.models) { if (m.gear && m.mesh == static_cast<int>(Gear::AnchorChain) && Dist2D(m.pos, post) < 90.f) { z = std::max(z, m.pos.z - post.z); } } return z; };
+	Prop* first = nullptr; for (Prop& p : r.d.props) { if (p.kind == PropKind::ChainLink && !first) { first = &p; } }
+	const int whole = Count(); const float hung = Highest(first->pos); first->alive = false; cast.Tick(1.f / 60.f, r.g);
+	CHECKM(Count() > whole * 3 / 4 && Highest(first->pos) > hung - 30.f, "%d pieces of %d right after a post broke, the end at %.0f of %.0f", Count(), whole, static_cast<double>(Highest(first->pos)), static_cast<double>(hung));
+	for (int i = 0; i < 90; ++i) { cast.Tick(1.f / 60.f, r.g); }
+	CHECKM(Highest(first->pos) < 25.f && Highest(first->pos) > 0.f, "its end lies %.0f cm above the ground", static_cast<double>(Highest(first->pos)));
+	r.d.boss.chained = false; for (float t = 0.f; t < Cast::kChainLies + 0.1f; t += 1.f / 60.f) { cast.Tick(1.f / 60.f, r.g); }
+	CHECKM(Count() == 0, "%d pieces of chain after it broke", Count());
 }
 
 /** The Glass Dancer is all but invisible by the rules of her fight, not by a fault in her body: she is solid again whenever she shows herself. */
@@ -293,8 +304,122 @@ static void Glass()
 	CHECKM(faint < 0.12f && faint > 0.05f && b->fade > 0.98f, "she shows at %.2f while hidden and %.2f when found", static_cast<double>(faint), static_cast<double>(b->fade));
 }
 
+constexpr Look kSculpted[5] = {Look::AntlerKing, Look::PorcelainRegent, Look::KeelEater, Look::KilnSaint, Look::GateSculptor};
+/** How far a frame is from three square axes of length one. Skin on a bone that is not would shear. */
+static float Askew(const Mat3& m) { return std::max({std::fabs(Len(m.x) - 1.f), std::fabs(Len(m.y) - 1.f), std::fabs(Len(m.z) - 1.f), std::fabs(Dot(m.x, m.y)), std::fabs(Dot(m.y, m.z)), std::fabs(Dot(m.z, m.x))}); }
+/** Every bone, used or not, stays a real frame close to its body, through all moves, cut short or not, and long after death. */
+static void Sound()
+{
+	for (const Look l : kSculpted)
+	{
+		const FigureDef& d = GetFigure(l); Animator a; a.Reset(l); PoseInput in; in.main = d.main; in.off = d.off; in.hands = d.hands; in.pos = {2000.f, -900.f, 300.f};
+		float bent = 0.f, away = 0.f, step = 0.f, flip = 0.f; std::string crooked, jumpy, flipped, act = "idle"; bool real = true, have = false; Pose last;
+		const auto Play = [&](float seconds, const std::string& name)
+		{
+			act = name;
+			for (float t = 0.f; t < seconds; t += 1.f / 60.f)
+			{
+				in.t += 1.f / 60.f; a.Tick(1.f / 60.f, in); Pose now; a.Bones(now);
+				for (int i = 0; i < kGiantBones; ++i)
+				{
+					const Frame3& f = now[static_cast<size_t>(i)]; const float far = Dist(f.pos, in.pos); real &= std::isfinite(far) && std::isfinite(Askew(f.m)); away = std::max(away, far);
+					if (Askew(f.m) > bent) { bent = Askew(f.m); crooked = std::string(BoneName(i)) + " in " + act; }
+				}
+				for (int k = 0; k < (d.arms > 2 ? 6 : 2) && have; ++k)
+				{
+					// A blow may be quick, but an elbow has no business going farther than the shoulder and the hand it hangs between.
+					const Joint upper = k < 2 ? (k ? Joint::ArmR : Joint::ArmL) : static_cast<Joint>(static_cast<int>(Joint::ArmL2) + 3 * (k - 2)); int at = 0; while (BoneJoint(at) != upper) { ++at; }
+					const auto Went = [&](int i) { return Dist(now[static_cast<size_t>(at + i)].pos, last[static_cast<size_t>(at + i)].pos); };
+					if (Went(2) > step) { step = Went(2); jumpy = std::string(BoneName(at + 2)) + " in " + act; }
+					const float more = a.Shed(k / 2) ? 0.f : Went(1) - std::max(Went(0), Went(2)); if (more > flip) { flip = more; flipped = std::string(BoneName(at + 1)) + " in " + act; }
+				}
+				last = now; have = true;
+			}
+		};
+		Play(1.f, act);
+		for (int b = 0; b < kBosses; ++b)
+		{
+			if (LookOf(static_cast<Boss>(b)) != l) { continue; }
+			for (const BossMove& m : GetBoss(static_cast<Boss>(b)).moves)
+			{
+				in.act = Act::Attack; in.move = &m.move; in.t = 0.f; Play(m.move.total, m.move.id); in.act = Act::Free; in.move = nullptr; in.t = 0.f; Play(0.6f, std::string("after ") + m.move.id);
+				in.act = Act::Attack; in.move = &m.move; in.t = 0.f; Play((m.move.FirstHit() + m.move.LastHit()) * 0.5f + 0.03f, m.move.id);
+				if (d.arms > 2) { in.arms[1] = 0.f; }
+				in.act = Act::Exposed; in.move = nullptr; in.t = 0.f; in.hold = 2.f; Play(1.f, std::string(m.move.id) + " cut short"); in.act = Act::Free; in.t = 0.f; for (float& v : in.arms) { v = 1.f; } Play(1.f, "getting up");
+			}
+		}
+		for (const Act x : {Act::Stagger, Act::GuardBroken, Act::Reel, Act::Lifted}) { for (float hold = 0.6f; hold < 4.f; hold += 0.37f) { in.act = x; in.t = 0.f; in.hold = hold; Play(hold, "act " + std::to_string(static_cast<int>(x))); in.act = Act::Free; in.t = 0.f; Play(0.3f, "after it"); } }
+		in.act = Act::Dead; in.t = 0.f; Play(8.f, "death");
+		CHECKM(real && away < 900.f, "%s: no bone is lost, the farthest is %.3g cm away", d.id, static_cast<double>(away));
+		CHECKM(bent < 0.01f, "%s: all bones have square axes (%.3f off: %s)", d.id, static_cast<double>(bent), crooked.c_str());
+		CHECKM(step < 105.f, "%s: no hand jumps, the longest step in one frame is %.0f cm (%s)", d.id, static_cast<double>(step), jumpy.c_str());
+		CHECKM(flip < 50.f, "%s: no elbow changes sides, at most it outruns its arm by %.0f cm (%s)", d.id, static_cast<double>(flip), flipped.c_str());
+		std::printf("  %s: farthest bone %.0f, axes %.4f off (%s), longest step of a hand %.0f (%s), of an elbow beyond it %.0f (%s)\n", d.id, static_cast<double>(away), static_cast<double>(bent), crooked.c_str(), static_cast<double>(step), jumpy.c_str(), static_cast<double>(flip), flipped.c_str());
+	}
+}
+/** A flat floor with one thick wall on it. */
+struct Yard : IWorldProbe
+{
+	float wall = 1e9f, top = 0.f;
+	RayHit Ray(const Vec3& a, const Vec3& b) const override
+	{
+		RayHit h; const float z = a.y > wall && a.z >= top ? top : 0.f;
+		if (a.z >= z && b.z < z) { h.hit = true; h.pos = {a.x, a.y, z}; h.dist = a.z - z; }
+		return h;
+	}
+	bool Free(const Vec3&, float, float) const override { return true; }
+	float Ground(const Vec3&, float) const override { return 0.f; }
+};
+/** The end of a guardian: he falls in sight, stays broken, and nothing of him hangs in the air. */
+static void Endings()
+{
+	// The fight forgets its arms when he dies. What lies on the floor must not fly back to a dead man.
+	{
+		Rig r; r.g.NewGame(); r.Run(0.5f); r.d.invincible = true; Cast cast; const Vec3 at = r.g.stride.pos + Vec3(500.f, 0.f, 0.f);
+		r.d.StartBoss(Boss::PorcelainRegent, at, 180.f, at, 1500.f, false); const int id = r.d.boss.fighter;
+		for (int i = 0; i < 60; ++i) { r.Tick(); cast.Tick(1.f / 60.f, r.g); }
+		for (float& v : r.d.boss.arm) { v = 0.f; }
+		r.d.boss.timer = 0.f; for (int i = 0; i < 90; ++i) { r.Tick(); cast.Tick(1.f / 60.f, r.g); }
+		if (Fighter* f = r.d.Find(id)) { f->hp = 1.f; }
+		float seen = 0.f, moved = 0.f, faint = 1.f; Vec3 lay[2]; bool dead = false, whole = false;
+		for (int i = 0; i < 60 * 40 && seen < 1.4f; ++i)
+		{
+			r.d.boss.timer = std::min(r.d.boss.timer, 5.f); r.Fight(); cast.Tick(1.f / 60.f, r.g);
+			const Fighter* f = r.d.Find(id); const Body* b = cast.Find(Cast::kFoeKey + id);
+			if (dead && !f) { break; }
+			if (!f || !b || f->act != Act::Dead) { continue; }
+			const Vec3 hands[2] = {b->anim.World(Joint::HandR).pos, b->anim.World(Joint::HandL3).pos};
+			if (!dead) { lay[0] = hands[0]; lay[1] = hands[1]; dead = true; }
+			seen += 1.f / 60.f; whole |= !b->anim.Shed(0) || !b->anim.Shed(1) || !b->anim.Shed(2); if (seen < 0.6f) { faint = std::min(faint, b->fade); }
+			moved = std::max({moved, Dist(hands[0], lay[0]), Dist(hands[1], lay[1])});
+		}
+		CHECKM(dead && seen >= 1.4f && faint > 0.95f, "after the first victory over him he is seen falling for %.2f seconds (at %.2f)", static_cast<double>(seen), static_cast<double>(faint));
+		CHECKM(!whole && moved < 25.f, "the broken arms stay where they lie (moved %.0f cm)", static_cast<double>(moved));
+	}
+	// Beside a wall a broken arm drops to its foot. It does not leap onto the top.
+	{
+		const FigureDef& d = GetFigure(Look::PorcelainRegent); Animator a; a.Reset(Look::PorcelainRegent); PoseInput in; in.main = d.main; in.off = d.off; in.hands = d.hands; Yard yard;
+		for (int i = 0; i < 60; ++i) { a.Tick(1.f / 60.f, in, &yard); }
+		const float from = a.World(Joint::ForeR).pos.z; yard.wall = 20.f; yard.top = from + 60.f; in.arms[0] = 0.f; float top = 0.f;
+		for (int i = 0; i < 120; ++i) { a.Tick(1.f / 60.f, in, &yard); top = std::max(top, a.World(Joint::ForeR).pos.z); }
+		CHECKM(top < from + 45.f && a.World(Joint::ForeR).pos.z < 80.f, "from %.0f the arm rose to %.0f beside a wall of %.0f and lies at %.0f", static_cast<double>(from), static_cast<double>(top), static_cast<double>(yard.top), static_cast<double>(a.World(Joint::ForeR).pos.z));
+	}
+	// The Keel Eater's tail lies down with him, and trails behind when he whirls round instead of turning like a pole.
+	{
+		const FigureDef& d = GetFigure(Look::KeelEater); PoseInput in; in.main = d.main; in.hands = d.hands; Animator a; a.Reset(Look::KeelEater); Settle(a, in, 1.f);
+		const auto Tip = [&] { return a.World(Joint::Tail3).Apply({0.f, 0.f, -d.links[2] * d.scale}); };
+		const auto Way = [](const Vec3& v) { return std::atan2(v.y, v.x) / kDeg; };
+		const float stood = Way(Tip() - a.World(Joint::Tail1).pos); in.yaw = 90.f; a.Tick(1.f / 60.f, in); const float held = std::fabs(Wrap180(Way(Tip() - a.World(Joint::Tail1).pos) - stood));
+		Settle(a, in, 1.5f); const float came = Wrap180(Way(Tip() - a.World(Joint::Tail1).pos) - stood);
+		CHECKM(held < 45.f && came > 70.f && came < 110.f, "his tail follows a quarter turn by %.0f degrees at once and %.0f in the end", static_cast<double>(held), static_cast<double>(came));
+		in.act = Act::Dead; in.t = 0.f; for (int i = 0; i < 150; ++i) { in.t += 1.f / 60.f; a.Tick(1.f / 60.f, in); }
+		const float high = std::max({a.World(Joint::Tail2).pos.z, a.World(Joint::Tail3).pos.z, Tip().z}), low = std::min({a.World(Joint::Tail1).pos.z, a.World(Joint::Tail2).pos.z, a.World(Joint::Tail3).pos.z, Tip().z});
+		CHECKM(high < 60.f && low > 5.f, "when he is dead his tail lies between %.0f and %.0f cm", static_cast<double>(low), static_cast<double>(high));
+	}
+}
+
 int main()
 {
-	Files(); Hinges(); Stretch(); Parts(); Reins(); Fists(); Chains(); Glass();
+	Files(); Hinges(); Stretch(); Parts(); Sound(); Endings(); Reins(); Fists(); Chains(); Glass();
 	return Done("bodies");
 }

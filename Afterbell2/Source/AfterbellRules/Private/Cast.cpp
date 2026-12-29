@@ -218,27 +218,36 @@ void Cast::Tick(float dt, const Game& g)
 		++i;
 	}
 
-	// What holds the Keel Eater: a chain from every post that still stands to the iron round his chest.
-	if (g.duel.boss.chained)
+	// What holds the Keel Eater: a chain from every post that still stands to the iron round his chest. When a post breaks its chain drops and lies there.
+	const Fighter* keel = nullptr;
+	for (const Fighter& f : g.duel.foes) { if (f.IsBoss() && f.boss == Boss::KeelEater && f.act != Act::Dead) { keel = &f; } }
+	const Body* bound = keel && g.duel.boss.chained ? Find(kFoeKey + keel->id) : nullptr;
+	for (Shackle& s : shackles) { s.seen = false; }
+	for (const Prop& p : g.duel.props)
 	{
-		for (const Fighter& f : g.duel.foes)
+		if (p.kind != PropKind::ChainLink || p.life <= 0.f) { continue; }
+		Shackle* s = nullptr;
+		for (Shackle& each : shackles) { if (each.post == p.id) { s = &each; } }
+		const float low = p.pos.z + 7.f;
+		if (bound && p.alive)
 		{
-			const Body* b = f.IsBoss() && f.boss == Boss::KeelEater && f.act != Act::Dead ? Find(kFoeKey + f.id) : nullptr;
-			if (!b) { continue; }
-			const Frame3 chest = b->anim.World(Joint::Chest);
-			const float size = GetFigure(b->look).scale;
-			int n = 0;
-			for (const Prop& p : g.duel.props)
-			{
-				if (p.kind != PropKind::ChainLink || !p.alive || p.life <= 0.f) { continue; }
-				const Vec3 post = p.pos + Vec3(0.f, 0.f, p.height * 0.62f), to = post - chest.pos;
-				const Vec3 side = Norm(Vec3(Dot(to, chest.m.x) / 21.f, Dot(to, chest.m.y) / 27.f, 0.f), {1.f, 0.f, 0.f});
-				const Vec3 ring = chest.Apply(Vec3(side.x * 21.f, side.y * 27.f, 16.f) * size);
-				Chain(post, ring, std::max(Len(ring - post) * 1.04f, 1000.f), p.pos.z, kGhostKey - 150000 + n * 64, models);
-				++n;
-			}
+			if (!s) { shackles.push_back({}); s = &shackles.back(); s->post = p.id; }
+			const Frame3 chest = bound->anim.World(Joint::Chest);
+			s->from = p.pos + Vec3(0.f, 0.f, p.height * 0.62f);
+			const Vec3 to = s->from - chest.pos, side = Norm(Vec3(Dot(to, chest.m.x) / 21.f, Dot(to, chest.m.y) / 27.f, 0.f), {1.f, 0.f, 0.f});
+			s->ring = chest.Apply(Vec3(side.x * 21.f, side.y * 27.f, 16.f) * GetFigure(bound->look).scale);
+			s->t = 0.f; s->seen = true;
+			Chain(s->from, s->ring, std::max(Len(s->ring - s->from) * 1.04f, 1000.f), p.pos.z, kGhostKey - 150000 + p.order * 64, models);
+		}
+		else if (s && s->t < kChainLies)
+		{
+			s->t += dt; s->seen = true;
+			const float fall = 490.f * s->t * s->t;
+			const Vec3 a(s->from.x, s->from.y, p.alive ? s->from.z : std::max(low, s->from.z - fall)), b(s->ring.x, s->ring.y, std::max(low, s->ring.z - fall));
+			Chain(a, b, std::max(Len(s->ring - s->from) * 1.04f, 1000.f), p.pos.z, kGhostKey - 150000 + p.order * 64, models);
 		}
 	}
+	shackles.erase(std::remove_if(shackles.begin(), shackles.end(), [](const Shackle& s) { return !s.seen; }), shackles.end());
 
 	// Reins run past the neck to her hands, or lie over it when nobody holds them.
 	for (const std::unique_ptr<Body>& p : bodies)

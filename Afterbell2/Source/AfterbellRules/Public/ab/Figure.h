@@ -147,7 +147,7 @@ public:
 	float scale = 1.f;
 	int footfalls = 0;               // grows each time a foot lands
 
-	void Reset(Look l) { look = l; fresh = true; phase = 0.f; for (Broken& b : loose) { b = {}; } }
+	void Reset(Look l) { look = l; fresh = true; phase = mouth = lids = 0.f; for (float& w : whip) { w = 0.f; } for (Broken& b : loose) { b = {}; } }
 	void Tick(float dt, const PoseInput& in, const IWorldProbe* probe = nullptr);
 	/** Frame of a joint in the world. */
 	Frame3 World(Joint j) const;
@@ -170,6 +170,7 @@ private:
 	void Strike(Stance& s, const PoseInput& in, const FigureDef& d) const;
 	void More(float dt, const PoseInput& in, const FigureDef& d);
 	void Fall(float dt, const PoseInput& in, const FigureDef& d, const IWorldProbe* probe);
+	void Drag(float dt, const PoseInput& in, const FigureDef& d);
 	void Limb(const Vec3& a, const Vec3& target, float l0, float l1, const Vec3& pole, Joint upper, Joint lower, Joint end, const Vec3& fwd, bool leg);
 
 	Look look = Look::Ren;
@@ -185,7 +186,10 @@ private:
 	/** A forearm that broke off, in the world. */
 	struct Broken { bool away = false, down = false; float back = 0.f, t = 0.f; Vec3 pos, vel, spin; Mat3 m, hand; };
 	std::array<Broken, 6> loose;
-	float mouth = 0.f, lids = 0.f, whip[3] = {0.f, 0.f, 0.f};
+	float mouth = 0.f, lids = 0.f, whip[3] = {0.f, 0.f, 0.f}, drag[3] = {0.f, 0.f, 0.f}; // drag: where the links of a tail point, in the world
+	Vec3 claw[4], point[4];                 // hands of the further arms and the blades in them, measured from the chest
+	Vec3 elbow[6];                          // to which side each arm bends
+	float elbowMost = 360.f;                // degrees an elbow may swing in this frame
 };
 /** Length of a held thing from the hand to its tip. */
 AFTERBELLRULES_API float GearReach(Gear g);
