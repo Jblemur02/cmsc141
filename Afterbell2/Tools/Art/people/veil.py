@@ -5,7 +5,7 @@ from beast import Head, ear, eye, lids, tufts
 from sculpt import Ball, Line, Loft
 
 NAME, SET, COAT, TRIANGLES, LEVELS = "Veil", "Lynx", "lynxcoat", 34000, (1.0, .32, .10)
-BOX = ((-94, 0, 2), (120, 34, 184)); HEAD = Head((74, 0, 162), (.945, 0, -.327)); NOSE = 33; JAW = (11, 22, (4.6, 7.6)); DOCK = 1.0; TOE = (9, 0, -3); MIDDLE = (0, 0, 1.03)
+BOX = ((-94, 0, 2), (120, 34, 184)); HEAD = Head((74, 0, 162), (.945, 0, -.327)); NOSE = 31; JAW = (11, 22, (4.6, 7.6)); DOCK = 1.0; TOE = (9, 0, -3); MIDDLE = (0, 0, 1.03)
 VIEW, CLOSE = (.12, .90, 6.0), 3.2
 HAIR = dict(hair=(.28, 4.2), tuft=(1.5, 7.0), depth=.9, rough=(.62, .22))
 
@@ -35,11 +35,16 @@ def paw(c, x, y):
 
 
 def face(c):
+    """A cat's: a round skull that falls away between the eyes, both eyes looking ahead, and a short square muzzle."""
     q = HEAD
-    c.add(Loft(q.rows([(-5, 0, 8.0, 6.6, 8), (1, 0, 11.8, 8.7, 11), (8, 0, 13.6, 9.2, 12.6), (14, -.6, 13.0, 8.7, 12.2), (18.5, -1.6, 11.2, 7.6, 11.2), (22.5, -2.8, 9.0, 6.4, 10.2), (26.5, -3.6, 7.8, 5.2, 9.0), (30, -4.2, 6.6, 4.2, 7.2), (32.4, -4.6, 4.6, 3.0, 5.0)]), q.out), 5)
-    c.add(Ball(q(11, -5.5, 9.6), (8, 5.2, 7.5), q.along, q.out), 4).add(Ball(q(14.8, 5.0, 6.8), (5.4, 3.8, 2.3), q.along, q.out), 2.6)
-    c.add(Ball(q(27.4, -6.6, 4.4), (5.7, 4.5, 4.2), q.along, q.out), 1.7).add(Ball(q(26.6, -11.6, 0), (5.0, 4.4, 2.9), q.along, q.out), 2.4).add(Line([q(14, 4.4, 0), q(22, 1.8, 0), q(30.0, -1.4, 0)], [4.8, 4.0, 3.2]), 2.2)
-    c.cut(Ball(q(17.6, 1.6, 8.6), (2.8, 2.2, 2.2), q.along, q.out), 1.2); c.groove(Line([q(33, -5.4, 0), q(32.4, -8.6, 0)], .3), .5, .8).cut(Line([q(31.8, -9.0, 0), q(30.0, -9.8, 2.6), q(27, -10.4, 5.2), q(23.5, -9.6, 7.4)], [.22, .24, .22, .15]), .45)
+    c.add(Loft(q.rows([(-5, 0, 8.4, 6.8, 8), (1, 0, 12.2, 9.4, 11), (7, 0, 14.4, 10.6, 12.8), (12.5, -.2, 14.0, 10.2, 12.6), (16.5, -.9, 12.0, 8.4, 11.8), (19.6, -2.2, 9.2, 6.2, 10.6), (22.6, -3.4, 7.4, 4.8, 9.4), (26, -4.2, 6.6, 4.1, 8.2), (28.6, -4.6, 5.8, 3.3, 6.8), (30.4, -5.0, 4.0, 2.4, 4.6)]), q.out), 4)
+    c.add(Ball(q(11, -5.5, 10.4), (7.4, 5.4, 7.2), q.along, q.out), 4).add(Ball(q(15.6, 6.0, 5.6), (4.4, 2.9, 3.4), q.along * .8 - q.out * .5, q.out), 2.2)
+    c.add(Line([q(17.5, 2.6, 0), q(22, .4, 0), q(28.6, -1.6, 0)], [3.4, 3.0, 2.9]), 1.8)
+    c.add(Ball(q(26.2, -6.8, 4.3), (4.7, 4.1, 4.6), q.along, q.out), 1.5).add(Ball(q(24.8, -11.6, 0), (4.6, 3.6, 3.4), q.along, q.out), 2.0)
+    c.cut(Ball(q(19.4, 1.4, 6.9), (2.9, 2.7, 3.0), q.along, q.out), 1.2); c.groove(Line([q(31, -5.8, 0), q(30.4, -8.8, 0)], .3), .6, .9).cut(Line([q(*p) for p in LIP], [.24, .26, .24, .16]), .45)
+
+
+LIP = ((30.0, -9.1, 0), (28.4, -10.0, 2.8), (25.0, -10.8, 5.4), (20.5, -9.6, 7.8)); EYE = (18.0, 1.6, 6.6); BALL = 2.95
 
 
 def near(P, at):
@@ -61,10 +66,13 @@ def colour(P, N, X, tuft, strand):
     c = mix(c, dark, spot * .88)
     c = mix(c, dark * 1.4, smooth(back, .8, .97) * smooth(-np.abs(y - 2.6 - 1.2 * np.sin(P[:, :1] * .21)) + n * 1.4, -1.0, -.1) * (1 - head) * (P[:, :1] < 60) * .8)
     # the mask: pale round the eyes and the muzzle, two dark lines down the cheek, a dark M on the brow
-    c = mix(c, dusk * .95, head * .7); c = mix(c, pale * 1.1, head * smooth(-o + n * 2.5, 4.0, 9)); c = mix(c, pale * 1.2, head * smooth(s, 23.5, 27) * smooth(-o + y * .4, -.5, 3.2)); e = HEAD(17.6, 1.6, 8.6); c = mix(c, pale * 1.2, (1 - smooth(near(P, e), 3.7, 5.4)) * .55); c = mix(c, dark * .7, 1 - smooth(near(P, e), 2.7, 3.9))
-    for a, b, g, w in (((17.0, -1.2, 12.0), (5, -4.4, 14.4), 0, 1.1), ((18.5, -5.2, 11.6), (6, -9.0, 13.8), 0, 1.0), ((16.0, 6.6, 5.2), (3, 8.8, 6.4), 0, 1.0), ((15.5, 7.6, 1.9), (2, 9.2, 2.6), 0, .9), ((19.8, .4, 6.0), (26.5, -2.4, 4.0), 0, .9)):
-        a, b = HEAD(*a), HEAD(*b); q = P * [1, 0, 1] + np.abs(P) * [0, 1, 0]; u = np.clip(((q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); d = np.linalg.norm(q - a - u[:, None] * (b - a), axis=1, keepdims=True); c = mix(c, dark, head * (1 - smooth(d + n * .8, w * .6, w * 1.7)) * .85)
-    c = mix(c, dark * .8, head * (1 - smooth(near(P, HEAD(31.8, -3.4, 0)), 3.0, 4.6)) * .8); c = mix(c, dark, head * smooth(s, 22, 25) * (1 - smooth(np.abs(o + 10.0), .3, 1.0)) * .7); tip = smooth(-(P[:, 2:3]) + n * 3, -107, -102) * tl; return mix(c, dark * .55, np.clip(tip * 1.2, 0, 1))
+    c = mix(c, dusk * .95, head * .7); c = mix(c, pale * 1.1, head * smooth(-o + n * 2.5, 4.0, 9)); c = mix(c, pale * 1.2, head * smooth(s, 21.5, 24.5) * smooth(-o + y * .4, 1.0, 4.4)); e = HEAD(*EYE); c = mix(c, pale * 1.35, (1 - smooth(near(P, e), 4.9, 7.2)) * .8 * head); c = mix(c, dark * .6, 1 - smooth(near(P, e), 3.4, 4.5))
+    # stripes, measured on the skin: seen from the side for the cheeks, from above for the brow
+    for side, a, b, w in ((0, (18.6, -1.6), (5, -4.6), 1.0), (0, (18.8, -5.2), (6, -9.8), .95), (0, (21.4, .3), (25.2, -2.6), .6), (1, (17.2, 5.2), (3, 8.0), .8), (1, (16.8, 1.8), (3, 2.9), .75)):
+        a, b = np.array(a), np.array(b); q = np.hstack([s, y if side else o]); u = np.clip(((q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); d = np.linalg.norm(q - a - u[:, None] * (b - a), axis=1, keepdims=True); c = mix(c, dark, head * (1 - smooth(d + n * .7, w * .55, w * 1.6)) * (smooth(o, 4.0, 5.6) if side else smooth(y, 3.4, 5.0) * (1 - smooth(o, 4.5, 6.0))) * .85)
+    for a, b in zip(LIP, LIP[1:]):
+        a, b = HEAD(*a), HEAD(*b); q = P * [1, 0, 1] + np.abs(P) * [0, 1, 0]; u = np.clip(((q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1); d = np.linalg.norm(q - a - u[:, None] * (b - a), axis=1, keepdims=True); c = mix(c, dark, head * (1 - smooth(d, .5, 1.2)) * .85)
+    c = mix(c, dark * .8, head * (1 - smooth(near(P, HEAD(30.4, -4.2, 0)), 2.6, 4.2)) * .8); tip = smooth(-(P[:, 2:3]) + n * 3, -107, -102) * tl; return mix(c, dark * .55, np.clip(tip * 1.2, 0, 1))
 
 
 def _noise(p, cell):
@@ -75,9 +83,9 @@ def _noise(p, cell):
 def extras(b):
     from dress import Piece, Tailor, join, outward
     out = []; q = HEAD; rng = np.random.default_rng(5); ball = lambda a, r, x=(1, 0, 0), z=(0, 0, 1): (lambda k: (k[0] / 100, k[1]))(Tailor.ball(None, np.asarray(a, float), np.asarray(r, float), 18, 12, [np.asarray(x, float), np.cross(z, x), np.asarray(z, float)]))
-    out.append((join("nose", [ball(q(31.6, -2.5), (2.2, 3.5, 1.6), q.along, q.out), ball(q(32.1, -3.9), (1.9, 2.3, 1.9), q.along, q.out), ball(q(32.2, -5.0), (1.5, 1.2, 1.6), q.along, q.out)], "pinknose"), "Head", 1.0))
+    out.append((join("nose", [ball(q(30.4, -3.0), (1.8, 3.7, 1.5), q.along, q.out), ball(q(30.9, -4.4), (1.6, 2.5, 1.8), q.along, q.out), ball(q(31.0, -5.6), (1.2, 1.2, 1.5), q.along, q.out)], "pinknose"), "Head", 1.0))
     for s in (1, -1):
-        look = q.along * .84 + np.array([0, s * .52, .12]); at = q(17.2, 1.5, s * 7.9); out += eye(at, 2.80, look, "lynxeye", pupil=.46) + lids(at, 2.80, look, q.out, tilt=s * .50, high=.58, low=.52, wide=1.18)
+        look = q.along * .90 + np.array([0, s * .42, .16]); at = q(EYE[0], EYE[1], s * EYE[2]); out += eye(at, BALL, look, "lynxeye", pupil=.42, slot=(.72, 1.25)) + lids(at, BALL, look, q.out, tilt=s * .42, high=.47, low=.45, wide=1.16)
         v, f = ear(q(3.0, 6.4, s * 8.6), (-.14, s * .46, 1), (.86, s * .50, .05), 7.4, 17.5, open_=1.0, flat=.62, outline=([0, .12, .35, .65, .9, 1], [.92, 1.0, .80, .46, .15, .03]), n=20); out.append((Piece("ear", v / 100, f, "duskfur"), "EarL" if s > 0 else "EarR", .9))
         for x, y, bone in ((44.5, 13, "Hoof"), (-49.5, 12, "Hind")):
             pads = []; L = "L" if s > 0 else "R"; claws = []
@@ -86,7 +94,7 @@ def extras(b):
             pads.append(ball((x - 3.5, s * y, 1.2), (4.6, 4.6, 1.3))); out.append((outward(join("claws", claws, "hoofhorn")), bone + L, 1.0)); out.append((join("pads", pads, "pad"), bone + L, 1.0))
         whisk = []
         for i in range(9):
-            a = q(27 + rng.uniform(-1.5, 2.2), -5.2 - (i % 3) * 1.3, s * 7.2); d = q.along * rng.uniform(-.35, .25) + np.array([0, s, rng.uniform(-.25, .12)]); d /= np.linalg.norm(d); L = rng.uniform(9, 14); whisk.append(Tailor.tube(None, np.array([a + d * L * t + np.array([-1.0, 0, -1.2]) * (t * t * 2.0) for t in np.linspace(0, 1, 6)]) / 100, np.array([.0007, .0007, .0006, .0005, .0004, .0002]), 3))
+            a = q(26.2 + rng.uniform(-1.5, 2.0), -5.6 - (i % 3) * 1.3, s * 7.4); d = q.along * rng.uniform(-.35, .25) + np.array([0, s, rng.uniform(-.25, .12)]); d /= np.linalg.norm(d); L = rng.uniform(9, 14); whisk.append(Tailor.tube(None, np.array([a + d * L * t + np.array([-1.0, 0, -1.2]) * (t * t * 2.0) for t in np.linspace(0, 1, 6)]) / 100, np.array([.0007, .0007, .0006, .0005, .0004, .0002]), 3))
         out.append((outward(join("whiskers", whisk, "ivory")), "Head", 1.0))
     return out
 
@@ -113,10 +121,10 @@ def hair(b, F):
 
     # the long cheek ruffs that make the face of a lynx
     ruff = lambda P, N, W: in_(W, "Head", "Jaw", "Neck3") * (np.abs(N[:, 1]) > .25) * smooth(-H(P)[1], -2, 4) * (H(P)[0] < 13) * (H(P)[0] > -5)
-    F.add("ruff", None, 420, ruff, lambda P, N: np.interp(-H(P)[1], [-2, 9], [8, 18]), 1.35, .52, .24, 7, .5, seed=2, shade=(.55, .95)); F.add("ruff", "blackfur", 90, lambda P, N, W: ruff(P, N, W) * smooth(-H(P)[1], 4, 7), 17, 1.0, .52, .24, 7, .7, seed=3, shade=(.7, 1.0))
+    F.add("ruff", None, 560, ruff, lambda P, N: np.interp(-H(P)[1], [-2, 9], [7, 16]), 1.75, .62, .20, 7, .5, seed=2, shade=(.66, 1.0)); F.add("ruff", "blackfur", 130, lambda P, N, W: ruff(P, N, W) * smooth(-H(P)[1], 4, 7), 15.5, 1.3, .62, .20, 7, .7, seed=3, shade=(.7, 1.0))
     F.add("poll", None, 150, lambda P, N, W: in_(W, "Head", "Neck3") * smooth(H(P)[1], 1, 5) * (H(P)[0] < 5) * (H(P)[0] > -9), 4.6, 1.1, .20, .1, 5, .3, seed=12, every=4)
-    F.add("neck", None, 760, lambda P, N, W: in_(W, "Neck", "Chest") * (P[:, 0] > 34) * (1 - in_(W, "Head", "Jaw")), lambda P, N: np.interp(P[:, 2], [85, 120, 150], [7.5, 6.5, 5.5]), 1.25, .14, .18, 6, .4, seed=4, carry=hang)
-    F.add("bib", None, 260, lambda P, N, W: in_(W, "Neck", "Chest") * (P[:, 0] > 42) * smooth(N[:, 0] - N[:, 2] * .5, .4, .9), 8.5, 1.4, .18, .32, 6, .5, seed=5, carry=hang)
+    F.add("neck", None, 760, lambda P, N, W: in_(W, "Neck", "Chest") * (P[:, 0] > 34) * ((H(P)[0] < 15) | (P[:, 2] < 128)) * (1 - in_(W, "Head", "Jaw")), lambda P, N: np.interp(P[:, 2], [85, 120, 150], [7.5, 6.5, 5.5]), 1.25, .14, .18, 6, .4, seed=4, carry=hang)
+    F.add("bib", None, 260, lambda P, N, W: in_(W, "Neck", "Chest") * (P[:, 0] > 42) * ((H(P)[0] < 15) | (P[:, 2] < 128)) * smooth(N[:, 0] - N[:, 2] * .5, .4, .9), 8.5, 1.4, .18, .32, 6, .5, seed=5, carry=hang)
     F.add("coat", None, 900, lambda P, N, W: in_(W, "Pelvis", "Loin", "Chest", "Femur", "Scapula", "Humerus", "Tibia") * ~saddle(P) * (P[:, 2] > 60) * (N[:, 2] > -.5), 5.6, 1.15, .11, .12, 5, .2, seed=6, every=4)
     F.add("belly", None, 300, lambda P, N, W: in_(W, "Pelvis", "Loin", "Chest") * smooth(-N[:, 2], .3, .8), 8.5, 1.5, .28, .32, 5, .4, seed=7, every=4); F.add("breech", None, 260, lambda P, N, W: in_(W, "Femur", "Tibia", "Pelvis") * smooth(-N[:, 0], .35, .8) * (P[:, 2] > 50) * (P[:, 0] < -46), 9.5, 1.4, .26, .42, 6, .4, seed=8)
     F.add("feather", None, 180, lambda P, N, W: in_(W, "Radius", "Cannon", "Humerus") * smooth(-N[:, 0], .3, .8) * (P[:, 2] > 20), 5.0, 1.1, .24, .4, 5, .3, seed=9, every=4); F.add("tail", None, 170, lambda P, N, W: in_(W, "Tail"), 6.5, 1.2, .28, .2, 5, .3, seed=10)
