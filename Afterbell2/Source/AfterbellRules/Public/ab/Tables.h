@@ -1,0 +1,196 @@
+#pragma once
+#include "ab/Math.h"
+#include "ab/Skills.h"
+#include <vector>
+
+namespace ab
+{
+enum class Region : uint8_t { Crownreach, CedarVale, DrownedHarbor, AshSteps, WhiteCrown, HangingCourt, Count };
+enum class Boss : uint8_t
+{
+	Bellkeeper, SilkWidow, AntlerKing, MothOracle, PorcelainRegent, KeelEater,
+	KilnSaint, GlassDancer, SnowMarshal, MuteChoir, GateSculptor, LastFerryman, Count
+};
+enum class Weapon : uint8_t
+{
+	Refrain, TollGlaive, SpindleKnives, BriarSpear, DustFans, RegentSwords, AnchorAxe,
+	CinderMaul, ShardRapier, FrostShield, HushBow, MasonStaff, OarOfNight, Count
+};
+constexpr int kRegions = static_cast<int>(Region::Count);
+constexpr int kBosses = static_cast<int>(Boss::Count);
+constexpr int kWeapons = static_cast<int>(Weapon::Count);
+inline Weapon TrophyOf(Boss b) { return static_cast<Weapon>(static_cast<int>(b) + 1); }
+
+enum class Foe : uint8_t { Watchman, Halberdier, Slinger, Chanter, Hound, Bulwark, Veiled, Husk, Singer, Copy, Dummy, Boss, Count };
+
+/** Timing and feel. The Unreal data asset overrides these at start-up. */
+struct Tuning
+{
+	float inputBuffer = 0.120f;
+	float parryWindow = 0.150f;
+	float dodgeInvuln = 0.180f;
+	float guardBreakStagger = 0.70f;
+	int maxCharges = 3;
+	float awakenTime = 8.0f;
+	float pincerTime = 0.300f;
+	float blueShiftMax = 1.0f;
+	float hitStopLight = 0.045f, hitStopHeavy = 0.085f, hitStopParry = 0.075f;
+	float heroHealth = 100.f, heroGuard = 100.f;
+	float guardRegen = 22.f, guardRegenDelay = 0.9f;
+	int healCharges = 4;
+	float healAmount = 45.f;
+	float halfDrawWindow = 0.090f;
+	float dodgeDistance = 420.f;
+	float bossHealth = 2.2f, bossPosture = 1.6f, bossPause = 0.85f;
+	// Movement.
+	float runSpeed = 560.f, sprintSpeed = 900.f, sprintAccel = 1500.f, jumpSpeed = 640.f, gravity = 1650.f;
+	float jumpBuffer = 0.12f, edgeGrace = 0.12f;
+	float gripSeconds = 12.f, wallRunSeconds = 2.0f, wallRunSpeed = 820.f;
+	float airDashSpeed = 1900.f, airDashTime = 0.20f, cloudWalkTime = 3.0f, cloudWalkSpeed = 1000.f;
+	float climbSpeed = 210.f, shimmySpeed = 190.f, slideTime = 0.75f, slideSpeed = 1050.f;
+	// Camera.
+	float camDistance = 420.f, camPivot = 150.f, camVerticalFov = 62.f, camSpeedFov = 6.f;
+	// Set by the player's options, never by the data asset.
+	float parryExtra = 0.f;
+};
+
+enum class Shape : uint8_t { Arc, Thrust, Ring, Disc, Shot };
+enum StrikeFlag : uint16_t
+{
+	SF_None = 0, SF_Unblockable = 1, SF_Low = 2, SF_Heavy = 4, SF_Thrust = 8, SF_Launch = 16, SF_Finisher = 32,
+	SF_Wave = 64, SF_Spirit = 128, SF_Chant = 256, SF_Wake = 512, SF_Chain = 1024, SF_Fear = 2048, SF_Wind = 4096
+};
+
+/** One hit window. It can damage a given target once. Angles are relative to the attacker's facing, right positive. */
+struct Strike
+{
+	float t0 = 0.f, t1 = 0.f;
+	Shape shape = Shape::Arc;
+	float a0 = 0.f, a1 = 0.f;       // Arc: blade start and end angle. Disc: a0 is forward offset in cm.
+	float inner = 0.f, reach = 0.f; // Thrust: length. Ring: start and end radius.
+	float width = 60.f;             // Thrust: half width. Ring: band.
+	float z0 = 0.f, z1 = 220.f;     // Height band above the attacker's feet.
+	float damage = 0.f, guard = 0.f, push = 0.f;
+	uint16_t flags = SF_None;
+	int shots = 0;                  // Shot: projectile count
+	float spread = 0.f, speed = 0.f;
+};
+
+/** Body language that a player can learn to read. The Unreal side maps each to a pose and a sound. */
+enum class Cue : uint8_t
+{
+	None, RaisedElbow, TwoTaps, LowBell, Crouch, Inhale, RaisedArms, DrawBack, Chant, Dive, Scrape, Flash, Fan, Stomp
+};
+
+/** Animation clips understood by the procedural rig. Authored montages can replace each one by name. */
+enum class Clip : uint8_t
+{
+	Idle, SlashR, SlashL, SlashUp, SlashDown, Spin, Thrust, HeavyDown, HeavySweep, Overhead, Throw, Cast,
+	Bow, Plunge, Punch, Raise, Ring, Charge, Count
+};
+
+struct Move
+{
+	const char* id = "";
+	Clip clip = Clip::Idle;
+	Cue cue = Cue::None;
+	float total = 0.5f;
+	float chainAt = 0.3f;    // earliest next attack
+	float cancelAt = 0.3f;   // earliest cancel into guard or dodge, total means committed
+	float lunge = 0.f;       // cm travelled forward before the last window closes
+	float turn = 240.f;      // degrees per second before the first window opens
+	std::vector<Strike> strikes;
+	float FirstHit() const { return strikes.empty() ? total : strikes.front().t0; }
+	float LastHit() const { return strikes.empty() ? 0.f : strikes.back().t1; }
+	bool Unblockable() const
+	{
+		for (const Strike& s : strikes) { if (s.flags & SF_Unblockable) { return true; } }
+		return false;
+	}
+};
+
+enum class ModEffect : uint8_t
+{
+	WideWave, GuardOnCleanSweep, AwakenDamage, ChargeOnKill, Reach, FinisherDamage, GuardOnFinisher, FasterHeavy,
+	HealOnKill, CounterDamage, ArtHaste, ParryCharge
+};
+struct Modifier { const char* name; const char* text; ModEffect effect; float value; };
+
+struct WeaponDef
+{
+	const char* id;
+	const char* name;
+	const char* awakening;
+	const char* text;
+	const char* trial;     // weapon-specific mastery trial
+	int trialGoal;
+	const char* altFinisher;
+	Move light[3];
+	Move heavy;            // neutral heavy, can be charged
+	Move finisher;         // heavy after two or more lights
+	Move plunge;
+	Modifier mods[2];
+	const char* sound;     // impact family
+	float stanceYaw;       // idle stance blading
+	int hands;             // 1, 2 (two-handed) or 3 (paired)
+};
+
+struct BossMove
+{
+	Move move;
+	float minRange = 0.f, maxRange = 600.f;
+	float weight = 1.f;
+	int phase = 0;         // first phase that may use it
+};
+
+struct BossDef
+{
+	const char* id;
+	const char* name;
+	const char* title;
+	Region region;
+	const char* lesson;    // the mechanic, as shown in the journal
+	float health, guard, radius, height, speed;
+	bool giant;
+	float preferred;       // spacing it tries to keep
+	float pause;           // rest between attacks
+	std::vector<BossMove> moves;
+};
+
+struct FoeDef
+{
+	const char* id;
+	const char* name;
+	float health, guard, radius, height, speed;
+	bool light, elite, hidden;
+	float preferred, pause;
+	int xp;
+	std::vector<Move> moves;
+};
+
+struct RegionDef
+{
+	const char* id;
+	const char* name;
+	const char* tagline;
+	const char* deed;      // regional story quest
+	Boss bosses[2];
+};
+
+AFTERBELLRULES_API const WeaponDef& GetWeapon(Weapon w);
+AFTERBELLRULES_API const BossDef& GetBoss(Boss b);
+AFTERBELLRULES_API const FoeDef& GetFoe(Foe f);
+AFTERBELLRULES_API const RegionDef& GetRegion(Region r);
+AFTERBELLRULES_API Tuning& Tune();
+/** Writable tables. The host applies designer data to them once, before a game is set up. */
+AFTERBELLRULES_API WeaponDef& EditWeapon(Weapon w);
+AFTERBELLRULES_API BossDef& EditBoss(Boss b);
+AFTERBELLRULES_API FoeDef& EditFoe(Foe f);
+/** Every move of every weapon, boss and foe. */
+AFTERBELLRULES_API std::vector<Move*> AllMoves();
+
+struct ArtDef { Ability ability; const char* text; float cooldown, range, radius, damage; };
+/** The ten active spirit arts, in tree order. */
+AFTERBELLRULES_API const ArtDef& GetArt(int index);
+inline int ArtIndex(Ability a) { return static_cast<int>(a) - static_cast<int>(Ability::Lantern); }
+} // namespace ab

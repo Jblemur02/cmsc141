@@ -1,0 +1,331 @@
+#include "ab/Fx.h"
+
+namespace ab
+{
+namespace
+{
+constexpr Tint kSpark{9.f, 5.2f, 1.9f, 1.f}, kEcho{0.5f, 4.6f, 5.4f, 1.f}, kGold{6.5f, 3.6f, 0.9f, 1.f}, kDanger{9.f, 0.9f, 0.35f, 1.f}, kViolet{3.4f, 1.6f, 6.2f, 1.f};
+constexpr Tint kDust{0.42f, 0.36f, 0.30f, 0.34f}, kHeal{1.2f, 4.4f, 2.2f, 1.f}, kIce{2.2f, 4.2f, 5.6f, 1.f};
+Tint Fade(const Tint& t, float a) { return {t.r, t.g, t.b, t.a * a}; }
+float Hash(uint32_t n) { n = (n ^ 61u) ^ (n >> 16); n *= 9u; n ^= n >> 4; n *= 0x27d4eb2du; n ^= n >> 15; return static_cast<float>(n & 0xffffffu) / 16777216.f; }
+/** The colour a trophy leaves in the air. */
+Tint BladeTint(Weapon w)
+{
+	switch (w)
+	{
+	case Weapon::Refrain: return {2.2f, 3.0f, 3.2f, 1.f};
+	case Weapon::TollGlaive: return {4.2f, 2.6f, 1.0f, 1.f};
+	case Weapon::SpindleKnives: return {3.2f, 2.4f, 3.6f, 1.f};
+	case Weapon::BriarSpear: return {1.6f, 3.4f, 1.5f, 1.f};
+	case Weapon::DustFans: return kViolet;
+	case Weapon::RegentSwords: return {2.4f, 2.9f, 4.4f, 1.f};
+	case Weapon::AnchorAxe: return {0.9f, 2.5f, 3.4f, 1.f};
+	case Weapon::CinderMaul: return {6.5f, 2.2f, 0.6f, 1.f};
+	case Weapon::ShardRapier: return {3.2f, 3.8f, 4.2f, 1.f};
+	case Weapon::FrostShield: return kIce;
+	case Weapon::HushBow: return {3.4f, 3.2f, 2.6f, 1.f};
+	case Weapon::MasonStaff: return {3.2f, 2.8f, 2.0f, 1.f};
+	default: return {1.8f, 1.4f, 4.6f, 1.f};
+	}
+}
+} // namespace
+
+void Effects::Clear() { motes.clear(); loops.clear(); trails.clear(); }
+void Effects::Sparks(const Vec3& at, const Vec3& dir, int n, const Tint& c, float speed, float size)
+{
+	for (int i = 0; i < n && motes.size() < 1100; ++i)
+	{
+		Mote m;
+		m.p = at + Ball() * 6.f; m.v = Norm(dir * 0.9f + Ball()) * (speed * Rand(0.35f, 1.f));
+		m.life = Rand(0.14f, 0.36f); m.size = size * Rand(0.6f, 1.2f); m.fall = 900.f; m.drag = 2.4f; m.stretch = 0.045f; m.c = c; m.sheet = Sheet::Streak;
+		motes.push_back(m);
+	}
+}
+void Effects::Puff(const Vec3& at, int n, float size, const Tint& c, float speed)
+{
+	for (int i = 0; i < n && motes.size() < 1100; ++i)
+	{
+		Mote m;
+		const Vec3 b = Ball();
+		m.p = at + b * (size * 0.25f); m.v = Vec3(b.x, b.y, std::fabs(b.z) * 0.6f) * (speed * Rand(0.4f, 1.f));
+		m.life = Rand(0.35f, 0.8f); m.size = size * Rand(0.6f, 1.1f); m.grow = size * 1.6f; m.drag = 3.f; m.c = c; m.sheet = Sheet::Smoke;
+		motes.push_back(m);
+	}
+}
+void Effects::Rise(const Vec3& at, int n, float radius, const Tint& c)
+{
+	for (int i = 0; i < n && motes.size() < 1100; ++i)
+	{
+		Mote m;
+		const float a = Rand(0.f, 360.f);
+		m.p = at + YawDir(a) * (radius * std::sqrt(Rand())) + Vec3(0.f, 0.f, Rand(0.f, 60.f)); m.v = Vec3(0.f, 0.f, Rand(60.f, 190.f)) + YawRight(a) * 40.f;
+		m.life = Rand(0.5f, 1.1f); m.size = Rand(2.5f, 6.f); m.drag = 0.6f; m.c = c;
+		motes.push_back(m);
+	}
+}
+void Effects::Hoop(const Vec3& at, float r0, float r1, float life, float width, const Tint& c, const Vec3& n, float gap, float turn)
+{
+	Loop l; l.c = at; l.n = n; l.r0 = r0; l.r1 = r1; l.life = life; l.width = width; l.tint = c; l.gap = gap; l.turn = turn;
+	if (loops.size() < 64) { loops.push_back(l); }
+}
+
+void Effects::Tick(float dt, const Game& g, const Cast& cast)
+{
+	clock += dt;
+	const Vec3 up(0.f, 0.f, 1.f);
+	for (const Event& e : g.events)
+	{
+		const Vec3 mid = e.pos + Vec3(0.f, 0.f, 110.f);
+		switch (e.type)
+		{
+		case Ev::Hit: Sparks(e.pos.z > g.stride.pos.z + 60.f ? e.pos : mid, e.dir, e.b ? 26 : 16, kSpark, 900.f, 5.f); break;
+		case Ev::HeroHit: Sparks(e.pos, e.dir, 18, kDanger, 620.f, 6.f); break;
+		case Ev::Block: Sparks(e.pos.z > g.stride.pos.z + 60.f ? e.pos : mid, -e.dir, 12, {6.f, 5.f, 3.8f, 1.f}, 700.f, 4.f); break;
+		case Ev::Parry:
+			Sparks(e.pos, -e.dir, 40, {8.f, 8.5f, 8.f, 1.f}, 1250.f, 5.f);
+			Hoop(e.pos, 10.f, 150.f, 0.26f, 10.f, kEcho, e.dir);
+			if (!softFlash) { Mote m; m.p = e.pos; m.life = 0.10f; m.size = 95.f; m.c = {4.f, 5.f, 5.f, 1.f}; motes.push_back(m); }
+			break;
+		case Ev::GuardBreak: Sparks(mid, e.dir, 34, kGold, 1000.f, 7.f); Hoop(mid, 30.f, 210.f, 0.34f, 16.f, kGold, e.dir); break;
+		case Ev::Kill: Puff(mid, 10, 46.f, {0.30f, 0.42f, 0.46f, 0.5f}, 150.f); Rise(e.pos, 26, 45.f, kEcho); break;
+		case Ev::BossDown: Rise(e.pos, 120, 220.f, kGold); Hoop(e.pos + up * 6.f, 60.f, 1500.f, 1.4f, 60.f, kGold); break;
+		case Ev::BossPhase: Hoop(e.pos + up * 8.f, 80.f, 900.f, 0.8f, 40.f, kDanger); Rise(e.pos, 60, 150.f, kDanger); break;
+		case Ev::Telegraph:
+			if (static_cast<Cue>(e.b) == Cue::LowBell || static_cast<Cue>(e.b) == Cue::Chant || static_cast<Cue>(e.b) == Cue::Inhale) { Hoop(e.pos, 140.f, 30.f, std::max(e.v * 0.8f, 0.3f), 7.f, kGold, up); }
+			else if (e.a >= 0) { Sparks(e.pos, up, 5, {4.f, 3.6f, 2.8f, 1.f}, 180.f, 4.f); }
+			break;
+		case Ev::Dodged: Puff(e.pos + up * 20.f, 3, 26.f, kDust, 200.f); Hoop(mid, 30.f, 90.f, 0.2f, 5.f, kEcho, e.dir); break;
+		case Ev::PincerStart: Hoop(e.pos + up * 6.f, 20.f, 120.f, 0.3f, 8.f, kEcho); break;
+		case Ev::EchoHit: Sparks(mid, e.dir, 24, kEcho, 950.f, 5.f); break;
+		case Ev::EchoSpawn: Rise(e.pos, 10, 40.f, e.b == 1 ? kGold : kEcho); break;
+		case Ev::AwakenStart: Hoop(e.pos + up * 6.f, 40.f, 620.f, 0.7f, 34.f, BladeTint(static_cast<Weapon>(std::clamp(e.a, 0, kWeapons - 1)))); Rise(e.pos, 70, 90.f, BladeTint(static_cast<Weapon>(std::clamp(e.a, 0, kWeapons - 1)))); break;
+		case Ev::AwakenEnd: Rise(e.pos, 24, 60.f, kEcho); break;
+		case Ev::HealDone: Rise(e.pos, 34, 50.f, kHeal); break;
+		case Ev::Art: if (e.a >= 0) { Hoop(e.pos + up * 6.f, 20.f, std::max(e.v, 90.f), 0.45f, 10.f, kViolet); Rise(Len2D(e.dir) > 1.f ? e.dir : e.pos, 18, 60.f, kViolet); } break;
+		case Ev::Mark: Hoop(mid, 70.f, 24.f, 0.4f, 6.f, kViolet, up); break;
+		case Ev::Reveal: case Ev::HymnBreak: Hoop(mid, 20.f, 200.f, 0.5f, 10.f, kViolet, up); break;
+		case Ev::PropHit: Sparks(e.pos, up, 14, kSpark, 700.f, 6.f); break;
+		case Ev::PropBroken: Sparks(mid, up, 40, kSpark, 1100.f, 8.f); Puff(e.pos + up * 60.f, 12, 70.f, kDust, 260.f); break;
+		case Ev::Expose: Hoop(mid, 40.f, 180.f, 0.6f, 8.f, kGold, up); break;
+		case Ev::Eruption: case Ev::Floor: Rise(e.pos, 46, 130.f, {7.f, 2.2f, 0.5f, 1.f}); Puff(e.pos, 10, 80.f, {0.16f, 0.13f, 0.12f, 0.5f}, 300.f); break;
+		case Ev::Wave: Hoop(e.pos + up * 8.f, 40.f, 260.f, 0.4f, 18.f, BladeTint(g.duel.hero.Current())); break;
+		case Ev::Volley: Sparks(e.pos + up * 40.f, up, 16, {4.f, 3.8f, 3.f, 1.f}, 600.f, 5.f); break;
+		case Ev::Deflect: Sparks(e.pos, e.dir, 14, kIce, 800.f, 4.f); break;
+		case Ev::CopyBurst: Puff(mid, 12, 60.f, {0.5f, 0.38f, 0.6f, 0.5f}, 220.f); break;
+		case Ev::Rewind: case Ev::DecoySwap: case Ev::Chain: Rise(e.pos, 20, 50.f, kEcho); break;
+		case Ev::LastCrossing: Hoop(e.pos + up * 6.f, 500.f, 30.f, 0.9f, 22.f, kEcho); Rise(e.pos, 60, 80.f, kEcho); break;
+		case Ev::HeroDown: Rise(e.pos, 60, 60.f, {2.f, 2.4f, 2.6f, 1.f}); break;
+		case Ev::Footstep: Hoop(e.pos + up * 3.f, 8.f, 70.f, 0.7f, 5.f, {1.6f, 2.0f, 2.6f, 1.f}); break;
+		default: break;
+		}
+	}
+	for (const StepEvent& s : g.steps)
+	{
+		switch (s.type)
+		{
+		case Step::Jump: Puff(s.pos, 3, 18.f, kDust, 120.f); break;
+		case Step::Land: Puff(s.pos, 5, 24.f, kDust, 170.f); break;
+		case Step::HardLand: Puff(s.pos, 14, 44.f, kDust, 320.f); break;
+		case Step::Roll: Puff(s.pos, 7, 26.f, kDust, 200.f); break;
+		case Step::PerfectRoll: Puff(s.pos, 7, 26.f, kDust, 200.f); Hoop(s.pos + up * 5.f, 20.f, 130.f, 0.3f, 6.f, kEcho); break;
+		case Step::WallKick: case Step::WallRun: Puff(s.pos + up * 40.f, 6, 24.f, kDust, 200.f); break;
+		case Step::Slide: Puff(s.pos, 5, 26.f, kDust, 120.f); break;
+		case Step::Dash: Hoop(s.pos + up * 95.f, 30.f, 130.f, 0.28f, 8.f, kEcho, Norm(g.stride.vel)); Rise(s.pos, 10, 40.f, kEcho); break;
+		case Step::Cloud: Hoop(s.pos, 20.f, 180.f, 0.5f, 14.f, kEcho); break;
+		case Step::Hook: Sparks(s.pos + up * 110.f, g.stride.vel, 12, kGold, 500.f, 4.f); break;
+		case Step::Splash: Puff(s.pos, 12, 34.f, {0.55f, 0.66f, 0.70f, 0.5f}, 320.f); Hoop(s.pos + up * 2.f, 20.f, 160.f, 0.7f, 8.f, {0.8f, 1.1f, 1.2f, 0.7f}); break;
+		default: break;
+		}
+	}
+
+	// Blade trails follow whatever the pose did, so they always match the hand.
+	for (Trail& t : trails) { t.live = false; for (float& a : t.age) { a += dt; } }
+	for (const std::unique_ptr<Body>& b : cast.bodies)
+	{
+		if (b->pose.act != Act::Attack || !b->pose.move || b->main == Gear::None || b->fade < 0.2f) { continue; }
+		const Move& m = *b->pose.move;
+		if (b->pose.t < m.FirstHit() - 0.10f || b->pose.t > m.LastHit() + 0.08f) { continue; }
+		Trail* t = nullptr;
+		for (Trail& k : trails) { if (k.key == b->key) { t = &k; } }
+		if (!t) { trails.emplace_back(); t = &trails.back(); t->key = b->key; }
+		t->live = true; t->idle = 0.f;
+		t->tint = b->veil == Veil::Echo ? kEcho : (b->key == Cast::kHeroKey ? BladeTint(g.duel.hero.Current()) : (m.Unblockable() ? kDanger : Tint{2.8f, 2.5f, 2.1f, 1.f}));
+		if (b->key == Cast::kHeroKey && b->awake > 0.f) { t->tint = {t->tint.r * 1.8f, t->tint.g * 1.8f, t->tint.b * 1.8f, 1.f}; }
+		Vec3 p, q;
+		b->anim.Blade(p, q);
+		if (t->a.empty() || Dist(t->b.back(), q) > 4.f) { t->a.push_back(Mix(p, q, 0.35f)); t->b.push_back(q); t->age.push_back(0.f); }
+	}
+	for (size_t i = 0; i < trails.size();)
+	{
+		Trail& t = trails[i];
+		size_t cut = 0;
+		while (cut < t.age.size() && t.age[cut] > 0.16f) { ++cut; }
+		if (cut) { const ptrdiff_t c = static_cast<ptrdiff_t>(cut); t.a.erase(t.a.begin(), t.a.begin() + c); t.b.erase(t.b.begin(), t.b.begin() + c); t.age.erase(t.age.begin(), t.age.begin() + c); }
+		if (!t.live && t.age.empty()) { trails[i] = std::move(trails.back()); trails.pop_back(); continue; }
+		++i;
+	}
+
+	const Hero& h = g.duel.hero;
+	drip += dt;
+	while (drip > 0.05f)
+	{
+		drip -= 0.05f;
+		if (h.awake > 0.f) { Rise(h.pos, 3, 55.f, BladeTint(h.awakeWeapon)); }
+		if (g.stride.gait == Gait::Cloud) { Puff(h.pos, 1, 30.f, {0.6f, 0.8f, 0.85f, 0.35f}, 60.f); Rise(h.pos, 1, 30.f, kEcho); }
+		if (g.stride.gait == Gait::Slide) { Puff(h.pos, 1, 22.f, kDust, 80.f); }
+		if (h.act == Act::Heal) { Rise(h.pos, 1, 40.f, kHeal); }
+		if (h.act == Act::Charge) { Rise(h.pos + up * 90.f, 1, 30.f, BladeTint(h.Current())); }
+		for (const Fighter& f : g.duel.foes) { if (f.IsBoss() && f.act != Act::Dead && Dist(f.pos, h.pos) < 6000.f && g.duel.boss.phase > 0) { Rise(f.pos, 1, f.radius * 1.4f, kGold); } }
+		for (const std::unique_ptr<Body>& b : cast.bodies) { if (b->veil == Veil::Pale && Rand() < 0.35f) { Rise(b->pose.pos, 1, 30.f, {0.9f, 1.8f, 2.0f, 0.7f}); } }
+	}
+
+	for (size_t i = 0; i < motes.size();)
+	{
+		Mote& m = motes[i];
+		m.age += dt;
+		if (m.age >= m.life) { m = motes.back(); motes.pop_back(); continue; }
+		m.v.z -= m.fall * dt; m.v *= std::exp(-m.drag * dt); m.p += m.v * dt; m.size += m.grow * dt;
+		++i;
+	}
+	for (size_t i = 0; i < loops.size();) { loops[i].age += dt; if (loops[i].age >= loops[i].life) { loops[i] = loops.back(); loops.pop_back(); } else { ++i; } }
+}
+
+void Effects::Dot3(Sheet s, const Vec3& p, float size, const Tint& c, const Vec3& right, const Vec3& up)
+{
+	const int k = static_cast<int>(s);
+	if (quads[k].size() >= kQuads[k] * 4) { return; }
+	const Vec3 r = right * size, u = up * size;
+	quads[k].push_back({p - r + u, {0.f, 0.f}, c}); quads[k].push_back({p + r + u, {1.f, 0.f}, c}); quads[k].push_back({p + r - u, {1.f, 1.f}, c}); quads[k].push_back({p - r - u, {0.f, 1.f}, c});
+}
+void Effects::Line(const Vec3& a, const Vec3& b, float width, const Tint& c, const Vec3& eye)
+{
+	std::vector<FxVertex>& q = quads[1];
+	if (q.size() >= kQuads[1] * 4) { return; }
+	const Vec3 side = Norm(Cross(b - a, Mix(a, b, 0.5f) - eye), {0.f, 0.f, 1.f}) * width;
+	q.push_back({a - side, {0.f, 0.f}, c}); q.push_back({a + side, {0.f, 1.f}, c}); q.push_back({b + side, {1.f, 1.f}, c}); q.push_back({b - side, {1.f, 0.f}, c});
+}
+void Effects::Circle(const Vec3& c, const Vec3& n, float r, float width, const Tint& t, const Vec3& eye, float gap, float turn)
+{
+	if (r < 1.f) { return; }
+	const Vec3 a = Norm(std::fabs(n.z) > 0.9f ? Cross(n, Vec3(1.f, 0.f, 0.f)) : Cross(n, Vec3(0.f, 0.f, 1.f))), b = Cross(n, a);
+	const int steps = std::clamp(static_cast<int>(r / 14.f), 18, 56);
+	const float span = 360.f - gap;
+	std::vector<FxVertex>& q = quads[1];
+	const bool flat = std::fabs(n.z) > 0.9f;
+	for (int i = 0; i < steps && q.size() < kQuads[1] * 4; ++i)
+	{
+		const float u0 = (turn + span * static_cast<float>(i) / static_cast<float>(steps)) * kDeg, u1 = (turn + span * static_cast<float>(i + 1) / static_cast<float>(steps)) * kDeg;
+		const Vec3 d0 = a * std::cos(u0) + b * std::sin(u0), d1 = a * std::cos(u1) + b * std::sin(u1);
+		if (!flat) { Line(c + d0 * r, c + d1 * r, width, t, eye); continue; }
+		q.push_back({c + d0 * (r - width), {0.f, 0.f}, t}); q.push_back({c + d0 * (r + width), {0.f, 1.f}, t}); q.push_back({c + d1 * (r + width), {1.f, 1.f}, t}); q.push_back({c + d1 * (r - width), {1.f, 0.f}, t});
+	}
+}
+
+void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Game& g)
+{
+	for (std::vector<FxVertex>& q : quads) { q.clear(); }
+	const Vec3 lift(0.f, 0.f, 7.f), flat(0.f, 0.f, 1.f);
+
+	// Cues first: they must never be the ones cut when a sheet is full.
+	for (const Fighter& f : g.duel.foes)
+	{
+		if (f.act != Act::Attack || !f.mv || f.hidden) { continue; }
+		for (const Strike& s : f.mv->strikes)
+		{
+			const bool bad = (s.flags & SF_Unblockable) != 0;
+			const Tint t = bad ? kDanger : kGold;
+			if (s.shape == Shape::Ring && f.t > s.t0 - 0.55f && f.t < s.t1)
+			{
+				const float k = Clamp01((f.t - s.t0) / std::max(s.t1 - s.t0, 0.01f));
+				Circle(f.pos + lift, flat, Lerp(std::max(s.inner, 40.f), s.reach, k), f.t < s.t0 ? 5.f : std::max(s.width * 0.35f, 16.f), Fade(t, f.t < s.t0 ? 0.5f : 1.f), eye);
+			}
+			if (s.shape == Shape::Disc && f.t > s.t0 - 0.7f && f.t < s.t1)
+			{
+				const Vec3 at = f.pos + YawDir(f.yaw) * s.a0 + lift;
+				Circle(at, flat, s.reach, 6.f, t, eye);
+				Circle(at, flat, s.reach * Clamp01(1.f - (s.t0 - f.t) / 0.7f), 4.f, Fade(t, 0.6f), eye);
+			}
+		}
+	}
+	for (const Prop& p : g.duel.props)
+	{
+		if (!p.alive || p.life <= 0.f) { continue; }
+		if (p.kind == PropKind::RainMark) { Circle(p.pos + lift, flat, p.radius, 8.f, BladeTint(Weapon::HushBow), eye); Circle(p.pos + lift, flat, p.radius * Clamp01(1.f - p.life / 1.2f), 4.f, BladeTint(Weapon::HushBow), eye); }
+		if (p.kind == PropKind::SaltWard) { Circle(p.pos + lift, flat, p.radius, 9.f, {3.2f, 3.2f, 3.0f, 0.9f}, eye); Circle(p.pos + lift, flat, p.radius * 0.94f, 3.f, {2.f, 2.f, 1.9f, 0.6f}, eye, 40.f, clock * 40.f); }
+		if ((p.kind == PropKind::Vent || p.kind == PropKind::ChainLink || p.kind == PropKind::WebAnchor) && p.open) { Circle(p.pos + Vec3(0.f, 0.f, p.height * 0.5f), Norm(eye - p.pos), p.radius * 1.25f, 5.f, kGold, eye, 60.f, clock * 90.f); }
+		if (p.kind == PropKind::WireAnchor) { for (const Prop& q : g.duel.props) { if (q.alive && q.kind == PropKind::WireAnchor && q.id == p.order) { Line(p.pos + Vec3(0.f, 0.f, 90.f), q.pos + Vec3(0.f, 0.f, 90.f), 3.f, BladeTint(Weapon::SpindleKnives), eye); } } }
+	}
+	for (const Shot& s : g.duel.shots)
+	{
+		const Tint t = (s.flags & SF_Unblockable) ? kDanger : (s.hero ? (s.echo ? kEcho : BladeTint(g.duel.hero.Current())) : (s.spirit ? kViolet : kGold));
+		if (s.wave) { const Vec3 side = YawRight(DirYaw(s.vel)) * s.radius; Line(s.pos - side + lift, s.pos + side + lift, 26.f, t, eye); Line(s.pos - side * 0.7f - s.vel * 0.05f + lift, s.pos + side * 0.7f - s.vel * 0.05f + lift, 14.f, Fade(t, 0.5f), eye); continue; }
+		Dot3(Sheet::Glow, s.pos, std::max(s.radius * 1.3f, 16.f), t, right, up);
+		Line(s.pos - s.vel * 0.07f, s.pos, std::max(s.radius * 0.5f, 5.f), Fade(t, 0.7f), eye);
+	}
+	// The unblockable warning is used for nothing else: two broken vermilion hoops, upright, turning against each other
+	// and closing until the blow lands. It follows the attack itself, so it is right at any speed and any setting.
+	for (const Fighter& f : g.duel.foes)
+	{
+		if (f.act != Act::Attack || !f.mv || !f.mv->Unblockable() || f.t >= f.mv->FirstHit()) { continue; }
+		const float k = Clamp01(f.t / std::max(f.mv->FirstHit(), 0.05f)), size = 1.f + Clamp01((f.height - 180.f) / 300.f);
+		for (int i = 0; i < 2; ++i) { Circle(f.pos + Vec3(0.f, 0.f, f.height * 0.8f), YawDir(f.yaw), Lerp(170.f - 40.f * static_cast<float>(i), 60.f, k * k) * size, 11.f * size, kDanger, eye, 70.f, (i ? -260.f : 260.f) * k); }
+	}
+	for (const Loop& l : loops) { const float k = l.age / l.life; Circle(l.c, Norm(l.n, flat), Lerp(l.r0, l.r1, 1.f - (1.f - k) * (1.f - k)), l.width * (1.f - 0.6f * k), Fade(l.tint, 1.f - k * k), eye, l.gap, l.turn * k); }
+
+	for (const Trail& t : trails)
+	{
+		for (size_t i = 1; i < t.a.size() && quads[1].size() < kQuads[1] * 4; ++i)
+		{
+			const Tint c0 = Fade(t.tint, Clamp01(1.f - t.age[i - 1] / 0.16f) * 0.8f), c1 = Fade(t.tint, Clamp01(1.f - t.age[i] / 0.16f) * 0.8f);
+			quads[1].push_back({t.a[i - 1], {0.f, 0.05f}, c0}); quads[1].push_back({t.b[i - 1], {0.f, 0.62f}, c0}); quads[1].push_back({t.b[i], {1.f, 0.62f}, c1}); quads[1].push_back({t.a[i], {1.f, 0.05f}, c1});
+		}
+	}
+	for (const Mote& m : motes)
+	{
+		const float k = m.age / m.life;
+		if (m.sheet == Sheet::Streak) { Line(m.p - m.v * m.stretch, m.p, m.size * (1.f - 0.6f * k), Fade(m.c, 1.f - k), eye); }
+		else { Dot3(m.sheet, m.p, m.size, Fade(m.c, m.sheet == Sheet::Smoke ? (1.f - k) * std::min(k * 6.f, 1.f) : 1.f - k), right, up); }
+	}
+
+	// Things worth walking towards.
+	for (const Vec3& p : g.prints) { if (Dist(p, eye) < 6000.f) { Circle(p + lift, flat, 13.f, 4.f, {1.0f, 2.4f, 2.6f, 0.8f}, eye); } }
+	for (const Vec3& a : g.stride.anchors) { if (Dist(a, eye) < 5000.f && g.book.Has(Ability::SkyHook)) { Dot3(Sheet::Glow, a, 46.f + 8.f * std::sin(clock * 3.f), kGold, right, up); } }
+	const auto flags = [&](const std::vector<Vec3>& course, size_t mark)
+	{
+		for (size_t i = mark; i < course.size() && i < mark + 2; ++i) { const Tint c = i == mark ? kGold : Fade(kGold, 0.3f); Circle(course[i] + Vec3(0.f, 0.f, 150.f), Norm(Flat(eye - course[i]), {1.f, 0.f, 0.f}), 150.f, 8.f, c, eye, 40.f, clock * 60.f); Line(course[i], course[i] + Vec3(0.f, 0.f, 1600.f), 10.f, Fade(c, 0.35f), eye); }
+	};
+	flags(g.trial.course, g.trial.mark);
+	flags(g.quests.course, g.quests.mark);
+	for (size_t i = 0; i < g.world->things.size(); ++i)
+	{
+		const Thing& t = g.world->things[i];
+		if (std::fabs(t.pos.x - eye.x) > 5000.f || std::fabs(t.pos.y - eye.y) > 5000.f || !g.ThingShown(i)) { continue; }
+		const float pulse = 0.7f + 0.3f * std::sin(clock * 2.4f + static_cast<float>(i));
+		if (t.kind == ThingKind::HiddenShrine && !g.prog.hidden.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 70.f), 34.f * pulse, {0.8f, 2.6f, 2.8f, 0.7f}, right, up); }
+		if (t.kind == ThingKind::Discovery && !g.prog.notes.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 60.f), 20.f * pulse, {2.8f, 2.2f, 1.1f, 0.8f}, right, up); }
+		if (t.kind == ThingKind::Supply) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 45.f), 18.f * pulse, {0.6f, 2.2f, 0.9f, 0.7f}, right, up); }
+		if (t.kind == ThingKind::Shrine) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 120.f), 60.f * pulse, g.prog.shrines.count(t.id) ? Tint{2.8f, 1.7f, 0.6f, 0.5f} : Tint{0.6f, 1.6f, 1.8f, 0.4f}, right, up); }
+	}
+	for (const int i : g.revealed) { if (i >= 0 && static_cast<size_t>(i) < g.world->things.size()) { const Vec3 p = g.world->things[static_cast<size_t>(i)].pos; Line(p, p + Vec3(0.f, 0.f, 900.f), 7.f, Fade(kHeal, 0.5f), eye); } }
+
+	// Weather lives in a box around the camera and wraps, so it costs the same everywhere.
+	const Region r = World::RegionAt(g.stride.pos);
+	const bool snow = r == Region::WhiteCrown, ash = r == Region::AshSteps, leaf = r == Region::Crownreach || r == Region::CedarVale;
+	const int n = static_cast<int>((snow ? 420.f : (ash ? 260.f : (leaf ? 70.f : 110.f))) * density);
+	const float box = snow ? 1800.f : 2600.f;
+	const Vec3 drift = (snow ? Vec3(120.f, 160.f, -190.f) : (ash ? Vec3(40.f, 60.f, 70.f) : (leaf ? Vec3(60.f, 90.f, -70.f) : Vec3(20.f, 14.f, 10.f)))) + g.wind * 0.6f;
+	for (int i = 0; i < n; ++i)
+	{
+		const uint32_t k = static_cast<uint32_t>(i);
+		const auto wrap = [&](float seed0, float move, float e) { const float v = seed0 * box + move * clock - e; return v - box * std::floor(v / box) - box * 0.5f + e; };
+		Vec3 p(wrap(Hash(k * 3u + 1u), drift.x, eye.x), wrap(Hash(k * 3u + 2u), drift.y, eye.y), wrap(Hash(k * 3u + 3u), drift.z, eye.z));
+		p += Vec3(std::sin(clock * 1.3f + static_cast<float>(i)), std::cos(clock * 1.1f + static_cast<float>(i) * 1.7f), 0.f) * 30.f;
+		const float d = Dist(p, eye), fade = Clamp01((d - 60.f) / 200.f) * Clamp01((box * 0.5f - d) / 300.f);
+		if (fade <= 0.f) { continue; }
+		if (snow) { Dot3(Sheet::Smoke, p, 2.6f + 2.2f * Hash(k + 9u), {0.92f, 0.95f, 1.f, 0.85f * fade}, right, up); }
+		else if (ash) { if (i % 3) { Dot3(Sheet::Smoke, p, 3.2f, {0.20f, 0.18f, 0.17f, 0.8f * fade}, right, up); } else { Dot3(Sheet::Glow, p, 3.f, {5.f, 1.6f, 0.4f, fade}, right, up); } }
+		else if (leaf) { const float spin = clock * 2.f + static_cast<float>(i); Dot3(Sheet::Smoke, p, 5.f, r == Region::Crownreach ? Tint{0.62f, 0.16f, 0.06f, 0.95f * fade} : Tint{0.22f, 0.34f, 0.10f, 0.9f * fade}, right * std::cos(spin), up * (0.5f + 0.5f * std::sin(spin * 0.7f)) + right * (0.4f * std::sin(spin))); }
+		else { Dot3(Sheet::Glow, p, 2.4f, {0.5f, 0.9f, 1.0f, 0.5f * fade}, right, up); }
+	}
+}
+} // namespace ab

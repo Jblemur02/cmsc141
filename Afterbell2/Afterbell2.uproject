@@ -1,0 +1,23 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "Games",
+	"Description": "An open-world parkour and sword-combat game. Native Windows play, with optional browser play through Pixel Streaming.",
+	"Modules": [
+		{ "Name": "AfterbellRules", "Type": "Runtime", "LoadingPhase": "PreDefault" },
+		{ "Name": "Afterbell", "Type": "Runtime", "LoadingPhase": "Default", "AdditionalDependencies": [ "Engine", "UMG", "GameplayTags", "EnhancedInput" ] },
+		{ "Name": "AfterbellEditor", "Type": "Editor", "LoadingPhase": "PostEngineInit" }
+	],
+	"Plugins": [
+		{ "Name": "EnhancedInput", "Enabled": true },
+		{ "Name": "MotionWarping", "Enabled": true },
+		{ "Name": "ProceduralMeshComponent", "Enabled": true },
+		{ "Name": "Niagara", "Enabled": true },
+		{ "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "PixelStreaming2", "Enabled": true, "Optional": true, "PlatformAllowList": [ "Win64" ] },
+		{ "Name": "GeometryScripting", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "AndroidFileServer", "Enabled": false }
+	],
+	"TargetPlatforms": [ "Windows" ]
+}

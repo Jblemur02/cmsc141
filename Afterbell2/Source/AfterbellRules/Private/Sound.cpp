@@ -1,0 +1,439 @@
+// Bells, blades, wind and drums from sines and noise.
+#include "ab/Sound.h"
+#include <cstring>
+
+namespace ab
+{
+namespace
+{
+/** A buffer that wraps when it holds a loop, so tails fold back to the start and the seam is silent. */
+struct Mix1
+{
+	std::vector<float> s;
+	int rate = 44100;
+	bool wrap = false;
+	Rng rng{1};
+	Mix1(float seconds, int r, bool loop, uint32_t seed) : s(static_cast<size_t>(seconds * static_cast<float>(r))), rate(r), wrap(loop), rng(seed) {}
+	size_t At(float t) const { return static_cast<size_t>(std::max(0.f, t) * static_cast<float>(rate)); }
+	void Put(size_t i, float v) { if (wrap) { s[i % s.size()] += v; } else if (i < s.size()) { s[i] += v; } }
+	float Seconds() const { return static_cast<float>(s.size()) / static_cast<float>(rate); }
+};
+struct Partial { float ratio, amp, decay; };
+/** Attack and release edges that never click. */
+float Edge(float t, float len, float in, float out) { return std::min(1.f, std::min(t / std::max(in, 0.0005f), (len - t) / std::max(out, 0.0005f))); }
+
+void Tone(Mix1& m, float t0, float len, float f0, float f1, float amp, float decay, float in = 0.002f, float vibrato = 0.f, float rateV = 5.f)
+{
+	const size_t n = m.At(len), o = m.At(t0);
+	float ph = m.rng.F() * 6.28f;
+	const float dt = 1.f / static_cast<float>(m.rate);
+	for (size_t i = 0; i < n; ++i)
+	{
+		const float t = static_cast<float>(i) * dt, k = t / len;
+		const float f = f0 * std::pow(f1 / f0, k) * (1.f + vibrato * std::sin(2.f * kPi * rateV * t));
+		ph += 2.f * kPi * f * dt; if (ph > 6.2831853f) { ph -= 6.2831853f; }
+		m.Put(o + i, std::sin(ph) * amp * (decay > 0.f ? std::exp(-t / decay) : 1.f) * Edge(t, len, in, 0.01f));
+	}
+}
+void Modes(Mix1& m, float t0, float f, const std::vector<Partial>& ps, float amp, float stretch = 1.f)
+{
+	for (const Partial& p : ps)
+	{
+		const float d = p.decay * stretch;
+		if (f * p.ratio > static_cast<float>(m.rate) * 0.45f) { continue; }
+		Tone(m, t0, std::min(d * 6.f, 14.f), f * p.ratio, f * p.ratio, amp * p.amp, d, 0.0012f);
+	}
+}
+/** Noise through a sweeping band. `shape` 0 decays, 1 swells and falls, 2 holds. */
+void Hiss(Mix1& m, float t0, float len, float f0, float f1, float q, float amp, int shape, float decay = 0.1f)
+{
+	const size_t n = m.At(len), o = m.At(t0);
+	float s1 = 0.f, s2 = 0.f;
+	const float dt = 1.f / static_cast<float>(m.rate);
+	for (size_t i = 0; i < n; ++i)
+	{
+		const float t = static_cast<float>(i) * dt, k = t / len, f = std::min(f0 * std::pow(f1 / f0, k), static_cast<float>(m.rate) * 0.42f);
+		// Trapezoidal filter: stable at every frequency and width.
+		const float g = std::tan(kPi * f * dt), a1 = 1.f / (1.f + g * (g + 1.f / q)), x = m.rng.F() * 2.f - 1.f - s2;
+		const float band = a1 * (s1 + g * x), low = s2 + g * band;
+		s1 = 2.f * band - s1; s2 = 2.f * low - s2;
+		const float e = shape == 0 ? std::exp(-t / decay) : (shape == 1 ? std::pow(std::sin(kPi * std::pow(k, 0.7f)), 2.f) : 1.f);
+		m.Put(o + i, band * amp * e * Edge(t, len, 0.0015f, 0.008f));
+	}
+}
+void Drum(Mix1& m, float t0, float f, float amp, float decay = 0.22f) { Tone(m, t0, decay * 5.f, f * 1.9f, f * 0.92f, amp * 0.35f, decay * 0.4f); Tone(m, t0, decay * 5.f, f, f * 0.9f, amp, decay); Hiss(m, t0, 0.05f, 900.f, 300.f, 0.8f, amp * 0.5f, 0, 0.012f); }
+/** Plucked string. */
+void Pluck(Mix1& m, float t0, float f, float amp, float ring = 1.6f, float bright = 0.55f)
+{
+	const float len = std::min(ring * 2.4f, 6.f);
+	const size_t n = m.At(len), o = m.At(t0);
+	const float period = static_cast<float>(m.rate) / f - 0.5f;
+	const size_t whole = static_cast<size_t>(period); const float frac = period - static_cast<float>(whole);
+	std::vector<float> d(whole + 2);
+	float lp = 0.f; for (float& v : d) { lp += bright * ((m.rng.F() * 2.f - 1.f) - lp); v = lp; }
+	const float loss = std::pow(0.001f, 1.f / (f * ring * 1.6f));
+	size_t w = 0; float prev = 0.f;
+	for (size_t i = 0; i < n; ++i)
+	{
+		const size_t r0 = (w + 1) % d.size(), r1 = (w + 2) % d.size();
+		const float x = d[r1] + (d[r0] - d[r1]) * frac, y = (x + prev) * 0.5f * loss; prev = x;
+		d[w] = y; w = (w + 1) % d.size();
+		m.Put(o + i, y * amp * Edge(static_cast<float>(i) / static_cast<float>(m.rate), len, 0.001f, 0.2f));
+	}
+}
+/** End-blown flute: breath first, then the note. */
+void Flute(Mix1& m, float t0, float len, float f, float amp, float bend = 0.97f)
+{
+	Tone(m, t0, 0.16f, f * bend, f, amp * 0.6f, 0.f, 0.05f);
+	Tone(m, t0 + 0.13f, len, f, f, amp, 0.f, 0.05f, 0.006f, 4.8f); Tone(m, t0 + 0.13f, len, f * 2.f, f * 2.f, amp * 0.22f, 0.f, 0.08f, 0.006f, 4.8f); Tone(m, t0 + 0.13f, len, f * 3.f, f * 3.f, amp * 0.07f, 0.f, 0.1f, 0.006f, 4.8f);
+	Hiss(m, t0, len, f * 2.f, f * 2.2f, 5.f, amp * 0.16f, 1);
+}
+/** Wordless voices: a few detuned saws through two vowel bands. */
+void Voices(Mix1& m, float t0, float len, float f, float amp, float v1 = 620.f, float v2 = 1080.f)
+{
+	const size_t n = m.At(len), o = m.At(t0);
+	const float dt = 1.f / static_cast<float>(m.rate); float ph[3] = {0.1f, 0.4f, 0.7f}, l1 = 0.f, b1 = 0.f, l2 = 0.f, b2 = 0.f;
+	const float c1 = 2.f * std::sin(kPi * v1 * dt), c2 = 2.f * std::sin(kPi * v2 * dt);
+	for (size_t i = 0; i < n; ++i)
+	{
+		const float t = static_cast<float>(i) * dt; float x = 0.f;
+		for (int k = 0; k < 3; ++k) { ph[k] += f * (1.f + 0.004f * static_cast<float>(k - 1) + 0.004f * std::sin(t * (4.1f + static_cast<float>(k)))) * dt; ph[k] -= std::floor(ph[k]); x += ph[k] * 2.f - 1.f; }
+		l1 += c1 * b1; b1 += c1 * (x - l1 - b1 / 6.f); l2 += c2 * b2; b2 += c2 * (x - l2 - b2 / 8.f);
+		m.Put(o + i, (b1 + b2 * 0.6f) * amp * 0.12f * Edge(t, len, std::min(0.5f, len * 0.35f), std::min(0.7f, len * 0.4f)));
+	}
+}
+void Room(Mix1& m, float wet, float seconds)
+{
+	const float scale = static_cast<float>(m.rate) / 44100.f;
+	const int comb[4] = {1557, 1617, 1491, 1422}, pass[2] = {225, 556};
+	std::vector<std::vector<float>> c(4), a(2); size_t ci[4] = {}, ai[2] = {}; float damp[4] = {};
+	for (int k = 0; k < 4; ++k) { c[static_cast<size_t>(k)].assign(static_cast<size_t>(static_cast<float>(comb[k]) * scale) + 1, 0.f); }
+	for (int k = 0; k < 2; ++k) { a[static_cast<size_t>(k)].assign(static_cast<size_t>(static_cast<float>(pass[k]) * scale) + 1, 0.f); }
+	std::vector<float> out(m.s.size());
+	// A loop runs twice, so its own tail is already in the room when it starts.
+	for (int lap = m.wrap ? 0 : 1; lap < 2; ++lap)
+	{
+		for (size_t i = 0; i < m.s.size(); ++i)
+		{
+			float y = 0.f;
+			for (size_t k = 0; k < 4; ++k) { float& z = c[k][ci[k]]; const float r = z, g = std::pow(0.001f, static_cast<float>(c[k].size()) / (static_cast<float>(m.rate) * seconds)); damp[k] += 0.62f * (r - damp[k]); z = m.s[i] + damp[k] * g; ci[k] = (ci[k] + 1) % c[k].size(); y += r; }
+			for (size_t k = 0; k < 2; ++k) { float& z = a[k][ai[k]]; const float r = z; z = y + r * 0.5f; y = r - y * 0.5f; ai[k] = (ai[k] + 1) % a[k].size(); }
+			out[i] = y;
+		}
+	}
+	for (size_t i = 0; i < m.s.size(); ++i) { m.s[i] += out[i] * wet * 0.25f; }
+}
+std::vector<float> Finish(Mix1& m, float peak)
+{
+	float mean = 0.f; for (const float v : m.s) { mean += v; } mean /= static_cast<float>(std::max<size_t>(m.s.size(), 1));
+	float hi = 1e-6f; for (float& v : m.s) { v -= mean; hi = std::max(hi, std::fabs(v)); }
+	const float g = 1.35f / hi, top = std::tanh(1.35f);
+	for (float& v : m.s) { v = std::tanh(v * g) / top * peak; }
+	if (!m.wrap) { const size_t n = std::min(m.s.size() / 4, m.At(0.03f)); for (size_t i = 0; i < n; ++i) { m.s[m.s.size() - 1 - i] *= static_cast<float>(i) / static_cast<float>(n); } }
+	return std::move(m.s);
+}
+
+const std::vector<Partial> kBell = {{0.5f, 0.55f, 5.2f}, {1.f, 0.8f, 3.6f}, {1.005f, 0.4f, 3.3f}, {1.19f, 0.6f, 2.6f}, {1.5f, 0.35f, 2.f}, {2.f, 0.7f, 1.7f}, {2.51f, 0.3f, 1.f}, {2.67f, 0.25f, 0.9f}, {3.01f, 0.3f, 0.8f}, {4.17f, 0.2f, 0.5f}, {5.43f, 0.13f, 0.3f}, {6.8f, 0.09f, 0.2f}};
+const std::vector<Partial> kBlade = {{1.f, 0.7f, 0.16f}, {1.63f, 0.6f, 0.22f}, {2.41f, 0.6f, 0.14f}, {3.27f, 0.45f, 0.10f}, {4.63f, 0.3f, 0.07f}, {5.9f, 0.2f, 0.05f}};
+
+struct Family { const char* id; float f; float ring; float thud; float hiss; float bright; const std::vector<Partial>* modes; };
+const std::vector<Partial> kBronze = {{1.f, 0.9f, 0.5f}, {1.19f, 0.6f, 0.42f}, {1.5f, 0.4f, 0.3f}, {2.f, 0.6f, 0.26f}, {2.74f, 0.35f, 0.16f}, {4.1f, 0.2f, 0.08f}};
+const std::vector<Partial> kWood = {{1.f, 1.f, 0.045f}, {2.57f, 0.45f, 0.028f}, {4.6f, 0.25f, 0.016f}};
+const std::vector<Partial> kStone = {{1.f, 1.f, 0.035f}, {1.71f, 0.7f, 0.03f}, {2.9f, 0.4f, 0.02f}, {5.2f, 0.25f, 0.012f}};
+const std::vector<Partial> kChina = {{1.f, 0.8f, 0.10f}, {2.31f, 0.7f, 0.12f}, {3.9f, 0.5f, 0.09f}, {6.1f, 0.35f, 0.06f}, {8.3f, 0.2f, 0.04f}};
+const std::vector<Partial> kGlass = {{1.f, 0.6f, 0.22f}, {2.76f, 0.7f, 0.26f}, {5.4f, 0.45f, 0.18f}, {8.9f, 0.25f, 0.1f}};
+const std::vector<Partial> kString = {{1.f, 1.f, 0.12f}, {2.f, 0.5f, 0.09f}, {3.f, 0.3f, 0.06f}};
+const std::vector<Family>& Families()
+{
+	static const std::vector<Family> f = {
+		{"steel", 1320.f, 1.f, 0.55f, 3600.f, 0.55f, &kBlade}, {"bronze", 415.f, 1.3f, 0.8f, 1500.f, 0.3f, &kBronze}, {"wire", 2350.f, 0.7f, 0.25f, 6200.f, 0.7f, &kBlade},
+		{"wood", 290.f, 1.f, 0.7f, 1200.f, 0.45f, &kWood}, {"wind", 620.f, 0.5f, 0.2f, 2400.f, 1.5f, &kString}, {"porcelain", 1650.f, 1.f, 0.4f, 4800.f, 0.5f, &kChina},
+		{"iron", 235.f, 0.8f, 1.1f, 900.f, 0.4f, &kBronze}, {"stone", 175.f, 1.f, 1.3f, 700.f, 0.8f, &kStone}, {"glass", 2100.f, 1.f, 0.2f, 7400.f, 0.4f, &kGlass},
+		{"ice", 980.f, 0.8f, 0.8f, 5200.f, 0.7f, &kGlass}, {"string", 340.f, 1.f, 0.5f, 2600.f, 0.35f, &kString}, {"water", 132.f, 1.6f, 1.f, 1000.f, 1.8f, &kString}};
+	return f;
+}
+const char* const kCues[] = {"none", "elbow", "taps", "lowbell", "crouch", "inhale", "arms", "draw", "chant", "dive", "scrape", "flash", "fan", "stomp"};
+const char* const kLands[] = {"crownreach", "cedar", "harbor", "ash", "white", "court"};
+
+/** Impact on a body or armour: transient, the weapon's own ring, then weight. */
+void Impact(Mix1& m, const Family& f, bool finisher)
+{
+	const float low = finisher ? 0.80f : 1.f;
+	Hiss(m, 0.f, 0.05f, f.hiss * 1.6f, f.hiss * 0.7f, 0.9f, 1.1f, 0, 0.007f);
+	Hiss(m, 0.f, 0.28f, f.hiss, f.hiss * 0.35f, 1.1f, f.bright, 0, finisher ? 0.07f : 0.035f);
+	Modes(m, 0.f, f.f * low, *f.modes, 0.55f, f.ring * (finisher ? 2.4f : 1.f));
+	Tone(m, 0.f, 0.4f, 150.f * low, 48.f, f.thud * (finisher ? 1.5f : 0.9f), finisher ? 0.13f : 0.06f);
+	if (finisher) { Modes(m, 0.045f, f.f * 0.5f, *f.modes, 0.5f, f.ring * 3.f); Tone(m, 0.03f, 0.8f, 68.f, 34.f, 1.1f, 0.22f); Room(m, 0.5f, 1.1f); }
+}
+
+struct Land { float root; float bpm; int scale[5]; uint32_t seed; };
+const Land kLand[] = {
+	{146.83f, 66.f, {0, 2, 5, 7, 9}, 11}, {130.81f, 56.f, {0, 3, 5, 7, 10}, 23}, {110.f, 60.f, {0, 1, 5, 7, 8}, 37},
+	{98.f, 72.f, {0, 2, 3, 7, 8}, 41}, {164.81f, 52.f, {0, 2, 3, 7, 9}, 53}, {123.47f, 58.f, {0, 1, 5, 6, 10}, 67}};
+float Note(const Land& l, int degree) { const int o = degree >= 0 ? degree / 5 : -((4 - degree) / 5), d = degree - o * 5; return l.root * std::pow(2.f, static_cast<float>(l.scale[d]) / 12.f + static_cast<float>(o)); }
+
+/** Sixteen bars. Quiet walking music: drone, koto phrases that repeat with small changes, a flute that answers. */
+void Wander(Mix1& m, const Land& l)
+{
+	const float beat = m.Seconds() / 64.f;
+	for (int bar = 0; bar < 16; bar += 2) { const float t = static_cast<float>(bar) * 4.f * beat; Tone(m, t, beat * 9.f, l.root * 0.5f, l.root * 0.5f, 0.22f, 0.f, beat * 2.f, 0.002f, 0.4f); Tone(m, t, beat * 9.f, l.root * (bar % 8 == 6 ? 0.6674f : 0.7492f), l.root * (bar % 8 == 6 ? 0.6674f : 0.7492f), 0.13f, 0.f, beat * 2.5f, 0.003f, 0.3f); Voices(m, t, beat * 8.4f, l.root, 0.16f); }
+	int phrase[2][8] = {}; int at = 5;
+	for (auto& p : phrase) { for (int& n : p) { at = std::clamp(at + static_cast<int>(m.rng.Next() % 5u) - 2, 2, 11); n = m.rng.F() < 0.30f ? -99 : at; } }
+	for (int bar = 0; bar < 16; ++bar)
+	{
+		const int* p = phrase[(bar / 2) % 4 == 3 ? 1 : bar % 2];
+		if (bar % 8 == 7) { continue; }
+		for (int e = 0; e < 8; ++e) { if (p[e] == -99) { continue; } int n = p[e]; if (bar >= 8 && e > 5) { n += static_cast<int>(m.rng.Next() % 3u) - 1; } const float t = (static_cast<float>(bar) * 4.f + static_cast<float>(e) * 0.5f) * beat + m.rng.R(0.f, 0.018f); Pluck(m, t, Note(l, n), 0.55f * (e % 4 == 0 ? 1.f : 0.7f), 2.f); if (e == 0) { Pluck(m, t + 0.02f, Note(l, n - 5), 0.35f, 2.6f, 0.35f); } }
+	}
+	int song = 7;
+	for (const int bar : {3, 6, 7, 11, 14, 15}) { float t = static_cast<float>(bar) * 4.f * beat; for (int k = 0; k < 2; ++k) { song = std::clamp(song + static_cast<int>(m.rng.Next() % 5u) - 2, 4, 11); const float len = beat * (k ? 2.6f : 1.2f); Flute(m, t, len, Note(l, song), 0.20f); t += len + beat * 0.1f; } }
+	for (int bar = 0; bar < 16; bar += 4) { Drum(m, static_cast<float>(bar) * 4.f * beat, 62.f, 0.32f, 0.3f); }
+	Room(m, 0.75f, 2.6f);
+}
+/** Combat: drums in a 3-3-2 pattern under a low string figure. Boss fights add a bell and voices. */
+void Fight(Mix1& m, const Land& l, bool boss)
+{
+	const int bars = 16; const float beat = m.Seconds() / static_cast<float>(bars * 4), s = beat * 0.25f;
+	int riff[8]; for (int& r : riff) { r = static_cast<int>(m.rng.Next() % 4u); } riff[0] = 0; riff[6] = 3;
+	for (int bar = 0; bar < bars; ++bar)
+	{
+		const float t = static_cast<float>(bar) * 4.f * beat; const bool full = bar % 8 >= 2, fill = bar % 4 == 3;
+		for (const int q : {0, 6, 10}) { Drum(m, t + static_cast<float>(q) * s, 58.f, q ? 0.75f : 1.f, 0.2f); }
+		if (full) { for (const int q : {3, 7, 11, 14}) { Drum(m, t + static_cast<float>(q) * s, 118.f, 0.34f, 0.09f); } for (int q = 0; q < 16; q += 2) { Hiss(m, t + static_cast<float>(q) * s, 0.06f, 5200.f, 4200.f, 2.f, q % 4 ? 0.14f : 0.22f, 0, 0.014f); } }
+		if (fill) { for (int q = 12; q < 16; ++q) { Drum(m, t + static_cast<float>(q) * s, 92.f + 10.f * static_cast<float>(q - 12), 0.6f, 0.1f); } }
+		const int lift = bar % 8 >= 6 ? 1 : (bar % 8 >= 4 ? 3 : 0);
+		for (int q = 0; q < 8; ++q) { Pluck(m, t + static_cast<float>(q) * 2.f * s, Note(l, riff[q] + lift - 5), 0.62f, 0.5f, 0.4f); if (full && q % 2 == 0) { Pluck(m, t + static_cast<float>(q) * 2.f * s, Note(l, riff[q] + lift), 0.3f, 0.7f, 0.7f); } }
+		if (boss && bar % 4 == 0) { Modes(m, t, l.root, kBell, 0.20f, 0.6f); }
+		if (boss || bar >= 8) { if (bar % 2 == 0) { Voices(m, t, beat * 7.6f, Note(l, lift), boss ? 0.42f : 0.24f, 560.f, 940.f); Voices(m, t, beat * 7.6f, Note(l, lift + 3), boss ? 0.3f : 0.18f, 560.f, 940.f); } }
+	}
+	Room(m, 0.4f, 1.4f);
+}
+void Weather(Mix1& m, int land)
+{
+	const float len = m.Seconds();
+	// Gusts share the loop length so the wind breathes without a seam.
+	const float centre[] = {380.f, 300.f, 260.f, 210.f, 520.f, 160.f}, level[] = {0.5f, 0.35f, 0.4f, 0.45f, 0.9f, 0.45f};
+	for (int layer = 0; layer < 3; ++layer)
+	{
+		float lo = 0.f, band = 0.f; const float dt = 1.f / static_cast<float>(m.rate), phase = m.rng.F() * 6.28f;
+		for (int lap = 0; lap < 2; ++lap) { Rng same(static_cast<uint32_t>(land * 10 + layer + 1)); for (size_t i = 0; i < m.s.size(); ++i) { const float k = static_cast<float>(i) / static_cast<float>(m.s.size()), g = 0.55f + 0.45f * std::sin(2.f * kPi * k * static_cast<float>(layer + 1) + phase) * std::sin(2.f * kPi * k * 3.f + phase * 2.f); const float f = centre[land] * (1.f + 0.8f * static_cast<float>(layer)) * (0.75f + 0.6f * g), c = 2.f * std::sin(kPi * f * dt); lo += c * band; band += c * ((same.F() * 2.f - 1.f) - lo - band / 2.4f); if (lap) { m.s[i] += band * g * level[land] * (layer ? 0.32f : 0.6f); } } }
+	}
+	const auto T = [&] { return m.rng.F() * len; };
+	switch (land)
+	{
+	case 0: for (int i = 0; i < 5; ++i) { Modes(m, T(), 1450.f + 180.f * static_cast<float>(i), kGlass, 0.035f, 3.f); } for (int i = 0; i < 3; ++i) { const float t = T(); Tone(m, t, 0.35f, 1250.f, 900.f, 0.05f, 0.2f, 0.03f); Tone(m, t + 0.42f, 0.3f, 1200.f, 860.f, 0.04f, 0.2f, 0.03f); } break;
+	case 1: for (int i = 0; i < 16; ++i) { const float t = T(), f = m.rng.R(2300.f, 4200.f); for (int k = 0; k < 3 + i % 3; ++k) { Tone(m, t + 0.11f * static_cast<float>(k), 0.09f, f, f * m.rng.R(0.8f, 1.3f), 0.05f, 0.05f, 0.012f); } } for (int i = 0; i < 40; ++i) { Hiss(m, T(), 0.25f, 3800.f, 2400.f, 1.2f, 0.05f, 1); } break;
+	case 2: for (int i = 0; i < 6; ++i) { const float t = len * static_cast<float>(i) / 6.f; Hiss(m, t, len / 4.f, 420.f, 900.f, 0.7f, 0.42f, 1); Hiss(m, t + 1.2f, 1.6f, 2400.f, 1500.f, 0.8f, 0.10f, 1); } for (int i = 0; i < 5; ++i) { const float t = T(); for (int k = 0; k < 3; ++k) { Tone(m, t + 0.34f * static_cast<float>(k), 0.3f, 1150.f, 760.f, 0.06f, 0.f, 0.05f, 0.02f, 22.f); } } for (int i = 0; i < 4; ++i) { Tone(m, T(), 0.9f, 170.f, 130.f, 0.10f, 0.f, 0.2f, 0.05f, 17.f); } break;
+	case 3: for (int i = 0; i < 90; ++i) { Hiss(m, T(), 0.05f, m.rng.R(900.f, 3400.f), 700.f, 1.5f, m.rng.R(0.06f, 0.3f), 0, 0.01f); } for (int i = 0; i < 7; ++i) { Tone(m, T(), 1.4f, 62.f, 40.f, 0.30f, 0.5f, 0.1f); } break;
+	case 4: for (int i = 0; i < 4; ++i) { Hiss(m, T(), 4.f, 700.f, 1500.f, 7.f, 0.35f, 1); } for (int i = 0; i < 3; ++i) { Tone(m, T(), 0.5f, 90.f, 60.f, 0.22f, 0.16f); } break;
+	default: for (int i = 0; i < 5; ++i) { Voices(m, len * static_cast<float>(i) / 5.f, len / 3.4f, i % 2 ? 87.31f : 92.5f, 0.26f, 420.f, 760.f); } for (int i = 0; i < 4; ++i) { Modes(m, T(), 196.f, kBell, 0.05f, 0.8f); } break;
+	}
+	Room(m, 0.35f, 1.8f);
+}
+
+struct Item { SoundDef def; float seconds; float peak; void (*make)(Mix1&, int); int arg; };
+std::vector<Item> MakeItems()
+{
+	std::vector<Item> v;
+	const auto One = [&v](const std::string& id, float s, float peak, void (*f)(Mix1&, int), int arg = 0) { v.push_back({{id, false}, s, peak, f, arg}); };
+	const auto Loop = [&v](const std::string& id, float s, float peak, void (*f)(Mix1&, int), int arg = 0) { v.push_back({{id, true}, s, peak, f, arg}); };
+	One("toll", 9.f, 0.95f, [](Mix1& m, int) { Modes(m, 0.f, 98.f, kBell, 0.6f, 1.25f); Hiss(m, 0.f, 0.2f, 1400.f, 500.f, 0.8f, 0.6f, 0, 0.03f); Tone(m, 0.f, 0.6f, 62.f, 44.f, 0.6f, 0.2f); Room(m, 0.7f, 3.2f); });
+	One("shrine", 5.f, 0.8f, [](Mix1& m, int) { Modes(m, 0.f, 392.f, kBell, 0.5f, 0.7f); Modes(m, 0.35f, 587.f, kBell, 0.28f, 0.6f); Room(m, 0.8f, 2.6f); });
+	One("bell", 3.2f, 0.8f, [](Mix1& m, int) { Modes(m, 0.f, 660.f, kBell, 0.6f, 0.45f); Room(m, 0.4f, 1.6f); });
+	for (size_t i = 0; i < Families().size(); ++i)
+	{
+		One(std::string("hit_") + Families()[i].id, 0.55f, 0.92f, [](Mix1& m, int a) { Impact(m, Families()[static_cast<size_t>(a)], false); }, static_cast<int>(i));
+		One(std::string("finish_") + Families()[i].id, 1.7f, 0.97f, [](Mix1& m, int a) { Impact(m, Families()[static_cast<size_t>(a)], true); }, static_cast<int>(i));
+	}
+	One("swing_light", 0.26f, 0.5f, [](Mix1& m, int) { Hiss(m, 0.f, 0.24f, 1500.f, 3400.f, 2.2f, 1.f, 1); });
+	One("swing_heavy", 0.42f, 0.62f, [](Mix1& m, int) { Hiss(m, 0.f, 0.40f, 520.f, 1700.f, 1.6f, 1.f, 1); Hiss(m, 0.05f, 0.3f, 180.f, 420.f, 1.4f, 0.8f, 1); });
+	One("swing_huge", 0.7f, 0.75f, [](Mix1& m, int) { Hiss(m, 0.f, 0.66f, 200.f, 900.f, 1.2f, 1.f, 1); Tone(m, 0.05f, 0.5f, 70.f, 110.f, 0.25f, 0.f, 0.2f); });
+	One("parry", 1.5f, 0.97f, [](Mix1& m, int) { Hiss(m, 0.f, 0.03f, 8000.f, 5000.f, 0.8f, 1.5f, 0, 0.004f); Modes(m, 0.f, 2090.f, kBlade, 0.6f, 2.2f); Modes(m, 0.f, 3135.f, kGlass, 0.35f, 1.6f); Modes(m, 0.f, 784.f, kBell, 0.12f, 0.2f); Room(m, 0.35f, 1.2f); });
+	One("block", 0.5f, 0.85f, [](Mix1& m, int) { Modes(m, 0.f, 610.f, kBlade, 0.6f, 0.7f); Hiss(m, 0.f, 0.12f, 2400.f, 900.f, 1.f, 0.7f, 0, 0.02f); Tone(m, 0.f, 0.25f, 170.f, 90.f, 0.6f, 0.06f); });
+	One("guard_break", 1.1f, 0.95f, [](Mix1& m, int) { Modes(m, 0.f, 310.f, kBronze, 0.6f, 1.2f); for (int i = 0; i < 9; ++i) { Hiss(m, 0.02f * static_cast<float>(i), 0.09f, 3200.f - 240.f * static_cast<float>(i), 900.f, 1.4f, 0.7f, 0, 0.02f); } Tone(m, 0.f, 0.7f, 120.f, 38.f, 1.1f, 0.18f); Room(m, 0.4f, 1.f); });
+	One("hurt", 0.45f, 0.85f, [](Mix1& m, int) { Tone(m, 0.f, 0.35f, 190.f, 62.f, 1.f, 0.08f); Hiss(m, 0.f, 0.2f, 1100.f, 380.f, 0.9f, 0.8f, 0, 0.035f); });
+	One("dodged", 0.5f, 0.6f, [](Mix1& m, int) { Hiss(m, 0.f, 0.34f, 900.f, 3800.f, 2.f, 1.f, 1); Tone(m, 0.05f, 0.4f, 880.f, 1318.f, 0.10f, 0.15f, 0.03f); });
+	One("kill", 1.4f, 0.8f, [](Mix1& m, int) { Hiss(m, 0.f, 0.9f, 2600.f, 500.f, 1.2f, 0.5f, 0, 0.25f); Modes(m, 0.f, 523.f, kBell, 0.22f, 0.25f); Tone(m, 0.f, 0.5f, 110.f, 45.f, 0.8f, 0.12f); Room(m, 0.6f, 1.8f); });
+	One("boss_down", 8.f, 0.97f, [](Mix1& m, int) { Tone(m, 0.f, 2.f, 80.f, 28.f, 1.2f, 0.6f); Modes(m, 0.1f, 73.4f, kBell, 0.6f, 1.2f); Hiss(m, 0.f, 3.f, 1800.f, 200.f, 0.8f, 0.4f, 0, 0.9f); Voices(m, 0.8f, 5.f, 146.8f, 0.5f); Voices(m, 0.8f, 5.f, 220.f, 0.35f); Room(m, 0.8f, 3.4f); });
+	One("phase", 3.5f, 0.95f, [](Mix1& m, int) { Hiss(m, 0.f, 1.f, 200.f, 2600.f, 1.6f, 0.5f, 1); Modes(m, 0.9f, 110.f, kBell, 0.5f, 0.5f); Tone(m, 0.9f, 1.4f, 90.f, 32.f, 1.f, 0.4f); Voices(m, 0.6f, 2.4f, 116.5f, 0.5f, 700.f, 1200.f); Room(m, 0.6f, 2.f); });
+	// One sound per body-language cue, so a warning can be heard as well as seen.
+	const auto Cue = [&](int i, float s, void (*f)(Mix1&, int)) { One(std::string("cue_") + kCues[i], s, 0.8f, f, i); };
+	Cue(1, 0.5f, [](Mix1& m, int) { for (int i = 0; i < 5; ++i) { Hiss(m, 0.05f * static_cast<float>(i), 0.05f, 1500.f + 260.f * static_cast<float>(i), 1700.f, 5.f, 0.8f, 0, 0.012f); } Tone(m, 0.05f, 0.4f, 330.f, 494.f, 0.25f, 0.f, 0.1f); });
+	Cue(2, 0.75f, [](Mix1& m, int) { for (const float t : {0.f, 0.30f}) { Modes(m, t, 420.f, kWood, 1.f, 1.4f); Modes(m, t, 1240.f, kBronze, 0.3f, 0.5f); Tone(m, t, 0.2f, 130.f, 80.f, 0.7f, 0.05f); } });
+	Cue(3, 1.8f, [](Mix1& m, int) { Modes(m, 0.f, 82.4f, kBell, 0.7f, 0.35f); Room(m, 0.4f, 1.4f); });
+	Cue(4, 0.7f, [](Mix1& m, int) { for (int i = 0; i < 16; ++i) { Tone(m, 0.035f * static_cast<float>(i), 0.05f, 96.f + 2.f * static_cast<float>(i), 70.f, 0.8f, 0.02f); } Hiss(m, 0.f, 0.6f, 260.f, 420.f, 2.f, 0.6f, 1); });
+	Cue(5, 1.1f, [](Mix1& m, int) { Hiss(m, 0.f, 1.05f, 500.f, 3600.f, 2.6f, 1.f, 1); });
+	Cue(6, 0.9f, [](Mix1& m, int) { Tone(m, 0.f, 0.85f, 146.f, 440.f, 0.6f, 0.f, 0.2f); Tone(m, 0.f, 0.85f, 220.f, 659.f, 0.3f, 0.f, 0.25f); });
+	Cue(7, 0.6f, [](Mix1& m, int) { Hiss(m, 0.f, 0.55f, 2600.f, 5200.f, 6.f, 0.9f, 1); Modes(m, 0.42f, 2600.f, kBlade, 0.3f, 0.6f); });
+	Cue(8, 1.3f, [](Mix1& m, int) { Voices(m, 0.f, 1.25f, 116.5f, 1.2f, 420.f, 900.f); Voices(m, 0.f, 1.25f, 174.6f, 0.9f, 420.f, 900.f); });
+	Cue(9, 0.8f, [](Mix1& m, int) { Tone(m, 0.f, 0.75f, 1500.f, 380.f, 0.6f, 0.f, 0.03f, 0.02f, 13.f); Hiss(m, 0.f, 0.7f, 3000.f, 700.f, 2.f, 0.5f, 1); });
+	Cue(10, 0.8f, [](Mix1& m, int) { Hiss(m, 0.f, 0.78f, 3100.f, 4100.f, 14.f, 1.f, 1); Hiss(m, 0.f, 0.78f, 1300.f, 1500.f, 9.f, 0.7f, 1); });
+	Cue(11, 0.8f, [](Mix1& m, int) { Modes(m, 0.f, 3520.f, kGlass, 0.8f, 1.2f); Modes(m, 0.06f, 4690.f, kGlass, 0.5f, 1.f); });
+	Cue(12, 0.6f, [](Mix1& m, int) { for (int i = 0; i < 8; ++i) { Hiss(m, 0.03f * static_cast<float>(i), 0.05f, 2200.f + 200.f * static_cast<float>(i), 1500.f, 2.f, 0.8f, 0, 0.010f); } Hiss(m, 0.2f, 0.35f, 800.f, 2200.f, 1.4f, 0.7f, 1); });
+	Cue(13, 0.9f, [](Mix1& m, int) { Hiss(m, 0.f, 0.4f, 300.f, 700.f, 1.6f, 0.5f, 1); Drum(m, 0.42f, 48.f, 1.f, 0.2f); });
+	One("unblockable", 1.1f, 0.95f, [](Mix1& m, int) { for (const float f : {233.f, 247.f, 349.f, 370.f}) { Tone(m, 0.f, 1.05f, f, f * 1.18f, 0.4f, 0.f, 0.02f, 0.01f, 9.f); } Modes(m, 0.f, 932.f, kBronze, 0.6f, 0.8f); Hiss(m, 0.f, 0.9f, 900.f, 5000.f, 3.f, 0.35f, 1); });
+	One("echo", 0.9f, 0.6f, [](Mix1& m, int) { Hiss(m, 0.f, 0.7f, 700.f, 2600.f, 5.f, 0.7f, 1); Tone(m, 0.f, 0.85f, 587.f, 880.f, 0.3f, 0.3f, 0.08f); Tone(m, 0.f, 0.85f, 591.f, 884.f, 0.3f, 0.3f, 0.08f); Room(m, 0.8f, 1.6f); });
+	One("echo_hit", 0.9f, 0.85f, [](Mix1& m, int) { Modes(m, 0.f, 1174.f, kGlass, 0.6f, 1.2f); Hiss(m, 0.f, 0.15f, 5000.f, 1800.f, 1.2f, 0.8f, 0, 0.025f); Tone(m, 0.f, 0.3f, 180.f, 60.f, 0.6f, 0.07f); Room(m, 0.6f, 1.5f); });
+	One("pincer", 0.8f, 0.8f, [](Mix1& m, int) { Hiss(m, 0.f, 0.3f, 600.f, 5200.f, 2.4f, 1.f, 1); Tone(m, 0.f, 0.32f, 294.f, 1174.f, 0.4f, 0.f, 0.05f); Modes(m, 0.29f, 1174.f, kGlass, 0.4f, 0.8f); Room(m, 0.4f, 1.2f); });
+	One("awaken", 3.2f, 0.97f, [](Mix1& m, int) { Hiss(m, 0.f, 0.6f, 250.f, 4200.f, 1.6f, 0.7f, 1); Modes(m, 0.5f, 196.f, kBell, 0.5f, 0.45f); Tone(m, 0.5f, 1.2f, 98.f, 40.f, 1.f, 0.35f); for (const float f : {294.f, 440.f, 587.f}) { Voices(m, 0.45f, 2.4f, f, 0.35f, 760.f, 1300.f); } Room(m, 0.7f, 2.4f); });
+	One("awaken_end", 1.6f, 0.7f, [](Mix1& m, int) { Hiss(m, 0.f, 1.2f, 3200.f, 260.f, 1.6f, 0.7f, 0, 0.4f); Tone(m, 0.f, 1.3f, 587.f, 196.f, 0.35f, 0.4f); Room(m, 0.6f, 1.8f); });
+	One("swap", 0.45f, 0.65f, [](Mix1& m, int) { Hiss(m, 0.f, 0.2f, 2200.f, 4600.f, 5.f, 0.8f, 1); Modes(m, 0.14f, 1568.f, kBlade, 0.35f, 0.8f); });
+	One("heal", 1.8f, 0.7f, [](Mix1& m, int) { Hiss(m, 0.f, 0.5f, 1400.f, 700.f, 3.f, 0.4f, 1); for (int i = 0; i < 4; ++i) { Modes(m, 0.35f + 0.11f * static_cast<float>(i), 440.f * std::pow(2.f, static_cast<float>(i) * 5.f / 12.f), kString, 0.3f, 4.f); } Room(m, 0.7f, 1.8f); });
+	One("art", 1.2f, 0.8f, [](Mix1& m, int) { Hiss(m, 0.f, 0.6f, 500.f, 2800.f, 2.f, 0.7f, 1); Modes(m, 0.05f, 440.f, kBronze, 0.35f, 1.4f); Room(m, 0.6f, 1.6f); });
+	One("mark", 0.7f, 0.6f, [](Mix1& m, int) { Modes(m, 0.f, 1760.f, kGlass, 0.5f); Modes(m, 0.12f, 1319.f, kGlass, 0.4f); });
+	One("reveal", 1.3f, 0.6f, [](Mix1& m, int) { Hiss(m, 0.f, 1.1f, 1800.f, 6800.f, 7.f, 0.6f, 1); Modes(m, 0.35f, 988.f, kGlass, 0.35f, 1.6f); Room(m, 0.6f, 1.6f); });
+	One("break", 1.2f, 0.92f, [](Mix1& m, int) { for (int i = 0; i < 12; ++i) { Modes(m, 0.03f * static_cast<float>(i) * m.rng.R(0.6f, 1.4f), m.rng.R(180.f, 900.f), kStone, 0.5f, 1.4f); } Hiss(m, 0.f, 0.7f, 1900.f, 350.f, 0.8f, 0.9f, 0, 0.12f); Tone(m, 0.f, 0.5f, 110.f, 40.f, 0.9f, 0.12f); });
+	One("expose", 1.2f, 0.8f, [](Mix1& m, int) { Modes(m, 0.f, 523.f, kBronze, 0.5f, 1.6f); Modes(m, 0.10f, 784.f, kBronze, 0.45f, 1.6f); Modes(m, 0.20f, 1047.f, kBronze, 0.4f, 1.6f); Room(m, 0.4f, 1.2f); });
+	One("ground", 1.8f, 0.97f, [](Mix1& m, int) { Tone(m, 0.f, 1.4f, 95.f, 26.f, 1.3f, 0.32f); Hiss(m, 0.f, 1.2f, 900.f, 160.f, 0.8f, 1.f, 0, 0.22f); for (int i = 0; i < 8; ++i) { Modes(m, 0.05f + 0.06f * static_cast<float>(i), m.rng.R(140.f, 420.f), kStone, 0.35f, 1.6f); } Room(m, 0.3f, 1.f); });
+	One("wave", 0.9f, 0.75f, [](Mix1& m, int) { Hiss(m, 0.f, 0.85f, 420.f, 1500.f, 1.4f, 1.f, 1); Tone(m, 0.f, 0.8f, 220.f, 165.f, 0.25f, 0.3f); });
+	One("volley", 0.6f, 0.7f, [](Mix1& m, int) { for (int i = 0; i < 4; ++i) { Hiss(m, 0.05f * static_cast<float>(i), 0.22f, 2600.f, 900.f, 2.5f, 0.6f, 1); Modes(m, 0.05f * static_cast<float>(i), 210.f, kString, 0.4f, 0.6f); } });
+	One("rewind", 1.1f, 0.75f, [](Mix1& m, int) { Mix1 r(1.1f, m.rate, false, 5); Modes(r, 0.f, 587.f, kGlass, 0.6f, 1.6f); Hiss(r, 0.f, 0.9f, 4200.f, 600.f, 2.f, 0.6f, 0, 0.25f); for (size_t i = 0; i < m.s.size(); ++i) { m.s[i] += r.s[r.s.size() - 1 - i]; } });
+	One("fear", 1.6f, 0.75f, [](Mix1& m, int) { for (const float f : {207.f, 220.f, 311.f}) { Voices(m, 0.f, 1.5f, f, 0.6f, 900.f, 1700.f); } Tone(m, 0.f, 0.3f, 55.f, 44.f, 0.8f, 0.09f); Tone(m, 0.55f, 0.3f, 55.f, 44.f, 0.8f, 0.09f); });
+	One("deny", 0.28f, 0.45f, [](Mix1& m, int) { Modes(m, 0.f, 196.f, kWood, 0.8f, 2.f); Modes(m, 0.09f, 165.f, kWood, 0.8f, 2.f); });
+	One("down", 4.5f, 0.85f, [](Mix1& m, int) { Modes(m, 0.f, 73.4f, kBell, 0.6f, 0.7f); Tone(m, 0.f, 1.6f, 130.f, 40.f, 0.7f, 0.5f); Hiss(m, 0.3f, 3.f, 900.f, 160.f, 1.2f, 0.4f, 1); Room(m, 0.7f, 2.8f); });
+	// Movement. Steps come in three takes so they never machine-gun.
+	const char* const floors[] = {"tile", "wood", "stone", "leaf", "ash", "snow", "water", "wire"};
+	for (int f = 0; f < 8; ++f) { for (int take = 0; take < 3; ++take) { One(std::string("step_") + floors[f] + static_cast<char>('a' + take), f == 6 ? 0.35f : 0.2f, 0.42f, [](Mix1& m, int a) {
+		const int fl = a / 3; const float j = m.rng.R(0.88f, 1.14f);
+		switch (fl) { case 0: Modes(m, 0.f, 640.f * j, kChina, 0.5f, 0.22f); Hiss(m, 0.f, 0.07f, 1800.f * j, 900.f, 1.2f, 0.7f, 0, 0.012f); break; case 1: Modes(m, 0.f, 190.f * j, kWood, 1.f, 0.9f); Hiss(m, 0.f, 0.05f, 900.f, 400.f, 1.f, 0.5f, 0, 0.012f); break; case 2: Hiss(m, 0.f, 0.08f, 1200.f * j, 500.f, 1.f, 0.9f, 0, 0.012f); Tone(m, 0.f, 0.1f, 120.f * j, 70.f, 0.7f, 0.02f); break; case 3: for (int i = 0; i < 5; ++i) { Hiss(m, 0.02f * static_cast<float>(i), 0.05f, 3200.f * j, 1900.f, 1.4f, 0.5f, 0, 0.012f); } Tone(m, 0.f, 0.1f, 95.f, 60.f, 0.6f, 0.02f); break;
+		case 4: Hiss(m, 0.f, 0.15f, 1500.f * j, 700.f, 0.9f, 0.8f, 0, 0.035f); Tone(m, 0.f, 0.1f, 85.f, 55.f, 0.5f, 0.02f); break; case 5: Hiss(m, 0.f, 0.14f, 700.f * j, 1300.f, 1.6f, 0.9f, 1); Hiss(m, 0.03f, 0.09f, 2600.f, 1900.f, 2.4f, 0.35f, 1); break; case 6: Hiss(m, 0.f, 0.28f, 900.f * j, 2200.f, 1.3f, 0.9f, 0, 0.06f); Tone(m, 0.02f, 0.14f, 380.f * j, 720.f, 0.35f, 0.04f); break; default: Modes(m, 0.f, 880.f * j, kString, 0.6f, 0.8f); break; } }, f * 3 + take); v.back().def.id = std::string("step_") + floors[f] + "_" + static_cast<char>('a' + take); } }
+	One("jump", 0.25f, 0.42f, [](Mix1& m, int) { Hiss(m, 0.f, 0.2f, 700.f, 1600.f, 1.6f, 1.f, 1); });
+	One("land", 0.3f, 0.6f, [](Mix1& m, int) { Tone(m, 0.f, 0.2f, 130.f, 58.f, 1.f, 0.04f); Hiss(m, 0.f, 0.15f, 1300.f, 500.f, 0.9f, 0.6f, 0, 0.025f); });
+	One("land_hard", 0.6f, 0.85f, [](Mix1& m, int) { Tone(m, 0.f, 0.45f, 110.f, 40.f, 1.2f, 0.10f); Hiss(m, 0.f, 0.4f, 1500.f, 300.f, 0.8f, 0.8f, 0, 0.06f); });
+	One("roll", 0.55f, 0.6f, [](Mix1& m, int) { for (int i = 0; i < 4; ++i) { Tone(m, 0.10f * static_cast<float>(i), 0.12f, 120.f - 12.f * static_cast<float>(i), 60.f, 0.7f, 0.03f); } Hiss(m, 0.f, 0.5f, 1600.f, 600.f, 1.f, 0.5f, 1); });
+	One("roll_perfect", 0.8f, 0.7f, [](Mix1& m, int) { for (int i = 0; i < 3; ++i) { Tone(m, 0.09f * static_cast<float>(i), 0.12f, 120.f, 60.f, 0.6f, 0.03f); } Hiss(m, 0.f, 0.45f, 1600.f, 3000.f, 1.4f, 0.5f, 1); Modes(m, 0.2f, 880.f, kString, 0.25f, 2.f); });
+	One("vault", 0.4f, 0.55f, [](Mix1& m, int) { Hiss(m, 0.f, 0.08f, 1400.f, 700.f, 1.2f, 0.9f, 0, 0.015f); Hiss(m, 0.08f, 0.3f, 800.f, 1900.f, 1.6f, 0.7f, 1); });
+	One("grab", 0.22f, 0.5f, [](Mix1& m, int) { Hiss(m, 0.f, 0.07f, 1900.f, 900.f, 1.2f, 0.9f, 0, 0.014f); Tone(m, 0.f, 0.12f, 170.f, 110.f, 0.6f, 0.025f); });
+	One("kick", 0.32f, 0.65f, [](Mix1& m, int) { Tone(m, 0.f, 0.15f, 160.f, 80.f, 0.9f, 0.03f); Hiss(m, 0.f, 0.26f, 1100.f, 2500.f, 1.4f, 0.7f, 1); });
+	One("slide", 0.7f, 0.5f, [](Mix1& m, int) { Hiss(m, 0.f, 0.68f, 1900.f, 800.f, 1.2f, 1.f, 1); });
+	One("dash", 0.45f, 0.65f, [](Mix1& m, int) { Hiss(m, 0.f, 0.42f, 700.f, 3600.f, 1.6f, 1.f, 1); Tone(m, 0.f, 0.3f, 110.f, 220.f, 0.3f, 0.f, 0.05f); });
+	One("cloud", 1.f, 0.6f, [](Mix1& m, int) { Hiss(m, 0.f, 0.95f, 400.f, 1900.f, 1.2f, 1.f, 1); Tone(m, 0.1f, 0.8f, 440.f, 660.f, 0.12f, 0.4f, 0.15f); });
+	One("hook", 0.7f, 0.65f, [](Mix1& m, int) { Hiss(m, 0.f, 0.4f, 1500.f, 5200.f, 5.f, 0.9f, 1); Modes(m, 0.f, 660.f, kBell, 0.22f, 0.15f); });
+	One("splash", 0.9f, 0.7f, [](Mix1& m, int) { Hiss(m, 0.f, 0.8f, 700.f, 2400.f, 0.9f, 1.f, 0, 0.18f); for (int i = 0; i < 6; ++i) { Tone(m, 0.1f + 0.07f * static_cast<float>(i), 0.09f, m.rng.R(400.f, 900.f), 1300.f, 0.2f, 0.03f); } });
+	One("grip_low", 0.5f, 0.5f, [](Mix1& m, int) { for (int i = 0; i < 4; ++i) { Hiss(m, 0.09f * static_cast<float>(i), 0.07f, 2100.f, 1300.f, 3.f, 0.8f, 0, 0.018f); } });
+	One("slip", 0.45f, 0.65f, [](Mix1& m, int) { Hiss(m, 0.f, 0.42f, 2400.f, 700.f, 1.8f, 1.f, 1); Tone(m, 0.f, 0.35f, 300.f, 140.f, 0.3f, 0.1f); });
+	// Interface: wood, paper and one small bell.
+	One("ui_move", 0.09f, 0.25f, [](Mix1& m, int) { Modes(m, 0.f, 980.f, kWood, 0.8f, 0.5f); });
+	One("ui_ok", 0.35f, 0.4f, [](Mix1& m, int) { Modes(m, 0.f, 740.f, kWood, 0.8f); Modes(m, 0.02f, 1480.f, kGlass, 0.25f, 0.5f); });
+	One("ui_back", 0.2f, 0.35f, [](Mix1& m, int) { Modes(m, 0.f, 520.f, kWood, 0.8f); Hiss(m, 0.f, 0.12f, 2600.f, 1500.f, 1.5f, 0.3f, 1); });
+	One("skill", 2.4f, 0.75f, [](Mix1& m, int) { Hiss(m, 0.f, 0.35f, 2800.f, 1200.f, 2.f, 0.4f, 1); Modes(m, 0.1f, 587.f, kBell, 0.4f, 0.4f); Modes(m, 0.28f, 880.f, kBell, 0.35f, 0.4f); Room(m, 0.7f, 2.f); });
+	One("note", 1.2f, 0.5f, [](Mix1& m, int) { Modes(m, 0.f, 880.f, kString, 0.5f, 3.f); Modes(m, 0.12f, 1175.f, kString, 0.4f, 3.f); Room(m, 0.5f, 1.2f); });
+	One("level", 2.6f, 0.75f, [](Mix1& m, int) { for (int i = 0; i < 4; ++i) { Modes(m, 0.13f * static_cast<float>(i), 293.7f * std::pow(2.f, (i == 0 ? 0.f : i == 1 ? 5.f : i == 2 ? 7.f : 12.f) / 12.f), kBell, 0.35f, 0.4f); } Room(m, 0.7f, 2.2f); });
+	One("quest", 3.f, 0.75f, [](Mix1& m, int) { Flute(m, 0.f, 0.4f, 587.f, 0.3f); Flute(m, 0.5f, 1.3f, 880.f, 0.3f); Modes(m, 0.5f, 293.7f, kBell, 0.35f, 0.5f); Room(m, 0.8f, 2.2f); });
+	One("talk", 0.5f, 0.35f, [](Mix1& m, int) { Voices(m, 0.f, 0.22f, 165.f, 1.f, 560.f, 1500.f); Voices(m, 0.2f, 0.24f, 147.f, 0.9f, 700.f, 1200.f); });
+	One("meow", 0.7f, 0.45f, [](Mix1& m, int) { Voices(m, 0.f, 0.65f, 560.f, 1.f, 1100.f, 2300.f); Tone(m, 0.f, 0.6f, 620.f, 480.f, 0.4f, 0.f, 0.08f, 0.02f, 6.f); });
+	Loop("slide_loop", 2.f, 0.4f, [](Mix1& m, int) { for (int i = 0; i < 20; ++i) { Hiss(m, 0.1f * static_cast<float>(i), 0.2f, 1400.f, 1100.f, 1.2f, 0.8f, 1); } });
+	Loop("rush_loop", 4.f, 0.5f, [](Mix1& m, int) { for (int i = 0; i < 8; ++i) { Hiss(m, 0.5f * static_cast<float>(i), 1.f, 600.f, 900.f, 1.f, 0.9f, 1); } });
+	for (int r = 0; r < 6; ++r) { Loop(std::string("air_") + kLands[r], 16.f, 0.5f, [](Mix1& m, int a) { Weather(m, a); }, r); }
+	for (int r = 0; r < 6; ++r) { Loop(std::string("walk_") + kLands[r], 64.f * 60.f / kLand[r].bpm, 0.62f, [](Mix1& m, int a) { m.rng = Rng(kLand[a].seed); Wander(m, kLand[a]); }, r); }
+	for (int r = 0; r < 6; ++r) { Loop(std::string("fight_") + kLands[r], 64.f * 60.f / (kLand[r].bpm + 50.f), 0.75f, [](Mix1& m, int a) { m.rng = Rng(kLand[a].seed + 100u); Fight(m, kLand[a], false); }, r); }
+	for (int r = 0; r < 6; ++r) { Loop(std::string("boss_") + kLands[r], 64.f * 60.f / (kLand[r].bpm + 72.f), 0.8f, [](Mix1& m, int a) { m.rng = Rng(kLand[a].seed + 200u); Fight(m, kLand[a], true); }, r); }
+	Loop("title", 48.f, 0.6f, [](Mix1& m, int) { const Land& l = kLand[0]; for (int i = 0; i < 4; ++i) { const float t = 12.f * static_cast<float>(i); Modes(m, t, l.root * 0.6674f, kBell, 0.35f, 1.f); Voices(m, t, 11.6f, l.root * (i % 2 ? 0.7492f : 1.f), 0.3f); const int tune[4][5] = {{5, 7, 6, 4, 5}, {5, 8, 7, 6, 7}, {9, 8, 7, 6, 4}, {5, 4, 3, 4, 5}}; float at = t + 2.f; for (int k = 0; k < 5; ++k) { const float len = k == 4 ? 2.8f : (k % 2 ? 0.9f : 1.4f); Flute(m, at, len, Note(l, tune[i][k]), 0.24f); Pluck(m, at, Note(l, tune[i][k] - 5), 0.4f, 2.6f); at += len + 0.12f; } } Room(m, 0.9f, 3.2f); });
+	return v;
+}
+const std::vector<Item>& Items() { static const std::vector<Item> v = MakeItems(); return v; }
+Heard H(std::string_view id, float volume = 1.f, float pitch = 1.f, bool flat = false) { return {FindSound(id), volume, pitch, flat}; }
+} // namespace
+
+const std::vector<SoundDef>& Sounds() { static const std::vector<SoundDef> v = [] { std::vector<SoundDef> o; for (const Item& i : Items()) { o.push_back(i.def); } return o; }(); return v; }
+int FindSound(std::string_view id) { const std::vector<SoundDef>& v = Sounds(); for (size_t i = 0; i < v.size(); ++i) { if (v[i].id == id) { return static_cast<int>(i); } } return -1; }
+std::vector<float> RenderSound(int index, int rate)
+{
+	if (index < 0 || index >= static_cast<int>(Items().size())) { return {}; }
+	const Item& it = Items()[static_cast<size_t>(index)];
+	Mix1 m(it.seconds, rate, it.def.loop, static_cast<uint32_t>(index) * 7919u + 3u);
+	it.make(m, it.arg);
+	return Finish(m, it.peak);
+}
+std::string WavBytes(const std::vector<float>& samples, int rate)
+{
+	std::string o; const uint32_t bytes = static_cast<uint32_t>(samples.size() * 2);
+	const auto U32 = [&o](uint32_t v) { for (int i = 0; i < 4; ++i) { o.push_back(static_cast<char>((v >> (8 * i)) & 255u)); } };
+	const auto U16 = [&o](uint32_t v) { for (int i = 0; i < 2; ++i) { o.push_back(static_cast<char>((v >> (8 * i)) & 255u)); } };
+	o += "RIFF"; U32(36 + bytes); o += "WAVEfmt "; U32(16); U16(1); U16(1); U32(static_cast<uint32_t>(rate)); U32(static_cast<uint32_t>(rate) * 2u); U16(2); U16(16); o += "data"; U32(bytes);
+	for (const float s : samples) { U16(static_cast<uint32_t>(static_cast<int32_t>(Clamp(s, -1.f, 1.f) * 32767.f)) & 0xFFFFu); }
+	return o;
+}
+
+Heard Hear(const Event& e, const Duel& d)
+{
+	const Weapon w = d.hero.Current();
+	const WeaponDef& def = GetWeapon(w);
+	const float size = def.hands == 2 ? 0.84f : (def.hands == 3 ? 1.18f : 1.f);
+	switch (e.type)
+	{
+	case Ev::Swing: return e.b ? H("swing_heavy", 0.8f, size) : H("swing_light", 0.7f, size);
+	case Ev::Hit: if (e.b & 2) { return H("echo_hit", 0.9f); } return H(std::string(e.b & 1 ? "finish_" : "hit_") + def.sound, (e.b & 1) ? 1.f : 0.9f, (e.b & 4) ? 1.06f : 1.f);
+	case Ev::HeroHit: return H("hurt", Clamp(0.5f + e.v * 0.02f, 0.5f, 1.f), 1.f, true);
+	case Ev::Block: return e.b == 3 ? H("block", 0.35f, 1.4f) : H("block", e.b ? 0.6f : 0.9f, e.b ? 1.15f : 1.f);
+	case Ev::Parry: return H("parry", 1.f, 1.f, true);
+	case Ev::GuardBreak: return H("guard_break");
+	case Ev::Dodged: return H("dodged", 0.8f, 1.f, true);
+	case Ev::Kill: return H("kill", 0.8f);
+	case Ev::BossDown: return H("boss_down", 1.f, 1.f, true);
+	case Ev::BossPhase: return H("phase", 1.f, 1.f, true);
+	case Ev::Telegraph: { if (e.tag == std::string_view("toll")) { return H("toll", 1.f, 1.f, true); } const int cue = std::clamp(e.b, 0, static_cast<int>(Cue::Stomp)); const Fighter* f = d.Find(e.a); return cue ? H(std::string("cue_") + kCues[cue], 0.85f, f && f->IsBoss() ? 0.86f : 1.08f) : Heard{}; }
+	case Ev::Unblockable: return H("unblockable", 1.f, 1.f, true);
+	case Ev::EchoSpawn: return H("echo", 0.6f);
+	case Ev::EchoHit: return H("echo_hit", 0.8f);
+	case Ev::PincerStart: return H("pincer", 0.9f, 1.f, true);
+	case Ev::PincerBlocked: return H("deny", 0.8f, 0.8f, true);
+	case Ev::AwakenStart: return H("awaken", 1.f, def.hands == 2 ? 0.89f : (def.hands == 3 ? 1.12f : 1.f), true);
+	case Ev::AwakenEnd: return H("awaken_end", 0.9f, 1.f, true);
+	case Ev::Swap: return H("swap", 0.8f, size, true);
+	case Ev::HealStart: return H("cue_fan", 0.4f, 1.2f, true);
+	case Ev::HealDone: return H("heal", 0.9f, 1.f, true);
+	case Ev::Art: return H("art", 0.85f);
+	case Ev::Mark: return H("mark", 0.7f);
+	case Ev::Reveal: return H("reveal", 0.8f);
+	case Ev::PropHit: return H("hit_stone", 0.8f);
+	case Ev::PropBroken: return H("break");
+	case Ev::Expose: return H("expose", 1.f, 1.f, true);
+	case Ev::Floor: case Ev::Eruption: return H("ground");
+	case Ev::Footstep: return H("step_tile_a", 1.f, 1.5f);
+	case Ev::CopyBurst: return H("hit_glass", 0.9f, 0.8f);
+	case Ev::HymnBreak: return H("finish_glass", 0.9f, 0.7f);
+	case Ev::HymnFail: return H("cue_chant", 0.8f, 0.7f);
+	case Ev::Wave: return H("wave", 0.8f);
+	case Ev::Volley: return H("volley", 0.9f);
+	case Ev::Chain: return H("swing_heavy", 0.7f, 1.3f);
+	case Ev::DecoySwap: return H("rewind", 0.7f, 1.4f, true);
+	case Ev::Rewind: return H("rewind", 0.9f, 1.f, true);
+	case Ev::Deflect: return H("parry", 0.6f, 1.25f);
+	case Ev::LastCrossing: return H("shrine", 1.f, 0.7f, true);
+	case Ev::HeroDown: return H("down", 1.f, 1.f, true);
+	case Ev::FightStart: return H("toll", 0.8f, 0.8f, true);
+	case Ev::MasteryKill: return H("bell", 0.6f, 1.2f, true);
+	case Ev::EliteCounter: return H("expose", 0.8f, 1.3f, true);
+	case Ev::Trial: return H("mark", 0.7f, 1.2f, true);
+	case Ev::Fear: return H("fear", 0.9f, 1.f, true);
+	case Ev::Deny: return H("deny", 0.7f, 1.f, true);
+	default: return {};
+	}
+}
+Heard Hear(const StepEvent& e)
+{
+	switch (e.type)
+	{
+	case Step::Jump: return H("jump", 0.8f); case Step::Land: return H("land", Clamp(0.35f + e.v * 0.0006f, 0.35f, 0.9f)); case Step::HardLand: return H("land_hard"); case Step::Roll: return H("roll"); case Step::PerfectRoll: return H("roll_perfect");
+	case Step::Vault: return H("vault"); case Step::Grab: return H("grab"); case Step::PullUp: return H("vault", 0.7f, 0.85f); case Step::Drop: return H("jump", 0.5f, 0.8f); case Step::WallKick: return H("kick"); case Step::WallRun: return H("kick", 0.7f, 1.15f);
+	case Step::Dash: return H("dash"); case Step::Cloud: return H("cloud"); case Step::Hook: return H("hook"); case Step::Swing: return H("swing_heavy", 0.6f, 0.9f); case Step::Slide: return H("slide"); case Step::Splash: return H("splash"); case Step::GripLow: return H("grip_low"); case Step::Slip: return H("slip");
+	default: return {};
+	}
+}
+Heard Footfall(Region r, uint32_t tags, float speed, bool wet)
+{
+	static uint32_t turn = 0; ++turn;
+	const char* f = "tile";
+	switch (r) { case Region::CedarVale: f = "leaf"; break; case Region::DrownedHarbor: f = "wood"; break; case Region::AshSteps: f = "ash"; break; case Region::WhiteCrown: f = "snow"; break; case Region::HangingCourt: f = "stone"; break; default: break; }
+	if (tags & ST_Beam) { f = "wood"; } if (tags & ST_Wire) { f = "wire"; } if (tags & ST_Mirror) { f = "tile"; } if (wet || (tags & ST_Water)) { f = "water"; }
+	return H(std::string("step_") + f + "_" + static_cast<char>('a' + static_cast<char>(turn * 7u % 3u)), Clamp(0.35f + speed * 0.0006f, 0.35f, 0.95f), 0.94f + 0.03f * static_cast<float>(turn * 5u % 5u));
+}
+Score ScoreFor(Region r, bool title, bool bossFight, bool danger, float height)
+{
+	Score s; const std::string land = kLands[static_cast<int>(r) < 6 ? static_cast<int>(r) : 0];
+	s.ambience = FindSound("air_" + land); s.ambienceVolume = Clamp(0.55f + height * 0.00006f, 0.55f, 1.f);
+	s.music = FindSound(title ? std::string("title") : (bossFight ? "boss_" : danger ? "fight_" : "walk_") + land); s.musicVolume = title ? 0.9f : (bossFight ? 0.85f : danger ? 0.7f : 0.5f);
+	return s;
+}
+} // namespace ab

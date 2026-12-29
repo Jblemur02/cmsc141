@@ -1,0 +1,316 @@
+#pragma once
+#include "ab/Tables.h"
+#include <vector>
+
+namespace ab
+{
+struct RayHit
+{
+	bool hit = false;
+	Vec3 pos, normal{0.f, 0.f, 1.f};
+	float dist = 0.f;
+	uint32_t tags = 0;
+};
+enum SurfaceTag : uint32_t { ST_Rough = 1, ST_NoClimb = 2, ST_Beam = 4, ST_Wire = 8, ST_Mirror = 16, ST_Water = 32, ST_Hot = 64 };
+
+/** Everything the rules need to know about solid geometry. Unreal and the offline tests each supply one. */
+struct IWorldProbe
+{
+	virtual ~IWorldProbe() = default;
+	virtual RayHit Ray(const Vec3& a, const Vec3& b) const = 0;
+	/** True if a standing capsule with its feet here touches nothing. */
+	virtual bool Free(const Vec3& feet, float radius, float height) const = 0;
+	/** Height of solid ground below, or -1e9 when there is none within the drop. */
+	virtual float Ground(const Vec3& from, float drop) const = 0;
+	/** Share of the way a sphere can travel from a to b. Used by the camera. */
+	virtual float Reach(const Vec3& a, const Vec3& b, float radius) const { (void)radius; const RayHit h = Ray(a, b); return h.hit ? h.dist / std::max(Dist(a, b), 1.f) : 1.f; }
+};
+
+enum class Act : uint8_t
+{
+	Free, Attack, Charge, Guard, Dodge, Stagger, GuardBroken, Heal, Cast, Pincer, Awaken, Sheathe, Rush, Reel,
+	Lifted, Suspended, Exposed, Dead, Dormant
+};
+
+enum class Ev : uint8_t
+{
+	Swing, Hit, HeroHit, Block, Parry, GuardBreak, Dodged, Kill, BossDown, BossPhase, Telegraph, Unblockable,
+	EchoSpawn, EchoHit, PincerStart, PincerBlocked, AwakenStart, AwakenEnd, Swap, HealStart, HealDone, Art, Mark, Reveal,
+	PropHit, PropBroken, Expose, Floor, Footstep, CopyBurst, HymnBreak, HymnFail, Wave, Eruption, Volley, Chain, DecoySwap,
+	Rewind, Deflect, LastCrossing, HeroDown, FightStart, FightEnd, MasteryKill, EliteCounter, Trial, Fear, Deny
+};
+struct Event
+{
+	Ev type;
+	Vec3 pos, dir;
+	int a = 0, b = 0;
+	float v = 0.f;
+	const char* tag = "";
+};
+
+enum class PropKind : uint8_t
+{
+	WebAnchor, DeadTree, ChainLink, Vent, Slab, Pillar, WireAnchor, Decoy, SaltWard, Barrier, RainMark, TideMark, Count
+};
+struct Prop
+{
+	int id = 0;
+	PropKind kind = PropKind::Slab;
+	Vec3 pos, home;
+	float yaw = 0.f, radius = 60.f, height = 200.f, hp = 1.f, t = 0.f, life = 0.f;
+	int order = 0;
+	bool alive = true, open = true;
+	uint32_t lastHit = 0;
+};
+
+struct Fighter
+{
+	int id = 0, encounter = -1;
+	Foe kind = Foe::Husk;
+	Boss boss = Boss::Count;
+	Vec3 pos, home, vel, push;
+	float yaw = 0.f, radius = 38.f, height = 180.f;
+	float hp = 1.f, maxHp = 1.f, guard = 0.f, maxGuard = 0.f;
+	float hitScale = 1.f;
+	Act act = Act::Free;
+	float t = 0.f, hold = 0.f;     // time in state, and how long the state lasts
+	const Move* mv = nullptr;
+	int mvIndex = -1;
+	uint32_t serial = 0;
+	bool airborne = false, light = false, elite = false, giant = false, hidden = false, aware = false, shadow = true;
+	float mark = 0.f, split = 0.f, reveal = 0.f, slow = 0.f, cool = 0.f, strafe = 1.f, sinceParried = 9.f, chargeYaw = 0.f;
+	bool struckTree = false, missedCharge = false, evaded = false;
+	bool warped = false;             // the rules moved this fighter, so the host must follow
+	std::vector<uint64_t> hitBy;
+	bool Alive() const { return act != Act::Dead; }
+	bool IsBoss() const { return boss != Boss::Count; }
+	bool Open() const { return act == Act::Exposed || act == Act::GuardBroken; }
+	const char* Name() const { return IsBoss() ? GetBoss(boss).name : GetFoe(kind).name; }
+};
+
+struct Shot
+{
+	int id = 0;
+	bool hero = false, spirit = false, wave = false, chain = false, heavy = false, finisher = false, echo = false;
+	Vec3 pos, vel;
+	float radius = 18.f, damage = 0.f, guard = 0.f, life = 3.f, push = 80.f;
+	int from = 0, pierce = 0;
+	uint32_t serial = 0;
+	uint16_t flags = 0;
+};
+
+/** A cut that lands later: echoes, repeated bells, falling volleys and eruptions. */
+struct Later
+{
+	float t = 0.f;
+	bool hero = false, echo = false, clean = false;
+	int from = 0, target = -1;
+	Vec3 pos;
+	float yaw = 0.f;
+	Strike strike;
+	Clip clip = Clip::Idle;
+	uint32_t serial = 0;
+	int window = 0;
+	const char* tag = "";
+};
+
+struct HeroInput
+{
+	Vec3 move;                       // world direction, length 0..1
+	float aimYaw = 0.f, aimPitch = 0.f;
+	Vec3 aimPoint;                   // surface under the reticle
+	bool light = false, lightHeld = false, heavy = false, heavyHeld = false;
+	bool guard = false, guardHeld = false, dodge = false, echo = false, echoHeld = false;
+	bool awaken = false, swap = false, sheathe = false, heal = false;
+	int art = -1;                    // equipped slot 0..3
+	int lock = -1;                   // foe id
+	bool airborne = false, sprinting = false, traversing = false, landing = false;
+	float fallSpeed = 0.f;
+};
+
+struct Ally { int id = 0; Vec3 pos; float hp = 60.f; };
+
+struct Hero
+{
+	Vec3 pos, vel, push;
+	float yaw = 0.f, radius = 34.f, height = 180.f;
+	float hp = 100.f, guard = 100.f;
+	int charges = 0, heals = 4, fear = 0;
+	Weapon slots[2] = {Weapon::Refrain, Weapon::Refrain};
+	int active = 0;
+	bool masteryDone[kWeapons] = {};
+	bool altFinisher[kWeapons] = {};
+	int modifier[kWeapons] = {};     // 0 none, 1 or 2
+	int arts[4] = {-1, -1, -1, -1};
+	float artCool[10] = {};
+
+	Act act = Act::Free;
+	float t = 0.f, hold = 0.f;
+	const Move* mv = nullptr;
+	Move custom;                     // storage for altered moves
+	int combo = 0;
+	bool heavyMove = false, finisherMove = false, countering = false;
+	float rate = 1.f, power = 1.f;
+	uint32_t serial = 0;
+	float comboT = 9.f, invuln = 0.f, parryT = -1.f, parrySpan = 0.f, sinceGuard = 9.f, sinceParry = 9.f, sinceDodge = 9.f, guardDelay = 0.f;
+	float awake = 0.f, awakeMax = 0.f;
+	Weapon awakeWeapon = Weapon::Count;
+	float stored = 0.f;              // Heartfire
+	bool warping = false;
+	Vec3 warpFrom, warpTo;
+	float warpT = 0.f, warpSpan = 0.f;
+	float control = 1.f;             // share of locomotion input the host should allow
+	bool lastCrossingUsed = false;
+	Weapon Current() const { return slots[active]; }
+	bool Awake(Weapon w) const { return awake > 0.f && awakeWeapon == w; }
+	float MaxHp(const SkillBook& b) const { return Tune().heroHealth * b.Mul(Stat::MaxHealth); }
+	float MaxGuard(const SkillBook& b) const { return Tune().heroGuard * b.Mul(Stat::MaxGuard); }
+	bool Busy() const { return act != Act::Free && act != Act::Guard; }
+};
+
+/** The live state of one boss fight. */
+struct BossFight
+{
+	int fighter = -1;
+	Boss id = Boss::Count;
+	int phase = 0;
+	Vec3 centre;
+	float radius = 1400.f;
+	float timer = 0.f, heat = 0.f, floor = 0.f;
+	float arm[3] = {1.f, 1.f, 1.f};
+	int since = 0, breath = 0, struck = 0, cycles = 0;
+	int order[4] = {0, 1, 2, 3};
+	bool hanging = false, chained = false, rematch = false;
+	bool Active() const { return fighter >= 0; }
+};
+
+class AFTERBELLRULES_API Duel
+{
+public:
+	Hero hero;
+	std::vector<Fighter> foes;
+	std::vector<Shot> shots;
+	std::vector<Later> later;
+	std::vector<Prop> props;
+	std::vector<Ally> allies;
+	std::vector<Event> events;
+	BossFight boss;
+	bool invincible = false;         // practice and debug only
+
+	Duel() = default;
+	Duel(const Duel&) = delete;      // moves in progress point into the object
+	Duel& operator=(const Duel&) = delete;
+	void Reset(uint32_t seed);
+	void Bind(const SkillBook* b, const IWorldProbe* p) { book = b; probe = p; }
+	/** Foes scale gently with the number of trophies held, so early regions stay useful. */
+	int AddFoe(Foe kind, const Vec3& pos, float yaw, int encounter, float scale = 1.f);
+	int StartBoss(Boss b, const Vec3& pos, float yaw, const Vec3& centre, float arena, bool rematch, float scale = 1.f);
+	void EndBoss();
+	void ClearFoes(int encounter = -1);
+	void Rest();                     // refills at a shrine
+	Fighter* Find(int id);
+	const Fighter* Find(int id) const { return const_cast<Duel*>(this)->Find(id); }
+	bool InFight() const { return fightT > 0.f; }
+	/** Advances the whole fight. Positions are owned by the host and must be written before the call. */
+	void Step(float dt, const HeroInput& in);
+	/** Multiplier for host motion during hit stop. */
+	float MotionScale() const { return hitStop > 0.f ? 0.06f : 1.f; }
+	float Now() const { return clock; }
+	int PickTarget(const Vec3& from, float yaw, float range, int skip = -1) const;
+	float HeroMoveReach() const;
+	float ParryLeft() const { return hero.parryT; }
+	static Move AltFinisher(Weapon w);
+
+private:
+	void Sub(float dt, const HeroInput& in);
+	void HeroTick(float dt, const HeroInput& in);
+	void HeroStart(const HeroInput& in);
+	bool HeroBegin(const Move& m, const HeroInput& in, bool heavy, bool finisher, float power = 1.f, float rate = 1.f);
+	void HeroStrikes(float t0, float t1);
+	void HeroDodge(const HeroInput& in);
+	bool Pincer(const HeroInput& in);
+	void StartAwaken();
+	void EndAwaken(bool chorus);
+	void AwakenTick(float dt, const HeroInput& in);
+	void CastArt(int art, const HeroInput& in);
+	void HeroEnter(Act a, float hold);
+	void HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot);
+	bool HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t serial, int window, bool echo, float dmgMul, float guardMul, bool clean = false);
+	void FoeTick(Fighter& f, float dt);
+	void BossTick(Fighter& f, float dt);
+	void BossChoose(Fighter& f, float dist);
+	void FoeBegin(Fighter& f, const Move& m, int index);
+	void FoeStrikes(Fighter& f, float t0, float t1);
+	void FoeEnter(Fighter& f, Act a, float hold);
+	void Kill(Fighter& f, bool finisher);
+	void ShotTick(float dt);
+	void LaterTick(float dt);
+	void PropTick(float dt);
+	void Fire(const Strike& s, const Vec3& from, float yaw, float pitch, bool hero, int id, uint32_t serial, bool echo = false, float mul = 1.f);
+	bool StrikeProp(Prop& p, const Strike& s, const Vec3& from, float yaw, uint32_t serial, float prog0, float prog1, float reachMul);
+	bool Touch(const Strike& s, const Vec3& from, float yaw, float p0, float p1, float reachMul, const Vec3& pos, float radius, float height) const;
+	bool Clear(const Vec3& a, const Vec3& b) const;
+	void Emit(Ev e, const Vec3& pos, const Vec3& dir = {}, int a = 0, int b = 0, float v = 0.f, const char* tag = "") { events.push_back({e, pos, dir, a, b, v, tag}); }
+	int AddProp(PropKind k, const Vec3& pos, float radius, float height, float hp, float life, int order = 0);
+	bool Has(Ability a) const { return book && book->Has(a); }
+	float Mul(Stat s) const { return book ? book->Mul(s) : 1.f; }
+	float ModValue(ModEffect e, float none) const;
+	void GainCharge(int n);
+	void GuardUp(float v) { hero.guard = std::min(hero.guard + v, book ? hero.MaxGuard(*book) : 100.f); }
+	void HealUp(float v) { hero.hp = std::min(hero.hp + v, book ? hero.MaxHp(*book) : 100.f); }
+	void TrialMark(Weapon w, int value);
+	Vec3 HeroTarget() const;
+
+	const SkillBook* book = nullptr;
+	const IWorldProbe* probe = nullptr;
+	Rng rng{7u};
+	float clock = 0.f, hitStop = 0.f, fightT = 0.f, carry = 0.f;
+	int nextId = 1;
+	uint32_t nextSerial = 1;
+
+	enum class Want : uint8_t { None, Light, Heavy, Dodge, Echo, Awaken, Swap, Heal, Art, Sheathe };
+	Want want = Want::None;
+	float wantT = 0.f;
+	int wantArt = -1, lockId = -1;
+	bool wasGuard = false, risingUsed = false, finisherLanded = false, plunging = false, plungePillar = false;
+	float chargeT = 0.f, lightHold = 0.f, holdHeavyT = 0.f;
+
+	// Skill bookkeeping. One flag set per fight, cleared when the fight ends.
+	bool secondBreath = false, lastThread = false;
+	int parryRow = 0, parryCount = 0, lastParried = -1, prevParried = -1, lastHitFoe = -1;
+	float borrowed = 0.f, prevParryT = 9.f, lastPincer = 9.f, sinceHeavyHit = 9.f, sinceEchoHit = 9.f, slipT = 0.f, brokeT = 9.f;
+	int echoHitFoe = -1, heavyHitFoe = -1;
+	Vec3 echoHome;
+	bool echoHomeSafe = false, longRest = false, resonant = false, cleanChain = true;
+	int chainHits = 0, pincerHeld = 0;
+	float pincerLate = 0.f;
+	int pincerTarget = -1;
+	struct Cut { Weapon w; int kind; };
+	std::vector<Cut> cuts;
+	int trialCount = 0, pincerRun = 0;
+	uint32_t sweepSerial = 0;
+	Vec3 tide;
+	bool tideSet = false, tideUsed = false;
+	int wireLast = -1, prismDecoy = -1;
+	float prismSwap = 9.f, staffPillarT = 9.f, rewindT = 9.f;
+	uint32_t volleySerial = 0;
+	std::vector<int> volleyFoes, sweepFoes;
+	std::vector<Shot> newShots;         // projectiles made while the list is being walked
+	int tokens = 0;
+	float in_pitch = 0.f, guardWant = 0.f, dodgeCool = 0.f, fearT = 7.f;
+	Vec3 aim_point, input_move;
+	bool pincerFirst = false;
+	int parryArm = 0;
+	uint64_t heroHitBy = 0, heroHitBy2 = 0;
+	bool hidingHero = false;
+	float stepT = 0.f;
+	void BossRules(float dt);
+	void RegentArm(int arm, float amount, Fighter& f);
+	void ExposeBoss(Fighter& f, float seconds, const char* why);
+
+public:
+	/** Second Wind: a timed landing roll makes the ground dodge ready again. */
+	void RefreshDodge() { dodgeCool = 0.f; }
+	bool DodgeReady() const { return dodgeCool <= 0.f; }
+};
+} // namespace ab

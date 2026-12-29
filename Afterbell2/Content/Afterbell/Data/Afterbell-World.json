@@ -1,0 +1,359 @@
+{
+  "version": 1,
+  "unit": "km²",
+  "playableLandTarget": 60,
+  "shores": [
+    30,
+    30
+  ],
+  "measure": "Union of reachable outdoor land in plan view. Omit inaccessible water and scenery. Count vertically stacked surfaces only once.",
+  "regions": [
+    {
+      "id": 1,
+      "name": "Crownreach",
+      "shore": 1,
+      "landKm2": 4,
+      "hiddenShrines": 8,
+      "travelShrines": 1,
+      "terrain": "Canal roofs and ferry lanes",
+      "outposts": [
+        "Lantern Quay",
+        "Potters’ Yard",
+        "East Tollhouse",
+        "Lion Gate"
+      ],
+      "bosses": [
+        "Bellkeeper",
+        "Silk Widow"
+      ],
+      "minSideQuests": 3
+    },
+    {
+      "id": 2,
+      "name": "Cedar Vale",
+      "shore": 1,
+      "landKm2": 7,
+      "hiddenShrines": 13,
+      "travelShrines": 1,
+      "terrain": "Cedar ridges and hunting trails",
+      "outposts": [
+        "Beech Blind",
+        "Rope Mill",
+        "Stag Crossing",
+        "Hollow Cedar"
+      ],
+      "bosses": [
+        "Antler King",
+        "Moth Oracle"
+      ],
+      "minSideQuests": 3
+    },
+    {
+      "id": 3,
+      "name": "Drowned Harbor",
+      "shore": 1,
+      "landKm2": 5,
+      "hiddenShrines": 10,
+      "travelShrines": 1,
+      "terrain": "Flooded quays and seawalls",
+      "outposts": [
+        "Salt Pier",
+        "Tar Sheds",
+        "Tide Chain",
+        "North Arsenal"
+      ],
+      "bosses": [
+        "Porcelain Regent",
+        "Keel Eater"
+      ],
+      "minSideQuests": 3
+    },
+    {
+      "id": 4,
+      "name": "The Ash Steps",
+      "shore": 1,
+      "landKm2": 5,
+      "hiddenShrines": 10,
+      "travelShrines": 1,
+      "terrain": "Furnace terraces and mine roads",
+      "outposts": [
+        "Slag Watch",
+        "Coal Ramp",
+        "Chain Furnace",
+        "Black Crucible"
+      ],
+      "bosses": [
+        "Kiln Saint",
+        "Glass Dancer"
+      ],
+      "minSideQuests": 3
+    },
+    {
+      "id": 5,
+      "name": "White Crown",
+      "shore": 1,
+      "landKm2": 6,
+      "hiddenShrines": 11,
+      "travelShrines": 1,
+      "terrain": "Snow passes and cliff paths",
+      "outposts": [
+        "Snow Shelf",
+        "Wool Camp",
+        "Choir Post",
+        "Avalanche Wall"
+      ],
+      "bosses": [
+        "Snow Marshal",
+        "Mute Choir"
+      ],
+      "minSideQuests": 3
+    },
+    {
+      "id": 6,
+      "name": "The Hanging Court",
+      "shore": 1,
+      "landKm2": 3,
+      "hiddenShrines": 6,
+      "travelShrines": 1,
+      "terrain": "Ruined courts and raised spans",
+      "outposts": [
+        "Kite Perch",
+        "Cloud Winch",
+        "Suspended Yard",
+        "Crown Vault"
+      ],
+      "bosses": [
+        "Gate Sculptor",
+        "The Last Ferryman"
+      ],
+      "minSideQuests": 3
+    },
+    {
+      "id": 7,
+      "name": "Reed Delta",
+      "shore": 2,
+      "landKm2": 5,
+      "hiddenShrines": 10,
+      "travelShrines": 1,
+      "terrain": "Levees and reed marshes",
+      "outposts": [
+        "Eel Rack",
+        "Dye Barges",
+        "Flood Locks",
+        "Heron Fort"
+      ],
+      "bosses": [
+        "Lock Warden",
+        "The Basket Maker"
+      ],
+      "minSideQuests": 3
+    },
+    {
+      "id": 8,
+      "name": "Ochre Expanse",
+      "shore": 2,
+      "landKm2": 8,
+      "hiddenShrines": 15,
+      "travelShrines": 1,
+      "terrain": "Salt flats and caravan roads",
+      "outposts": [
+        "Dry Well",
+        "Salt Pens",
+        "Caravan Arch",
+        "Sun Bastion"
+      ],
+      "bosses": [
+        "Sand Auditor",
+        "The Copper Herdsman"
+      ],
+      "minSideQuests": 3
+    },
+    {
+      "id": 9,
+      "name": "Basalt March",
+      "shore": 2,
+      "landKm2": 5,
+      "hiddenShrines": 10,
+      "travelShrines": 1,
+      "terrain": "Quarry lifts and fault trails",
+      "outposts": [
+        "Lava Shelf",
+        "Mallet Works",
+        "Split Ravine",
+        "Anvil Keep"
+      ],
+      "bosses": [
+        "Pillar Bearer",
+        "Cave Listener"
+      ],
+      "minSideQuests": 3
+    },
+    {
+      "id": 10,
+      "name": "Orchard of Names",
+      "shore": 2,
+      "landKm2": 5,
+      "hiddenShrines": 10,
+      "travelShrines": 1,
+      "terrain": "Root bridges and orchard paths",
+      "outposts": [
+        "Plum Blind",
+        "Sap House",
+        "Root Chapel",
+        "Briar Manor"
+      ],
+      "bosses": [
+        "Graftmother",
+        "The Wax Notary"
+      ],
+      "minSideQuests": 3
+    },
+    {
+      "id": 11,
+      "name": "Mirror Coast",
+      "shore": 2,
+      "landKm2": 4,
+      "hiddenShrines": 7,
+      "travelShrines": 1,
+      "terrain": "Cliff roads and beacon towers",
+      "outposts": [
+        "Tern Rock",
+        "Silver Docks",
+        "Beacon Tower",
+        "Tidal Palace"
+      ],
+      "bosses": [
+        "The Lensmaker",
+        "Reef Knight"
+      ],
+      "minSideQuests": 3
+    },
+    {
+      "id": 12,
+      "name": "Stillwater Reach",
+      "shore": 2,
+      "landKm2": 3,
+      "hiddenShrines": 6,
+      "travelShrines": 1,
+      "terrain": "Lake shore and archive yards",
+      "outposts": [
+        "Reed Lookout",
+        "Pilgrim Pens",
+        "Ledger Hall",
+        "Perimeter Wall"
+      ],
+      "bosses": [
+        "The Archivist",
+        "Keeper of Fares"
+      ],
+      "minSideQuests": 3
+    }
+  ],
+  "routes": [
+    {
+      "start": 1,
+      "end": 2,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Open"
+    },
+    {
+      "start": 2,
+      "end": 3,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Open"
+    },
+    {
+      "start": 3,
+      "end": 5,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Open"
+    },
+    {
+      "start": 1,
+      "end": 4,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Open"
+    },
+    {
+      "start": 4,
+      "end": 5,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Open"
+    },
+    {
+      "start": 5,
+      "end": 6,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Restore the first five bells and raise the bridge."
+    },
+    {
+      "start": 6,
+      "end": 7,
+      "mode": "aqueduct",
+      "twoWay": true,
+      "gate": "Defeat the Gate Sculptor."
+    },
+    {
+      "start": 7,
+      "end": 8,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Open"
+    },
+    {
+      "start": 8,
+      "end": 9,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Open"
+    },
+    {
+      "start": 9,
+      "end": 12,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Restore the five second-shore bells."
+    },
+    {
+      "start": 7,
+      "end": 10,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Open"
+    },
+    {
+      "start": 10,
+      "end": 11,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Open"
+    },
+    {
+      "start": 11,
+      "end": 12,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Restore the five second-shore bells."
+    },
+    {
+      "start": 9,
+      "end": 11,
+      "mode": "road",
+      "twoWay": true,
+      "gate": "Open"
+    },
+    {
+      "start": 12,
+      "end": 6,
+      "mode": "return ferry",
+      "twoWay": false,
+      "gate": "Defeat the Archivist and Keeper of Fares. Return to the Last Ferryman."
+    }
+  ]
+}

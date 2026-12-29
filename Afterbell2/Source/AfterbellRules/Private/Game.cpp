@@ -1,0 +1,926 @@
+#include "ab/Game.h"
+#include <cstdio>
+
+namespace ab
+{
+namespace
+{
+constexpr float kLowTide = 100.f, kHighTide = 60.f;
+constexpr int kTrialFoes = -10, kDummies = -3;
+const char* kShrineIds[kRegions] = {"shrine-crownreach", "shrine-cedar", "shrine-harbor", "shrine-ash", "shrine-white", "shrine-court"};
+Region RegionOfBell(const Thing& t) { return t.region; }
+} // namespace
+
+bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std::string& error)
+{
+	world = w; probe = p;
+	if (!graph.Load(skillJson, error)) { return false; }
+	book.Bind(&graph);
+	quests.Bind(w, &prog, p);
+	stride.anchors = w->anchors;
+	duel.Bind(&book, p);
+	duel.Reset(0xA57E2u);
+	stride.Bind(&book, p);
+	live.assign(w->encounters.size(), {});
+	return true;
+}
+
+void Game::Place(const Vec3& p, float yaw)
+{
+	stride.Reset(p, yaw);
+	duel.hero.pos = p; duel.hero.yaw = yaw; duel.hero.vel = duel.hero.push = {};
+	lens.Snap(p, yaw);
+	lock.Release();
+	placed = true;
+}
+
+void Game::ApplyWorld() { quests.Apply(*world); ++worldStamp; }
+
+void Game::ApplyLoadout()
+{
+	Hero& h = duel.hero;
+	h.slots[0] = prog.slots[0];
+	h.slots[1] = prog.slots[1] == Weapon::Count ? prog.slots[0] : prog.slots[1];
+	for (int i = 0; i < kWeapons; ++i)
+	{
+		const Mastery& m = prog.mastery[i];
+		h.masteryDone[i] = m.Done(static_cast<Weapon>(i));
+		h.altFinisher[i] = h.masteryDone[i] && m.alternate;
+		h.modifier[i] = h.masteryDone[i] ? m.modifier : 0;
+	}
+	for (int i = 0; i < 4; ++i)
+	{
+		int& a = prog.arts[i];
+		if (a >= 0 && !book.Has(static_cast<Ability>(static_cast<int>(Ability::Lantern) + a))) { a = -1; }
+		h.arts[i] = a;
+	}
+}
+
+void Game::NewGame()
+{
+	prog = Progress();
+	book.Bind(&graph);
+	quests.Bind(world, &prog, probe);
+	quests.notes.clear(); quests.timed.clear(); quests.spiritOut = false;
+	duel.Reset(0xA57E2u);
+	live.assign(world->encounters.size(), {});
+	taken.clear(); trial = Trial(); notes.clear();
+	tideHigh = false; tideLeft = kLowTide; rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); travelling = false;
+	ApplyLoadout();
+	duel.Rest();
+	duel.hero.act = Act::Free;
+	prog.safe = world->start; prog.safeYaw = world->startYaw;
+	Place(world->start, world->startYaw);
+	ApplyWorld();
+	phase = Phase::Intro; phaseT = 0.f; spoke = 0;
+}
+
+void Game::SkipIntro()
+{
+	if (phase != Phase::Intro) { return; }
+	phase = Phase::Play; phaseT = 0.f;
+	prog.introSeen = true;
+	quests.Start("last-ferry");
+	Say(NoteKind::Title, "Crownreach", "Follow the ferry, or go anywhere.");
+	wantSave = true;
+}
+
+bool Game::LoadGame(std::string_view main, std::string_view backup, std::string& error)
+{
+	Progress p;
+	SkillBook b;
+	b.Bind(&graph);
+	const int from = DecodeBest(main, backup, p, b, error);
+	if (from < 0) { return false; }
+	prog = std::move(p);
+	book = b;
+	quests.Bind(world, &prog, probe);
+	quests.notes.clear(); quests.timed.clear(); quests.course.clear(); quests.spiritOut = false;
+	duel.Reset(0xA57E2u);
+	live.assign(world->encounters.size(), {});
+	taken.clear(); trial = Trial(); notes.clear();
+	rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); travelling = false;
+	ApplyWorld();
+	ApplyLoadout();
+	duel.Rest();
+	duel.hero.heals += quests.ExtraHeals();
+	duel.hero.act = Act::Free;
+	const bool good = probe->Ground(prog.safe + Vec3(0.f, 0.f, 80.f), 400.f) > -1e8f;
+	Place(good ? prog.safe : world->start, good ? prog.safeYaw : world->startYaw);
+	phase = Phase::Play; phaseT = 0.f;
+	if (!prog.introSeen) { phase = Phase::Intro; spoke = 0; }
+	else if (!quests.State("last-ferry")) { quests.Start("last-ferry"); }
+	if (from == 1) { Say(NoteKind::Toast, "Backup loaded", "The newest save could not be read, so the one before it was used."); }
+	return true;
+}
+
+std::string Game::SaveText() { return EncodeSave(prog, book); }
+
+bool Game::SafeGround() const
+{
+	if (phase != Phase::Play || duel.InFight() || duel.boss.Active() || trial.On() || !stride.grounded || duel.hero.act == Act::Dead) { return false; }
+	for (const Fighter& f : duel.foes) { if (f.Alive() && f.kind != Foe::Dummy && f.aware && Dist(f.pos, stride.pos) < 4000.f) { return false; } }
+	return true;
+}
+bool Game::CanAct(const char* what)
+{
+	if (SafeGround()) { return true; }
+	Say(NoteKind::Denied, what, "Find safe ground, away from any fight.");
+	return false;
+}
+
+bool Game::BuySkill(int node)
+{
+	const int before = book.Count();
+	if (!book.Buy(node, prog.BossCount(), Unspent())) { Say(NoteKind::Denied, "Cannot learn that yet", book.GateMet(node, prog.BossCount()) ? "It needs a point and a path from the center." : book.GateReason(node, prog.BossCount())); return false; }
+	const SkillNode& n = graph.At(node);
+	if (n.isAbility && n.school == School::Spirit) { for (int i = 0; i < 4; ++i) { if (prog.arts[i] < 0) { prog.arts[i] = ArtIndex(n.ability); break; } } }
+	ApplyLoadout();
+	wantSave = true;
+	return book.Count() > before;
+}
+bool Game::BuyRoute(int target)
+{
+	const SkillRoute r = book.CheapestRoute(target, prog.BossCount());
+	if (!r.legal) { Say(NoteKind::Denied, "No route yet", r.blockedBy); return false; }
+	if (r.Cost() > Unspent()) { char b[64]; std::snprintf(b, sizeof(b), "It costs %d points and you have %d.", r.Cost(), Unspent()); Say(NoteKind::Denied, "Not enough points", b); return false; }
+	for (const int i : r.order) { if (!BuySkill(i)) { return false; } }
+	return true;
+}
+int Game::RefundSkill(int node)
+{
+	if (!CanAct("Refunds need calm")) { return 0; }
+	const int n = book.Refund(node, prog.BossCount());
+	ApplyLoadout();
+	duel.hero.hp = std::min(duel.hero.hp, duel.hero.MaxHp(book));
+	duel.hero.guard = std::min(duel.hero.guard, duel.hero.MaxGuard(book));
+	wantSave = n > 0;
+	return n;
+}
+bool Game::Equip(int slot, Weapon w)
+{
+	const bool near_ = !atShrine.empty() || [this] { for (const Thing& t : world->things) { if (t.kind == ThingKind::Shrine && Dist(t.pos, stride.pos) < 900.f) { return true; } } return false; }();
+	if (!near_) { Say(NoteKind::Denied, "Weapons are changed at shrines"); return false; }
+	if (!CanAct("Not in a fight") || !prog.Equip(slot, w)) { return false; }
+	ApplyLoadout();
+	wantSave = true;
+	return true;
+}
+bool Game::EquipArt(int slot, int art)
+{
+	if (slot < 0 || slot > 3 || art >= 10 || !CanAct("Not in a fight")) { return false; }
+	if (art >= 0 && !book.Has(static_cast<Ability>(static_cast<int>(Ability::Lantern) + art))) { return false; }
+	for (int& a : prog.arts) { if (a == art && art >= 0) { a = prog.arts[slot]; } }
+	prog.arts[slot] = art;
+	ApplyLoadout();
+	wantSave = true;
+	return true;
+}
+bool Game::SetModifier(Weapon w, int m)
+{
+	Mastery& t = prog.mastery[static_cast<int>(w)];
+	if (m < 0 || m > 2 || !t.Done(w)) { return false; }
+	t.modifier = m;
+	ApplyLoadout();
+	wantSave = true;
+	return true;
+}
+bool Game::SetAlternate(Weapon w, bool on)
+{
+	Mastery& t = prog.mastery[static_cast<int>(w)];
+	if (!t.Done(w)) { return false; }
+	t.alternate = on;
+	ApplyLoadout();
+	wantSave = true;
+	return true;
+}
+
+std::vector<Stop> Game::Stops() const
+{
+	std::vector<Stop> out;
+	for (const char* id : kShrineIds) { const Thing* t = world->FindThing(id); if (t && prog.shrines.count(id)) { out.push_back({t->id.c_str(), t->name.c_str(), t->pos + YawDir(t->yaw) * 260.f, t->yaw + 180.f}); } }
+	for (const Stop& s : quests.stopDefs) { if (prog.stops.count(s.id)) { out.push_back(s); } }
+	return out;
+}
+bool Game::Travel(const std::string& id)
+{
+	if (!CanAct("You cannot leave yet")) { return false; }
+	for (const Stop& s : Stops())
+	{
+		if (id != s.id) { continue; }
+		travelTo = s.pos; travelYaw = s.yaw;
+		travelling = true;
+		atShrine.clear();
+		return true;
+	}
+	return false;
+}
+void Game::Arrive()
+{
+	if (!travelling) { return; }
+	travelling = false;
+	Vec3 p = travelTo;
+	const float z = probe->Ground(p + Vec3(0.f, 0.f, 200.f), 900.f);
+	if (z > -1e8f) { p.z = z; }
+	for (int i = 0; i < 16 && !probe->Free(p + Vec3(0.f, 0.f, 12.f), 32.f, 170.f); ++i)
+	{
+		const Vec3 q = travelTo + YawDir(45.f * static_cast<float>(i)) * (120.f + 60.f * static_cast<float>(i / 8));
+		const float g = probe->Ground(q + Vec3(0.f, 0.f, 200.f), 900.f);
+		if (g > -1e8f) { p = {q.x, q.y, g}; }
+	}
+	duel.ClearFoes();
+	for (Live& l : live) { l.out = false; }
+	Place(p, travelYaw);
+	prog.safe = p; prog.safeYaw = travelYaw;
+	wantSave = true;
+}
+
+bool Game::BossReady(Boss b) const
+{
+	if (b == Boss::GateSculptor) { return prog.OuterBells() >= 5; }
+	if (b == Boss::LastFerryman) { return prog.OuterBells() >= 5 && prog.Has(Boss::GateSculptor); }
+	return b != Boss::Count;
+}
+bool Game::Rematch(Boss b)
+{
+	if (!prog.Has(b) || !CanAct("You cannot leave yet")) { return false; }
+	rematch = static_cast<int>(b);
+	const Arena& a = world->arenas[static_cast<int>(b)];
+	travelTo = a.gate; travelYaw = DirYaw(a.pos - a.gate);
+	travelling = true;
+	atShrine.clear();
+	return true;
+}
+
+void Game::Choose(Ending e)
+{
+	if (!choosing) { return; }
+	choosing = false;
+	quests.Choose(e);
+	ApplyWorld();
+	wantSave = true;
+}
+
+void Game::GiveXp(int amount, const char* why)
+{
+	if (amount <= 0) { return; }
+	const int up = prog.AddXp(amount);
+	char b[80];
+	std::snprintf(b, sizeof(b), "+%d experience", amount);
+	if (why && *why) { Say(NoteKind::Reward, why, b); }
+	if (up > 0) { std::snprintf(b, sizeof(b), "%d skill points to spend", Unspent()); Say(NoteKind::Reward, "Level " + std::to_string(prog.level + 1), b); }
+}
+
+/** Turns the frame's combat events into rewards. */
+void Game::Drain()
+{
+	events.swap(duel.events);
+	duel.events.clear();
+	for (const Event& e : events)
+	{
+		switch (e.type)
+		{
+		case Ev::Kill: GiveXp(static_cast<int>(e.v), ""); break;
+		case Ev::MasteryKill:
+		case Ev::EliteCounter:
+		case Ev::Trial:
+		{
+			const Weapon w = static_cast<Weapon>(e.a);
+			if (!prog.Owns(w)) { break; }
+			Mastery& m = prog.mastery[e.a];
+			const bool was = m.Done(w);
+			if (e.type == Ev::MasteryKill && m.foes < kMasteryFoes) { ++m.foes; }
+			if (e.type == Ev::EliteCounter) { m.counter = true; }
+			if (e.type == Ev::Trial) { m.best = std::max(m.best, std::min(e.b, 1000)); }
+			if (!was && m.Done(w))
+			{
+				ApplyLoadout();
+				Say(NoteKind::Title, std::string(GetWeapon(w).name) + " mastered", std::string(GetWeapon(w).altFinisher) + " unlocked. Choose a final modifier at a shrine.");
+				GiveXp(400, "Weapon mastery");
+				wantSave = true;
+			}
+			break;
+		}
+		case Ev::BossDown:
+		{
+			const Boss b = static_cast<Boss>(e.a);
+			const bool first = prog.AwardBoss(b);
+			lastBoss = -1; rematch = -1;
+			lock.Release();
+			if (first)
+			{
+				const WeaponDef& w = GetWeapon(TrophyOf(b));
+				ApplyLoadout();
+				Say(NoteKind::Title, std::string(w.name) + " is yours", std::string(w.awakening) + ". " + w.text);
+				GiveXp(500, GetBoss(b).name);
+				// A quiet place to try it at once: the arena, two practice posts and a full set of charges.
+				postBoss = true; postPos = world->arenas[e.a].pos;
+				duel.ClearFoes(kDummies);
+				for (const float s : {-1.f, 1.f}) { Vec3 p = postPos + YawRight(world->arenas[e.a].yaw) * (s * 260.f); p.z = probe->Ground(p + Vec3(0.f, 0.f, 150.f), 500.f); if (p.z > -1e8f) { duel.AddFoe(Foe::Dummy, p, world->arenas[e.a].yaw, kDummies); } }
+				duel.Rest();
+				duel.hero.heals += quests.ExtraHeals();
+				duel.hero.charges = Tune().maxCharges;
+				if (prog.slots[1] == TrophyOf(b)) { Say(NoteKind::Hint, "Try it here", "X swaps to it. Q awakens it while you hold three charges. The posts do not hit back."); }
+				else { Say(NoteKind::Hint, "Try it here", "Rest at a shrine to equip it, or press X if it is already in your hands."); }
+			}
+			else { GiveXp(Progress::CostOf(prog.level) * 5 / 2, "Rematch won"); duel.Rest(); duel.hero.heals += quests.ExtraHeals(); }
+			quests.Beaten(b);
+			if (b == Boss::LastFerryman && prog.ending == Ending::None) { choosing = true; Say(NoteKind::Choice, "The Ferryman's offer", "The city's memories of you both, for your sister. He does not say it unkindly."); }
+			ApplyWorld();
+			wantSave = true;
+			break;
+		}
+		case Ev::HeroDown:
+			phase = Phase::Dead; phaseT = 0.f; ++prog.deaths;
+			lock.Release();
+			break;
+		case Ev::HeroHit: lens.Shake(Clamp(e.v / 60.f, 0.2f, 0.6f)); break;
+		case Ev::Hit: lens.Shake(0.10f); break;
+		case Ev::Parry: lens.Shake(0.22f); break;
+		case Ev::GuardBreak: lens.Shake(0.45f); break;
+		case Ev::Eruption: lens.Shake(0.5f); break;
+		case Ev::Art: if (e.a == ArtIndex(Ability::Lantern)) { lanternT = 12.f; } break;
+		default: break;
+		}
+	}
+}
+
+/** Brings encounters in as the hero gets near, and lets them go again. */
+void Game::Spawn(float dt)
+{
+	const Vec3 h = stride.pos;
+	for (size_t i = 0; i < world->encounters.size(); ++i)
+	{
+		const Encounter& e = world->encounters[i];
+		Live& l = live[i];
+		const int id = static_cast<int>(i);
+		if (l.beaten || prog.cleared.count(e.id) || prog.rescued.count(e.id)) { continue; }
+		const float d = Dist2D(h, e.pos), dz = std::fabs(h.z - e.pos.z);
+		if (!l.out)
+		{
+			if (d > 7500.f || dz > 4000.f || quests.Quiet(e.id) || trial.On() || duel.boss.Active()) { continue; }
+			// The bounty and the thieves wait for their quest.
+			if ((e.id == "nine-bells" && !quests.Active("nine-bells")) || (e.id == "tool-thieves" && !quests.Active("stolen-tools"))) { continue; }
+			for (size_t k = 0; k < e.foes.size(); ++k)
+			{
+				const float a = 360.f * static_cast<float>(k) / static_cast<float>(e.foes.size()) + 40.f;
+				Vec3 p = e.pos;
+				for (const float r : {330.f, 240.f, 150.f, 60.f, 0.f})
+				{
+					const Vec3 q = e.pos + YawDir(a) * r;
+					const float z = probe->Ground(q + Vec3(0.f, 0.f, 90.f), 260.f);
+					if (z > -1e8f && std::fabs(z - e.pos.z) < 140.f && probe->Free({q.x, q.y, z + 20.f}, 34.f, 150.f)) { p = {q.x, q.y, z}; break; }
+				}
+				duel.AddFoe(e.foes[k], p, a + 180.f, id, Scale());
+			}
+			if (e.rescue) { duel.allies.push_back({id, e.pos, 60.f}); }
+			l.out = true; l.walk = 0.f;
+			continue;
+		}
+		int alive = 0;
+		bool awake = false;
+		for (Fighter& f : duel.foes)
+		{
+			if (f.encounter != id || !f.Alive()) { continue; }
+			++alive; awake = awake || f.aware;
+		}
+		if (alive == 0)
+		{
+			l.beaten = true; l.out = false;
+			duel.allies.erase(std::remove_if(duel.allies.begin(), duel.allies.end(), [id](const Ally& a) { return a.id == id; }), duel.allies.end());
+			if (e.rescue)
+			{
+				prog.rescued.insert(e.id);
+				GiveXp(150, "A lost spirit is free");
+				if (book.Has(Ability::Kindling)) { ++duel.hero.heals; Say(NoteKind::Toast, "Kindling", "One healing charge returned."); }
+				wantSave = true;
+			}
+			else
+			{
+				if (quests.Active("north-watch") || quests.Active("nine-bells") || quests.Active("stolen-tools"))
+				{
+					if (e.id == "north-lane" || e.id == "nine-bells" || e.id == "tool-thieves") { prog.cleared.insert(e.id); }
+				}
+				quests.Cleared(e.id);
+			}
+		}
+		else if (d > 12000.f && !awake) { duel.ClearFoes(id); l.out = false; duel.allies.erase(std::remove_if(duel.allies.begin(), duel.allies.end(), [id](const Ally& a) { return a.id == id; }), duel.allies.end()); }
+		else if (!awake && e.path.size() > 1)
+		{
+			// Patrols walk their street together.
+			l.walk += dt * 110.f;
+			const float len = std::max(Dist2D(e.path[0], e.path[1]), 1.f), along = std::fmod(l.walk, len * 2.f), t = along > len ? 2.f - along / len : along / len;
+			const Vec3 at = Mix(e.path[0], e.path[1], t);
+			for (Fighter& f : duel.foes) { if (f.encounter == id) { f.home = {at.x, at.y, f.pos.z}; } }
+		}
+	}
+	// Practice targets stand near shrines.
+	bool wanted = postBoss && Dist(h, postPos) < 6000.f;
+	if (postBoss && !wanted) { postBoss = false; duel.ClearFoes(kDummies); }
+	if (!postBoss)
+	{
+		const Thing* near_ = nullptr;
+		for (const Thing& t : world->things) { if (t.kind == ThingKind::Relic && t.text == "dummy" && Dist(t.pos, h) < 3500.f) { near_ = &t; } }
+		const bool has = std::any_of(duel.foes.begin(), duel.foes.end(), [](const Fighter& f) { return f.encounter == kDummies; });
+		if (near_ && !has && !duel.boss.Active()) { duel.AddFoe(Foe::Dummy, near_->pos, near_->yaw + 180.f, kDummies); }
+		if (!near_ && has) { duel.ClearFoes(kDummies); }
+	}
+}
+
+/** Foes share one simple mover in every host, so fights play the same in tests and in the engine. */
+void Game::MoveFoes(float dt)
+{
+	const float s = duel.MotionScale() * dt;
+	Hero& h = duel.hero;
+	brush = {};
+	for (Fighter& f : duel.foes)
+	{
+		f.warped = false;
+		if (f.act == Act::Dead || f.kind == Foe::Dummy || f.kind == Foe::Singer) { continue; }
+		const bool lifted = f.act == Act::Lifted || f.act == Act::Suspended;
+		const Vec3 step = (f.vel + f.push) * s;
+		const float r = std::min(f.radius, 70.f) * 0.8f, tall = std::min(f.height, 260.f) - 60.f;
+		Vec3 p = f.pos;
+		const auto Try = [&](const Vec3& d) { const Vec3 q = p + d; if (Len2D(d) < 0.001f || probe->Free(q + Vec3(0.f, 0.f, 50.f), r, tall)) { p = q; return true; } return false; };
+		if (!Try(Flat(step))) { if (!Try({step.x, 0.f, 0.f})) { Try({0.f, step.y, 0.f}); } }
+		if (duel.boss.Active() && f.encounter == -2)
+		{
+			const Vec3 o = Flat(p - duel.boss.centre);
+			if (Len(o) > duel.boss.radius * 0.96f) { const Vec3 in = duel.boss.centre + Norm(o) * (duel.boss.radius * 0.96f); p.x = in.x; p.y = in.y; }
+		}
+		const float g = probe->Ground(p + Vec3(0.f, 0.f, 75.f), 6000.f);
+		if (g < -1e8f || (g < f.pos.z - 220.f && !lifted && Len(f.push) < 260.f)) { p.x = f.pos.x; p.y = f.pos.y; }  // no walking off roofs
+		const float floor = probe->Ground(p + Vec3(0.f, 0.f, 75.f), 6000.f);
+		p.z += step.z;
+		if (!lifted && floor > -1e8f) { p.z = p.z > floor + 4.f ? std::max(floor, p.z - 1100.f * s) : floor; }
+		else if (floor > -1e8f) { p.z = std::max(p.z, floor); }
+		f.pos = p;
+		// Bodies do not overlap.
+		const Vec3 o = Flat(f.pos - h.pos);
+		const float gap = f.radius + h.radius - Len(o);
+		if (gap > 0.f && !h.warping && !lifted && h.pos.z < f.pos.z + f.height * 0.8f && h.pos.z > f.pos.z - 120.f) { brush -= Norm(o) * std::min(gap * 12.f, 520.f); }
+	}
+}
+
+void Game::Bosses()
+{
+	if (duel.boss.Active())
+	{
+		lastBoss = static_cast<int>(duel.boss.id);
+		// The arena holds both fighters until one of them falls.
+		const Vec3 o = Flat(stride.pos - duel.boss.centre);
+		const float r = duel.boss.radius - 40.f;
+		if (Len(o) > r && !duel.hero.warping)
+		{
+			const Vec3 n = Norm(o), p = duel.boss.centre + n * r;
+			stride.pos.x = p.x; stride.pos.y = p.y;
+			const float out = Dot(stride.vel, n);
+			if (out > 0.f) { stride.vel -= n * out; }
+			placed = true;
+		}
+		return;
+	}
+	if (trial.On() || choosing || !stride.grounded || phase != Phase::Play) { return; }
+	for (const Arena& a : world->arenas)
+	{
+		const int b = static_cast<int>(a.boss);
+		const float dz = std::fabs(stride.pos.z - a.pos.z);
+		if (Dist2D(stride.pos, a.pos) > a.radius * 0.78f || dz > 320.f) { continue; }
+		const bool again = prog.Has(a.boss);
+		if ((again && rematch != b) || !BossReady(a.boss)) { continue; }
+		duel.ClearFoes(kDummies); postBoss = false;
+		for (size_t i = 0; i < live.size(); ++i) { if (live[i].out && Dist2D(world->encounters[i].pos, a.pos) < a.radius + 2500.f) { duel.ClearFoes(static_cast<int>(i)); live[i].out = false; } }
+		const Vec3 to = Norm(Flat(stride.pos - a.pos), YawDir(a.yaw + 180.f));
+		Vec3 p = a.pos - to * (a.radius * 0.30f);
+		const float z = probe->Ground(p + Vec3(0.f, 0.f, 150.f), 500.f);
+		p.z = z > -1e8f ? z : a.pos.z;
+		const int id = duel.StartBoss(a.boss, p, DirYaw(to), a.pos, a.radius, again, 1.f + 0.03f * static_cast<float>(prog.BossCount()));
+		lock.id = id; lock.hidden = 0.f;
+		Say(NoteKind::Title, GetBoss(a.boss).name, GetBoss(a.boss).title);
+		return;
+	}
+}
+
+std::string Game::Voice(const Thing& t) const
+{
+	if (prog.ending == Ending::TakeSister && t.region == Region::Crownreach) { return "Sorry. Have we met? There is a lamp here I do not remember lighting."; }
+	if (!t.text.empty()) { return t.text; }
+	static const char* lines[] = {"Three tolls tonight. It is usually one.", "Keep off the bridge until the watch has passed.", "I set out a second cup. Habit.", "They say the ferry only stops for people who are missed.",
+		"Mind the wet tiles.", "The Bellkeeper used to nod to us.", "Paper boats at the canal, if you have a name to write."};
+	if (t.look >= 20) { return "It looks at you, then at the river."; }
+	return lines[static_cast<size_t>(Hash2(static_cast<int>(t.pos.x), static_cast<int>(t.pos.y)) * 6.99f)];
+}
+
+Vec3 Game::ThingPos(size_t i) const
+{
+	const Thing& t = world->things[i];
+	if (t.id == "blind-spirit" && quests.spiritOut) { return quests.spirit; }
+	if (t.path.size() < 2) { return t.pos; }
+	const float len = std::max(Dist2D(t.path[0], t.path[1]), 1.f), walk = std::fmod(static_cast<float>(std::fmod(clock, 36000.0)) * 95.f + 777.f * static_cast<float>(i), len * 2.f);
+	Vec3 p = Mix(t.path[0], t.path[1], walk > len ? 2.f - walk / len : walk / len);
+	const float z = Dist2D(p, stride.pos) < 6000.f ? probe->Ground(p + Vec3(0.f, 0.f, 160.f), 500.f) : -1e9f;
+	if (z > -1e8f) { p.z = z; }
+	return p;
+}
+bool Game::ThingShown(size_t i) const
+{
+	const Thing& t = world->things[i];
+	switch (t.kind)
+	{
+	case ThingKind::Supply: return !taken.count(t.id);
+	case ThingKind::HiddenShrine: return true;
+	case ThingKind::Relic: return t.text != "dummy" && quests.Wants(t);
+	case ThingKind::Evacuee: case ThingKind::Chorister:
+	{
+		const QuestDef* d = quests.Def(t.kind == ThingKind::Evacuee ? "lower-streets" : "bell-choir");
+		if (quests.Done(d->id)) { return false; }
+		const QuestSave* s = quests.State(d->id);
+		return !s || !s->got.count(t.id);
+	}
+	case ThingKind::LostSpirit: return !quests.Done("blind-spirit");
+	default: return true;
+	}
+}
+
+void Game::FindPrompt()
+{
+	prompt = Prompt();
+	if (phase != Phase::Play || stride.Busy() || duel.hero.act == Act::Dead) { return; }
+	if (choosing) { prompt = {Verb::Choose, -1, "Answer the Ferryman"}; return; }
+	if (duel.InFight() || duel.boss.Active() || trial.On()) { return; }
+	float best = 1e9f;
+	for (size_t i = 0; i < world->things.size(); ++i)
+	{
+		const Thing& t = world->things[i];
+		if (t.reach <= 0.f || std::fabs(t.pos.x - stride.pos.x) > 3200.f || std::fabs(t.pos.y - stride.pos.y) > 3200.f || !ThingShown(i)) { continue; }
+		const Vec3 p = ThingPos(i);
+		const float d = Dist2D(p, stride.pos);
+		if (d > t.reach || std::fabs(p.z - stride.pos.z) > 260.f) { continue; }
+		Verb v = Verb::None;
+		std::string say;
+		switch (t.kind)
+		{
+		case ThingKind::Shrine: v = Verb::Rest; say = "Rest"; break;
+		case ThingKind::HiddenShrine: if (!prog.hidden.count(t.id)) { v = Verb::Pray; say = "Pray"; } break;
+		case ThingKind::Lookout: if (!prog.lookouts.count(t.id)) { v = Verb::Survey; say = "Survey the land"; } break;
+		case ThingKind::RegionBell: if (!prog.Rung(RegionOfBell(t))) { const bool up = prog.RegionBeaten(RegionOfBell(t)); v = up ? Verb::Ring : Verb::Asleep; say = up ? "Ring the bell" : "The bell will not wake while its guardians stand"; } break;
+		case ThingKind::Resident: v = Verb::Talk; say = t.name; break;
+		case ThingKind::Discovery: if (!prog.notes.count(t.id)) { v = Verb::Read; say = t.name; } break;
+		case ThingKind::Supply: v = Verb::Take; say = "Gather herbs"; break;
+		case ThingKind::TrialStone: v = Verb::Trial; say = "Begin: " + t.name; break;
+		default: if (quests.Wants(t)) { v = Verb::Use; say = t.name; } break;
+		}
+		const float score = d + (v == Verb::Asleep ? 400.f : 0.f) + (v == Verb::Talk && t.text.empty() ? 150.f : 0.f) - (v == Verb::Use ? 120.f : 0.f);
+		if (v != Verb::None && score < best) { best = score; prompt = {v, static_cast<int>(i), say}; }
+	}
+	if (prompt.verb == Verb::None && quests.Active("blind-spirit") && Dist2D(quests.spirit, stride.pos) < 6000.f) { prompt = {Verb::Whistle, -1, "Whistle"}; }
+}
+
+void Game::Rest(const Thing& t)
+{
+	if (prog.shrines.insert(t.id).second) { GiveXp(100, t.name.c_str()); }
+	prog.rest = t.id;
+	prog.safe = stride.pos; prog.safeYaw = stride.yaw;
+	duel.Rest();
+	duel.hero.heals += quests.ExtraHeals();
+	taken.clear();
+	for (size_t i = 0; i < live.size(); ++i) { if (!live[i].out || Dist2D(world->encounters[i].pos, stride.pos) > 4000.f) { duel.ClearFoes(static_cast<int>(i)); live[i] = Live(); } }
+	atShrine = t.id;
+	wantSave = true;
+}
+
+void Game::Interact()
+{
+	if (prompt.verb == Verb::None || prompt.verb == Verb::Choose) { return; }
+	if (prompt.verb == Verb::Whistle) { quests.Whistle(stride.pos); steps.push_back({Step::Count, stride.pos, 1.f}); return; }
+	const Thing& t = world->things[static_cast<size_t>(prompt.thing)];
+	switch (prompt.verb)
+	{
+	case Verb::Rest: Rest(t); break;
+	case Verb::Pray:
+	{
+		char b[64];
+		prog.hidden.insert(t.id);
+		std::snprintf(b, sizeof(b), "%d of %d hidden shrines. One skill point.", static_cast<int>(prog.hidden.size()), kHiddenShrines);
+		Say(NoteKind::Reward, "Hidden shrine", b);
+		GiveXp(40, "");
+		wantSave = true;
+		break;
+	}
+	case Verb::Survey: prog.lookouts.insert(t.id); GiveXp(100, t.name.c_str()); Say(NoteKind::Toast, "Map updated", "The land around this lookout is drawn."); wantSave = true; break;
+	case Verb::Ring:
+		prog.bells |= 1u << static_cast<int>(t.region);
+		Say(NoteKind::Title, t.name, prog.OuterBells() < 5 ? std::to_string(prog.OuterBells()) + " of 5 bells answer." : "It can be heard across the river.");
+		GiveXp(200, "Bell restored");
+		quests.BellRung();
+		ApplyWorld();
+		wantSave = true;
+		break;
+	case Verb::Asleep: Say(NoteKind::Denied, "The bell sleeps", "Defeat one of this region's guardians first."); break;
+	case Verb::Talk:
+	{
+		const std::string text = quests.ByGiver(t.id) || quests.Wants(t) || t.id == "path-keeper" ? quests.Talk(t) : Voice(t);
+		Say(NoteKind::Talk, t.name, prog.ending == Ending::TakeSister && t.region == Region::Crownreach ? Voice(t) : text);
+		break;
+	}
+	case Verb::Use:
+		quests.Use(t, tideHigh);
+		if (!t.text.empty() && (t.kind == ThingKind::Evacuee || t.kind == ThingKind::Chorister)) { Say(NoteKind::Talk, t.name, t.text); }
+		wantSave = true;
+		break;
+	case Verb::Read: prog.notes.insert(t.id); Say(NoteKind::Talk, t.name, t.text); GiveXp(60, "Discovery"); wantSave = true; break;
+	case Verb::Take:
+	{
+		const int cap = Tune().healCharges + quests.ExtraHeals();
+		if (duel.hero.heals >= cap) { Say(NoteKind::Denied, "You are carrying enough"); break; }
+		taken.insert(t.id); ++duel.hero.heals; Say(NoteKind::Toast, "Healing herbs", "One charge restored.");
+		break;
+	}
+	case Verb::Trial: StartTrial(t); break;
+	default: break;
+	}
+}
+
+void Game::StartTrial(const Thing& t)
+{
+	trial = Trial();
+	trial.id = t.id;
+	trial.race = t.text == "race";
+	trial.gap = 1.2f;
+	if (trial.race)
+	{
+		if (t.id == "trial-crags") { trial.course = {OnLand(222.f, 960.f), OnLand(205.f, 1000.f), OnLand(196.f, 1050.f), OnLand(222.f, 1020.f), OnLand(250.f, 985.f), OnLand(237.f, 940.f)}; trial.limit = 60.f; }
+		else { const Route& r = world->routes[2]; trial.course = {r.way[2], r.way[3], r.way[4], r.way[5]}; trial.limit = 120.f; }
+	}
+	else { trial.limit = 240.f; }
+	Say(NoteKind::Title, t.name, trial.race ? "Reach every flag before the time runs out." : "Three waves.");
+}
+
+void Game::Trials(float dt)
+{
+	if (!trial.On()) { return; }
+	trial.t += dt;
+	const Thing* t = world->FindThing(trial.id);
+	const auto End = [&](bool won, const char* why)
+	{
+		const std::string name = t ? t->name : trial.id;
+		duel.ClearFoes(kTrialFoes);
+		if (won)
+		{
+			const bool first = prog.trials.insert(trial.id).second;
+			GiveXp(Progress::CostOf(prog.level) * 3 / 2 + (first ? 200 : 0), name.c_str());
+			char b[64];
+			std::snprintf(b, sizeof(b), "%.1f seconds", static_cast<double>(trial.t));
+			Say(NoteKind::Title, name + " complete", b);
+			wantSave = true;
+		}
+		else { Say(NoteKind::Denied, name, why); }
+		trial = Trial();
+	};
+	if (trial.t > trial.limit) { End(false, "Out of time."); return; }
+	if (trial.race)
+	{
+		const Vec3& f = trial.course[trial.mark];
+		if (Dist2D(stride.pos, f) < 500.f && std::fabs(stride.pos.z - f.z) < 350.f) { if (++trial.mark >= trial.course.size()) { End(true, ""); return; } Say(NoteKind::Toast, "Flag " + std::to_string(trial.mark), std::to_string(trial.course.size() - trial.mark) + " to go"); }
+		return;
+	}
+	if (t && Dist2D(stride.pos, t->pos) > 5000.f) { End(false, "You left the ring."); return; }
+	int alive = 0;
+	for (const Fighter& f : duel.foes) { alive += f.encounter == kTrialFoes && f.Alive() ? 1 : 0; }
+	if (alive > 0 || !t) { return; }
+	if ((trial.gap -= dt) > 0.f) { return; }
+	trial.gap = 1.6f;
+	if (trial.wave >= 3) { End(true, ""); return; }
+	static const Foe waves[6][3][3] = {
+		{{Foe::Watchman, Foe::Watchman, Foe::Count}, {Foe::Halberdier, Foe::Slinger, Foe::Watchman}, {Foe::Bulwark, Foe::Watchman, Foe::Count}},
+		{{Foe::Hound, Foe::Hound, Foe::Count}, {Foe::Veiled, Foe::Slinger, Foe::Hound}, {Foe::Veiled, Foe::Veiled, Foe::Chanter}},
+		{{Foe::Husk, Foe::Husk, Foe::Husk}, {Foe::Halberdier, Foe::Slinger, Foe::Husk}, {Foe::Bulwark, Foe::Husk, Foe::Husk}},
+		{{Foe::Chanter, Foe::Husk, Foe::Count}, {Foe::Halberdier, Foe::Halberdier, Foe::Count}, {Foe::Bulwark, Foe::Chanter, Foe::Count}},
+		{{Foe::Watchman, Foe::Chanter, Foe::Count}, {Foe::Veiled, Foe::Veiled, Foe::Count}, {Foe::Bulwark, Foe::Slinger, Foe::Veiled}},
+		{{Foe::Veiled, Foe::Halberdier, Foe::Count}, {Foe::Bulwark, Foe::Chanter, Foe::Count}, {Foe::Bulwark, Foe::Bulwark, Foe::Count}}};
+	int k = 0;
+	for (const Foe kind : waves[static_cast<int>(t->region)][trial.wave])
+	{
+		if (kind == Foe::Count) { continue; }
+		Vec3 p = stride.pos;
+		for (int n = 0; n < 18; ++n)
+		{
+			const Vec3 q = t->pos + YawDir(120.f * static_cast<float>(k) + 40.f + 20.f * static_cast<float>(n)) * (620.f - 25.f * static_cast<float>(n));
+			const float z = probe->Ground(q + Vec3(0.f, 0.f, 150.f), 420.f);
+			if (z > -1e8f && probe->Free({q.x, q.y, z + 20.f}, 34.f, 150.f)) { p = {q.x, q.y, z}; break; }
+		}
+		const int id = duel.AddFoe(kind, p, DirYaw(stride.pos - p), kTrialFoes, Scale());
+		duel.Find(id)->aware = true;
+		++k;
+	}
+	++trial.wave;
+	Say(NoteKind::Toast, "Wave " + std::to_string(trial.wave), "");
+}
+
+/** Pursuit, the Lantern and Scavenger all reveal things that are already in the world. */
+void Game::Tracks(float dt)
+{
+	lanternT = std::max(0.f, lanternT - dt);
+	if ((tracksT -= dt) > 0.f) { return; }
+	tracksT = 0.5f;
+	prints.clear(); revealed.clear();
+	if (quests.Active("nine-bells") && (book.Has(Ability::Pursuit) || lanternT > 0.f))
+	{
+		const Thing* from = world->FindThing("hunter");
+		Vec3 to = quests.Markers("nine-bells").empty() ? stride.pos : quests.Markers("nine-bells")[0];
+		const float len = Dist2D(from->pos, to);
+		for (float s = 0.f; s < len; s += 260.f)
+		{
+			const Vec3 dir = Norm(Flat(to - from->pos)), p = from->pos + dir * s + YawRight(DirYaw(dir)) * (900.f * std::sin(s * 0.0011f));
+			if (Dist2D(p, stride.pos) > 4500.f) { continue; }
+			prints.push_back({p.x, p.y, World::Height(p.x, p.y)});
+		}
+	}
+	if (book.Has(Ability::Scavenger) && duel.hero.heals <= 1)
+	{
+		for (size_t i = 0; i < world->things.size(); ++i) { const Thing& t = world->things[i]; if (t.kind == ThingKind::Supply && !taken.count(t.id) && Dist(t.pos, stride.pos) < 6000.f) { revealed.push_back(static_cast<int>(i)); } }
+	}
+}
+
+void Game::Weather(float dt)
+{
+	tideLeft -= dt;
+	if (tideLeft <= 0.f)
+	{
+		tideHigh = !tideHigh;
+		tideLeft = tideHigh ? kHighTide : kLowTide;
+		if (tideHigh) { quests.TideRose(); }
+		if (Dist2D(stride.pos, World::Centre(Region::DrownedHarbor)) < 40000.f) { Say(NoteKind::Toast, tideHigh ? "The tide is in" : "The tide is out", tideHigh ? "The docks are awash for a minute." : "The dock lamps can be lit."); }
+		world->SetLayer(Layer::TideHigh, tideHigh);
+	}
+	// Gusts sweep the high places. Grounded or braced, Ren keeps their feet.
+	gustT -= dt;
+	const bool high = (here == Region::WhiteCrown || here == Region::HangingCourt) && stride.pos.z > 20000.f;
+	const float a = static_cast<float>(static_cast<int>(clock / 11.0)) * 77.f;
+	if (gustT < 0.f && high) { const float k = std::sin(Clamp01(-gustT / 2.2f) * 3.14159f); wind = YawDir(a) * (620.f * k); }
+	else { wind = {}; }
+	if (gustT < -2.2f) { gustT = 8.8f; }
+	if (stride.braced) { wind = {}; }
+}
+
+float Game::WaterLevel(const Vec3& p) const
+{
+	const float base = World::WaterAt(p.x, p.y);
+	return tideHigh && base < 1.f ? base + kTideRise * World::TideShare(p.x) : base;
+}
+
+bool Game::MapSeen(const Vec3& p) const
+{
+	if (Dist2D(p, stride.pos) < 12000.f) { return true; }
+	for (const std::string& id : prog.lookouts) { const Thing* t = world->FindThing(id); if (t && Dist2D(t->pos, p) < 48000.f) { return true; } }
+	for (const std::string& id : prog.shrines) { const Thing* t = world->FindThing(id); if (t && Dist2D(t->pos, p) < 20000.f) { return true; } }
+	return false;
+}
+
+Vec3 Game::Ferry() const
+{
+	const float t = phase == Phase::Intro ? phaseT : 7.f + (phase == Phase::Title ? 0.f : static_cast<float>(std::min(clock, 1.0e6)));
+	return Mix(world->ferryFrom, world->ferryTo, Smooth(0.f, 150.f, t));
+}
+
+void Game::Respawn()
+{
+	const int fell = lastBoss;
+	duel.EndBoss();
+	duel.ClearFoes();
+	duel.shots.clear(); duel.later.clear(); duel.allies.clear();
+	for (Live& l : live) { l = Live(); }
+	taken.clear(); trial = Trial(); postBoss = false; quests.timed.clear(); quests.course.clear();
+	duel.Rest();
+	duel.hero.heals += quests.ExtraHeals();
+	duel.hero.act = Act::Free; duel.hero.charges = 0;
+	stride.landDamage = 0.f;
+	Vec3 p = prog.safe;
+	float yaw = prog.safeYaw;
+	const Thing* s = world->FindThing(prog.rest);
+	if (fell >= 0) { const Arena& a = world->arenas[fell]; p = a.gate; yaw = DirYaw(a.pos - a.gate); if (prog.Has(a.boss)) { rematch = fell; } }
+	else if (s) { p = s->pos + YawDir(s->yaw) * 260.f; yaw = s->yaw + 180.f; }
+	const float z = probe->Ground(p + Vec3(0.f, 0.f, 200.f), 900.f);
+	if (z > -1e8f) { p.z = z; }
+	lastBoss = -1;
+	Place(p, yaw);
+	phase = Phase::Play; phaseT = 0.f;
+	wantSave = true;
+}
+
+Vec3 Game::HeroVelocity() const { return stride.vel * (stride.grounded ? duel.MotionScale() : 1.f) + HeroExtra(); }
+
+void Game::Tick(float dt, const Pad& pad)
+{
+	steps.clear();
+	placed = false;
+	clock += static_cast<double>(dt);
+	phaseT += dt;
+	if (phase == Phase::Title) { return; }
+	if (phase == Phase::Intro)
+	{
+		static const struct { float at; NoteKind kind; const char* a; const char* b; } beats[] = {
+			{0.6f, NoteKind::Talk, "", "Seven years since the river took her."}, {2.6f, NoteKind::Talk, "Your sister", "Ren, why are you on that side?"}, {5.4f, NoteKind::Title, "", "A bronze bell tolls over Crownreach."}};
+		while (spoke < 3 && phaseT >= beats[spoke].at) { Say(beats[spoke].kind, beats[spoke].a, beats[spoke].b); if (spoke == 2) { events.push_back({Ev::Telegraph, world->arenas[0].pos, {}, static_cast<int>(Cue::LowBell), 0, 0.f, "toll"}); } ++spoke; }
+		const Vec3 to = Ferry() - stride.pos;
+		lens.yaw = Wrap180(lens.yaw + Wrap180(DirYaw(to) - lens.yaw) * (1.f - std::exp(-2.f * dt)));
+		LensInput li; li.feet = stride.pos;
+		lens.Tick(dt, li, *probe, view);
+		if (phaseT > 6.6f || pad.jump || pad.interact) { SkipIntro(); }
+		return;
+	}
+	prog.seconds += static_cast<double>(dt);
+	Weather(dt);
+
+	const bool dead = duel.hero.act == Act::Dead;
+	if (phase == Phase::Dead && phaseT > 3.0f) { Respawn(); return; }
+
+	// Movement first, so combat reads this frame's stance.
+	const Hero& hero = duel.hero;
+	const bool lockIn = lock.id >= 0;
+	StrideInput si;
+	si.move = dead ? Vec3() : pad.move; si.aimYaw = lens.yaw; si.aimPitch = lens.pitch;
+	si.sprint = pad.sprint; si.jump = pad.jump; si.jumpHeld = pad.jumpHeld; si.drop = pad.slide; si.dropHeld = pad.slideHeld; si.guardHeld = pad.guard;
+	const bool air = stride.Airborne();
+	si.dash = pad.dodge && air;
+	si.hook = pad.echo && air && !lockIn && book.Has(Ability::SkyHook);
+	si.control = dead ? 0.f : hero.control;
+	si.canTraverse = !dead && (hero.act == Act::Free || hero.act == Act::Guard);
+	si.water = WaterLevel(stride.pos);
+	if (World::Height(stride.pos.x, stride.pos.y) > si.water) { si.water = -1e9f; }
+	si.wind = wind;
+	si.runScale = duel.InFight() && lockIn ? 0.92f : 1.f;
+	if (hero.warping)
+	{
+		stride.pos = Mix(hero.warpFrom, hero.warpTo, Clamp01(hero.warpT / std::max(hero.warpSpan, 0.01f)));
+		stride.vel = {}; placed = true;
+	}
+	else { stride.Tick(dt, si); }
+	for (const StepEvent& e : stride.events)
+	{
+		steps.push_back(e);
+		if (e.type == Step::PerfectRoll && book.Has(Ability::SecondWind)) { duel.RefreshDodge(); }
+		if (e.type == Step::HardLand) { lens.Shake(0.35f); }
+	}
+	stride.events.clear();
+	if (stride.Scripted()) { placed = true; }
+
+	// Combat.
+	HeroInput hi;
+	hi.move = si.move; hi.aimYaw = lens.yaw; hi.aimPitch = lens.pitch;
+	const RayHit aim = probe->Ray(lens.eye + lens.Forward() * (lens.distance + 40.f), lens.eye + lens.Forward() * 6000.f);
+	hi.aimPoint = aim.hit ? aim.pos : stride.pos + YawDir(lens.yaw) * 900.f;
+	const bool owned = stride.Busy();
+	if (!dead && !owned && !choosing)
+	{
+		hi.light = pad.light; hi.heavy = pad.heavy; hi.dodge = pad.dodge && !air; hi.echo = pad.echo && !si.hook; hi.awaken = pad.awaken; hi.swap = pad.swap; hi.sheathe = pad.sheathe; hi.heal = pad.heal; hi.art = pad.art;
+		hi.guard = pad.guard; hi.guardHeld = pad.guard; hi.lightHeld = pad.lightHeld; hi.heavyHeld = pad.heavyHeld; hi.echoHeld = pad.echoHeld;
+	}
+	hi.lock = lock.id;
+	hi.airborne = !stride.grounded && !owned;
+	hi.sprinting = pad.sprint && Len2D(stride.vel) > 600.f && stride.gait == Gait::Ground;
+	hi.traversing = owned || stride.gait == Gait::Slide || stride.gait == Gait::Roll;
+	hi.fallSpeed = std::min(stride.vel.z, 0.f);
+	duel.hero.pos = stride.pos;
+	if (hero.act == Act::Free || owned) { duel.hero.yaw = stride.yaw; }
+	if (stride.landDamage > 0.f && phase == Phase::Play)
+	{
+		duel.hero.hp -= stride.landDamage;
+		if (duel.hero.hp <= 0.f) { duel.hero.hp = 0.f; duel.hero.act = Act::Dead; duel.hero.t = 0.f; duel.events.push_back({Ev::HeroDown, stride.pos, {}, 0, 0, 0.f, "fall"}); }
+	}
+	stride.landDamage = 0.f;
+	duel.Step(dt, hi);
+	if (stride.braced) { duel.hero.push = duel.hero.push * 0.2f; }
+	if (hero.act != Act::Free && !owned) { stride.yaw = hero.yaw; }
+	MoveFoes(dt);
+	Drain();
+
+	if (phase == Phase::Play)
+	{
+		Spawn(dt);
+		Bosses();
+		Trials(dt);
+		quests.Tick(dt, stride.pos, duel.InFight(), tideHigh);
+		if (quests.changed) { quests.changed = false; ApplyWorld(); wantSave = true; }
+		if (quests.xpEarned > 0) { const int x = quests.xpEarned; quests.xpEarned = 0; GiveXp(x, "Quest complete"); }
+		Tracks(dt);
+		FindPrompt();
+		if (pad.interact) { Interact(); }
+		const Region now = World::RegionAt(stride.pos);
+		if (now != here) { if (here != Region::Count && !duel.InFight()) { Say(NoteKind::Title, GetRegion(now).name, GetRegion(now).tagline); } here = now; }
+		if ((safeT -= dt) <= 0.f) { safeT = 2.f; if (SafeGround() && stride.gait == Gait::Ground && World::RegionAt(stride.pos) == here) { prog.safe = stride.pos; prog.safeYaw = stride.yaw; } }
+		if ((saveT += dt) > 90.f && SafeGround()) { saveT = 0.f; wantSave = true; }
+	}
+	for (Note& n : quests.notes) { notes.push_back(std::move(n)); }
+	quests.notes.clear();
+
+	// Camera last, so it frames where everyone ended up.
+	if (pad.lock) { lock.Toggle(duel, lens, *probe); }
+	if (pad.cycle != 0 && lock.id >= 0) { lock.Cycle(duel, lens, *probe, pad.cycle > 0 ? 1 : -1); }
+	lock.Tick(dt, duel, lens, *probe, stride.pos);
+	LensInput li;
+	li.feet = stride.pos; li.vel = stride.vel; li.turn = pad.turn; li.look = pad.look; li.gait = stride.gait; li.sprinting = pad.sprint; li.grounded = stride.grounded;
+	li.hasHold = stride.hasHold; li.hold = stride.ledge; li.target = duel.Find(lock.id);
+	lens.Tick(dt, li, *probe, view);
+}
+} // namespace ab

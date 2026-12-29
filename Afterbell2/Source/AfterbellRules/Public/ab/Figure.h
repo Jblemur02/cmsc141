@@ -1,0 +1,149 @@
+#pragma once
+#include "ab/Kit.h"
+#include "ab/Stride.h"
+#include <array>
+
+namespace ab
+{
+struct Thing;
+
+/** Everyone who can be drawn. */
+enum class Look : uint8_t
+{
+	Ren, Sister, Town0, Town1, Town2, Town3, Town4, Town5, Cat, Deer, Gull, Shade,
+	Watchman, Halberdier, Slinger, Chanter, Hound, Bulwark, Veiled, Husk, Singer, Dummy,
+	Bellkeeper, SilkWidow, AntlerKing, MothOracle, PorcelainRegent, KeelEater, KilnSaint, GlassDancer, SnowMarshal, MuteChoir, GateSculptor, LastFerryman, Count
+};
+constexpr int kLooks = static_cast<int>(Look::Count);
+
+/** Rigid body parts. Limbs hang along -Z from their joint, X points forward. Animals use the arms as front legs. */
+enum class Joint : uint8_t
+{
+	Pelvis, Chest, Head, ArmL, ForeL, HandL, ArmR, ForeR, HandR, LegL, ShinL, FootL, LegR, ShinR, FootR, Grip, GripL, Back, Tail,
+	ArmL2, ForeL2, HandL2, ArmR2, ForeR2, HandR2, ArmL3, ForeL3, HandL3, ArmR3, ForeR3, HandR3, Count
+};
+constexpr int kJoints = static_cast<int>(Joint::Count);
+AFTERBELLRULES_API const char* JointName(Joint j);
+
+/** Things that can be held. The first thirteen follow the Weapon list. The blade runs along +X from the hand, its edge faces +Y. */
+enum class Gear : uint8_t
+{
+	Refrain, TollGlaive, SpindleKnives, BriarSpear, DustFans, RegentSwords, AnchorAxe, CinderMaul, ShardRapier, FrostShield, HushBow, MasonStaff, OarOfNight,
+	WatchSword, Halberd, Sling, Censer, TowerShield, Hook, Halo, Arrow, Count, None = Count
+};
+constexpr int kGears = static_cast<int>(Gear::Count);
+
+struct Proportions
+{
+	float hip = 96.f, hipW = 9.f, waist = 16.f, shoulderZ = 33.f, shoulderW = 18.f, neck = 43.f;
+	float upper = 29.f, fore = 27.f, thigh = 45.f, shin = 43.f, ankle = 8.f;
+};
+struct FigureDef
+{
+	const char* id = "";
+	Proportions p;
+	float scale = 1.f;
+	bool beast = false;            // four legs
+	bool still = false;            // no legs to animate: posts and singers
+	int arms = 2;
+	int hands = 1;                 // 1, 2 or 3 as in WeaponDef
+	Gear main = Gear::None, off = Gear::None;
+	bool scarf = false, halo = false;
+	std::array<KitMesh, kJoints> parts;
+	size_t Triangles() const { size_t n = 0; for (const KitMesh& k : parts) { n += k.Triangles(); } return n; }
+};
+AFTERBELLRULES_API const FigureDef& GetFigure(Look l);
+AFTERBELLRULES_API const KitMesh& GetGear(Gear g);
+AFTERBELLRULES_API Look LookOf(Foe f);
+AFTERBELLRULES_API Look LookOf(Boss b);
+AFTERBELLRULES_API Look LookOf(const Thing& t);
+/** What a weapon puts in the left hand, if anything. */
+AFTERBELLRULES_API Gear OffHandOf(Weapon w);
+
+/** Everything the body needs to know about the frame. Built from the rules by the helpers below. */
+struct PoseInput
+{
+	Vec3 pos, vel;
+	float yaw = 0.f;
+	Act act = Act::Free;
+	float t = 0.f, hold = 0.f;     // time in the act, and its length
+	const Move* move = nullptr;
+	Gait gait = Gait::Ground;
+	float gaitT = 0.f, gaitHold = 0.f;
+	bool grounded = true, talking = false, armed = true;
+	Vec3 wall, ledge;
+	bool hasHold = false;
+	float look = 0.f;              // extra head turn in degrees
+	float arms[3] = {1.f, 1.f, 1.f}; // the Regent's arm pairs, 0 when broken
+	float awake = 0.f;
+	Gear main = Gear::None, off = Gear::None;
+	int hands = 1;
+};
+AFTERBELLRULES_API PoseInput PoseOf(const Hero& h, const Stride& s);
+AFTERBELLRULES_API PoseInput PoseOf(const Fighter& f, const BossFight* boss = nullptr);
+
+struct Frame3
+{
+	Mat3 m;
+	Vec3 pos;
+	Vec3 Apply(const Vec3& v) const { return m.Apply(v) + pos; }
+};
+
+/** A strip of cloth that trails behind its anchor. World space. */
+struct AFTERBELLRULES_API Ribbon
+{
+	std::vector<Vec3> p, old;
+	float link = 12.f, width = 15.f;
+	void Start(const Vec3& at, int links, float spacing, float w);
+	void Tick(float dt, const Vec3& at, const Vec3& away, const Vec3& wind, float floor, const Vec3& body, float keep);
+};
+
+/** All the numbers a pose is made of, so any two can be blended. Hands are measured from the chest joint, feet from the ground. */
+struct Stance
+{
+	Vec3 hip, pelvis, chest, head;          // offset, then angles as pitch, yaw, roll
+	Vec3 hand[2], foot[2];                  // left, right
+	Vec3 blade, edge, blade2;
+	Vec3 whole;                             // turns the entire figure about its middle
+	float toe[2] = {0.f, 0.f};
+	float elbow = 0.f, elbowL = 0.f;        // 0 hangs, 1 lifted
+	float join = 0.f;                       // left hand sits on the shaft
+	float pivot = 90.f, lift = 0.f;
+};
+
+/** Turns rules state into joint frames. One per visible character. Frames are relative to the feet, X forward. */
+class AFTERBELLRULES_API Animator
+{
+public:
+	std::array<Frame3, kJoints> joints;
+	Ribbon scarf[2];
+	float scale = 1.f;
+	int footfalls = 0;               // grows each time a foot lands
+
+	void Reset(Look l) { look = l; fresh = true; phase = 0.f; }
+	void Tick(float dt, const PoseInput& in, const IWorldProbe* probe = nullptr);
+	/** Frame of a joint in the world. */
+	Frame3 World(Joint j) const;
+	/** Ends of the main blade, for trails. */
+	void Blade(Vec3& a, Vec3& b) const;
+	Look Who() const { return look; }
+
+private:
+	void Solve(const Stance& s, const FigureDef& d);
+	void Beast(const PoseInput& in, const FigureDef& d);
+	Stance Want(const PoseInput& in, const FigureDef& d, float& rate);
+	Stance Rest(const PoseInput& in, const FigureDef& d) const;
+	void Strike(Stance& s, const PoseInput& in, const FigureDef& d) const;
+	void Limb(const Vec3& a, const Vec3& target, float l0, float l1, const Vec3& pole, Joint upper, Joint lower, Joint end, const Vec3& fwd, bool leg);
+
+	Look look = Look::Ren;
+	bool fresh = true;
+	float phase = 0.f, clock = 0.f, climb = 0.f, drop[2] = {0.f, 0.f}, run = 0.f;
+	Stance now;
+	Vec3 at, lastPos;
+	float facing = 0.f;
+	Gear held = Gear::None, stowed = Gear::None;
+};
+/** Length of a held thing from the hand to its tip. */
+AFTERBELLRULES_API float GearReach(Gear g);
+} // namespace ab

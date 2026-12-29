@@ -1,0 +1,153 @@
+#pragma once
+#include "ab/Duel.h"
+#include "ab/Lens.h"
+#include "ab/Progress.h"
+#include "ab/Quests.h"
+#include "ab/Stride.h"
+#include "ab/World.h"
+
+namespace ab
+{
+/** One frame of player intent, already mapped from keyboard, mouse or gamepad. Fields without "Held" are presses. */
+struct Pad
+{
+	Vec3 move;                       // world direction, 0..1
+	float turn = 0.f, look = 0.f;    // camera, in degrees
+	bool sprint = false, jump = false, jumpHeld = false, slide = false, slideHeld = false, dodge = false;
+	bool light = false, lightHeld = false, heavy = false, heavyHeld = false, guard = false, lock = false;
+	bool echo = false, echoHeld = false, awaken = false, swap = false, sheathe = false, heal = false, interact = false;
+	int art = -1, cycle = 0;
+};
+
+enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose };
+struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
+
+enum class Phase : uint8_t { Title, Intro, Play, Dead };
+
+/** A running trial or practice bout. */
+struct Trial
+{
+	std::string id;
+	bool race = false;
+	int wave = 0;
+	float t = 0.f, limit = 0.f, gap = 0.f;
+	size_t mark = 0;
+	std::vector<Vec3> course;
+	bool On() const { return !id.empty(); }
+};
+
+/**
+ * The whole game apart from presentation. Each frame the host writes the hero's position, velocity and floor into
+ * `stride`, calls Tick, then moves the hero by HeroVelocity() or to `stride.pos` when `placed` is set.
+ */
+class AFTERBELLRULES_API Game
+{
+public:
+	World* world = nullptr;
+	const IWorldProbe* probe = nullptr;
+	SkillGraph graph;
+	SkillBook book;
+	Progress prog;
+	QuestLog quests;
+	Duel duel;
+	Stride stride;
+	Lens lens;
+	LockOn lock;
+	ViewOptions view;
+	Trial trial;
+	Phase phase = Phase::Title;
+	float phaseT = 0.f;
+
+	std::vector<Note> notes;             // drained by the interface
+	std::vector<Event> events;           // combat events of this frame, for sound and effects
+	std::vector<StepEvent> steps;        // traversal events of this frame
+	Prompt prompt;
+	std::string atShrine;                // set when a rest opens the shrine menu, cleared by the interface
+	bool choosing = false;               // the Ferryman's question is open
+	bool placed = false;                 // the rules moved the hero, so the host must follow stride.pos
+	bool wantSave = false;
+	uint32_t worldStamp = 1;             // grows whenever world layers change
+	bool travelling = false;             // waiting for the host to stream the destination
+	Vec3 travelTo;
+	float travelYaw = 0.f;
+	Vec3 wind;                           // current gust
+	bool tideHigh = false;
+	float tideLeft = 100.f;
+	std::vector<Vec3> prints;            // visible tracks to a bounty
+	std::vector<int> revealed;           // healing supplies shown by Scavenger
+	bool hinting = true;
+
+	Game() = default;
+	Game(const Game&) = delete;
+	Game& operator=(const Game&) = delete;
+	bool Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std::string& error);
+	void NewGame();
+	bool LoadGame(std::string_view main, std::string_view backup, std::string& error);
+	std::string SaveText();
+	void Tick(float dt, const Pad& pad);
+	void SkipIntro();
+
+	/** Movement for the host to apply this frame, before collision. */
+	Vec3 HeroVelocity() const;
+	Vec3 HeroExtra() const { return (duel.hero.vel + duel.hero.push) * duel.MotionScale() + brush; }
+	/** No threats, both feet down. Refunds, travel and loadouts ask for this. */
+	bool SafeGround() const;
+
+	// Shrine and menu actions. Each returns false, with a note, when it is not allowed right now.
+	bool BuySkill(int node);
+	bool BuyRoute(int target);
+	int RefundSkill(int node);
+	bool Equip(int slot, Weapon w);
+	bool EquipArt(int slot, int art);
+	bool SetModifier(Weapon w, int modifier);
+	bool SetAlternate(Weapon w, bool on);
+	bool Travel(const std::string& id);
+	void Arrive();                       // host calls this once the destination has streamed in
+	bool Rematch(Boss b);
+	void Choose(Ending e);
+	void Respawn();
+
+	std::vector<Stop> Stops() const;
+	bool MapSeen(const Vec3& p) const;
+	Vec3 ThingPos(size_t i) const;       // residents walk
+	bool ThingShown(size_t i) const;
+	Vec3 Ferry() const;
+	float WaterLevel(const Vec3& p) const;
+	float Scale() const { return 1.f + 0.05f * static_cast<float>(prog.BossCount()); }
+	int XpNext() const { return Progress::CostOf(std::min(prog.level, kMaxLevel - 1)); }
+	int Unspent() const { return prog.Points() - book.Count(); }
+	bool BossReady(Boss b) const;
+	double Clock() const { return clock; }
+
+private:
+	void Place(const Vec3& p, float yaw);
+	void ApplyLoadout();
+	void ApplyWorld();
+	void Say(NoteKind k, std::string a, std::string b = {}) { notes.push_back({k, std::move(a), std::move(b)}); }
+	void GiveXp(int amount, const char* why);
+	void Drain();
+	void Spawn(float dt);
+	void MoveFoes(float dt);
+	void Bosses();
+	void FindPrompt();
+	void Interact();
+	void Rest(const Thing& t);
+	void Trials(float dt);
+	void StartTrial(const Thing& t);
+	void Tracks(float dt);
+	void Weather(float dt);
+	bool CanAct(const char* what);
+	std::string Voice(const Thing& t) const;
+
+	struct Live { bool out = false, beaten = false; float walk = 0.f; };
+	std::vector<Live> live;
+	std::set<std::string> taken;         // supplies used since the last rest
+	double clock = 0.0;
+	float safeT = 0.f, saveT = 0.f, tracksT = 0.f, lanternT = 0.f, gustT = 6.f;
+	int rematch = -1, lastBoss = -1, spoke = 0;
+	Region here = Region::Count;
+	Vec3 brush;                          // gentle push away from bodies
+	bool postBoss = false;
+	Vec3 postPos;
+};
+} // namespace ab

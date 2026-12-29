@@ -1,0 +1,88 @@
+// Writes posed characters in the preview format: one line-up of everyone, one sheet of Ren's poses.
+#include "ab/Figure.h"
+#include "ab/World.h"
+#include <cstdio>
+#include <string>
+using namespace ab;
+static void U(FILE* f, uint32_t v) { std::fwrite(&v, 4, 1, f); }
+static void F(FILE* f, float v) { std::fwrite(&v, 4, 1, f); }
+struct Baked { std::vector<MeshPart> parts; };
+static void Put(Baked& o, const KitMesh& k, const Frame3& f, float s)
+{
+	for (const MeshPart& p : k.parts)
+	{
+		MeshPart* into = nullptr;
+		for (MeshPart& q : o.parts) { if (q.mat == p.mat) { into = &q; } }
+		if (!into) { o.parts.emplace_back(); into = &o.parts.back(); into->mat = p.mat; }
+		const uint32_t at = static_cast<uint32_t>(into->pos.size());
+		for (const Vec3& v : p.pos) { into->pos.push_back(f.Apply(v * s)); }
+		for (const Vec3& v : p.nrm) { into->nrm.push_back(f.m.Apply(v)); }
+		into->uv.insert(into->uv.end(), p.uv.begin(), p.uv.end());
+		for (const uint32_t i : p.idx) { into->idx.push_back(i + at); }
+	}
+}
+static Baked Bake(const Animator& a, const PoseInput& in)
+{
+	Baked o;
+	const FigureDef& d = GetFigure(a.Who());
+	for (int j = 0; j < kJoints; ++j) { Put(o, d.parts[static_cast<size_t>(j)], a.joints[static_cast<size_t>(j)], d.scale); }
+	if (in.main != Gear::None) { Put(o, GetGear(in.main), a.joints[static_cast<size_t>(Joint::Grip)], d.scale); }
+	if (in.off != Gear::None) { Put(o, GetGear(in.off), a.joints[static_cast<size_t>(Joint::GripL)], d.scale); }
+	if (d.halo || (a.Who() == Look::Ren && in.awake > 0.f && in.main == Gear::TollGlaive)) { Put(o, GetGear(Gear::Halo), a.joints[static_cast<size_t>(Joint::Back)], d.scale); }
+	if (d.scarf) { Builder b; const Mat3 back = Mat3::From({0.f, -in.yaw, 0.f}); for (const Ribbon& r : a.scarf) { std::vector<Vec3> l; for (const Vec3& v : r.p) { l.push_back(back.Apply(v - in.pos)); } b.Cloth(Mat::ClothTeal, l, Norm(Vec3(0.2f, 0.5f, 0.8f)), r.width); } KitMesh k; k.parts = b.parts; Put(o, k, {}, 1.f); }
+	return o;
+}
+int main(int argc, char** argv)
+{
+	const std::string mode = argc > 2 ? argv[2] : "all";
+	std::vector<Baked> sheet;
+	std::vector<Vec3> spot;
+	std::vector<float> yaws;
+	const auto Pose = [&](Look l, PoseInput in, float settle, float x, float y)
+	{
+		Animator a; a.Reset(l);
+		in.pos = {x, y, 0.f};
+		const float turn = in.yaw;
+		const float t = in.t, g = in.gaitT;
+		for (float s = 0.f; s < settle; s += 1.f / 60.f) { in.t = std::max(0.f, t - settle + s); in.gaitT = std::max(0.f, g - settle + s); a.Tick(1.f / 60.f, in); }
+		in.t = t; in.gaitT = g; a.Tick(1.f / 60.f, in);
+		sheet.push_back(Bake(a, in)); spot.push_back({x, y, 0.f}); yaws.push_back(turn);
+	};
+	if (mode == "all") { for (int i = 0; i < kLooks; ++i) { const FigureDef& d = GetFigure(static_cast<Look>(i)); PoseInput in; in.yaw = 0.f; in.main = d.main; in.off = d.off; in.hands = d.hands; const bool boss = i >= static_cast<int>(Look::Bellkeeper); const int n = boss ? i - static_cast<int>(Look::Bellkeeper) : i; Pose(static_cast<Look>(i), in, 0.8f, boss ? -900.f - 520.f * static_cast<float>(n / 6) : -260.f * static_cast<float>(n / 8), boss ? static_cast<float>(n % 6) * 420.f : static_cast<float>(n % 8) * 170.f); std::printf("%-16s %zu tris\n", d.id, d.Triangles()); } }
+	else if (mode == "pair") { for (int i = 0; i < 4; ++i) { const Look l = i < 2 ? Look::Ren : Look::Bellkeeper; const FigureDef& d = GetFigure(l); PoseInput in; in.yaw = i % 2 ? 180.f : 0.f; in.main = d.main; in.hands = d.hands; Pose(l, in, 1.2f, 0.f, 150.f * static_cast<float>(i) + (i > 1 ? 80.f : 0.f)); } }
+	else if (mode == "gait")
+	{
+		const Gait gs[] = {Gait::Ground, Gait::Ground, Gait::Ground, Gait::Air, Gait::Slide, Gait::Roll, Gait::Vault, Gait::Climb, Gait::Ledge, Gait::Mantle, Gait::WallRun, Gait::Swing, Gait::Dash, Gait::Cloud, Gait::Hook, Gait::Swim};
+		for (int i = 0; i < 16; ++i) { PoseInput in; in.main = Gear::Refrain; in.gait = gs[i]; in.gaitT = 0.3f; in.gaitHold = 0.7f; in.grounded = i < 3 || i == 4 || i == 5; in.vel = i == 0 ? Vec3(170.f, 0.f, 0.f) : i == 1 ? Vec3(560.f, 0.f, 0.f) : i == 2 ? Vec3(900.f, 0.f, 0.f) : i == 3 ? Vec3(500.f, 0.f, 300.f) : Vec3(700.f, 0.f, 0.f); in.wall = {0.f, 1.f, 0.f}; in.ledge = {0.f, 0.f, 188.f}; Pose(Look::Ren, in, 0.62f, -260.f * static_cast<float>(i / 8), static_cast<float>(i % 8) * 190.f); if (gs[i] == Gait::Ledge) { } }
+	}
+	else
+	{
+		// Each weapon: idle, guard, wind-up, mid cut, finisher.
+		for (int w = 0; w < kWeapons; ++w)
+		{
+			const WeaponDef& d = GetWeapon(static_cast<Weapon>(w));
+			for (int k = 0; k < 6; ++k)
+			{
+				PoseInput in; in.main = static_cast<Gear>(w); in.off = OffHandOf(static_cast<Weapon>(w)); in.hands = d.hands; in.awake = k == 5 ? 1.f : 0.f;
+				if (k == 1) { in.act = Act::Guard; in.t = 0.5f; }
+				if (k >= 2) { in.act = Act::Attack; in.move = k < 4 ? &d.light[0] : (k == 4 ? &d.heavy : &d.finisher); const Strike& s = in.move->strikes[0]; in.t = k == 2 ? s.t0 : (s.t0 + s.t1) * 0.5f; }
+				Pose(Look::Ren, in, 0.6f, -300.f * static_cast<float>(w), static_cast<float>(k) * 300.f);
+			}
+		}
+	}
+	FILE* f = std::fopen(argc > 1 ? argv[1] : "figures.bin", "wb");
+	if (!f) { return 1; }
+	U(f, kMats);
+	for (int i = 0; i < kMats; ++i) { const MatDef& m = GetMat(static_cast<Mat>(i)); for (const float v : {m.r, m.g, m.b, m.rough, m.metal, m.glow, m.tile, static_cast<float>(m.pattern)}) { F(f, v); } }
+	U(f, static_cast<uint32_t>(sheet.size()));
+	for (const Baked& b : sheet)
+	{
+		U(f, static_cast<uint32_t>(b.parts.size()));
+		for (const MeshPart& p : b.parts) { U(f, static_cast<uint32_t>(p.mat)); U(f, static_cast<uint32_t>(p.pos.size())); U(f, static_cast<uint32_t>(p.idx.size())); for (const Vec3& v : p.pos) { F(f, v.x); F(f, v.y); F(f, v.z); } for (const Vec3& v : p.nrm) { F(f, v.x); F(f, v.y); F(f, v.z); } for (const Vec2& v : p.uv) { F(f, v.x); F(f, v.y); } for (const uint32_t v : p.idx) { U(f, v); } }
+	}
+	U(f, static_cast<uint32_t>(sheet.size()));
+	for (size_t i = 0; i < sheet.size(); ++i) { U(f, static_cast<uint32_t>(i)); U(f, 0); for (const float v : {spot[i].x, spot[i].y, 0.f, yaws[i], 1.f, 1.f, 1.f}) { F(f, v); } }
+	U(f, 2); for (int i = 0; i < 4; ++i) { F(f, 0.f); } for (int i = 0; i < 4; ++i) { U(f, static_cast<uint32_t>(Mat::Sand)); }
+	std::fclose(f);
+	return 0;
+}

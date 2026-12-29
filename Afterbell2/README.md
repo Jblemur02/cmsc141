@@ -1,0 +1,54 @@
+# Afterbell
+
+An open-world parkour and sword-combat game for Windows, made with Unreal Engine 5. You can also play it in a browser, streamed from a Windows PC.
+
+**Where it stands:** the game's rules, world, story, menus, models and sounds are written and pass their tests outside Unreal. The Unreal project is complete as source code, but nobody has compiled or opened it in Unreal yet. There is no packaged game to download. [Docs/Status.md](Docs/Status.md) lists what is done, what was tested and what is left.
+
+## Play it on your Windows PC
+
+1. Install the programs listed in [Docs/Build.md](Docs/Build.md#what-you-need).
+2. Open PowerShell in this folder and run:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope Process Bypass
+   .\Scripts\Setup.ps1
+   ```
+
+   This compiles the project and makes its models, sounds, materials and map. The first run takes a long time.
+3. Open `Afterbell.uproject` and press **Play**.
+
+To get a standalone game, run `.\Scripts\Package.ps1`. To play in a browser, see [Docs/BrowserPlay.md](Docs/BrowserPlay.md).
+
+## Controls
+
+Every action can be changed under **Pause > Controls**.
+
+| Action | Keyboard and mouse | Gamepad (Xbox names) |
+|---|---|---|
+| Move, look | WASD, mouse | Left stick, right stick |
+| Sprint, wall run | Shift | L3 |
+| Jump, climb, fly | Space | A |
+| Slide, drop from a wall | Ctrl | B while sprinting or on a wall |
+| Dodge, air dash | C | B |
+| Light, heavy attack | Left mouse, F | RB, RT |
+| Guard, parry | Right mouse | LB |
+| Spend a charge, awaken | E, Q | LT, LB + LT |
+| Lock on, change target | Middle mouse, wheel | R3, flick the right stick |
+| Swap weapon, sheathe | X, V | Y, LB + Y |
+| Interact, heal | R, H | X, X with nothing in reach |
+| Spirit arts | 1 to 4 | D-pad |
+| Skill map, map, pause | K, M, Esc | Pause menu, View, Menu |
+
+In a browser, P also pauses, because the browser keeps Esc for itself.
+
+## What is in this folder
+
+| Folder | Contents |
+|---|---|
+| `Source/AfterbellRules` | The whole game without Unreal: movement, combat, skills, quests, land, menus, sound. Plain C++20 |
+| `Source/Afterbell` | The Unreal side: character, camera, saves, streaming, drawing |
+| `Source/AfterbellEditor` | Turns the rules' models, sounds and tables into Unreal assets |
+| `Content` | The skill list, fonts, textures and the setup script. `Setup.ps1` makes the rest |
+| `Scripts` | Setup, packaging, tests and browser play |
+| `Tools/Offline` | Tests that run without Unreal |
+| `Docs` | Build guide, browser play, design notes, status and credits |

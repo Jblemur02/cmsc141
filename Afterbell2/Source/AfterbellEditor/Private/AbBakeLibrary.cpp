@@ -1,0 +1,574 @@
+#include "AbBakeLibrary.h"
+#include "AbConvert.h"
+#include "AbData.h"
+#include "AbTile.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Editor.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/FileHelper.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "Sound/SoundWave.h"
+#include "StaticMeshAttributes.h"
+#include "UObject/Package.h"
+#include "WorldPartition/DataLayer/DataLayerAsset.h"
+#include "ab/Cast.h"
+#include "ab/Figure.h"
+#include "ab/Screens.h"
+#include "ab/Skills.h"
+#include "ab/Sound.h"
+#include "ab/World.h"
+
+namespace
+{
+const TCHAR* const kData = TEXT("/Game/Afterbell/Data");
+const TCHAR* const kBaked = TEXT("/Game/Afterbell/Baked");
+
+const ab::World& Land()
+{
+	static TUniquePtr<ab::World> World;
+	if (!World) { World = MakeUnique<ab::World>(); World->Build(); }
+	return *World;
+}
+
+/** Finds or creates an asset. `bNew` tells whether its values are still the class defaults. */
+template <class T> T* Asset(const FString& Folder, const FString& Name, bool& bNew)
+{
+	const FString Path = Folder / Name;
+	bNew = false;
+	if (T* Old = LoadObject<T>(nullptr, *(Path + TEXT(".") + Name), nullptr, LOAD_NoWarn | LOAD_Quiet)) { return Old; }
+	UPackage* Package = CreatePackage(*Path);
+	T* Made = NewObject<T>(Package, FName(*Name), RF_Public | RF_Standalone);
+	FAssetRegistryModule::AssetCreated(Made);
+	bNew = true;
+	return Made;
+}
+void Touch(UObject* Object) { Object->MarkPackageDirty(); }
+
+// ---- Meshes ----
+
+struct FCorner { FVector3f Pos, Normal; FVector2f UV; FVector4f Colour = FVector4f(1.f, 1.f, 1.f, 1.f); };
+struct FPart { FName Slot; UMaterialInterface* Material = nullptr; TArray<FCorner> Corners; TArray<uint32> Faces; };
+enum class ESolid : uint8 { None, Hulls, Exact };
+
+template <class T> void SetNanite(T* Mesh, bool bOn)
+{
+	// The setting moved behind functions in newer engine versions.
+	if constexpr (requires { Mesh->SetNaniteSettings(Mesh->GetNaniteSettings()); })
+	{
+		auto Settings = Mesh->GetNaniteSettings();
+		Settings.bEnabled = bOn;
+		Mesh->SetNaniteSettings(Settings);
+	}
+	else { Mesh->NaniteSettings.bEnabled = bOn; }
+}
+
+UStaticMesh* MakeMesh(const FString& Folder, const FString& Name, const TArray<FPart>& Parts, const std::vector<ab::Hull>* Hulls, ESolid Solid, bool bNanite)
+{
+	bool bNew = false;
+	UStaticMesh* Mesh = Asset<UStaticMesh>(Folder, Name, bNew);
+	Mesh->PreEditChange(nullptr);
+	Mesh->SetNumSourceModels(1);
+	FMeshBuildSettings& Build = Mesh->GetSourceModel(0).BuildSettings;
+	Build.bRecomputeNormals = false; Build.bRecomputeTangents = true; Build.bUseMikkTSpace = true; Build.bRemoveDegenerates = true;
+	Build.bGenerateLightmapUVs = false; Build.bUseFullPrecisionUVs = true;
+	TArray<FStaticMaterial> Slots;
+	FMeshDescription* Desc = Mesh->CreateMeshDescription(0);
+	FStaticMeshAttributes Attributes(*Desc);
+	Attributes.Register();
+	TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
+	TVertexInstanceAttributesRef<FVector3f> Normals = Attributes.GetVertexInstanceNormals();
+	TVertexInstanceAttributesRef<FVector2f> UVs = Attributes.GetVertexInstanceUVs();
+	TVertexInstanceAttributesRef<FVector4f> Colours = Attributes.GetVertexInstanceColors();
+	TPolygonGroupAttributesRef<FName> Names = Attributes.GetPolygonGroupMaterialSlotNames();
+	UVs.SetNumChannels(1);
+	for (const FPart& P : Parts)
+	{
+		const FPolygonGroupID Group = Desc->CreatePolygonGroup();
+		Names[Group] = P.Slot;
+		Slots.Add(FStaticMaterial(P.Material, P.Slot, P.Slot));
+		TArray<FVertexInstanceID> Made;
+		Made.Reserve(P.Corners.Num());
+		for (const FCorner& C : P.Corners)
+		{
+			const FVertexID Vertex = Desc->CreateVertex();
+			Positions[Vertex] = C.Pos;
+			const FVertexInstanceID Corner = Desc->CreateVertexInstance(Vertex);
+			Normals[Corner] = C.Normal; UVs.Set(Corner, 0, C.UV); Colours[Corner] = C.Colour;
+			Made.Add(Corner);
+		}
+		for (int32 I = 0; I + 2 < P.Faces.Num(); I += 3)
+		{
+			const uint32 A = P.Faces[I], B = P.Faces[I + 1], C = P.Faces[I + 2];
+			if (A != B && B != C && A != C) { const FVertexInstanceID Three[3] = {Made[A], Made[B], Made[C]}; Desc->CreateTriangle(Group, MakeArrayView(Three, 3)); }
+		}
+	}
+	Mesh->CommitMeshDescription(0);
+	Mesh->SetStaticMaterials(Slots);
+	SetNanite(Mesh, bNanite);
+
+	Mesh->CreateBodySetup();
+	UBodySetup* Body = Mesh->GetBodySetup();
+	Body->Modify();
+	Body->RemoveSimpleCollision();
+	Body->CollisionTraceFlag = Solid == ESolid::Exact ? CTF_UseComplexAsSimple : CTF_UseSimpleAsComplex;
+	if (Solid == ESolid::Hulls && Hulls)
+	{
+		for (const ab::Hull& H : *Hulls)
+		{
+			FKConvexElem Convex;
+			for (const ab::Vec3& P : H.pts) { Convex.VertexData.Add(AbTo::Vec(P)); }
+			Convex.UpdateElemBox();
+			Body->AggGeom.ConvexElems.Add(Convex);
+		}
+	}
+	Body->InvalidatePhysicsData();
+	Mesh->Build(true);
+	Body->CreatePhysicsMeshes();
+	Mesh->PostEditChange();
+	Touch(Mesh);
+	return Mesh;
+}
+
+/** A model from the rules. Parts that share a material share a slot. */
+UStaticMesh* FromKit(const FString& Folder, const FString& Name, const ab::KitMesh& Kit, const TArray<TObjectPtr<UMaterialInterface>>& Materials, ESolid Solid, bool bNanite)
+{
+	if (Kit.parts.empty()) { return nullptr; }
+	TArray<FPart> Parts;
+	for (const ab::MeshPart& In : Kit.parts)
+	{
+		const int32 M = static_cast<int32>(In.mat);
+		const FName Slot = AbTo::Name(ab::GetMat(In.mat).id);
+		FPart* Out = Parts.FindByPredicate([Slot](const FPart& P) { return P.Slot == Slot; });
+		if (!Out) { Out = &Parts.AddDefaulted_GetRef(); Out->Slot = Slot; Out->Material = Materials.IsValidIndex(M) ? Materials[M].Get() : nullptr; }
+		const uint32 Base = static_cast<uint32>(Out->Corners.Num());
+		for (size_t I = 0; I < In.pos.size(); ++I)
+		{
+			FCorner& C = Out->Corners.AddDefaulted_GetRef();
+			C.Pos = FVector3f(In.pos[I].x, In.pos[I].y, In.pos[I].z); C.Normal = FVector3f(In.nrm[I].x, In.nrm[I].y, In.nrm[I].z); C.UV = FVector2f(In.uv[I].x, In.uv[I].y);
+		}
+		for (const uint32_t I : In.idx) { Out->Faces.Add(Base + I); }
+	}
+	return MakeMesh(Folder, Name, Parts, &Kit.solids, Solid == ESolid::Hulls && Kit.solids.empty() ? ESolid::None : Solid, bNanite);
+}
+
+FVector4f GroundColour(float X, float Y, float Z, float Up)
+{
+	const ab::Mat M = ab::World::GroundMat(X, Y, Z, Up);
+	const ab::MatDef& D = ab::GetMat(M);
+	const bool bPaved = M == ab::Mat::Cobble || M == ab::Mat::Basalt;
+	return FVector4f(D.r, D.g, D.b, bPaved ? 1.f : 0.f);
+}
+FVector3f GroundNormal(float X, float Y, float Step)
+{
+	const ab::Vec3 N = ab::Norm({ab::World::Height(X - Step, Y) - ab::World::Height(X + Step, Y), ab::World::Height(X, Y - Step) - ab::World::Height(X, Y + Step), 2.f * Step});
+	return FVector3f(N.x, N.y, N.z);
+}
+
+// ---- Tables ----
+
+UAbAttack* Attack(const FString& Folder, const ab::Move& M)
+{
+	if (!M.id || !M.id[0]) { return nullptr; }
+	bool bNew = false;
+	const FString Id = AbTo::Str(M.id);
+	UAbAttack* A = Asset<UAbAttack>(Folder, TEXT("DA_") + Id.Replace(TEXT("."), TEXT("_")).Replace(TEXT(" "), TEXT("_")), bNew);
+	if (bNew)
+	{
+		A->Id = FName(*Id); A->Length = M.total; A->ChainAt = M.chainAt; A->CancelAt = M.cancelAt; A->Lunge = M.lunge;
+		for (const ab::Strike& S : M.strikes) { FAbStrikeWindow& W = A->Windows.AddDefaulted_GetRef(); W.Start = S.t0; W.End = S.t1; W.Damage = S.damage; W.GuardDamage = S.guard; }
+		Touch(A);
+	}
+	return A;
+}
+FText Words(const char* S) { return FText::FromString(AbTo::Str(S)); }
+} // namespace
+
+UAbCatalogue* UAbBakeLibrary::Catalogue()
+{
+	bool bNew = false;
+	return Asset<UAbCatalogue>(kData, TEXT("DA_Catalogue"), bNew);
+}
+
+TArray<FString> UAbBakeLibrary::MaterialRows()
+{
+	static const TCHAR* Patterns[] = {TEXT("Plain"), TEXT("Tiles"), TEXT("Planks"), TEXT("Blocks"), TEXT("Weave"), TEXT("Ground"), TEXT("Foliage"), TEXT("Bark"), TEXT("Swirl"), TEXT("Water"), TEXT("Paper")};
+	TArray<FString> Out;
+	for (int32 I = 0; I < ab::kMats; ++I)
+	{
+		const ab::MatDef& M = ab::GetMat(static_cast<ab::Mat>(I));
+		Out.Add(FString::Printf(TEXT("%s|%f|%f|%f|%f|%f|%f|%s|%d"), *AbTo::Str(M.id), M.r, M.g, M.b, M.rough, M.metal, M.glow, Patterns[static_cast<int32>(M.pattern)], M.twoSided ? 1 : 0));
+	}
+	return Out;
+}
+TArray<FString> UAbBakeLibrary::LayerRows()
+{
+	TArray<FString> Out;
+	for (int32 I = 0; I < ab::kLayers; ++I) { Out.Add(AbTo::Str(ab::LayerName(static_cast<ab::Layer>(I)))); }
+	return Out;
+}
+
+FString UAbBakeLibrary::BakeSkills(const FString& JsonFile)
+{
+	FString Json, Error;
+	if (!FFileHelper::LoadFileToString(Json, *JsonFile)) { return TEXT("Cannot read ") + JsonFile; }
+	bool bNew = false;
+	UAbSkillMap* Map = Asset<UAbSkillMap>(kData, TEXT("DA_Skills"), bNew);
+	if (!Map->Import(Json, Error)) { return Error.IsEmpty() ? FString(TEXT("The file is not valid")) : Error; }
+	Touch(Map);
+	UAbCatalogue* Book = Catalogue();
+	Book->Skills = Map;
+	Touch(Book);
+	return FString();
+}
+
+int32 UAbBakeLibrary::BakeTables()
+{
+	UAbCatalogue* Book = Catalogue();
+	const FString Attacks = FString(kData) / TEXT("Attacks");
+	bool bNew = false;
+	int32 Count = 0;
+	Book->Tuning = Asset<UAbTuning>(kData, TEXT("DA_Tuning"), bNew);
+	if (bNew) { Book->Tuning->Fill(); Touch(Book->Tuning); ++Count; }
+	Book->Presentation = Asset<UAbPresentation>(kData, TEXT("DA_Presentation"), bNew);
+	if (bNew) { Book->Presentation->Fill(); Touch(Book->Presentation); ++Count; }
+
+	Book->Weapons.SetNum(ab::kWeapons);
+	for (int32 I = 0; I < ab::kWeapons; ++I)
+	{
+		const ab::WeaponDef& D = ab::GetWeapon(static_cast<ab::Weapon>(I));
+		const FString Id = AbTo::Str(D.id);
+		UAbWeapon* W = Asset<UAbWeapon>(FString(kData) / TEXT("Weapons"), TEXT("DA_Weapon_") + Id, bNew);
+		if (bNew)
+		{
+			W->Id = FName(*Id); W->Name = Words(D.name); W->Description = Words(D.text);
+			W->FirstModifier = D.mods[0].value; W->SecondModifier = D.mods[1].value; W->TrialGoal = D.trialGoal;
+			for (const ab::Move* M : {&D.light[0], &D.light[1], &D.light[2], &D.heavy, &D.finisher, &D.plunge}) { if (UAbAttack* A = Attack(Attacks, *M)) { W->Attacks.Add(A); } }
+			bool bNewForm = false;
+			W->Transformation = Asset<UAbTransformation>(FString(kData) / TEXT("Weapons"), TEXT("DA_Awakened_") + Id, bNewForm);
+			W->Transformation->Weapon = FName(*Id); W->Transformation->Name = Words(D.awakening);
+			Touch(W->Transformation); Touch(W);
+			++Count;
+		}
+		Book->Weapons[I] = W;
+	}
+	Book->Bosses.SetNum(ab::kBosses);
+	for (int32 I = 0; I < ab::kBosses; ++I)
+	{
+		const ab::BossDef& D = ab::GetBoss(static_cast<ab::Boss>(I));
+		UAbFoe* F = Asset<UAbFoe>(FString(kData) / TEXT("Bosses"), TEXT("DA_Boss_") + AbTo::Str(D.id), bNew);
+		if (bNew)
+		{
+			F->Id = AbTo::Name(D.id); F->Name = Words(D.name); F->bBoss = true;
+			F->Health = D.health; F->Guard = D.guard; F->Speed = D.speed; F->PreferredRange = D.preferred; F->PauseBetweenAttacks = D.pause;
+			for (const ab::BossMove& M : D.moves) { if (UAbAttack* A = Attack(Attacks, M.move)) { F->Attacks.Add(A); } }
+			Touch(F); ++Count;
+		}
+		Book->Bosses[I] = F;
+	}
+	const int32 Kinds = static_cast<int32>(ab::Foe::Boss);
+	Book->Foes.SetNum(Kinds);
+	for (int32 I = 0; I < Kinds; ++I)
+	{
+		const ab::FoeDef& D = ab::GetFoe(static_cast<ab::Foe>(I));
+		UAbFoe* F = Asset<UAbFoe>(FString(kData) / TEXT("Foes"), TEXT("DA_Foe_") + AbTo::Str(D.id), bNew);
+		if (bNew)
+		{
+			F->Id = AbTo::Name(D.id); F->Name = Words(D.name);
+			F->Health = D.health; F->Guard = D.guard; F->Speed = D.speed; F->PreferredRange = D.preferred; F->PauseBetweenAttacks = D.pause;
+			for (const ab::Move& M : D.moves) { if (UAbAttack* A = Attack(Attacks, M)) { F->Attacks.Add(A); } }
+			Touch(F); ++Count;
+		}
+		Book->Foes[I] = F;
+	}
+	Book->Encounters = Asset<UAbEncounters>(kData, TEXT("DA_Encounters"), bNew);
+	if (bNew)
+	{
+		for (const ab::Encounter& E : Land().encounters)
+		{
+			FAbEncounterRow& Row = Book->Encounters->Rows.AddDefaulted_GetRef();
+			Row.Id = AbTo::Name(E.id); Row.Name = FText::FromString(AbTo::Str(E.name)); Row.Location = AbTo::Vec(E.pos); Row.Radius = E.radius;
+			for (const ab::Foe F : E.foes) { Row.Foes.Add(AbTo::Name(ab::GetFoe(F).id)); }
+		}
+		Touch(Book->Encounters); ++Count;
+	}
+	Touch(Book);
+	return Count;
+}
+
+int32 UAbBakeLibrary::BakeKit()
+{
+	UAbCatalogue* Book = Catalogue();
+	Book->Pieces.SetNum(ab::kPieces);
+	int32 Count = 0;
+	for (int32 I = 0; I < ab::kPieces; ++I)
+	{
+		const ab::KitMesh& Kit = ab::GetPiece(static_cast<ab::Piece>(I));
+		// Water, lava and mirrors move or reflect in their materials. Everything else is solid architecture, which suits Nanite.
+		bool bPlain = false;
+		for (const ab::MeshPart& P : Kit.parts) { bPlain |= P.mat == ab::Mat::Water || P.mat == ab::Mat::Lava || P.mat == ab::Mat::Mirror; }
+		Book->Pieces[I] = FromKit(FString(kBaked) / TEXT("Kit"), TEXT("SM_") + AbTo::Str(Kit.id), Kit, Book->KitMaterials, ESolid::Hulls, !bPlain);
+		Count += Book->Pieces[I] ? 1 : 0;
+	}
+	Touch(Book);
+	return Count;
+}
+
+int32 UAbBakeLibrary::BakeFigures()
+{
+	UAbCatalogue* Book = Catalogue();
+	Book->Joints.SetNum(ab::kLooks * ab::kJoints);
+	Book->Gear.SetNum(ab::kGears);
+	int32 Count = 0;
+	for (int32 L = 0; L < ab::kLooks; ++L)
+	{
+		const ab::FigureDef& D = ab::GetFigure(static_cast<ab::Look>(L));
+		const FString Id = AbTo::Str(D.id).Replace(TEXT(" "), TEXT("_"));
+		for (int32 J = 0; J < ab::kJoints; ++J)
+		{
+			const ab::KitMesh& Kit = D.parts[static_cast<size_t>(J)];
+			const FString Name = FString::Printf(TEXT("SM_%s_%s"), *Id, *AbTo::Str(ab::JointName(static_cast<ab::Joint>(J))));
+			Book->Joints[L * ab::kJoints + J] = FromKit(FString(kBaked) / TEXT("Figures") / Id, Name, Kit, Book->BodyMaterials, ESolid::None, false);
+			Count += Kit.parts.empty() ? 0 : 1;
+		}
+	}
+	for (int32 I = 0; I < ab::kGears; ++I)
+	{
+		const ab::KitMesh& Kit = ab::GetGear(static_cast<ab::Gear>(I));
+		Book->Gear[I] = FromKit(FString(kBaked) / TEXT("Gear"), FString::Printf(TEXT("SM_Gear_%02d_%s"), I, *AbTo::Str(Kit.id)), Kit, Book->BodyMaterials, ESolid::None, false);
+		Count += Book->Gear[I] ? 1 : 0;
+	}
+	Touch(Book);
+	return Count;
+}
+
+int32 UAbBakeLibrary::BakeLand(int32 First, int32 Last)
+{
+	UAbCatalogue* Book = Catalogue();
+	constexpr int32 Squares = ab::kTiles * ab::kTiles, N = ab::kTileVerts;
+	Book->Land.SetNum(Squares);
+	Book->Water.SetNum(Squares);
+	const int32 WaterMat = static_cast<int32>(ab::Mat::Water);
+	UMaterialInterface* Wet = Book->KitMaterials.IsValidIndex(WaterMat) ? Book->KitMaterials[WaterMat].Get() : nullptr;
+	int32 Count = 0;
+	for (int32 X = FMath::Max(First, 0); X <= FMath::Min(Last, ab::kTiles - 1); ++X)
+	{
+		for (int32 Y = 0; Y < ab::kTiles; ++Y)
+		{
+			const FVector Base = AAbTile::Corner(X, Y);
+			const float Bx = static_cast<float>(Base.X), By = static_cast<float>(Base.Y);
+			TArray<FPart> Parts;
+			FPart& Ground = Parts.AddDefaulted_GetRef();
+			Ground.Slot = TEXT("Land"); Ground.Material = Book->LandMaterial;
+			for (int32 J = 0; J < N; ++J)
+			{
+				for (int32 I = 0; I < N; ++I)
+				{
+					const float Px = Bx + I * ab::kGrid, Py = By + J * ab::kGrid, Z = ab::World::Height(Px, Py);
+					FCorner& C = Ground.Corners.AddDefaulted_GetRef();
+					C.Pos = FVector3f(I * ab::kGrid, J * ab::kGrid, Z);
+					C.Normal = GroundNormal(Px, Py, 100.f);
+					C.UV = FVector2f(Px / 500.f, Py / 500.f);
+					C.Colour = GroundColour(Px, Py, Z, C.Normal.Z);
+				}
+			}
+			// Split along the (1,0)-(0,1) diagonal, the same way World::MeshHeight reads the grid.
+			for (int32 J = 0; J + 1 < N; ++J)
+			{
+				for (int32 I = 0; I + 1 < N; ++I)
+				{
+					const uint32 A = J * N + I, B = A + 1, C = A + N, D = C + 1;
+					Ground.Faces.Append({A, C, B, B, C, D});
+				}
+			}
+			Book->Land[AAbTile::Index(X, Y)] = MakeMesh(FString(kBaked) / TEXT("Land"), FString::Printf(TEXT("SM_Land_%02d_%02d"), X, Y), Parts, nullptr, ESolid::Exact, false);
+			++Count;
+
+			// Water, in 8 m panes where a pane is all open and in 2 m panes along the shore.
+			TArray<FPart> Sheets;
+			FPart& Sea = Sheets.AddDefaulted_GetRef();
+			Sea.Slot = TEXT("Water"); Sea.Material = Wet;
+			const auto Pane = [&](int32 I, int32 J, int32 Size, float Level)
+			{
+				const uint32 V = static_cast<uint32>(Sea.Corners.Num());
+				for (const FIntPoint& P : {FIntPoint(I, J), FIntPoint(I + Size, J), FIntPoint(I, J + Size), FIntPoint(I + Size, J + Size)})
+				{
+					FCorner& C = Sea.Corners.AddDefaulted_GetRef();
+					C.Pos = FVector3f(P.X * ab::kGrid, P.Y * ab::kGrid, Level); C.Normal = FVector3f(0.f, 0.f, 1.f);
+					C.UV = FVector2f((Bx + P.X * ab::kGrid) / 900.f, (By + P.Y * ab::kGrid) / 900.f);
+				}
+				Sea.Faces.Append({V, V + 2, V + 1, V + 1, V + 2, V + 3});
+			};
+			const auto Open = [&](int32 I, int32 J, float& Level)
+			{
+				const float Px = Bx + (I + 0.5f) * ab::kGrid, Py = By + (J + 0.5f) * ab::kGrid;
+				Level = ab::World::WaterAt(Px, Py);
+				// The harbor also needs panes over ground that only the high tide covers.
+				const float Rise = Level < 1.f ? ab::kTideRise * ab::World::TideShare(Px) : 0.f;
+				return Land().MeshHeight(Px, Py) < Level + Rise + 40.f;
+			};
+			for (int32 J = 0; J < N - 1; J += 4)
+			{
+				for (int32 I = 0; I < N - 1; I += 4)
+				{
+					float Levels[16];
+					bool bOpen[16], bAll = true;
+					for (int32 K = 0; K < 16; ++K) { bOpen[K] = Open(I + K % 4, J + K / 4, Levels[K]); bAll &= bOpen[K] && Levels[K] == Levels[0]; }
+					if (bAll) { Pane(I, J, 4, Levels[0]); }
+					else { for (int32 K = 0; K < 16; ++K) { if (bOpen[K]) { Pane(I + K % 4, J + K / 4, 1, Levels[K]); } } }
+				}
+			}
+			Book->Water[AAbTile::Index(X, Y)] = Sea.Faces.Num() > 0 ? MakeMesh(FString(kBaked) / TEXT("Water"), FString::Printf(TEXT("SM_Water_%02d_%02d"), X, Y), Sheets, nullptr, ESolid::None, false) : nullptr;
+		}
+	}
+	Touch(Book);
+	return Count;
+}
+
+bool UAbBakeLibrary::BakeFarLand()
+{
+	UAbCatalogue* Book = Catalogue();
+	constexpr int32 N = 129;
+	constexpr float Step = 2.f * ab::kHalfMap / (N - 1);
+	TArray<FPart> Parts;
+	Parts.SetNum(2);
+	FPart& Ground = Parts[0];
+	Ground.Slot = TEXT("Land"); Ground.Material = Book->LandMaterial;
+	for (int32 J = 0; J < N; ++J)
+	{
+		for (int32 I = 0; I < N; ++I)
+		{
+			const float X = -ab::kHalfMap + I * Step, Y = -ab::kHalfMap + J * Step;
+			// Each point takes the lowest land around it, and sinks a little more, so the coarse copy never pokes through the real one.
+			float Low = 1e9f;
+			for (int32 V = -4; V <= 4; ++V) { for (int32 U = -4; U <= 4; ++U) { Low = FMath::Min(Low, ab::World::Height(X + U * Step * 0.25f, Y + V * Step * 0.25f)); } }
+			FCorner& C = Ground.Corners.AddDefaulted_GetRef();
+			C.Pos = FVector3f(X, Y, Low - 150.f);
+			C.Normal = GroundNormal(X, Y, Step * 0.5f);
+			C.UV = FVector2f(X / 500.f, Y / 500.f);
+			C.Colour = GroundColour(X, Y, ab::World::Height(X, Y), C.Normal.Z);
+		}
+	}
+	for (int32 J = 0; J + 1 < N; ++J) { for (int32 I = 0; I + 1 < N; ++I) { const uint32 A = J * N + I; Ground.Faces.Append({A, A + N, A + 1, A + 1, A + N, A + N + 1}); } }
+	FPart& Sea = Parts[1];
+	const int32 WaterMat = static_cast<int32>(ab::Mat::Water);
+	Sea.Slot = TEXT("Water"); Sea.Material = Book->KitMaterials.IsValidIndex(WaterMat) ? Book->KitMaterials[WaterMat].Get() : nullptr;
+	// Columns at both ends of the tide's slope, so the material lifts this sheet exactly like the near water.
+	constexpr float Far = 1200000.f;
+	const float Columns[4] = {-Far, ab::kTideEdge - ab::kTideFade, ab::kTideEdge, Far};
+	for (const float X : Columns) { for (const float Y : {-Far, Far}) { FCorner& C = Sea.Corners.AddDefaulted_GetRef(); C.Pos = FVector3f(X, Y, -60.f); C.Normal = FVector3f(0.f, 0.f, 1.f); C.UV = FVector2f(X / 900.f, Y / 900.f); } }
+	for (uint32 I = 0; I < 6; I += 2) { Sea.Faces.Append({I, I + 1, I + 2, I + 2, I + 1, I + 3}); }
+	Book->FarLand = MakeMesh(FString(kBaked) / TEXT("Land"), TEXT("SM_FarLand"), Parts, nullptr, ESolid::None, false);
+	Touch(Book);
+	return Book->FarLand != nullptr;
+}
+
+bool UAbBakeLibrary::BakeMapPicture(int32 Size)
+{
+	const std::vector<uint8_t> Picture = ab::Screens::MapPicture(Size);
+	if (Picture.size() != static_cast<size_t>(Size) * static_cast<size_t>(Size) * 4u) { return false; }
+	TArray<uint8> Swapped;
+	Swapped.SetNumUninitialized(static_cast<int32>(Picture.size()));
+	for (int32 I = 0; I < Swapped.Num(); I += 4) { const size_t K = static_cast<size_t>(I); Swapped[I] = Picture[K + 2]; Swapped[I + 1] = Picture[K + 1]; Swapped[I + 2] = Picture[K]; Swapped[I + 3] = Picture[K + 3]; }
+	bool bNew = false;
+	UTexture2D* Texture = Asset<UTexture2D>(kBaked, TEXT("T_Map"), bNew);
+	Texture->PreEditChange(nullptr);
+	Texture->Source.Init(Size, Size, 1, 1, TSF_BGRA8, Swapped.GetData());
+	Texture->SRGB = true;
+	Texture->CompressionSettings = TC_EditorIcon;
+	Texture->MipGenSettings = TMGS_NoMipmaps;
+	Texture->LODGroup = TEXTUREGROUP_UI;
+	Texture->NeverStream = true;
+	Texture->AddressX = TA_Clamp; Texture->AddressY = TA_Clamp;
+	Texture->PostEditChange();
+	Touch(Texture);
+	UAbCatalogue* Book = Catalogue();
+	Book->MapPicture = Texture;
+	Touch(Book);
+	return true;
+}
+
+TArray<FString> UAbBakeLibrary::WriteSounds(const FString& Folder)
+{
+	TArray<FString> Out;
+	const std::vector<ab::SoundDef>& Defs = ab::Sounds();
+	for (int32 I = 0; I < static_cast<int32>(Defs.size()); ++I)
+	{
+		const ab::SoundDef& D = Defs[static_cast<size_t>(I)];
+		const std::string Bytes = ab::WavBytes(ab::RenderSound(I));
+		const FString Name = TEXT("S_") + AbTo::Str(D.id);
+		const TArrayView<const uint8> View(reinterpret_cast<const uint8*>(Bytes.data()), static_cast<int32>(Bytes.size()));
+		if (!FFileHelper::SaveArrayToFile(View, *(Folder / Name + TEXT(".wav")))) { UE_LOG(LogAfterbell, Error, TEXT("Cannot write %s"), *Name); return {}; }
+		Out.Add(FString::Printf(TEXT("%s|%d"), *Name, D.loop ? 1 : 0));
+	}
+	return Out;
+}
+
+int32 UAbBakeLibrary::ClearSquares()
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	if (!World) { return 0; }
+	TArray<AAbTile*> Old;
+	for (TActorIterator<AAbTile> It(World); It; ++It) { Old.Add(*It); }
+	for (AAbTile* T : Old) { World->EditorDestroyActor(T, true); }
+	return Old.Num();
+}
+
+TArray<AAbTile*> UAbBakeLibrary::PlaceSquares(int32 Layer)
+{
+	TArray<AAbTile*> Out;
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	if (!World || Layer < 0 || Layer >= ab::kLayers) { return Out; }
+	const UAbCatalogue* Book = Catalogue();
+	TSet<FIntPoint> Used;
+	for (const ab::Placement& P : Land().items) { if (static_cast<int32>(P.layer) == Layer) { Used.Add(AAbTile::At(P.pos)); } }
+	for (int32 X = 0; X < ab::kTiles; ++X)
+	{
+		for (int32 Y = 0; Y < ab::kTiles; ++Y)
+		{
+			if (Layer != 0 && !Used.Contains(FIntPoint(X, Y))) { continue; }
+			AAbTile* Tile = World->SpawnActor<AAbTile>(AAbTile::StaticClass(), FTransform(AAbTile::Corner(X, Y)));
+			if (!Tile) { continue; }
+			if (!Tile->Build(*Book, Land(), X, Y, static_cast<uint8>(Layer))) { World->EditorDestroyActor(Tile, false); continue; }
+			const FString LayerId = AbTo::Str(ab::LayerName(static_cast<ab::Layer>(Layer)));
+			Tile->SetActorLabel(FString::Printf(TEXT("%s_%02d_%02d"), *LayerId, X, Y));
+			Tile->SetFolderPath(FName(*(TEXT("Squares/") + LayerId)));
+			Tile->MarkPackageDirty();
+			Out.Add(Tile);
+		}
+	}
+	return Out;
+}
+
+TArray<FString> UAbBakeLibrary::Check()
+{
+	TArray<FString> Out;
+	const UAbCatalogue* B = Catalogue();
+	const auto Need = [&Out](bool bOk, const FString& What) { if (!bOk) { Out.Add(What); } };
+	const auto Full = [](const auto& List, int32 Count) { if (List.Num() != Count) { return false; } for (const auto& Each : List) { if (Each == nullptr) { return false; } } return true; };
+	Need(B->Tuning != nullptr, TEXT("tuning"));
+	Need(B->Skills && B->Skills->Nodes.Num() == 600 && B->Skills->LinkCount == 738, TEXT("skill map with 600 nodes and 738 links"));
+	Need(Full(B->Weapons, ab::kWeapons), TEXT("weapons"));
+	Need(Full(B->Bosses, ab::kBosses), TEXT("bosses"));
+	Need(Full(B->Foes, static_cast<int32>(ab::Foe::Boss)), TEXT("foes"));
+	Need(B->Encounters && B->Encounters->Rows.Num() == static_cast<int32>(Land().encounters.size()), TEXT("encounters"));
+	Need(B->Presentation && B->Presentation->Regions.Num() == ab::kRegions, TEXT("regional looks"));
+	Need(Full(B->Pieces, ab::kPieces), TEXT("kit pieces"));
+	Need(B->Joints.Num() == ab::kLooks * ab::kJoints, TEXT("figures"));
+	for (int32 I = 0; I < B->Joints.Num(); ++I) { if (!ab::GetFigure(static_cast<ab::Look>(I / ab::kJoints)).parts[static_cast<size_t>(I % ab::kJoints)].parts.empty() && !B->Joints[I]) { Out.Add(FString::Printf(TEXT("figure part %d"), I)); } }
+	Need(Full(B->Gear, ab::kGears), TEXT("gear"));
+	Need(B->Land.Num() == ab::kTiles * ab::kTiles && !B->Land.ContainsByPredicate([](const TSoftObjectPtr<UStaticMesh>& P) { return P.IsNull(); }), TEXT("land squares"));
+	Need(B->FarLand != nullptr, TEXT("distant land"));
+	Need(Full(B->KitMaterials, ab::kMats), TEXT("kit materials"));
+	Need(Full(B->BodyMaterials, ab::kMats), TEXT("figure materials"));
+	Need(Full(B->VeilMaterials, static_cast<int32>(ab::Veil::Count) - 1), TEXT("spirit materials"));
+	Need(Full(B->EffectMaterials, 3), TEXT("effect materials"));
+	Need(B->LandMaterial != nullptr, TEXT("land material"));
+	Need(Full(B->Sounds, static_cast<int32>(ab::Sounds().size())), TEXT("sounds"));
+	Need(B->MapPicture != nullptr, TEXT("map picture"));
+	Need(Full(B->Layers, ab::kLayers), TEXT("data layers"));
+	return Out;
+}

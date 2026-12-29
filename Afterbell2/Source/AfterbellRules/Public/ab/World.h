@@ -1,0 +1,143 @@
+#pragma once
+#include "ab/Kit.h"
+#include "ab/Tables.h"
+#include <bitset>
+#include <unordered_map>
+
+namespace ab
+{
+constexpr float kM = 100.f;                 // centimetres in a metre
+constexpr float kHalfMap = 2048.f * kM;
+constexpr float kTile = 128.f * kM;
+constexpr int kTiles = 32;
+constexpr float kGrid = 2.f * kM;           // terrain vertex spacing
+constexpr int kTileVerts = 65;
+constexpr float kTideRise = 170.f;           // how far the harbor rises
+constexpr float kTideEdge = -1000.f * kM, kTideFade = 100.f * kM; // north of the edge the rivers stay level
+
+/** Parts of the world that quests switch on and off. Each becomes a Data Layer in Unreal. */
+enum class Layer : uint8_t
+{
+	Always, RoofShut, RoofOpen, DocksDark, DocksLit, TideHigh, FurnaceBlocked, FurnaceClear, ChoirLost, ChoirFound,
+	BridgeFallen, BridgeRaised, CourtSealed, CourtOpen, CityBefore, CityForgets, FerryGone, Mill, MillFixed, Count
+};
+constexpr int kLayers = static_cast<int>(Layer::Count);
+AFTERBELLRULES_API const char* LayerName(Layer l);
+
+struct Placement
+{
+	Piece piece = Piece::Rock;
+	Vec3 pos;
+	float yaw = 0.f;
+	Vec3 scale{1.f, 1.f, 1.f};
+	Layer layer = Layer::Always;
+	Region region = Region::Crownreach;
+};
+
+enum class ThingKind : uint8_t
+{
+	Shrine, HiddenShrine, Lookout, RegionBell, Resident, Lamp, Winch, Vent, Chorister, LostSpirit, Discovery, Supply, TrialStone, Relic, Evacuee, Count
+};
+struct Thing
+{
+	std::string id, name, text;
+	ThingKind kind = ThingKind::Discovery;
+	Region region = Region::Crownreach;
+	Vec3 pos;
+	float yaw = 0.f;
+	float reach = 220.f;
+	std::vector<Vec3> path;               // residents and spirits that walk
+	int look = 0;                         // outfit or animal kind
+};
+struct Encounter
+{
+	std::string id, name;
+	Region region = Region::Crownreach;
+	Vec3 pos;
+	float radius = 1400.f;
+	std::vector<Foe> foes;
+	std::vector<Vec3> path;               // patrols
+	bool rescue = false;
+};
+struct Arena
+{
+	Boss boss = Boss::Bellkeeper;
+	Vec3 pos;
+	float radius = 1500.f, yaw = 0.f;
+	Vec3 gate;                            // where the player respawns nearby
+};
+struct Sway { Vec3 a, b; };               // cable end points
+struct Route { const char* id; const char* name; std::vector<Vec3> way; };
+
+/** The whole map: terrain function, building placement, points of interest and an exact collision model. */
+class AFTERBELLRULES_API World : public IWorldProbe
+{
+public:
+	std::vector<Placement> items;
+	std::vector<Thing> things;
+	std::vector<Encounter> encounters;
+	Arena arenas[kBosses];
+	std::vector<Vec3> bars;               // swing bar tips, for hints
+	std::vector<Vec3> anchors;            // lit bell anchors for Sky Hook
+	std::vector<Route> routes;
+	std::vector<std::vector<Vec3>> roads; // the ground network, in world space
+	Vec3 start;
+	float startYaw = 90.f;
+	Vec3 ferryFrom, ferryTo;
+
+	World() = default;
+	World(const World&) = delete;
+	World& operator=(const World&) = delete;
+	/** Fills everything above. Deterministic. */
+	void Build();
+	/** Prepares the collision grid used by the offline tests, the map preview and validation. */
+	void BuildSolids();
+
+	/** Terrain height in cm at a point in cm. */
+	static float Height(float x, float y);
+	/** Terrain height as the 2 m mesh sees it. */
+	float MeshHeight(float x, float y) const;
+	static Mat GroundMat(float x, float y, float z, float up);
+	static float WaterAt(float x, float y);
+	/** How much of the tide reaches this far up the river mouth, 0..1. The water material uses the same formula. */
+	static float TideShare(float x) { return Clamp01((kTideEdge - x) / kTideFade); }
+	static Region RegionAt(const Vec3& p);
+	static Vec3 Centre(Region r);
+	const Thing* FindThing(const std::string& id) const;
+	int ThingIndex(const std::string& id) const;
+
+	std::bitset<static_cast<size_t>(kLayers)> layers{1u};
+	void SetLayer(Layer l, bool on) { layers.set(static_cast<size_t>(l), on); }
+
+	RayHit Ray(const Vec3& a, const Vec3& b) const override;
+	bool Free(const Vec3& feet, float radius, float height) const override;
+	float Ground(const Vec3& from, float drop) const override;
+	float Reach(const Vec3& a, const Vec3& b, float radius) const override;
+	/** Capsule sweep. `feet` are the capsule's lowest points. */
+	RayHit Sweep(const Vec3& a, const Vec3& b, float radius, float height) const;
+	/** Pushes a capsule out of anything it overlaps. */
+	Vec3 Resolve(const Vec3& feet, float radius, float height) const;
+	size_t SolidCount() const { return solids.size(); }
+
+private:
+	struct Solid { Hull hull; Layer layer; int item; };
+	std::vector<Solid> solids;
+	std::unordered_map<int64_t, std::vector<int>> cells;
+	mutable std::vector<float> grid;
+	mutable std::vector<uint32_t> seen;
+	mutable uint32_t stamp = 0;
+	float GridAt(int ix, int iy) const;
+	template <class F> void Near(const Vec3& lo, const Vec3& hi, F&& f) const;
+
+public:
+	// Layout helpers, metres in and centimetres stored.
+	int Put(Piece p, float x, float y, float yaw = 0.f, float lift = 0.f, const Vec3& scale = {1.f, 1.f, 1.f}, Layer layer = Layer::Always);
+	int PutAt(Piece p, const Vec3& cm, float yaw = 0.f, const Vec3& scale = {1.f, 1.f, 1.f}, Layer layer = Layer::Always);
+	Thing& AddThing(ThingKind k, const std::string& id, const std::string& name, Region r, const Vec3& pos, float yaw = 0.f, const std::string& text = {});
+	Region building = Region::Crownreach;
+};
+/** Vec3 in metres with height taken from the terrain plus a lift. */
+AFTERBELLRULES_API Vec3 OnLand(float mx, float my, float lift = 0.f);
+/** Copies the road network, used by layout, the map screen and tests. */
+void RoadLines(std::vector<std::vector<Vec3>>& out);
+} // namespace ab

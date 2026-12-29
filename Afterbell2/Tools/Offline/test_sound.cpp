@@ -1,0 +1,48 @@
+// The set renders cleanly, loops join, and sounds that must be told apart are apart.
+#include "ab/Sound.h"
+#include "check.h"
+#include <cmath>
+#include <cstdlib>
+#include <set>
+using namespace ab;
+/** Rough brightness from zero crossings, in Hz. */
+static float Bright(const std::vector<float>& s, int rate) { int n = 0; const size_t len = std::min(s.size(), static_cast<size_t>(rate / 5)); for (size_t i = 1; i < len; ++i) { n += (s[i] > 0.f) != (s[i - 1] > 0.f); } return static_cast<float>(n) * static_cast<float>(rate) / (2.f * static_cast<float>(len)); }
+static float Rms(const std::vector<float>& s) { double e = 0; for (const float v : s) { e += static_cast<double>(v) * v; } return static_cast<float>(std::sqrt(e / static_cast<double>(std::max<size_t>(s.size(), 1)))); }
+int main(int argc, char** argv)
+{
+	const int shard = argc > 1 ? std::atoi(argv[1]) : 0, shards = argc > 2 ? std::atoi(argv[2]) : 1, rate = 22050;
+	std::set<std::string> ids;
+	for (size_t i = 0; i < Sounds().size(); ++i)
+	{
+		const SoundDef& d = Sounds()[i];
+		CHECKM(ids.insert(d.id).second, "%s", d.id.c_str());
+		if (static_cast<int>(i) % shards != shard) { continue; }
+		const std::vector<float> s = RenderSound(static_cast<int>(i), rate);
+		float peak = 0.f, jump = 0.f; bool finite = true;
+		for (size_t k = 0; k < s.size(); ++k) { finite &= std::isfinite(s[k]); peak = std::max(peak, std::fabs(s[k])); if (k) { jump = std::max(jump, std::fabs(s[k] - s[k - 1])); } }
+		CHECKM(finite && !s.empty() && peak > 0.1f && peak <= 1.f, "%s peak %.2f", d.id.c_str(), static_cast<double>(peak));
+		CHECKM(Rms(s) > 0.004f, "%s is audible (%.4f)", d.id.c_str(), static_cast<double>(Rms(s)));
+		if (d.loop) { CHECKM(std::fabs(s.front() - s.back()) <= jump + 1e-4f, "%s seam %.3f", d.id.c_str(), static_cast<double>(std::fabs(s.front() - s.back()))); const size_t n = static_cast<size_t>(rate) / 2; const std::vector<float> a(s.begin(), s.begin() + static_cast<long>(n)), b(s.end() - static_cast<long>(n), s.end()); if (d.id.compare(0, 4, "air_") == 0) { CHECKM(Rms(a) < Rms(b) * 3.f + 0.02f && Rms(b) < Rms(a) * 3.f + 0.02f, "%s does not jump in level", d.id.c_str()); } }
+		else { CHECKM(std::fabs(s.back()) < 0.01f, "%s ends in silence", d.id.c_str()); }
+	}
+	if (shard == 0)
+	{
+		CHECK(RenderSound(FindSound("parry"), rate) == RenderSound(FindSound("parry"), rate));
+		CHECK(RenderSound(-1).empty() && FindSound("no such sound") < 0);
+		const std::string w = WavBytes({0.f, 1.f, -1.f}, 44100); CHECK(w.size() == 50 && w.compare(0, 4, "RIFF") == 0 && w.compare(8, 4, "WAVE") == 0);
+		// Weapons: same strength, different voice.
+		std::set<std::string> families; std::vector<std::pair<std::string, float>> tone;
+		for (int i = 0; i < kWeapons; ++i) { const std::string f = GetWeapon(static_cast<Weapon>(i)).sound; CHECKM(FindSound("hit_" + f) >= 0 && FindSound("finish_" + f) >= 0, "%s", f.c_str()); if (families.insert(f).second) { tone.push_back({f, Bright(RenderSound(FindSound("hit_" + f), rate), rate)}); } }
+		CHECKM(families.size() >= 11, "%zu", families.size());
+		for (size_t i = 0; i < tone.size(); ++i) { for (size_t j = i + 1; j < tone.size(); ++j) { const std::vector<float> a = RenderSound(FindSound("hit_" + tone[i].first), rate), b = RenderSound(FindSound("hit_" + tone[j].first), rate); double ab2 = 0, aa = 0, bb = 0; for (size_t k = 0; k < std::min(a.size(), b.size()); ++k) { ab2 += static_cast<double>(a[k]) * b[k]; aa += static_cast<double>(a[k]) * a[k]; bb += static_cast<double>(b[k]) * b[k]; } CHECKM(std::fabs(ab2) / std::sqrt(aa * bb) < 0.9, "%s and %s sound alike", tone[i].first.c_str(), tone[j].first.c_str()); } }
+		// Every warning has a sound, and the unblockable one is its own.
+		Duel d; std::set<int> heard;
+		for (int c = 1; c <= static_cast<int>(Cue::Stomp); ++c) { Event e{Ev::Telegraph, {}, {}, -1, c, 0.5f, ""}; const Heard h = Hear(e, d); CHECKM(h.sound >= 0 && heard.insert(h.sound).second, "cue %d", c); }
+		{ const Heard h = Hear(Event{Ev::Unblockable, {}, {}, -1, 1, 0.5f, ""}, d); CHECK(h.sound >= 0 && heard.insert(h.sound).second); }
+		for (int v = 0; v <= static_cast<int>(Ev::Deny); ++v) { const Ev type = static_cast<Ev>(v); if (type == Ev::FightEnd) { continue; } CHECKM(Hear(Event{type, {}, {}, -1, 1, 1.f, ""}, d).sound >= 0, "event %d is silent", v); }
+		for (int v = 0; v < static_cast<int>(Step::Count); ++v) { CHECKM(Hear(StepEvent{static_cast<Step>(v), {}, 0.f}).sound >= 0, "step %d is silent", v); }
+		for (int r = 0; r < static_cast<int>(Region::Count); ++r) { for (const bool boss : {false, true}) { for (const bool danger : {false, true}) { const Score s = ScoreFor(static_cast<Region>(r), false, boss, danger, 0.f); CHECK(s.ambience >= 0 && s.music >= 0 && Sounds()[static_cast<size_t>(s.music)].loop); } } for (int k = 0; k < 6; ++k) { CHECK(Footfall(static_cast<Region>(r), 0, 400.f, k > 3).sound >= 0); } }
+		CHECK(ScoreFor(Region::Crownreach, true, false, false, 0.f).music == FindSound("title"));
+	}
+	return Done("sound");
+}

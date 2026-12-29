@@ -1,0 +1,24 @@
+# Unreal and offline build output
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+Packaged/
+PixelStreamingInfrastructure/
+.vs/
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+__pycache__/
+node_modules/
+
+# Made by Scripts/Setup.ps1 from the source in this folder.
+# Once you place things in the map by hand, delete the last three lines and commit the map with its actors.
+Content/Afterbell/Baked/
+Content/Afterbell/Maps/
+Content/__ExternalActors__/
+Content/__ExternalObjects__/
