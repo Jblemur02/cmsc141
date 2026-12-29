@@ -111,7 +111,7 @@ int LockOn::Best(const Duel& d, const Lens& cam, const IWorldProbe& probe) const
 void LockOn::Toggle(const Duel& d, const Lens& cam, const IWorldProbe& probe)
 {
 	if (id >= 0) { Release(); return; }
-	id = Best(d, cam, probe);
+	id = Best(d, cam, probe); lost = -1;
 	hidden = 0.f;
 }
 void LockOn::Cycle(const Duel& d, const Lens& cam, const IWorldProbe& probe, int direction)
@@ -132,7 +132,13 @@ void LockOn::Cycle(const Duel& d, const Lens& cam, const IWorldProbe& probe, int
 }
 void LockOn::Tick(float dt, const Duel& d, const Lens& cam, const IWorldProbe& probe, const Vec3& hero)
 {
-	if (id < 0) { return; }
+	if (id < 0)
+	{
+		const Fighter* was = lost >= 0 ? d.Find(lost) : nullptr;
+		if (!was || !was->Alive()) { lost = -1; }
+		else if (Fair(*was)) { id = lost; lost = -1; hidden = 0.f; }
+		return;
+	}
 	const Fighter* f = d.Find(id);
 	if (!f || !f->Alive())
 	{
@@ -141,6 +147,8 @@ void LockOn::Tick(float dt, const Duel& d, const Lens& cam, const IWorldProbe& p
 		hidden = 0.f;
 		return;
 	}
+	// The marker would give away where she hides.
+	if (f->IsBoss() && f->hidden && !Fair(*f)) { lost = id; id = -1; hidden = 0.f; return; }
 	if (Dist(f->pos, hero) > (f->IsBoss() ? 7000.f : 3800.f)) { Release(); return; }
 	hidden = Visible(*f, cam.eye, probe) || Visible(*f, hero + Vec3(0.f, 0.f, 150.f), probe) ? 0.f : hidden + dt;
 	if (hidden > 2.2f) { Release(); }

@@ -50,12 +50,12 @@ private:
 class AFTERBELLRULES_API LockOn
 {
 public:
-	int id = -1;
+	int id = -1, lost = -1;          // lost: a guardian who hid while she was locked, taken up again when she shows
 	float hidden = 0.f;              // seconds without a clear view
 
 	void Toggle(const Duel& d, const Lens& cam, const IWorldProbe& probe);
 	void Cycle(const Duel& d, const Lens& cam, const IWorldProbe& probe, int direction);
-	void Release() { id = -1; hidden = 0.f; }
+	void Release() { id = lost = -1; hidden = 0.f; }
 	void Tick(float dt, const Duel& d, const Lens& cam, const IWorldProbe& probe, const Vec3& hero);
 	static bool Visible(const Fighter& f, const Vec3& eye, const IWorldProbe& probe);
 	int Best(const Duel& d, const Lens& cam, const IWorldProbe& probe) const;

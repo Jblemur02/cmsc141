@@ -4,6 +4,9 @@
 
 namespace ab
 {
+/** The one arena a horse may enter: the stampede there is meant to be ridden round. */
+inline bool RidesInto(Boss b) { return b == Boss::CopperHerdsman; }
+
 /** What the arenas of the first six guardians of the far shore are doing. Only the duel writes it: pictures, sounds and bots read it. */
 struct ReedFight
 {

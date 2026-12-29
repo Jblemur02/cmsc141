@@ -571,7 +571,8 @@ void Game::Bosses()
 		if (Dist2D(stride.pos, a.pos) > a.radius * 0.78f || dz > 320.f) { continue; }
 		const bool again = prog.Has(a.boss);
 		if ((again && rematch != b) || !BossReady(a.boss)) { continue; }
-		if (steed.Out()) { Unseat(a.gate, DirYaw(a.pos - a.gate)); Say(NoteKind::Toast, std::string(GetMount(steed.who).name) + " waits at the gate", ""); if (duel.hero.warping || !stride.grounded) { return; } }
+		const bool rides = RidesInto(a.boss);
+		if (steed.Out() && !rides) { Unseat(a.gate, DirYaw(a.pos - a.gate)); Say(NoteKind::Toast, std::string(GetMount(steed.who).name) + " waits at the gate", ""); if (duel.hero.warping || !stride.grounded) { return; } }
 		duel.ClearFoes(kDummies); postBoss = false;
 		for (size_t i = 0; i < live.size(); ++i) { if (live[i].out && Dist2D(world->encounters[i].pos, a.pos) < a.radius + 2500.f) { duel.ClearFoes(static_cast<int>(i)); live[i].out = false; } }
 		const Vec3 to = Norm(Flat(stride.pos - a.pos), YawDir(a.yaw + 180.f));
@@ -579,8 +580,9 @@ void Game::Bosses()
 		const float z = probe->Ground(p + Vec3(0.f, 0.f, 150.f), 500.f);
 		p.z = z > -1e8f ? z : a.pos.z;
 		const int id = duel.StartBoss(a.boss, p, DirYaw(to), a.pos, a.radius, again, 1.f + 0.03f * static_cast<float>(prog.BossCount()));
-		lock.id = id; lock.hidden = 0.f;
+		if (!Riding()) { lock.id = id; lock.hidden = 0.f; }
 		Say(NoteKind::Title, GetBoss(a.boss).name, GetBoss(a.boss).title);
+		if (rides && !Riding()) { Say(NoteKind::Toast, std::string(GetMount(prog.mount).name) + " will come in here", "Nobody goes round a stampede on foot for long."); }
 		return;
 	}
 }
@@ -910,7 +912,7 @@ void Game::Whistle()
 	const MountDef& m = GetMount(prog.mount);
 	const std::string name = m.name;
 	const auto No = [&](const char* why) { Say(NoteKind::Denied, name + " cannot come", why); };
-	if (duel.boss.Active()) { No("She will not cross into a bell's arena. She waits outside."); return; }
+	if (duel.boss.Active() && !RidesInto(duel.boss.id)) { No("She will not cross into a bell's arena. She waits outside."); return; }
 	if (trial.On()) { No("This trial is run on foot."); return; }
 	if (stride.gait == Gait::Swim) { No("Find dry ground first."); return; }
 	if (steed.state == Ride::Coming && steed.t < 2.f) { return; }
@@ -1010,7 +1012,7 @@ void Game::Steeds(float dt)
 	{
 		if (!stride.Riding()) { const Vec3 p = dry; steed.Wait(p, steed.yaw); Say(NoteKind::Toast, std::string(GetMount(steed.who).name) + " will not swim", "She waits where the ground is dry."); }
 		else if (h.act == Act::Dead) { Unseat(stride.pos, stride.yaw); steed.Leave(); }
-		else if (h.act == Act::GuardBroken || h.act == Act::Reel || h.act == Act::Lifted || h.act == Act::Suspended || h.act == Act::Exposed) { const Vec3 p = stride.pos; const float y = stride.yaw; Unseat(p, y); steed.Leave(); }
+		else if (h.act == Act::GuardBroken || h.act == Act::Reel || h.act == Act::Lifted || h.act == Act::Suspended || h.act == Act::Exposed) { const Vec3 p = stride.pos; const float y = stride.yaw; Unseat(p, y); if (!duel.boss.Active() || !RidesInto(duel.boss.id)) { steed.Leave(); } }
 		else
 		{
 			duel.hero.vel = duel.hero.push = {};
