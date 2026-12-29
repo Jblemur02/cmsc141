@@ -48,14 +48,15 @@ void Duel::Arc(const Fighter& from, int count, float damage, float guard)
 	{
 		if (f.id == origin || !f.Alive() || f.act == Act::Dormant || f.kind == Foe::Copy || (f.hidden && f.reveal <= 0.f && !f.aware)) { continue; }
 		const float d = Dist(Middle(f), at);
-		if (d < kLeap && Clear(at, Middle(f))) { near_.push_back({d, f.id}); }
+		if (d < kLeap * (1.f + Perk(PerkKind::FarLeap)) && Clear(at, Middle(f))) { near_.push_back({d, f.id}); }
 	}
 	std::sort(near_.begin(), near_.end());
+	count += static_cast<int>(Perk(PerkKind::MoreLeaps));
 	for (size_t i = 0; i < near_.size() && i < static_cast<size_t>(count); ++i)
 	{
 		Fighter* f = Find(near_[i].second);
 		Emit(Ev::Bolt, at, Middle(*f) - at, 1, f->id);
-		HurtFoe(*f, Spirit(Shape::Disc, 0.f, 100.f, damage, guard, SF_None, 60.f), at, nextSerial++, 0, false, Mul(Stat::ElementImpact), Mul(Stat::ElementImpact));
+		HurtFoe(*f, Spirit(Shape::Disc, 0.f, 100.f, damage * (1.f + Perk(PerkKind::StormHeat)), guard, SF_None, 60.f), at, nextSerial++, 0, false, Mul(Stat::ElementImpact), Mul(Stat::ElementImpact));
 		Shock(*f, 0.45f, 12.f * Mul(Stat::ElementImpact));
 	}
 }
@@ -68,17 +69,21 @@ void Duel::React(Fighter& f, bool heavy)
 	if (f.burn > 0.f)
 	{
 		f.react = kReactGap; f.burn = 0.f;
-		Emit(Ev::Burst, Middle(f), {}, static_cast<int>(Element::Fire), f.id, 260.f);
+		const float wide = 260.f * (1.f + Perk(PerkKind::WideFire));
+		Emit(Ev::Burst, Middle(f), {}, static_cast<int>(Element::Fire), f.id, wide);
 		const int self = f.id;
-		const Strike s = Spirit(Shape::Disc, 0.f, 260.f, 20.f, 16.f, SF_Fire, 420.f);
+		const bool rain = Can(PerkKind::RainInHand);
+		const Strike s = Spirit(Shape::Disc, 0.f, wide, 20.f * (1.f + Perk(PerkKind::FireHeat)), 16.f, SF_Fire, 420.f);
 		const uint32_t serial = nextSerial++;
-		for (Fighter& o : foes) { if (o.id != self && o.Alive() && o.act != Act::Dormant && Dist(o.pos, f.pos) < 260.f + o.radius && Clear(Middle(f), Middle(o))) { HurtFoe(o, s, f.pos, serial, 0, false, force, force); } }
+		for (Fighter& o : foes) { if (o.id != self && o.Alive() && o.act != Act::Dormant && Dist(o.pos, f.pos) < wide + o.radius && Clear(Middle(f), Middle(o))) { HurtFoe(o, s, f.pos, serial, 0, false, force, force); if (rain) { o.wet = std::max(o.wet, 6.f); } } }
+		if (rain) { f.wet = std::max(f.wet, 6.f); }
 		f.guard -= 12.f * force;
 	}
 	else if (f.chill > 0.f)
 	{
 		f.react = kReactGap; f.chill = 0.f;
-		f.guard -= (f.IsBoss() ? 24.f : 35.f) * force;
+		f.guard -= (f.IsBoss() ? 24.f : 35.f) * force * (1.f + Perk(PerkKind::DeepFrost));
+		if (Can(PerkKind::RainInHand)) { for (Fighter& o : foes) { if (o.Alive() && Dist(o.pos, f.pos) < 260.f + o.radius) { o.wet = std::max(o.wet, 6.f); } } }
 		if (Four(ArmorSet::Snowmantle)) { GuardUp(hero.MaxGuard(*book) * 0.35f); }
 		Emit(Ev::Burst, Middle(f), {}, static_cast<int>(Element::Frost), f.id, 160.f);
 	}
@@ -152,8 +157,9 @@ void Duel::CastElement(const HeroInput& in)
 		}
 		const bool soaked = Soaked(*aim);
 		const int id = aim->id;
+		if (aim->kind != Foe::Dummy) { ++castHits; }
 		Emit(Ev::Bolt, hand, Middle(*aim) - hand, 0, id);
-		HurtFoe(*aim, Spirit(Shape::Disc, 0.f, 100.f, 22.f, 18.f, SF_None, 90.f), hero.pos, serial, 0, false, force, force);
+		HurtFoe(*aim, Spirit(Shape::Disc, 0.f, 100.f, 22.f * (1.f + Perk(PerkKind::StormHeat)), 18.f, SF_None, 90.f), hero.pos, serial, 0, false, force, force);
 		Shock(*aim, 0.60f, 12.f * force);
 		// Conductor: a primed bolt leaps from a dry foe too, and once more from a wet one.
 		const bool primed = knack.primed > 0.f;
@@ -162,17 +168,20 @@ void Duel::CastElement(const HeroInput& in)
 	}
 	case Element::Fire: case Element::Frost: case Element::Wind:
 	{
-		const Strike s = e == Element::Fire ? Spirit(Shape::Arc, 70.f, deep ? 500.f : 420.f, 18.f, 14.f, SF_Fire, 160.f)
-			: e == Element::Frost ? Spirit(Shape::Arc, 42.f, deep ? 640.f : 560.f, 12.f, 16.f, SF_Frost, 40.f) : Spirit(Shape::Arc, 58.f, deep ? 760.f : 650.f, 8.f, 18.f, SF_Gale, 520.f);
+		const Strike s = e == Element::Fire ? Spirit(Shape::Arc, 70.f, deep ? 500.f : 420.f, 18.f * (1.f + Perk(PerkKind::FireHeat)), 14.f, SF_Fire, 160.f)
+			: e == Element::Frost ? Spirit(Shape::Arc, 42.f, deep ? 640.f : 560.f, 12.f, 16.f, SF_Frost, 40.f) : Spirit(Shape::Arc, 58.f, deep ? 760.f : 650.f, 8.f, 18.f, SF_Gale, 520.f * (1.f + Perk(PerkKind::WindPush)));
+		bool felt = false;
 		for (Fighter& f : foes)
 		{
 			if (!f.Alive() || f.act == Act::Dormant || !Touch(s, hero.pos, yaw, 0.f, 1.f, 1.f, f.pos, f.radius, f.height) || !Clear(chest, Middle(f))) { continue; }
+			felt = felt || f.kind != Foe::Dummy;
 			HurtFoe(f, s, hero.pos, serial, 0, false, force, force);
 			if (!f.Alive()) { continue; }
 			if (e == Element::Fire) { f.burn = std::max(f.burn, f.wet > 0.f ? 2.f : 5.f); }
-			else if (e == Element::Frost) { f.chill = std::max(f.chill, f.IsBoss() ? 3.f : 5.f); f.burn = 0.f; }
+			else if (e == Element::Frost) { f.chill = std::max(f.chill, (f.IsBoss() ? 3.f : 5.f) * (1.f + Perk(PerkKind::FrostHold))); f.burn = 0.f; }
 			else { Shock(f, 0.55f, 14.f * force); }
 		}
+		if (felt) { ++castHits; }
 		if (e == Element::Wind)
 		{
 			// Ordinary arrows and stones go back where they came from.

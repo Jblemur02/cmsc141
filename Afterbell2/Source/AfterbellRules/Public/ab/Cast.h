@@ -18,6 +18,8 @@ struct Body
 	float fade = 1.f;                // 0 gone, 1 solid
 	bool shadow = true, halo = false; // halo hangs from the back joint
 	float awake = 0.f;
+	int8_t dress[kGearSlots] = {-1, -1, -1, -1}; // the set that shows on head, arms, feet and chest, or -1
+	int8_t fitting[kGearSlots] = {0, 0, 0, 0};   // 0 to 3 stages of buckles and plates, from its rank
 	Animator anim;
 	PoseInput pose;
 	std::unique_ptr<HorseRig> steed; // a mount's own skeleton

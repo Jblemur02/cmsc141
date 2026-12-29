@@ -56,6 +56,8 @@ struct Scouting
 struct Crossing { Vec3 pos; std::vector<Vec3> arms; };
 /** A way that no map shows any more. It ends at a shrine that is hard to find. */
 struct Buried { std::string id; Region region = Region::Crownreach; std::vector<Vec3> way; int thing = -1; };
+/** One thing on a trader's cloth. */
+struct Ware { int def = 0; Rarity rarity = Rarity::Common; int price = 0; bool sold = false; std::string id; Traits traits; };
 
 /** A running trial or practice bout. */
 struct Trial
@@ -148,11 +150,47 @@ public:
 	bool Hone(Weapon w);
 	bool Wear(ArmorSet s, GearSlot g, bool on);
 
+	// Rarity, finds and trade. GameGear.cpp.
+	float Perk(PerkKind k) const { return prog.wardrobe.Perk(k, duel.hero.Current()); }
+	int Doses() const { return Tune().healCharges + MoreDoses(); }
+	int LureRoom() const { return kLures + static_cast<int>(Perk(PerkKind::StoneLoop)); }
+	/** One tier up, with the perk chosen. Needs a smith, a seal and the item's own trial. */
+	bool Promote(ArmorSet s, GearSlot g, PerkKind pick);
+	bool Promote(Weapon w, PerkKind pick);
+	bool Promote(uint32_t find, PerkKind pick);
+	bool Raise(uint32_t find);
+	bool Salvage(uint32_t find);
+	bool HangUp(uint32_t find, Peg where, bool on);
+	bool Lock(uint32_t find, bool on);
+	bool Pretend(GearSlot g, int set);
+	/** The stash is one place with many doors: every shrine where she can rest. */
+	bool AtStash() const { return !atShrine.empty(); }
+	/** Weapons are changed beside a shrine. */
+	bool AtRack() const;
+	bool Stash(uint32_t find, bool away);
+	/** The freed outpost whose trader stands within reach, or null. */
+	const Outpost* TraderHere() const;
+	std::string atTrader;                // set when a talk opens the stall, cleared by the interface
+	std::vector<Ware> Wares(const Outpost& o) const;
+	bool Buy(const Outpost& o, int ware);
+	/** What this trader would ask for next. */
+	Contract Work(const Outpost& o) const;
+	bool TakeWork(const Outpost& o);
+	bool DropWork();
+	bool PayWork();
+	static Cost Pay(const Contract& c);
+	static std::string Describe(const Contract& c);
+	/** Gives a find and says so. */
+	void Found(int def, Rarity r, const std::string& where, const Traits* as = nullptr);
+	/** Where a find came from, in words. */
+	std::string Whence(const Find& f) const;
+
 	Game() = default;
 	Game(const Game&) = delete;
 	Game& operator=(const Game&) = delete;
 	bool Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std::string& error);
-	void NewGame();
+	/** The seed decides which perks, finds and goods this game rolls. 0 is the same one every time, for tests and pictures. */
+	void NewGame(uint32_t seed = 0);
 	bool LoadGame(std::string_view main, std::string_view backup, std::string& error);
 	std::string SaveText();
 	void Tick(float dt, const Pad& pad);
@@ -258,8 +296,24 @@ private:
 	void CampUse();
 	bool CanAct(const char* what);
 	std::string Voice(const Thing& t) const;
+	bool Raised(const char* name, Rarity r, PerkKind pick);
+	int MoreDoses() const { return quests.ExtraHeals() + static_cast<int>(Perk(PerkKind::FifthDose)); }
+	void GearEvent(const Event& e);
+	void GearTick(float dt);
+	void Credit(Home h, int n);
+	void Work(Job j, int n);
+	void Hunted();
+	void Trophy(Boss b, bool first);
+	void Owed();
+	bool Reward(const std::string& source, int seals, Rarity least);
+	void Muster(const Encounter& e, int id);
+	void Scattered(const Encounter& e, int id);
+	void PatrolTracks();
+	std::vector<Vec3> trail;             // where a fleeing foe has run
+	float trailT = 0.f, trailStep = 0.f, ridden = 0.f;
+	int blocks = 0, castHits = 0;        // what has been counted of Duel's own
 
-	struct Live { bool out = false, beaten = false; float walk = 0.f; };
+	struct Live { bool out = false, beaten = false; float walk = 0.f; int many = 0; bool fled = false; };
 	std::vector<Live> live;
 	std::set<std::string> taken;         // supplies used since the last rest
 	double clock = 0.0;

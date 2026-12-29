@@ -221,6 +221,7 @@ void Game::CampUse()
 		if (!o.story.empty()) { Say(NoteKind::Talk, "", o.story); }
 		events.push_back({Ev::Reveal, o.chest + Vec3(0.f, 0.f, 60.f), {}, 0, 0, 0.f, ""});
 		GiveXp(120 + 60 * tier, "");
+		Reward("chest-" + o.id, o.size == Camp::Fortress ? 1 : 0, Rarity::Uncommon);
 		wantSave = true;
 		break;
 	}
