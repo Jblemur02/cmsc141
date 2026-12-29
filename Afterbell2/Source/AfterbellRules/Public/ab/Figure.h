@@ -101,6 +101,8 @@ struct AFTERBELLRULES_API Ribbon
 {
 	std::vector<Vec3> p, old;
 	float link = 12.f, width = 15.f;
+	float fold = 0.f;                       // how deep it creases across its width. 0 is a flat strap
+	float clock = 0.f;
 	void Start(const Vec3& at, int links, float spacing, float w);
 	void Tick(float dt, const Vec3& at, const Vec3& away, const Vec3& wind, float floor, const Vec3& body, float keep);
 };

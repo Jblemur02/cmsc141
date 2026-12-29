@@ -229,23 +229,49 @@ void Cast::Cloth(const Ribbon& r, MeshPart& out)
 {
 	const size_t n = r.p.size();
 	if (n < 2) { return; }
-	const uint32_t base = static_cast<uint32_t>(out.pos.size());
-	Vec3 side(0.f, 1.f, 0.f);
+	// A strap is two points wide. Cloth gets a crease across it, a curve between its links and a torn end.
+	const size_t cols = r.fold > 0.f ? 7 : 2, fine = r.fold > 0.f ? 3 : 1, rows = (n - 1) * fine + 1;
+	const uint32_t base = static_cast<uint32_t>(out.pos.size()), wide = static_cast<uint32_t>(cols);
+	Vec3 side(0.f, 1.f, 0.f), before = r.p[0];
 	float along = 0.f;
-	for (size_t i = 0; i < n; ++i)
+	for (size_t i = 0; i < rows; ++i)
 	{
-		const Vec3 dir = Norm(r.p[std::min(i + 1, n - 1)] - r.p[i > 0 ? i - 1 : 0], {0.f, 0.f, -1.f});
+		const size_t k = std::min(i / fine, n - 2);
+		const float f = static_cast<float>(i - k * fine) / static_cast<float>(fine), t = static_cast<float>(i) / static_cast<float>(rows - 1);
+		const Vec3 &b = r.p[k], &c = r.p[k + 1], a = k > 0 ? r.p[k - 1] : b, d = k + 2 < n ? r.p[k + 2] : c;
+		const Vec3 at = (b * 2.f + (c - a) * f + (a * 2.f - b * 5.f + c * 4.f - d) * (f * f) + (b * 3.f - a - c * 3.f + d) * (f * f * f)) * 0.5f;
+		const Vec3 dir = Norm((c - a) + (a * 2.f - b * 5.f + c * 4.f - d) * (2.f * f) + (b * 3.f - a - c * 3.f + d) * (3.f * f * f), Norm(c - b, {0.f, 0.f, -1.f}));
 		// Cloth hangs with its width level, so it reads from behind and from the side.
 		Vec3 s = Cross(dir, Vec3(0.f, 0.f, 1.f));
 		if (Len(s) < 0.2f) { s = side; }
-		side = Norm(side * 0.6f + Norm(s) * (Dot(s, side) < 0.f ? -0.4f : 0.4f));
-		const float w = r.width * (0.75f + 0.45f * static_cast<float>(i) / static_cast<float>(n - 1)) * 0.5f;
+		const float keep = std::pow(0.6f, 1.f / static_cast<float>(fine));
+		side = Norm(side * keep + Norm(s) * (Dot(s, side) < 0.f ? keep - 1.f : 1.f - keep));
+		const float w = r.width * (r.fold > 0.f ? 0.45f + 0.75f * std::sqrt(t) - 0.28f * t * t * t : 0.75f + 0.45f * t) * 0.5f;
 		const Vec3 nrm = Norm(Cross(dir, side));
-		if (i > 0) { along += Dist(r.p[i], r.p[i - 1]); }
-		out.pos.push_back(r.p[i] - side * w); out.pos.push_back(r.p[i] + side * w);
-		out.nrm.push_back(nrm); out.nrm.push_back(nrm);
-		out.uv.push_back({0.f, along / 40.f}); out.uv.push_back({w / 20.f, along / 40.f});
-		if (i + 1 < n) { const uint32_t a = base + static_cast<uint32_t>(i) * 2; for (const uint32_t k : {a, a + 1, a + 2, a + 2, a + 1, a + 3}) { out.idx.push_back(k); } }
+		along += Dist(at, before); before = at;
+		for (size_t j = 0; j < cols; ++j)
+		{
+			const float u = 2.f * static_cast<float>(j) / static_cast<float>(cols - 1) - 1.f, tear = r.fold > 0.f ? std::pow(t, 9.f) * (6.f * std::sin(static_cast<float>(j) * 2.4f + r.width) + (j % 2 ? 5.f : -4.f)) : 0.f;
+			const float bend = r.fold * (std::sin(u * 3.6f + t * 5.f + r.width) + 0.55f * std::sin(u * 7.5f - t * 9.f)) * (0.35f + 0.65f * t);
+			out.pos.push_back(at + side * (u * w * (1.f - 0.05f * std::fabs(bend))) + nrm * bend + dir * tear);
+			out.nrm.push_back(nrm); out.uv.push_back({(u + 1.f) * w / 40.f, along / 40.f});
+		}
+		if (i + 1 < rows)
+		{
+			for (uint32_t j = 0; j + 1 < wide; ++j) { const uint32_t q = base + static_cast<uint32_t>(i) * wide + j; for (const uint32_t v : {q, q + 1, q + wide, q + wide, q + 1, q + wide + 1}) { out.idx.push_back(v); } }
+		}
+	}
+	if (r.fold <= 0.f) { return; }
+	// The creases turn the light.
+	const auto P = [&](size_t i, size_t j) -> const Vec3& { return out.pos[base + i * cols + j]; };
+	for (size_t i = 0; i < rows; ++i)
+	{
+		for (size_t j = 0; j < cols; ++j)
+		{
+			Vec3& v = out.nrm[base + i * cols + j];
+			const Vec3 made = Norm(Cross(P(std::min(i + 1, rows - 1), j) - P(i > 0 ? i - 1 : 0, j), P(i, std::min(j + 1, cols - 1)) - P(i, j > 0 ? j - 1 : 0)), v);
+			v = Dot(made, v) < 0.f ? -made : made;
+		}
 	}
 }
 } // namespace ab

@@ -341,27 +341,30 @@ void AAbStage::Weave(UProceduralMeshComponent* Sheet, int32& Had, const ab::Mesh
 {
 	TArray<FVector> Points, Normals;
 	TArray<FVector2D> UV;
+	TArray<FProcMeshTangent> Tangents;
 	const int32 N = static_cast<int32>(Part.pos.size());
-	Points.Reserve(N); Normals.Reserve(N); UV.Reserve(N);
+	Points.Reserve(N); Normals.Reserve(N); UV.Reserve(N); Tangents.Reserve(N);
 	for (int32 I = 0; I < N; ++I)
 	{
 		const size_t K = static_cast<size_t>(I);
-		Points.Add(AbTo::Vec(Part.pos[K])); Normals.Add(AbTo::Vec(Part.nrm[K])); UV.Add(FVector2D(Part.uv[K].x, Part.uv[K].y));
+		const FVector Out = AbTo::Vec(Part.nrm[K]);
+		Points.Add(AbTo::Vec(Part.pos[K])); Normals.Add(Out); UV.Add(FVector2D(Part.uv[K].x, Part.uv[K].y));
+		// Any direction along the surface will do for the weave, but without one the light has nothing to go by.
+		Tangents.Emplace(FVector::CrossProduct(Out, FMath::Abs(Out.Z) < 0.9 ? FVector::UpVector : FVector::ForwardVector).GetSafeNormal(), false);
 	}
 	static const TArray<FVector2D> NoUV;
 	static const TArray<FLinearColor> NoColour;
-	static const TArray<FProcMeshTangent> NoTangent;
 	if (N != Had)
 	{
 		TArray<int32> Faces;
 		for (const uint32_t I : Part.idx) { Faces.Add(static_cast<int32>(I)); }
 		Had = N;
 		if (N == 0) { Sheet->ClearAllMeshSections(); return; }
-		Sheet->CreateMeshSection_LinearColor(0, Points, Faces, Normals, UV, NoUV, NoUV, NoUV, NoColour, NoTangent, false);
+		Sheet->CreateMeshSection_LinearColor(0, Points, Faces, Normals, UV, NoUV, NoUV, NoUV, NoColour, Tangents, false);
 		const int32 Slot = static_cast<int32>(Look);
 		if (Book->KitMaterials.IsValidIndex(Slot)) { Sheet->SetMaterial(0, Book->KitMaterials[Slot]); }
 	}
-	else if (N > 0) { Sheet->UpdateMeshSection_LinearColor(0, Points, Normals, UV, NoUV, NoUV, NoUV, NoColour, NoTangent); }
+	else if (N > 0) { Sheet->UpdateMeshSection_LinearColor(0, Points, Normals, UV, NoUV, NoUV, NoUV, NoColour, Tangents); }
 }
 
 void AAbStage::Cloth()

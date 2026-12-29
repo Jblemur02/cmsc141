@@ -104,7 +104,7 @@ void UAbTour::Plan()
 					{
 						const ab::Fighter* Near = nullptr;
 						for (const ab::Fighter& F : G.duel.foes) { if (F.Alive() && (!Near || ab::Dist2D(F.pos, G.stride.pos) < ab::Dist2D(Near->pos, G.stride.pos))) { Near = &F; } }
-						if (Near) { G.lens.yaw = ab::DirYaw(Near->pos - G.stride.pos) + 8.f; G.lens.pitch = Pitch; }
+						if (Near) { G.lens.yaw = ab::DirYaw(Near->pos - G.stride.pos) + 15.f; G.lens.pitch = Pitch; }
 					}
 					else if (!bFight) { G.lens.yaw = Yaw; G.lens.pitch = Pitch; }
 				});

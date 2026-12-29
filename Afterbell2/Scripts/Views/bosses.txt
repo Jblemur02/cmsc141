@@ -1,0 +1,12 @@
+bellkeeper 0 166 90 1 watch for=4 fov=40
+bulwark 150 -47 90 1 watch for=4 fov=40
+boss2 340 1003 90 1 watch for=4 fov=40
+boss3 130 1033 90 1 watch for=4 fov=40
+boss4 -1290 323 90 1 watch for=4 fov=40
+boss5 -1372 189 90 1 watch for=4 fov=40
+boss6 430 -1267 90 1 watch for=4 fov=40
+boss7 235 -1242 90 1 watch for=4 fov=40
+boss8 1420 -367 90 1 watch for=4 fov=40
+boss9 1625 -197 90 1 watch for=4 fov=40
+boss10 907 886 90 1 watch for=4 fov=40
+boss11 851 886 90 1 watch for=4 fov=40

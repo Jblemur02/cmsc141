@@ -533,10 +533,16 @@ void BannerPiece(B& b)
 /** A taut line across X from -1000 to +1000 with prayer flags. Sag is small so its solid stays one box. */
 void RopePiece(B& b)
 {
-	b.Tube(Mat::Rope, {-1000.f, 0.f, 0.f}, {1000.f, 0.f, 0.f}, 5.f, 5.f, 6);
+	b.Tube(Mat::Rope, {-1000.f, 0.f, 0.f}, {1000.f, 0.f, 0.f}, b.fine ? 2.4f : 5.f, b.fine ? 2.4f : 5.f, 6);
 	b.SolidBox({0.f, 0.f, 0.f}, {1000.f, 12.f, 5.f}, {}, ST_Wire);
 	const Mat flags[4] = {Mat::ClothRed, Mat::ClothCream, Mat::ClothTeal, Mat::ClothBlue};
-	if (b.fine) { for (int i = 0; i < 9; ++i) { b.Lantern({-840.f + 210.f * static_cast<float>(i), 0.f, -2.f}, i % 2 ? 0.8f : 1.05f); } }
+	if (b.fine)
+	{
+		// The line that is walked on is taut. The lanterns hang on a slack cord tied to it in three places.
+		const auto Slack = [](float x) { const float u = (x + 1000.f) / 1000.f, k = u - std::floor(u); return Vec3(x, 3.f * std::sin(x * 0.011f), -4.f - 62.f * 4.f * k * (1.f - k)); };
+		for (int i = 0; i < 40; ++i) { const float x = -1000.f + 50.f * static_cast<float>(i); b.Tube(Mat::Rope, Slack(x), Slack(x + 50.f), 1.1f, 1.1f, 5, false, false); }
+		for (int i = 0; i < 10; ++i) { const float x = -900.f + 200.f * static_cast<float>(i); b.Lantern(Slack(x), i % 3 == 1 ? 0.72f : i % 2 ? 0.86f : 1.05f); }
+	}
 	else { for (int i = 0; i < 5; ++i) { b.glows.push_back({{-840.f + 420.f * static_cast<float>(i), 0.f, -36.f}, 560.f, true}); } }
 	for (int i = 0; i < 14 && !b.fine; ++i) { const float x = -910.f + 140.f * static_cast<float>(i); b.Tri(flags[i % 4], {x - 26.f, 0.f, -4.f}, {x + 26.f, 0.f, -4.f}, {x, 4.f, -84.f}, {0.f, 1.f, 0.f}); b.Tri(flags[i % 4], {x - 26.f, 0.f, -4.f}, {x + 26.f, 0.f, -4.f}, {x, 3.f, -84.f}, {0.f, -1.f, 0.f}); }
 }
@@ -623,11 +629,12 @@ void WeedTuftPiece(B& b) { Rng r(3u); Tuft(b, r, {}, 21.f, 46.f, 3); Tuft(b, r, 
 void GrassTuftPiece(B& b) { Rng r(9u); for (int i = 0; i < 6; ++i) { const float k = r.R(0.7f, 1.15f); Tuft(b, r, YawDir(60.f * static_cast<float>(i)) * r.R(6.f, 52.f), 34.f * k, 48.f * k, 2); } }
 void GravelPiece(B& b)
 {
+	// Flat chips and grit, crowded in the middle. Big round stones read as balls from above.
 	Rng r(14u);
-	for (int i = 0; i < 46; ++i)
+	for (int i = 0; i < 90; ++i)
 	{
-		const float d = 95.f * std::sqrt(r.F()), s = r.P(0.12f) ? r.R(6.f, 10.f) : r.R(1.6f, 4.6f);
-		b.Boulder(r.P(0.6f) ? Mat::StoneDark : Mat::Stone, YawDir(r.R(0.f, 360.f)) * d + Vec3(0.f, 0.f, s * 0.2f), {s * r.R(0.9f, 1.4f), s, s * r.R(0.5f, 0.8f)}, static_cast<uint32_t>(i) + 3u, s > 5.f ? 12 : 7, s > 5.f ? 8 : 5);
+		const float d = 95.f * std::pow(r.F(), 0.8f), s = r.P(0.07f) ? r.R(3.6f, 5.6f) : r.R(0.9f, 2.8f);
+		b.Boulder(r.P(0.2f) ? Mat::StoneDark : Mat::Stone, YawDir(r.R(0.f, 360.f)) * d + Vec3(0.f, 0.f, s * 0.1f), {s * r.R(1.f, 1.7f), s, s * r.R(0.28f, 0.5f)}, static_cast<uint32_t>(i) + 3u, s > 3.4f ? 10 : 6, s > 3.4f ? 7 : 4);
 	}
 }
 /** Paving stones that frost and roots have lifted. */

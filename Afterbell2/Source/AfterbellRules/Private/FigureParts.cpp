@@ -257,21 +257,43 @@ void InkRing(Builder& b, float k)
 }
 void Disc(Builder& b, float r)
 {
-	b.Lathe(Mat::ArmorDark, {0.f, 0.f, -1.6f}, {{0.01f, 0.f}, {r, 0.f}, {r, 3.2f}, {0.01f, 3.2f}}, 40);
-	Wrap(b, Mat::Bronze, 0.f, r, r, 1.7f, 40, 0.f);
-	Wrap(b, Mat::Bronze, 0.f, r * 0.93f, r * 0.93f, 0.8f, 40, 0.f);
-	b.Ball(Mat::Bronze, {0.f, 0.f, 0.f}, {5.f, 5.f, 4.2f}, 14, 8);
-	Wrap(b, Mat::Gold, 0.f, 6.6f, 6.6f, 0.7f, 18, 0.f);
-	// Cloud scrolls on both faces.
-	for (int i = 0; i < 6; ++i)
+	// A shallow bronze bowl with its own even pattern, a double rim, a boss, and gold clouds in relief on both faces.
+	constexpr int seg = 56, rings = 6;
+	const auto Rise = [r](float d) { const float k = d / r; return 1.1f + 2.2f * (1.f - k * k); };
+	for (const float face : {1.f, -1.f})
 	{
-		const float a = 60.f * static_cast<float>(i) + 14.f;
-		for (int c = 0; c < 3; ++c)
+		for (int i = 0; i < seg; ++i)
 		{
-			const float ra = r * (0.44f + 0.19f * static_cast<float>(c % 2)) , at = a + 15.f * static_cast<float>(c), s = 4.6f - 0.8f * static_cast<float>(c);
-			const Vec3 o{std::cos(at * kDeg) * ra, std::sin(at * kDeg) * ra, 0.f};
-			Vec3 last;
-			for (int q = 0; q <= 9; ++q) { const float th = (at + 40.f * static_cast<float>(q)) * kDeg, rr = s * (1.f - 0.075f * static_cast<float>(q)); const Vec3 p = o + Vec3(std::cos(th) * rr, std::sin(th) * rr, 0.f); if (q > 0) { for (const float z : {-1.9f, 1.9f}) { b.Tube(Mat::Bronze, last + Vec3(0.f, 0.f, z), p + Vec3(0.f, 0.f, z), 0.42f, 0.42f, 4, false, false); } } last = p; }
+			for (int q = 0; q < rings; ++q)
+			{
+				const auto P = [&](int s, int c) { const float a = 360.f * static_cast<float>(s) / seg * kDeg, d = std::max(0.02f, r * static_cast<float>(c) / rings); return Vec3(std::cos(a) * d, std::sin(a) * d, face * Rise(d)); };
+				MeshPart& m = b.Part(Mat::ArmorDark); const size_t from = m.pos.size();
+				b.Quad(Mat::ArmorDark, P(i, q), P(i + 1, q), P(i + 1, q + 1), P(i, q + 1), {0.f, 0.f, face});
+				for (size_t v = from; v < m.pos.size(); ++v) { m.uv[v] = {m.pos[v].x / 60.f, m.pos[v].y / 60.f}; m.nrm[v] = Norm(Vec3(m.pos[v].x * 0.12f / r, m.pos[v].y * 0.12f / r, face)); }
+			}
+		}
+	}
+	Wrap(b, Mat::Gold, 0.f, r, r, 1.9f, 56, 0.f);
+	Wrap(b, Mat::Bronze, 0.f, r * 0.945f, r * 0.945f, 1.5f, 56, 0.f);
+	Wrap(b, Mat::Gold, 0.f, r * 0.89f, r * 0.89f, 1.5f, 56, 0.f);
+	b.Ball(Mat::Gold, {0.f, 0.f, 0.f}, {5.2f, 5.2f, 6.2f}, 18, 12);
+	for (const float face : {1.f, -1.f})
+	{
+		Wrap(b, Mat::Gold, face * Rise(7.4f), 7.4f, 7.4f, 0.8f, 26, 0.f);
+		const auto Line = [&](const std::vector<Vec2>& p, float thick) { for (size_t i = 1; i < p.size(); ++i) { const float k = static_cast<float>(i) / static_cast<float>(p.size()), w = thick * std::sin(kPi * (0.12f + 0.80f * k)); const Vec3 a{p[i - 1].x, p[i - 1].y, face * Rise(std::hypot(p[i - 1].x, p[i - 1].y))}, c{p[i].x, p[i].y, face * Rise(std::hypot(p[i].x, p[i].y))}; b.Tube(Mat::Gold, a, c, w, w, 5, false, true); } };
+		for (int i = 0; i < 7; ++i)
+		{
+			// One cloud: two curls that share a long tail along the rim.
+			const float a = 360.f / 7.f * static_cast<float>(i) + 14.f, home = r * (i % 2 ? 0.62f : 0.46f);
+			for (const float hand : {1.f, -1.f})
+			{
+				std::vector<Vec2> p;
+				const float big = r * (hand > 0.f ? 0.125f : 0.092f), at = a + hand * 8.f; const Vec2 o{std::cos(at * kDeg) * home, std::sin(at * kDeg) * home};
+				for (int q = 0; q <= 26; ++q) { const float t = static_cast<float>(q) / 26.f, th = (at + 90.f * hand + hand * 500.f * t) * kDeg, rr = big * (0.16f + 0.84f * t); p.push_back({o.x + std::cos(th) * rr, o.y + std::sin(th) * rr}); }
+				const Vec2 end = p.back(); const float ea = std::atan2(end.y, end.x) / kDeg, er = std::hypot(end.x, end.y);
+				for (int q = 1; q <= 9; ++q) { const float t = static_cast<float>(q) / 9.f, th = (ea + hand * 25.f * t) * kDeg, rr = Lerp(er, r * (i % 2 ? 0.78f : 0.68f), Smooth(0.f, 1.f, t)) + 1.2f * std::sin(t * 9.f); p.push_back({std::cos(th) * rr, std::sin(th) * rr}); }
+				Line(p, 0.62f);
+			}
 		}
 	}
 }

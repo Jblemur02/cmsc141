@@ -43,7 +43,7 @@ void Effects::Sparks(const Vec3& at, const Vec3& dir, int n, const Tint& c, floa
 	{
 		Mote m;
 		m.p = at + Ball() * 6.f; m.v = Norm(dir * 0.9f + Ball()) * (speed * Rand(0.35f, 1.f));
-		m.life = Rand(0.14f, 0.36f); m.size = size * Rand(0.6f, 1.2f); m.fall = 900.f; m.drag = 2.4f; m.stretch = 0.045f; m.c = c; m.sheet = Sheet::Streak;
+		m.life = Rand(0.14f, 0.36f); m.size = size * Rand(0.18f, 0.42f); m.fall = 900.f; m.drag = 2.4f; m.stretch = Rand(0.018f, 0.04f); m.c = c; m.sheet = Sheet::Streak;
 		motes.push_back(m);
 	}
 }
@@ -121,11 +121,11 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 			Mote m;
 			const Vec3 out = YawDir(Rand(0.f, 360.f));
 			m.p = h.pos + out * Rand(4.f, 9.f) + up * 3.f; m.v = out * Rand(60.f, 90.f + 170.f * k) + way * (h.speed * Rand(0.05f, 0.22f)) + up * Rand(90.f, 170.f + 240.f * k);
-			m.life = Rand(0.22f, 0.5f); m.size = Rand(1.4f, 3.2f); m.fall = 1100.f; m.drag = 0.8f; m.stretch = 0.022f; m.c = {0.34f, 0.40f, 0.43f, 0.8f}; m.sheet = Sheet::Streak;
+			m.life = Rand(0.22f, 0.5f); m.size = Rand(0.7f, 1.7f); m.fall = 1100.f; m.drag = 0.8f; m.stretch = 0.022f; m.c = {0.13f, 0.155f, 0.165f, 0.8f}; m.sheet = Sheet::Streak;
 			motes.push_back(m);
 		}
-		Puff(h.pos + up * 10.f, 1 + static_cast<int>(2.f * k), 14.f + 16.f * k, {0.50f, 0.56f, 0.59f, 0.16f}, 80.f + 90.f * k);
-		Hoop(h.pos + up * 1.5f, 8.f, 34.f + 26.f * k, 0.42f, 1.6f, {0.30f, 0.36f, 0.38f, 0.6f}, up);
+		Puff(h.pos + up * 10.f, 1 + static_cast<int>(2.f * k), 12.f + 13.f * k, {0.42f, 0.47f, 0.50f, 0.07f}, 80.f + 90.f * k);
+		Hoop(h.pos + up * 1.5f, 8.f, 34.f + 26.f * k, 0.42f, 1.1f, {0.07f, 0.085f, 0.09f, 0.6f}, up);
 	}
 	for (const Event& e : g.events)
 	{

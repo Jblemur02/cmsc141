@@ -238,12 +238,16 @@ void Ribbon::Tick(float dt, const Vec3& a, const Vec3& away, const Vec3& wind, f
 	if (p.empty()) { return; }
 	if (Dist(p[0], a) > 260.f) { const Vec3 d = a - p[0]; for (Vec3& v : p) { v += d; } for (Vec3& v : old) { v += d; } }
 	dt = std::min(dt, 0.033f);
+	clock += dt;
 	const float drag = std::exp(-2.6f * dt);
 	for (size_t i = 1; i < p.size(); ++i)
 	{
 		const Vec3 v = (p[i] - old[i]) * drag;
 		old[i] = p[i];
-		p[i] += v + (Vec3(0.f, 0.f, -520.f) + wind + away * 420.f) * (dt * dt);
+		// Gusts run along the cloth, so it ripples. Only its upper part is held off the back.
+		const float q = static_cast<float>(i) * link * 0.055f, gust = fold > 0.f ? 0.55f + 0.75f * std::sin(clock * 6.1f - q * 2.1f) + 0.45f * std::sin(clock * 10.7f - q * 3.7f + width) : 1.f;
+		const Vec3 cross = fold > 0.f ? Vec3(-away.y, away.x, 0.35f) * ((90.f + 0.16f * Len2D(wind)) * std::sin(clock * 7.3f - q * 2.9f + width)) : Vec3();
+		p[i] += v + (Vec3(0.f, 0.f, -520.f) + wind * gust + cross + away * (fold > 0.f ? 420.f / (1.f + q * q * 0.55f) : 420.f)) * (dt * dt);
 	}
 	p[0] = old[0] = a;
 	for (int k = 0; k < 4; ++k)
@@ -686,7 +690,7 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 		for (int i = 0; i < 2; ++i)
 		{
 			const Vec3 root = c.Apply(Vec3(i ? -11.5f : -8.f, i ? -11.f : -15.f, 41.f - 3.f * static_cast<float>(i)) * d.scale);
-			if (scarf[i].p.empty() || fresh) { scarf[i].Start(root, i ? 9 : 11, 10.5f, i ? 13.f : 16.f); for (size_t k = 1; k < scarf[i].p.size(); ++k) { scarf[i].p[k] = scarf[i].old[k] = root + back * (7.f * static_cast<float>(k)) - Vec3(0.f, 0.f, 7.f * static_cast<float>(k)); } }
+			if (scarf[i].p.empty() || fresh) { scarf[i].Start(root, i ? 15 : 19, 6.4f, i ? 15.f : 19.f); scarf[i].fold = i ? 1.9f : 2.5f; scarf[i].clock = 3.1f * static_cast<float>(i); for (size_t k = 1; k < scarf[i].p.size(); ++k) { scarf[i].p[k] = scarf[i].old[k] = root + back * (4.2f * static_cast<float>(k)) - Vec3(0.f, 0.f, 4.2f * static_cast<float>(k)); } }
 			scarf[i].Tick(dt, root, back + c.m.y * (i ? -0.8f : -1.5f), wind, in.pos.z, rides ? World(Joint::Pelvis).pos - Vec3(0.f, 0.f, 60.f) : in.pos, 21.f);
 		}
 	}

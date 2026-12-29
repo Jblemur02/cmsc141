@@ -1,10 +1,7 @@
-sable 0 -100 90 -2 horse turn=0 for=7
-sable-side 0 -100 0 2 horse turn=90 for=7
+sable 0 -100 90 -2 horse for=7
+scarf 0 -100 90 0 fov=30
 ride 0 -110 90 2 ride for=8
-ride-side 0 -110 0 2 ride turn=90 for=8
-ride-front 0 -110 -60 2 ride turn=150 for=8
-ride-gate 0 -150 -90 4 ride for=7
-bolt 0 40 90 0 bolt for=2.5
-dial 0 -100 90 2 dial
-guards 0 44 90 0 watch for=2 fov=26
-bellkeeper 0 164 90 2 watch for=3
+ride-side 0 -110 0 2 ride turn=90 for=8 fov=36
+bolt 0 38 78 0 bolt for=2.5
+gate 0 -205 -90 4
+slot-lanterns 0 -20 90 8
