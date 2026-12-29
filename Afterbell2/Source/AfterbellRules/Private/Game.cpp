@@ -113,7 +113,7 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	quests.notes.clear(); quests.timed.clear(); quests.course.clear(); quests.spiritOut = false;
 	duel.Reset(0xA57E2u);
 	live.assign(world->encounters.size(), {});
-	taken.clear(); trial = Trial(); notes.clear();
+	taken.clear(); trial = Trial(); notes.clear(); scout = Scouting(); riders.clear();
 	rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); travelling = false;
 	ApplyWorld();
 	ApplyLoadout();
@@ -257,6 +257,7 @@ void Game::Arrive()
 		if (g > -1e8f) { p = {q.x, q.y, g}; }
 	}
 	duel.ClearFoes();
+	scout = Scouting();
 	for (Live& l : live) { l.out = false; }
 	Place(p, travelYaw);
 	prog.safe = p; prog.safeYaw = travelYaw;
