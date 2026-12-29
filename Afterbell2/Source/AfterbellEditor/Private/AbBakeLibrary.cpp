@@ -442,7 +442,8 @@ USkeletalMesh* MakeBody(const FString& Id, bool bHorse)
 	for (int32 I = 0; I < Main; ++I)
 	{
 		const float* F = Frames.GetData() + I * 12;
-		Bind[static_cast<size_t>(I)] = {{{F[3], F[4], F[5]}, {F[6], F[7], F[8]}, {F[9], F[10], F[11]}}, {F[0], F[1], F[2]}};
+		// The files are rounded, and Unreal wants axes of exactly one.
+		Bind[static_cast<size_t>(I)] = {{ab::Norm({F[3], F[4], F[5]}), ab::Norm({F[6], F[7], F[8]}), ab::Norm({F[9], F[10], F[11]})}, {F[0], F[1], F[2]}};
 	}
 	if (!bHorse) { std::array<ab::Frame3, ab::kBones> Whole; std::copy(Bind.begin(), Bind.end(), Whole.begin()); ab::HalfBones(Whole); std::copy(Whole.begin(), Whole.end(), Bind.begin()); }
 	// Every bone hangs directly from the root, because the rules place each one by itself.
