@@ -165,6 +165,7 @@ void Cast::Tick(float dt, const Game& g)
 
 	for (const Event& e : g.events) { if (e.type == Ev::EchoSpawn) { Ghost(g, e); } }
 
+	Fieldworks(g);
 	// Props that the duel creates.
 	for (const Prop& p : g.duel.props)
 	{

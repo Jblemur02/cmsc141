@@ -737,7 +737,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	const float artRate = ModValue(ModEffect::ArtHaste, 1.f);
 	for (float& c : hero.artCool) { c = std::max(0.f, c - dt * artRate); }
 	for (float& c : hero.elementCool) { c = std::max(0.f, c - dt); }
-	hero.infuse = std::max(0.f, hero.infuse - dt);
+	hero.infuse = std::max(0.f, hero.infuse - dt); hero.glow = std::max(0.f, hero.glow - dt);
 	hero.dive = std::max(0.f, hero.dive - dt); hero.chill = std::max(0.f, hero.chill - dt);
 	if (hero.burn > 0.f)
 	{
@@ -793,7 +793,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	{
 		const int n = static_cast<int>(hero.element);
 		if (hero.elementCool[n] > Tune().inputBuffer) { Emit(Ev::Deny, hero.pos, {}, n, 0, hero.elementCool[n], "element"); }
-		else { want = Want::Element; wantT = Tune().inputBuffer; }
+		else { want = Want::Element; wantT = Tune().inputBuffer; wantOther = in.castOther; }
 	}
 	if (in.art >= 0) { want = Want::Art; wantArt = in.art; wantT = Tune().inputBuffer; }
 	if (in.heal)

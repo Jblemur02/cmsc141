@@ -50,4 +50,31 @@ void ArmoryPiece(Builder& b);
 void ScaffoldPiece(Builder& b);
 void ChestPiece(Builder& b, bool open);
 void SkiffPiece(Builder& b);
+
+// Fieldworks.cpp
+void MillTowerPiece(Builder& b);
+void MillSailsPiece(Builder& b);
+void BronzeSwitchPiece(Builder& b);
+void GateFramePiece(Builder& b);
+void PortcullisPiece(Builder& b);
+void VineCurtainPiece(Builder& b);
+void FordPostPiece(Builder& b);
+void IceSlabPiece(Builder& b);
+void IceCrackedPiece(Builder& b);
+void RaftPiece(Builder& b);
+void StonePlatePiece(Builder& b);
+void CrackedSlabPiece(Builder& b);
+void RootBankPiece(Builder& b);
+void LensStandPiece(Builder& b);
+void StoneStepPiece(Builder& b);
+void LoftPiece(Builder& b);
+void FieldStonePiece(Builder& b);
+void MillWheelPiece(Builder& b);
+void LiftStonePiece(Builder& b);
+void OrchardWellPiece(Builder& b);
+void LampTowerPiece(Builder& b);
+void ThornHedgePiece(Builder& b);
+void OilJarPiece(Builder& b);
+void RootPiece(Builder& b, bool down);
+void RampartPiece(Builder& b, bool ice);
 } // namespace ab

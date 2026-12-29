@@ -99,6 +99,8 @@ namespace
 constexpr Ink kElement[kElements] = {{0.62f, 0.86f, 1.f, 1.f}, {0.98f, 0.50f, 0.20f, 1.f}, {0.72f, 0.90f, 0.96f, 1.f}, {0.62f, 0.86f, 0.74f, 1.f}, {0.30f, 0.60f, 0.86f, 1.f}, {0.72f, 0.64f, 0.52f, 1.f}, {0.52f, 0.78f, 0.38f, 1.f}, {0.98f, 0.88f, 0.60f, 1.f}};
 } // namespace
 
+const Ink& Screens::Tone(int element) { return kElement[std::clamp(element, 0, kElements - 1)]; }
+
 /** Each element reads by its shape before its colour. */
 void Screens::Emblem(int e, float x, float y, float r, const Ink& c)
 {
@@ -162,13 +164,13 @@ void Screens::Dial(const Game& g)
 		const std::string under = cool > 0.05f ? Num(static_cast<int>(std::ceil(cool))) + " s" : std::string(el ? GetElement(static_cast<Element>(i)).name : dismiss ? "Dismiss" : GetMount(static_cast<Mount>(i)).name);
 		canvas.Text(sx, sy + 32.f, 20.f, under, !has ? kFaint : cool > 0.05f ? kBronze : kPaper, Align::Centre, Face::Bold);
 		if (i != show) { continue; }
-		if (el) { const ElementDef& d = GetElement(static_cast<Element>(i)); name = d.cast; line = has ? d.text : ""; hint = has ? "" : d.where; }
+		if (el) { const ElementDef& d = GetElement(static_cast<Element>(i)); name = d.cast; line = has ? d.text : ""; hint = has ? "" : d.where; if (has) { DialForm(g, i); } }
 		else if (dismiss) { name = "Dismiss"; line = "Send your mount away."; }
 		else { const MountDef& d = GetMount(static_cast<Mount>(i)); name = d.name; line = has ? d.text : ""; hint = has ? "" : d.where; }
 	}
 	canvas.Text(x, y - 30.f, 30.f, name, kPaper, Align::Centre, Face::Title);
 	canvas.Text(x, y + 12.f, 19.f, !hint.empty() ? "Not yet" : el ? "Element" : "Mount", kDim, Align::Centre, Face::Bold);
-	if (!line.empty() || !hint.empty()) { canvas.Box(x - 440.f, 858.f, 880.f, 52.f * canvas.textScale, kNight.Dim(0.72f)); canvas.Text(x, 870.f, 24.f, hint.empty() ? line : hint, hint.empty() ? kPaper : kBronze, Align::Centre); }
+	if (!line.empty() || !hint.empty()) { const float half = std::max(440.f, canvas.Measure(hint.empty() ? line : hint, 24.f) * 0.5f + 26.f); canvas.Box(x - half, 858.f, half * 2.f, 52.f * canvas.textScale, kNight.Dim(0.72f)); canvas.Text(x, 870.f, 24.f, hint.empty() ? line : hint, hint.empty() ? kPaper : kBronze, Align::Centre); }
 }
 
 /** Who is looking, and what a quiet hand can do about it. */
@@ -252,6 +254,8 @@ void Screens::Bars(const Game& g)
 		Emblem(e, bx + 44.f, by + 36.f, 25.f, cool > 0.f ? kElement[e].Dim(0.35f) : kElement[e]);
 		if (cool > 0.f) { canvas.Box(bx + 2.f, by + 70.f - 68.f * k, 84.f, 68.f * k, kElement[e].Dim(0.16f)); canvas.Text(bx + 44.f, by + 20.f, 28.f, Num(static_cast<int>(std::ceil(cool))), kPaper, Align::Centre, Face::Bold, true); }
 		if (h.infuse > 0.f) { const Ink c = kElement[static_cast<int>(h.infused)]; canvas.Box(bx, by - 10.f, 88.f, 5.f, kNight.Dim(0.7f)); canvas.Box(bx, by - 10.f, 88.f * Clamp01(h.infuse / kInfuseTime), 5.f, c); }
+		// A second, smaller shape once the second form is awake.
+		if (h.elementOther[e]) { canvas.Disc(bx + 76.f, by + 12.f, 8.f, kNight.Dim(0.9f), 4); canvas.Disc(bx + 76.f, by + 12.f, 5.5f, cool > 0.f ? kElement[e].Dim(0.4f) : kElement[e], 4); }
 		if (prefs->On(Opt::HoldPrompts)) { canvas.Text(bx + 44.f, by + 76.f, 18.f, in->gamepad ? "LB and RT" : KeyOf(Bind::Element), kDim, Align::Centre, Face::Bold, true); }
 	}
 	for (int i = 0; i < 4 && shown > 0; ++i)
@@ -298,7 +302,8 @@ void Screens::Hud(float dt, Game& g)
 	}
 	float ty = 130.f;
 	const auto timer = [&](const std::string& a, float left) { canvas.Text(w * 0.5f, ty, 40.f, Clock(left), left < 10.f ? kRed : kPaper, Align::Centre, Face::Title, true); canvas.Text(w * 0.5f, ty + 48.f, 22.f, a, kDim, Align::Centre, Face::Body, true); ty += 84.f; };
-	if (g.trial.On()) { const Thing* t = g.world->FindThing(g.trial.id); const std::string name = t ? t->name : "Trial"; if (g.trial.limit > 0.f) { timer(g.trial.race ? name + ", flag " + Num(static_cast<int>(g.trial.mark) + 1) + " of " + Num(static_cast<int>(g.trial.course.size())) : name + ", wave " + Num(std::max(g.trial.wave, 1)) + " of 3", g.trial.limit - g.trial.t); } }
+	Powers(g, ty);
+	if (g.trial.On() && !g.trial.field) { const Thing* t = g.world->FindThing(g.trial.id); const std::string name = t ? t->name : "Trial"; if (g.trial.limit > 0.f) { timer(g.trial.race ? name + ", flag " + Num(static_cast<int>(g.trial.mark) + 1) + " of " + Num(static_cast<int>(g.trial.course.size())) : name + ", wave " + Num(std::max(g.trial.wave, 1)) + " of 3", g.trial.limit - g.trial.t); } }
 	if (!g.quests.timed.empty()) { const QuestDef* d = g.quests.Def(g.quests.timed); timer(d ? d->name : "", g.quests.limit - g.quests.clock); }
 	if (World::RegionAt(g.stride.pos) == Region::DrownedHarbor && !g.duel.boss.Active()) { canvas.Text(w * 0.5f, ty, 23.f, (g.tideHigh ? "High water. Turns in " : "Low water. Turns in ") + Clock(g.tideLeft), g.tideHigh ? kSky : kDim, Align::Centre, Face::Bold, true); }
 

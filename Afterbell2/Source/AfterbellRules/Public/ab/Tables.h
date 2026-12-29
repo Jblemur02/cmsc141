@@ -44,6 +44,8 @@ struct ElementDef
 	const char* text;      // what it does
 	const char* where;     // how it is found
 	float cooldown;
+	const char* other;     // its second form
+	const char* otherText;
 };
 AFTERBELLRULES_API const ElementDef& GetElement(Element e);
 constexpr float kInfuseTime = 6.f;      // seconds a cast stays on the blade

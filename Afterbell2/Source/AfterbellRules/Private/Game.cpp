@@ -32,6 +32,8 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 		else if (i.piece == Piece::LanternPost) { lamps.push_back(i.pos + YawDir(i.yaw) * 62.f + Vec3(0.f, 0.f, 262.f)); }
 		else if (i.piece == Piece::Torch || i.piece == Piece::LampLit || i.piece == Piece::BrazierLit) { lamps.push_back(i.pos + Vec3(0.f, 0.f, 290.f)); }
 	}
+	lampBase = lamps.size();
+	MarksReset();
 	return true;
 }
 
@@ -66,7 +68,7 @@ void Game::ApplyLoadout()
 		h.arts[i] = a;
 	}
 	h.element = prog.element;
-	for (int i = 0; i < kElements; ++i) { h.elementDepth[i] = prog.used[i] >= kElementMastery ? 1 : 0; }
+	for (int i = 0; i < kElements; ++i) { h.elementDepth[i] = prog.used[i] >= kElementMastery ? 1 : 0; h.elementOther[i] = FormOpen(static_cast<Element>(i)); }
 }
 
 void Game::NewGame()
@@ -83,6 +85,7 @@ void Game::NewGame()
 	duel.Rest();
 	duel.hero.act = Act::Free;
 	prog.safe = world->start; prog.safeYaw = world->startYaw;
+	MarksReset();
 	Place(world->start, world->startYaw);
 	ApplyWorld();
 	phase = Phase::Intro; phaseT = 0.f; spoke = 0;
@@ -118,8 +121,9 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	duel.Rest();
 	duel.hero.heals += quests.ExtraHeals();
 	duel.hero.act = Act::Free;
+	MarksReset();
 	const bool good = probe->Ground(prog.safe + Vec3(0.f, 0.f, 80.f), 400.f) > -1e8f;
-	Place(good ? prog.safe : world->start, good ? prog.safeYaw : world->startYaw);
+	Place(good ? Roomy(prog.safe) : world->start, good ? prog.safeYaw : world->startYaw);
 	phase = Phase::Play; phaseT = 0.f;
 	if (!prog.introSeen) { phase = Phase::Intro; spoke = 0; }
 	else if (!quests.State("last-ferry")) { quests.Start("last-ferry"); }
@@ -355,10 +359,11 @@ void Game::Drain()
 			if (static_cast<Element>(e.a) == Element::Wind) { stride.Lift(760.f); }
 			break;
 		case Ev::FightEnd:
+			castMask |= duel.credit; duel.credit = 0u;
 			for (int i = 0; i < kElements; ++i)
 			{
 				if (!((castMask >> i) & 1u) || prog.used[i] >= kElementMastery) { continue; }
-				if (++prog.used[i] == kElementMastery) { ApplyLoadout(); Say(NoteKind::Title, std::string(GetElement(static_cast<Element>(i)).name) + " deepens", std::string(GetElement(static_cast<Element>(i)).cast) + " returns sooner and reaches further."); wantSave = true; }
+				if (++prog.used[i] == kElementMastery) { ApplyLoadout(); Say(NoteKind::Title, std::string(GetElement(static_cast<Element>(i)).name) + " deepens", std::string(GetElement(static_cast<Element>(i)).cast) + " returns sooner and reaches further." + (FormOpen(static_cast<Element>(i)) ? std::string(" ") + GetElement(static_cast<Element>(i)).other + " is Ren's as well: hold guard while casting, or LB and RT, then A." : std::string(" Its field trial teaches a second form."))); wantSave = true; }
 			}
 			castMask = 0u;
 			break;
@@ -740,7 +745,7 @@ void Game::Interact()
 		if (!t.text.empty() && (t.kind == ThingKind::Evacuee || t.kind == ThingKind::Chorister)) { Say(NoteKind::Talk, t.name, t.text); }
 		wantSave = true;
 		break;
-	case Verb::Read: prog.notes.insert(t.id); Say(NoteKind::Talk, t.name, t.text); GiveXp(60, "Discovery"); wantSave = true; break;
+	case Verb::Read: prog.notes.insert(t.id); Say(NoteKind::Talk, t.name, t.text); GiveXp(NoteWorth(t.pos), "Discovery"); wantSave = true; break;
 	case Verb::Take:
 	{
 		const int cap = Tune().healCharges + quests.ExtraHeals();
@@ -755,6 +760,7 @@ void Game::Interact()
 
 void Game::StartTrial(const Thing& t)
 {
+	if (t.text.rfind("field-", 0) == 0) { StartField(t); return; }
 	trial = Trial();
 	trial.id = t.id;
 	trial.race = t.text == "race";
@@ -780,16 +786,25 @@ void Game::Trials(float dt)
 		if (won)
 		{
 			const bool first = prog.trials.insert(trial.id).second;
-			GiveXp(Progress::CostOf(prog.level) * 3 / 2 + (first ? 200 : 0), name.c_str());
+			// A field can be over in seconds, so doing it again is practice and not a living.
+			GiveXp(trial.field > 0 && !first ? 40 : Progress::CostOf(prog.level) * 3 / 2 + (first ? 200 : 0), name.c_str());
 			char b[64];
 			std::snprintf(b, sizeof(b), "%.1f seconds", static_cast<double>(trial.t));
 			Say(NoteKind::Title, name + " complete", b);
 			wantSave = true;
+			if (trial.field > 0) { FieldDone(static_cast<Element>(trial.field - 1)); }
 		}
 		else { Say(NoteKind::Denied, name, why); }
 		trial = Trial();
 	};
 	if (trial.t > trial.limit) { End(false, "Out of time."); return; }
+	if (trial.field > 0)
+	{
+		const int how = FieldTick();
+		if (how != 0) { End(how > 0, "The river had the better of it."); }
+		else if (t && Dist2D(stride.pos, t->pos) > 9000.f) { End(false, "You left the field."); }
+		return;
+	}
 	if (trial.race)
 	{
 		const Vec3& f = trial.course[trial.mark];
@@ -1017,7 +1032,7 @@ void Game::Steeds(float dt)
 			if (!h.warping) { steed.pos = stride.pos; steed.yaw = stride.yaw; steed.vel = stride.vel; steed.turn = stride.Turning(); }
 			steed.t += dt;
 			const float w = WaterLevel(stride.pos);
-			if (stride.grounded && (stride.pos.z > w - 20.f || World::Height(stride.pos.x, stride.pos.y) > w)) { dry = stride.pos; }
+			if (stride.grounded && (stride.pos.z > w - 20.f || World::Height(stride.pos.x, stride.pos.y) > w) && world->LooseUnder(stride.pos) < 0) { dry = stride.pos; }
 			if ((crowdT -= dt) <= 0.f)
 			{
 				// People in the way, so she goes at their pace.
@@ -1111,7 +1126,7 @@ void Game::Respawn()
 	const float z = probe->Ground(p + Vec3(0.f, 0.f, 200.f), 900.f);
 	if (z > -1e8f) { p.z = z; }
 	lastBoss = -1;
-	Place(p, yaw);
+	Place(Roomy(p), yaw);
 	phase = Phase::Play; phaseT = 0.f;
 	wantSave = true;
 }
@@ -1206,7 +1221,7 @@ void Game::Tick(float dt, const Pad& pad)
 	if (load >= 0 && (dead || riding || owned || pad.light || pad.heavy || pad.dodge || pad.guard || pad.cast || pad.echo)) { PutDown(); }
 	if (!dead && !owned && !choosing)
 	{
-		hi.light = pad.light; hi.heavy = pad.heavy; hi.dodge = pad.dodge && !air && !riding; hi.cast = pad.cast; hi.echo = pad.echo && !si.hook; hi.awaken = pad.awaken; hi.swap = pad.swap; hi.sheathe = pad.sheathe; hi.heal = pad.heal; hi.art = pad.art;
+		hi.light = pad.light; hi.heavy = pad.heavy; hi.dodge = pad.dodge && !air && !riding; hi.cast = pad.cast; hi.castOther = pad.castOther; hi.echo = pad.echo && !si.hook; hi.awaken = pad.awaken; hi.swap = pad.swap; hi.sheathe = pad.sheathe; hi.heal = pad.heal; hi.art = pad.art;
 		hi.guard = pad.guard; hi.guardHeld = pad.guard; hi.lightHeld = pad.lightHeld; hi.heavyHeld = pad.heavyHeld; hi.echoHeld = pad.echoHeld;
 	}
 	hi.lock = lock.id;
@@ -1231,7 +1246,9 @@ void Game::Tick(float dt, const Pad& pad)
 	stride.landDamage = 0.f;
 	duel.raining = here == Region::Crownreach || here == Region::DrownedHarbor;
 	duel.freezing = here == Region::WhiteCrown; duel.scorching = here == Region::AshSteps;
+	MarksReady(pad);
 	duel.Step(dt, hi);
+	world->MuteLoose(kWallKey, kWallKey + 9, false);
 	if (stride.braced) { duel.hero.push = duel.hero.push * 0.2f; }
 	if (hero.act != Act::Free && !owned && !stride.Riding()) { stride.yaw = hero.yaw; }
 	MoveFoes(dt);
@@ -1244,6 +1261,7 @@ void Game::Tick(float dt, const Pad& pad)
 		Spawn(dt);
 		Garrison(dt);
 		Bosses();
+		MarksTick(dt);
 		Trials(dt);
 		quests.Tick(dt, stride.pos, duel.InFight(), tideHigh);
 		if (quests.changed) { quests.changed = false; ApplyWorld(); wantSave = true; }
@@ -1253,7 +1271,7 @@ void Game::Tick(float dt, const Pad& pad)
 		if (pad.interact) { Interact(); }
 		const Region now = World::RegionAt(stride.pos);
 		if (now != here) { if (here != Region::Count && !duel.InFight()) { Say(NoteKind::Title, GetRegion(now).name, GetRegion(now).tagline); } here = now; }
-		if ((safeT -= dt) <= 0.f) { safeT = 2.f; if (SafeGround() && (stride.gait == Gait::Ground || (stride.Riding() && steed.state == Ride::Ridden)) && World::RegionAt(stride.pos) == here) { prog.safe = stride.pos; prog.safeYaw = stride.yaw; } }
+		if ((safeT -= dt) <= 0.f) { safeT = 2.f; if (SafeGround() && (stride.gait == Gait::Ground || (stride.Riding() && steed.state == Ride::Ridden)) && World::RegionAt(stride.pos) == here && world->LooseUnder(stride.pos) < 0) { prog.safe = stride.pos; prog.safeYaw = stride.yaw; } }
 		if ((saveT += dt) > 90.f && SafeGround()) { saveT = 0.f; wantSave = true; }
 	}
 	for (Note& n : quests.notes) { notes.push_back(std::move(n)); }

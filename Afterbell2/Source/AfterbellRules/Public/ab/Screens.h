@@ -62,6 +62,8 @@ public:
 	std::string search;
 	int schoolMask = 63, nodeFilter = 0;
 	int nodesDrawn = 0;
+	/** The page about one element, on the Spirit tab. */
+	void ShowElement(Element e) { Open(Page::Arts); pick = 10 + static_cast<int>(e); focus = 300 + static_cast<int>(e); }
 	/** Presses a focusable item by its label, for tests. */
 	bool Press(std::string_view label) { force = std::string(label); return true; }
 	const std::vector<std::string>& Labels() const { return labels; }
@@ -91,6 +93,15 @@ private:
 	void Compass(const Game& g);
 	void Emblem(int element, float x, float y, float r, const Ink& c);
 	void Horse(float x, float y, float r, const Ink& c);
+	static const Ink& Tone(int element);
+	// ScreensPowers.cpp
+	std::string FormLine(const Game& g, int e) const;
+	void DialForm(const Game& g, int e);
+	void Powers(const Game& g, float& ty);
+	/** How far the foot of the element pages moves down for large text. The same for all eight, so nothing jumps. */
+	float ElementDrop(const Game& g) const;
+	void ElementStrip(Game& g, float drop);
+	void ElementEntry(Game& g, int e, float drop);
 	void Dial(const Game& g);
 	void Stirrup(const Game& g);
 	void Sneak(const Game& g);

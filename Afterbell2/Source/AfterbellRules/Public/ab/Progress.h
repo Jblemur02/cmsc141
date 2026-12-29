@@ -55,6 +55,7 @@ struct AFTERBELLRULES_API Progress
 	uint32_t mounts = 1u;                       // Sable needs no unlocking
 	Mount mount = Mount::Sable;
 	bool called = false;                        // has whistled at least once
+	std::set<std::string> marks;                // bowls lit, gates raised and fords crossed for good
 	std::set<std::string> looted, freed, keys;  // outposts: strongbox claimed, liberated, and strongbox keys in hand
 	Wardrobe wardrobe;
 

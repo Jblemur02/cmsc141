@@ -197,7 +197,7 @@ UStaticMeshComponent* AAbStage::Take(UStaticMesh* Mesh, uint8 Veil, bool bShadow
 	C->SetVisibility(true);
 	return C;
 }
-void AAbStage::Give(UStaticMeshComponent* Shape) { if (Shape) { Shape->SetVisibility(false); Spare.Add(Shape); } }
+void AAbStage::Give(UStaticMeshComponent* Shape) { if (Shape) { Shape->SetVisibility(false); Shape->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName); Spare.Add(Shape); } }
 
 UAbBodyMesh* AAbStage::TakeBody(USkeletalMesh* Mesh, uint8 Veil, bool bShadow)
 {
@@ -339,6 +339,8 @@ void AAbStage::Props()
 			const TArray<TObjectPtr<UStaticMesh>>& From = M.gear ? Book->Gear : Book->Pieces;
 			UStaticMesh* Mesh = From.IsValidIndex(M.mesh) ? From[M.mesh].Get() : nullptr;
 			P->Shape = Mesh ? Take(Mesh, P->Veil, true) : nullptr;
+			// Gates, ice and raised walls stop the capsule as the baked town does.
+			if (P->Shape && M.solid) { P->Shape->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName); }
 		}
 		if (P->Shape) { P->Shape->SetWorldTransform(FTransform(AbTo::Rot(M.rot), AbTo::Vec(M.pos), AbTo::Vec(M.scale))); }
 	}

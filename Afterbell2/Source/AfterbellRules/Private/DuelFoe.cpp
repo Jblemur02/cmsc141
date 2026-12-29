@@ -19,6 +19,7 @@ void Duel::Reset(uint32_t seed)
 	clock = hitStop = fightT = carry = 0.f;
 	lockId = -1;
 	want = Want::None;
+	credit = 0u; brisk = false; wantOther = false;
 }
 
 Fighter* Duel::Find(int id)
@@ -145,7 +146,7 @@ void Duel::RegentArm(int arm, float amount, Fighter& f)
 	ExposeBoss(f, all ? 5.0f : 2.0f, all ? "All six arms are down" : "A pair of arms breaks");
 }
 
-bool Duel::Clear(const Vec3& a, const Vec3& b) const { return !probe || !probe->Ray(a, b).hit; }
+bool Duel::Clear(const Vec3& a, const Vec3& b) const { return WallBetween(a, b) < 0 && (!probe || !probe->Ray(a, b).hit); }
 
 bool Duel::Touch(const Strike& s, const Vec3& from, float yaw, float p0, float p1, float reachMul, const Vec3& pos, float radius, float height) const
 {
@@ -181,12 +182,13 @@ bool Duel::Touch(const Strike& s, const Vec3& from, float yaw, float p0, float p
 
 bool Duel::StrikeProp(Prop& p, const Strike& s, const Vec3& from, float yaw, uint32_t serial, float p0, float p1, float reachMul)
 {
-	const bool target = p.kind == PropKind::WebAnchor || ((p.kind == PropKind::ChainLink || p.kind == PropKind::Vent) && p.open);
+	const bool target = p.kind == PropKind::WebAnchor || p.kind == PropKind::OilJar || ((p.kind == PropKind::ChainLink || p.kind == PropKind::Vent) && p.open);
 	if (!target || p.lastHit == serial || !Touch(s, from, yaw, p0, p1, reachMul, p.pos, p.radius, p.height)) { return false; }
 	p.lastHit = serial;
 	p.hp -= s.damage;
 	Emit(Ev::PropHit, p.pos + Vec3(0.f, 0.f, 100.f), {}, p.id, static_cast<int>(p.kind), p.hp);
 	hitStop = std::max(hitStop, 0.03f);
+	if (p.kind == PropKind::OilJar) { p.alive = false; p.life = 0.f; Emit(Ev::PropBroken, p.pos, {}, p.id, static_cast<int>(p.kind)); Oil(p.pos, 320.f); return true; }
 	Fighter* f = Find(boss.fighter);
 	if (p.hp > 0.f || !f) { return true; }
 	Emit(Ev::PropBroken, p.pos, {}, p.id, static_cast<int>(p.kind));
@@ -306,10 +308,10 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 		switch (hero.infused)
 		{
 		case Element::Lightning: dmg *= 1.12f; break;
-		case Element::Fire: dmg *= 1.08f; f.burn = std::max(f.burn, 2.f); break;
-		case Element::Frost: f.chill = std::max(f.chill, 2.f); break;
+		case Element::Fire: dmg *= 1.08f; Kindle(f, 2.f); break;
+		case Element::Frost: Cool(f, 2.f); break;
 		case Element::Wind: g *= 1.25f; break;
-		default: break;
+		default: InfuseFar(f, dmg, g); break;
 		}
 	}
 	if (gear && !art) { dmg *= gear->Bite(hero.Current()); }
@@ -422,6 +424,7 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 		if (f.boss == Boss::PorcelainRegent && base.shape == Shape::Arc && boss.arm[arm] <= 0.f) { continue; } // broken arms cannot cut
 		Strike s = base;
 		s.damage *= f.hitScale;
+		if (WallTakes(f, s, t0, t1)) { heroHitBy2 = heroHitBy; heroHitBy = (static_cast<uint64_t>(f.serial) << 6) | static_cast<uint64_t>(i); }
 		if (s.shape == Shape::Shot)
 		{
 			if (t0 > s.t0) { continue; }
@@ -435,6 +438,7 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 		const uint64_t key = (static_cast<uint64_t>(f.serial) << 6) | static_cast<uint64_t>(i);
 		if (heroHitBy == key || heroHitBy2 == key || !Touch(s, f.pos, f.yaw, p0, p1, 1.f, hero.pos, hero.radius, hero.height)) { continue; }
 		if ((s.flags & SF_Low) && s.shape == Shape::Ring && Dist2D(hero.pos, f.pos) > Lerp(s.inner, s.reach, p1) + hero.radius) { continue; }
+		if (s.shape == Shape::Ring && WallBetween(f.pos + Vec3(0.f, 0.f, 40.f), hero.pos + Vec3(0.f, 0.f, 40.f)) >= 0) { continue; }
 		if (s.shape != Shape::Ring && !Clear(f.pos + Vec3(0.f, 0.f, std::min(130.f, f.height * 0.5f)), hero.pos + Vec3(0.f, 0.f, 110.f))) { continue; }
 		heroHitBy2 = heroHitBy;
 		heroHitBy = key;
@@ -493,6 +497,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 	{
 		if (p.kind == PropKind::Decoy && p.alive && f.light && (p.order == 0 || p.order == 1) && Dist(p.pos, f.pos) < 900.f) { want3 = Flat(p.pos - f.pos); wantDist = Len2D(want3); }
 	}
+	const bool fooled = Fooled(f, want3, wantDist);
 
 	switch (f.act)
 	{
@@ -524,6 +529,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 			if (speed > 0.f && dist < f.radius + hero.radius + 60.f) { speed = 0.f; }
 			f.vel = YawDir(f.yaw) * speed;
 		}
+		if (m.clip == Clip::Charge && Ram(f, dt)) { return; }
 		if (wantDist < dist - 1.f && t0 < first && f.t >= first)
 		{
 			for (Prop& p : props) { if (p.kind == PropKind::Decoy && p.alive && p.order < 2 && Dist(p.pos, f.pos) < 320.f) { p.life = 0.f; Emit(Ev::PropBroken, p.pos, {}, p.id, static_cast<int>(p.kind)); } }
@@ -584,7 +590,8 @@ void Duel::FoeTick(Fighter& f, float dt)
 		// Hunters go to where they last saw her. When she is not there they search, and then they give up.
 		const Vec3 eye = f.pos + Vec3(0.f, 0.f, f.height * 0.86f);
 		const bool sees = (seen > 0.2f || dist < 240.f) && (Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 55.f : 120.f)) || Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 80.f : 168.f)));
-		if (sees || dist < 160.f) { f.lost = 0.f; f.lead = hero.pos; }
+		if (fooled) { f.lost = 0.f; }
+		else if (sees || dist < 160.f) { f.lost = 0.f; f.lead = hero.pos; }
 		else { f.lost += dt; }
 		if (f.lost > 7.f)
 		{
@@ -843,6 +850,7 @@ void Duel::ShotTick(float dt)
 			if (h.hit || s.life <= 0.f) { s.life = 0.f; noises.push_back({s.pos, 1250.f}); Emit(Ev::Clack, s.pos, h.normal); }
 			continue;
 		}
+		if (Shielded(s, a, b)) { continue; }
 		if (!s.wave && probe)
 		{
 			const RayHit h = probe->Ray(a, b);
@@ -901,7 +909,7 @@ void Duel::LaterTick(float dt)
 		if (!l.hero)
 		{
 			Emit(Ev::Swing, l.pos, YawDir(l.yaw), static_cast<int>(l.clip), 1, 0.f, l.tag);
-			if (Touch(l.strike, l.pos, l.yaw, 0.f, 1.f, 1.f, hero.pos, hero.radius, hero.height)) { HurtHero(l.strike, l.pos, Find(l.from), nullptr); }
+			if (Touch(l.strike, l.pos, l.yaw, 0.f, 1.f, 1.f, hero.pos, hero.radius, hero.height) && WallBetween(l.pos + Vec3(0.f, 0.f, 110.f), hero.pos + Vec3(0.f, 0.f, 110.f)) < 0) { HurtHero(l.strike, l.pos, Find(l.from), nullptr); }
 			continue;
 		}
 		Vec3 at = l.pos;
@@ -947,6 +955,7 @@ void Duel::Sub(float dt, const HeroInput& in)
 	}
 	lockId = in.lock;
 	noise = in.noise; seen = in.seen; ducked = in.crouched; covered = in.covered;
+	if (hero.glow > 0.f) { seen = std::max(seen, 1.35f); covered = false; } // First Dawn shines on her too
 	heard.swap(noises); noises.clear();
 	input_move = in.move;
 	hidingHero = hero.act == Act::Dead;
@@ -959,6 +968,7 @@ void Duel::Sub(float dt, const HeroInput& in)
 		// Cold slows the feet of ordinary foes, never the warning they give.
 		if (i < foes.size() && foes[i].chill > 0.f && !foes[i].IsBoss()) { foes[i].vel = foes[i].vel * 0.55f; }
 	}
+	PowerTick(dt);
 	if (boss.Active()) { BossRules(dt); }
 	ShotTick(dt);
 	LaterTick(dt);
@@ -987,7 +997,7 @@ void Duel::Step(float dt, const HeroInput& in)
 		if (!first)
 		{
 			// Presses belong to the first slice only. Held buttons stay held.
-			now.slay = now.light = now.heavy = now.guard = now.dodge = now.echo = now.awaken = now.swap = now.sheathe = now.heal = now.cast = false;
+			now.slay = now.light = now.heavy = now.guard = now.dodge = now.echo = now.awaken = now.swap = now.sheathe = now.heal = now.cast = now.castOther = false;
 			now.art = -1;
 		}
 		first = false;

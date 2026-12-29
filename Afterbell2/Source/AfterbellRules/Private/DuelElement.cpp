@@ -65,7 +65,7 @@ void Duel::React(Fighter& f, bool heavy)
 	if (!heavy || f.react > 0.f || !f.Alive()) { return; }
 	if (f.burn > 0.f)
 	{
-		f.react = kReactGap; f.burn = 0.f;
+		f.react = kReactGap; f.burn = 0.f; f.fanned = false;
 		Emit(Ev::Burst, Middle(f), {}, static_cast<int>(Element::Fire), f.id, 260.f);
 		const int self = f.id;
 		const Strike s = Spirit(Shape::Disc, 0.f, 260.f, 20.f, 16.f, SF_Fire, 420.f);
@@ -85,6 +85,7 @@ void Duel::React(Fighter& f, bool heavy)
 		f.react = kReactGap;
 		Arc(f, 1, 12.f, 8.f);
 	}
+	else { ReactFar(f); }
 }
 
 void Duel::CastElement(const HeroInput& in)
@@ -92,13 +93,15 @@ void Duel::CastElement(const HeroInput& in)
 	const Element e = hero.element;
 	const int n = static_cast<int>(e);
 	if (hero.elementCool[n] > 0.f) { Emit(Ev::Deny, hero.pos, {}, n, 0, hero.elementCool[n], "element"); return; }
-	const bool deep = hero.elementDepth[n] > 0;
+	const bool deep = hero.elementDepth[n] > 0, other = wantOther && hero.elementOther[n];
+	if (!CastFits(e, other, in)) { return; }
 	hero.elementCool[n] = ElementCooldown(e);
 	hero.infuse = kInfuseTime; hero.infused = e;
 
 	// Aim: the locked foe, else whatever the camera looks at.
 	const Vec3 chest = hero.pos + Vec3(0.f, 0.f, in.mounted ? 210.f : 125.f);
-	const float wide = e == Element::Lightning ? kNeedleCone : 40.f, range = e == Element::Lightning ? kNeedle : 620.f;
+	float wide = e == Element::Lightning ? kNeedleCone : 40.f, range = e == Element::Lightning ? kNeedle : 620.f;
+	Span(e, other, wide, range);
 	Fighter* aim = Find(lockId);
 	if (aim && (!aim->Alive() || Dist(aim->pos, hero.pos) > range + aim->radius || !Clear(chest, Middle(*aim)))) { aim = nullptr; }
 	if (!aim)
@@ -118,6 +121,7 @@ void Duel::CastElement(const HeroInput& in)
 	if (!in.mounted) { HeroEnter(Act::Cast, in.airborne ? 0.30f : 0.42f); hero.yaw = yaw; }
 	const Vec3 hand = chest + YawDir(yaw) * 46.f;
 	Emit(Ev::Cast, hand, YawDir(yaw), n, aim ? aim->id : -1, range, GetElement(e).cast);
+	if (CastPower(e, other, deep, aim ? aim->id : -1, hand, yaw, in)) { return; }
 	const uint32_t serial = nextSerial++;
 
 	switch (e)
@@ -127,7 +131,7 @@ void Duel::CastElement(const HeroInput& in)
 		if (!aim)
 		{
 			// Nothing in sight: it strikes the surface under the reticle, where a bronze switch may be waiting.
-			Vec3 end = in.aimPoint;
+			Vec3 end = Lode(hand, in);
 			if (Dist(end, hand) > kNeedle) { end = hand + Norm(end - hand) * kNeedle; }
 			const RayHit h = probe ? probe->Ray(hand, end + Norm(end - hand) * 12.f) : RayHit();
 			Emit(Ev::Bolt, hand, (h.hit ? h.pos : end) - hand, 0, -1);
@@ -150,9 +154,9 @@ void Duel::CastElement(const HeroInput& in)
 			if (!f.Alive() || f.act == Act::Dormant || !Touch(s, hero.pos, yaw, 0.f, 1.f, 1.f, f.pos, f.radius, f.height) || !Clear(chest, Middle(f))) { continue; }
 			HurtFoe(f, s, hero.pos, serial, 0, false, 1.f, 1.f);
 			if (!f.Alive()) { continue; }
-			if (e == Element::Fire) { f.burn = std::max(f.burn, f.wet > 0.f ? 2.f : 5.f); }
-			else if (e == Element::Frost) { f.chill = std::max(f.chill, f.IsBoss() ? 3.f : 5.f); f.burn = 0.f; }
-			else { Shock(f, 0.55f, 14.f); }
+			if (e == Element::Fire) { Kindle(f, f.wet > 0.f ? 2.f : deep ? 7.f : 5.f); }
+			else if (e == Element::Frost) { Cool(f, f.IsBoss() ? 3.f : deep ? 7.f : 5.f); }
+			else { Shock(f, 0.55f, 14.f); Fan(f, YawDir(yaw)); }
 		}
 		if (e == Element::Wind)
 		{

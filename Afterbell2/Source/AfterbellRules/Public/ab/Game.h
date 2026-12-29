@@ -18,6 +18,7 @@ struct Pad
 	bool echo = false, echoHeld = false, awaken = false, swap = false, sheathe = false, heal = false, interact = false;
 	int art = -1, cycle = 0;
 	bool mount = false, cast = false, takedown = false, lure = false;   // taps
+	bool castOther = false;          // the cast is meant in its second form
 	bool takedownHeld = false;
 	int wheel = 0;                   // 1 while the element key is held, 2 for the mount key
 	float pointX = 0.f, pointY = 0.f; // pointer movement inside a wheel, right and up
@@ -46,6 +47,7 @@ struct Trial
 	float t = 0.f, limit = 0.f, gap = 0.f;
 	size_t mark = 0;
 	std::vector<Vec3> course;
+	int field = 0;                   // one more than the element of a field trial
 	bool On() const { return !id.empty(); }
 };
 
@@ -117,6 +119,23 @@ public:
 	bool Raise(ArmorSet s, GearSlot g);
 	bool Hone(Weapon w);
 	bool Wear(ArmorSet s, GearSlot g, bool on);
+
+	// The elements out in the world: GameMarks.cpp.
+	MarkRun marks;
+	int markNear = -1;                   // the nearest mark that still waits
+	static constexpr int kMarkKey = 100000;
+	static constexpr int kWorksKey = 200000;
+	static constexpr int kIceKey = 300000;
+	static constexpr int kWallKey = 900000;
+	/** Ten encounters and a field trial earn the second form of an element. */
+	bool FormOpen(Element e) const;
+	void TakeElement(Element e) { if (prog.Has(e)) { prog.element = e; ApplyLoadout(); } }
+	Vec3 WorksPos(size_t i) const;
+	Vec3 RaftPos(size_t i) const;
+	int MarksLeft(const std::string& worksId, int& left) const;
+	/** Experience for reading the discovery at this place. */
+	int NoteWorth(const Vec3& at) const;
+	int FieldCount(int& awake) const;
 
 	Game() = default;
 	Game(const Game&) = delete;
@@ -198,6 +217,22 @@ private:
 	bool CampPrompt();
 	void CampUse();
 	bool CanAct(const char* what);
+	void MarksReset();
+	void MarksReady(const Pad& pad);
+	/** `p`, or the nearest standing room on top of or beside whatever has risen there since. */
+	Vec3 Roomy(const Vec3& p) const;
+	void MarksTick(float dt);
+	void MarkDone(size_t i);
+	bool Answers(size_t i, float dt);
+	void Freeze(size_t i);
+	void Ice(float dt);
+	void Solids();
+	void Bowls();
+	void StartField(const Thing& t);
+	int FieldTick();
+	void FieldDone(Element e);
+	size_t lampBase = 0;
+	uint32_t markTold = 0u;
 	std::string Voice(const Thing& t) const;
 
 	struct Live { bool out = false, beaten = false; float walk = 0.f; };
@@ -217,4 +252,6 @@ private:
 	float litT = 0.f, litWant = 0.85f;
 	uint32_t castMask = 0u;              // powers that touched someone in this fight
 };
+/** What a waiting mark tells someone who owns its element. */
+AFTERBELLRULES_API const char* MarkHint(const WorkMark& m);
 } // namespace ab

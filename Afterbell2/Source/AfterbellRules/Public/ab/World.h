@@ -1,6 +1,7 @@
 #pragma once
 #include "ab/Kit.h"
 #include "ab/Duel.h"
+#include "ab/Marks.h"
 #include "ab/Tables.h"
 #include <bitset>
 #include <unordered_map>
@@ -104,6 +105,8 @@ public:
 	std::vector<Thing> things;
 	std::vector<Encounter> encounters;
 	std::vector<Outpost> outposts;
+	std::vector<WorkMark> marks;              // what the elements work on
+	std::vector<Gatework> works;             // and what that moves
 	Arena arenas[kBosses];
 	std::vector<Vec3> bars;               // swing bar tips, for hints
 	std::vector<Vec3> anchors;            // lit bell anchors for Sky Hook
@@ -149,8 +152,19 @@ public:
 	Vec3 Resolve(const Vec3& feet, float radius, float height) const;
 	size_t SolidCount() const { return solids.size(); }
 
+	/** Solid things that come, go or move while the game runs: gates, ice, raised walls. The same key replaces the old one. */
+	void SetLoose(int key, Piece p, const Vec3& cm, float yaw, const Vec3& scale = {1.f, 1.f, 1.f});
+	void DropLoose(int key);
+	void ClearLoose() { loose.clear(); }
+	/** Leaves keys from..to out of every question until it is called again with false. */
+	void MuteLoose(int from, int to, bool mute);
+	/** The key of the loose thing under these feet, or -1. */
+	int LooseUnder(const Vec3& feet) const;
+
 private:
 	struct Solid { Hull hull; Layer layer; int item; };
+	struct Shift { int key; Piece piece; Vec3 pos; float yaw; Vec3 scale; bool mute; Vec3 lo, hi; std::vector<Solid> solids; };
+	std::vector<Shift> loose;
 	std::vector<Solid> solids;
 	std::unordered_map<int64_t, std::vector<int>> cells;
 	mutable std::vector<float> grid;
@@ -166,6 +180,7 @@ public:
 	Thing& AddThing(ThingKind k, const std::string& id, const std::string& name, Region r, const Vec3& pos, float yaw = 0.f, const std::string& text = {});
 	Region building = Region::Crownreach;
 	void BuildOutposts();
+	void BuildMarks();
 };
 /** Vec3 in metres with height taken from the terrain plus a lift. */
 AFTERBELLRULES_API Vec3 OnLand(float mx, float my, float lift = 0.f);
