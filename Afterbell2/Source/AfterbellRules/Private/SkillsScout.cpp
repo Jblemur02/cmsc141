@@ -271,8 +271,8 @@ void Game::Spy(float dt)
 	for (const Fighter& f : duel.foes)
 	{
 		if (!f.Alive() || f.IsBoss() || f.act == Act::Dormant || f.tagged > 50.f || (f.hidden && f.reveal <= 0.f) || eye.z - f.pos.z < 500.f) { continue; }
-		// The captain of a garrison, or whoever walks first in a patrol.
-		bool leads = f.role == Role::Captain;
+		// Whoever carries a title: a captain, a patrol leader, a hunter. Without one, whoever walks first.
+		bool leads = f.role == Role::Captain || f.title;
 		if (!leads && f.role == Role::None && f.encounter >= 0) { leads = true; for (const Fighter& g : duel.foes) { if (g.encounter == f.encounter && g.Alive() && g.id < f.id) { leads = false; break; } } }
 		const Vec3 head = f.pos + Vec3(0.f, 0.f, f.height * 0.8f);
 		const float d = Dist(eye, head), off = std::acos(Clamp(Dot(Norm(head - lens.eye), look), -1.f, 1.f)) / kDeg;

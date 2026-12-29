@@ -58,6 +58,15 @@ struct Scouting
 struct Crossing { Vec3 pos; std::vector<Vec3> arms; };
 /** A way that no map shows any more. It ends at a shrine that is hard to find. */
 struct Buried { std::string id; Region region = Region::Crownreach; std::vector<Vec3> way; int thing = -1; };
+/** Somebody who sells: the trader of a freed outpost, or a merchant or a caravan on the road. All of them trade alike. */
+struct Stall
+{
+	std::string id, who, place;          // place: the outpost, or nothing on the road
+	Region region = Region::Crownreach;
+	int camp = -1, party = -1;
+	bool Open() const { return !id.empty(); }
+	int Key() const { return camp >= 0 ? -2 - camp : party; }
+};
 /** One thing on a trader's cloth. */
 struct Ware { int def = 0; Rarity rarity = Rarity::Common; int price = 0; bool sold = false; std::string id; Traits traits; };
 constexpr int kParties = 2000;           // encounter ids of groups on the roads start here
@@ -211,12 +220,26 @@ public:
 	bool Stash(uint32_t find, bool away);
 	/** The freed outpost whose trader stands within reach, or null. */
 	const Outpost* TraderHere() const;
-	std::string atTrader;                // set when a talk opens the stall, cleared by the interface
-	std::vector<Ware> Wares(const Outpost& o) const;
-	bool Buy(const Outpost& o, int ware);
+	Stall StallOf(const Outpost& o) const;
+	Stall StallOf(int party) const;
+	/** Whoever she trades with: the merchant she stopped on the road, or else the trader beside her. Closed when there is nobody. */
+	Stall StallHere() const;
+	std::string atTrader;                // the stall that a talk has opened. The interface shows it, LeaveStall closes it
+	void LeaveStall();
+	/** What a silver costs here: less for every free outpost of the region, for a rescue, and after a good word. */
+	float Rate(const Stall& s) const;
+	/** Finds on the cloth, goods beside it, and one piece of work. The same three at every stall. */
+	std::vector<Ware> Wares(const Stall& s) const;
+	std::vector<Ware> Wares(const Outpost& o) const { return Wares(StallOf(o)); }
+	bool Buy(const Stall& s, int ware);
+	bool Buy(const Outpost& o, int ware) { return Buy(StallOf(o), ware); }
+	std::vector<Bargain> Offers(const Stall& s) const;
+	bool Deal(const Stall& s, int offer);
 	/** What this trader would ask for next. */
-	Contract Work(const Outpost& o) const;
-	bool TakeWork(const Outpost& o);
+	Contract Work(const Stall& s) const;
+	Contract Work(const Outpost& o) const { return Work(StallOf(o)); }
+	bool TakeWork(const Stall& s);
+	bool TakeWork(const Outpost& o) { return TakeWork(StallOf(o)); }
 	bool DropWork();
 	bool PayWork();
 	static Cost Pay(const Contract& c);
@@ -293,8 +316,10 @@ public:
 	std::vector<Hearsay> hearsay;        // what people said, for the map
 	float quiet = 0.f;                   // seconds before anybody hostile may turn up again
 	int barter = -1;                     // the group she is dealing with
-	std::vector<Bargain> Offers() const;
-	bool Deal(int offer);
+	std::vector<Bargain> Offers() const { return barter < 0 ? std::vector<Bargain>() : Offers(StallOf(barter)); }
+	bool Deal(int offer) { return barter >= 0 && Deal(StallOf(barter), offer); }
+	/** True for whoever has a cloth to lay out. Farmers and travellers only talk. */
+	bool Sells(const Stall& s) const;
 	/** Two in every six minutes and a half, the road stays empty of enemies whatever happens. */
 	bool CalmRide() const;
 	/** A gun, or anything as loud. Animals bolt, people run, and everyone hostile in reach turns his head. */
@@ -384,7 +409,15 @@ private:
 	void Owed();
 	bool Reward(const std::string& source, int seals, Rarity least);
 	void Muster(const Encounter& e, int id);
-	void Scattered(const Encounter& e, int id);
+	static void Lead(Fighter& f, const char* title);
+	void Scattered(int n);
+	/** The last ordinary man of three or more does not stay to find out. */
+	static bool Breaks(const Fighter& f, int many) { return many >= 3 && f.aware && !f.elite && !f.title && f.act == Act::Free; }
+	/** They were saved, or paid, by her. Both survive a save. */
+	bool Owes(int party) const;
+	void Befriend(int party);
+	/** He runs for his own skin, and not to fetch somebody. */
+	bool Flees(const Fighter& f) const;
 	void PatrolTracks();
 	std::vector<Vec3> trail;             // where a fleeing foe has run
 	float trailT = 0.f, trailStep = 0.f, ridden = 0.f;
@@ -417,7 +450,9 @@ private:
 	/** The nearest place with a roof over it that somebody can walk straight to. */
 	bool DryPlace(const Vec3& from, Vec3& out) const;
 	bool Tread(Vec3& pos, float& yaw, Vec3& vel, const Vec3& goal, float speed, float turn, float width, float dt) const;
-	void News(int party);
+	void News(const Stall& s);
+	std::string Greeting(const Stall& s) const;
+	void Riders();
 	void Mark(const Vec3& at, float seconds, const std::string& what, int party = -1);
 	void Skies(float dt);
 	void People(float dt);

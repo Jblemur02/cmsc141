@@ -72,6 +72,7 @@ struct AFTERBELLRULES_API Progress
 	std::map<std::string, float> alerts;        // outposts that were warned, in seconds left
 	float quiet = 0.f;                          // seconds of peace that a fight on the road has earned
 	std::set<std::string> hunted;               // named hunters beaten, and their signs read
+	std::set<std::string> broken;               // street watches beaten since the last rest. They have paid already
 
 	/**
 	 * Experience for the next level. It climbs by 22 a level and stays at 1600 from the 65th on.

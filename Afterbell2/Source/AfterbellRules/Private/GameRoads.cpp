@@ -1,4 +1,5 @@
 #include "ab/Game.h"
+#include <cctype>
 #include <cstdio>
 
 // The living roads round Ren: who steps out of the numbers and into the world, what he does there, and what is
@@ -58,6 +59,8 @@ const char* OmenText(Omen o) { return o < Omen::Count ? kOmens[static_cast<int>(
 const char* Game::HunterName(Region r) const { return kNamed[static_cast<size_t>(r) % kNames].name; }
 bool Game::HunterAlive(Region r) const { return !prog.hunted.count(std::string(GetRegion(r).id) + "-hunter"); }
 bool Game::ClueShown(const Traffic::Clue& c) const { return HunterAlive(c.region) && !prog.hunted.count(c.id); }
+bool Game::Owes(int party) const { return (roads.parties[static_cast<size_t>(party)].told & kThanks) != 0u; }
+void Game::Befriend(int party) { roads.parties[static_cast<size_t>(party)].told |= kThanks; }
 bool Game::CalmRide() const { return (static_cast<int>(prog.seconds / static_cast<double>(kWindow)) + prog.night) % 3 == 2; }
 
 void Game::Tell(Omen what, const Vec3& at)
@@ -277,6 +280,10 @@ void Game::Show(size_t i)
 	if (!Footing(mid, 34.f)) { p.held = 2.f; return; }
 	dir = dir * static_cast<float>(p.way);
 	const bool still = p.duty == Duty::Halt;
+	// The first who does not run errands leads. Once he has fallen, nobody takes his place.
+	int first = -1, foes = 0;
+	for (size_t n = 0; n < p.men.size(); ++n) { if (p.men[n].foe != Foe::Count) { ++foes; if (first < 0 && p.men[n].role != Role::Runner) { first = static_cast<int>(n); } } }
+	if (foes < 2 || d.beasts || p.band == Band::Hunter || p.band == Band::Traveller) { first = -1; }
 	int k = 0;
 	for (size_t n = 0; n < p.men.size(); ++n)
 	{
@@ -300,6 +307,7 @@ void Game::Show(size_t i)
 		f.role = m.role; f.pace = d.pace; f.goal = at; f.faces = yaw;
 		if (m.rider) { f.mounted = true; f.height = 265.f; f.radius = 60.f; }
 		if (p.band == Band::Hunter && n == 0) { f.elite = true; f.light = false; f.keep = true; f.maxHp *= 2.3f; f.hp = f.maxHp; f.maxGuard *= 1.6f; f.guard = f.maxGuard; f.title = HunterName(p.region); }
+		if (first == static_cast<int>(n)) { Lead(f, p.band == Band::Ambush || p.band == Band::Caravan ? "Robber chief" : "Patrol leader"); }
 	}
 	const auto Set = [&](Cart::Kind kind, const Vec3& at) { Cart c; c.kind = kind; c.id = cartId++; c.party = static_cast<int>(i); c.pos = at; c.yaw = DirYaw(dir) + (kind == Cart::Kind::Broken ? 34.f : 0.f); const float z = probe->Ground(at + Vec3(0.f, 0.f, 130.f), 500.f); if (z > -1e8f) { c.pos.z = z; } carts.push_back(c); };
 	if (p.band == Band::Escort || p.band == Band::Caravan) { Set(Cart::Kind::Cart, still ? mid : roads.Spot(p, p.at - static_cast<float>(p.way) * kLag)); }
@@ -330,7 +338,7 @@ void Game::Fold(size_t i)
 	duel.allies.erase(std::remove_if(duel.allies.begin(), duel.allies.end(), [id](const Ally& a) { return a.id == id; }), duel.allies.end());
 	passers.erase(std::remove_if(passers.begin(), passers.end(), [i](const Passer& q) { return q.party == static_cast<int>(i); }), passers.end());
 	carts.erase(std::remove_if(carts.begin(), carts.end(), [i](const Cart& c) { return c.party == static_cast<int>(i) && c.kind != Cart::Kind::Loose; }), carts.end());
-	if (barter == static_cast<int>(i)) { barter = -1; }
+	if (barter == static_cast<int>(i)) { LeaveStall(); }
 }
 
 void Game::Unhorse(Fighter& f, bool thrown)
@@ -391,13 +399,14 @@ void Game::March(size_t i, float dt)
 		// Paid out once in a lifetime, whatever else happens to the rest of them.
 		prog.hunted.insert(p.id);
 		Wardrobe& w = prog.wardrobe;
-		w.silver += 320; w.salvage += 12; w.ingots += 2;
+		const int scrap = SalvageYield(12);
+		w.silver += 320; w.salvage += scrap; w.ingots += 2;
 		std::string piece;
 		const int set = static_cast<int>(p.region);
 		for (int g = 0; g < kGearSlots && set < kSets && piece.empty(); ++g) { if (w.Grant(static_cast<ArmorSet>(set), static_cast<GearSlot>(g))) { piece = std::string(GetSet(static_cast<ArmorSet>(set)).piece[g]) + ", "; } }
 		if (piece.empty()) { w.ingots += 2; }
 		Say(NoteKind::Title, HunterName(p.region), "Dead. The land is a little wider now.");
-		Say(NoteKind::Reward, "A hunter's hoard", piece + "320 silver, 12 salvage, " + (piece.empty() ? "4" : "2") + " ingots.");
+		Say(NoteKind::Reward, "A hunter's hoard", piece + "320 silver, " + std::to_string(scrap) + " salvage, " + (piece.empty() ? "4" : "2") + " ingots.");
 		GiveXp(400, "");
 		wantSave = true;
 	}
@@ -410,7 +419,7 @@ void Game::March(size_t i, float dt)
 	{
 		// One runs for help at once if that is his work. The last man standing only runs.
 		if (runner >= 0 && p.alarm > 0.7f && !d.beasts) { Send(i, runner, true); }
-		else if (up == 1 && foes >= 3 && p.alarm > 1.2f && p.band != Band::Hunter && last >= 0) { Send(i, last, false); }
+		else if (up == 1 && last >= 0 && p.alarm > 1.2f && p.band != Band::Hunter && Breaks(*lead, foes)) { Send(i, last, false); }
 	}
 	if (far > kFold && aware == 0) { Home(); return; }
 
@@ -475,7 +484,13 @@ void Game::Settle(size_t i)
 	cleared.push_back({at, static_cast<float>(prog.seconds)});
 	duel.allies.erase(std::remove_if(duel.allies.begin(), duel.allies.end(), [id](const Ally& a) { return a.id == id; }), duel.allies.end());
 	const bool people = std::any_of(p.men.begin(), p.men.end(), [](const Member& m) { return m.foe == Foe::Count && !m.away; });
-	if (!people) { p.duty = Duty::Gone; return; }
+	if (!people)
+	{
+		p.duty = Duty::Gone;
+		// A hunter has his own price, and what goes on four feet or none carries nothing.
+		if (!GetBand(p.band).beasts && p.band != Band::Hunter) { Scattered(static_cast<int>(std::count_if(p.men.begin(), p.men.end(), [](const Member& m) { return m.foe != Foe::Count; }))); }
+		return;
+	}
 	p.duty = Duty::Walk; p.told |= kThanks;
 	for (Passer& q : passers) { if (q.party == static_cast<int>(i)) { q.mood = Passer::Mood::Stand; q.t = 0.f; } }
 	if (p.band == Band::Traveller)
@@ -484,6 +499,7 @@ void Game::Settle(size_t i)
 		{
 			if (!prog.rescued.insert(TravellerId(p.region, k)).second) { continue; }
 			GiveXp(150, "A traveller is safe");
+			duel.Thanks();
 			if (book.Has(Ability::Kindling)) { ++duel.hero.heals; Say(NoteKind::Toast, "Kindling", "One healing charge returned."); }
 			break;
 		}
@@ -773,6 +789,28 @@ void Game::Omens(float dt)
 	}
 }
 
+/** Whoever passes a crossing on a horse, or walks one before a cart, leaves prints there that Hoofprint can read. */
+void Game::Riders()
+{
+	const auto Pass = [this](const Vec3& at, const Vec3& dir) { for (const Crossing& c : crossings) { if (Dist2D(c.pos, at) < 900.f) { Rode(c.pos + dir * 300.f, dir); } } };
+	Vec3 dir;
+	for (const Party& p : roads.parties)
+	{
+		if (!p.on || p.led || p.duty == Duty::Gone || p.duty == Duty::Halt || p.wait > 0.f || p.Alive(false) == 0) { continue; }
+		if (!Wheeled(p) && std::none_of(p.men.begin(), p.men.end(), [](const Member& m) { return m.rider && m.alive && !m.away; })) { continue; }
+		const Vec3 at = roads.Spot(p, p.at, &dir);
+		Pass(at, dir * static_cast<float>(p.way));
+	}
+	for (const Errand& e : roads.errands)
+	{
+		const Party& p = roads.parties[static_cast<size_t>(e.party)];
+		if (static_cast<size_t>(e.man) >= p.men.size() || !p.men[static_cast<size_t>(e.man)].rider) { continue; }
+		size_t hint = e.hint;
+		Traffic::Along(e.way, e.at, e.s, hint, &dir);
+		Pass(e.pos, dir);
+	}
+}
+
 void Game::Prints(float dt)
 {
 	washT -= dt;
@@ -784,14 +822,16 @@ void Game::Prints(float dt)
 	if ((printT -= dt) > 0.f) { return; }
 	printT = 0.8f;
 	marks.clear();
-	const auto Put = [this](const Vec3& at, float yaw, float wear, int kind) { if (marks.size() < 150 && wear < 1.f && Dist2D(at, stride.pos) < 3500.f) { marks.push_back({at, yaw, wear, kind}); } };
+	Riders();
+	const float eye = 3500.f * book.Mul(Stat::TrailSight);
+	const auto Put = [this, eye](const Vec3& at, float yaw, float wear, int kind) { if (marks.size() < 150 && wear < 1.f && Dist2D(at, stride.pos) < eye) { marks.push_back({at, yaw, wear, kind}); } };
 	int step = 0;
 	for (const Trace& t : trace) { const float s = ++step % 2 ? 13.f : -13.f; Put(t.pos + YawRight(t.yaw) * s, t.yaw, static_cast<float>((sky.wash - t.wash) / kKeeps), t.hoof ? 1 : 0); }
 	for (Party& p : roads.parties)
 	{
 		if (!p.on || p.duty == Duty::Gone || p.duty == Duty::Halt || p.Alive(false) == 0) { continue; }
 		const float pace = GetBand(p.band).pace, reach = std::min(pace * 200.f, 26000.f);
-		if (Dist2D(p.pos, stride.pos) > reach + 3500.f) { continue; }
+		if (Dist2D(p.pos, stride.pos) > reach + eye) { continue; }
 		const bool loop = p.trail.empty() && p.lane >= 0 && roads.lanes[static_cast<size_t>(p.lane)].loop;
 		const int kind = p.band == Band::Courier ? 1 : p.band == Band::Pack || (p.band == Band::Hunter && p.men[0].foe == Foe::Hound) ? 2 : 0;
 		if (p.band == Band::Wisps) { continue; }     // they weigh nothing
@@ -802,7 +842,7 @@ void Game::Prints(float dt)
 			if (!loop && (at < 0.f || at > roads.Length(p))) { break; }
 			Vec3 dir;
 			Vec3 q = roads.Spot(p, at, &dir);
-			if (Dist2D(q, stride.pos) > 3400.f || !Soft(q)) { continue; }
+			if (Dist2D(q, stride.pos) > eye - 100.f || !Soft(q)) { continue; }
 			const size_t back = static_cast<size_t>(s / pace / 5.f);
 			const double then = back < washed.size() ? washed[washed.size() - 1 - back] : sky.wash - static_cast<double>(s / pace);
 			const float wear = static_cast<float>((sky.wash - then) / kKeeps);
@@ -826,9 +866,9 @@ void Game::Mark(const Vec3& at, float seconds, const std::string& what, int part
 }
 
 /** One true thing about the road, and a mark on the map. */
-void Game::News(int party)
+void Game::News(const Stall& s)
 {
-	const Party& me = roads.parties[static_cast<size_t>(party)];
+	const int turn = s.party >= 0 ? roads.parties[static_cast<size_t>(s.party)].turn : prog.night;
 	const Party* best = nullptr;
 	float low = 90000.f;
 	for (const Party& p : roads.parties)
@@ -838,12 +878,11 @@ void Game::News(int party)
 		low = d; best = &p;
 	}
 	const Traffic::Clue* clue = nullptr;
-	for (const Traffic::Clue& c : roads.clues) { if (c.region == me.region && c.kind == 0 && ClueShown(c)) { clue = &c; } }
-	const std::string who = PasserName(party);
-	if (clue && Hash2(party, me.turn, 9u) < 0.45f)
+	for (const Traffic::Clue& c : roads.clues) { if (c.region == s.region && c.kind == 0 && ClueShown(c)) { clue = &c; } }
+	if (clue && Hash2(s.Key(), turn, 9u) < 0.45f)
 	{
-		Mark(clue->pos, 300.f, std::string("Sign of ") + HunterName(me.region));
-		Say(NoteKind::Talk, who, std::string("Somebody nailed up a warning about ") + HunterName(me.region) + ". Off to the " + Heading(clue->pos - stride.pos) + ". I marked it for you.");
+		Mark(clue->pos, 300.f, std::string("Sign of ") + HunterName(s.region));
+		Say(NoteKind::Talk, s.who, std::string("Somebody nailed up a warning about ") + HunterName(s.region) + ". Off to the " + Heading(clue->pos - stride.pos) + ". I marked it for you.");
 		return;
 	}
 	if (best)
@@ -851,79 +890,21 @@ void Game::News(int party)
 		Mark(best->pos, 180.f, GetBand(best->band).name, static_cast<int>(best - roads.parties.data()));
 		char b[160];
 		std::snprintf(b, sizeof(b), "I saw %s to the %s, %d of them, not long ago.", GetBand(best->band).name, Heading(best->pos - stride.pos), best->Alive(true));
-		Say(NoteKind::Talk, who, b);
+		Say(NoteKind::Talk, s.who, b);
 		return;
 	}
-	Say(NoteKind::Talk, who, "Nothing on the road but mud. I will take that.");
+	Say(NoteKind::Talk, s.who, "Nothing on the road but mud. I will take that.");
 }
 
-std::vector<Bargain> Game::Offers() const
+/** The same words for whoever sells, wherever he stands. */
+std::string Game::Greeting(const Stall& s) const
 {
-	std::vector<Bargain> out;
-	if (barter < 0) { return out; }
-	const Party& p = roads.parties[static_cast<size_t>(barter)];
-	const int silver = prog.wardrobe.silver;
-	const bool mine = haggled == barter;
-	int free = 0;
-	for (const Outpost& o : world->outposts) { free += o.region == p.region && prog.freed.count(o.id) ? 1 : 0; }
-	float rate = 1.f - 0.05f * static_cast<float>(std::min(free, 4));
-	if (p.told & kThanks) { rate -= 0.25f; }
-	if (mine && haggle > 0) { rate -= 0.15f; }
-	if (mine && haggle < 0) { rate += 0.10f; }
-	const auto Price = [rate](int full) { return std::max(1, static_cast<int>(static_cast<float>(full) * rate + 0.5f)); };
-	if (p.band == Band::Merchant || p.band == Band::Caravan)
-	{
-		const bool full = duel.hero.heals >= Tune().healCharges + quests.ExtraHeals();
-		out.push_back({full ? "Herbs: you carry enough" : "Healing herbs", Price(30), !full && silver >= Price(30)});
-		out.push_back({"Three pieces of salvage", Price(45), silver >= Price(45)});
-		out.push_back({"An ingot", Price(150), silver >= Price(150)});
-		if (mine) { out.push_back({"Ask for news", 0, true}); } else { out.push_back({"Haggle", 0, true}); }
-	}
-	else
-	{
-		const bool well = duel.hero.hp >= duel.hero.MaxHp(book) - 1.f;
-		out.push_back({"Ask about the road", 0, true});
-		out.push_back({well ? "Bread: you are not hungry" : "Buy bread", 8, !well && silver >= 8});
-		const bool paid = (p.told & kThanks) != 0u;
-		out.push_back({paid ? "They want no silver" : "Give them ten silver", paid ? 0 : 10, !paid && silver >= 10});
-	}
-	return out;
-}
-
-bool Game::Deal(int k)
-{
-	const std::vector<Bargain> all = Offers();
-	if (k < 0 || k >= static_cast<int>(all.size())) { return false; }
-	const Bargain& o = all[static_cast<size_t>(k)];
-	if (!o.can) { Say(NoteKind::Denied, o.price > prog.wardrobe.silver ? "You have " + std::to_string(prog.wardrobe.silver) + " silver" : o.text); return false; }
-	Party& p = roads.parties[static_cast<size_t>(barter)];
-	Wardrobe& w = prog.wardrobe;
-	const std::string who = PasserName(barter);
-	w.silver -= o.price;
-	if (p.band == Band::Merchant || p.band == Band::Caravan)
-	{
-		switch (k)
-		{
-		case 0: ++duel.hero.heals; Say(NoteKind::Toast, "Healing herbs", "One charge."); break;
-		case 1: w.salvage += 3; Say(NoteKind::Toast, "Three pieces of salvage"); break;
-		case 2: ++w.ingots; Say(NoteKind::Toast, "An ingot"); break;
-		default:
-			if (haggled == barter) { News(barter); break; }
-			{
-				// The people of a freed road give way more easily. One try, and the answer stands for the night.
-				float chance = 0.4f + ((p.told & kThanks) ? 0.6f : 0.f);
-				for (const Outpost& c : world->outposts) { chance += c.region == p.region && prog.freed.count(c.id) ? 0.15f : 0.f; }
-				haggled = barter; haggle = Hash2(barter, prog.night, 33u) < chance ? 1 : -1;
-				Say(NoteKind::Talk, who, haggle > 0 ? "Fine. My mother would be ashamed of me." : "Now it costs more. Shall we go on?");
-			}
-			break;
-		}
-	}
-	else if (k == 0) { News(barter); }
-	else if (k == 1) { duel.hero.hp = std::min(duel.hero.MaxHp(book), duel.hero.hp + 45.f); Say(NoteKind::Toast, "Bread", "Still warm."); }
-	else { p.told |= kThanks; Say(NoteKind::Talk, who, "We will remember a face like yours. In a good way."); GiveXp(10, ""); }
-	if (o.price > 0) { wantSave = true; }
-	return true;
+	std::string who = s.who;
+	const size_t gap = who.rfind(' ');
+	// "Potter Hana" is a name. "Rope seller" is a trade.
+	const bool named = gap != std::string::npos && gap + 1 < who.size() && std::isupper(static_cast<unsigned char>(who[gap + 1]));
+	if (!named && !who.empty()) { who = "the " + who; who[4] = static_cast<char>(std::tolower(static_cast<unsigned char>(who[4]))); }
+	return (Sells(s) ? "Trade with " : "Speak with ") + who;
 }
 
 /** How near the thing is that the road offers. Below zero: nothing else counts now. */
@@ -935,8 +916,7 @@ float Game::RoadPrompt()
 	{
 		const float d = Dist2D(q.pos, stride.pos);
 		if (d > best || std::fabs(q.pos.z - stride.pos.z) > 200.f || q.mood == Passer::Mood::Flee || q.mood == Passer::Mood::Cower) { continue; }
-		best = d; prompt = {Verb::Hail, q.party, "Speak with the " + PasserName(q.party)};
-		if (prompt.text.size() > 15) { prompt.text[15] = static_cast<char>(std::tolower(static_cast<unsigned char>(prompt.text[15]))); }
+		best = d; prompt = {Verb::Hail, q.party, Greeting(StallOf(q.party))};
 	}
 	for (size_t i = 0; i < carts.size(); ++i)
 	{
@@ -961,8 +941,9 @@ bool Game::RoadUse()
 {
 	if (prompt.verb == Verb::Hail)
 	{
-		if (barter >= 0) { barter = -1; return true; }
+		if (barter >= 0) { LeaveStall(); return true; }
 		barter = prompt.thing;
+		if (const Stall s = StallHere(); s.Open()) { atTrader = s.id; }
 		const Party& p = roads.parties[static_cast<size_t>(barter)];
 		static const char* sell[] = {"Everything on it is mine. Most of it was always mine.", "Look with your eyes. Then with your purse.", "You walk where I would not ride. What do you need?"};
 		static const char* walk[] = {"We walk before the rain does.", "If you came by the road, tell us about it. If not, so much the better.", "The field does not care who holds the bridge."};
@@ -977,7 +958,7 @@ bool Game::RoadUse()
 			if (c.id != prompt.thing || c.empty) { continue; }
 			c.empty = true;
 			const Party& p = roads.parties[static_cast<size_t>(c.party)];
-			const int silver = 50 + static_cast<int>(60.f * Hash2(c.party, p.turn, 51u)), scrap = 3 + static_cast<int>(3.f * Hash2(c.party, p.turn, 52u));
+			const int silver = 50 + static_cast<int>(60.f * Hash2(c.party, p.turn, 51u)), scrap = SalvageYield(3 + static_cast<int>(3.f * Hash2(c.party, p.turn, 52u)));
 			const bool bar = Hash2(c.party, p.turn, 53u) < 0.3f;
 			prog.wardrobe.silver += silver; prog.wardrobe.salvage += scrap; prog.wardrobe.ingots += bar ? 1 : 0;
 			char b[96];
@@ -1037,7 +1018,7 @@ void Game::Travellers(float dt, const Pad& pad)
 		const Party& p = roads.parties[static_cast<size_t>(barter)];
 		float near = 1e9f;
 		for (const Passer& q : passers) { if (q.party == barter) { near = std::min(near, Dist2D(q.pos, stride.pos)); } }
-		if (!p.out || near > 480.f || duel.InFight()) { barter = -1; }
+		if (!p.out || near > 480.f || duel.InFight()) { LeaveStall(); }
 		else if (pad.art >= 0) { Deal(pad.art); }
 	}
 

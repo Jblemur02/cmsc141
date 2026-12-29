@@ -359,7 +359,7 @@ void Screens::GearItem(Game& g, float x, float pw, bool act)
 	if (armor) { if (Button(310, tx, by, tw, 50.f, on ? "Take it off" : "Wear it", why, false, shut) || (act && !shut)) { g.Wear(set, part, !on); } return; }
 	const uint32_t id = f->id;
 	const bool locked = f->locked, busy = k.Hanging(id);
-	const std::string worth = Num(Wardrobe::Worth(*f)) + " salvage", price = g.AtSmith() ? worth : std::string("At a smith");
+	const std::string worth = Num(g.SalvageYield(Wardrobe::Worth(*f))) + " salvage", price = g.AtSmith() ? worth : std::string("At a smith");
 	if (Button(310, tx, by, mw, 50.f, on ? "Take it off" : "Wear it", {}, false, shut) || (act && !shut)) { g.HangUp(id, peg, !on); return; }
 	if (Button(311, tx + mw + 12.f, by, mw, 50.f, locked ? "Unlock it" : "Lock it")) { g.Lock(id, !locked); return; }
 	if (Button(312, tx + (mw + 12.f) * 2.f, by, mw, 50.f, "Break it up", canvas.Measure("Break it up", 25.f, Face::Bold) + canvas.Measure(price, 22.f) + 48.f < mw ? std::string_view(price) : std::string_view(), false, locked || busy || !g.AtSmith()))
@@ -503,18 +503,18 @@ void Screens::StashPage(Game& g)
 void Screens::TradePage(Game& g)
 {
 	Wardrobe& k = g.prog.wardrobe;
-	const Outpost* o = g.TraderHere();
-	if (!o) { g.atTrader.clear(); Home(Page::None); wants.push_back({Want::Unpause, 0}); return; }
-	Head("Trader", o->name);
+	const Stall o = g.StallHere();
+	if (!o.Open()) { g.LeaveStall(); Home(Page::None); wants.push_back({Want::Unpause, 0}); return; }
+	Head(o.who, o.place.empty() ? std::string("On the road, ") + GetRegion(o.region).name : o.place);
 	canvas.Text(90.f, 148.f, 23.f, Num(k.silver) + " silver     " + Num(k.salvage) + " salvage     " + Num(k.ingots) + (k.ingots == 1 ? " ingot" : " ingots"), kBronze, Align::Left, Face::Bold);
 	canvas.Text(w - 90.f, 148.f, 23.f, "Bag " + Num(k.Carried()) + " of " + Num(k.BagRoom()), kDim, Align::Right);
 	const float all = w - 180.f, left = all * 0.62f, right = all - left - 30.f;
-	const std::vector<Ware> v = g.Wares(*o);
-	const float ch = 236.f;
+	const std::vector<Ware> v = g.Wares(o);
+	const float ch = 216.f, top = 260.f;
 	for (int i = 0; i < static_cast<int>(v.size()); ++i)
 	{
 		const Ware& x = v[static_cast<size_t>(i)];
-		const float y = 196.f + (ch + 12.f) * static_cast<float>(i), tx = 90.f + 24.f, bw = std::min(330.f * canvas.textScale, left * 0.42f), tw = left - bw - 66.f;
+		const float y = top + (ch + 10.f) * static_cast<float>(i), tx = 90.f + 24.f, bw = std::min(330.f * canvas.textScale, left * 0.42f), tw = left - bw - 66.f;
 		Panel(90.f, y, left, ch, 0.75f);
 		canvas.Text(tx, y + 14.f, 28.f, Fit(GetFind(x.def).name, tw, 28.f, Face::Title), x.sold ? kFaint : kPaper, Align::Left, Face::Title);
 		Pips(tx + 7.f, y + 14.f + 50.f * canvas.textScale, 6.f, x.rarity);
@@ -528,7 +528,7 @@ void Screens::TradePage(Game& g)
 			for (const PerkKind p : x.traits.perk) { if (p != PerkKind::None && ty + 24.f * canvas.textScale < y + ch) { ty += canvas.Para(tx, ty, tw, 19.f, std::string(GetPerk(p).name) + ". " + PerkLine(p) + ".", kDim); } }
 		}
 		const bool dear = k.silver < x.price;
-		if (Button(10 + i, 90.f + left - bw - 20.f, y + 20.f, bw, 56.f, x.sold ? "Sold" : "Buy for " + Num(x.price) + " silver", {}, false, x.sold || dear)) { g.Buy(*o, i); return; }
+		if (Button(10 + i, 90.f + left - bw - 20.f, y + 20.f, bw, 56.f, x.sold ? "Sold" : "Buy for " + Num(x.price) + " silver", {}, false, x.sold || dear)) { g.Buy(o, i); return; }
 		if (x.sold) { continue; }
 		const float cx = 90.f + left - bw - 20.f;
 		float cy = y + 82.f;
@@ -544,19 +544,27 @@ void Screens::TradePage(Game& g)
 		canvas.Text(cx, cy, 19.f, Fit(now ? "Instead of " + (now->Def().name + Rank(now->rank)) : std::string("In an empty place"), bw, 19.f), kBronze, Align::Left, Face::Bold); cy += 25.f * canvas.textScale;
 		Lines(cx, cy, bw, y + ch - 2.f, k, with, g.duel.hero.Current(), g.duel.hero.Current());
 	}
+	// What he has by the piece, and his ear. It lies above the cloth.
+	const std::vector<Bargain> goods = g.Offers(o);
+	const float gw = (all - 36.f) / 4.f;
+	for (int i = 0; i < static_cast<int>(goods.size()); ++i)
+	{
+		const Bargain& b = goods[static_cast<size_t>(i)];
+		if (Button(30 + i, 90.f + (gw + 12.f) * static_cast<float>(i), 192.f, gw, 54.f, b.text, b.price > 0 ? Num(b.price) + " silver" : "", false, !b.can)) { g.Deal(o, i); return; }
+	}
 	const float rx = 90.f + left + 30.f, tx = rx + 26.f, tw = right - 52.f;
-	Panel(rx, 196.f, right, ch * 3.f + 24.f, 0.75f);
-	float y = 212.f;
+	Panel(rx, top, right, ch * 3.f + 20.f, 0.75f);
+	float y = top + 14.f;
 	canvas.Text(tx, y, 32.f, "Work", kPaper, Align::Left, Face::Title); y += 50.f * canvas.textScale;
 	const auto pay = [&](const Contract& c) { const Cost m = Game::Pay(c); y += canvas.Para(tx, y, tw, 22.f, "Pays " + Num(m.silver) + " silver, " + Num(m.salvage) + " salvage and " + Num(m.ingots) + (m.ingots == 1 ? " ingot." : " ingots."), kBronze) + 16.f; };
 	if (k.contract.On())
 	{
 		const Contract& c = k.contract;
-		const Outpost* from = nullptr;
-		for (const Outpost& q : g.world->outposts) { if (q.id == c.from) { from = &q; } }
+		std::string from = c.from.empty() ? "" : "From the road";
+		for (const Outpost& q : g.world->outposts) { if (q.id == c.from) { from = "For " + q.name; } }
 		y += canvas.Para(tx, y, tw, 24.f, Game::Describe(c) + ".", kPaper) + 8.f;
 		canvas.Box(tx, y, tw, 8.f, kSlate); canvas.Box(tx, y, tw * Clamp01(static_cast<float>(c.have) / static_cast<float>(std::max(c.need, 1))), 8.f, c.Done() ? kTeal : kBronze); y += 18.f;
-		canvas.Text(tx, y, 22.f, Num(c.have) + " of " + Num(c.need), c.Done() ? kTeal : kDim, Align::Left, Face::Bold); if (from) { canvas.Text(tx + tw, y, 19.f, Fit("For " + from->name, tw * 0.7f, 19.f), kFaint, Align::Right); } y += 36.f * canvas.textScale;
+		canvas.Text(tx, y, 22.f, Num(c.have) + " of " + Num(c.need), c.Done() ? kTeal : kDim, Align::Left, Face::Bold); if (!from.empty()) { canvas.Text(tx + tw, y, 19.f, Fit(from, tw * 0.7f, 19.f), kFaint, Align::Right); } y += 36.f * canvas.textScale;
 		pay(c);
 		if (Button(20, tx, y, tw, 56.f, "Get paid", c.Done() ? "" : "Not done yet", false, !c.Done())) { g.PayWork(); return; }
 		y += 66.f;
@@ -566,14 +574,15 @@ void Screens::TradePage(Game& g)
 	}
 	else
 	{
-		const Contract c = g.Work(*o);
+		const Contract c = g.Work(o);
 		y += canvas.Para(tx, y, tw, 24.f, Game::Describe(c) + ": " + Num(c.need) + ".", kPaper) + 8.f;
 		pay(c);
-		if (Button(20, tx, y, tw, 56.f, "Take this work")) { g.TakeWork(*o); return; }
+		if (Button(20, tx, y, tw, 56.f, "Take this work")) { g.TakeWork(o); return; }
 		y += 76.f;
 		canvas.Para(tx, y, tw, 20.f, "One piece of work at a time. It counts wherever you do it, but not in a ring of flags.", kDim);
 	}
-	if (Button(1, 90.f, 946.f, 260.f, 56.f, "Leave") || back) { back = false; g.atTrader.clear(); Home(Page::None); wants.push_back({Want::Unpause, 0}); return; }
-	Hint("Finds go to the bag, or to the shrines when the bag is full.");
+	if (Button(1, 90.f, 946.f, 260.f, 56.f, "Leave") || back) { back = false; g.LeaveStall(); talk = {}; Home(Page::None); wants.push_back({Want::Unpause, 0}); return; }
+	// His last word stays on the page, so that an answer to haggling can be read.
+	Hint(talk.b.empty() || talk.a != o.who ? std::string("Finds go to the bag, or to the shrines when the bag is full.") : Fit(talk.a + ": " + talk.b, all, 22.f));
 }
 } // namespace ab

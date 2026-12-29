@@ -386,7 +386,8 @@ void Traders()
 	Wardrobe& w = r.W();
 	const std::vector<Ware> v = r.g.Wares(o), again = r.g.Wares(o);
 	CHECK(v.size() == 3 && again.size() == 3);
-	for (size_t i = 0; i < v.size(); ++i) { CHECK(v[i].def == again[i].def && v[i].rarity == again[i].rarity && v[i].price == GetRarity(v[i].rarity).price && v[i].price > 0 && v[i].rarity < Rarity::Legendary && !v[i].sold); }
+	// One free outpost in the region takes a twentieth off, here as on the road.
+	for (size_t i = 0; i < v.size(); ++i) { CHECK(v[i].def == again[i].def && v[i].rarity == again[i].rarity && v[i].price == static_cast<int>(static_cast<float>(GetRarity(v[i].rarity).price) * 0.95f + 0.5f) && v[i].price > 0 && v[i].rarity < Rarity::Legendary && !v[i].sold); }
 	w.silver = v[0].price - 1;
 	CHECK(!r.g.Buy(o, 0) && w.finds.empty() && w.silver == v[0].price - 1);
 	w.silver = v[0].price + 5;
@@ -610,6 +611,7 @@ void Edges()
 		const auto Marks = [&r](int encounter, Role role) { r.d.ClearFoes(); Fighter& f = *r.d.Find(r.Weak(Foe::Watchman, 600.f, encounter)); f.errand = true; f.role = role; f.goal = f.pos + Vec3(3000.f, 0.f, 0.f); r.Run(1.5f); return r.g.prints.size(); };
 		const size_t sentry = Marks(kCamps + 900, Role::Watch), man = Marks(0, Role::None);
 		CHECKM(sentry == 0 && man > 0, "%zu marks behind a sentry, %zu behind a runaway", sentry, man);
+		r.g.roaming = false;     // the hood also shows the tracks of the groups that walk by
 		CHECK(r.Reload()); r.Run(0.6f); CHECKM(r.g.prints.empty(), "%zu marks from before the load", r.g.prints.size());
 	}
 	// Blows taken in a ring of flags prove no coat.

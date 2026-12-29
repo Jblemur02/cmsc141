@@ -45,11 +45,11 @@ void Screens::Captions(const Game& g)
 	}
 }
 
-/** The four keys of the arts deal while she stands with somebody on the road. */
+/** The keys of the arts deal while she stands with somebody on the road. Whoever sells has a page of his own. */
 void Screens::Barter(const Game& g)
 {
 	const std::vector<Bargain> all = g.Offers();
-	if (all.empty()) { return; }
+	if (all.empty() || g.StallHere().Open()) { return; }
 	const float row = 50.f * canvas.textScale, pw = 640.f, h = 84.f * canvas.textScale + row * static_cast<float>(all.size()) + 14.f, x = CardLeft(g), y = 880.f - h;
 	canvas.Box(x, y, pw, h, kNight.Dim(0.86f)); canvas.Box(x, y, pw, 3.f, kBronze);
 	canvas.Text(x + 26.f, y + 18.f, 30.f, g.PasserName(g.barter), kPaper, Align::Left, Face::Title);

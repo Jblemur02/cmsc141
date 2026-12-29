@@ -67,9 +67,12 @@ int main(int argc, char** argv)
 		g.hearsay.push_back({me + YawDir(g.lens.yaw + 20.f) * 21000.f, 100.f, "a patrol"});
 		shot("road-heard");
 		g.signs.clear(); prefs = quiet;
-		for (size_t i = 0; i < g.roads.parties.size(); ++i) { if (g.roads.parties[i].band == Band::Merchant && g.roads.parties[i].on) { g.barter = static_cast<int>(i); break; } }
+		const auto stop = [&g](Band b) { for (size_t i = 0; i < g.roads.parties.size(); ++i) { if (g.roads.parties[i].band == b && g.roads.parties[i].on) { g.barter = static_cast<int>(i); break; } } };
+		stop(Band::Walkers);
 		g.prog.wardrobe.silver = 118; g.prompt = {Verb::Hail, g.barter, "Walk on"};
 		shot("barter");
+		stop(Band::Merchant); g.atTrader = g.StallHere().id; g.prog.wardrobe.silver = 460; shot("merchant");
+		g.Deal(3); shot("merchant-haggled"); g.LeaveStall(); s.Home(Page::None);
 		g.barter = -1; g.prompt = {};
 	}
 	// A stocked save for the menus.

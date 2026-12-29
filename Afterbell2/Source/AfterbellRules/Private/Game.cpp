@@ -125,6 +125,7 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	duel.Reset(0xA57E2u);
 	duel.hero = Hero();   // no fire, no awakening and no half finished step out of the game before
 	live.assign(world->encounters.size(), {});
+	for (size_t i = 0; i < live.size(); ++i) { live[i].beaten = prog.broken.count(world->encounters[i].id) > 0; }
 	taken.clear(); trial = Trial(); notes.clear(); scout = Scouting(); riders.clear(); homeT = swing = 0.f;
 	rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); atTrader.clear(); travelling = false;
 	ApplyWorld();
@@ -474,7 +475,7 @@ void Game::Spawn(float dt)
 					if (e.id == "north-lane" || e.id == "nine-bells" || e.id == "tool-thieves") { prog.cleared.insert(e.id); }
 				}
 				quests.Cleared(e.id);
-				Scattered(e, id);
+				if (e.path.size() > 1) { prog.broken.insert(e.id); Scattered(l.many); }
 			}
 		}
 		else if (d > 12000.f && !awake) { duel.ClearFoes(id); l.out = false; duel.allies.erase(std::remove_if(duel.allies.begin(), duel.allies.end(), [id](const Ally& a) { return a.id == id; }), duel.allies.end()); }
@@ -702,7 +703,7 @@ void Game::FindPrompt()
 		case ThingKind::HiddenShrine: if (!prog.hidden.count(t.id)) { v = Verb::Pray; say = "Pray"; } break;
 		case ThingKind::Lookout: if (!prog.lookouts.count(t.id)) { v = Verb::Survey; say = "Survey the land"; } break;
 		case ThingKind::RegionBell: if (!prog.Rung(RegionOfBell(t))) { const bool up = prog.RegionBeaten(RegionOfBell(t)); v = up ? Verb::Ring : Verb::Asleep; say = up ? "Ring the bell" : "The bell will not wake while its guardians stand"; } break;
-		case ThingKind::Resident: v = Verb::Talk; say = t.name; break;
+		case ThingKind::Resident: v = Verb::Talk; say = t.camp >= 0 && t.id == "freed-" + world->outposts[static_cast<size_t>(t.camp)].id + "-trader" ? Greeting(StallOf(world->outposts[static_cast<size_t>(t.camp)])) : t.name; break;
 		case ThingKind::Discovery: if (!prog.notes.count(t.id)) { v = Verb::Read; say = t.name; } break;
 		case ThingKind::Supply: v = Verb::Take; say = "Gather herbs"; break;
 		case ThingKind::Source: for (int e = 0; e < kElements; ++e) { if (t.text == GetElement(static_cast<Element>(e)).id && !prog.Has(static_cast<Element>(e))) { v = Verb::Wake; say = t.name; } } break;
@@ -724,7 +725,7 @@ void Game::Rest(const Thing& t)
 	duel.hero.heals += MoreDoses();
 	taken.clear();
 	lures = LureRoom(); lureT = 0.f;
-	for (size_t i = 0; i < live.size(); ++i) { if (!live[i].out || Dist2D(world->encounters[i].pos, stride.pos) > 4000.f) { duel.ClearFoes(static_cast<int>(i)); live[i] = Live(); } }
+	for (size_t i = 0; i < live.size(); ++i) { if (!live[i].out || Dist2D(world->encounters[i].pos, stride.pos) > 4000.f) { duel.ClearFoes(static_cast<int>(i)); live[i] = Live(); prog.broken.erase(world->encounters[i].id); } }
 	atShrine = t.id;
 	// Whoever lies down in the dark gets up in the morning. Either way there is other company on the roads.
 	if (prog.hour > 20.f || prog.hour < Sky::kDawn) { prog.hour = 6.5f; }

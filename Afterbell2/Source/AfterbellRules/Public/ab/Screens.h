@@ -104,7 +104,7 @@ private:
 	void Captions(const Game& g);        // this and the next in ScreensRoad.cpp
 	void Barter(const Game& g);
 	/** Where the merchant's card begins, or the right edge. Words in the middle keep out of it. */
-	float CardLeft(const Game& g) const { return g.barter >= 0 ? w - 700.f : w; }
+	float CardLeft(const Game& g) const { return g.barter >= 0 && !g.StallHere().Open() ? w - 700.f : w; }
 	void TitlePage(Game& g);
 	void SlotsPage(Game& g);
 	void SystemPage(Game& g);

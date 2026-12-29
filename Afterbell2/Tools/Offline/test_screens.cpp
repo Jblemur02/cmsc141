@@ -415,12 +415,15 @@ static void Road(Desk& d)
 	for (const Canvas::Cmd& c : s.canvas.cmds) { for (const UiVertex& v : c.v) { const float dx = v.x - s.canvas.width * 0.5f, dy = v.y - 540.f; if (std::hypot(dx, dy) > 236.f && std::hypot(dx, dy) < 252.f && std::fabs(dy) < 60.f) { right += dx; } } }
 	CHECKM(right > 200.f, "%.0f", static_cast<double>(right));
 	d.prefs.Set(Opt::Bearings, 0.f); g.signs.clear();
-	// A merchant's card: his name, her silver, four things to do, and only what she can pay for is lit.
+	// A card for farmers: who they are, her silver, three things to do, and only what she can pay for is lit.
 	for (const Outpost& o : d.r.world.outposts) { g.prog.freed.insert(o.id); }
 	g.roads.Deal(3, g.prog.freed, {}, {});
-	for (size_t i = 0; i < g.roads.parties.size() && g.barter < 0; ++i) { if (g.roads.parties[i].on && g.roads.parties[i].band == Band::Merchant) { g.barter = static_cast<int>(i); } }
-	CHECK(g.barter >= 0);
+	const auto Someone = [&g](Band b) { for (size_t i = 0; i < g.roads.parties.size(); ++i) { if (g.roads.parties[i].on && g.roads.parties[i].band == b) { return static_cast<int>(i); } } return -1; };
+	const int farmer = Someone(Band::Walkers), merchant = Someone(Band::Merchant);
+	CHECK(farmer >= 0 && merchant >= 0);
+	g.barter = farmer;
 	g.prog.wardrobe.silver = 77;
+	d.Frame(); CHECK(g.Offers().size() == 3 && d.Shows("Farmer"));
 	for (const float scale : {1.f, 1.3f})
 	{
 		for (const float shape : {16.f / 9.f, 4.f / 3.f})
@@ -431,9 +434,24 @@ static void Road(Desk& d)
 			CHECK(d.Outside(true) == 0);
 		}
 	}
-	// He talks while she looks at his goods, and there are three sounds in the hills. Everything can still be read.
+	// A merchant has no card. He lays his cloth out on the page of the traders, and everything on it can be read.
+	g.barter = merchant; d.Frame(); CHECK(!d.Shows("Three pieces of salvage") && s.Now() == Page::None);
+	g.atTrader = g.StallHere().id; d.Idle(3); CHECK(s.Now() == Page::Trade);
+	for (const float scale : {0.9f, 1.f, 1.15f, 1.3f})
+	{
+		for (const float shape : {21.f / 9.f, 16.f / 9.f, 4.f / 3.f})
+		{
+			d.prefs.Set(Opt::TextScale, scale); d.aspect = shape; d.Idle(2);
+			CHECK(d.Shows(g.PasserName(merchant).c_str()) && d.Shows("77 silver") && d.Shows("On the road, ") && d.Shows("Take this work"));
+			CHECK(g.Offers().size() == 4); for (const Bargain& o : g.Offers()) { CHECKM(d.Shows(o.text.c_str()), "%s", o.text.c_str()); }
+			CHECKM(d.Outside(true) == 0 && d.Crossed(100.f, 1060.f) == 0, "scale %.2f, shape %.2f: %d outside, %d crossed", static_cast<double>(scale), static_cast<double>(shape), d.Outside(true), d.Crossed(100.f, 1060.f));
+		}
+	}
+	d.prefs.Set(Opt::TextScale, 1.f); d.aspect = 16.f / 9.f; d.Idle(2);
+	d.Key("Escape"); CHECK(s.Now() == Page::None && g.barter < 0 && g.atTrader.empty());
+	g.barter = farmer;
+	// They talk while she looks at the bread, and there are three sounds in the hills. Everything can still be read.
 	d.prefs.Set(Opt::Captions, 1.f);
-	const int merchant = g.barter;
 	for (const float scale : {0.9f, 1.f, 1.15f, 1.3f})
 	{
 		for (const float shape : {21.f / 9.f, 16.f / 9.f, 4.f / 3.f})
@@ -441,18 +459,18 @@ static void Road(Desk& d)
 			d.prefs.Set(Opt::TextScale, scale); d.aspect = shape;
 			for (const bool deals : {true, false})
 			{
-				g.barter = deals ? merchant : -1; g.prompt = {Verb::Hail, merchant, "Speak with the herb woman"};
+				g.barter = deals ? farmer : -1; g.prompt = {Verb::Hail, farmer, "Speak with the farmer"};
 				g.signs.clear(); for (const Omen o : {Omen::Lantern, Omen::Gun, Omen::Birds}) { g.signs.push_back({o, me + YawDir(120.f * static_cast<float>(o)) * 9000.f, 90.f, 1.f}); }
 				d.Frame(); CHECKM(d.Crossed(250.f, 1000.f) == 0, "scale %.2f, shape %.2f, deals %d", static_cast<double>(scale), static_cast<double>(shape), deals);
 				CHECK(d.Shows("Birds lift off") && d.Outside(true) == 0);
-				g.notes.push_back({NoteKind::Talk, "Herb woman", "Somebody nailed up a warning about Halmar the Toll-Taker. Off to the north-west. I marked it for you."});
+				g.notes.push_back({NoteKind::Talk, "Farmer", "Somebody nailed up a warning about Halmar the Toll-Taker. Off to the north-west. I marked it for you."});
 				d.Idle(20); CHECKM(d.Shows("Somebody nailed") && d.Crossed(250.f, 1000.f) == 0, "scale %.2f, shape %.2f, deals %d, and he talks", static_cast<double>(scale), static_cast<double>(shape), deals);
 				CHECK(d.Outside(true) == 0);
 				g.signs.clear(); d.Idle(700);
 			}
 		}
 	}
-	g.barter = merchant; g.prompt = {}; d.prefs.Set(Opt::Captions, 0.f);
+	g.barter = farmer; g.prompt = {}; d.prefs.Set(Opt::Captions, 0.f);
 	// Every option can be read in the largest letters on the narrowest screen.
 	for (const float shape : {16.f / 9.f, 4.f / 3.f})
 	{

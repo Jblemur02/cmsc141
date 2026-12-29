@@ -198,7 +198,7 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	for (const auto& [id, q] : p.parties) { Json a = Json::Array(); a.Push(q.band).Push(q.lane).Push(q.turn).Push(static_cast<int>(q.alive)).Push(static_cast<int>(q.away)).Push(static_cast<int>(q.at)).Push(q.way).Push(q.duty).Push(static_cast<int>(q.wait)).Push(q.thanks ? 1 : 0); if (q.seen.x != 0.f || q.seen.y != 0.f) { a.Push(q.seen.x).Push(q.seen.y).Push(q.seen.z); } parties.Set(id, a); }
 	for (const ErrandSave& e : p.errands) { Json o = Json::Object(); o.Set("party", e.party).Set("man", e.man).Set("camp", e.camp).Set("pos", Point(e.pos)).Set("seen", Point(e.seen)).Set("help", e.help); errands.Push(o); }
 	for (const auto& [id, t] : p.alerts) { alerts.Set(id, t); }
-	j.Set("hour", p.hour).Set("night", p.night).Set("parties", parties).Set("errands", errands).Set("alerts", alerts).Set("hunted", Names(p.hunted)).Set("quiet", static_cast<int>(p.quiet));
+	j.Set("hour", p.hour).Set("night", p.night).Set("parties", parties).Set("errands", errands).Set("alerts", alerts).Set("hunted", Names(p.hunted)).Set("broken", Names(p.broken)).Set("quiet", static_cast<int>(p.quiet));
 	const std::string body = j.Dump();
 	char head[64];
 	std::snprintf(head, sizeof(head), "%s %d %08x\n", kHeader, kSaveVersion, Checksum(body));
@@ -302,7 +302,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	}
 	for (const Json& e : j["errands"].Items()) { if (p.errands.size() < 64) { p.errands.push_back({e["party"].S().substr(0, 48), e["camp"].S().substr(0, 48), std::clamp(e["man"].I(), 0, 7), ReadPoint(e["pos"]), ReadPoint(e["seen"]), e["help"].B(true)}); } }
 	for (const auto& [id, t] : j["alerts"].Fields()) { if (id.size() <= 48 && p.alerts.size() < 256 && t.F() > 0.f && t.F() < 1000.f) { p.alerts[id] = t.F(); } }
-	ReadNames(j["hunted"], p.hunted); p.quiet = static_cast<float>(std::clamp(j["quiet"].I(), 0, 600));
+	ReadNames(j["hunted"], p.hunted); ReadNames(j["broken"], p.broken); p.quiet = static_cast<float>(std::clamp(j["quiet"].I(), 0, 600));
 
 	std::vector<std::string> ids;
 	for (const Json& s : j["skills"].Items()) { ids.push_back(s.S()); }

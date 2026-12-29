@@ -10,6 +10,7 @@ namespace
 constexpr float kPace = 5.f * kM;            // between two points of a way
 constexpr float kReach = 380.f * kM;         // how far a camp's patrols go
 constexpr float kRestRoom = 100.f * kM;      // round a shrine
+constexpr float kWatchRoom = 45.f * kM;      // round the beat of a street watch
 constexpr float kWidth = 40.f, kTall = 120.f, kFoot = 50.f;   // the space a walker needs
 
 /** Nobody makes his way or his den so close to the end of the map. */
@@ -437,6 +438,16 @@ void Traffic::Plan(const World& w)
 	lanes.clear(); parties.clear(); errands.clear(); rests.clear(); clues.clear(); graves.clear(); arrived.clear();
 	alert.assign(w.outposts.size(), 0.f);
 	for (const Thing& t : w.things) { if (t.kind == ThingKind::Shrine) { rests.push_back({t.pos, kRestRoom}); } }
+	// A few streets have a watch of their own. Nobody else patrols there.
+	for (const Encounter& e : w.encounters)
+	{
+		if (e.path.size() < 2) { continue; }
+		Vec3 mid;
+		float far = 0.f;
+		for (const Vec3& p : e.path) { mid += p * (1.f / static_cast<float>(e.path.size())); }
+		for (const Vec3& p : e.path) { far = std::max(far, Dist2D(p, mid)); }
+		rests.push_back({mid, far + kWatchRoom});
+	}
 	Survey(w);
 
 	const auto Slot = [this](const std::string& id, Band b, Region r, int camp, int lane, bool extra = false)
