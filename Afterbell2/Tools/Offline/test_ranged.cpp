@@ -718,6 +718,10 @@ void Pouch()
 	Progress old;
 	CHECKM(DecodeSave(head + body, old, c, err), "%s", err.c_str());
 	CHECK(old.ranged == Weapon::YewLongbow && old.slots[0] == Weapon::Refrain && old.slots[1] == Weapon::Count);
+	CHECKM(old.quiver.Of(Ammo::Arrow) == GetAmmo(Ammo::Arrow).training && old.quiver.Of(Ammo::Shot) == 0, "%d arrows for an older save", old.quiver.Of(Ammo::Arrow));
+	// An empty pouch in a newer save stays empty.
+	q.quiver = Quiver(); q.ranged = Weapon::StreetShortbow;
+	CHECK(DecodeSave(EncodeSave(q, c), old, b, err) && old.ranged == Weapon::StreetShortbow && old.quiver.Of(Ammo::Arrow) == 0);
 }
 
 void Trials()

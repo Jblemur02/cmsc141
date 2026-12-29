@@ -241,6 +241,26 @@ void Loading()
 	CHECKM(Beside(Bind::Reload) == std::make_pair(false, true), "%s", "the reload key at a shrine");
 }
 
+void Won()
+{
+	// Without another ranged weapon the bow of the Mute Choir goes to the third slot. The game says which key draws it, and it works at once.
+	Street r;
+	Game& g = r.g;
+	r.d.invincible = true;
+	CHECK(g.prog.ranged == Weapon::Count && r.Beat(Boss::MuteChoir, 2));
+	r.For(0.5f);
+	CHECKM(g.prog.ranged == Weapon::HushBow && g.prog.slots[1] == Weapon::Count && r.Said(NoteKind::Hint, "Z draws it") == 1, "slot 2 %s, slot 3 %s", g.prog.slots[1] == Weapon::Count ? "empty" : "taken", g.prog.ranged == Weapon::HushBow ? "taken" : "empty");
+	CHECKM(r.Of(Ammo::Arrow) == GetAmmo(Ammo::Arrow).training, "%d arrows to try it with", r.Of(Ammo::Arrow));
+	r.count.clear();
+	r.Tap(Bind::Ranged, 0.6f);
+	CHECK(r.d.hero.drawn && r.d.hero.Current() == Weapon::HushBow);
+	r.Key(Bind::Guard) = true; r.For(0.6f); r.Key(Bind::Light) = true; r.For(1.2f); r.Key(Bind::Light) = false; r.For(0.4f); r.Key(Bind::Guard) = false; r.For(0.6f);
+	CHECKM(r.count[Ev::Loose] >= 1, "%s", "the bow of the Choir does not shoot");
+	r.d.hero.charges = Tune().maxCharges;
+	r.Tap(Bind::Awaken, 1.f);
+	CHECKM(r.count[Ev::AwakenStart] == 1, "%s", "no awakening from the third slot");
+}
+
 void Buttons()
 {
 	Street r;
@@ -605,7 +625,7 @@ int main(int argc, char** argv)
 {
 	const char* part = argc > 1 ? argv[1] : "";
 	const auto On = [part](const char* n) { return !*part || !std::strcmp(part, n); };
-	if (On("hands")) { Keys(); Hit(); Load(); Loading(); Buttons(); Saddle(); }
+	if (On("hands")) { Keys(); Hit(); Load(); Loading(); Won(); Buttons(); Saddle(); }
 	if (On("ways")) { Errands(); Wager(); Powder(); }
 	if (On("posts")) { Garrisons(); Alarm(); Volley(); Armories(); }
 	return Done("marks");

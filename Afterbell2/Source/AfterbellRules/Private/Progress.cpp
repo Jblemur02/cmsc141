@@ -161,6 +161,8 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	p.slots[0] = want[0];
 	p.slots[1] = want[1] == want[0] ? Weapon::Count : want[1];
 	for (int i = 1; i < kAmmos; ++i) { p.quiver.count[i] = std::clamp(j["pouch"][GetAmmo(static_cast<Ammo>(i)).id].I(), 0, 99); }
+	// Her bow never counted its arrows before there were pouches, so it comes with a practice set.
+	if (const Ammo a = GetRanged(p.ranged).ammo; !j["pouch"].IsObject() && a != Ammo::None) { p.quiver.Of(a) = GetAmmo(a).training; }
 	for (int i = 0; i < kWeapons; ++i) { p.quiver.undone[i] = static_cast<uint8_t>(std::clamp(j["undone"][GetWeapon(static_cast<Weapon>(i)).id].I(), 0, GetRanged(static_cast<Weapon>(i)).stages)); }
 	p.quiver.lure = j["lure"].B(); p.quiver.left = j["left"].B();
 	for (size_t a = 0; a < 4 && a < j["arts"].Items().size(); ++a) { const int v = j["arts"].Items()[a].I(-1); p.arts[a] = v >= 0 && v < 10 ? v : -1; }
