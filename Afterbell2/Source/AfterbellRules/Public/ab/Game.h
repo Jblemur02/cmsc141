@@ -17,12 +17,13 @@ struct Pad
 	bool light = false, lightHeld = false, heavy = false, heavyHeld = false, guard = false, lock = false;
 	bool echo = false, echoHeld = false, awaken = false, swap = false, sheathe = false, heal = false, interact = false;
 	int art = -1, cycle = 0;
-	bool mount = false, cast = false, takedown = false;   // taps
+	bool mount = false, cast = false, takedown = false, lure = false;   // taps
+	bool takedownHeld = false;
 	int wheel = 0;                   // 1 while the element key is held, 2 for the mount key
 	float pointX = 0.f, pointY = 0.f; // pointer movement inside a wheel, right and up
 };
 
-enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake };
+enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop };
 struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
 
 enum class Phase : uint8_t { Title, Intro, Play, Dead };
@@ -88,6 +89,16 @@ public:
 	std::vector<Vec3> prints;            // visible tracks to a bounty
 	std::vector<int> revealed;           // healing supplies shown by Scavenger
 	bool hinting = true;
+
+	// Stealth, for the overlay and the poses.
+	SlayMark mark;                       // the takedown on offer
+	int load = -1;                       // the body on her shoulder
+	int lures = kLures;
+	float lureT = 0.f;                   // time towards the next stone
+	float lit = 0.85f;                   // light on her, 0.55 in deep shade to 1.15 beside a lamp
+	bool covered = false;                // low, among reeds
+	static constexpr int kLures = 3;
+	bool InReeds(const Vec3& p) const;
 
 	Game() = default;
 	Game(const Game&) = delete;
@@ -157,6 +168,9 @@ private:
 	void Unseat(const Vec3& horse, float facing);
 	bool SaddleStrike();
 	void Steeds(float dt);
+	void Shade(float dt, const Pad& pad);
+	void Bodies();
+	void PutDown();
 	bool CanAct(const char* what);
 	std::string Voice(const Thing& t) const;
 
@@ -173,6 +187,8 @@ private:
 	Vec3 dry;                            // the last place a ridden horse stood with dry feet
 	float crowdT = 0.f, crowd = 1e9f, noise = 0.f;
 	float mountT = 0.f;                  // a mount key pressed a little early
+	std::vector<Vec3> lamps, reeds;      // from the placed pieces
+	float litT = 0.f, litWant = 0.85f;
 	uint32_t castMask = 0u;              // powers that touched someone in this fight
 };
 } // namespace ab

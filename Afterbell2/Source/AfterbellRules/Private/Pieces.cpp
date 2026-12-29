@@ -636,6 +636,22 @@ void Tuft(B& b, Rng& r, const Vec3& at, float wide, float tall, int cards)
 namespace
 {
 void WeedTuftPiece(B& b) { Rng r(3u); Tuft(b, r, {}, 21.f, 46.f, 3); Tuft(b, r, {24.f, 14.f, 0.f}, 13.f, 27.f, 2); Tuft(b, r, {-17.f, 22.f, 0.f}, 11.f, 22.f, 2); }
+/** A bed of river reeds, chest high and 2.8 m across. Someone who crouches in it is out of sight. */
+void ReedsPiece(B& b)
+{
+	Rng r(41u);
+	for (int i = 0; i < 34; ++i)
+	{
+		const float d = 138.f * std::sqrt((static_cast<float>(i) + 0.4f) / 34.f), tall = r.R(118.f, 168.f) * (1.f - 0.0016f * d);
+		Tuft(b, r, YawDir(137.5f * static_cast<float>(i)) * d, r.R(26.f, 40.f), tall, 2);
+	}
+	for (int i = 0; i < 22; ++i)
+	{
+		const Vec3 foot = YawDir(137.5f * static_cast<float>(i) + 60.f) * (128.f * std::sqrt((static_cast<float>(i) + 0.5f) / 22.f)), tip = foot + Vec3(r.R(-16.f, 16.f), r.R(-16.f, 16.f), r.R(135.f, 188.f)), up = Norm(tip - foot);
+		b.Tube(Mat::Grass, foot - Vec3(0.f, 0.f, 6.f), tip, 0.8f, 0.45f, 5, false);
+		b.Tube(Mat::WoodDark, tip - up * 26.f, tip - up * 9.f, 1.9f, 1.9f, 8, true);
+	}
+}
 void GrassTuftPiece(B& b) { Rng r(9u); for (int i = 0; i < 13; ++i) { const float d = i < 4 ? r.R(4.f, 40.f) : r.R(45.f, 135.f), k = r.R(0.75f, 1.15f) * (1.f - 0.0042f * d); Tuft(b, r, YawDir(83.f * static_cast<float>(i) + r.R(-20.f, 20.f)) * d, 30.f * k, 50.f * k, 2); } }
 void GravelPiece(B& b)
 {
@@ -1303,7 +1319,7 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::Slab, "Slab", SlabPiece); Put(Piece::Aqueduct, "Aqueduct", AqueductPiece); Put(Piece::Monastery, "Monastery", MonasteryPiece); Put(Piece::SnowDrift, "SnowDrift", SnowDrift);
 		Put(Piece::ArenaStone, "ArenaStone", ArenaStone); Put(Piece::ArenaDeck, "ArenaDeck", ArenaDeck); Put(Piece::Ferry, "Ferry", FerryPiece); Put(Piece::FlatRoofHall, "FlatRoofHall", FlatRoofHall);
 		Put(Piece::Quay, "Quay", QuayPiece); Put(Piece::Terrace, "Terrace", TerracePiece); Put(Piece::Winch, "Winch", WinchPiece); Put(Piece::Seal, "Seal", SealPiece);
-		Put(Piece::WeedTuft, "WeedTuft", WeedTuftPiece); Put(Piece::GrassTuft, "GrassTuft", GrassTuftPiece); Put(Piece::Gravel, "Gravel", GravelPiece); Put(Piece::LooseSlab, "LooseSlab", LooseSlabPiece);
+		Put(Piece::WeedTuft, "WeedTuft", WeedTuftPiece); Put(Piece::Reeds, "Reeds", ReedsPiece); Put(Piece::GrassTuft, "GrassTuft", GrassTuftPiece); Put(Piece::Gravel, "Gravel", GravelPiece); Put(Piece::LooseSlab, "LooseSlab", LooseSlabPiece);
 		Put(Piece::Litter, "Litter", LitterPiece); Put(Piece::Sacks, "Sacks", [](B& b) { SackPile(b, {}, 12u, 8); }); Put(Piece::Pots, "Pots", PotsPiece); Put(Piece::Karst, "Karst", KarstPiece);
 		Put(Piece::Brazier, "Brazier", [](B& b) { BrazierOf(b, false); }); Put(Piece::BrazierLit, "BrazierLit", [](B& b) { BrazierOf(b, true); }); Put(Piece::FrostBasin, "FrostBasin", FrostBasinPiece); Put(Piece::WindChimes, "WindChimes", WindChimesPiece);
 		Put(Piece::Lion, "Lion", LionPiece); Put(Piece::SerpentBanner, "SerpentBanner", SerpentBannerPiece); Put(Piece::BellFrame, "BellFrame", BellFramePiece); Put(Piece::WatchTower, "WatchTower", WatchTowerPiece);

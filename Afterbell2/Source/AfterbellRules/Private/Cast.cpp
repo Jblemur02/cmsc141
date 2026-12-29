@@ -79,7 +79,7 @@ void Cast::Tick(float dt, const Game& g)
 	{
 		Body& b = Take(kHeroKey, Look::Ren);
 		b.pose = PoseOf(g.duel.hero, g.stride);
-		b.pose.horse = under;
+		b.pose.horse = under; b.pose.loaded = g.load >= 0;
 		b.main = b.pose.main; b.off = b.pose.off; b.awake = g.duel.hero.awake;
 		b.halo = g.duel.hero.Awake(Weapon::TollGlaive);
 		b.pose.vel = g.stride.vel + g.duel.hero.vel;
@@ -103,7 +103,7 @@ void Cast::Tick(float dt, const Game& g)
 		b.pose = PoseOf(f, &g.duel.boss);
 		b.main = b.pose.main; b.off = b.pose.off; b.shadow = f.shadow;
 		b.veil = f.kind == Foe::Copy ? Veil::Violet : Veil::None;
-		const float want = f.act == Act::Dead ? Clamp01(1.6f - f.t) : (f.hidden && f.reveal <= 0.f ? 0.10f : 1.f);
+		const float want = f.act == Act::Dead ? (f.keep ? (f.stowed ? 0.25f : 1.f) : Clamp01(1.6f - f.t)) : (f.hidden && f.reveal <= 0.f ? 0.10f : 1.f);
 		b.fade = Approach(b.fresh ? want : b.fade, want, dt * 5.f);
 	}
 

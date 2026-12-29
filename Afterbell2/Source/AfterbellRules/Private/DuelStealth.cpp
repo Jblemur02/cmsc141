@@ -7,6 +7,7 @@ namespace
 {
 constexpr float kNotice = 0.40f;   // doubt that makes a guard look twice
 constexpr float kCommit = 0.16f;   // a takedown can be called off until here
+constexpr float kMercy = 0.30f;    // still holding the button by now means a knockout
 bool Takes(const Fighter& f) { return f.Alive() && !f.aware && !f.IsBoss() && f.kind != Foe::Singer && f.kind != Foe::Dummy && f.kind != Foe::Copy && f.act != Act::Dormant && !(f.hidden && f.reveal <= 0.f); }
 } // namespace
 
@@ -188,7 +189,7 @@ void Duel::SlayStart(const HeroInput& in)
 	const SlayMark m = SlayTarget(in.crouched, in.covered, in.airborne, in.hanging);
 	Fighter* f = Find(m.id);
 	if (!f) { return; }
-	hero.prey = m.id; hero.way = m.way; hero.gentle = in.knock && m.way != Way::Above && m.way != Way::Ledge;
+	hero.prey = m.id; hero.way = m.way; hero.gentle = false;
 	const Vec3 dir = m.way == Way::Behind ? YawDir(f->yaw) : Norm(Flat(f->pos - hero.pos), YawDir(hero.yaw));
 	float span = 0.18f;
 	if (m.way == Way::Ledge) { span = 0.f; }
@@ -200,7 +201,7 @@ void Duel::SlayStart(const HeroInput& in)
 		if (probe && !probe->Free(to + Vec3(0.f, 0.f, 24.f), 22.f, 120.f)) { to = hero.pos + Vec3(0.f, 0.f, m.way == Way::Above ? f->pos.z - hero.pos.z : 0.f); }
 		hero.warping = true; hero.warpFrom = hero.pos; hero.warpTo = to; hero.warpT = 0.f; hero.warpSpan = span; hero.warpArc = m.way == Way::Above ? 45.f : 0.f;
 	}
-	HeroEnter(Act::Slay, (m.way == Way::Above ? span + 0.50f : 0.92f) + (hero.gentle ? 0.55f : 0.f));
+	HeroEnter(Act::Slay, m.way == Way::Above ? span + 0.50f : 0.92f);
 	hero.yaw = DirYaw(dir);
 	hero.invuln = std::max(hero.invuln, hero.hold - 0.2f);
 	FoeEnter(*f, Act::Held, hero.hold + 0.4f);
@@ -209,8 +210,13 @@ void Duel::SlayStart(const HeroInput& in)
 
 void Duel::SlayTick(float dt, const HeroInput& in)
 {
-	(void)dt;
 	Fighter* f = Find(hero.prey);
+	if (hero.t >= kMercy && hero.t - dt < kMercy && in.knock && f && (hero.way == Way::Behind || hero.way == Way::Hidden) && f->hp <= f->maxHp * (f->elite ? 0.55f : 1.f))
+	{
+		hero.gentle = true;
+		hero.hold += 0.55f; f->hold += 0.55f;
+		hero.invuln = std::max(hero.invuln, hero.hold - hero.t - 0.2f);
+	}
 	const float bite = hero.way == Way::Above ? hero.warpSpan + 0.03f : hero.gentle ? 0.95f : 0.42f;
 	hero.control = 0.f;
 	if (hero.t < kCommit && hero.way != Way::Above && (in.dodge || in.guard))

@@ -795,7 +795,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 		else { want = Want::Heal; wantT = Tune().inputBuffer; }
 	}
 	lightHold = in.lightHeld ? lightHold + dt : 0.f;
-	if ((in.slay || in.knock) && (hero.act == Act::Free || hero.act == Act::Guard)) { SlayStart(in); }
+	if (in.slay && (hero.act == Act::Free || hero.act == Act::Guard)) { SlayStart(in); }
 	HeroStart(in);
 	if (want != Want::None && (wantT -= dt) <= 0.f) { want = Want::None; }
 

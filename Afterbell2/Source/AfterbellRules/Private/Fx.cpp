@@ -141,6 +141,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 			if (!softFlash) { Mote m; m.p = e.pos; m.life = 0.10f; m.size = 95.f; m.c = {4.f, 5.f, 5.f, 1.f}; motes.push_back(m); }
 			break;
 		case Ev::GuardBreak: Sparks(mid, e.dir, 34, kGold, 1000.f, 7.f); Hoop(mid, 30.f, 210.f, 0.34f, 16.f, kGold, e.dir); break;
+		case Ev::Clack: Puff(e.pos, 4, 12.f, kDust, 60.f); break;
 		case Ev::Kill: Puff(mid, 10, 46.f, {0.30f, 0.42f, 0.46f, 0.5f}, 150.f); Rise(e.pos, 26, 45.f, kEcho); break;
 		case Ev::BossDown: Rise(e.pos, 120, 220.f, kGold); Hoop(e.pos + up * 6.f, 60.f, 1500.f, 1.4f, 60.f, kGold); break;
 		case Ev::BossPhase: Hoop(e.pos + up * 8.f, 80.f, 900.f, 0.8f, 40.f, kDanger); Rise(e.pos, 60, 150.f, kDanger); break;
@@ -363,6 +364,7 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 	}
 	for (const Shot& s : g.duel.shots)
 	{
+		if (s.lure) { Dot3(Sheet::Glow, s.pos, 5.f, {0.30f, 0.30f, 0.28f, 0.8f}, right, up); continue; }
 		const Tint t = (s.flags & SF_Unblockable) ? kDanger : (s.hero ? (s.echo ? kEcho : BladeTint(g.duel.hero.Current())) : (s.spirit ? kViolet : kGold));
 		if (s.wave) { const Vec3 side = YawRight(DirYaw(s.vel)) * s.radius; Line(s.pos - side + lift, s.pos + side + lift, 26.f, t, eye); Line(s.pos - side * 0.7f - s.vel * 0.05f + lift, s.pos + side * 0.7f - s.vel * 0.05f + lift, 14.f, Fade(t, 0.5f), eye); continue; }
 		Dot3(Sheet::Glow, s.pos, std::max(s.radius * 1.3f, 16.f), t, right, up);

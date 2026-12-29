@@ -207,6 +207,7 @@ PoseInput PoseOf(const Hero& h, const Stride& st)
 	p.move = h.act == Act::Attack ? h.mv : nullptr;
 	p.gait = st.gait; p.gaitT = st.t; p.gaitHold = st.hold; p.grounded = st.grounded; p.wall = st.wall; p.ledge = st.ledge; p.hasHold = st.hasHold; p.awake = h.awake;
 	p.armed = st.gait != Gait::Climb && st.gait != Gait::Ledge && st.gait != Gait::Mantle && st.gait != Gait::Swing && st.gait != Gait::Swim;
+	p.low = st.crouched; p.gentle = h.gentle; p.way = h.act == Act::Slay ? h.way : Way::None;
 	p.main = static_cast<Gear>(static_cast<int>(h.Current())); p.off = OffHandOf(h.Current()); p.hands = GetWeapon(h.Current()).hands;
 	if (st.Riding())
 	{
@@ -222,6 +223,7 @@ PoseInput PoseOf(const Fighter& f, const BossFight* boss)
 	PoseInput p;
 	const FigureDef& d = GetFigure(f.IsBoss() ? LookOf(f.boss) : LookOf(f.kind));
 	p.pos = f.pos; p.vel = f.vel; p.yaw = f.yaw; p.act = f.act; p.t = f.t; p.hold = f.hold; p.move = f.act == Act::Attack ? f.mv : nullptr;
+	p.carried = f.carried;
 	p.grounded = !f.airborne; p.main = d.main; p.off = d.off; p.hands = d.hands;
 	if (boss && f.IsBoss()) { for (int i = 0; i < 3; ++i) { p.arms[i] = boss->arm[i]; } }
 	return p;
@@ -369,6 +371,18 @@ Stance Animator::Want(const PoseInput& in, const FigureDef& d, float& rate)
 		rate = 18.f;
 	}
 
+	// Crouching folds the knees and brings the weight forward, whatever the feet are doing.
+	crouch = Damp(crouch, in.low && in.gait == Gait::Ground ? 1.f : 0.f, 10.f, 1.f / 60.f);
+	if (crouch > 0.01f)
+	{
+		const float k = crouch;
+		s.hip = s.hip + Vec3(-7.f, 0.f, -36.f) * k; s.pelvis.x -= 16.f * k; s.chest.x -= 22.f * k; s.head.x += 30.f * k;
+		s.foot[0].y -= 5.f * k; s.foot[1].y += 5.f * k;
+		if (go < 0.5f) { s.foot[0].x += 11.f * k; s.foot[1].x -= 13.f * k; s.toe[1] -= 34.f * k * (1.f - go); }
+		s.hand[0] = Mix(s.hand[0], {24.f, -20.f, -4.f}, 0.6f * k);
+	}
+	if (in.loaded) { s.join = 0.f; s.hand[0] = {14.f, -12.f, 26.f}; s.chest.x -= 8.f; s.chest.z += 5.f; s.hip.z -= 5.f; }
+
 	const float g01 = in.gaitHold > 0.f ? Clamp01(in.gaitT / in.gaitHold) : 0.f;
 	const auto Free = [&] { s.join = 0.f; };
 	switch (in.gait)
@@ -414,6 +428,12 @@ Stance Animator::Want(const PoseInput& in, const FigureDef& d, float& rate)
 	}
 	default: break;
 	}
+	if (in.act == Act::Slay && in.gait == Gait::Ledge)
+	{
+		// One hand keeps the edge, the other takes his belt and pulls him over.
+		const float k = Smooth(0.05f, 0.34f, in.t), pull = Smooth(0.40f, 0.62f, in.t);
+		s.hand[1] = Mix(s.hand[1], {30.f, 22.f, 96.f}, k); s.hand[1] = Mix(s.hand[1], {-20.f, 44.f, 6.f}, pull); s.chest.y += 34.f * pull; rate = 26.f;
+	}
 	if (in.gait != Gait::Ground && in.gait != Gait::Air && in.gait != Gait::Ride) { return s; }
 
 	const float h01 = in.hold > 0.f ? Clamp01(in.t / in.hold) : 0.f;
@@ -435,10 +455,48 @@ Stance Animator::Want(const PoseInput& in, const FigureDef& d, float& rate)
 	case Act::Pincer: s.hip.z -= 22.f; s.chest = {-20.f, -30.f, 0.f}; s.head = {10.f, 24.f, 0.f}; s.hand[1] = Dir(Lerp(70.f, -70.f, Smooth(0.10f, 0.34f, in.t)), 6.f) * 46.f + Vec3(4.f, 6.f, 18.f); s.blade = Dir(Lerp(95.f, -90.f, Smooth(0.10f, 0.34f, in.t)), 0.f); s.edge = {0.f, -1.f, 0.f}; s.join = 0.f; s.foot[0] = {44.f, -18.f, 0.f}; s.foot[1] = {-40.f, 20.f, 0.f}; rate = 36.f; break;
 	case Act::Sheathe: s.hand[1] = Mix({30.f, 4.f, 4.f}, {12.f, -14.f, -14.f}, h01); s.blade = Mix({0.4f, -0.8f, 0.2f}, {-0.86f, -0.4f, -0.3f}, h01); s.hand[0] = {12.f, -20.f, -16.f}; s.join = 0.f; s.head.x = -8.f; rate = 18.f; break;
 	case Act::Rush: s.hip.z -= 16.f; s.pelvis.x = -14.f; s.chest = {-20.f, 10.f, 0.f}; s.head = {24.f, -10.f, 0.f}; s.hand[1] = {4.f, 16.f, 14.f}; s.blade = {1.f, 0.f, 0.f}; s.edge = {0.f, 0.f, 1.f}; s.join = in.hands == 2 ? 36.f : 0.f; rate = 24.f; break;
+	case Act::Slay:
+	{
+		s.join = 0.f; rate = 24.f;
+		if (in.way == Way::Above)
+		{
+			// Both hands bring the blade down with her whole weight, and she lands on one knee.
+			const float land = Smooth(in.hold - 0.56f, in.hold - 0.46f, in.t), up = Smooth(in.hold - 0.22f, in.hold, in.t), k = land * (1.f - up);
+			s.hand[1] = Mix({6.f, 14.f, 66.f}, {34.f, 4.f, -16.f}, land); s.hand[0] = Mix({4.f, -14.f, 62.f}, {30.f, -6.f, -8.f}, land);
+			s.blade = Mix({-0.2f, 0.f, 1.f}, {0.35f, 0.f, -0.94f}, land); s.edge = {1.f, 0.f, 0.f};
+			s.hip.z -= 48.f * k; s.chest.x = Lerp(12.f, -38.f, land) * (1.f - up); s.foot[0] = {28.f, -16.f, 0.f}; s.foot[1] = {-30.f, 16.f, 4.f}; s.toe[1] = -50.f * k;
+			break;
+		}
+		const float grab = Smooth(0.03f, 0.20f, in.t);
+		s.foot[0] = {20.f, -14.f, 0.f}; s.foot[1] = {-16.f, 16.f, 0.f};
+		if (in.gentle)
+		{
+			// Arms round the neck, then down with him so that nothing falls loudly.
+			const float sink = Smooth(0.55f, 1.05f, in.t) * (1.f - Smooth(in.hold - 0.24f, in.hold, in.t));
+			s.hand[0] = Mix(s.hand[0], {30.f, 6.f, 40.f}, grab); s.hand[1] = Mix({30.f, -4.f, 42.f}, {24.f, -8.f, 46.f}, Smooth(0.3f, 0.5f, in.t));
+			s.blade = {-0.3f, 0.4f, -0.85f}; s.chest.x = 8.f - 30.f * sink; s.hip.z -= 8.f + 40.f * sink; s.head.x = -8.f;
+			break;
+		}
+		// A hand over the mouth, and one short thrust.
+		const float bite = Smooth(0.32f, 0.42f, in.t), draw = Smooth(0.58f, 0.80f, in.t);
+		s.hand[0] = Mix(s.hand[0], {32.f, 2.f, 44.f}, grab * (1.f - draw));
+		s.hand[1] = Mix(Mix({-14.f, 34.f, 2.f}, {26.f, 14.f, 6.f}, bite), {2.f, 34.f, -10.f}, draw);
+		s.blade = Mix(Vec3(0.94f, -0.30f, 0.12f), Vec3(0.5f, 0.4f, -0.75f), draw); s.edge = {0.f, 0.f, 1.f};
+		s.chest = {-8.f * grab, Lerp(24.f, -16.f, bite) * (1.f - draw), 0.f}; s.hip.z -= 9.f * grab * (1.f - draw);
+		break;
+	}
+	case Act::Held:
+	{
+		// Pulled back onto his heels, hands at his throat, and then the strength goes.
+		const float k = Smooth(0.05f, 0.18f, in.t), weak = in.hold > 1.7f ? Smooth(0.55f, 1.0f, in.t) : 0.f, fight = std::sin(clock * 23.f) * 5.f * (1.f - weak);
+		s.join = 0.f; s.chest = {20.f * k, fight, 0.f}; s.head = {22.f * k, 0.f, -fight}; s.hip = {-5.f * k, 0.f, -8.f * k - 44.f * weak};
+		s.hand[0] = Mix({14.f, -9.f, 40.f}, {2.f, -24.f, -18.f}, weak); s.hand[1] = Mix({14.f, 9.f, 38.f}, {2.f, 24.f, -18.f}, weak); s.blade = {0.2f, 0.3f, -0.9f}; rate = 26.f;
+		break;
+	}
 	case Act::Lifted: s.whole = {62.f, 0.f, 14.f * std::sin(clock * 5.f)}; s.pivot = 90.f; s.hand[0] = {-10.f, -46.f, 30.f}; s.hand[1] = {-10.f, 46.f, 30.f}; s.foot[0] = {16.f, -13.f, 24.f}; s.foot[1] = {-6.f, 14.f, 14.f}; s.join = 0.f; rate = 14.f; break;
 	case Act::Suspended: s.lift = 36.f + 5.f * std::sin(clock * 2.f); s.chest = {20.f, 0.f, 0.f}; s.head = {24.f, 0.f, 0.f}; s.hand[0] = {-8.f, -48.f, 14.f}; s.hand[1] = {-8.f, 48.f, 14.f}; s.foot[0] = {-6.f, -9.f, 8.f}; s.foot[1] = {-14.f, 9.f, 2.f}; s.toe[0] = s.toe[1] = -50.f; s.join = 0.f; rate = 8.f; break;
 	case Act::Exposed: s.hip = {-8.f, 0.f, -46.f}; s.chest = {-30.f, 0.f, 6.f * std::sin(clock * 6.f)}; s.head = {-16.f, 0.f, 0.f}; s.foot[0] = {28.f, -18.f, 0.f}; s.foot[1] = {-34.f, 17.f, 6.f}; s.toe[1] = -60.f; s.hand[0] = {26.f, -18.f, -20.f}; s.hand[1] = {24.f, 32.f, -10.f}; s.blade = {0.3f, 0.3f, -0.9f}; s.join = 0.f; rate = 10.f; break;
-	case Act::Dead: { const float k = Smooth(0.05f, 0.9f, in.t); s.whole = {80.f * k, 0.f, 9.f * k}; s.pivot = 4.f; s.lift = 9.f * k; s.hip.z = -30.f * std::sin(k * kPi); s.hand[0] = {-2.f, -46.f, 14.f}; s.hand[1] = {-2.f, 48.f, 6.f}; s.blade = {0.3f, 1.f, 0.f}; s.foot[0] = {-2.f, -14.f, 4.f}; s.foot[1] = {4.f, 15.f, 8.f}; s.join = 0.f; rate = 12.f; break; }
+	case Act::Dead: { const float k = Smooth(0.05f, 0.9f, in.t); s.whole = {80.f * k, 0.f, 9.f * k}; s.pivot = 4.f; s.lift = 9.f * k; s.hip.z = -30.f * std::sin(k * kPi); s.hand[0] = {-2.f, -46.f, 14.f}; s.hand[1] = {-2.f, 48.f, 6.f}; s.blade = {0.3f, 1.f, 0.f}; s.foot[0] = {-2.f, -14.f, 4.f}; s.foot[1] = {4.f, 15.f, 8.f}; s.join = 0.f; rate = 12.f; if (in.carried) { s.whole = {84.f, 0.f, 0.f}; s.pivot = 0.f; s.lift = 139.f; s.hip.z = 0.f; s.chest = {-62.f, 0.f, 0.f}; s.head = {-26.f, 0.f, 0.f}; s.pelvis.x = -14.f; s.hand[0] = {10.f, -22.f, 40.f}; s.hand[1] = {10.f, 22.f, 38.f}; rate = 40.f; } break; }
 	case Act::Dormant: s.hip.z = -44.f; s.chest = {-30.f, 0.f, 0.f}; s.head = {-24.f, 0.f, 0.f}; s.foot[0] = {24.f, -17.f, 0.f}; s.foot[1] = {-26.f, 17.f, 5.f}; s.toe[1] = -60.f; s.hand[0] = {26.f, -14.f, -14.f}; s.hand[1] = {24.f, 14.f, 0.f}; s.blade = {0.1f, 0.1f, -1.f}; s.join = 0.f; rate = 5.f; break;
 	default: break;
 	}

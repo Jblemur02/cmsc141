@@ -345,6 +345,15 @@ std::vector<Item> MakeItems()
 	One("frost", 1.6f, 0.85f, [](Mix1& m, int) { Hiss(m, 0.f, 0.8f, 5200.f, 2200.f, 2.2f, 0.8f, 1); for (int i = 0; i < 9; ++i) { Modes(m, 0.05f + 0.05f * static_cast<float>(i), m.rng.R(1700.f, 4200.f), kGlass, 0.30f, 1.1f); } Tone(m, 0.f, 0.6f, 320.f, 180.f, 0.3f, 0.2f); Room(m, 0.5f, 1.6f); });
 	One("gale", 1.4f, 0.85f, [](Mix1& m, int) { Hiss(m, 0.f, 1.3f, 280.f, 1700.f, 1.f, 1.f, 1); Hiss(m, 0.05f, 1.f, 900.f, 3600.f, 2.6f, 0.45f, 1); Modes(m, 0.1f, 1319.f, kGlass, 0.10f, 1.4f); Modes(m, 0.22f, 1760.f, kGlass, 0.08f, 1.4f); Room(m, 0.4f, 1.2f); });
 	One("react", 1.5f, 0.95f, [](Mix1& m, int) { Tone(m, 0.f, 0.9f, 130.f, 34.f, 1.2f, 0.18f); Hiss(m, 0.f, 0.8f, 3400.f, 500.f, 0.8f, 1.f, 0, 0.12f); Modes(m, 0.f, 740.f, kGlass, 0.35f, 1.4f); Room(m, 0.4f, 1.4f); });
+	// Stealth. Four states a player can tell apart with closed eyes: a question, a shout, a slow search and a sigh.
+	One("doubt", 0.8f, 0.55f, [](Mix1& m, int) { Modes(m, 0.f, 392.f, kWood, 0.8f, 0.5f); Modes(m, 0.17f, 523.f, kWood, 0.7f, 0.6f); Tone(m, 0.17f, 0.4f, 523.f, 560.f, 0.18f, 0.f, 0.03f); });
+	One("spotted", 0.9f, 0.85f, [](Mix1& m, int) { for (int i = 0; i < 3; ++i) { Modes(m, 0.075f * static_cast<float>(i), 330.f * (1.f + 0.335f * static_cast<float>(i)), kStone, 1.f, 0.5f); } Tone(m, 0.f, 0.5f, 196.f, 392.f, 0.9f, 0.25f); Hiss(m, 0.f, 0.3f, 1800.f, 3200.f, 1.2f, 0.6f, 1); });
+	One("lost", 1.4f, 0.5f, [](Mix1& m, int) { Tone(m, 0.f, 0.6f, 330.f, 262.f, 0.5f, 0.f, 0.05f); Tone(m, 0.4f, 0.8f, 262.f, 196.f, 0.5f, 0.f, 0.05f); Modes(m, 0.f, 262.f, kWood, 0.4f, 0.7f); });
+	One("found", 0.9f, 0.6f, [](Mix1& m, int) { Tone(m, 0.f, 0.34f, 174.f, 233.f, 0.9f, 0.15f, 0.02f); Modes(m, 0.f, 87.f, kStone, 0.9f, 0.8f); });
+	One("takedown", 0.8f, 0.6f, [](Mix1& m, int) { Hiss(m, 0.f, 0.16f, 500.f, 1500.f, 1.2f, 0.7f, 1); Tone(m, 0.05f, 0.2f, 112.f, 52.f, 1.f, 0.1f); Hiss(m, 0.26f, 0.3f, 420.f, 240.f, 0.9f, 0.6f, 0); Tone(m, 0.30f, 0.18f, 74.f, 42.f, 0.8f, 0.05f); });
+	One("toss", 0.35f, 0.35f, [](Mix1& m, int) { Hiss(m, 0.f, 0.26f, 900.f, 2400.f, 2.f, 0.8f, 1); });
+	One("clack", 0.6f, 0.75f, [](Mix1& m, int) { float t = 0.f, gap = 0.15f, gain = 1.f; for (int i = 0; i < 5; ++i) { Modes(m, t, 1450.f * (1.f + 0.09f * static_cast<float>(i % 3)), kStone, gain, 0.28f); Hiss(m, t, 0.02f, 3200.f, 2200.f, 1.f, 0.6f * gain, 0); t += gap; gap *= 0.62f; gain *= 0.6f; } });
+	One("alarm", 1.1f, 0.9f, [](Mix1& m, int) { for (int i = 0; i < 4; ++i) { Modes(m, 0.24f * static_cast<float>(i), 587.f, kBell, 0.8f, 0.7f); Hiss(m, 0.24f * static_cast<float>(i), 0.02f, 3000.f, 2000.f, 1.f, 0.4f, 0); } });
 	return v;
 }
 const std::vector<Item>& Items() { static const std::vector<Item> v = MakeItems(); return v; }
@@ -429,6 +438,14 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::Bolt: return e.a > 0 ? H("arc", 0.8f) : Heard{};
 	case Ev::Burst: return H("react", 0.95f);
 	case Ev::Burn: return H("arc", 0.25f, 0.6f);
+	case Ev::Doubt: return H("doubt", 0.7f);
+	case Ev::Spotted: return H("spotted", 0.8f);
+	case Ev::Lost: return H("lost", 0.7f);
+	case Ev::Found: return H("found", 0.8f);
+	case Ev::Slay: return H("takedown", 0.7f, e.tag == std::string_view("knock") ? 0.85f : 1.f);
+	case Ev::Toss: return H("toss", 0.6f);
+	case Ev::Clack: return H("clack", 0.9f);
+	case Ev::Alarm: return H("alarm", 1.f);
 	default: return {};
 	}
 }

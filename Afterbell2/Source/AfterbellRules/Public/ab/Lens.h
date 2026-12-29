@@ -15,7 +15,7 @@ struct LensInput
 	Vec3 feet, vel;
 	float turn = 0.f, look = 0.f;    // manual input this frame, in degrees
 	Gait gait = Gait::Ground;
-	bool sprinting = false, grounded = true;
+	bool sprinting = false, grounded = true, crouched = false;
 	bool hasHold = false;
 	Vec3 hold;                       // next handhold while climbing
 	const Fighter* target = nullptr;

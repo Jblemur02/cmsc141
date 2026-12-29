@@ -227,15 +227,18 @@ void Stride::GroundTick(float dt, const StrideInput& in)
 	const float wish = std::min(Len2D(in.move), 1.f) * in.control;
 	const Vec3 dir = Norm(Flat(in.move), YawDir(yaw));
 	const bool wire = (floorTags & ST_Wire) != 0, sure = Has(Ability::WireDance);
+	const bool room = !crouched || probe->Free(pos + Vec3(0.f, 0.f, 6.f), kRadius - 6.f, 176.f);
+	if (crouched && room && (in.stand || (in.sprint && wish > 0.4f))) { crouched = false; }
 	float top = T.runSpeed * in.runScale, accel = 3600.f;
 	sprintT = in.sprint && wish > 0.4f ? std::min(sprintT + dt, 1.f) : std::min(sprintT, 0.f) + (sprintT < 0.f ? dt : 0.f);
 	const float speed = Len2D(vel);
-	if (in.sprint && wish > 0.4f && sprintT >= 0.f)
+	if (in.sprint && wish > 0.4f && sprintT >= 0.f && !crouched)
 	{
 		top = T.sprintSpeed * in.runScale;
 		if (speed > T.runSpeed * 0.9f) { accel = T.sprintAccel * Mul(Stat::SprintAccel); }
 	}
 	if (sprintT < 0.f) { top *= 0.45f; }
+	if (crouched) { top = std::min(top, 255.f); }
 	if (wire && !sure) { top = std::min(top, 240.f); grip = std::max(0.f, grip - dt / (GripSeconds() * 0.8f)); if (grip <= 0.f) { noGrab = 0.4f; pos += YawRight(yaw) * 30.f; grounded = false; Enter(Gait::Air); Emit(Step::Slip); return; } }
 	else { grip = std::min(1.f, grip + dt / 2.2f); }
 
@@ -257,7 +260,7 @@ void Stride::GroundTick(float dt, const StrideInput& in)
 	}
 	else
 	{
-		height = 180.f;
+		height = crouched ? 120.f : 180.f;
 		// Speed above the target bleeds off slowly, so slides and drops keep their momentum.
 		if (speed > top && wish > 0.1f) { const float s = std::max(top, speed - 700.f * dt); vel = Norm(Mix(Norm(Flat(vel)), dir, 1.f - std::exp(-9.f * dt))) * s; }
 		else
@@ -281,9 +284,10 @@ void Stride::GroundTick(float dt, const StrideInput& in)
 			Emit(Step::Slide);
 			return;
 		}
+		if (in.drop && gait == Gait::Ground && (!crouched || room)) { crouched = !crouched; }
 	}
 	const bool wantsJump = jumpT < T.jumpBuffer && in.control > 0.4f && in.canTraverse;
-	if (wantsJump && (gait != Gait::Slide || probe->Free(pos + Vec3(0.f, 0.f, 6.f), kRadius - 6.f, 176.f)))
+	if (wantsJump && room && (gait != Gait::Slide || probe->Free(pos + Vec3(0.f, 0.f, 6.f), kRadius - 6.f, 176.f)))
 	{
 		jumpT = 9.f;
 		// Space against a wall climbs. Space in the open jumps.

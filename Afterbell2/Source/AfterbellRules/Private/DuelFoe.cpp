@@ -985,13 +985,13 @@ void Duel::Step(float dt, const HeroInput& in)
 		if (!first)
 		{
 			// Presses belong to the first slice only. Held buttons stay held.
-			now.slay = now.knock = now.light = now.heavy = now.guard = now.dodge = now.echo = now.awaken = now.swap = now.sheathe = now.heal = now.cast = false;
+			now.slay = now.light = now.heavy = now.guard = now.dodge = now.echo = now.awaken = now.swap = now.sheathe = now.heal = now.cast = false;
 			now.art = -1;
 		}
 		first = false;
 		Sub(kStep, now);
 	}
-	if (first && (in.slay || in.knock || in.light || in.heavy || in.dodge || in.echo || in.awaken || in.swap || in.sheathe || in.heal || in.cast || in.art >= 0))
+	if (first && (in.slay || in.light || in.heavy || in.dodge || in.echo || in.awaken || in.swap || in.sheathe || in.heal || in.cast || in.art >= 0))
 	{
 		// A very fast frame that did not reach a full slice must still not swallow a press.
 		Sub(kStep, now);

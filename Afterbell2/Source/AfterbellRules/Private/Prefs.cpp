@@ -34,7 +34,7 @@ const BindDef& GetBind(Bind b)
 	static const BindDef t[kBinds] = {
 		{"forward", "Move forward", "W", "", "Left stick"}, {"back", "Move back", "S", "", "Left stick"}, {"left", "Move left", "A", "", "Left stick"}, {"right", "Move right", "D", "", "Left stick"},
 		{"sprint", "Sprint, wall run", "LeftShift", "Gamepad_LeftThumbstick", ""}, {"jump", "Jump, climb, fly", "SpaceBar", "Gamepad_FaceButton_Bottom", ""},
-		{"slide", "Slide, drop", "LeftControl", "", "Dodge while sprinting"}, {"dodge", "Dodge, air dash", "C", "Gamepad_FaceButton_Right", ""},
+		{"slide", "Crouch, slide, drop", "LeftControl", "", "Dodge while sprinting, guard and dodge to crouch"}, {"dodge", "Dodge, air dash", "C", "Gamepad_FaceButton_Right", ""},
 		{"light", "Light attack", "LeftMouseButton", "Gamepad_RightShoulder", ""}, {"guard", "Guard, parry", "RightMouseButton", "Gamepad_LeftShoulder", ""},
 		{"lock", "Lock on", "MiddleMouseButton", "Gamepad_RightThumbstick", ""}, {"heavy", "Heavy attack", "F", "Gamepad_RightTrigger", ""},
 		{"echo", "Spend a charge", "E", "Gamepad_LeftTrigger", ""}, {"awaken", "Awaken", "Q", "", "Guard and charge together"},
@@ -44,7 +44,7 @@ const BindDef& GetBind(Bind b)
 		{"skills", "Skill map", "K", "", "From the pause menu"}, {"map", "Map", "M", "Gamepad_Special_Left", ""}, {"pause", "Pause", "Escape", "Gamepad_Special_Right", ""},
 		{"sheathe", "Sheathe", "Y", "", "Guard and swap together"}, {"next", "Next target", "MouseScrollUp", "", "Flick the right stick"}, {"prev", "Previous target", "MouseScrollDown", "", "Flick the right stick"},
 		{"mount", "Horse. Hold to choose", "V", "", "Guard and interact together"}, {"element", "Element. Hold to choose", "T", "", "Guard and heavy together"},
-		{"takedown", "Takedown, saddle cut", "G", "", "Heavy attack while riding"}};
+		{"takedown", "Takedown. Hold to spare", "G", "", "Interact behind a guard, heavy attack while riding"}, {"lure", "Throw a stone", "B", "", "Guard and lock on together"}};
 	return t[static_cast<int>(b)];
 }
 std::string KeyLabel(const std::string& key)
@@ -155,7 +155,7 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 	out.awaken = hit(Bind::Awaken); out.swap = hit(Bind::Swap); out.sheathe = hit(Bind::Sheathe);
 	out.heal = hit(Bind::Heal); out.interact = hit(Bind::Interact);
 	for (int i = 0; i < 4; ++i) { if (hit(static_cast<Bind>(static_cast<int>(Bind::Art1) + i))) { out.art = i; } }
-	out.takedown = hit(Bind::Takedown);
+	out.takedown = hit(Bind::Takedown); out.takedownHeld = on(Bind::Takedown); out.lure = hit(Bind::Lure);
 	out.cycle = (hit(Bind::CycleNext) ? 1 : 0) - (hit(Bind::CyclePrev) ? 1 : 0);
 	// A tap acts on release, holding opens the wheel.
 	const auto Hold = [&](bool down, bool press, float& held, bool& tap, int wheel)
@@ -175,7 +175,10 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 	if (h.gamepad)
 	{
 		const bool wall = g.stride.OnWall(), slides = out.sprint && g.stride.gait == Gait::Ground && Len2D(g.stride.vel) > 450.f && !g.duel.InFight();
-		if (out.dodge && (wall || slides)) { out.dodge = false; out.slide = true; }
+		if (out.dodge && (wall || slides || (chord && !g.duel.InFight()))) { out.dodge = false; out.slide = true; }
+		if (chord && out.lock && !g.duel.InFight()) { out.lock = false; out.lure = true; }
+		if (out.interact && g.mark.way != Way::None && g.prompt.verb == Verb::None) { out.interact = false; out.takedown = true; }
+		out.takedownHeld = out.takedownHeld || (on(Bind::Interact) && g.duel.hero.act == Act::Slay);
 		if (on(Bind::Dodge) && (wall || g.stride.gait == Gait::Slide)) { out.slideHeld = true; }
 		if (out.guard && out.echo) { out.awaken = true; out.echo = false; }
 		if (out.guard && out.swap) { out.sheathe = true; out.swap = false; }

@@ -53,6 +53,7 @@ void Lens::Tick(float dt, const LensInput& in, const IWorldProbe& probe, const V
 		focus = Flat(in.hold - in.feet) * 0.35f + Vec3(0.f, 0.f, Clamp((in.hold.z - in.feet.z - 150.f) * 0.30f, 0.f, 90.f));
 	}
 	else if (aerial) { focus = Flat(in.vel) * 0.14f + Vec3(0.f, 0.f, Clamp(in.vel.z * 0.05f, -70.f, 30.f)); }
+	if (in.crouched && !in.target) { focus.z -= 38.f; }
 	lead = DampV(lead, focus, aerial ? 2.6f : 4.f, dt);
 
 	// Stairs and small steps should not bounce the view, big falls must be followed at once.

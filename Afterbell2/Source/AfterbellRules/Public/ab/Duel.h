@@ -157,7 +157,7 @@ struct HeroInput
 	float noise = 0.f;               // how far this moment can be heard
 	float seen = 1.f;                // how far she can be seen, against standing in plain light
 	bool crouched = false, covered = false, hanging = false; // low, behind reeds or a screen, and from a ledge
-	bool slay = false, knock = false; // a takedown, and one that only puts to sleep
+	bool slay = false, knock = false; // a takedown, and the button still held, which only puts to sleep
 };
 
 struct Ally { int id = 0; Vec3 pos; float hp = 60.f; };

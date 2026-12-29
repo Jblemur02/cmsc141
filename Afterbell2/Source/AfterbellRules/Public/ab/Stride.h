@@ -17,6 +17,7 @@ struct StrideInput
 	float runScale = 1.f;
 	bool canTraverse = true;        // false while an attack or stagger owns the body
 	float water = -1e9f;            // surface height here
+	bool stand = false;             // something she does needs a straight back
 	Vec3 wind;                      // gusts, applied in the air
 	float crowd = 1e9f;             // the fastest a mount may go among people
 };
@@ -46,6 +47,7 @@ public:
 	float height = 180.f;
 	float landDamage = 0.f;         // set on hard landings, cleared by the host
 	bool braced = false;            // Anchor
+	bool crouched = false;          // low and quiet, until she runs, jumps or strikes
 	std::vector<StepEvent> events;
 	std::vector<Vec3> anchors;      // lit bells for Sky Hook
 
@@ -76,7 +78,7 @@ public:
 private:
 	bool Has(Ability a) const { return book && book->Has(a); }
 	float Mul(Stat s) const { return book ? book->Mul(s) : 1.f; }
-	void Enter(Gait g, float length = 0.f) { gait = g; t = 0.f; hold = length; }
+	void Enter(Gait g, float length = 0.f) { gait = g; t = 0.f; hold = length; if (g != Gait::Ground) { crouched = false; } }
 	void Emit(Step s, float v = 0.f) { events.push_back({s, pos, v}); }
 	void GroundTick(float dt, const StrideInput& in);
 	void AirTick(float dt, const StrideInput& in);

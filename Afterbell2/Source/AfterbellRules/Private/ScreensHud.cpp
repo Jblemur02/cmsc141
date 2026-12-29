@@ -171,6 +171,37 @@ void Screens::Dial(const Game& g)
 	if (!line.empty() || !hint.empty()) { canvas.Box(x - 440.f, 858.f, 880.f, 52.f * canvas.textScale, kNight.Dim(0.72f)); canvas.Text(x, 870.f, 24.f, hint.empty() ? line : hint, hint.empty() ? kPaper : kBronze, Align::Centre); }
 }
 
+/** Who is looking, and what a quiet hand can do about it. */
+void Screens::Sneak(const Game& g)
+{
+	const float x = w * 0.5f, y = 540.f, r = 176.f;
+	for (const Fighter& f : g.duel.foes)
+	{
+		if (!f.Alive() || f.IsBoss() || f.aware || f.doubt < 0.05f || Dist(f.pos, g.stride.pos) > 5000.f) { continue; }
+		// An arc points at whoever wonders. It grows with the doubt and shuts when he is sure.
+		const float a = Wrap180(DirYaw(f.pos - g.stride.pos) - g.lens.yaw), span = 34.f;
+		const Ink c = f.doubt < 0.4f ? kPaper : f.doubt < 0.75f ? kBronze : kRed;
+		canvas.Ring(x, y, r, 11.f, kNight.Dim(0.55f), a - span * 0.5f - 1.f, span + 2.f, 10);
+		canvas.Ring(x, y, r, 7.f, c.Dim(0.9f), a - span * 0.5f * f.doubt, span * f.doubt, 10);
+		float sx = 0.f, sy = 0.f;
+		if (f.mind != Mind::Calm && Project(g, f.pos + Vec3(0.f, 0.f, f.height + 46.f), sx, sy)) { canvas.Text(sx, sy - 22.f, 38.f, f.mind == Mind::Curious ? "?" : "...", c, Align::Centre, Face::Title, true); }
+	}
+	if (g.mark.way != Way::None && talk.b.empty())
+	{
+		const std::string say = g.mark.way == Way::Above ? "Drop on them" : g.mark.way == Way::Ledge ? "Pull them over" : !g.mark.fatal ? "Ambush. This one will survive it" : "Take down. Hold to spare";
+		const float tw = canvas.Measure(say, 27.f, Face::Bold), kw = 58.f, bx = x - (tw + kw + 34.f) * 0.5f, by = 702.f;
+		canvas.Box(bx - 16.f, by - 10.f, tw + kw + 66.f, 56.f, kNight.Dim(0.72f));
+		canvas.Box(bx, by, kw, 36.f, kRed); canvas.Text(bx + kw * 0.5f, by + 4.f, 24.f, KeyOf(Bind::Takedown), kPaper, Align::Centre, Face::Bold);
+		canvas.Text(bx + kw + 18.f, by + 1.f, 27.f, say, kPaper, Align::Left, Face::Bold);
+	}
+	if (g.stride.crouched)
+	{
+		const std::string say = g.covered ? "Hidden" : g.lit < 0.72f ? "In shadow" : g.lit > 0.95f ? "In the light" : "Crouching";
+		canvas.Text(x, 1000.f, 22.f, say, g.covered || g.lit < 0.72f ? kTeal : g.lit > 0.95f ? kBronze : kDim, Align::Centre, Face::Bold, true);
+		for (int i = 0; i < Game::kLures; ++i) { canvas.Disc(x - 22.f + 22.f * static_cast<float>(i), 1042.f, 5.f, i < g.lures ? kPaper : kFaint.Dim(0.5f)); }
+	}
+}
+
 /** Calling, finding and mounting the horse. */
 void Screens::Stirrup(const Game& g)
 {
@@ -322,6 +353,7 @@ void Screens::Hud(float dt, Game& g)
 		canvas.Box(x, y, kw, 36.f, kPaper); canvas.Text(x + kw * 0.5f, y + 4.f, 24.f, KeyOf(Bind::Interact), kNight, Align::Centre, Face::Bold);
 		canvas.Text(x + kw + 18.f, y + 1.f, 27.f, g.prompt.text, g.prompt.verb == Verb::Asleep ? kDim : kPaper, Align::Left, Face::Bold);
 	}
+	Sneak(g);
 	Stirrup(g);
 	Dial(g);
 	if (g.phase == Phase::Dead)

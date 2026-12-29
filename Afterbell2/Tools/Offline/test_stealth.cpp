@@ -69,7 +69,7 @@ int main()
 	}
 	{
 		Yard y({-140.f, 0.f, 0.f});
-		y.in.knock = true; y.Tick(); y.in.knock = false; y.Run(2.f);
+		y.in.slay = y.in.knock = true; y.Tick(); y.in.slay = false; y.Run(2.f);
 		CHECKM(!y.G().Alive() && y.G().asleep, "%s", "holding the button only puts him to sleep");
 	}
 	{
