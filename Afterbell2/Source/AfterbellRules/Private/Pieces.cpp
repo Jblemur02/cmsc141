@@ -669,22 +669,46 @@ void KarstPiece(B& b)
 {
 	Rng r(77u);
 	b.SolidHull({{-3300.f, -3000.f, -3000.f}, {3300.f, -3000.f, -3000.f}, {3300.f, 3000.f, -3000.f}, {-3300.f, 3000.f, -3000.f}, {-1500.f, -1400.f, 15500.f}, {1500.f, -1400.f, 15500.f}, {1500.f, 1400.f, 15500.f}, {-1500.f, 1400.f, 15500.f}});
-	constexpr int kSeg = 96, kRings = 110;
+	constexpr int kSeg = 144, kRings = 120;
 	const float tall = 19500.f;
+	// One stout tower with lower shoulders grown against it. Sheer sides, rounded heads, and no two sides alike.
+	struct Lobe { Vec2 at; float foot, head, top; };
+	const Lobe lobes[5] = {{{0.f, 0.f}, 2500.f, 1750.f, 16500.f}, {{1500.f, 900.f}, 2100.f, 1250.f, 12600.f}, {{-1700.f, 500.f}, 1900.f, 1050.f, 9300.f}, {{300.f, -1900.f}, 1800.f, 950.f, 6900.f}, {{-600.f, 1900.f}, 1500.f, 850.f, 4300.f}};
+	const auto Reach = [&](float a, float z)
+	{
+		const Vec3 d = YawDir(a);
+		float best = 0.f;
+		for (const Lobe& l : lobes)
+		{
+			const float t = (z + 3000.f) / (l.top + 3000.f);
+			if (t >= 1.f) { continue; }
+			// The head rounds off over its last tenth or so.
+			const float cap = Clamp((t - 0.84f) / 0.16f, 0.f, 1.f), w = Lerp(l.foot, l.head, std::pow(t, 0.55f)) * std::sqrt(std::max(0.f, 1.f - cap * cap));
+			const float along = d.x * l.at.x + d.y * l.at.y, off = d.y * l.at.x - d.x * l.at.y, in = w * w - off * off;
+			if (in > 0.f) { best = std::max(best, along + std::sqrt(in)); }
+		}
+		return best;
+	};
 	std::vector<Vec3> pos;
 	std::vector<Vec2> uv;
 	for (int j = 0; j <= kRings; ++j)
 	{
 		const float t = static_cast<float>(j) / static_cast<float>(kRings), z = -3000.f + tall * t;
-		const float w = Lerp(4200.f, 2100.f, std::pow(t, 0.7f)) * std::pow(std::max(0.f, 1.f - std::pow(t, 9.f)), 0.45f) * (0.86f + 0.30f * Fbm(z * 0.0009f, 2.f, 3, 9u));
 		for (int i = 0; i <= kSeg; ++i)
 		{
 			const float a = 360.f * static_cast<float>(i % kSeg) / static_cast<float>(kSeg);
-			const Vec3 d = YawDir(a), on = d * (w * (1.f + 0.13f * std::sin(a * kDeg * 3.f + z * 0.0004f))) + Vec3(700.f * std::sin(z * 0.00023f), 500.f * std::sin(z * 0.0003f + 1.f), z);
-			// Tall flutes and ledges, stretched upright.
-			const float flute = Weathering({on.x, on.y, on.z * 0.28f}, 2600.f) * 0.62f, fine = Weathering(on * 1.7f, 600.f) * 0.8f;
-			pos.push_back(on + d * ((flute + fine) * (1.f - 0.6f * std::pow(t, 12.f))));
-			uv.push_back({static_cast<float>(i) / static_cast<float>(kSeg) * 24.f, -z / 800.f});
+			// Averaged over a few degrees and metres, so that lobes meet in a gully and not in a crease.
+			float w = 0.f;
+			for (int k = -2; k <= 2; ++k) { w += Reach(a + 3.f * static_cast<float>(k), z) * 0.14f + Reach(a, z + 130.f * static_cast<float>(k)) * 0.06f; }
+			const Vec3 d = YawDir(a), on = d * w + Vec3(420.f * std::sin(z * 0.00019f), 300.f * std::sin(z * 0.00024f + 1.f), z);
+			// Gullies that run down the face, broken blocks, and small stone.
+			const float gully = Weathering({on.x * 1.25f, on.y * 1.25f, on.z * 0.14f}, 3600.f), block = Weathering({on.x, on.y, on.z * 0.6f}, 1500.f), small = Weathering(on * 1.9f, 500.f);
+			const float hold = Smooth(0.f, 900.f, w);
+			// Long cracks, cut where two slow noises cross their middle.
+			const auto Crack = [&](float k, uint32_t seed, float wide) { return 1.f - Smooth(0.f, wide, std::fabs(Fbm(on.x * k + z * 0.00009f, on.y * k - z * 0.00007f, 3, seed) - 0.5f)); };
+			const float cut = Crack(0.0011f, 821u, 0.055f) * 520.f + Crack(0.0026f, 822u, 0.07f) * 210.f;
+			pos.push_back(on + d * ((gully * 1.5f + block * 0.9f + small * 0.8f - cut) * hold) + Vec3(0.f, 0.f, block * 0.6f * (1.f - hold)));
+			uv.push_back({static_cast<float>(i) / static_cast<float>(kSeg) * 15.f, -z / 1150.f});
 		}
 	}
 	// Closed round shape: shade it with its own surface normals.
@@ -698,13 +722,24 @@ void KarstPiece(B& b)
 			b.Put(Mat::Rock, {G(i, j), G(i + 1, j), G(i + 1, j + 1)}, {N(i, j), N(i + 1, j), N(i + 1, j + 1)}, {T(i, j), T(i + 1, j), T(i + 1, j + 1)});
 			b.Put(Mat::Rock, {G(i, j), G(i + 1, j + 1), G(i, j + 1)}, {N(i, j), N(i + 1, j + 1), N(i, j + 1)}, {T(i, j), T(i + 1, j + 1), T(i, j + 1)});
 			const Vec3 n = N(i, j);
-			const float t = static_cast<float>(j) / static_cast<float>(kRings);
-			if (b.fine && (n.z > 0.30f || t > 0.86f) && r.P(t > 0.86f ? 0.55f : 0.34f))
+			// Pine takes hold on the heads and in patches down the gullies, never in rows.
+			const float patch = Fbm(G(i, j).x * 0.0011f + G(i, j).z * 0.0005f, G(i, j).y * 0.0011f - G(i, j).z * 0.0004f, 3, 811u);
+			if (b.fine && Len(G(i, j) - G(i + 1, j)) > 25.f && r.P(n.z > 0.45f ? 0.55f : n.z > 0.12f ? 0.75f * Smooth(0.46f, 0.60f, patch) : 0.10f * Smooth(0.52f, 0.62f, patch)))
 			{
-				// A clump of pine, as a few crossed sprays.
-				const float s = r.R(260.f, 620.f);
-				const Vec3 at = G(i, j) - Vec3(0.f, 0.f, 60.f);
-				for (int k = 0; k < 4; ++k) { const Vec3 u = YawDir(45.f * static_cast<float>(k) + r.R(-15.f, 15.f)) * (s * 0.62f); Card(b, Mat::Needles, at + Vec3(0.f, 0.f, s * 0.8f), u, {0.f, 0.f, s}, {n.x, n.y, 1.2f}); }
+				// A small pine: three skirts of sprays, each shorter than the one below, and a tip.
+				const float s = r.R(420.f, 980.f), turn = r.R(0.f, 120.f);
+				const Vec3 at = G(i, j) - Vec3(0.f, 0.f, 80.f);
+				for (int q = 0; q < 3; ++q)
+				{
+					const float h = 0.24f + 0.25f * static_cast<float>(q), out = s * (0.40f - 0.10f * static_cast<float>(q));
+					for (int k = 0; k < 4; ++k)
+					{
+						const Vec3 o = YawDir(turn + 90.f * static_cast<float>(k) + 45.f * static_cast<float>(q) + r.R(-14.f, 14.f)), side = {-o.y, o.x, 0.f};
+						Card(b, Mat::Needles, at + Vec3(0.f, 0.f, s * h) + o * (out * 0.5f), side * (out * 0.62f), o * (-out * 0.55f) + Vec3(0.f, 0.f, out * 0.34f), o * 0.6f + Vec3(0.f, 0.f, 1.f));
+					}
+				}
+				Card(b, Mat::Needles, at + Vec3(0.f, 0.f, s * 0.86f), YawDir(turn) * (s * 0.10f), {0.f, 0.f, s * 0.16f}, {0.f, 0.f, 1.f});
+				Card(b, Mat::Needles, at + Vec3(0.f, 0.f, s * 0.86f), YawDir(turn + 90.f) * (s * 0.10f), {0.f, 0.f, s * 0.16f}, {0.f, 0.f, 1.f});
 			}
 		}
 	}
