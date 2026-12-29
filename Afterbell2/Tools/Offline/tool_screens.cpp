@@ -1,5 +1,6 @@
 // Renders the interface to a list of drawing commands for a preview page.  tool_screens <out.json> [aspect] [gamepad]
 #include "ab/Screens.h"
+#include "manyquests.h"
 #include "rig.h"
 #include "type.h"
 using namespace ab;
@@ -22,10 +23,11 @@ int main(int argc, char** argv)
 	if (!f) { return 1; }
 	std::fprintf(f, "{\"width\":%.1f,\"pages\":{", static_cast<double>(1080.f * aspect));
 	bool first = true;
+	Game* shown = &g;
 	const auto shot = [&](const char* name)
 	{
 		UiInput in; in.gamepad = pad;
-		for (int i = 0; i < 40; ++i) { s.Frame(0.033f, g, prefs, in, aspect, &ruler); s.wants.clear(); s.sounds.clear(); }
+		for (int i = 0; i < 40; ++i) { s.Frame(0.033f, *shown, prefs, in, aspect, &ruler); s.wants.clear(); s.sounds.clear(); }
 		std::fprintf(f, "%s\"%s\":[", first ? "" : ",\n", name); first = false;
 		bool c0 = true;
 		for (const Canvas::Cmd& c : s.canvas.cmds)
@@ -85,6 +87,18 @@ int main(int argc, char** argv)
 	s.Home(Page::None); g.atShrine = "shrine-crownreach"; shot("shrine");
 	s.Open(Page::Travel); shot("travel"); s.Back(); s.Open(Page::Rematch); shot("rematch"); s.Home(Page::None); g.atShrine.clear();
 	g.choosing = true; s.Open(Page::Choice); shot("choice"); g.choosing = false;
+	{
+		// The pages of the story, with everything in them that the journal will ever hold. In a game of its own.
+		static Rig other;
+		Game& o = other.g; shown = &o;
+		o.NewGame(); other.Run(7.f); o.SkipIntro(); ManyQuests(o); o.prog.wardrobe.silver = 41;
+		s.Home(Page::None); s.Open(Page::Journal); shot("journal-many"); s.Press("What a Whistle Is For"); shot("journal-far");
+		s.Home(Page::None); o.prog.chosen.erase("page-water"); o.asking = {"page-water", 0}; shot("decision"); o.asking = {};
+		o.quests.goods = {{"asha", "", "herbs", "A bundle of herbs", 30}, {"asha", "", "stones", "River stones, sorted by how well they fly", 5}, {"asha", "", "salvage", "Old iron", 12}};
+		s.Home(Page::None); o.stall = "asha"; shot("stall"); o.stall.clear(); s.Home(Page::None);
+		o.prog.notes.insert("note-manifest"); o.choosing = true; s.Open(Page::Choice); shot("offer"); o.choosing = false;
+		s.Home(Page::None); shown = &g;
+	}
 	s.Home(Page::Title); s.Open(Page::Credits); shot("credits"); s.Home(Page::None);
 	// A boss fight.
 	g.prog.bosses = 0; g.prog.slots[1] = Weapon::Count;

@@ -105,12 +105,18 @@ private:
 	int gearSet = 0;
 	void ArtsPage(Game& g);
 	void JournalPage(Game& g);
+	float QuestText(const Game& g, const QuestDef& d, float x, float y, float pw, int skip, bool draw);
 	void OptionsPage();
 	void KeysPage();
 	void ShrinePage(Game& g);
 	void TravelPage(Game& g);
 	void RematchPage(Game& g);
+	// ScreensStory.cpp
 	void ChoicePage(Game& g);
+	void OfferPage(Game& g);
+	void DoubtPage(Game& g);
+	void StallPage(Game& g);
+	uint32_t unfolded = 0u;              // regions whose finished quests are shown in the journal
 	void CreditsPage();
 	void AskPage();
 

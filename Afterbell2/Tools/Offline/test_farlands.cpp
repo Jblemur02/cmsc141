@@ -280,6 +280,8 @@ void Places(Rig& r)
 		for (int i = 0; i < 60 * 70 && g.tideHigh && World::TideShare(t.pos.x, t.pos.y) > 0.5f; ++i) { r.Tick(); }
 		if (t.kind == ThingKind::HiddenShrine) { const int before = g.prog.Points(); CHECKM(r.Touch(t.id, Verb::Pray) && g.prog.hidden.count(t.id) && g.prog.Points() > before, "%s gives nothing", t.id.c_str()); ++prayed; CHECKM(!r.Touch(t.id, Verb::Pray), "%s gives twice", t.id.c_str()); }
 		if (t.kind == ThingKind::Lookout) { CHECKM(r.Touch(t.id, Verb::Survey) && g.prog.lookouts.count(t.id) && g.MapSeen(t.pos + Vec3(20000.f, 0.f, 0.f)), "%s shows nothing", t.id.c_str()); ++seen; }
+		// The first manifest is a page of the main line: it is not on the press before the archive has been searched.
+		if (t.id == "note-manifest") { CHECKM(!r.Touch(t.id, Verb::Read) && !g.prog.notes.count(t.id), "%s lies there too early", t.id.c_str()); continue; }
 		if (t.kind == ThingKind::Discovery) { CHECKM(r.Touch(t.id, Verb::Read), "%s cannot be read", t.id.c_str()); ++notes; }
 		if (t.kind == ThingKind::RegionBell)
 		{

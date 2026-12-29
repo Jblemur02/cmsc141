@@ -2,6 +2,7 @@
 #include "ab/Fx.h"
 #include "ab/Screens.h"
 #include "ab/Sound.h"
+#include "manyquests.h"
 #include "rig.h"
 #include "type.h"
 #include <set>
@@ -43,6 +44,98 @@ struct Desk
 		return n;
 	}
 };
+
+/** Pieces of text that lie on each other. Two lines may touch, but a letter is not to stand in another. */
+static int Clash(const Desk& d, bool tell)
+{
+	struct Box { float x0, x1, y0, y1; const std::string* t; };
+	std::vector<Box> all;
+	for (const Canvas::Cmd& c : d.s.canvas.cmds)
+	{
+		if (c.kind != Canvas::Kind::Text || c.ink.a < 0.02f || c.text.empty()) { continue; }
+		const float tw = d.ruler.Width(c.text, c.size, c.face), x0 = c.align == Align::Left ? c.x : (c.align == Align::Right ? c.x - tw : c.x - tw * 0.5f);
+		all.push_back({x0, x0 + tw, c.y + c.size * 0.2f, c.y + c.size, &c.text});
+	}
+	int n = 0;
+	for (size_t i = 0; i < all.size(); ++i)
+	{
+		for (size_t k = i + 1; k < all.size(); ++k)
+		{
+			const float w = std::min(all[i].x1, all[k].x1) - std::max(all[i].x0, all[k].x0), h = std::min(all[i].y1, all[k].y1) - std::max(all[i].y0, all[k].y0);
+			if (w > 3.f && h > 2.f) { if (tell && n < 3) { std::printf("  '%s' lies on '%s'\n", all[i].t->c_str(), all[k].t->c_str()); } ++n; }
+		}
+	}
+	return n;
+}
+
+/** The journal with forty-five quests, a decision and a stall: readable at every size and shape, and usable with the keys, the pad and the mouse. */
+static void StoryPages(Desk& d)
+{
+	Screens& s = d.s; Game& g = d.r.g;
+	g.NewGame(); d.r.Run(7.f); g.SkipIntro(); g.notes.clear();
+	const std::vector<const char*> names = ManyQuests(g);
+	int known = 0; for (const QuestDef& q : g.quests.defs) { known += g.quests.State(q.id) ? 1 : 0; }
+	CHECKM(known >= 45, "%d quests in the journal", known);
+	for (const float a : {16.f / 9.f, 16.f / 10.f, 21.f / 9.f, 4.f / 3.f})
+	{
+		for (const float size : {0.8f, 1.f, 1.3f})
+		{
+			d.aspect = a; d.prefs.Set(Opt::TextScale, size);
+			const auto Look = [&](const char* what) { const int out = d.Outside(true), on = Clash(d, true); CHECKM(out == 0 && on == 0, "%s at aspect %.2f, text %.1f: %d outside, %d on each other", what, static_cast<double>(a), static_cast<double>(size), out, on); };
+			s.Home(Page::None); s.Open(Page::Journal); d.Idle(); Look("journal");
+			CHECK(d.Shows("The Last Ferry") && d.Shows("Chapter 4 of 6"));
+			// Down through all of it with the keys. Every quest that is open comes by, and so does the fold of every land with something done.
+			std::set<std::string> seen; std::string last; int still = 0;
+			for (int i = 0; i < 90 && still < 3; ++i)
+			{
+				for (const std::string& l : s.Labels()) { seen.insert(l); }
+				if (i % 9 == 4) { Look("journal on the way down"); }
+				d.Key("Down");
+				std::string now; for (const Canvas::Cmd& t : s.canvas.cmds) { if (t.kind == Canvas::Kind::Text) { now += t.text; } }
+				still = now == last ? still + 1 : 0; last = now;
+			}
+			for (const char* n : names) { CHECKM(seen.count(n) > 0, "'%s' is not to be found in the journal", n); }
+			CHECK(seen.count("The Index") > 0 && seen.count("Something to Bury") > 0);
+			// Back up to a fold, which opens and shuts again.
+			for (int i = 0; i < 60 && !d.Shows("Hide what is done"); ++i) { d.Key("Enter"); if (!d.Shows("Hide what is done")) { d.Key("Up"); } }
+			CHECKM(d.Shows("Hide what is done"), "%s", "no fold opens"); Look("journal unfolded"); d.Key("Enter"); CHECK(!d.Shows("Hide what is done"));
+			// The decision and the stall.
+			g.prog.chosen.erase("page-water");
+			for (int side = 0; side < 2; ++side) { g.asking = {"page-water", side}; s.Home(Page::Choice); d.Idle(); Look("decision"); CHECK(d.Shows("This cannot be taken back.") && d.Shows("Not yet")); }
+			g.asking = {}; g.prog.chosen["page-water"] = "market";
+			g.quests.goods = {{"asha", "", "herbs", "A bundle of herbs, tied with somebody's shoelace", 30}, {"asha", "", "stones", "River stones, sorted by how well they fly", 5}, {"asha", "", "salvage", "Old iron", 12}};
+			g.stall = "asha"; s.Home(Page::Choice); d.Idle(); Look("stall"); CHECK(d.Shows("30 silver")); g.stall.clear();
+			g.choosing = true; for (const bool read : {false, true}) { if (read) { g.prog.notes.insert("note-manifest"); } s.Home(Page::Choice); d.Idle(); Look("the offer"); CHECK(d.Shows("Rika") == read); } g.prog.notes.erase("note-manifest"); g.choosing = false;
+		}
+	}
+	d.aspect = 16.f / 9.f; d.prefs.Reset(); s.Home(Page::None); d.Idle();
+	// The decision opens by itself when he takes hold of one side. Each way of pressing can say no first and yes afterwards.
+	g.prog.quests["page-0"] = {}; g.prog.chosen.erase("page-water");
+	QuestStep ask; ask.goal = Goal::Decide; ask.text = "Turn one of the two wheels"; ask.choice = "page-water";
+	for (QuestDef& q : g.quests.defs) { if (q.id == "page-0") { q.steps = {ask}; } }
+	for (int way = 0; way < 3; ++way)
+	{
+		d.pad = way == 1;
+		const auto Yes = [&] { if (way == 0) { d.Key("Enter"); } else if (way == 1) { d.Key("Gamepad_FaceButton_Bottom"); } else { d.Click(960.f, 830.f); d.Idle(); } };
+		const auto No = [&] { if (way == 0) { d.Key("Escape"); } else if (way == 1) { d.Key("Gamepad_FaceButton_Right"); } else { d.Click(960.f, 910.f); d.Idle(); } };
+		g.prog.chosen.erase("page-water"); g.prog.quests["page-0"] = {}; d.wants.clear();
+		g.asking = {"page-water", 1}; d.Idle(); CHECK(s.Now() == Page::Choice);
+		No(); CHECKM(!s.Menu() && g.asking.choice.empty() && g.quests.Chosen("page-water").empty() && d.Wanted(Want::Unpause), "way %d: no", way);
+		// Pressed without looking, the first button is the careful one.
+		if (way < 2) { g.asking = {"page-water", 1}; d.Idle(); Yes(); CHECKM(g.quests.Chosen("page-water").empty() && !s.Menu(), "way %d: a blind press decides", way); }
+		g.asking = {"page-water", 1}; d.Idle(8); if (way < 2) { d.Key(way ? "Gamepad_DPad_Up" : "Up"); } Yes();
+		CHECKM(g.quests.Chosen("page-water") == "terraces" && !s.Menu() && g.quests.Done("page-0") && d.Wanted(Want::Unpause), "way %d: yes, but it is '%s'", way, g.quests.Chosen("page-water").c_str());
+	}
+	d.pad = false;
+	// Buying: the silver goes, the stones come, and an empty purse buys nothing.
+	g.prog.wardrobe.silver = 6; g.lures = 0; g.stall = "asha"; d.Idle(); CHECK(s.Now() == Page::Choice);
+	s.Press("River stones, sorted by how well they fly"); d.Idle(); CHECKM(g.prog.wardrobe.silver == 1 && g.lures > 0, "%d silver, %d stones", g.prog.wardrobe.silver, g.lures);
+	s.Press("Old iron"); d.Idle(); CHECK(g.prog.wardrobe.silver == 1);
+	d.Key("Escape"); CHECK(!s.Menu() && g.stall.empty());
+	// "Not yet" to the Ferryman lets go of him.
+	g.prog.AwardBoss(Boss::LastFerryman); g.choosing = true; s.Open(Page::Choice); d.Idle(); d.Key("Escape"); CHECK(!s.Menu() && !g.choosing && g.prog.ending == Ending::None);
+	d.wants.clear(); g.notes.clear();
+}
 
 static void Menus(Desk& d)
 {
@@ -248,7 +341,7 @@ static void Show(Desk& d)
 int main()
 {
 	Desk d;
-	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d);
+	Menus(d); StoryPages(d); d.r.g.NewGame(); d.r.g.SkipIntro(); for (int i = 0; i < 9; ++i) { d.r.g.prog.AwardBoss(static_cast<Boss>(i)); } SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d);
 	for (const std::string& id : d.sounds) { bool found = false; for (const SoundDef& s : Sounds()) { found = found || id == s.id; } CHECKM(found, "no sound called %s", id.c_str()); }
 	return Done("screens");
 }

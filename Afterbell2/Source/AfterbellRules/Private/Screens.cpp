@@ -29,7 +29,7 @@ void Screens::Back()
 	if (ask.act) { ask = {}; Fresh(); return; }
 	if (typing) { typing = false; return; }
 	if (stack.size() == 1 && Now() == Page::Title) { return; }
-	if (Now() == Page::Choice) { return; }
+	if (Now() == Page::Choice) { return; }  // the page itself knows what leaving means
 	if (!stack.empty()) { stack.pop_back(); }
 	Fresh();
 	Sound("ui_back");
@@ -190,6 +190,7 @@ void Screens::Frame(float dt, Game& g, Prefs& p, const UiInput& input, float asp
 		{
 			const auto key = [&](Bind b) { return input.Has(p.key[static_cast<int>(b)]) || (!p.pad[static_cast<int>(b)].empty() && input.Has(p.pad[static_cast<int>(b)])); };
 			if (g.choosing && (key(Bind::Interact) || g.prompt.verb == Verb::Choose) && !g.duel.InFight()) { Open(Page::Choice); }
+			else if (!g.asking.choice.empty() || !g.stall.empty()) { Open(Page::Choice); Sound("ui_ok"); }
 			else if (!g.atShrine.empty()) { Open(Page::Shrine); }
 			// Browsers keep Escape for themselves while they hold the mouse, so a streamed game also pauses with P unless P does something else.
 			else if (key(Bind::Pause) || (streamed && input.Has("P") && std::find(std::begin(p.key), std::end(p.key), "P") == std::end(p.key))) { Open(Page::System); Sound("ui_ok"); }
@@ -349,7 +350,7 @@ void Screens::SystemPage(Game& g)
 	line("Time played", Num(static_cast<int>(g.prog.seconds / 3600.0)) + " h " + Num(static_cast<int>(g.prog.seconds / 60.0) % 60) + " min");
 	line("Level", Num(g.prog.level) + (g.prog.level < kMaxLevel ? "   (" + Num(g.prog.xp) + " of " + Num(g.XpNext()) + " to the next)" : ""));
 	line("Skills learned", Num(g.book.Count()) + " of 600   (" + Num(g.Unspent()) + " to spend)");
-	line("Trophies", Num(g.prog.BossCount()) + " of 12");
+	line("Trophies", Num(g.prog.BossCount()) + (g.prog.bosses >> kShoreBosses ? " of 24" : " of 12"));
 	int rung = 0; for (int i = 0; i < kRegions; ++i) { rung += g.prog.Rung(static_cast<Region>(i)) ? 1 : 0; }
 	line("Bells rung", Num(rung) + (g.prog.Has(Boss::GateSculptor) ? " of 12" : " of 6"));
 	line("Hidden shrines", Num(static_cast<int>(g.prog.hidden.size())) + " of " + Num(kHiddenShrines));
@@ -472,7 +473,7 @@ void Screens::ShrinePage(Game& g)
 	if (row(2, "Trophies and loadout", std::string(GetWeapon(g.duel.hero.slots[0]).name))) { Open(Page::Trophies); return; }
 	if (row(3, "Spirit arts")) { Open(Page::Arts); return; }
 	if (row(4, "Travel", Num(static_cast<int>(g.Stops().size())) + " places")) { Open(Page::Travel); return; }
-	if (row(5, "Face a boss again", Num(g.prog.BossCount()) + " of 12", g.prog.BossCount() == 0)) { Open(Page::Rematch); return; }
+	if (row(5, "Face a boss again", Num(g.prog.BossCount()) + (g.prog.bosses >> kShoreBosses ? " of 24" : " of 12"), g.prog.BossCount() == 0)) { Open(Page::Rematch); return; }
 	if (row(6, "Save now", "Slot " + Num(slot + 1))) { wants.push_back({Want::Save, slot}); }
 	if (row(7, "Leave the shrine") || back) { back = false; g.atShrine.clear(); Home(Page::None); wants.push_back({Want::Unpause, 0}); }
 }
@@ -504,27 +505,7 @@ void Screens::RematchPage(Game& g)
 	}
 	if (Button(1, 90.f, 940.f, 260.f, 56.f, "Back")) { Back(); }
 }
-void Screens::ChoicePage(Game& g)
-{
-	canvas.Box(0.f, 0.f, w, 1080.f, kNight.Dim(0.86f));
-	canvas.Text(w * 0.5f, 130.f, 58.f, "The Ferryman's offer", kPaper, Align::Centre, Face::Title);
-	canvas.Para(w * 0.5f - 560.f, 220.f, 1120.f, 28.f, "He will trade the city's memories for your sister. The world stays open whichever you choose. What you change in Crownreach stays changed.", kDim, Face::Body, Align::Centre);
-	const float cw = 620.f, x0 = w * 0.5f - cw - 30.f, x1 = w * 0.5f + 30.f;
-	const auto card = [&](int id, float x, const char* title, const char* text, const char* label)
-	{
-		Panel(x, 380.f, cw, 420.f, 0.95f);
-		canvas.Text(x + 40.f, 416.f, 40.f, title, kPaper, Align::Left, Face::Title);
-		canvas.Para(x + 40.f, 484.f, cw - 80.f, 26.f, text, kDim);
-		return Button(id, x + 40.f, 706.f, cw - 80.f, 66.f, label);
-	};
-	if (card(1, x0, "Let the ferry go", "She stays aboard. Crownreach keeps every name, face and story it holds of the two of you.", "Keep the memories"))
-	{ ask = {"Let her go?", "The ferry leaves without you. This cannot be taken back.", "Let her go", [this, &g] { g.Choose(Ending::KeepMemories); Home(Page::None); wants.push_back({Want::Unpause, 0}); }}; Fresh(); return; }
-	if (card(2, x1, "Take her hand", "She steps ashore. No one in the city will know her, or you. Shops, doors and greetings will show it.", "Bring her back"))
-	{ ask = {"Bring her back?", "The city forgets you both. This cannot be taken back.", "Bring her back", [this, &g] { g.Choose(Ending::TakeSister); Home(Page::None); wants.push_back({Want::Unpause, 0}); }}; Fresh(); return; }
-	if (Button(3, w * 0.5f - 200.f, 860.f, 400.f, 58.f, "Not yet")) { Home(Page::None); wants.push_back({Want::Unpause, 0}); }
-}
-
-// --- Trophies, arts and journal -------------------------------------------------------------------------------------
+// --- Trophies and arts ----------------------------------------------------------------------------------------------
 
 void Screens::TrophyPage(Game& g)
 {
@@ -723,46 +704,5 @@ void Screens::ArtsPage(Game& g)
 	if (known(pick)) { for (int k = 0; k < 4; ++k) { const bool here = g.prog.arts[k] == pick; if (Button(200 + k, x + 40.f + 220.f * static_cast<float>(k % 2), y + 66.f * static_cast<float>(k / 2), 205.f, 56.f, "Slot " + Num(k + 1), here ? "Set" : "", here)) { g.EquipArt(k, here ? -1 : pick); } } }
 	else { canvas.Para(x + 40.f, y, pw - 80.f, 26.f, "Learn it on the Spirit path of the skill map.", kDim); if (Button(210, x + 40.f, y + 60.f, 360.f, 56.f, "Show it on the skill map")) { const int at = g.graph.NodeOf(d.ability); Open(Page::Skills); node = at; viewX = g.graph.At(at).x; viewY = g.graph.At(at).y; viewZoom = 3.f; return; } }
 	Hint("Arts are cast with 1 to 4, or the directional pad.");
-}
-void Screens::JournalPage(Game& g)
-{
-	Back0();
-	if (Tabs()) { return; }
-	std::vector<const QuestDef*> list;
-	for (int pass = 0; pass < 2; ++pass) { for (const QuestDef& d : g.quests.defs) { if (pass ? g.quests.Done(d.id) : g.quests.Active(d.id)) { list.push_back(&d); } } }
-	const int rows = 12;
-	pick = std::clamp(pick, 0, std::max(0, static_cast<int>(list.size()) - 1));
-	scroll = std::clamp(scroll, std::max(0, pick - rows + 1), std::max(0, std::min(pick, static_cast<int>(list.size()) - rows)));
-	if (in->wheel != 0.f && list.size() > static_cast<size_t>(rows)) { pick = std::clamp(pick - (in->wheel > 0.f ? 1 : -1), 0, static_cast<int>(list.size()) - 1); focus = 100 + pick; }
-	for (int i = scroll; i < static_cast<int>(list.size()) && i < scroll + rows; ++i)
-	{
-		const QuestDef& d = *list[static_cast<size_t>(i)];
-		if (Button(100 + i, 90.f, 140.f + 66.f * static_cast<float>(i - scroll), 620.f, 58.f, d.name, g.quests.Done(d.id) ? "Done" : (g.prog.tracked == d.id ? "Tracked" : ""), pick == i)) { pick = i; }
-		if (focus == 100 + i) { pick = i; }
-	}
-	if (list.empty()) { canvas.Text(90.f, 150.f, 27.f, "No quests yet.", kDim); return; }
-	const QuestDef& d = *list[static_cast<size_t>(pick)];
-	const float x = 780.f, pw = w - x - 90.f;
-	Panel(x, 140.f, pw, 800.f, 0.75f);
-	canvas.Text(x + 40.f, 166.f, 42.f, d.name, kPaper, Align::Left, Face::Title);
-	const char* kinds[] = {"Main story", "Story of the region", "Side story"};
-	canvas.Text(x + 40.f, 222.f, 24.f, std::string(kinds[static_cast<int>(d.kind)]) + ", " + GetRegion(d.region).name, kBronze);
-	const QuestSave* s = g.quests.State(d.id);
-	float y = 272.f;
-	const bool done = g.quests.Done(d.id);
-	for (size_t i = 0; i < d.steps.size() && (done || static_cast<int>(i) <= s->step); ++i)
-	{
-		const bool past = done || static_cast<int>(i) < s->step;
-		canvas.Ring(x + 54.f, y + 15.f, 9.f, 2.5f, past ? kTeal : kBronze); if (past) { canvas.Disc(x + 54.f, y + 15.f, 5.f, kTeal); }
-		y += canvas.Para(x + 80.f, y, pw - 130.f, 25.f, past ? std::string(d.steps[i].text) : g.quests.Line(d.id), past ? kFaint : kPaper) + 8.f;
-	}
-	if (done && !d.change.empty()) { y += 16.f; canvas.Text(x + 40.f, y, 24.f, "What changed", kBronze, Align::Left, Face::Bold); canvas.Para(x + 40.f, y + 36.f, pw - 80.f, 25.f, d.change, kDim); }
-	if (!done)
-	{
-		const bool on = g.prog.tracked == d.id;
-		if (Button(200, x + 40.f, 860.f, 260.f, 56.f, on ? "Stop tracking" : "Track", {}, on)) { g.prog.tracked = on ? std::string() : d.id; g.wantSave = true; }
-		const std::vector<Vec3> at = g.quests.Markers(d.id);
-		if (!at.empty() && Button(201, x + 320.f, 860.f, 260.f, 56.f, "Show on map")) { const Vec3 p = at[0]; Open(Page::Map); mapX = p.x / kM; mapY = p.y / kM; mapZoom = 0.8f; return; }
-	}
 }
 } // namespace ab

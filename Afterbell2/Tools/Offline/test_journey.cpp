@@ -34,7 +34,7 @@ struct Net
 	void Tie(int a, int b) { next[static_cast<size_t>(a)].push_back(b); next[static_cast<size_t>(b)].push_back(a); }
 	int Near(const Vec3& p) const { int best = 0; for (size_t i = 0; i < at.size(); ++i) { if (Dist(at[i], p) < Dist(at[static_cast<size_t>(best)], p)) { best = static_cast<int>(i); } } return best; }
 	/** The shortest way along the roads. Empty when there is none. */
-	std::vector<Vec3> Way(const Vec3& a, const Vec3& b) const
+	std::vector<Vec3> Way(const Vec3& a, const Vec3& b, const std::vector<Vec3>& shut = {}) const
 	{
 		const int s = Near(a), e = Near(b);
 		std::vector<float> d(at.size(), 1e12f); std::vector<int> from(at.size(), -1);
@@ -46,7 +46,7 @@ struct Net
 			const Item i = open.top(); open.pop();
 			if (i.second == e) { break; }
 			if (i.first > d[static_cast<size_t>(i.second)]) { continue; }
-			for (const int k : next[static_cast<size_t>(i.second)]) { const float n = i.first + Dist(at[static_cast<size_t>(i.second)], at[static_cast<size_t>(k)]); if (n < d[static_cast<size_t>(k)]) { d[static_cast<size_t>(k)] = n; from[static_cast<size_t>(k)] = i.second; open.push({n, k}); } }
+			for (const int k : next[static_cast<size_t>(i.second)]) { if (std::any_of(shut.begin(), shut.end(), [&](const Vec3& g) { return Dist2D(g, at[static_cast<size_t>(k)]) < 900.f; })) { continue; } const float n = i.first + Dist(at[static_cast<size_t>(i.second)], at[static_cast<size_t>(k)]); if (n < d[static_cast<size_t>(k)]) { d[static_cast<size_t>(k)] = n; from[static_cast<size_t>(k)] = i.second; open.push({n, k}); } }
 		}
 		std::vector<Vec3> way;
 		if (d[static_cast<size_t>(e)] > 1e11f) { return way; }
@@ -158,19 +158,24 @@ int main(int argc, char**)
 	CHECKM(r.Up(), "no horse beyond the break: %s", r.At());
 	way.clear(); for (int i = 39; i < kCrossing; ++i) { way.push_back(Crossing(i).pos); }
 	CHECKM(r.Along(way, "landing"), "down to the first levee: %s", r.At());
-	const char* stops[] = {"shrine-delta", "shrine-ochre", "shrine-basalt", "shrine-mirror", "shrine-orchard", "shrine-mirror", "return-ferry"};
+	// The gates to the lake are shut. The five lands round it can be reached without them, and in each he rings the bell when he is there.
+	std::vector<Vec3> gates; for (const Placement& i : w.items) { if (i.layer == Layer::StillwaterShut) { gates.push_back(i.pos); } }
+	const char* stops[] = {"shrine-delta", "shrine-ochre", "shrine-basalt", "shrine-orchard", "shrine-mirror", "return-ferry"};
 	for (const char* s : stops)
 	{
 		const Thing* t = w.FindThing(s);
 		CHECKM(t != nullptr, "%s", s); if (!t) { continue; }
+		const bool open = w.layers.test(static_cast<size_t>(Layer::StillwaterOpen));
+		CHECKM(open == (r.g.prog.FarBells() == 5) && open == (std::strcmp(s, "return-ferry") == 0), "%d bells and the gates are %s", r.g.prog.FarBells(), open ? "open" : "shut");
 		const bool last = std::strcmp(s, "return-ferry") == 0;
-		way = net.Way(r.g.stride.pos, t->pos);
+		way = net.Way(r.g.stride.pos, t->pos, open ? std::vector<Vec3>() : gates);
 		CHECKM(!way.empty(), "no road to %s from %s", s, r.At());
 		const float t0 = r.time, d0 = r.ridden;
 		const bool ok = r.Along(way, s);
 		CHECKM(ok && (last || Dist2D(r.g.stride.pos, t->pos) < 6000.f), "the road to %s ends at %s, %.0f m short", s, r.At(), Dist2D(r.g.stride.pos, t->pos) / 100);
 		if (talk) { std::printf("  %-16s %5.0f m in %4.0f s, %s\n", s, (r.ridden - d0) / 100, r.time - t0, r.At()); }
 		if (!ok) { r.Teleport(OnLand(way.back().x / kM, way.back().y / kM), 0.f); r.Wait(0.5f); r.Up(); }
+		if (!last) { r.g.prog.bells |= 1u << static_cast<int>(t->region); r.g.quests.Apply(r.world); r.Wait(0.2f); }
 	}
 	// The last steps, through the hall and out on the pier, are for people.
 	{ Pad p; p.mount = true; r.Step(p); r.Wait(1.f); }

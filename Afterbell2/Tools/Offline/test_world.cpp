@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <initializer_list>
 #include <map>
+#include <set>
 using namespace ab;
 
 int main(int argc, char** argv)
@@ -99,31 +100,43 @@ int main(int argc, char** argv)
 	// Nothing stands in the way on its roads. A horse needs two lanes' width of the four metres round the middle, whatever it has to go round.
 	if (shard == 0)
 	{
-		int metres = 0;
-		for (size_t k = 0; k < w.roads.size(); ++k)
+		// Twice: with the gates to the lake shut, when each of them has to close its road, and with the gates open.
+		std::vector<Vec3> gates;
+		for (const Placement& m : w.items) { if (m.layer == Layer::StillwaterShut) { gates.push_back(m.pos); } }
+		for (const bool open : {false, true})
 		{
-			const std::vector<Vec3>& road = w.roads[k];
-			for (size_t i = 0; i + 1 < road.size(); ++i)
+			w.SetLayer(Layer::StillwaterOpen, open); w.SetLayer(Layer::StillwaterShut, !open);
+			std::set<size_t> shut;
+			int metres = 0;
+			for (size_t k = 0; k < w.roads.size(); ++k)
 			{
-				if (road[i].y < kFarShore) { continue; }
-				const int n = std::max(1, static_cast<int>(Dist2D(road[i], road[i + 1]) / 100.f));
-				const Vec3 across = YawRight(DirYaw(road[i + 1] - road[i]));
-				for (int j = 0; j <= n; ++j)
+				const std::vector<Vec3>& road = w.roads[k];
+				for (size_t i = 0; i + 1 < road.size(); ++i)
 				{
-					const Vec3 p = Mix(road[i], road[i + 1], static_cast<float>(j) / static_cast<float>(n));
-					int run = 0, best = 0;
-					for (int o = -5; o <= 5; ++o)
+					if (road[i].y < kFarShore) { continue; }
+					const int n = std::max(1, static_cast<int>(Dist2D(road[i], road[i + 1]) / 100.f));
+					const Vec3 across = YawRight(DirYaw(road[i + 1] - road[i]));
+					for (int j = 0; j <= n; ++j)
 					{
-						const Vec3 q = p + across * (40.f * static_cast<float>(o));
-						const float g = w.Ground({q.x, q.y, std::max(p.z, World::Height(q.x, q.y)) + 170.f}, 600.f);
-						run = g > -1e8f && w.Free({q.x, q.y, g + 55.f}, 62.f, 150.f) ? run + 1 : 0; best = std::max(best, run);
+						const Vec3 p = Mix(road[i], road[i + 1], static_cast<float>(j) / static_cast<float>(n));
+						int run = 0, best = 0;
+						for (int o = -5; o <= 5; ++o)
+						{
+							const Vec3 q = p + across * (40.f * static_cast<float>(o));
+							const float g = w.Ground({q.x, q.y, std::max(p.z, World::Height(q.x, q.y)) + 170.f}, 600.f);
+							run = g > -1e8f && w.Free({q.x, q.y, g + 55.f}, 62.f, 150.f) ? run + 1 : 0; best = std::max(best, run);
+						}
+						++metres;
+						bool gate = false;
+						for (const Vec3& m : gates) { gate = gate || Dist2D(m, p) < 700.f; }
+						if (best < 4 && gate && !open) { shut.insert(k); continue; }
+						CHECKM(best >= 4, "road %zu is blocked at (%.1f, %.1f) m, gates %s", k, p.x / 100, p.y / 100, open ? "open" : "shut");
 					}
-					++metres;
-					CHECKM(best >= 4, "road %zu is blocked at (%.1f, %.1f) m", k, p.x / 100, p.y / 100);
 				}
 			}
+			CHECKM(metres > 20000, "%d m of road looked at", metres);
+			CHECKM(open || shut.size() == 5u, "%zu roads to the lake are shut", shut.size());
 		}
-		CHECKM(metres > 20000, "%d m of road looked at", metres);
 		// The bridges as well, bank to bank and back again: no step a horse would balk at, and nothing across the planks.
 		for (int s = 0; s < kFarSpans; ++s)
 		{

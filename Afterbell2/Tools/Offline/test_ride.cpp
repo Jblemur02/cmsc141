@@ -117,6 +117,8 @@ static void Roads()
 	for (size_t k = 0; k < count; ++k)
 	{
 		Rig r; Begin(r);
+		// Five bells of the second shore have been rung, or the roads to the lake would end at a shut gate. test_mainline tries those.
+		r.g.prog.bells |= 31u << kShoreRegions; r.g.quests.Apply(r.world);
 		count = r.world.roads.size();
 		const std::vector<Vec3>& way = r.world.roads[k];
 		if (way.size() < 2) { continue; }
