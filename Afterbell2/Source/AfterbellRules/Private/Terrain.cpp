@@ -232,19 +232,17 @@ void World::BuildSolids()
 {
 	solids.clear();
 	cells.clear();
-	for (size_t i = 0; i < items.size(); ++i)
+	const auto Add = [this](const Hull& h, const Placement& p, int item)
 	{
-		const Placement& p = items[i];
-		for (const Hull& h : GetPiece(p.piece).solids)
-		{
-			solids.push_back({h.Moved(p.pos, p.yaw, p.scale), p.layer, static_cast<int>(i)});
-			const Hull& m = solids.back().hull;
-			for (int x = static_cast<int>(std::floor(m.lo.x / kCell)); x <= static_cast<int>(std::floor(m.hi.x / kCell)); ++x)
+		solids.push_back({h.Moved(p.pos, p.yaw, p.scale), p.layer, item});
+		const Hull& m = solids.back().hull;
+		for (int x = static_cast<int>(std::floor(m.lo.x / kCell)); x <= static_cast<int>(std::floor(m.hi.x / kCell)); ++x)
 			{
 				for (int y = static_cast<int>(std::floor(m.lo.y / kCell)); y <= static_cast<int>(std::floor(m.hi.y / kCell)); ++y) { cells[CellKey(x, y)].push_back(static_cast<int>(solids.size()) - 1); }
 			}
-		}
-	}
+	};
+	for (size_t i = 0; i < items.size(); ++i) { for (const Hull& h : GetPiece(items[i].piece).solids) { Add(h, items[i], static_cast<int>(i)); } }
+	for (const Placement& p : giants) { for (const Hull& h : GetPiece(p.piece).solids) { Add(h, p, -1); } }
 	seen.assign(solids.size(), 0u);
 }
 

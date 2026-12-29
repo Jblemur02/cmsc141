@@ -16,7 +16,7 @@ class UAbBakeLibrary : public UBlueprintFunctionLibrary
 public:
 	/** The catalogue asset, created on first use. */
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static UAbCatalogue* Catalogue();
-	/** One line per material: name|r|g|b|roughness|metal|glow|pattern|two sided. */
+	/** One line per material: name|r|g|b|roughness|metal|glow|texture set|tint r|tint g|tint b|two sided. */
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static TArray<FString> MaterialRows();
 	/** Names of the world layers in order. The first one is always on. */
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static TArray<FString> LayerRows();
@@ -26,6 +26,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 BakeTables();
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 BakeKit();
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 BakeFigures();
+	/** The sky dome, and the rain and snow that wrap round the camera. */
+	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static bool BakeSky();
 	/** Ground and water for rows First to Last of the 32 by 32 squares. */
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 BakeLand(int32 First, int32 Last);
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static bool BakeFarLand();

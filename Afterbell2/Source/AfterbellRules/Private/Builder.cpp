@@ -196,6 +196,7 @@ void Builder::SolidBox(const Vec3& centre, const Vec3& half, const Rot& r, uint3
 
 void Builder::Box(Mat mat, const Vec3& centre, const Vec3& half, const Rot& r, bool solid, uint32_t tags)
 {
+	if (fine) { FineBox(mat, centre, half, r); if (solid) { SolidBox(centre, half, r, tags); } return; }
 	const Mat3 m = Mat3::From(r);
 	const auto P = [&](float x, float y, float z) { return centre + m.Apply({x * half.x, y * half.y, z * half.z}); };
 	Quad(mat, P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), m.z);
@@ -209,36 +210,46 @@ void Builder::Box(Mat mat, const Vec3& centre, const Vec3& half, const Rot& r, b
 
 void Builder::Tube(Mat m, const Vec3& a, const Vec3& b, float r0, float r1, int sides, bool solid, bool caps, uint32_t tags)
 {
+	const float widest = std::max(r0, r1);
+	int rows = 2;
+	const bool worn = fine && widest > 110.f && (m == Mat::StoneMoss || m == Mat::Rock);
+	if (fine) { sides = std::max(sides, worn ? 48 : widest < 2.5f ? 6 : std::clamp(static_cast<int>(widest * 0.55f) + 8, 10, 64)); }
+	if (worn) { rows = std::clamp(static_cast<int>(Dist(a, b) / 45.f), 6, 80); }
 	const Vec3 d = Norm(b - a, {0.f, 0.f, 1.f});
 	const Vec3 u = Norm(Cross(d, std::fabs(d.z) > 0.9f ? Vec3(1.f, 0.f, 0.f) : Vec3(0.f, 0.f, 1.f)));
 	const Vec3 v = Cross(d, u);
 	std::vector<Vec3> grid;
-	for (int r = 0; r < 2; ++r)
+	for (int r = 0; r < rows; ++r)
 	{
+		const float k = static_cast<float>(r) / static_cast<float>(rows - 1);
 		for (int i = 0; i <= sides; ++i)
 		{
 			const float t = 2.f * kPi * static_cast<float>(i % sides) / static_cast<float>(sides);
-			grid.push_back((r ? b : a) + (u * std::cos(t) + v * std::sin(t)) * (r ? r1 : r0));
+			const Vec3 o = u * std::cos(t) + v * std::sin(t), on = Mix(a, b, k) + o * Lerp(r0, r1, k);
+			grid.push_back(worn ? on + o * (Weathering(on, widest) * 0.35f) : on);
 		}
 	}
 	// Normals come straight from the axis, so thin cones shade correctly.
 	MeshPart& p = Part(m);
 	const float tile = GetMat(m).tile;
 	const uint32_t at = static_cast<uint32_t>(p.pos.size());
-	for (int r = 0; r < 2; ++r)
+	const auto G = [&](int c, int r) -> const Vec3& { return grid[static_cast<size_t>(std::clamp(r, 0, rows - 1) * (sides + 1) + (c + sides) % sides)]; };
+	for (int r = 0; r < rows; ++r)
 	{
 		for (int i = 0; i <= sides; ++i)
 		{
 			const Vec3 q = grid[static_cast<size_t>(r * (sides + 1) + i)];
 			const float t = 2.f * kPi * static_cast<float>(i) / static_cast<float>(sides);
 			p.pos.push_back(q);
-			p.nrm.push_back(u * std::cos(t) + v * std::sin(t));
+			const Vec3 o = u * std::cos(t) + v * std::sin(t);
+			if (worn) { const Vec3 n = Norm(Cross(G(i + 1, r) - G(i - 1, r), G(i, r + 1) - G(i, r - 1)), o); p.nrm.push_back(Dot(n, o) < 0.f ? -n : n); }
+			else { p.nrm.push_back(o); }
 			p.uv.push_back({static_cast<float>(i) / static_cast<float>(sides) * std::max(1.f, std::round(2.f * kPi * r0 / tile)), Dot(q, d) / tile});
 		}
 	}
-	for (int i = 0; i < sides; ++i)
+	for (int i = 0; i < sides * (rows - 1); ++i)
 	{
-		const uint32_t k = at + static_cast<uint32_t>(i), w = static_cast<uint32_t>(sides + 1);
+		const uint32_t k = at + static_cast<uint32_t>(i / sides * (sides + 1) + i % sides), w = static_cast<uint32_t>(sides + 1);
 		for (const auto& t : {std::array<uint32_t, 3>{k, k + 1, k + w}, std::array<uint32_t, 3>{k + 1, k + w + 1, k + w}})
 		{
 			const Vec3 cr = Cross(p.pos[t[1]] - p.pos[t[0]], p.pos[t[2]] - p.pos[t[0]]);
@@ -252,7 +263,7 @@ void Builder::Tube(Mat m, const Vec3& a, const Vec3& b, float r0, float r1, int 
 		for (int i = 0; i < sides; ++i)
 		{
 			const size_t j = static_cast<size_t>(i);
-			if (r1 > 0.5f) { Tri(m, b, grid[static_cast<size_t>(sides + 1) + j], grid[static_cast<size_t>(sides + 1) + j + 1], d); }
+			if (r1 > 0.5f) { Tri(m, b, grid[static_cast<size_t>((rows - 1) * (sides + 1)) + j], grid[static_cast<size_t>((rows - 1) * (sides + 1)) + j + 1], d); }
 			if (r0 > 0.5f) { Tri(m, a, grid[j], grid[j + 1], -d); }
 		}
 	}
@@ -273,6 +284,9 @@ void Builder::Tube(Mat m, const Vec3& a, const Vec3& b, float r0, float r1, int 
 void Builder::Ball(Mat m, const Vec3& c, const Vec3& radii, int seg, int rings, const Rot& r)
 {
 	const Mat3 q = Mat3::From(r);
+	const float size = std::min(radii.x, std::min(radii.y, radii.z));
+	const bool worn = fine && size > 40.f && (m == Mat::StoneMoss || m == Mat::Rock || m == Mat::Snow);
+	if (fine) { seg = std::max(seg, worn ? 64 : std::clamp(static_cast<int>(size) + 10, 10, 32)); rings = std::max(rings, worn ? 40 : std::clamp(static_cast<int>(size * 0.7f) + 6, 7, 22)); }
 	std::vector<Vec3> grid;
 	for (int j = 0; j <= rings; ++j)
 	{
@@ -280,14 +294,40 @@ void Builder::Ball(Mat m, const Vec3& c, const Vec3& radii, int seg, int rings, 
 		for (int i = 0; i <= seg; ++i)
 		{
 			const float th = 2.f * kPi * static_cast<float>(i % seg) / static_cast<float>(seg);
-			grid.push_back(c + q.Apply({std::sin(ph) * std::cos(th) * radii.x, std::sin(ph) * std::sin(th) * radii.y, std::cos(ph) * radii.z}));
+			const Vec3 on = c + q.Apply({std::sin(ph) * std::cos(th) * radii.x, std::sin(ph) * std::sin(th) * radii.y, std::cos(ph) * radii.z});
+			grid.push_back(worn ? on + Norm(on - c) * (Weathering(on, size) * (m == Mat::Snow ? 0.25f : 0.4f)) : on);
 		}
 	}
 	Smoothed(m, grid, seg + 1, rings + 1, c);
 }
 
-void Builder::Lathe(Mat m, const Vec3& base, const std::vector<Vec2>& profile, int sides)
+void Builder::Lathe(Mat m, const Vec3& base, const std::vector<Vec2>& outline, int sides)
 {
+	std::vector<Vec2> profile = outline;
+	float widest = 0.f;
+	for (const Vec2& p : outline) { widest = std::max(widest, p.x); }
+	const bool worn = fine && widest > 110.f && (m == Mat::StoneMoss || m == Mat::Rock);
+	if (fine)
+	{
+		sides = std::max(sides, std::clamp(static_cast<int>(widest * 0.5f) + 10, 12, 72));
+		if (outline.size() >= 6)
+		{
+			// Bells and towers get a flowing outline instead of straight steps.
+			profile.clear();
+			const int steps = worn ? 14 : 6;
+			for (size_t i = 0; i + 1 < outline.size(); ++i)
+			{
+				const Vec2 a = outline[i ? i - 1 : 0], b = outline[i], c = outline[i + 1], d = outline[std::min(i + 2, outline.size() - 1)];
+				for (int k = 0; k < steps; ++k)
+				{
+					const float t = static_cast<float>(k) / static_cast<float>(steps), t2 = t * t, t3 = t2 * t;
+					const auto C = [&](float q0, float q1, float q2, float q3) { return 0.5f * (2.f * q1 + (q2 - q0) * t + (2.f * q0 - 5.f * q1 + 4.f * q2 - q3) * t2 + (3.f * q1 - q0 - 3.f * q2 + q3) * t3); };
+					profile.push_back({std::max(0.1f, C(a.x, b.x, c.x, d.x)), C(a.y, b.y, c.y, d.y)});
+				}
+			}
+			profile.push_back(outline.back());
+		}
+	}
 	std::vector<Vec3> grid;
 	float mid = 0.f;
 	for (const Vec2& p : profile)
@@ -296,7 +336,8 @@ void Builder::Lathe(Mat m, const Vec3& base, const std::vector<Vec2>& profile, i
 		for (int i = 0; i <= sides; ++i)
 		{
 			const float t = 2.f * kPi * static_cast<float>(i % sides) / static_cast<float>(sides);
-			grid.push_back(base + Vec3(std::cos(t) * p.x, std::sin(t) * p.x, p.y));
+			const Vec3 on = base + Vec3(std::cos(t) * p.x, std::sin(t) * p.x, p.y);
+			grid.push_back(worn ? on + Vec3(std::cos(t), std::sin(t), 0.f) * (Weathering(on, widest) * 0.3f) : on);
 		}
 	}
 	Smoothed(m, grid, sides + 1, static_cast<int>(profile.size()), base + Vec3(0.f, 0.f, mid));
@@ -304,6 +345,7 @@ void Builder::Lathe(Mat m, const Vec3& base, const std::vector<Vec2>& profile, i
 
 void Builder::Cloth(Mat m, const std::vector<Vec3>& line, const Vec3& across, float width)
 {
+	if (fine) { FineCloth(m, line, across, width); return; }
 	for (size_t i = 0; i + 1 < line.size(); ++i)
 	{
 		const Vec3 a = line[i] - across * (width * 0.5f), b = line[i] + across * (width * 0.5f);
@@ -330,7 +372,8 @@ void Builder::Roof(const Vec3& eave, float hx, float hy, float rise, float ridge
 		return eave + p;
 	};
 	const Vec3 inside = eave + Vec3(0.f, 0.f, -rise * 2.f);
-	for (int side = 0; side < 4; ++side)
+	if (fine) { FineRoof(eave, hx, hy, rise, ridge, lift); }
+	for (int side = 0; side < 4 && !fine; ++side)
 	{
 		const int cols = 11, rows = 7;
 		std::vector<Vec3> top, under;
@@ -384,9 +427,10 @@ void Builder::Roof(const Vec3& eave, float hx, float hy, float rise, float ridge
 	}
 	// Ridge beam, hips and end ornaments.
 	const Vec3 r0 = eave + Vec3(-ridge, 0.f, rise + 8.f), r1 = eave + Vec3(ridge, 0.f, rise + 8.f);
-	Tube(Mat::RoofRidge, r0 - Vec3(20.f, 0.f, 0.f), r1 + Vec3(20.f, 0.f, 0.f), 17.f, 17.f, 8);
+	if (!fine) { Tube(Mat::RoofRidge, r0 - Vec3(20.f, 0.f, 0.f), r1 + Vec3(20.f, 0.f, 0.f), 17.f, 17.f, 8); }
 	for (const float sx : {-1.f, 1.f})
 	{
+		if (fine) { break; }
 		Ball(Mat::Bronze, eave + Vec3(sx * (ridge + 18.f), 0.f, rise + 30.f), {13.f, 13.f, 24.f}, 8, 6);
 		for (const float sy : {-1.f, 1.f})
 		{
@@ -419,6 +463,9 @@ void Builder::Roof(const Vec3& eave, float hx, float hy, float rise, float ridge
 void Builder::Lantern(const Vec3& top, float s)
 {
 	const Vec3 c = top - Vec3(0.f, 0.f, 34.f * s);
+	const bool red = Hash2(static_cast<int>(top.x * 0.7f), static_cast<int>(top.y * 0.9f + top.z), 61u) < 0.8f;
+	glows.push_back({c, 560.f * std::sqrt(s), red});
+	if (fine) { FineLantern(top, s, red); return; }
 	Tube(Mat::Rope, top, c + Vec3(0.f, 0.f, 20.f * s), 1.2f * s, 1.2f * s, 4, false, false);
 	Lathe(Mat::Bronze, c + Vec3(0.f, 0.f, 14.f * s), {{16.f * s, 0.f}, {13.f * s, 4.f * s}, {3.f * s, 9.f * s}}, 6);
 	Lathe(Mat::LanternGlow, c, {{9.f * s, -17.f * s}, {12.5f * s, -9.f * s}, {13.f * s, 3.f * s}, {11.f * s, 14.f * s}}, 6);

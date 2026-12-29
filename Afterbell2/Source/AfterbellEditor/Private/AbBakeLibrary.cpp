@@ -158,9 +158,8 @@ UStaticMesh* FromKit(const FString& Folder, const FString& Name, const ab::KitMe
 FVector4f GroundColour(float X, float Y, float Z, float Up)
 {
 	const ab::Mat M = ab::World::GroundMat(X, Y, Z, Up);
-	const ab::MatDef& D = ab::GetMat(M);
-	const bool bPaved = M == ab::Mat::Cobble || M == ab::Mat::Basalt;
-	return FVector4f(D.r, D.g, D.b, bPaved ? 1.f : 0.f);
+	// Weights for the land material: red paving, green grass, blue rock, alpha snow. The rest is earth, and the coast finds its own sand.
+	return FVector4f(M == ab::Mat::Cobble ? 1.f : 0.f, M == ab::Mat::Grass ? 1.f : 0.f, M == ab::Mat::Rock || M == ab::Mat::Basalt ? 1.f : 0.f, M == ab::Mat::Snow ? 1.f : 0.f);
 }
 FVector3f GroundNormal(float X, float Y, float Step)
 {
@@ -195,12 +194,12 @@ UAbCatalogue* UAbBakeLibrary::Catalogue()
 
 TArray<FString> UAbBakeLibrary::MaterialRows()
 {
-	static const TCHAR* Patterns[] = {TEXT("Plain"), TEXT("Tiles"), TEXT("Planks"), TEXT("Blocks"), TEXT("Weave"), TEXT("Ground"), TEXT("Foliage"), TEXT("Bark"), TEXT("Swirl"), TEXT("Water"), TEXT("Paper")};
 	TArray<FString> Out;
 	for (int32 I = 0; I < ab::kMats; ++I)
 	{
 		const ab::MatDef& M = ab::GetMat(static_cast<ab::Mat>(I));
-		Out.Add(FString::Printf(TEXT("%s|%f|%f|%f|%f|%f|%f|%s|%d"), *AbTo::Str(M.id), M.r, M.g, M.b, M.rough, M.metal, M.glow, Patterns[static_cast<int32>(M.pattern)], M.twoSided ? 1 : 0));
+		const ab::PaintDef& P = ab::GetPaint(static_cast<ab::Mat>(I));
+		Out.Add(FString::Printf(TEXT("%s|%f|%f|%f|%f|%f|%f|%s|%f|%f|%f|%d"), *AbTo::Str(M.id), M.r, M.g, M.b, M.rough, M.metal, M.glow, *AbTo::Str(P.set), P.r, P.g, P.b, M.twoSided ? 1 : 0));
 	}
 	return Out;
 }
@@ -306,7 +305,7 @@ int32 UAbBakeLibrary::BakeKit()
 	int32 Count = 0;
 	for (int32 I = 0; I < ab::kPieces; ++I)
 	{
-		const ab::KitMesh& Kit = ab::GetPiece(static_cast<ab::Piece>(I));
+		const ab::KitMesh Kit = ab::MakeFine(static_cast<ab::Piece>(I));
 		// Water, lava and mirrors move or reflect in their materials. Everything else is solid architecture, which suits Nanite.
 		bool bPlain = false;
 		for (const ab::MeshPart& P : Kit.parts) { bPlain |= P.mat == ab::Mat::Water || P.mat == ab::Mat::Lava || P.mat == ab::Mat::Mirror; }
@@ -315,6 +314,55 @@ int32 UAbBakeLibrary::BakeKit()
 	}
 	Touch(Book);
 	return Count;
+}
+
+bool UAbBakeLibrary::BakeSky()
+{
+	UAbCatalogue* Book = Catalogue();
+	const auto Paint = [Book](int32 I) { return Book->SkyMaterials.IsValidIndex(I) ? Book->SkyMaterials[I].Get() : nullptr; };
+	// A dome that follows the camera.
+	TArray<FPart> Dome;
+	FPart& D = Dome.AddDefaulted_GetRef();
+	D.Slot = TEXT("Sky"); D.Material = Paint(0);
+	constexpr int32 Seg = 48, Rings = 24;
+	for (int32 J = 0; J <= Rings; ++J)
+	{
+		for (int32 I = 0; I <= Seg; ++I)
+		{
+			const float Ph = PI * J / Rings, Th = 2.f * PI * I / Seg;
+			FCorner& C = D.Corners.AddDefaulted_GetRef();
+			C.Normal = -FVector3f(FMath::Sin(Ph) * FMath::Cos(Th), FMath::Sin(Ph) * FMath::Sin(Th), FMath::Cos(Ph));
+			C.Pos = C.Normal * -900000.f; C.UV = FVector2f(static_cast<float>(I) / Seg, static_cast<float>(J) / Rings);
+		}
+	}
+	for (uint32 J = 0; J < Rings; ++J) { for (uint32 I = 0; I < Seg; ++I) { const uint32 A = J * (Seg + 1) + I, B = A + Seg + 1; D.Faces.Append({A, B, A + 1, A + 1, B, B + 1}); } }
+	Book->SkyDome = MakeMesh(FString(kBaked) / TEXT("Sky"), TEXT("SM_Sky"), Dome, nullptr, ESolid::None, false);
+	// Rain and snow: cards that all start at one point. The material reads each card's own place from its colour.
+	Book->Falling.SetNum(2);
+	for (int32 Kind = 0; Kind < 2; ++Kind)
+	{
+		TArray<FPart> Parts;
+		FPart& P = Parts.AddDefaulted_GetRef();
+		P.Slot = TEXT("Drops"); P.Material = Paint(1 + Kind);
+		ab::Rng Dice(static_cast<uint32>(31 + Kind));
+		for (int32 I = 0; I < 5200; ++I)
+		{
+			// Colours are stored with a curve, so undo it first to keep the spread even.
+			const FVector4f Own(FMath::Pow(Dice.F(), 2.2f), FMath::Pow(Dice.F(), 2.2f), FMath::Pow(Dice.F(), 2.2f), Dice.F());
+			const uint32 V = static_cast<uint32>(P.Corners.Num());
+			for (int32 K = 0; K < 4; ++K)
+			{
+				FCorner& C = P.Corners.AddDefaulted_GetRef();
+				C.UV = FVector2f(K == 1 || K == 2 ? 1.f : 0.f, K >= 2 ? 1.f : 0.f);
+				// Spread out a little here, because the engine drops triangles without an area.
+				C.Pos = FVector3f(C.UV.X * 2.f, C.UV.Y * 2.f, 0.f); C.Normal = FVector3f(0.f, 0.f, 1.f); C.Colour = Own;
+			}
+			P.Faces.Append({V, V + 1, V + 2, V, V + 2, V + 3});
+		}
+		Book->Falling[Kind] = MakeMesh(FString(kBaked) / TEXT("Sky"), Kind == 0 ? TEXT("SM_Rain") : TEXT("SM_Snow"), Parts, nullptr, ESolid::None, false);
+	}
+	Touch(Book);
+	return Book->SkyDome && Book->Falling[0] && Book->Falling[1];
 }
 
 int32 UAbBakeLibrary::BakeFigures()
@@ -567,6 +615,7 @@ TArray<FString> UAbBakeLibrary::Check()
 	Need(Full(B->VeilMaterials, static_cast<int32>(ab::Veil::Count) - 1), TEXT("spirit materials"));
 	Need(Full(B->EffectMaterials, 3), TEXT("effect materials"));
 	Need(B->LandMaterial != nullptr, TEXT("land material"));
+	Need(B->Weather && B->SkyDome && Full(B->SkyMaterials, 3) && Full(B->Falling, 2), TEXT("sky and weather"));
 	Need(Full(B->Sounds, static_cast<int32>(ab::Sounds().size())), TEXT("sounds"));
 	Need(B->MapPicture != nullptr, TEXT("map picture"));
 	Need(Full(B->Layers, ab::kLayers), TEXT("data layers"));

@@ -10,8 +10,36 @@ namespace
 using B = Builder;
 constexpr float kDeep = 420.f;
 
+/** Stacked bracket arms that carry the eaves, growing outwards from the head of a post. */
+void Bracket(B& b, const Vec3& at, const Vec3& out, float r)
+{
+	const Vec3 side(-out.y, out.x, 0.f);
+	const auto Block = [&](const Vec3& c, float along, float across, float up) { const Vec3 h(std::fabs(out.x) * along + std::fabs(side.x) * across, std::fabs(out.y) * along + std::fabs(side.y) * across, up); b.Bevel(Mat::WoodDark, c, h, {}, 0.8f); };
+	Block(at - Vec3(0.f, 0.f, 25.f), r * 0.95f, r * 0.95f, 5.f);
+	for (int i = 0; i < 3; ++i)
+	{
+		const float reach = 14.f + 13.f * static_cast<float>(i), z = -16.f + 11.f * static_cast<float>(i);
+		Block(at + out * (reach * 0.5f) + Vec3(0.f, 0.f, z), reach * 0.5f + r * 0.6f, 3.6f, 4.2f);
+		Block(at + out * reach + Vec3(0.f, 0.f, z + 1.f), 3.6f, 13.f + 7.f * static_cast<float>(i), 3.8f);
+		for (const float s : {-1.f, 0.f, 1.f}) { Block(at + out * reach + side * (s * (11.f + 7.f * static_cast<float>(i))) + Vec3(0.f, 0.f, z + 6.6f), 4.4f, 4.4f, 2.8f); }
+	}
+}
+
 void Posts(B& b, float hx, float hy, float z0, float z1, int nx, int ny, float r = 11.f)
 {
+	if (b.fine)
+	{
+		const auto Post = [&](float x, float y, const Vec3& out)
+		{
+			b.Bevel(Mat::WoodDark, {x, y, (z0 + z1) * 0.5f}, {r, r, (z1 - z0) * 0.5f}, {}, 2.f);
+			b.Bevel(Mat::Stone, {x, y, z0 + 5.f}, {r + 5.f, r + 5.f, 8.f}, {}, 2.4f);
+			if (out.x != 0.f) { Bracket(b, {x + out.x * r, y, z1 - 2.f}, {out.x, 0.f, 0.f}, r); }
+			if (out.y != 0.f) { Bracket(b, {x, y + out.y * r, z1 - 2.f}, {0.f, out.y, 0.f}, r); }
+		};
+		for (int i = 0; i <= nx; ++i) { for (const float s : {-1.f, 1.f}) { Post(Lerp(-hx, hx, static_cast<float>(i) / static_cast<float>(nx)), s * hy, {i == 0 ? -1.f : i == nx ? 1.f : 0.f, s, 0.f}); } }
+		for (int i = 1; i < ny; ++i) { for (const float s : {-1.f, 1.f}) { Post(s * hx, Lerp(-hy, hy, static_cast<float>(i) / static_cast<float>(ny)), {s, 0.f, 0.f}); } }
+		return;
+	}
 	for (int i = 0; i <= nx; ++i)
 	{
 		const float x = Lerp(-hx, hx, static_cast<float>(i) / static_cast<float>(nx));
@@ -24,9 +52,74 @@ void Posts(B& b, float hx, float hy, float z0, float z1, int nx, int ny, float r
 	}
 }
 
+float Dice(const Vec3& c, uint32_t seed) { return Hash2(static_cast<int>(c.x * 0.9f + c.z * 3.1f), static_cast<int>(c.y * 1.1f - c.z), seed); }
+
+/** Paper behind a carved lattice, in a deep frame. Some upper windows have their shutters open. */
+void FineWindow(B& b, const Vec3& c, const Vec3& out, float w, float h, bool lit)
+{
+	const bool fx = std::fabs(out.x) > 0.5f;
+	const auto H = [fx](float along, float up, float deep) { return fx ? Vec3(deep, along, up) : Vec3(along, deep, up); };
+	const auto P = [fx](float along, float up) { return fx ? Vec3(0.f, along, up) : Vec3(along, 0.f, up); };
+	const bool glow = lit && Dice(c, 3u) < 0.45f;
+	b.Bevel(glow ? Mat::PaperLit : Mat::PaperDim, c + out * 1.5f, H(w, h, 1.f), {}, 0.1f);
+	const Mat wood = Dice(c, 4u) < 0.35f ? Mat::WoodRed : Mat::WoodDark;
+	for (const float s : {-1.f, 1.f})
+	{
+		b.Bevel(Mat::WoodDark, c + out * 5.f + P(s * (w + 3.f), 0.f), H(4.2f, h + 6.f, 7.f), {}, 0.9f);
+		b.Bevel(Mat::WoodDark, c + out * (s < 0.f ? 7.5f : 5.5f) + P(0.f, s * (h + 3.f)), H(w + (s < 0.f ? 14.f : 9.f), 4.2f, s < 0.f ? 9.5f : 7.5f), {}, 0.9f);
+		b.Bevel(wood, c + out * 5.f + P(s * (w - 2.6f), 0.f), H(2.4f, h, 2.6f), {}, 0.4f);
+		b.Bevel(wood, c + out * 5.f + P(0.f, s * (h - 2.6f)), H(w, 2.4f, 2.6f), {}, 0.4f);
+	}
+	const auto Bar = [&](float x0, float x1, float z0, float z1, float t) { b.Bevel(wood, c + out * 4.4f + P((x0 + x1) * 0.5f, (z0 + z1) * 0.5f), H(std::max((x1 - x0) * 0.5f, t), std::max((z1 - z0) * 0.5f, t), 1.5f), {}, 0.25f); };
+	const int leaves = std::max(1, static_cast<int>(w / 44.f + 0.5f));
+	for (int l = 1; l < leaves; ++l) { const float x = Lerp(-w, w, static_cast<float>(l) / static_cast<float>(leaves)); Bar(x, x, -h, h, 3.4f); }
+	const int kind = static_cast<int>(Dice(c, 7u) * 3.f);
+	if (kind == 0)
+	{
+		const int nx = std::max(3, static_cast<int>(2.f * w / 13.f)), nz = std::max(3, static_cast<int>(2.f * h / 13.f));
+		for (int i = 1; i < nx; ++i) { const float x = Lerp(-w, w, static_cast<float>(i) / static_cast<float>(nx)); Bar(x, x, -h, h, 0.85f); }
+		for (int i = 1; i < nz; ++i) { const float z = Lerp(-h, h, static_cast<float>(i) / static_cast<float>(nz)); Bar(-w, w, z, z, 0.85f); }
+	}
+	else if (kind == 1)
+	{
+		const int nx = std::max(4, static_cast<int>(2.f * w / 8.5f));
+		for (int i = 1; i < nx; ++i) { const float x = Lerp(-w, w, static_cast<float>(i) / static_cast<float>(nx)); Bar(x, x, -h, h, 0.8f); }
+		for (const float z : {-0.62f, -0.52f, 0.52f, 0.62f}) { Bar(-w, w, z * h, z * h, 0.8f); }
+	}
+	else
+	{
+		// Nested frames joined by short ties, one set for each leaf.
+		for (int l = 0; l < leaves; ++l)
+		{
+			const float half = w / static_cast<float>(leaves), x = -w + half * (2.f * static_cast<float>(l) + 1.f);
+			for (const float k : {0.72f, 0.40f})
+			{
+				for (const float s : {-1.f, 1.f}) { Bar(x + s * half * k, x + s * half * k, -h * k, h * k, 0.9f); Bar(x - half * k, x + half * k, s * h * k, s * h * k, 0.9f); }
+			}
+			for (const float s : {-1.f, 1.f})
+			{
+				Bar(x, x, s > 0.f ? h * 0.40f : -h, s > 0.f ? h : -h * 0.40f, 0.8f);
+				Bar(s > 0.f ? x + half * 0.40f : x - half, s > 0.f ? x + half : x - half * 0.40f, 0.f, 0.f, 0.8f);
+				for (const float t : {-1.f, 1.f}) { Bar(std::min(x + s * half * 0.72f, x + s * half), std::max(x + s * half * 0.72f, x + s * half), t * h * 0.55f, t * h * 0.55f, 0.8f); }
+			}
+		}
+	}
+	if (c.z > 380.f && w > 34.f && w < 120.f && Dice(c, 9u) < 0.3f)
+	{
+		for (const float s : {-1.f, 1.f})
+		{
+			const float open = 25.f + 60.f * Dice(c, s < 0.f ? 11u : 12u);
+			const Vec3 hinge = c + out * 11.f + P(s * (w + 4.f), 0.f), away = Norm(P(s, 0.f) * std::sin(open * kDeg) + out * std::cos(open * kDeg));
+			b.Boards(Mat::WoodDark, hinge + away * (w * 0.46f), {w * 0.46f, 1.4f, h + 3.f}, {0.f, DirYaw(away), 0.f}, 15.f);
+			for (const float z : {-0.6f, 0.6f}) { b.Bevel(Mat::WoodDark, hinge + away * (w * 0.46f) + Vec3(0.f, 0.f, z * h), {w * 0.44f, 2.6f, 3.f}, {0.f, DirYaw(away), 0.f}, 0.5f); }
+		}
+	}
+}
+
 /** Lattice window on one wall. `out` is the wall normal (axis aligned). */
 void Window(B& b, const Vec3& c, const Vec3& out, float w, float h, bool lit = true)
 {
+	if (b.fine) { FineWindow(b, c, out, w, h, lit); return; }
 	const bool fx = std::fabs(out.x) > 0.5f;
 	const auto H = [fx](float along, float up, float deep) { return fx ? Vec3(deep, along, up) : Vec3(along, deep, up); };
 	const auto P = [fx](float along, float up) { return fx ? Vec3(0.f, along, up) : Vec3(along, 0.f, up); };
@@ -75,10 +168,29 @@ void Storey(B& b, float hx, float hy, float z0, float h, bool door, bool shopfro
 		const float y = Lerp(-hy, hy, (static_cast<float>(i) + 0.5f) / static_cast<float>(ny)), w = hy / static_cast<float>(ny) - 26.f;
 		if (door && i == ny / 2)
 		{
-			b.Box(Mat::WoodRed, {hx + 4.f, y, z0 + 110.f}, {5.f, 62.f, 108.f}, {}, false);
-			b.Box(Mat::ClothRed, {hx + 16.f, y, z0 + 196.f}, {2.f, 70.f, 26.f}, {}, false);
+			if (b.fine)
+			{
+				// Two panelled leaves with a lattice above, and a split cloth over the way in.
+				for (const float s : {-1.f, 1.f})
+				{
+					const Vec3 leaf(hx + 4.f, y + s * 31.f, z0 + 108.f);
+					b.Boards(Mat::WoodRed, leaf, {2.2f, 29.f, 104.f}, {}, 14.5f);
+					for (const float z : {-100.f, -28.f, 14.f, 100.f}) { b.Bevel(Mat::WoodRed, leaf + Vec3(3.4f, 0.f, z), {2.f, 29.5f, 4.5f}, {}, 0.6f); }
+					for (const float t : {-1.f, 1.f}) { b.Bevel(Mat::WoodRed, leaf + Vec3(3.6f, t * 26.f, 0.f), {2.f, 4.f, 104.f}, {}, 0.6f); b.Bevel(Mat::WoodDark, {hx + 5.f, y + s * 67.f, z0 + 110.f}, {7.f, 5.5f, 114.f}, {}, 1.f); }
+					Window(b, leaf + Vec3(3.f, 0.f, 57.f), {1.f, 0.f, 0.f}, 21.f, 37.f, true);
+					b.Tube(Mat::Bronze, leaf + Vec3(5.f, -s * 20.f, -8.f), leaf + Vec3(8.f, -s * 20.f, -8.f), 4.6f, 4.f, 12);
+					b.Cloth(Mat::ClothRed, {{hx + 17.f, y + s * 34.f, z0 + 224.f}, {hx + 19.f, y + s * 34.f, z0 + 196.f}, {hx + 18.f, y + s * 34.f, z0 + 160.f}}, {0.f, 1.f, 0.f}, 64.f);
+				}
+				b.Bevel(Mat::WoodDark, {hx + 6.f, y, z0 + 226.f}, {10.f, 80.f, 7.f}, {}, 1.f);
+				b.Bevel(Mat::Stone, {hx + 8.f, y, z0 + 2.f}, {13.f, 74.f, 5.f}, {}, 1.6f);
+			}
+			else
+			{
+				b.Box(Mat::WoodRed, {hx + 4.f, y, z0 + 110.f}, {5.f, 62.f, 108.f}, {}, false);
+				b.Box(Mat::ClothRed, {hx + 16.f, y, z0 + 196.f}, {2.f, 70.f, 26.f}, {}, false);
+			}
 		}
-		else { Window(b, {hx, y, shopfront ? z0 + h * 0.5f : cz}, {1.f, 0.f, 0.f}, w, shopfront ? h * 0.34f : wh); }
+		else { Window(b, {hx, y, shopfront ? z0 + h * 0.5f : cz}, {1.f, 0.f, 0.f}, w, shopfront ? h * 0.34f : wh); if (b.fine && shopfront) { b.Boards(Mat::WoodRed, {hx + 3.f, y, z0 + h * 0.085f}, {2.f, w + 4.f, h * 0.055f}, {}, 12.f); } }
 		Window(b, {-hx, y, cz}, {-1.f, 0.f, 0.f}, w, wh, (i & 1) == 0);
 	}
 	for (int i = 0; i < nx; ++i)
@@ -92,12 +204,29 @@ void Storey(B& b, float hx, float hy, float z0, float h, bool door, bool shopfro
 /** Skirt roof between floors, kept as four sloped slabs so ledges are easy to read and grab. */
 void Skirt(B& b, float hx, float hy, float z, float out, float drop)
 {
+	if (b.fine)
+	{
+		B::Slope s;
+		s.eave = {0.f, 0.f, z - drop}; s.rise = drop; s.bend = 1.18f; s.lift = Clamp(out * 0.24f, 14.f, 60.f); s.flare = Clamp(out * 0.13f, 8.f, 30.f);
+		for (int side = 0; side < 4; ++side)
+		{
+			const float sign = side % 2 ? -1.f : 1.f;
+			s.along = side < 2 ? Vec3(1.f, 0.f, 0.f) : Vec3(0.f, 1.f, 0.f); s.out = side < 2 ? Vec3(0.f, sign, 0.f) : Vec3(sign, 0.f, 0.f);
+			s.half1 = side < 2 ? hx : hy; s.half0 = s.half1 + out; s.dist1 = side < 2 ? hy : hx; s.dist0 = s.dist1 + out; s.wall = s.dist1;
+			b.Tiles(s);
+			if (side < 2) { b.Hip(s, -1.f); b.Hip(s, 1.f); }
+			// Flashing course where the skirt meets the wall.
+			const Vec3 m = s.out * (s.dist1 + 3.f) + Vec3(0.f, 0.f, z + 7.f);
+			b.Sweep(Mat::RoofRidge, {{m - s.along * (s.half1 + 6.f)}, {m + s.along * (s.half1 + 6.f)}}, {{-7.f, -9.f}, {7.f, -9.f}, {7.f, 1.f}, {4.f, 6.f}, {-7.f, 8.f}}, {0.f, 0.f, 1.f});
+		}
+	}
 	const auto Side = [&](const Vec3& dir, float half, float at)
 	{
 		const Vec3 side(-dir.y, dir.x, 0.f);
 		const Vec3 i0 = dir * at - side * half + Vec3(0.f, 0.f, z), i1 = dir * at + side * half + Vec3(0.f, 0.f, z);
 		const Vec3 o0 = dir * (at + out) - side * (half + out) + Vec3(0.f, 0.f, z - drop), o1 = dir * (at + out) + side * (half + out) + Vec3(0.f, 0.f, z - drop);
 		const Vec3 t(0.f, 0.f, 12.f);
+		if (b.fine) { b.SolidHull({i0, i1, o0, o1, i0 - t, i1 - t, o0 - t, o1 - t}, ST_Rough); return; }
 		b.Quad(Mat::RoofTile, i0, i1, o1, o0, {0.f, 0.f, 1.f});
 		b.Quad(Mat::WoodDark, i0 - t, i1 - t, o1 - t, o0 - t, {0.f, 0.f, -1.f});
 		b.Quad(Mat::RoofRidge, o0, o1, o1 - t, o0 - t, dir);
@@ -113,7 +242,11 @@ void Skirt(B& b, float hx, float hy, float z, float out, float drop)
 	Side({0.f, 1.f, 0.f}, hx, hy); Side({0.f, -1.f, 0.f}, hx, hy);
 }
 
-void Plinth(B& b, float hx, float hy, float top, Mat m = Mat::Stone) { b.Box(m, {0.f, 0.f, (top - kDeep) * 0.5f}, {hx, hy, (top + kDeep) * 0.5f}, {}, true, ST_Rough); }
+void Plinth(B& b, float hx, float hy, float top, Mat m = Mat::Stone)
+{
+	if (b.fine) { for (const float s : {-1.f, 1.f}) { b.Bevel(m, {0.f, s * (hy - 14.f), top - 7.f}, {hx + 5.f, 19.f, 8.f}, {}, 2.2f); b.Bevel(m, {s * (hx - 14.f), 0.f, top - 7.f}, {19.f, hy + 5.f, 8.f}, {}, 2.2f); } }
+	b.Box(m, {0.f, 0.f, (top - kDeep) * 0.5f}, {hx, hy, (top + kDeep) * 0.5f}, {}, true, ST_Rough);
+}
 
 void HouseLow(B& b)
 {
@@ -213,13 +346,30 @@ void FlatRoofHall(B& b)
 void StallOf(B& b, Mat cloth)
 {
 	for (const float x : {-130.f, 130.f}) { for (const float y : {-170.f, 170.f}) { b.Box(Mat::WoodDark, {x, y, 110.f}, {6.f, 6.f, 118.f}, {}, false); } }
-	b.Box(Mat::WoodDark, {40.f, 0.f, 44.f}, {55.f, 160.f, 44.f});
-	for (int i = 0; i < 5; ++i) { b.Ball(i % 2 ? Mat::Gold : Mat::ClothRed, {30.f + 14.f * static_cast<float>(i % 3), -120.f + 60.f * static_cast<float>(i), 98.f}, {16.f, 16.f, 13.f}, 7, 5); }
+	if (b.fine)
+	{
+		// A trestle table with a cloth over its front, baskets of fruit and jars, and stock underneath.
+		b.SolidBox({40.f, 0.f, 44.f}, {55.f, 160.f, 44.f});
+		b.Boards(Mat::WoodDark, {40.f, 0.f, 84.f}, {58.f, 164.f, 3.f}, {}, 24.f);
+		for (const float x : {-4.f, 84.f}) { for (const float y : {-140.f, 0.f, 140.f}) { b.Bevel(Mat::WoodDark, {x, y, 40.f}, {4.5f, 4.5f, 42.f}); } b.Bevel(Mat::WoodDark, {x, 0.f, 24.f}, {3.f, 144.f, 4.f}); }
+		b.Cloth(Mat::ClothRed, {{99.f, 0.f, 89.f}, {102.f, 0.f, 60.f}, {101.f, 0.f, 18.f}}, {0.f, 1.f, 0.f}, 310.f);
+		Rng r(cloth == Mat::ClothBlue ? 5u : 8u);
+		for (int i = 0; i < 4; ++i)
+		{
+			const Vec3 at(r.R(24.f, 62.f), -118.f + 78.f * static_cast<float>(i), 87.f);
+			b.Lathe(Mat::Rope, at, {{15.f, 0.f}, {24.f, 9.f}, {27.f, 17.f}, {25.f, 18.f}, {22.f, 10.f}, {0.1f, 9.f}}, 18);
+			for (int k = 0; k < 13; ++k) { const float a = r.R(0.f, 360.f), d = r.R(0.f, 17.f); b.Ball(i % 2 ? Mat::ClothRed : Mat::ClothCream, at + YawDir(a) * d + Vec3(0.f, 0.f, 13.f + 7.f * (1.f - d / 17.f) + r.R(0.f, 3.f)), {5.2f, 5.2f, 4.7f}, 10, 7); }
+		}
+		for (int i = 0; i < 5; ++i) { const float k = r.R(0.7f, 1.1f); b.Lathe(i % 2 ? Mat::StoneDark : Mat::RoofRidge, {r.R(8.f, 70.f), r.R(-150.f, 150.f), 0.f}, {{12.f * k, 0.f}, {19.f * k, 12.f * k}, {21.f * k, 26.f * k}, {15.f * k, 40.f * k}, {9.f * k, 45.f * k}, {11.f * k, 50.f * k}, {0.1f, 49.f * k}}, 18); }
+		b.Bevel(Mat::WoodDark, {38.f, -84.f, 22.f}, {30.f, 34.f, 21.f}, {0.f, 9.f, 0.f}); b.Bevel(Mat::WoodDark, {30.f, 70.f, 18.f}, {26.f, 30.f, 17.f}, {0.f, -13.f, 0.f});
+	}
+	else { b.Box(Mat::WoodDark, {40.f, 0.f, 44.f}, {55.f, 160.f, 44.f}); }
+	for (int i = 0; i < 5 && !b.fine; ++i) { b.Ball(i % 2 ? Mat::Gold : Mat::ClothRed, {30.f + 14.f * static_cast<float>(i % 3), -120.f + 60.f * static_cast<float>(i), 98.f}, {16.f, 16.f, 13.f}, 7, 5); }
 	// A tight awning: solid enough to run and vault across.
 	std::vector<Vec3> line;
 	for (int i = 0; i <= 6; ++i) { const float t = static_cast<float>(i) / 6.f; line.push_back({Lerp(-170.f, 190.f, t), 0.f, Lerp(262.f, 214.f, t) - std::sin(t * kPi) * 10.f}); }
 	b.Cloth(cloth, line, {0.f, 1.f, 0.f}, 400.f);
-	for (int i = 0; i < 8; ++i) { const float y = -175.f + 50.f * static_cast<float>(i); b.Quad(cloth, {190.f, y - 25.f, 214.f}, {190.f, y + 25.f, 214.f}, {192.f, y + 16.f, 188.f}, {192.f, y - 16.f, 188.f}, {1.f, 0.f, 0.f}); }
+	for (int i = 0; i < 8; ++i) { const float y = -175.f + 50.f * static_cast<float>(i); if (b.fine) { b.Cloth(cloth, {{190.f, y, 214.f}, {192.f, y, 200.f}, {191.f, y, 184.f}}, {0.f, 1.f, 0.f}, 46.f); continue; } b.Quad(cloth, {190.f, y - 25.f, 214.f}, {190.f, y + 25.f, 214.f}, {192.f, y + 16.f, 188.f}, {192.f, y - 16.f, 188.f}, {1.f, 0.f, 0.f}); }
 	b.SolidHull({{-170.f, -200.f, 262.f}, {-170.f, 200.f, 262.f}, {190.f, -200.f, 214.f}, {190.f, 200.f, 214.f}, {-170.f, -200.f, 252.f}, {-170.f, 200.f, 252.f}, {190.f, -200.f, 204.f}, {190.f, 200.f, 204.f}});
 	b.Lantern({150.f, 150.f, 212.f}, 0.9f);
 }
@@ -349,9 +499,13 @@ void WallPiece(B& b)
 {
 	b.Box(Mat::Plaster, {0.f, 0.f, 130.f - kDeep * 0.5f}, {18.f, 400.f, 130.f + kDeep * 0.5f}, {}, true, ST_Rough);
 	b.Box(Mat::Stone, {0.f, 0.f, 20.f - kDeep * 0.5f}, {26.f, 402.f, 20.f + kDeep * 0.5f}, {}, false);
-	b.Box(Mat::RoofTile, {16.f, 0.f, 268.f}, {30.f, 402.f, 7.f}, {-24.f, 0.f, 0.f}, false);
-	b.Box(Mat::RoofTile, {-16.f, 0.f, 268.f}, {30.f, 402.f, 7.f}, {24.f, 0.f, 0.f}, false);
-	b.Tube(Mat::RoofRidge, {0.f, -402.f, 282.f}, {0.f, 402.f, 282.f}, 9.f, 9.f, 6);
+	if (b.fine) { b.Box(Mat::RoofTile, {0.f, 0.f, 262.f}, {40.f, 402.f, 8.f}, {}, false); }
+	else
+	{
+		b.Box(Mat::RoofTile, {16.f, 0.f, 268.f}, {30.f, 402.f, 7.f}, {-24.f, 0.f, 0.f}, false);
+		b.Box(Mat::RoofTile, {-16.f, 0.f, 268.f}, {30.f, 402.f, 7.f}, {24.f, 0.f, 0.f}, false);
+	}
+	if (!b.fine) b.Tube(Mat::RoofRidge, {0.f, -402.f, 282.f}, {0.f, 402.f, 282.f}, 9.f, 9.f, 6);
 	b.SolidBox({0.f, 0.f, 268.f}, {36.f, 400.f, 18.f}, {}, ST_Rough);
 }
 void StairsPiece(B& b)
@@ -366,6 +520,7 @@ void LanternPost(B& b)
 	b.Box(Mat::WoodDark, {0.f, 0.f, 170.f}, {9.f, 9.f, 180.f});
 	b.Box(Mat::WoodDark, {34.f, 0.f, 330.f}, {46.f, 6.f, 6.f}, {}, false);
 	b.Lantern({68.f, 0.f, 324.f}, 1.2f);
+	if (b.fine) { b.FineLantern({68.f, 0.f, 262.f}, 1.2f, true); b.FineLantern({68.f, 0.f, 200.f}, 1.05f, true); b.Bevel(Mat::WoodDark, {22.f, 0.f, 306.f}, {24.f, 3.f, 3.f}, {-45.f, 0.f, 0.f}); }
 	b.Box(Mat::Stone, {0.f, 0.f, 0.f}, {24.f, 24.f, 26.f}, {}, false);
 }
 void BannerPiece(B& b)
@@ -381,7 +536,9 @@ void RopePiece(B& b)
 	b.Tube(Mat::Rope, {-1000.f, 0.f, 0.f}, {1000.f, 0.f, 0.f}, 5.f, 5.f, 6);
 	b.SolidBox({0.f, 0.f, 0.f}, {1000.f, 12.f, 5.f}, {}, ST_Wire);
 	const Mat flags[4] = {Mat::ClothRed, Mat::ClothCream, Mat::ClothTeal, Mat::ClothBlue};
-	for (int i = 0; i < 14; ++i) { const float x = -910.f + 140.f * static_cast<float>(i); b.Tri(flags[i % 4], {x - 26.f, 0.f, -4.f}, {x + 26.f, 0.f, -4.f}, {x, 4.f, -84.f}, {0.f, 1.f, 0.f}); b.Tri(flags[i % 4], {x - 26.f, 0.f, -4.f}, {x + 26.f, 0.f, -4.f}, {x, 3.f, -84.f}, {0.f, -1.f, 0.f}); }
+	if (b.fine) { for (int i = 0; i < 9; ++i) { b.Lantern({-840.f + 210.f * static_cast<float>(i), 0.f, -2.f}, i % 2 ? 0.8f : 1.05f); } }
+	else { for (int i = 0; i < 5; ++i) { b.glows.push_back({{-840.f + 420.f * static_cast<float>(i), 0.f, -36.f}, 560.f, true}); } }
+	for (int i = 0; i < 14 && !b.fine; ++i) { const float x = -910.f + 140.f * static_cast<float>(i); b.Tri(flags[i % 4], {x - 26.f, 0.f, -4.f}, {x + 26.f, 0.f, -4.f}, {x, 4.f, -84.f}, {0.f, 1.f, 0.f}); b.Tri(flags[i % 4], {x - 26.f, 0.f, -4.f}, {x + 26.f, 0.f, -4.f}, {x, 3.f, -84.f}, {0.f, -1.f, 0.f}); }
 }
 void BeamPole(B& b)
 {
@@ -399,19 +556,236 @@ void BellAnchor(B& b)
 void Crate(B& b) { b.Box(Mat::WoodDark, {0.f, 0.f, 50.f}, {52.f, 52.f, 50.f}); for (const float s : {-1.f, 1.f}) { b.Box(Mat::WoodRed, {0.f, 0.f, 50.f + s * 44.f}, {55.f, 55.f, 5.f}, {}, false); } }
 void Barrel(B& b) { b.Lathe(Mat::WoodDark, {}, {{30.f, 0.f}, {38.f, 30.f}, {40.f, 50.f}, {38.f, 72.f}, {30.f, 100.f}, {0.1f, 100.f}}, 14); b.Tube(Mat::Bronze, {0.f, 0.f, 22.f}, {0.f, 0.f, 28.f}, 38.f, 39.f, 14); b.Tube(Mat::Bronze, {0.f, 0.f, 74.f}, {0.f, 0.f, 80.f}, 39.f, 38.f, 14); b.SolidBox({0.f, 0.f, 50.f}, {32.f, 32.f, 50.f}); }
 void FencePiece(B& b) { Rail(b, {0.f, -300.f, 0.f}, {0.f, 300.f, 0.f}); }
+/** Slumped grain sacks. */
+void SackPile(B& b, const Vec3& at, uint32_t seed, int count)
+{
+	Rng r(seed);
+	for (int i = 0; i < count; ++i)
+	{
+		const int row = i * 2 / count;
+		const Vec3 c = at + Vec3(r.R(-34.f, 34.f), -44.f + 88.f * static_cast<float>(i % ((count + 1) / 2)) / static_cast<float>(std::max(1, (count + 1) / 2 - 1)), 13.f + 21.f * static_cast<float>(row));
+		const Vec3 d = YawDir(r.R(-28.f, 28.f)) * r.R(30.f, 38.f);
+		const Mat m = r.P(0.7f) ? Mat::ClothCream : Mat::ClothGrey;
+		std::vector<B::Knot> path;
+		for (int k = 0; k <= 10; ++k) { const float t = -1.f + 0.2f * static_cast<float>(k); path.push_back({c + d * t - Vec3(0.f, 0.f, 3.f * t * t), 15.f * std::pow(std::max(0.f, 1.f - std::pow(std::fabs(t), 3.4f)), 0.5f) + 3.f + r.R(-1.f, 1.f)}); }
+		b.Limb(m, path, 16);
+		b.Tube(Mat::Rope, c + d * 0.93f - Vec3(0.f, 0.f, 3.f), c + d * 0.98f - Vec3(0.f, 0.f, 3.f), 7.f, 7.f, 10, false, false);
+	}
+}
 void Cart(B& b)
 {
 	b.Box(Mat::WoodDark, {0.f, 0.f, 80.f}, {120.f, 70.f, 8.f});
 	b.Box(Mat::WoodRed, {0.f, 68.f, 104.f}, {120.f, 4.f, 20.f}, {}, false); b.Box(Mat::WoodRed, {0.f, -68.f, 104.f}, {120.f, 4.f, 20.f}, {}, false);
-	for (const float s : {-1.f, 1.f}) { b.Tube(Mat::WoodDark, {-20.f, s * 78.f, 56.f}, {-20.f, s * 86.f, 56.f}, 56.f, 56.f, 16); b.Tube(Mat::WoodDark, {120.f, s * 40.f, 76.f}, {250.f, s * 34.f, 60.f}, 5.f, 5.f, 6); }
+	for (const float s : {-1.f, 1.f})
+	{
+		if (b.fine)
+		{
+			// Spoked wheels with an iron tyre.
+			const Vec3 hub(-20.f, s * 82.f, 56.f);
+			std::vector<B::Knot> rim;
+			for (int i = 0; i <= 28; ++i) { const float a = 2.f * kPi * static_cast<float>(i) / 28.f; rim.push_back({hub + Vec3(std::cos(a) * 50.f, 0.f, std::sin(a) * 50.f)}); }
+			b.Sweep(Mat::WoodDark, rim, {{-4.f, -4.5f}, {4.f, -4.5f}, {4.f, 4.5f}, {-4.f, 4.5f}}, {0.f, 1.f, 0.f});
+			for (int i = 0; i < 28; ++i) { rim[static_cast<size_t>(i)].p = hub + (rim[static_cast<size_t>(i)].p - hub) * 1.1f; } rim.back().p = rim.front().p;
+			b.Sweep(Mat::Steel, rim, {{-3.4f, -0.8f}, {3.4f, -0.8f}, {3.4f, 0.8f}, {-3.4f, 0.8f}}, {0.f, 1.f, 0.f});
+			for (int i = 0; i < 12; ++i) { const float a = 2.f * kPi * static_cast<float>(i) / 12.f; b.Tube(Mat::WoodDark, hub, hub + Vec3(std::cos(a) * 48.f, 0.f, std::sin(a) * 48.f), 2.8f, 2.2f, 8, false, false); }
+			b.Tube(Mat::WoodDark, hub - Vec3(0.f, 10.f, 0.f), hub + Vec3(0.f, 10.f, 0.f), 9.f, 9.f, 14);
+		}
+		else { b.Tube(Mat::WoodDark, {-20.f, s * 78.f, 56.f}, {-20.f, s * 86.f, 56.f}, 56.f, 56.f, 16); }
+		b.Tube(Mat::WoodDark, {120.f, s * 40.f, 76.f}, {250.f, s * 34.f, 60.f}, 5.f, 5.f, 6);
+	}
+	if (b.fine) { b.Tube(Mat::WoodDark, {-20.f, -80.f, 56.f}, {-20.f, 80.f, 56.f}, 4.f, 4.f, 10); SackPile(b, {-52.f, 0.f, 88.f}, 7u, 7); return; }
 	b.Ball(Mat::ClothCream, {-30.f, 0.f, 106.f}, {60.f, 52.f, 34.f}, 10, 7);
 }
+/** One leaf card, lit as part of the whole crown rather than as a flat square. */
+void Card(B& b, Mat m, const Vec3& c, const Vec3& u, const Vec3& v, const Vec3& n)
+{
+	const Vec3 k = Norm(Cross(u, v)), p[4] = {c - u - v, c + u - v, c + u + v, c - u + v};
+	const Vec3 nn[4] = {Norm(n + Norm(p[0] - c) * 0.4f), Norm(n + Norm(p[1] - c) * 0.4f), Norm(n + Norm(p[2] - c) * 0.4f), Norm(n + Norm(p[3] - c) * 0.4f)};
+	const Vec2 t[4] = {{0.f, 1.f}, {1.f, 1.f}, {1.f, 0.f}, {0.f, 0.f}};
+	(void)k;
+	b.Put(m, {p[0], p[1], p[2]}, {nn[0], nn[1], nn[2]}, {t[0], t[1], t[2]});
+	b.Put(m, {p[0], p[2], p[3]}, {nn[0], nn[2], nn[3]}, {t[0], t[2], t[3]});
+}
+
+// ---- Dressing ----
+
+/** Upright cards round a point. The shading leans up, so tufts sit in the ground's light. */
+void Tuft(B& b, Rng& r, const Vec3& at, float wide, float tall, int cards)
+{
+	const float turn = r.R(0.f, 180.f);
+	for (int i = 0; i < cards; ++i)
+	{
+		const Vec3 u = YawDir(turn + 180.f * static_cast<float>(i) / static_cast<float>(cards)) * wide, v = Vec3(r.R(-0.18f, 0.18f), r.R(-0.18f, 0.18f), 1.f) * (tall * 0.5f);
+		Card(b, Mat::Weeds, at + v - Vec3(0.f, 0.f, 3.f), u, v, {0.f, 0.f, 2.2f});
+	}
+}
+void WeedTuftPiece(B& b) { Rng r(3u); Tuft(b, r, {}, 21.f, 46.f, 3); Tuft(b, r, {24.f, 14.f, 0.f}, 13.f, 27.f, 2); Tuft(b, r, {-17.f, 22.f, 0.f}, 11.f, 22.f, 2); }
+void GrassTuftPiece(B& b) { Rng r(9u); for (int i = 0; i < 6; ++i) { const float k = r.R(0.7f, 1.15f); Tuft(b, r, YawDir(60.f * static_cast<float>(i)) * r.R(6.f, 52.f), 34.f * k, 48.f * k, 2); } }
+void GravelPiece(B& b)
+{
+	Rng r(14u);
+	for (int i = 0; i < 46; ++i)
+	{
+		const float d = 95.f * std::sqrt(r.F()), s = r.P(0.12f) ? r.R(6.f, 10.f) : r.R(1.6f, 4.6f);
+		b.Boulder(r.P(0.6f) ? Mat::StoneDark : Mat::Stone, YawDir(r.R(0.f, 360.f)) * d + Vec3(0.f, 0.f, s * 0.2f), {s * r.R(0.9f, 1.4f), s, s * r.R(0.5f, 0.8f)}, static_cast<uint32_t>(i) + 3u, s > 5.f ? 12 : 7, s > 5.f ? 8 : 5);
+	}
+}
+/** Paving stones that frost and roots have lifted. */
+void LooseSlabPiece(B& b)
+{
+	Rng r(6u);
+	const float at[4][3] = {{0.f, 0.f, 1.f}, {92.f, 26.f, 0.8f}, {18.f, 84.f, 0.7f}, {-74.f, 58.f, 0.55f}};
+	for (const auto& p : at) { b.Bevel(r.P(0.5f) ? Mat::Stone : Mat::StoneDark, {p[0], p[1], r.R(0.f, 3.f)}, {44.f * p[2] * r.R(0.9f, 1.1f), 36.f * p[2], 6.f}, {r.R(-5.f, 5.f), r.R(-24.f, 24.f), r.R(-5.f, 5.f)}, 1.8f); }
+	Tuft(b, r, {48.f, 40.f, 0.f}, 11.f, 26.f, 2); Tuft(b, r, {-30.f, 40.f, 0.f}, 9.f, 18.f, 2);
+}
+void LitterPiece(B& b)
+{
+	Rng r(21u);
+	for (int i = 0; i < 9; ++i)
+	{
+		const Vec3 u = YawDir(r.R(0.f, 360.f)) * r.R(20.f, 34.f), v = Cross(Vec3(0.f, 0.f, 1.f), u) + Vec3(0.f, 0.f, r.R(-1.f, 3.f));
+		Card(b, Mat::Maple, YawDir(r.R(0.f, 360.f)) * r.R(0.f, 60.f) + Vec3(0.f, 0.f, 1.2f + 0.35f * static_cast<float>(i)), u, v, {0.f, 0.f, 3.f});
+	}
+}
+void PotsPiece(B& b)
+{
+	Rng r(31u);
+	for (int i = 0; i < 5; ++i)
+	{
+		const float k = i == 0 ? 1.7f : r.R(0.6f, 1.2f);
+		const Vec3 at = i == 0 ? Vec3() : YawDir(78.f * static_cast<float>(i)) * r.R(40.f, 62.f);
+		b.Lathe(i % 2 ? Mat::StoneDark : Mat::RoofRidge, at, {{13.f * k, 0.f}, {21.f * k, 14.f * k}, {23.f * k, 28.f * k}, {17.f * k, 42.f * k}, {11.f * k, 47.f * k}, {13.f * k, 52.f * k}, {10.f * k, 52.f * k}, {0.1f, 44.f * k}}, 24);
+	}
+}
+/** A stone tower that rises out of the mist, with pines on its ledges. Seen from far away. */
+void KarstPiece(B& b)
+{
+	Rng r(77u);
+	b.SolidHull({{-3300.f, -3000.f, -3000.f}, {3300.f, -3000.f, -3000.f}, {3300.f, 3000.f, -3000.f}, {-3300.f, 3000.f, -3000.f}, {-1500.f, -1400.f, 15500.f}, {1500.f, -1400.f, 15500.f}, {1500.f, 1400.f, 15500.f}, {-1500.f, 1400.f, 15500.f}});
+	constexpr int kSeg = 96, kRings = 110;
+	const float tall = 19500.f;
+	std::vector<Vec3> pos;
+	std::vector<Vec2> uv;
+	for (int j = 0; j <= kRings; ++j)
+	{
+		const float t = static_cast<float>(j) / static_cast<float>(kRings), z = -3000.f + tall * t;
+		const float w = Lerp(4200.f, 2100.f, std::pow(t, 0.7f)) * std::pow(std::max(0.f, 1.f - std::pow(t, 9.f)), 0.45f) * (0.86f + 0.30f * Fbm(z * 0.0009f, 2.f, 3, 9u));
+		for (int i = 0; i <= kSeg; ++i)
+		{
+			const float a = 360.f * static_cast<float>(i % kSeg) / static_cast<float>(kSeg);
+			const Vec3 d = YawDir(a), on = d * (w * (1.f + 0.13f * std::sin(a * kDeg * 3.f + z * 0.0004f))) + Vec3(700.f * std::sin(z * 0.00023f), 500.f * std::sin(z * 0.0003f + 1.f), z);
+			// Tall flutes and ledges, stretched upright.
+			const float flute = Weathering({on.x, on.y, on.z * 0.28f}, 2600.f) * 0.62f, fine = Weathering(on * 1.7f, 600.f) * 0.8f;
+			pos.push_back(on + d * ((flute + fine) * (1.f - 0.6f * std::pow(t, 12.f))));
+			uv.push_back({static_cast<float>(i) / static_cast<float>(kSeg) * 24.f, -z / 800.f});
+		}
+	}
+	// Closed round shape: shade it with its own surface normals.
+	const auto G = [&](int c, int q) -> const Vec3& { return pos[static_cast<size_t>(std::clamp(q, 0, kRings) * (kSeg + 1) + (c + kSeg) % kSeg)]; };
+	const auto N = [&](int c, int q) { Vec3 n = Norm(Cross(G(c + 1, q) - G(c - 1, q), G(c, q + 1) - G(c, q - 1)), {0.f, 0.f, 1.f}); return Dot(n, G(c, q) - Vec3(0.f, 0.f, G(c, q).z - 200.f)) < 0.f ? -n : n; };
+	for (int j = 0; j < kRings; ++j)
+	{
+		for (int i = 0; i < kSeg; ++i)
+		{
+			const auto T = [&](int c, int q) { return uv[static_cast<size_t>(q * (kSeg + 1) + c)]; };
+			b.Put(Mat::Rock, {G(i, j), G(i + 1, j), G(i + 1, j + 1)}, {N(i, j), N(i + 1, j), N(i + 1, j + 1)}, {T(i, j), T(i + 1, j), T(i + 1, j + 1)});
+			b.Put(Mat::Rock, {G(i, j), G(i + 1, j + 1), G(i, j + 1)}, {N(i, j), N(i + 1, j + 1), N(i, j + 1)}, {T(i, j), T(i + 1, j + 1), T(i, j + 1)});
+			const Vec3 n = N(i, j);
+			const float t = static_cast<float>(j) / static_cast<float>(kRings);
+			if (b.fine && (n.z > 0.30f || t > 0.86f) && r.P(t > 0.86f ? 0.55f : 0.34f))
+			{
+				// A clump of pine, as a few crossed sprays.
+				const float s = r.R(260.f, 620.f);
+				const Vec3 at = G(i, j) - Vec3(0.f, 0.f, 60.f);
+				for (int k = 0; k < 4; ++k) { const Vec3 u = YawDir(45.f * static_cast<float>(k) + r.R(-15.f, 15.f)) * (s * 0.62f); Card(b, Mat::Needles, at + Vec3(0.f, 0.f, s * 0.8f), u, {0.f, 0.f, s}, {n.x, n.y, 1.2f}); }
+			}
+		}
+	}
+}
+
+/** Grows a limb that wanders, forks, and ends in twigs. `leaf` is Count for a bare tree. */
+void Grow(B& b, Rng& r, const Vec3& from, Vec3 dir, float len, float rad, int depth, Mat bark, Mat leaf, const Vec3& heart)
+{
+	std::vector<B::Knot> path{{from, rad}};
+	const int n = depth > 2 ? 7 : 5;
+	const float end = depth > 0 ? 0.62f : 0.15f;
+	Vec3 p = from;
+	for (int i = 1; i <= n; ++i)
+	{
+		dir = Norm(dir + Vec3(r.R(-1.f, 1.f), r.R(-1.f, 1.f), r.R(-0.7f, 0.9f)) * 0.24f);
+		p += dir * (len / static_cast<float>(n));
+		path.push_back({p, rad * Lerp(1.f, end, static_cast<float>(i) / static_cast<float>(n))});
+	}
+	b.Limb(bark, path, rad > 14.f ? 18 : rad > 5.f ? 10 : rad > 1.6f ? 6 : 4);
+	if (depth <= 1 && leaf != Mat::Count)
+	{
+		for (int i = 0; i < 5; ++i)
+		{
+			const Vec3 c = path[static_cast<size_t>(n - i % 3)].p + Vec3(r.R(-22.f, 22.f), r.R(-22.f, 22.f), r.R(-16.f, 16.f));
+			const Vec3 u = Norm(Vec3(r.R(-1.f, 1.f), r.R(-1.f, 1.f), r.R(-0.35f, 0.35f))) * r.R(24.f, 38.f), v = Norm(Cross(u, Vec3(r.R(-0.6f, 0.6f), r.R(-0.6f, 0.6f), 1.f))) * Len(u);
+			Card(b, leaf, c, u, v, Norm(c - heart));
+		}
+	}
+	if (depth == 0) { return; }
+	const int kids = depth > 3 ? 4 : 3;
+	const float spin = r.R(0.f, 360.f);
+	for (int i = 0; i < kids; ++i)
+	{
+		const size_t at = static_cast<size_t>(i == 0 ? n : std::max(2, n - 1 - i % 3));
+		const Vec3 side = Norm(Cross(dir, Vec3(0.21f, 0.33f, 0.91f))), up = Cross(dir, side);
+		const float a = (spin + 360.f * static_cast<float>(i) / static_cast<float>(kids) + r.R(-25.f, 25.f)) * kDeg, lean = i == 0 ? 0.30f : r.R(0.65f, 1.05f);
+		const Vec3 out = Norm(dir + (side * std::cos(a) + up * std::sin(a)) * lean + Vec3(0.f, 0.f, 0.12f));
+		Grow(b, r, path[at].p, out, len * r.R(0.62f, 0.82f), path[at].w * (i == 0 ? 0.92f : 0.66f), depth - 1, bark, leaf, heart);
+	}
+}
+/** Surface roots, so a trunk does not leave the ground like a pole. */
+void Roots(B& b, Rng& r, Mat bark, float rad, float z = 0.f)
+{
+	for (int i = 0; i < 7; ++i)
+	{
+		const Vec3 d = YawDir(51.4f * static_cast<float>(i) + r.R(-16.f, 16.f)), s = YawRight(51.4f * static_cast<float>(i)) * r.R(-0.5f, 0.5f);
+		b.Limb(bark, {{d * (rad * 0.5f) + Vec3(0.f, 0.f, z + rad * 1.5f), rad * 0.42f}, {d * (rad * 1.3f) + Vec3(0.f, 0.f, z + rad * 0.55f), rad * 0.36f}, {(d + s * 0.4f) * (rad * 2.4f) + Vec3(0.f, 0.f, z + rad * 0.05f), rad * 0.24f}, {(d + s) * (rad * 3.6f) - Vec3(0.f, 0.f, rad * 0.5f - z), rad * 0.10f}}, 10);
+	}
+}
+
+/** Drooping boughs in loose whorls, each a branch with sprays of needles along it. */
+void FineCedar(B& b, float h, float spread, int tiers)
+{
+	Rng r(static_cast<uint32_t>(h) + 9u);
+	std::vector<B::Knot> trunk;
+	for (int i = 0; i <= 12; ++i) { const float t = static_cast<float>(i) / 12.f; trunk.push_back({{std::sin(t * 5.f) * h * 0.006f, std::cos(t * 4.f) * h * 0.005f, Lerp(-120.f, h * 0.99f, t)}, h * Lerp(0.027f, 0.003f, std::pow(t, 0.85f))}); }
+	b.Limb(Mat::Bark, trunk, 20);
+	Roots(b, r, Mat::Bark, h * 0.026f);
+	const int whorls = tiers * 3;
+	for (int i = 0; i < whorls; ++i)
+	{
+		const float t = static_cast<float>(i) / static_cast<float>(whorls), z = Lerp(h * 0.20f, h * 0.97f, t), w = spread * std::pow(1.f - t, 0.8f) + spread * 0.07f;
+		const int n = 5;
+		for (int k = 0; k < n; ++k)
+		{
+			const float a = 360.f * static_cast<float>(k) / static_cast<float>(n) + 137.5f * static_cast<float>(i) + r.R(-18.f, 18.f), len = w * r.R(0.65f, 1.1f);
+			const Vec3 d = YawDir(a), s = YawRight(a);
+			const auto On = [&](float q) { return d * (len * q) + s * (len * 0.07f * std::sin(q * 4.f)) + Vec3(0.f, 0.f, z + len * (0.12f * q - 0.42f * q * q)); };
+			b.Limb(Mat::Bark, {{On(0.f), h * 0.0036f + 0.6f}, {On(0.35f), h * 0.0028f + 0.5f}, {On(0.7f), h * 0.0016f + 0.4f}, {On(1.f), 0.5f}}, 5);
+			const int cards = std::max(3, static_cast<int>(len / 26.f));
+			for (int c = 0; c < cards; ++c)
+			{
+				const float q = Lerp(0.22f, 1.02f, static_cast<float>(c) / static_cast<float>(cards - 1)), e = c % 2 ? 1.f : -1.f, size = r.R(24.f, 38.f) * (0.65f + 0.5f * (1.f - q)) * Clamp(h / 900.f, 0.7f, 1.5f);
+				const Vec3 dir = Norm(d * 0.6f + s * (e * 0.8f) - Vec3(0.f, 0.f, 0.30f)), flat = Norm(Cross(dir, Vec3(0.f, 0.f, 1.f) + d * r.R(-0.3f, 0.3f)));
+				Card(b, Mat::Needles, On(q) + dir * (size * 0.8f), flat * size, dir * size, Norm(d * 0.6f + Vec3(0.f, 0.f, 0.9f)));
+				Card(b, Mat::Needles, On(q) + d * (size * 0.5f), Norm(flat + Vec3(0.f, 0.f, e * 0.9f)) * (size * 0.8f), Norm(d + s * (e * 0.25f) - Vec3(0.f, 0.f, 0.2f)) * size, Norm(d * 0.6f + Vec3(0.f, 0.f, 0.9f)));
+			}
+		}
+	}
+}
+
 void Tree(B& b, float h, float spread, int tiers, Mat leaf)
 {
-	b.Tube(Mat::Bark, {0.f, 0.f, -120.f}, {0.f, 0.f, h * 0.92f}, h * 0.026f, h * 0.006f, 8);
+	if (b.fine) { FineCedar(b, h, spread, tiers); }
+	else { b.Tube(Mat::Bark, {0.f, 0.f, -120.f}, {0.f, 0.f, h * 0.92f}, h * 0.026f, h * 0.006f, 8); }
 	b.SolidBox({0.f, 0.f, h * 0.3f}, {h * 0.02f, h * 0.02f, h * 0.3f + 60.f}, {}, ST_Rough);
 	Rng r(static_cast<uint32_t>(h));
-	for (int i = 0; i < tiers; ++i)
+	for (int i = 0; i < tiers && !b.fine; ++i)
 	{
 		const float t = static_cast<float>(i) / static_cast<float>(tiers), z = Lerp(h * 0.22f, h * 0.97f, t), w = spread * (1.f - t * 0.88f);
 		// Ragged skirts of boughs rather than clean cones.
@@ -428,9 +802,16 @@ void Tree(B& b, float h, float spread, int tiers, Mat leaf)
 }
 void MapleTree(B& b)
 {
-	b.Tube(Mat::Bark, {0.f, 0.f, -100.f}, {30.f, 10.f, 240.f}, 34.f, 22.f, 8);
 	b.SolidBox({10.f, 0.f, 110.f}, {22.f, 22.f, 150.f}, {}, ST_Rough);
 	Rng r(41u);
+	if (b.fine)
+	{
+		b.Limb(Mat::Bark, {{{0.f, 0.f, -100.f}, 34.f}, {{-3.f, 2.f, 20.f}, 28.f}, {{4.f, -4.f, 90.f}, 24.f}, {{16.f, 4.f, 170.f}, 22.f}, {{30.f, 10.f, 240.f}, 20.f}}, 20);
+		Roots(b, r, Mat::Bark, 27.f);
+		for (int i = 0; i < 5; ++i) { Grow(b, r, {30.f, 10.f, 225.f}, Norm(YawDir(72.f * static_cast<float>(i) + r.R(-20.f, 20.f)) + Vec3(0.f, 0.f, r.R(0.5f, 1.1f))), r.R(120.f, 165.f), r.R(9.f, 13.f), 3, Mat::Bark, Mat::Maple, {30.f, 10.f, 330.f}); }
+		return;
+	}
+	b.Tube(Mat::Bark, {0.f, 0.f, -100.f}, {30.f, 10.f, 240.f}, 34.f, 22.f, 8);
 	for (int i = 0; i < 6; ++i)
 	{
 		const Vec3 e = Vec3(30.f, 10.f, 240.f) + YawDir(60.f * static_cast<float>(i) + r.R(-20.f, 20.f)) * r.R(160.f, 260.f) + Vec3(0.f, 0.f, r.R(90.f, 240.f));
@@ -446,14 +827,25 @@ void MapleTree(B& b)
 }
 void DeadTreePiece(B& b)
 {
-	b.Tube(Mat::DeadBark, {0.f, 0.f, -100.f}, {20.f, 0.f, 420.f}, 58.f, 30.f, 9, true);
 	Rng r(9u);
+	if (b.fine)
+	{
+		B bare;
+		bare.Tube(Mat::DeadBark, {0.f, 0.f, -100.f}, {20.f, 0.f, 420.f}, 58.f, 30.f, 9, true);
+		b.solids = bare.solids;
+		b.Limb(Mat::DeadBark, {{{0.f, 0.f, -100.f}, 62.f}, {{-6.f, 4.f, 40.f}, 52.f}, {{8.f, -8.f, 170.f}, 43.f}, {{4.f, 8.f, 300.f}, 36.f}, {{20.f, 0.f, 420.f}, 30.f}}, 26);
+		Roots(b, r, Mat::DeadBark, 50.f);
+		for (int i = 0; i < 6; ++i) { Grow(b, r, {14.f, 0.f, 250.f + 32.f * static_cast<float>(i)}, Norm(YawDir(137.f * static_cast<float>(i)) + Vec3(0.f, 0.f, r.R(0.35f, 1.2f))), r.R(150.f, 210.f), r.R(13.f, 20.f), 4, Mat::DeadBark, Mat::Count, {}); }
+		return;
+	}
+	b.Tube(Mat::DeadBark, {0.f, 0.f, -100.f}, {20.f, 0.f, 420.f}, 58.f, 30.f, 9, true);
 	for (int i = 0; i < 7; ++i) { const float z = 200.f + 34.f * static_cast<float>(i); const Vec3 s(14.f, 0.f, z), e = s + YawDir(51.f * static_cast<float>(i)) * r.R(120.f, 230.f) + Vec3(0.f, 0.f, r.R(60.f, 190.f)); b.Tube(Mat::DeadBark, s, e, 14.f, 3.f, 6); b.Tube(Mat::DeadBark, Mix(s, e, 0.6f), Mix(s, e, 0.6f) + YawDir(51.f * static_cast<float>(i) + 60.f) * 70.f + Vec3(0.f, 0.f, 50.f), 6.f, 1.f, 5); }
 }
 /** Faceted stone built from a noisy ball, with a hull that follows it. */
 void Stone(B& b, const Vec3& r, uint32_t seed, Mat m, const Vec3& at = {}, int seg = 12, int rings = 8, bool solid = true)
 {
 	std::vector<Vec3> grid;
+	if (b.fine) { b.Boulder(m, at, r * 1.06f, seed, std::max(r.x, r.y) > 150.f ? 72 : 40, std::max(r.x, r.y) > 150.f ? 46 : 26); }
 	for (int j = 0; j <= rings; ++j)
 	{
 		const float ph = kPi * static_cast<float>(j) / static_cast<float>(rings);
@@ -465,7 +857,7 @@ void Stone(B& b, const Vec3& r, uint32_t seed, Mat m, const Vec3& at = {}, int s
 		}
 	}
 	const int cols = seg + 1;
-	for (int j = 0; j < rings; ++j)
+	for (int j = 0; j < rings && !b.fine; ++j)
 	{
 		for (int i = 0; i < seg; ++i)
 		{
@@ -492,7 +884,7 @@ void CliffPiece(B& b)
 		const float h = i == 0 ? 460.f + kDeep : 480.f;
 		const Vec3 c(-40.f * static_cast<float>(i), (i % 2 ? 50.f : -40.f), z + h * 0.5f);
 		b.Box(Mat::Rock, c, {w[i] * 0.62f, w[i], h * 0.5f}, {0.f, (i % 2 ? 5.f : -4.f), 0.f}, true, ST_Rough);
-		b.Box(Mat::StoneMoss, c + Vec3(0.f, 0.f, h * 0.5f + 3.f), {w[i] * 0.6f, w[i] * 0.97f, 6.f}, {0.f, (i % 2 ? 5.f : -4.f), 0.f}, false);
+		if (!b.fine) b.Box(Mat::StoneMoss, c + Vec3(0.f, 0.f, h * 0.5f + 3.f), {w[i] * 0.6f, w[i] * 0.97f, 6.f}, {0.f, (i % 2 ? 5.f : -4.f), 0.f}, false);
 		z += h;
 	}
 	for (int i = 0; i < 6; ++i) { Stone(b, {260.f, 300.f, 330.f}, 70u + static_cast<uint32_t>(i), Mat::Rock, {520.f - 90.f * static_cast<float>(i % 3), -900.f + 360.f * static_cast<float>(i), 60.f + 160.f * static_cast<float>(i % 3)}, 9, 6, false); }
@@ -592,7 +984,8 @@ void TorchPiece(B& b)
 {
 	b.Tube(Mat::StoneDark, {0.f, 0.f, -40.f}, {0.f, 0.f, 120.f}, 26.f, 18.f, 8, true);
 	b.Lathe(Mat::Bronze, {0.f, 0.f, 120.f}, {{16.f, 0.f}, {44.f, 26.f}, {48.f, 44.f}, {40.f, 40.f}}, 12);
-	b.Lathe(Mat::LanternGlow, {0.f, 0.f, 150.f}, {{30.f, 0.f}, {34.f, 20.f}, {20.f, 60.f}, {8.f, 100.f}, {0.5f, 130.f}}, 8);
+	b.glows.push_back({{0.f, 0.f, 200.f}, 1100.f, false});
+	b.Lathe(Mat::Flame, {0.f, 0.f, 150.f}, {{30.f, 0.f}, {34.f, 20.f}, {20.f, 60.f}, {8.f, 100.f}, {0.5f, 130.f}}, 8);
 }
 void Bollard(B& b) { b.Tube(Mat::WoodDark, {0.f, 0.f, -60.f}, {0.f, 0.f, 76.f}, 16.f, 15.f, 8, true); b.Tube(Mat::Rope, {0.f, 0.f, 44.f}, {0.f, 0.f, 62.f}, 20.f, 20.f, 8); }
 void FurnacePiece(B& b)
@@ -755,7 +1148,7 @@ void LampOf(B& b, bool lit)
 {
 	b.Tube(Mat::StoneDark, {0.f, 0.f, -60.f}, {0.f, 0.f, 190.f}, 34.f, 24.f, 8, true);
 	b.Lathe(Mat::Bronze, {0.f, 0.f, 190.f}, {{18.f, 0.f}, {52.f, 22.f}, {56.f, 40.f}, {48.f, 36.f}}, 12);
-	if (lit) { b.Lathe(Mat::LanternGlow, {0.f, 0.f, 220.f}, {{36.f, 0.f}, {42.f, 26.f}, {24.f, 80.f}, {8.f, 130.f}, {0.5f, 170.f}}, 9); }
+	if (lit) { b.glows.push_back({{0.f, 0.f, 280.f}, 1200.f, false}); b.Lathe(Mat::Flame, {0.f, 0.f, 220.f}, {{36.f, 0.f}, {42.f, 26.f}, {24.f, 80.f}, {8.f, 130.f}, {0.5f, 170.f}}, 9); }
 	else { b.Lathe(Mat::Ink, {0.f, 0.f, 214.f}, {{44.f, 0.f}, {30.f, 14.f}, {0.5f, 22.f}}, 9); }
 }
 void SealPiece(B& b)
@@ -767,32 +1160,17 @@ void SealPiece(B& b)
 }
 } // namespace
 
-const KitMesh& GetPiece(Piece p)
+namespace
 {
-	static KitMesh kit[kPieces];
+struct Recipe { const char* id = ""; std::function<void(B&)> make; };
+const Recipe& RecipeOf(Piece p)
+{
+	static Recipe list[kPieces];
 	static bool ready = false;
 	if (!ready)
 	{
 		ready = true;
-		const auto Put = [](Piece q, const char* id, const std::function<void(B&)>& make)
-		{
-			B b;
-			make(b);
-			KitMesh& k = kit[static_cast<int>(q)];
-			k.id = id;
-			k.parts = std::move(b.parts);
-			k.solids = std::move(b.solids);
-			k.lo = {1e9f, 1e9f, 1e9f};
-			k.hi = {-1e9f, -1e9f, -1e9f};
-			for (const MeshPart& m : k.parts)
-			{
-				for (const Vec3& v : m.pos)
-				{
-					k.lo = {std::min(k.lo.x, v.x), std::min(k.lo.y, v.y), std::min(k.lo.z, v.z)};
-					k.hi = {std::max(k.hi.x, v.x), std::max(k.hi.y, v.y), std::max(k.hi.z, v.z)};
-				}
-			}
-		};
+		const auto Put = [](Piece q, const char* id, const std::function<void(B&)>& make) { list[static_cast<int>(q)] = {id, make}; };
 		Put(Piece::HouseLow, "HouseLow", HouseLow); Put(Piece::HouseTall, "HouseTall", HouseTall); Put(Piece::HouseTower, "HouseTower", HouseTower);
 		Put(Piece::TeaHouse, "TeaHouse", TeaHouse); Put(Piece::Hall, "Hall", Hall);
 		Put(Piece::Stall, "Stall", [](B& b) { StallOf(b, Mat::ClothCream); }); Put(Piece::StallBlue, "StallBlue", [](B& b) { StallOf(b, Mat::ClothBlue); });
@@ -814,8 +1192,47 @@ const KitMesh& GetPiece(Piece p)
 		Put(Piece::Slab, "Slab", SlabPiece); Put(Piece::Aqueduct, "Aqueduct", AqueductPiece); Put(Piece::Monastery, "Monastery", MonasteryPiece); Put(Piece::SnowDrift, "SnowDrift", SnowDrift);
 		Put(Piece::ArenaStone, "ArenaStone", ArenaStone); Put(Piece::ArenaDeck, "ArenaDeck", ArenaDeck); Put(Piece::Ferry, "Ferry", FerryPiece); Put(Piece::FlatRoofHall, "FlatRoofHall", FlatRoofHall);
 		Put(Piece::Quay, "Quay", QuayPiece); Put(Piece::Terrace, "Terrace", TerracePiece); Put(Piece::Winch, "Winch", WinchPiece); Put(Piece::Seal, "Seal", SealPiece);
+		Put(Piece::WeedTuft, "WeedTuft", WeedTuftPiece); Put(Piece::GrassTuft, "GrassTuft", GrassTuftPiece); Put(Piece::Gravel, "Gravel", GravelPiece); Put(Piece::LooseSlab, "LooseSlab", LooseSlabPiece);
+		Put(Piece::Litter, "Litter", LitterPiece); Put(Piece::Sacks, "Sacks", [](B& b) { SackPile(b, {}, 12u, 8); }); Put(Piece::Pots, "Pots", PotsPiece); Put(Piece::Karst, "Karst", KarstPiece);
 		Put(Piece::Lamp, "Lamp", [](B& b) { LampOf(b, false); }); Put(Piece::LampLit, "LampLit", [](B& b) { LampOf(b, true); });
+	}
+	return list[static_cast<int>(p)];
+}
+KitMesh Make(Piece p, bool fine)
+{
+	const Recipe& r = RecipeOf(p);
+	B b;
+	b.fine = fine;
+	r.make(b);
+	KitMesh k;
+	k.id = r.id;
+	k.parts = std::move(b.parts);
+	k.solids = std::move(b.solids);
+	k.glows = std::move(b.glows);
+	k.lo = {1e9f, 1e9f, 1e9f};
+	k.hi = {-1e9f, -1e9f, -1e9f};
+	for (const MeshPart& m : k.parts)
+	{
+		for (const Vec3& v : m.pos)
+		{
+			k.lo = {std::min(k.lo.x, v.x), std::min(k.lo.y, v.y), std::min(k.lo.z, v.z)};
+			k.hi = {std::max(k.hi.x, v.x), std::max(k.hi.y, v.y), std::max(k.hi.z, v.z)};
+		}
+	}
+	return k;
+}
+} // namespace
+
+const KitMesh& GetPiece(Piece p)
+{
+	static KitMesh kit[kPieces];
+	static bool ready = false;
+	if (!ready)
+	{
+		ready = true;
+		for (int i = 0; i < kPieces; ++i) { kit[i] = Make(static_cast<Piece>(i), false); }
 	}
 	return kit[static_cast<int>(p)];
 }
+KitMesh MakeFine(Piece p) { return Make(p, true); }
 } // namespace ab

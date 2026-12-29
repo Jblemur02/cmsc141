@@ -1,7 +1,9 @@
 #pragma once
 #include "Components/ActorComponent.h"
 #include "GameFramework/Actor.h"
+#include "AbData.h"
 #include "ab/Sound.h"
+#include "ab/World.h"
 #include "AbStage.generated.h"
 
 class AAbStage;
@@ -10,6 +12,8 @@ class UAbHost;
 class UAudioComponent;
 class UDirectionalLightComponent;
 class UExponentialHeightFogComponent;
+class UInstancedStaticMeshComponent;
+class UPointLightComponent;
 class UPostProcessComponent;
 class UProceduralMeshComponent;
 class USkyAtmosphereComponent;
@@ -71,6 +75,10 @@ private:
 	void Cloth();
 	void Cues();
 	void Mood(float DeltaSeconds);
+	void Weather(const FAbRegionLook& L, const FVector& Eye, float K);
+	void Mountains();
+	void Dressing(const FVector& Eye);
+	void Lamps(const FVector& Eye, float DeltaSeconds);
 	void Loops(float DeltaSeconds);
 	void Loop(FLoop& Channel, int32 Sound, float Volume, float DeltaSeconds, float Rate);
 	void Play(const ab::Heard& Heard, const FVector& At);
@@ -94,5 +102,19 @@ private:
 	// The light itself keeps only 8 bits a channel, too coarse to fade in small steps.
 	FLinearColor SunTint = FLinearColor::White;
 	FLinearColor Tint = FLinearColor(0.40f, 0.27f, 0.19f);
+	/** The painted sky, then rain and snow. All three follow the camera. */
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Heaven;
+	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Ground;   // every set of small things ever made
+	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lights;
+	struct FPatch { FIntPoint At; TArray<UInstancedStaticMeshComponent*> Sets; };
+	struct FLamp { FVector Pos; float Reach = 0.f; bool bRed = true; uint8 Layer = 0; };
+	struct FBulb { int32 Lamp = -1; float Power = 0.f; bool bKeep = false; };
+	TArray<UInstancedStaticMeshComponent*> SpareGround;
+	TArray<FPatch> Patches;
+	TArray<FLamp> AllLamps;
+	TArray<FBulb> Bulbs;
+	std::vector<ab::Placement> Laid;
+	FAbRegionLook Now;              // the weather as it stands now, on its way to the region's own
+	float Shelter = 0.f, LampClock = 0.f;
 	TSet<int32> Built;               // squares made by the fallback, as layer * 1024 + index
 };

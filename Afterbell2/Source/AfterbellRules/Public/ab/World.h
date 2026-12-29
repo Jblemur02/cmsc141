@@ -12,6 +12,7 @@ constexpr float kTile = 128.f * kM;
 constexpr int kTiles = 32;
 constexpr float kGrid = 2.f * kM;           // terrain vertex spacing
 constexpr int kTileVerts = 65;
+constexpr float kDress = 16.f * kM;         // a square of dressing
 constexpr float kTideRise = 170.f;           // how far the harbor rises
 constexpr float kTideEdge = -1000.f * kM, kTideFade = 100.f * kM; // north of the edge the rivers stay level
 
@@ -74,6 +75,7 @@ class AFTERBELLRULES_API World : public IWorldProbe
 {
 public:
 	std::vector<Placement> items;
+	std::vector<Placement> giants;        // karst towers round the horizon: always shown, never streamed
 	std::vector<Thing> things;
 	std::vector<Encounter> encounters;
 	Arena arenas[kBosses];
@@ -90,6 +92,8 @@ public:
 	World& operator=(const World&) = delete;
 	/** Fills everything above. Deterministic. */
 	void Build();
+	/** Weeds, gravel, loose slabs, leaves and sacks on one 16 m square. Deterministic and only for show. Needs the solids. */
+	void Dress(int cx, int cy, std::vector<Placement>& out) const;
 	/** Prepares the collision grid used by the offline tests, the map preview and validation. */
 	void BuildSolids();
 

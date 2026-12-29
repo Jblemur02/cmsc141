@@ -7,6 +7,8 @@
 #include "Components/AudioComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -18,6 +20,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "ProceduralMeshComponent.h"
@@ -105,6 +109,54 @@ void AAbStage::BeginPlay()
 		Voice->RegisterComponent();
 		Voices.Add(Voice);
 	}
+	// The painted sky takes the place of the engine's own air and clouds.
+	const auto Follow = [this](UStaticMesh* Mesh)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetupAttachment(RootComponent);
+		C->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+		C->SetCanEverAffectNavigation(false);
+		C->SetCastShadow(false);
+		C->bAffectDistanceFieldLighting = false;
+		C->SetStaticMesh(Mesh);
+		C->RegisterComponent();
+		Heaven.Add(C);
+		return C;
+	};
+	if (Book->SkyDome && Book->Falling.Num() == 2)
+	{
+		Air->SetVisibility(false); Clouds->SetVisibility(false);
+		Sun->SetAtmosphereSunLight(false);
+		Follow(Book->SkyDome);
+		// The cards all start at one point and are thrown round the camera by their material, so they need a fair size to be drawn at all.
+		for (const TObjectPtr<UStaticMesh>& M : Book->Falling) { Follow(M)->SetBoundsScale(800.f); }
+	}
+	for (int32 I = 0; I < 26; ++I)
+	{
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetMobility(EComponentMobility::Movable);
+		L->SetupAttachment(RootComponent);
+		L->IntensityUnits = ELightUnits::Candelas;
+		L->SetIntensity(0.f);
+		L->SetSourceRadius(14.f);
+		L->SetCastShadows(false);
+		L->SetVisibility(false);
+		L->RegisterComponent();
+		Lights.Add(L);
+	}
+	Bulbs.SetNum(Lights.Num());
+	const auto Note = [this](const ab::Placement& P)
+	{
+		const FTransform At(FRotator(0.f, P.yaw, 0.f), AbTo::Vec(P.pos), AbTo::Vec(P.scale));
+		for (const ab::Glow& G : ab::GetPiece(P.piece).glows)
+		{
+			FLamp& L = AllLamps.AddDefaulted_GetRef();
+			L.Pos = At.TransformPosition(AbTo::Vec(G.pos)); L.Reach = G.reach; L.bRed = G.red; L.Layer = static_cast<uint8>(P.layer);
+		}
+	};
+	for (const ab::Placement& P : Host->Core().Map.items) { Note(P); }
+	Mountains();
 	Ambience.Voice = &Voices[0]; Music.Voice = &Voices[2]; Rush.Voice = &Voices[4];
 }
 
@@ -272,6 +324,13 @@ void AAbStage::Tick(float DeltaSeconds)
 	Mood(DeltaSeconds);
 	Loops(DeltaSeconds);
 	Fallback();
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (PC && PC->PlayerCameraManager)
+	{
+		const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+		Dressing(Eye);
+		Lamps(Eye, DeltaSeconds);
+	}
 }
 
 void AAbStage::Late(float DeltaSeconds)
@@ -282,6 +341,7 @@ void AAbStage::Late(float DeltaSeconds)
 	{
 		FAbCore& C = Host->Core();
 		const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+		for (UStaticMeshComponent* H : Heaven) { H->SetWorldLocation(Eye); }
 		const FRotationMatrix View(PC->PlayerCameraManager->GetCameraRotation());
 		C.Fx.Build(AbFrom::Vec(Eye), AbFrom::Vec(View.GetUnitAxis(EAxis::Y)), AbFrom::Vec(View.GetUnitAxis(EAxis::Z)), C.Game);
 		for (int32 Sheet = 0; Sheet < 3; ++Sheet)
@@ -411,6 +471,145 @@ void AAbStage::Mood(float DeltaSeconds)
 	Fog->SetFogInscatteringColor(Tint);
 	Grade->Settings.bOverride_WhiteTemp = true;
 	Grade->Settings.WhiteTemp = FMath::Lerp(Grade->Settings.WhiteTemp, L.Warmth, K);
+	Weather(L, AbTo::Vec(P), K);
+}
+
+void AAbStage::Weather(const FAbRegionLook& L, const FVector& Eye, float K)
+{
+	if (Heaven.Num() < 3 || !Book->Weather) { return; }
+	Now.SkyTop = FMath::Lerp(Now.SkyTop, L.SkyTop, K); Now.SkyLow = FMath::Lerp(Now.SkyLow, L.SkyLow, K); Now.SkyGlow = FMath::Lerp(Now.SkyGlow, L.SkyGlow, K);
+	Now.Wet = FMath::Lerp(Now.Wet, L.Wet, K); Now.Puddle = FMath::Lerp(Now.Puddle, L.Puddle, K); Now.Wind = FMath::Lerp(Now.Wind, L.Wind, K);
+	Now.Rain = FMath::Lerp(Now.Rain, L.Rain, K); Now.Snow = FMath::Lerp(Now.Snow, L.Snow, K);
+	// Under a roof the drops round the camera thin out.
+	const bool bCovered = Host->Core().Map.Ray(AbFrom::Vec(Eye + FVector(0.0, 0.0, 160.0)), AbFrom::Vec(Eye + FVector(0.0, 0.0, 1800.0))).hit;
+	Shelter = FMath::Lerp(Shelter, bCovered ? 1.f : 0.f, FMath::Min(K * 6.f, 1.f));
+	Heaven[1]->SetVisibility(Now.Rain > 0.02f); Heaven[2]->SetVisibility(Now.Snow > 0.02f);
+	Heaven[1]->SetCustomPrimitiveDataFloat(0, Now.Rain * FMath::Lerp(0.30f, 0.05f, Shelter));
+	Heaven[2]->SetCustomPrimitiveDataFloat(0, Now.Snow * FMath::Lerp(0.85f, 0.10f, Shelter));
+	if (UMaterialParameterCollectionInstance* W = GetWorld()->GetParameterCollectionInstance(Book->Weather))
+	{
+		W->SetScalarParameterValue(TEXT("Wet"), Now.Wet); W->SetScalarParameterValue(TEXT("Puddle"), Now.Puddle);
+		W->SetScalarParameterValue(TEXT("Rain"), Now.Rain); W->SetScalarParameterValue(TEXT("Wind"), Now.Wind);
+		W->SetVectorParameterValue(TEXT("SkyTop"), Now.SkyTop); W->SetVectorParameterValue(TEXT("SkyLow"), Now.SkyLow); W->SetVectorParameterValue(TEXT("SkyGlow"), Now.SkyGlow);
+		const FVector Way = -Sun->GetForwardVector();
+		W->SetVectorParameterValue(TEXT("SunWay"), FLinearColor(static_cast<float>(Way.X), static_cast<float>(Way.Y), static_cast<float>(Way.Z), 0.f));
+	}
+}
+
+void AAbStage::Mountains()
+{
+	UStaticMesh* Mesh = Book->Pieces.IsValidIndex(static_cast<int32>(ab::Piece::Karst)) ? Book->Pieces[static_cast<int32>(ab::Piece::Karst)].Get() : nullptr;
+	if (!Mesh) { return; }
+	UInstancedStaticMeshComponent* Set = NewObject<UInstancedStaticMeshComponent>(this);
+	Set->SetMobility(EComponentMobility::Static);
+	Set->SetupAttachment(RootComponent);
+	Set->SetStaticMesh(Mesh);
+	Set->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+	Set->SetCanEverAffectNavigation(false);
+	Set->RegisterComponent();
+	TArray<FTransform> Where;
+	for (const ab::Placement& P : Host->Core().Map.giants) { Where.Add(FTransform(FRotator(0.f, P.yaw, 0.f), AbTo::Vec(P.pos), AbTo::Vec(P.scale))); }
+	Set->AddInstances(Where, false, true);
+	Ground.Add(Set);
+}
+
+void AAbStage::Dressing(const FVector& Eye)
+{
+	// Four squares of dressing make one patch. One patch is made per frame, nearest first.
+	constexpr int32 Reach = 3;
+	constexpr double Wide = 2.0 * ab::kDress;
+	const FIntPoint Mid(FMath::FloorToInt32(Eye.X / Wide), FMath::FloorToInt32(Eye.Y / Wide));
+	const auto Off = [&Mid](const FIntPoint& P) { return FMath::Max(FMath::Abs(P.X - Mid.X), FMath::Abs(P.Y - Mid.Y)); };
+	for (int32 I = Patches.Num() - 1; I >= 0; --I)
+	{
+		if (Off(Patches[I].At) <= Reach + 1) { continue; }
+		for (UInstancedStaticMeshComponent* S : Patches[I].Sets) { S->ClearInstances(); S->SetVisibility(false); SpareGround.Add(S); }
+		Patches.RemoveAtSwap(I);
+	}
+	for (int32 R = 0; R <= Reach; ++R)
+	{
+		for (int32 X = Mid.X - R; X <= Mid.X + R; ++X)
+		{
+			for (int32 Y = Mid.Y - R; Y <= Mid.Y + R; ++Y)
+			{
+				const FIntPoint At(X, Y);
+				if (Off(At) != R || Patches.ContainsByPredicate([&At](const FPatch& P) { return P.At == At; })) { continue; }
+				Laid.clear();
+				for (int32 I = 0; I < 4; ++I) { Host->Core().Map.Dress(X * 2 + I % 2, Y * 2 + I / 2, Laid); }
+				TMap<int32, TArray<FTransform>> Where;
+				for (const ab::Placement& P : Laid) { Where.FindOrAdd(static_cast<int32>(P.piece)).Add(FTransform(FRotator(0.f, P.yaw, 0.f), AbTo::Vec(P.pos), AbTo::Vec(P.scale))); }
+				FPatch& Patch = Patches.AddDefaulted_GetRef();
+				Patch.At = At;
+				for (const TPair<int32, TArray<FTransform>>& Kind : Where)
+				{
+					UStaticMesh* Mesh = Book->Pieces.IsValidIndex(Kind.Key) ? Book->Pieces[Kind.Key].Get() : nullptr;
+					if (!Mesh) { continue; }
+					UInstancedStaticMeshComponent* S = SpareGround.Num() > 0 ? SpareGround.Pop() : nullptr;
+					if (!S)
+					{
+						S = NewObject<UInstancedStaticMeshComponent>(this);
+						S->SetMobility(EComponentMobility::Movable);
+						S->SetupAttachment(RootComponent);
+						S->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+						S->SetCanEverAffectNavigation(false);
+						S->bAffectDistanceFieldLighting = false;
+						S->SetCullDistances(5500, 8500);
+						S->RegisterComponent();
+						Ground.Add(S);
+					}
+					S->SetStaticMesh(Mesh);
+					S->SetVisibility(true);
+					S->AddInstances(Kind.Value, false, true);
+					Patch.Sets.Add(S);
+				}
+				return;
+			}
+		}
+	}
+}
+
+void AAbStage::Lamps(const FVector& Eye, float DeltaSeconds)
+{
+	// The nearest lanterns light what is round them. A lamp gives up its light only after it has faded, so nothing pops.
+	LampClock -= DeltaSeconds;
+	if (LampClock <= 0.f)
+	{
+		LampClock = 0.25f;
+		const auto& On = Host->Core().Map.layers;
+		TArray<TPair<double, int32>> Near;
+		for (int32 I = 0; I < AllLamps.Num(); ++I)
+		{
+			const double D = FVector::DistSquared(AllLamps[I].Pos, Eye);
+			if (D < FMath::Square(6500.0) && On.test(AllLamps[I].Layer)) { Near.Emplace(D, I); }
+		}
+		Near.Sort([](const TPair<double, int32>& A, const TPair<double, int32>& B) { return A.Key < B.Key; });
+		if (Near.Num() > Bulbs.Num()) { Near.SetNum(Bulbs.Num()); }
+		for (FBulb& B : Bulbs) { B.bKeep = Near.ContainsByPredicate([&B](const TPair<double, int32>& N) { return N.Value == B.Lamp; }); }
+		for (const TPair<double, int32>& N : Near)
+		{
+			if (Bulbs.ContainsByPredicate([&N](const FBulb& B) { return B.Lamp == N.Value; })) { continue; }
+			for (int32 I = 0; I < Bulbs.Num(); ++I)
+			{
+				if (Bulbs[I].bKeep || Bulbs[I].Power > 0.01f) { continue; }
+				const FLamp& L = AllLamps[N.Value];
+				Bulbs[I].Lamp = N.Value; Bulbs[I].bKeep = true;
+				Lights[I]->SetWorldLocation(L.Pos);
+				Lights[I]->SetAttenuationRadius(L.Reach);
+				Lights[I]->SetLightColor(L.bRed ? FLinearColor(1.f, 0.16f, 0.06f) : FLinearColor(1.f, 0.46f, 0.16f));
+				break;
+			}
+		}
+	}
+	const double Clock = GetWorld()->GetTimeSeconds();
+	for (int32 I = 0; I < Bulbs.Num(); ++I)
+	{
+		FBulb& B = Bulbs[I];
+		B.Power = FMath::FInterpConstantTo(B.Power, B.bKeep ? 1.f : 0.f, DeltaSeconds, 1.6f);
+		Lights[I]->SetVisibility(B.Power > 0.01f);
+		if (B.Power <= 0.01f || !AllLamps.IsValidIndex(B.Lamp)) { continue; }
+		const float Flicker = 1.f + 0.06f * static_cast<float>(FMath::Sin(Clock * 9.0 + B.Lamp * 1.7) + FMath::Sin(Clock * 23.0 + B.Lamp));
+		Lights[I]->SetIntensity(B.Power * Flicker * AllLamps[B.Lamp].Reach * 0.0055f);
+	}
 }
 
 void AAbStage::Fallback()

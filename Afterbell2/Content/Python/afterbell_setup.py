@@ -16,7 +16,9 @@ TEXTURES = BAKED + "/Textures"
 SOUNDS = BAKED + "/Sounds"
 LAYERS = ROOT + "/Data/Layers"
 MAP = ROOT + "/Maps/Afterbell"
-PATTERNS = ["Plain", "Tiles", "Planks", "Blocks", "Weave", "Ground", "Foliage", "Bark", "Swirl", "Water", "Paper"]
+SETS = ["Bark", "Blocks", "BlocksDark", "BlocksMoss", "Bronze", "Cloth", "Earth", "Grass", "Paper", "Plain", "Plaster", "Rock", "Rope", "Sand", "Slabs", "Snow", "Tile", "Timber", "TimberRed"]
+CARDS = ["Leaves", "Needles", "Weeds"]
+WEATHER = MATERIALS + "/MPC_Weather"
 
 lib = unreal.MaterialEditingLibrary
 assets = unreal.EditorAssetLibrary
@@ -69,18 +71,41 @@ def fetch(files, folder):
 # ---- Textures and materials ----
 
 def textures():
-    files = {}
-    for pattern in PATTERNS:
-        for kind in "DN":
-            name = "T_%s_%s" % (pattern, kind)
-            files[name] = content("Afterbell", "Import", name + ".png")
-    fetch(files, TEXTURES)
+    files = {"T_%s_%s" % (name, kind): name + "_" + kind + ".jpg" for name in SETS for kind in "CNM"}
+    files.update({"T_%s_C" % name: name + "_C.png" for name in CARDS})
+    files.update({"T_Water_N": "Water_N.png", "T_Swirl_D": "Swirl_D.png", "T_Noise_D": "Noise_D.png"})
+    fetch({name: content("Afterbell", "Import", "T_" + end) for name, end in files.items()}, TEXTURES)
     for name in files:
         texture = load(TEXTURES + "/" + name)
-        normal = name.endswith("_N")
-        texture.set_editor_property("srgb", False)
-        texture.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP if normal else unreal.TextureCompressionSettings.TC_MASKS)
-        texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD_NORMAL_MAP if normal else unreal.TextureGroup.TEXTUREGROUP_WORLD)
+        kind = name[-1]
+        card = name[2:-2] in CARDS
+        texture.set_editor_property("srgb", kind == "C")
+        texture.set_editor_property("compression_settings", {"C": unreal.TextureCompressionSettings.TC_DEFAULT, "N": unreal.TextureCompressionSettings.TC_NORMALMAP}.get(kind, unreal.TextureCompressionSettings.TC_MASKS))
+        texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_WORLD_NORMAL_MAP if kind == "N" else unreal.TextureGroup.TEXTUREGROUP_WORLD)
+        if card:
+            # Keeps thin leaves from vanishing with distance.
+            texture.set_editor_property("do_scale_mips_for_alpha_coverage", True)
+            texture.set_editor_property("alpha_coverage_thresholds", unreal.Vector4(0.0, 0.0, 0.0, 0.5))
+
+
+def weather():
+    """Values that the stage changes while playing and every surface reads: rain, wetness, wind and the sky's colours."""
+    book, _ = make(WEATHER, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    scalars, vectors = [], []
+    for name, value in (("Wet", 0.9), ("Puddle", 0.7), ("Rain", 1.0), ("Wind", 0.5)):
+        row = unreal.CollectionScalarParameter()
+        row.set_editor_property("parameter_name", name)
+        row.set_editor_property("default_value", value)
+        scalars.append(row)
+    for name, value in (("SkyTop", (0.44, 0.50, 0.53)), ("SkyLow", (0.62, 0.68, 0.70)), ("SkyGlow", (0.10, 0.10, 0.09)), ("SunWay", (0.5, 0.5, 0.7))):
+        row = unreal.CollectionVectorParameter()
+        row.set_editor_property("parameter_name", name)
+        row.set_editor_property("default_value", unreal.LinearColor(value[0], value[1], value[2], 1.0))
+        vectors.append(row)
+    if not book.get_scalar_parameter_names():
+        book.set_editor_property("scalar_parameters", scalars)
+        book.set_editor_property("vector_parameters", vectors)
+    return book
 
 
 class Graph:
@@ -119,23 +144,45 @@ class Graph:
     def colour(self, name, value):
         return self.node(unreal.MaterialExpressionVectorParameter, parameter_name=name, default_value=unreal.LinearColor(*value))
 
+    def kind(self, asset):
+        kinds = {"N": unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, "C": unreal.MaterialSamplerType.SAMPLERTYPE_COLOR}
+        return kinds.get(asset[-1], unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+
     def texture(self, name, asset, uv=None):
-        normal = asset.endswith("_N")
-        node = self.node(unreal.MaterialExpressionTextureSampleParameter2D, parameter_name=name, texture=load(TEXTURES + "/" + asset),
-                         sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL if normal else unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+        node = self.node(unreal.MaterialExpressionTextureSampleParameter2D, parameter_name=name, texture=load(TEXTURES + "/" + asset), sampler_type=self.kind(asset),
+                         sampler_source=unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
         if uv is not None:
             self.join(uv, node, "")  # texture coordinates are the first input
         return node
 
-    def code(self, text, inputs, width=1):
-        """A named HLSL node. `inputs` maps names to source nodes."""
+    def picture(self, asset):
+        """A whole texture for a code node, which samples it itself."""
+        return self.node(unreal.MaterialExpressionTextureObjectParameter, parameter_name=asset, texture=load(TEXTURES + "/" + asset), sampler_type=self.kind(asset))
+
+    def weather(self, name):
+        return self.node(unreal.MaterialExpressionCollectionParameter, collection=load(WEATHER), parameter_name=name)
+
+    def place(self):
+        """The point's place in the world as plain floats."""
+        where = self.node(unreal.MaterialExpressionTruncateLWC)
+        self.join(self.node(unreal.MaterialExpressionWorldPosition), where, "")
+        return where
+
+    def code(self, text, inputs, width=1, more=None):
+        """A named HLSL node. `inputs` maps names to source nodes, `more` maps extra outputs to their widths."""
         kinds = {1: unreal.CustomMaterialOutputType.CMOT_FLOAT1, 2: unreal.CustomMaterialOutputType.CMOT_FLOAT2, 3: unreal.CustomMaterialOutputType.CMOT_FLOAT3}
         pins = []
         for name in inputs:
             pin = unreal.CustomInput()
             pin.set_editor_property("input_name", name)
             pins.append(pin)
-        node = self.node(unreal.MaterialExpressionCustom, code=text, output_type=kinds[width], inputs=pins)
+        extra = []
+        for name, wide in (more or {}).items():
+            pin = unreal.CustomOutput()
+            pin.set_editor_property("output_name", name)
+            pin.set_editor_property("output_type", kinds[wide])
+            extra.append(pin)
+        node = self.node(unreal.MaterialExpressionCustom, code=text, output_type=kinds[width], inputs=pins, additional_outputs=extra)
         for name, source in inputs.items():
             self.join(source, node, name)
         return node
@@ -154,10 +201,15 @@ class Graph:
 
 P = unreal.MaterialProperty
 U = unreal.MaterialUsage
-# The same formulas as the offline preview, so both show the same surfaces.
-ALBEDO = "return saturate(Base * (0.35 + D.r * 1.5) * lerp(0.5, 1.0, D.b));"
-ROUGH = "return saturate(Rough * (0.6 + D.g * 0.8));"
-EMIT = "return Base * Glow * (0.4 + D.r);"
+# Rain darkens what it can soak into, and gloss follows. `Up` is the upward part of the surface's own direction.
+SOAK = """float Up = saturate(N.z * 1.2 + 0.35);
+float W = saturate(Wet * Up * Soak);
+float Pool = Puddle * saturate((N.z - 0.93) * 30.0) * saturate((Patch.r * 1.9 - 0.70 - M.b) * 9.0) * Soak;
+float3 Base = C * Tint.rgb * lerp(0.88, 1.12, Luck) * lerp(0.55, 1.0, M.r);
+Rough = saturate(lerp(M.g * RoughBy, M.g * RoughBy * 0.42, W));
+Rough = lerp(Rough, 0.04, Pool);
+Bump = normalize(lerp(T, float3(0, 0, 1), Pool * 0.97));
+return saturate(Base * lerp(1.0, 0.46, max(W, Pool)));"""
 # Fades a figure in and out with a fine dot pattern. It works with Nanite, shadows and every quality level.
 DITHER = """float2 Spot = Parameters.SvPosition.xy + 5.588238 * View.StateFrameIndexMod8;
 float Noise = frac(52.9829189 * frac(dot(Spot, float2(0.06711056, 0.00583715))));
@@ -166,19 +218,72 @@ return (Fade > 0.995 || Fade > Noise) ? 1.0 : 0.0;"""
 
 def master(name, two_sided, body):
     g = Graph(name, unreal.BlendMode.BLEND_MASKED if body else unreal.BlendMode.BLEND_OPAQUE, True, two_sided)
-    base = g.colour("Colour", (0.5, 0.5, 0.5, 1.0))
-    detail = g.texture("Detail", "T_Plain_D")
-    normal = g.texture("Normal", "T_Plain_N")
-    g.out(g.code(ALBEDO, {"Base": base, "D": detail}, 3), P.MP_BASE_COLOR)
-    g.out(g.code(ROUGH, {"Rough": g.scalar("Roughness", 0.7), "D": detail}), P.MP_ROUGHNESS)
+    place = g.place()
+    patch = g.texture("Patches", "T_Noise_D", g.code("return Here.xy / 2600.0;", {"Here": place}, 2))
+    luck = g.scalar("Luck", 0.5) if body else g.node(unreal.MaterialExpressionPerInstanceRandom)
+    out = g.code(SOAK, {
+        "C": g.texture("Colour", "T_Plain_C"), "T": g.texture("Normal", "T_Plain_N"), "M": g.texture("Masks", "T_Plain_M"), "Tint": g.colour("Tint", (1.0, 1.0, 1.0, 1.0)),
+        "RoughBy": g.scalar("Roughness", 1.0), "Soak": g.scalar("Soak", 0.6 if body else 1.0), "N": g.node(unreal.MaterialExpressionVertexNormalWS), "Patch": patch, "Luck": luck,
+        "Wet": g.weather("Wet"), "Puddle": g.weather("Puddle")}, 3, {"Rough": 1, "Bump": 3})
+    g.out(out, P.MP_BASE_COLOR)
+    g.out((out, "Rough"), P.MP_ROUGHNESS)
+    g.out((out, "Bump"), P.MP_NORMAL)
     g.out(g.scalar("Metal", 0.0), P.MP_METALLIC)
-    g.out(g.code(EMIT, {"Base": base, "Glow": g.scalar("Glow", 0.0), "D": detail}, 3), P.MP_EMISSIVE_COLOR)
-    g.out(normal, P.MP_NORMAL)
     if body:
         g.out(g.code(DITHER, {"Fade": g.scalar("Fade", 1.0, 0)}), P.MP_OPACITY_MASK)
         g.material.set_editor_property("opacity_mask_clip_value", 0.5)
-        return g.done(U.MATUSAGE_STATIC_MESH)
+        return g.done(U.MATUSAGE_STATIC_MESH, U.MATUSAGE_SKELETAL_MESH)
     return g.done(U.MATUSAGE_INSTANCED_STATIC_MESHES, U.MATUSAGE_NANITE, U.MATUSAGE_STATIC_MESH)
+
+
+def glowing(name, body):
+    """Lit paper, embers and spirit light. Paper is brightest where you look straight through it at the flame."""
+    g = Graph(name, unreal.BlendMode.BLEND_MASKED if body else unreal.BlendMode.BLEND_OPAQUE, True, False)
+    picture, tint, glow = g.texture("Colour", "T_Plain_C"), g.colour("Tint", (1.0, 0.2, 0.1, 1.0)), g.scalar("Glow", 3.0)
+    rim = g.node(unreal.MaterialExpressionFresnel, exponent=1.6, base_reflect_fraction=0.0)
+    g.out(g.code("return saturate(C * Tint.rgb * 0.5);", {"C": picture, "Tint": tint}, 3), P.MP_BASE_COLOR)
+    g.out(g.scalar("Roughness", 0.6), P.MP_ROUGHNESS)
+    g.out(g.code("return C * C * Tint.rgb * Glow * lerp(1.5, 0.35, saturate(Rim));", {"C": picture, "Tint": tint, "Glow": glow, "Rim": rim}, 3), P.MP_EMISSIVE_COLOR)
+    if body:
+        g.out(g.code(DITHER, {"Fade": g.scalar("Fade", 1.0, 0)}), P.MP_OPACITY_MASK)
+        g.material.set_editor_property("opacity_mask_clip_value", 0.5)
+        return g.done(U.MATUSAGE_STATIC_MESH, U.MATUSAGE_SKELETAL_MESH)
+    return g.done(U.MATUSAGE_INSTANCED_STATIC_MESHES, U.MATUSAGE_NANITE, U.MATUSAGE_STATIC_MESH)
+
+
+def cards():
+    """Leaves, needles and weeds: cut-out pictures that let light through and move in the wind."""
+    g = Graph("M_KitCard", unreal.BlendMode.BLEND_MASKED, True, True)
+    g.material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    g.material.set_editor_property("opacity_mask_clip_value", 0.4)
+    picture, tint = g.texture("Colour", "T_Leaves_C"), g.colour("Tint", (1.0, 1.0, 1.0, 1.0))
+    wet, luck = g.weather("Wet"), g.node(unreal.MaterialExpressionPerInstanceRandom)
+    base = g.code("return C * Tint.rgb * lerp(0.72, 1.15, Luck) * lerp(1.0, 0.62, Wet);", {"C": picture, "Tint": tint, "Wet": wet, "Luck": luck}, 3)
+    g.out(base, P.MP_BASE_COLOR)
+    g.out(g.code("return Base * 0.55;", {"Base": base}, 3), P.MP_SUBSURFACE_COLOR)
+    g.out((picture, "A"), P.MP_OPACITY_MASK)
+    g.out(g.code("return lerp(0.75, 0.36, Wet);", {"Wet": wet}), P.MP_ROUGHNESS)
+    g.out(g.code("float S = Time * 1.7 + Here.x * 0.011 + Here.y * 0.007; float K = Sway * Wind * saturate(1.0 - UV.y); return float3(sin(S) + 0.5 * sin(S * 2.3 + 1.0), cos(S * 0.8), -0.25) * K;",
+                 {"Time": g.node(unreal.MaterialExpressionTime), "Here": g.place(), "Sway": g.scalar("Sway", 4.0), "Wind": g.weather("Wind"), "UV": g.node(unreal.MaterialExpressionTextureCoordinate)}, 3), P.MP_WORLD_POSITION_OFFSET)
+    return g.done(U.MATUSAGE_INSTANCED_STATIC_MESHES, U.MATUSAGE_NANITE, U.MATUSAGE_STATIC_MESH)
+
+
+# Rings that spread where drops land. Metres in, a small slope out.
+RIPPLE = """struct FRipple { float2 At(float2 P, float T)
+{
+  float2 Sum = 0;
+  for (int I = 0; I < 3; ++I)
+  {
+    float2 Q = P * (2.1 + I * 1.1) + I * 17.31, Cell = floor(Q), F = frac(Q) - 0.5;
+    float3 H = frac(sin(float3(dot(Cell, float2(127.1, 311.7)), dot(Cell, float2(269.5, 183.3)), dot(Cell, float2(419.2, 371.9)))) * 43758.5453);
+    float Age = frac(T * 1.1 + H.x);
+    float2 O = F - (H.yz - 0.5) * 0.5;
+    float D = max(length(O), 0.001), Far = D - Age * 0.42;
+    Sum += O / D * sin(Far * 62.0) * smoothstep(0.07, 0.0, abs(Far)) * (1.0 - Age);
+  }
+  return Sum;
+} }; FRipple Ripples;
+"""
 
 
 def water():
@@ -189,9 +294,9 @@ def water():
     one = g.code("return UV + Time * float2(0.021, 0.013);", {"UV": uv, "Time": clock}, 2)
     two = g.code("return UV * 0.63 + Time * float2(-0.014, 0.019);", {"UV": uv, "Time": clock}, 2)
     a, b = g.texture("Normal", "T_Water_N", one), g.texture("NormalSlow", "T_Water_N", two)
-    detail = g.texture("Detail", "T_Water_D", two)
-    g.out(g.code("return normalize(float3((A.xy + B.xy) * 0.5, A.z + B.z));", {"A": a, "B": b}, 3), P.MP_NORMAL)
-    g.out(g.code("return saturate(Base * (0.6 + D.r * 0.9));", {"Base": base, "D": detail}, 3), P.MP_BASE_COLOR)
+    g.out(g.code(RIPPLE + "float Near = saturate(1.0 - Depth / 4000.0); float2 R = Near > 0.0 ? Ripples.At(UV * 9.0, Time) * Rain * Near * 0.35 : 0.0; return normalize(float3((A.xy + B.xy) * 0.5 + R, A.z + B.z));",
+                 {"A": a, "B": b, "UV": uv, "Time": clock, "Rain": g.weather("Rain"), "Depth": g.node(unreal.MaterialExpressionPixelDepth)}, 3), P.MP_NORMAL)
+    g.out(g.code("return Base.rgb;", {"Base": base}, 3), P.MP_BASE_COLOR)
     g.out(g.scalar("Roughness", 0.06), P.MP_ROUGHNESS)
     g.out(g.scalar("Specular", 0.6), P.MP_SPECULAR)
     # The harbor tide. Keep this in step with World::TideShare: full height 100 m south of x = -1000 m.
@@ -214,18 +319,121 @@ def lava():
     return g.done(U.MATUSAGE_INSTANCED_STATIC_MESHES, U.MATUSAGE_STATIC_MESH)
 
 
+# The ground. Weights come with the vertices: red paving, green grass, blue rock, alpha snow, and what is left is earth.
+LAND = RIPPLE + """float2 Metres = UV * 5.0;
+float3 V = normalize(Toward);
+float4 Far = Texture2DSample(Noise, SHARED, Metres / 61.0);
+float4 Mid = Texture2DSample(Noise, SHARED, Metres / 13.0 + 0.37);
+float3 Weights = pow(max(Colour.rgb, 0.0), 2.2);
+float Paved = Weights.r, Grass = Weights.g, Rock = Weights.b, Snow = Share;
+float Coast = saturate((170.0 - Here.z) / 60.0) * (1.0 - Paved);
+float Ash = saturate((520.0 - length(Here.xy / 100.0 - float2(380.0, -1260.0))) / 130.0);
+float2 A = Metres / 6.0;
+float Close = saturate(1.0 - Depth / 2600.0);
+BRANCH if (Paved > 0.3 && Close > 0.0)
+{
+  // Sinks the joints and broken edges between the stones.
+  float2 Step = V.xy / max(V.z, 0.22) * (0.011 * Close / 12.0);
+  float Level = 1.0;
+  float2 Dx = ddx(A), Dy = ddy(A);
+  [loop] for (int I = 0; I < 12; ++I)
+  {
+    if (Level <= SlabsM.SampleGrad(SHARED, A, Dx, Dy).b) { break; }
+    Level -= 1.0 / 12.0; A -= Step;
+  }
+}
+float3 C1 = Texture2DSample(SlabsC, SHARED, A).rgb, M1 = Texture2DSample(SlabsM, SHARED, A).rgb; float2 N1 = UnpackNormalMap(Texture2DSample(SlabsN, SHARED, A)).xy;
+float2 E = Metres / 4.0;
+float3 C2 = Texture2DSample(EarthC, SHARED, E).rgb, M2 = Texture2DSample(EarthM, SHARED, E).rgb; float2 N2 = UnpackNormalMap(Texture2DSample(EarthN, SHARED, E)).xy;
+float3 C3 = Texture2DSample(GrassC, SHARED, E * 1.03).rgb, M3 = Texture2DSample(GrassM, SHARED, E * 1.03).rgb; float2 N3 = UnpackNormalMap(Texture2DSample(GrassN, SHARED, E * 1.03)).xy;
+float3 C5 = Texture2DSample(SnowC, SHARED, E).rgb, M5 = Texture2DSample(SnowM, SHARED, E).rgb; float2 N5 = UnpackNormalMap(Texture2DSample(SnowN, SHARED, E)).xy;
+float3 C6 = Texture2DSample(SandC, SHARED, E).rgb, M6 = Texture2DSample(SandM, SHARED, E).rgb; float2 N6 = UnpackNormalMap(Texture2DSample(SandN, SHARED, E)).xy;
+// Rock faces are painted from the side as well, so cliffs do not smear.
+float3 G = normalize(Normal), Face = pow(abs(G), 4.0); Face /= Face.x + Face.y + Face.z;
+float2 Px = float2(Here.y, -Here.z) / 800.0, Py = float2(Here.x, -Here.z) / 800.0, Pz = Metres / 8.0;
+float3 C4 = Texture2DSample(RockC, SHARED, Px).rgb * Face.x + Texture2DSample(RockC, SHARED, Py).rgb * Face.y + Texture2DSample(RockC, SHARED, Pz).rgb * Face.z;
+float3 M4 = Texture2DSample(RockM, SHARED, Px).rgb * Face.x + Texture2DSample(RockM, SHARED, Py).rgb * Face.y + Texture2DSample(RockM, SHARED, Pz).rgb * Face.z;
+float2 Nx = UnpackNormalMap(Texture2DSample(RockN, SHARED, Px)).xy, Ny = UnpackNormalMap(Texture2DSample(RockN, SHARED, Py)).xy, Nz = UnpackNormalMap(Texture2DSample(RockN, SHARED, Pz)).xy;
+float3 Turn4 = float3(0, Nx.x, -Nx.y) * Face.x + float3(Ny.x, 0, -Ny.y) * Face.y + float3(Nz, 0) * Face.z;
+// Worn streets lose their stones to mud in places, and grass gives way to earth.
+float Lost = saturate((Far.g * 0.6 + Mid.r * 0.55 - 0.66) * 7.0);
+float W1 = Paved * (1.0 - Lost * 0.92), W3 = Grass * saturate(1.25 - Lost * 0.7), W4 = Rock, W5 = Snow, W6 = Coast * 1.4, W2 = max(0.0, 1.0 - Paved - Grass - Rock - Snow) + Paved * Lost + Grass * Lost * 0.5;
+float H1 = W1 * (0.35 + M1.b), H2 = W2 * (0.30 + M2.b), H3 = W3 * (0.35 + M3.b), H4 = W4 * (0.4 + M4.b), H5 = W5 * (0.5 + M5.b), H6 = W6 * (0.4 + M6.b);
+float Top = max(max(max(H1, H2), max(H3, H4)), max(H5, H6)) - 0.13;
+W1 = max(H1 - Top, 0.0); W2 = max(H2 - Top, 0.0); W3 = max(H3 - Top, 0.0); W4 = max(H4 - Top, 0.0); W5 = max(H5 - Top, 0.0); W6 = max(H6 - Top, 0.0);
+float Total = 1.0 / max(W1 + W2 + W3 + W4 + W5 + W6, 0.0001);
+W1 *= Total; W2 *= Total; W3 *= Total; W4 *= Total; W5 *= Total; W6 *= Total;
+float3 C = C1 * W1 + C2 * W2 + C3 * W3 + C4 * W4 + C5 * W5 + C6 * W6, M = M1 * W1 + M2 * W2 + M3 * W3 + M4 * W4 + M5 * W5 + M6 * W6;
+float3 Turn = float3(N1 * W1 + N2 * W2 + N3 * W3 + N5 * W5 + N6 * W6, 0) + Turn4 * W4;
+C *= lerp(0.72, 1.22, Far.r) * lerp(0.86, 1.12, Mid.g);
+C = lerp(C, dot(C, float3(0.3, 0.6, 0.1)) * float3(0.42, 0.37, 0.36), Ash * (1.0 - W5));
+float Soaked = Wet * (1.0 - W5) * saturate(G.z * 1.3);
+float Pool = Puddle * saturate((G.z - 0.955) * 40.0) * (W1 + W2) * saturate((Mid.b * 0.75 + Far.b * 0.85 - 0.60 - M.b * 0.8) * 8.0);
+float2 Rings = 0;
+BRANCH if (Rain * Pool * Close > 0.01) { Rings = Ripples.At(Metres, Time) * Rain * Close; }
+Turn = lerp(Turn, float3(Rings * 0.22, 0), Pool * 0.97);
+Bump = normalize(G + Turn * 1.15);
+Rough = lerp(lerp(M.g, M.g * 0.40, Soaked), 0.03, Pool);
+return saturate(C * lerp(0.6, 1.0, M.r) * lerp(1.0, 0.45, max(Soaked, Pool)));""".replace("SHARED", "View.MaterialTextureBilinearWrapedSampler")  # nineteen pictures, more than there are sampler slots
+
+
 def land():
     g = Graph("M_Land")
+    g.material.set_editor_property("tangent_space_normal", False)
     tint = g.node(unreal.MaterialExpressionVertexColor)
-    soil, paved = g.texture("Soil", "T_Ground_D"), g.texture("Paving", "T_Blocks_D")
-    soil_n, paved_n = g.texture("SoilNormal", "T_Ground_N"), g.texture("PavingNormal", "T_Blocks_N")
-    share = (tint, "A")
-    g.out(g.code("float3 D = lerp(Soil, Paved, Share); float3 Base = pow(max(Tint, 0.0001), 2.2); return saturate(Base * (0.35 + D.r * 1.5) * lerp(0.5, 1.0, D.b));",
-                 {"Tint": tint, "Soil": soil, "Paved": paved, "Share": share}, 3), P.MP_BASE_COLOR)
-    g.out(g.code("return lerp(0.92, 0.5, Share) * (0.6 + lerp(Soil.g, Paved.g, Share) * 0.8);", {"Soil": soil, "Paved": paved, "Share": share}), P.MP_ROUGHNESS)
-    g.out(g.code("return normalize(lerp(Soil, Paved, Share));", {"Soil": soil_n, "Paved": paved_n, "Share": share}, 3), P.MP_NORMAL)
+    inputs = {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Toward": g.node(unreal.MaterialExpressionCameraVectorWS), "Here": g.place(), "Depth": g.node(unreal.MaterialExpressionPixelDepth),
+              "Colour": tint, "Share": (tint, "A"), "Normal": g.node(unreal.MaterialExpressionVertexNormalWS), "Time": g.node(unreal.MaterialExpressionTime)}
+    for name in ("Wet", "Puddle", "Rain"):
+        inputs[name] = g.weather(name)
+    inputs["Noise"] = g.picture("T_Noise_D")
+    for name in ("Slabs", "Earth", "Grass", "Rock", "Snow", "Sand"):
+        for kind in "CNM":
+            inputs[name + kind] = g.picture("T_%s_%s" % (name, kind))
+    out = g.code(LAND, inputs, 3, {"Rough": 1, "Bump": 3})
+    g.out(out, P.MP_BASE_COLOR)
+    g.out((out, "Rough"), P.MP_ROUGHNESS)
+    g.out((out, "Bump"), P.MP_NORMAL)
     # The distant stand-ins draw the same squares as instances.
     return g.done(U.MATUSAGE_STATIC_MESH, U.MATUSAGE_INSTANCED_STATIC_MESHES)
+
+
+def heavens():
+    """The painted sky: slow cloud over two colours, with a soft light where the sun hides."""
+    g = Graph("M_Sky", unreal.BlendMode.BLEND_OPAQUE, False, True)
+    g.material.set_editor_property("is_sky", True)
+    g.out(g.code("""float3 D = -normalize(Toward);
+float Up = saturate(D.z);
+float2 P = D.xy / (D.z + 0.22);
+float4 A = Texture2DSampleLevel(Noise, NoiseSampler, P * 0.085 + Time * float2(0.0011, 0.0006), 0), B = Texture2DSampleLevel(Noise, NoiseSampler, P * 0.23 + A.rg * 0.10 - Time * float2(0.0007, 0.0016), 0);
+float Cloud = saturate(A.r * 0.62 + B.g * 0.38);
+float Shape = smoothstep(0.28, 0.72, Cloud);
+float3 Base = lerp(Low.rgb, Top.rgb, pow(Up, 0.55)) * lerp(0.66, 1.18, lerp(0.62, Shape, saturate(D.z * 5.0)));
+float Sun = saturate(dot(D, normalize(Way.rgb)));
+return Base + Glow.rgb * (pow(Sun, 5.0) * 0.8 + pow(Sun, 60.0) * 2.0) * lerp(1.2, 0.5, Shape);""",
+                 {"Toward": g.node(unreal.MaterialExpressionCameraVectorWS), "Noise": g.picture("T_Noise_D"), "Time": g.node(unreal.MaterialExpressionTime), "Low": g.weather("SkyLow"),
+                  "Top": g.weather("SkyTop"), "Glow": g.weather("SkyGlow"), "Way": g.weather("SunWay")}, 3), P.MP_EMISSIVE_COLOR)
+    return g.done(U.MATUSAGE_STATIC_MESH)
+
+
+def falling(name, size, fall, wide, long, power, wobble):
+    """Rain or snow: a box of cards that wraps round the camera. Each card's colour holds its own place in the box."""
+    g = Graph(name, unreal.BlendMode.BLEND_TRANSLUCENT, False, True)
+    tint = g.node(unreal.MaterialExpressionVertexColor)
+    uv, clock, wind = g.node(unreal.MaterialExpressionTextureCoordinate), g.node(unreal.MaterialExpressionTime), g.weather("Wind")
+    eye = g.node(unreal.MaterialExpressionTruncateLWC)
+    g.join(g.node(unreal.MaterialExpressionCameraPositionWS), eye, "")
+    g.out(g.code("""float Pace = lerp(0.8, 1.25, Seed);
+float3 Fall = float3(190.0 * Wind, 120.0 * Wind, -%.1f) * Pace;
+float3 Box = %.1f;
+float3 Way = normalize(Fall);
+float3 At = Eye + (frac(Own + (Fall * Time - Eye) / Box) - 0.5) * Box + float3(sin(Time * 1.9 + Seed * 40.0), cos(Time * 1.6 + Seed * 23.0), 0) * %.1f;
+float3 Side = normalize(cross(Way, normalize(At - Eye)));
+return At + Side * (UV.x - 0.5) * %.2f + Way * (UV.y - 0.5) * %.1f - Here;""" % (fall, size, wobble, wide, long),
+                 {"Own": tint, "Seed": (tint, "A"), "Eye": eye, "Time": clock, "Wind": wind, "UV": uv, "Here": g.place()}, 3), P.MP_WORLD_POSITION_OFFSET)
+    g.out(g.code("return Low.rgb * %.2f;" % power, {"Low": g.weather("SkyLow")}, 3), P.MP_EMISSIVE_COLOR)
+    g.out(g.code("float X = 1.0 - abs(UV.x * 2.0 - 1.0), Y = sin(UV.y * 3.1416); return saturate(X * Y * Fade * saturate((Depth - 60.0) / 160.0));",
+                 {"UV": uv, "Fade": g.scalar("Fade", 0.0, 0), "Depth": g.node(unreal.MaterialExpressionPixelDepth)}), P.MP_OPACITY)
+    return g.done(U.MATUSAGE_STATIC_MESH)
 
 
 def veil():
@@ -265,23 +473,44 @@ def instance(path, parent):
 
 
 def materials(book):
+    book.set_editor_property("weather", weather())
     kit = {side: master("M_Kit" + ("Thin" if side else ""), side, False) for side in (False, True)}
     body = {side: master("M_Body" + ("Thin" if side else ""), side, True) for side in (False, True)}
+    glow = {"Kit": glowing("M_KitGlow", False), "Body": glowing("M_BodyGlow", True)}
+    leaf = cards()
     special = {"Water": water(), "Lava": lava()}
     lists = {"Kit": [], "Body": []}
     for row in bake.material_rows():
-        name, r, g, b, rough, metal, glow, pattern, thin = row.split("|")
+        name, r, g, b, rough, metal, shine, paint, tr, tg, tb, thin = row.split("|")
+        plain = paint == "Plain"
         for family, masters in (("Kit", kit), ("Body", body)):
             parent = special.get(name) if family == "Kit" else None
-            made = instance("%s/%s/MI_%s_%s" % (MATERIALS, family, family, name), parent or masters[thin == "1"])
-            lib.set_material_instance_vector_parameter_value(made, "Colour", unreal.LinearColor(float(r), float(g), float(b), 1.0))
-            lib.set_material_instance_scalar_parameter_value(made, "Roughness", float(rough))
-            if not parent:
-                lib.set_material_instance_scalar_parameter_value(made, "Metal", float(metal))
-                lib.set_material_instance_texture_parameter_value(made, "Detail", load("%s/T_%s_D" % (TEXTURES, pattern)))
-                lib.set_material_instance_texture_parameter_value(made, "Normal", load("%s/T_%s_N" % (TEXTURES, pattern)))
-            if not parent or name == "Lava":
-                lib.set_material_instance_scalar_parameter_value(made, "Glow", float(glow))
+            card = paint in CARDS and family == "Kit"
+            lit = float(shine) > 0.0 and not parent
+            made = instance("%s/%s/MI_%s_%s" % (MATERIALS, family, family, name), parent or (glow[family] if lit else leaf if card else masters[thin == "1"]))
+            scalar = lambda key, value: lib.set_material_instance_scalar_parameter_value(made, key, float(value))
+            if parent:
+                lib.set_material_instance_vector_parameter_value(made, "Colour", unreal.LinearColor(float(r), float(g), float(b), 1.0))
+                scalar("Roughness", rough)
+                if name == "Lava":
+                    scalar("Glow", shine)
+            else:
+                if paint in CARDS and family == "Body":
+                    paint = "Cloth"
+                lib.set_material_instance_vector_parameter_value(made, "Tint", unreal.LinearColor(float(tr), float(tg), float(tb), 1.0))
+                lib.set_material_instance_texture_parameter_value(made, "Colour", load("%s/T_%s_C" % (TEXTURES, paint)))
+                if card:
+                    scalar("Sway", 9.0 if paint == "Weeds" else 3.0)
+                elif lit:
+                    scalar("Glow", shine)
+                else:
+                    lib.set_material_instance_texture_parameter_value(made, "Normal", load("%s/T_%s_N" % (TEXTURES, paint)))
+                    lib.set_material_instance_texture_parameter_value(made, "Masks", load("%s/T_%s_M" % (TEXTURES, paint)))
+                    # The plain set is mid grey in every way, so its own table value decides the gloss.
+                    scalar("Roughness", float(rough) * 2.0 if plain else 1.0)
+                    scalar("Metal", metal)
+                    if plain and name != "Snow":
+                        scalar("Soak", 0.35)
             lib.update_material_instance(made)
             lists[family].append(made)
     veils = []
@@ -297,6 +526,7 @@ def materials(book):
     book.set_editor_property("veil_materials", veils)
     book.set_editor_property("effect_materials", effects())
     book.set_editor_property("land_material", land())
+    book.set_editor_property("sky_materials", [heavens(), falling("M_Rain", 1500.0, 1150.0, 0.55, 58.0, 1.15, 0.0), falling("M_Snow", 1500.0, 130.0, 1.6, 1.6, 1.5, 26.0)])
 
 
 # ---- Sound ----
@@ -423,6 +653,8 @@ def main(rebuild_map=False):
     save()
     say("%d kit meshes" % bake.bake_kit())
     say("%d figure and gear meshes" % bake.bake_figures())
+    if not bake.bake_sky():
+        raise RuntimeError("The sky and rain shapes failed")
     save()
     for first in range(0, 32, 4):
         say("land rows %d to %d: %d squares" % (first, first + 3, bake.bake_land(first, first + 3)))

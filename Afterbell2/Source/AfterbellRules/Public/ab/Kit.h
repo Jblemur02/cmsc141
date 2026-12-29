@@ -11,7 +11,8 @@ enum class Mat : uint8_t
 	ClothRed, ClothTeal, ClothCream, ClothBlue, Bronze, Gold, LanternGlow, Earth, Grass, Leaf, Maple, Bark, DeadBark,
 	Snow, Ice, Basalt, Lava, Water, Mirror, Porcelain, PorcelainBlue, Rope, Rock, Sand, Sail,
 	SpiritCyan, SpiritGold, SpiritViolet,
-	Skin, Hair, Ivory, Ink, Hakama, Leather, RobeRed, ArmorDark, Mask, Steel, SkinPale, ClothGrey, Fur, Count
+	Skin, Hair, Ivory, Ink, Hakama, Leather, RobeRed, ArmorDark, Mask, Steel, SkinPale, ClothGrey, Fur,
+	PaperDim, LanternRed, Needles, Weeds, Flame, Count
 };
 constexpr int kMats = static_cast<int>(Mat::Count);
 enum class Pattern : uint8_t { Plain, Tiles, Planks, Blocks, Weave, Ground, Foliage, Bark, Swirl, Water, Paper };
@@ -25,6 +26,9 @@ struct MatDef
 	bool twoSided;
 };
 AFTERBELLRULES_API const MatDef& GetMat(Mat m);
+/** How a material is painted: a texture set from Tools/Art and a tint on top of it. */
+struct PaintDef { const char* set; float r, g, b; };
+AFTERBELLRULES_API const PaintDef& GetPaint(Mat m);
 
 struct Vec2 { float x = 0.f, y = 0.f; };
 struct MeshPart
@@ -52,10 +56,19 @@ struct Hull
 	float Depth(const Vec3& p, float grow, float tall, Vec3& normal) const;
 };
 
+/** A light that hangs in a model, in its own space. */
+struct Glow { Vec3 pos; float reach = 700.f; bool red = true; };
+
+/** How far weather has pushed a point of a rock face out, in centimetres. */
+float Weathering(const Vec3& p, float size);
+
 struct AFTERBELLRULES_API Builder
 {
 	std::vector<MeshPart> parts;
 	std::vector<Hull> solids;
+	std::vector<Glow> glows;
+	/** Models every tile, board and leaf. Only the asset bake asks for it: solids are the same either way. */
+	bool fine = false;
 
 	MeshPart& Part(Mat m);
 	/** Triangles are wound for Unreal: clockwise when seen from the front. */
@@ -72,6 +85,31 @@ struct AFTERBELLRULES_API Builder
 	void Lantern(const Vec3& top, float s);
 	void SolidBox(const Vec3& centre, const Vec3& half, const Rot& r = {}, uint32_t tags = 0);
 	void SolidHull(const std::vector<Vec3>& pts, uint32_t tags = 0);
+
+	// The detailed shapes, in Detail.cpp.
+	struct Slope
+	{
+		Vec3 eave, along, out;           // a point on the building's axis at eave height, and two unit directions
+		float half0 = 0.f, half1 = 0.f;  // half widths at the eave and at the top
+		float dist0 = 0.f, dist1 = 0.f;  // distance from the axis at the eave and at the top
+		float rise = 0.f, bend = 1.f, lift = 0.f, flare = 0.f, wall = 0.f;
+		Vec3 At(float u, float v) const;
+	};
+	struct Knot { Vec3 p; float w = 1.f; };
+	void Put(Mat m, const Vec3 (&p)[3], const Vec3 (&n)[3], const Vec2 (&t)[3]);
+	void Sheet(Mat m, const std::vector<Vec3>& pos, const std::vector<Vec2>& uv, int cols, int rows, const Vec3& facing, bool both = false);
+	void Bevel(Mat m, const Vec3& centre, const Vec3& half, const Rot& r = {}, float cut = 1.2f);
+	void Boards(Mat m, const Vec3& centre, const Vec3& half, const Rot& r, float wide = 26.f);
+	void Craggy(Mat m, const Vec3& centre, const Vec3& half, const Rot& r, float rough);
+	void Boulder(Mat m, const Vec3& at, const Vec3& r, uint32_t seed, int seg, int rings);
+	void Sweep(Mat m, const std::vector<Knot>& path, const std::vector<Vec2>& shape, const Vec3& up);
+	void Tiles(const Slope& s);
+	void Hip(const Slope& s, float side);
+	void Limb(Mat m, const std::vector<Knot>& path, int sides);
+	void FineBox(Mat m, const Vec3& centre, const Vec3& half, const Rot& r);
+	void FineRoof(const Vec3& eave, float hx, float hy, float rise, float ridge, float lift);
+	void FineLantern(const Vec3& top, float s, bool red);
+	void FineCloth(Mat m, const std::vector<Vec3>& line, const Vec3& across, float width);
 };
 
 enum class Piece : uint8_t
@@ -81,7 +119,9 @@ enum class Piece : uint8_t
 	Cedar, CedarSmall, Maple, DeadTree, Rock, Cliff, Boulder, Torii, Statue, Waterfall, WaterSheet,
 	Junk, JunkWreck, ArchRuin, TowerRuin, Torch, Bollard, Furnace, Chimney, Rail, LavaSheet, MirrorFloor,
 	Shrine, HiddenShrine, Lookout, RegionBell, Island, Column, Slab, Aqueduct, Monastery, SnowDrift, ArenaStone, ArenaDeck,
-	Ferry, FlatRoofHall, Quay, Terrace, Winch, Lamp, LampLit, Seal, Count
+	Ferry, FlatRoofHall, Quay, Terrace, Winch, Lamp, LampLit, Seal,
+	// Dressing: small things without collision that World::Dress scatters, and the far karst towers.
+	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Count
 };
 constexpr int kPieces = static_cast<int>(Piece::Count);
 struct KitMesh
@@ -89,8 +129,11 @@ struct KitMesh
 	const char* id = "";
 	std::vector<MeshPart> parts;
 	std::vector<Hull> solids;
+	std::vector<Glow> glows;
 	Vec3 lo, hi;
 	size_t Triangles() const { size_t n = 0; for (const MeshPart& p : parts) { n += p.idx.size() / 3; } return n; }
 };
 AFTERBELLRULES_API const KitMesh& GetPiece(Piece p);
+/** The same piece with every detail modelled. Slow to make, so only the asset bake and the previews use it. */
+AFTERBELLRULES_API KitMesh MakeFine(Piece p);
 } // namespace ab

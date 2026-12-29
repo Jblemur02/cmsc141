@@ -8,6 +8,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
@@ -29,7 +30,7 @@ void UAbTour::OnWorldBeginPlay(UWorld& World)
 	Host = UAbHost::Get(&World);
 	if (!Host || !Host->Ready()) { UE_LOG(LogAfterbell, Error, TEXT("Tour: the game is not ready. %s"), Host ? *Host->Problem() : TEXT("No host.")); return; }
 	IFileManager::Get().MakeDirectory(*(FPaths::ProjectSavedDir() / TEXT("Tour")), true);
-	if (IConsoleVariable* Cap = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) { Cap->Set(0, ECVF_SetByCode); }
+	if (IConsoleVariable* Cap = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) { Cap->Set(60, ECVF_SetByCode); }
 	Plan();
 	At = 0;
 	Host->Pilot = [this](FAbCore& C) { if (Stops.IsValidIndex(At) && bEntered && Stops[At].Drive) { Stops[At].Drive(C, Spent); } };
@@ -58,6 +59,27 @@ void UAbTour::Plan()
 	};
 	const auto Page = [](ab::Page P) { return [P](FAbCore& C) { C.Screens.Home(P); }; };
 
+	// -AfterbellViews=<file> stands the hero at chosen places instead: one line each, name, metres north, metres east, yaw, pitch.
+	FString ViewFile;
+	if (FParse::Value(FCommandLine::Get(), TEXT("AfterbellViews="), ViewFile))
+	{
+		TArray<FString> Lines;
+		FFileHelper::LoadFileToStringArray(Lines, *ViewFile);
+		Add(TEXT("title"), 2.f, nullptr);
+		Add(TEXT("intro"), 2.f, [](FAbCore& C) { C.Screens.wants.push_back({ab::Want::New, 0}); });
+		Add(TEXT("start"), 3.f, [](FAbCore& C) { C.Game.SkipIntro(); C.Game.duel.invincible = true; });
+		for (const FString& Line : Lines)
+		{
+			TArray<FString> W;
+			Line.ParseIntoArrayWS(W);
+			if (W.Num() < 5) { continue; }
+			const float X = FCString::Atof(*W[1]) * 100.f, Y = FCString::Atof(*W[2]) * 100.f, Yaw = FCString::Atof(*W[3]), Pitch = FCString::Atof(*W[4]);
+			const bool bFight = W.Num() > 5 && W[5] == TEXT("fight"), bRun = W.Num() > 5 && W[5] == TEXT("run");
+			Add(*W[0], bFight ? 5.f : 3.f, [Go, X, Y, Yaw](FAbCore& C) { Go(C, ab::Vec3(X, Y, C.Map.Ground(ab::Vec3(X, Y, ab::World::Height(X, Y) + 300.f), 600.f) + 20.f), Yaw); },
+				[=](FAbCore& C, float T) { if (bFight) { Fight(C, T); } else { if (bRun) { Run(C, T); } C.Game.lens.yaw = Yaw; C.Game.lens.pitch = Pitch; } });
+		}
+		return;
+	}
 	Add(TEXT("title"), 4.f, nullptr);
 	Add(TEXT("slots"), 1.5f, Page(ab::Page::Slots));
 	Add(TEXT("intro"), 3.f, [](FAbCore& C) { C.Screens.wants.push_back({ab::Want::New, 0}); });

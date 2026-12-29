@@ -113,6 +113,26 @@ struct Maker
 	void White();
 	void Court();
 	void Wilds();
+	/** Stone towers in the mist round each region, well away from roads, buildings and one another. */
+	void Giants()
+	{
+		Rng r(515u);
+		for (int tries = 0; tries < 4000 && w.giants.size() < 84; ++tries)
+		{
+			const float x = r.R(-1250.f, 1950.f), y = r.R(-1900.f, 1900.f), k = r.R(0.55f, 1.25f), wide = 34.f * k;
+			const Vec3 at = OnLand(x, y);
+			if (at.z < 500.f || at.z > 21000.f) { continue; }
+			const Vec3 p = Flat(at);
+			bool ok = true;
+			for (const std::vector<Vec3>& road : w.roads) { for (size_t i = 0; ok && i + 1 < road.size(); ++i) { Vec3 a, b; ok = SegSeg(p, p, Flat(road[i]), Flat(road[i + 1]), a, b) > (wide + 34.f) * kM; } }
+			for (size_t i = 0; ok && i < w.items.size(); ++i) { ok = Dist2D(w.items[i].pos, at) > (wide + (w.items[i].piece == Piece::Cedar || w.items[i].piece == Piece::CedarSmall || w.items[i].piece == Piece::Maple || w.items[i].piece == Piece::Rock ? 2.f : 60.f)) * kM; }
+			for (size_t i = 0; ok && i < w.things.size(); ++i) { ok = Dist2D(w.things[i].pos, at) > (wide + 40.f) * kM; }
+			for (size_t i = 0; ok && i < w.encounters.size(); ++i) { ok = Dist2D(w.encounters[i].pos, at) > (wide + 40.f) * kM; }
+			for (size_t i = 0; ok && i < w.routes.size(); ++i) { for (const Vec3& q : w.routes[i].way) { ok = ok && Dist2D(q, at) > (wide + 40.f) * kM; } }
+			for (size_t i = 0; ok && i < w.giants.size(); ++i) { ok = Dist2D(w.giants[i].pos, at) > (wide + 34.f * w.giants[i].scale.x + 60.f) * kM; }
+			if (ok) { w.giants.push_back({Piece::Karst, at - Vec3(0.f, 0.f, 800.f), r.R(0.f, 360.f), {k, k, k * r.R(0.8f, 1.25f)}, Layer::Always, World::RegionAt(at)}); }
+		}
+	}
 };
 
 void Maker::Crownreach()
@@ -709,7 +729,7 @@ void Maker::Wilds()
 
 void World::Build()
 {
-	items.clear(); things.clear(); encounters.clear(); bars.clear(); anchors.clear(); routes.clear(); roads.clear();
+	items.clear(); things.clear(); encounters.clear(); bars.clear(); anchors.clear(); routes.clear(); roads.clear(); giants.clear();
 	RoadLines(roads);
 	Maker m{*this, Rng{2207u}, {}};
 	m.Crownreach();
@@ -719,6 +739,7 @@ void World::Build()
 	m.White();
 	m.Court();
 	m.Wilds();
+	m.Giants();
 	for (const Layer l : {Layer::Always, Layer::RoofShut, Layer::DocksDark, Layer::FurnaceBlocked, Layer::ChoirLost, Layer::BridgeFallen, Layer::CourtSealed, Layer::CityBefore, Layer::Mill}) { SetLayer(l, true); }
 }
 } // namespace ab

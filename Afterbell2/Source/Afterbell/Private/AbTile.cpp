@@ -69,7 +69,7 @@ bool AAbTile::Build(const UAbCatalogue& Book, const ab::World& Map, int32 InX, i
 		Set->SetStaticMesh(Mesh);
 		Set->SetCollisionProfileName(Kit.solids.empty() ? UCollisionProfile::NoCollision_ProfileName : UCollisionProfile::BlockAll_ProfileName);
 		const float Size = ab::Len(Kit.hi - Kit.lo);
-		if (Size < 500.f) { Set->SetCullDistances(FMath::RoundToInt32(Size * 40.f), FMath::RoundToInt32(FMath::Max(Size * 55.f, 6000.f))); }
+		if (Size < 500.f && I < static_cast<int32>(ab::Piece::WeedTuft)) { Set->SetCullDistances(FMath::RoundToInt32(Size * 40.f), FMath::RoundToInt32(FMath::Max(Size * 55.f, 6000.f))); }
 		Set->RegisterComponent();
 		Set->AddInstances(Where[I], false, false);
 		Sets.Add(Set);

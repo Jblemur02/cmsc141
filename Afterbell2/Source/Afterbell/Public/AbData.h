@@ -6,6 +6,7 @@
 
 class UAnimMontage;
 class UDataLayerAsset;
+class UMaterialParameterCollection;
 class UMaterialInterface;
 class UNiagaraSystem;
 class USoundWave;
@@ -202,6 +203,15 @@ struct FAbRegionLook
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") float FogDensity = 0.012f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") float SkyBrightness = 1.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") float Warmth = 6500.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sky") FLinearColor SkyTop = FLinearColor(0.44f, 0.50f, 0.53f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sky") FLinearColor SkyLow = FLinearColor(0.62f, 0.68f, 0.70f);
+	/** Light round the place where the sun hides behind the clouds. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Sky") FLinearColor SkyGlow = FLinearColor(0.10f, 0.10f, 0.09f);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weather") float Wet = 0.9f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weather") float Puddle = 0.7f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weather") float Rain = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weather") float Snow = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weather") float Wind = 0.5f;
 };
 UCLASS(BlueprintType)
 class AFTERBELL_API UAbPresentation : public UDataAsset
@@ -232,6 +242,13 @@ public:
 	UPROPERTY(EditAnywhere, Category="Presentation") TObjectPtr<UAbPresentation> Presentation;
 
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TObjectPtr<UStaticMesh>> Pieces;
+	/** Shared numbers that every surface reads: rain, wetness, wind and the sky's colours. */
+	UPROPERTY(EditAnywhere, Category="Baked") TObjectPtr<UMaterialParameterCollection> Weather;
+	/** Sky, rain, snow. */
+	UPROPERTY(EditAnywhere, Category="Baked") TArray<TObjectPtr<UMaterialInterface>> SkyMaterials;
+	UPROPERTY(VisibleAnywhere, Category="Baked") TObjectPtr<UStaticMesh> SkyDome;
+	/** Rain, snow. */
+	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TObjectPtr<UStaticMesh>> Falling;
 	/** Figure parts, one row of joints per look. Empty where a figure has no such part. */
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TObjectPtr<UStaticMesh>> Joints;
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TObjectPtr<UStaticMesh>> Gear;
