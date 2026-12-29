@@ -251,7 +251,7 @@ void Screens::Bars(const Game& g)
 		canvas.Box(bx, by, 88.f, 72.f, kNight.Dim(0.7f)); canvas.Frame(bx, by, 88.f, 72.f, 2.f, kElement[e].Dim(cool > 0.f ? 0.35f : 0.95f));
 		Emblem(e, bx + 44.f, by + 36.f, 25.f, cool > 0.f ? kElement[e].Dim(0.35f) : kElement[e]);
 		if (cool > 0.f) { canvas.Box(bx + 2.f, by + 70.f - 68.f * k, 84.f, 68.f * k, kElement[e].Dim(0.16f)); canvas.Text(bx + 44.f, by + 20.f, 28.f, Num(static_cast<int>(std::ceil(cool))), kPaper, Align::Centre, Face::Bold, true); }
-		if (h.infuse > 0.f) { const Ink c = kElement[static_cast<int>(h.infused)]; canvas.Box(bx, by - 10.f, 88.f, 5.f, kNight.Dim(0.7f)); canvas.Box(bx, by - 10.f, 88.f * Clamp01(h.infuse / kInfuseTime), 5.f, c); }
+		if (h.infuse > 0.f) { const Ink c = kElement[static_cast<int>(h.infused)]; canvas.Box(bx, by - 10.f, 88.f, 5.f, kNight.Dim(0.7f)); canvas.Box(bx, by - 10.f, 88.f * Clamp01(h.infuse / g.duel.InfuseTime()), 5.f, c); if (g.duel.knack.second != Element::Count) { canvas.Box(bx, by - 17.f, 88.f, 4.f, kElement[static_cast<int>(g.duel.knack.second)]); } }
 		if (prefs->On(Opt::HoldPrompts)) { canvas.Text(bx + 44.f, by + 76.f, 18.f, in->gamepad ? "LB and RT" : KeyOf(Bind::Element), kDim, Align::Centre, Face::Bold, true); }
 	}
 	for (int i = 0; i < 4 && shown > 0; ++i)

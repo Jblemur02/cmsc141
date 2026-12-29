@@ -239,7 +239,7 @@ void Stride::GroundTick(float dt, const StrideInput& in)
 		if (speed > T.runSpeed * 0.9f) { accel = T.sprintAccel * Mul(Stat::SprintAccel); }
 	}
 	if (sprintT < 0.f) { top *= 0.45f; }
-	if (crouched) { top = std::min(top, 255.f); }
+	if (crouched) { top = std::min(top, 255.f * Mul(Stat::CrouchSpeed)); }
 	// Water drags at her from the knee up.
 	if (in.water > -1e8f) { top *= Lerp(1.f, in.wade, Smooth(35.f, 105.f, in.water - pos.z)); }
 	if (wire && !sure) { top = std::min(top, 240.f); grip = std::max(0.f, grip - dt / (GripSeconds() * 0.8f * in.gripScale)); if (grip <= 0.f) { noGrab = 0.4f; pos += YawRight(yaw) * 30.f; grounded = false; Enter(Gait::Air); Emit(Step::Slip); return; } }
@@ -781,7 +781,7 @@ void Stride::RideTick(float dt, const StrideInput& in)
 	else { turnRate = Damp(turnRate, 0.f, 9.f, dt); veer = 0.f; }
 	yaw = Wrap180(yaw + turnRate * dt);
 
-	const float rate = braking ? 2600.f : want < pace ? (push < 0.1f ? 760.f : 1100.f) : Lerp(900.f, 560.f, swift);
+	const float rate = braking ? 2600.f : want < pace ? (push < 0.1f ? 760.f : 1100.f) : Lerp(900.f, 560.f, swift) * Mul(Stat::MountAccel);
 	pace = Approach(pace, want, rate * dt);
 	const Vec3 ahead = YawDir(yaw);
 	// The nose is well in front of the capsule.

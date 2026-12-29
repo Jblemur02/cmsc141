@@ -65,6 +65,7 @@ void Game::ApplyLoadout()
 		h.arts[i] = a;
 	}
 	h.element = prog.element;
+	quests.guide = book.Mul(Stat::RescueSpeed);
 	for (int i = 0; i < kElements; ++i) { h.elementDepth[i] = prog.used[i] >= kElementMastery ? 1 : 0; }
 }
 
@@ -747,7 +748,12 @@ void Game::Interact()
 		break;
 	}
 	case Verb::Use:
-		quests.Use(t, tideHigh);
+		if (quests.Use(t, tideHigh) && (t.kind == ThingKind::Winch || t.kind == ThingKind::Vent))
+		{
+			const int silver = RepairYield(30);
+			prog.wardrobe.silver += silver;
+			Say(NoteKind::Toast, t.name + " works again", "Spare parts worth " + std::to_string(silver) + " silver.");
+		}
 		if (!t.text.empty() && (t.kind == ThingKind::Evacuee || t.kind == ThingKind::Chorister)) { Say(NoteKind::Talk, t.name, t.text); }
 		wantSave = true;
 		break;
@@ -855,7 +861,7 @@ void Game::Tracks(float dt)
 		for (float s = 0.f; s < len; s += 260.f)
 		{
 			const Vec3 dir = Norm(Flat(to - from->pos)), p = from->pos + dir * s + YawRight(DirYaw(dir)) * (900.f * std::sin(s * 0.0011f));
-			if (Dist2D(p, stride.pos) > 4500.f) { continue; }
+			if (Dist2D(p, stride.pos) > TrailSight()) { continue; }
 			prints.push_back({p.x, p.y, World::Height(p.x, p.y)});
 		}
 	}
@@ -1086,7 +1092,7 @@ float Game::WaterLevel(const Vec3& p) const
 bool Game::MapSeen(const Vec3& p) const
 {
 	if (Dist2D(p, stride.pos) < 12000.f) { return true; }
-	for (const std::string& id : prog.lookouts) { const Thing* t = world->FindThing(id); if (t && Dist2D(t->pos, p) < 48000.f) { return true; } }
+	for (const std::string& id : prog.lookouts) { const Thing* t = world->FindThing(id); if (t && Dist2D(t->pos, p) < Survey(48000.f)) { return true; } }
 	for (const std::string& id : prog.shrines) { const Thing* t = world->FindThing(id); if (t && Dist2D(t->pos, p) < 20000.f) { return true; } }
 	return false;
 }

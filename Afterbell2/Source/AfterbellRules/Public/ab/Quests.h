@@ -57,6 +57,7 @@ public:
 	Vec3 spirit, call;                   // the blind spirit and the last whistle it heard
 	float calling = 0.f;
 	bool spiritOut = false;
+	float guide = 1.f;               // how much faster than its own pace a lost spirit follows
 
 	void Bind(const World* w, Progress* p, const IWorldProbe* pr);
 	const QuestDef* Def(const std::string& id) const;

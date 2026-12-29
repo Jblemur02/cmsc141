@@ -156,7 +156,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		case Ev::AwakenStart: Hoop(e.pos + up * 6.f, 40.f, 620.f, 0.7f, 34.f, BladeTint(static_cast<Weapon>(std::clamp(e.a, 0, kWeapons - 1)))); Rise(e.pos, 70, 90.f, BladeTint(static_cast<Weapon>(std::clamp(e.a, 0, kWeapons - 1)))); break;
 		case Ev::AwakenEnd: Rise(e.pos, 24, 60.f, kEcho); break;
 		case Ev::HealDone: Rise(e.pos, 34, 50.f, kHeal); break;
-		case Ev::Art: if (e.a >= 0) { Hoop(e.pos + up * 6.f, 20.f, std::max(e.v, 90.f), 0.45f, 10.f, kViolet); Rise(Len2D(e.dir) > 1.f ? e.dir : e.pos, 18, 60.f, kViolet); } break;
+		case Ev::Art: if (e.a >= 0) { Hoop(e.pos + up * 6.f, 20.f, std::max(e.v, 90.f), 0.45f, 10.f, kViolet); Rise(Len2D(e.dir) > 1.f ? e.dir : e.pos, 18, 60.f, kViolet); } else if (e.v > 0.f) { Hoop(e.pos + up * 6.f, 16.f, e.v, 0.4f, 7.f, kEcho); } break;
 		case Ev::Mark: Hoop(mid, 70.f, 24.f, 0.4f, 6.f, kViolet, up); break;
 		case Ev::Reveal: case Ev::HymnBreak: Hoop(mid, 20.f, 200.f, 0.5f, 10.f, kViolet, up); break;
 		case Ev::PropHit: Sparks(e.pos, up, 14, kSpark, 700.f, 6.f); break;
@@ -255,6 +255,13 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		if (g.stride.gait == Gait::Cloud) { Puff(h.pos, 1, 30.f, {0.6f, 0.8f, 0.85f, 0.35f}, 60.f); Rise(h.pos, 1, 30.f, kEcho); }
 		if (g.stride.gait == Gait::Slide) { Puff(h.pos, 1, 22.f, kDust, 80.f); }
 		if (h.act == Act::Heal) { Rise(h.pos, 1, 40.f, kHeal); }
+		for (const Prop& p : g.duel.props)
+		{
+			// Steam has to be thick enough to believe in, so it is fed for as long as it hides her.
+			if (p.kind == PropKind::Steam && p.life > 0.4f) { for (int i = 0; i < 3; ++i) { Puff(p.pos + YawDir(Rand(0.f, 360.f)) * (p.radius * std::sqrt(Rand())) + up * Rand(20.f, 200.f), 1, 95.f, {0.74f, 0.79f, 0.82f, 0.34f}, 40.f); } }
+			if (p.kind == PropKind::Ember) { Rise(p.pos + YawDir(Rand(0.f, 360.f)) * (p.radius * Rand()), 1, 24.f, {7.f, 2.2f, 0.4f, 1.f}); }
+		}
+		if (g.duel.knack.sheet > 0.f) { Rise(h.pos, 1, 60.f, {0.5f, 1.5f, 2.4f, 0.9f}); }
 		if (h.act == Act::Charge) { Rise(h.pos + up * 90.f, 1, 30.f, BladeTint(h.Current())); }
 		for (const Fighter& f : g.duel.foes) { if (f.IsBoss() && f.act != Act::Dead && Dist(f.pos, h.pos) < 6000.f && g.duel.boss.phase > 0) { Rise(f.pos, 1, f.radius * 1.4f, kGold); } }
 		for (const std::unique_ptr<Body>& b : cast.bodies) { if (b->veil == Veil::Pale && Rand() < 0.35f) { Rise(b->pose.pos, 1, 30.f, {0.9f, 1.8f, 2.0f, 0.7f}); } }
@@ -358,6 +365,7 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 	{
 		if (!p.alive || p.life <= 0.f) { continue; }
 		if (p.kind == PropKind::RainMark) { Circle(p.pos + lift, flat, p.radius, 8.f, BladeTint(Weapon::HushBow), eye); Circle(p.pos + lift, flat, p.radius * Clamp01(1.f - p.life / 1.2f), 4.f, BladeTint(Weapon::HushBow), eye); }
+		if (p.kind == PropKind::Ember) { Circle(p.pos + lift, flat, p.radius, 5.f, Fade({6.f, 2.0f, 0.4f, 0.8f}, Clamp01(p.life)), eye); }
 		if (p.kind == PropKind::SaltWard) { Circle(p.pos + lift, flat, p.radius, 9.f, {3.2f, 3.2f, 3.0f, 0.9f}, eye); Circle(p.pos + lift, flat, p.radius * 0.94f, 3.f, {2.f, 2.f, 1.9f, 0.6f}, eye, 40.f, clock * 40.f); }
 		if ((p.kind == PropKind::Vent || p.kind == PropKind::ChainLink || p.kind == PropKind::WebAnchor) && p.open) { Circle(p.pos + Vec3(0.f, 0.f, p.height * 0.5f), Norm(eye - p.pos), p.radius * 1.25f, 5.f, kGold, eye, 60.f, clock * 90.f); }
 		if (p.kind == PropKind::WireAnchor) { for (const Prop& q : g.duel.props) { if (q.alive && q.kind == PropKind::WireAnchor && q.id == p.order) { Line(p.pos + Vec3(0.f, 0.f, 90.f), q.pos + Vec3(0.f, 0.f, 90.f), 3.f, BladeTint(Weapon::SpindleKnives), eye); } } }
@@ -412,7 +420,7 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 	}
 
 	// Things worth walking towards.
-	for (const Vec3& p : g.prints) { if (Dist(p, eye) < 6000.f) { Circle(p + lift, flat, 13.f, 4.f, {1.0f, 2.4f, 2.6f, 0.8f}, eye); } }
+	for (const Vec3& p : g.prints) { if (Dist(p, eye) < 12000.f) { Circle(p + lift, flat, 13.f, 4.f, {1.0f, 2.4f, 2.6f, 0.8f}, eye); } }
 	for (const Vec3& a : g.stride.anchors) { if (Dist(a, eye) < 5000.f && g.book.Has(Ability::SkyHook)) { Dot3(Sheet::Glow, a, 46.f + 8.f * std::sin(clock * 3.f), kGold, right, up); } }
 	const auto flags = [&](const std::vector<Vec3>& course, size_t mark)
 	{

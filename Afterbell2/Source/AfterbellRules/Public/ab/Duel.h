@@ -1,6 +1,7 @@
 #pragma once
 #include "ab/Gear.h"
 #include "ab/Tables.h"
+#include <string_view>
 #include <vector>
 
 namespace ab
@@ -61,7 +62,8 @@ struct Event
 
 enum class PropKind : uint8_t
 {
-	WebAnchor, DeadTree, ChainLink, Vent, Slab, Pillar, WireAnchor, Decoy, SaltWard, Barrier, RainMark, TideMark, Count
+	WebAnchor, DeadTree, ChainLink, Vent, Slab, Pillar, WireAnchor, Decoy, SaltWard, Barrier, RainMark, TideMark,
+	Ember, Steam, Count
 };
 struct Prop
 {
@@ -92,6 +94,7 @@ struct Fighter
 	float mark = 0.f, split = 0.f, reveal = 0.f, slow = 0.f, cool = 0.f, strafe = 1.f, sinceParried = 9.f, chargeYaw = 0.f;
 	float wet = 0.f, burn = 0.f, chill = 0.f, react = 0.f; // what the elements have done to it, in seconds left
 	bool struckTree = false, missedCharge = false, evaded = false;
+	float tied = 0.f, tagged = 0.f, search = 17.f; // feet in a snare, followed by the overlay, and how long he looks before he gives up
 	// Stealth. `doubt` fills to 1, and then it knows.
 	Mind mind = Mind::Calm;
 	Role role = Role::None;
@@ -104,6 +107,7 @@ struct Fighter
 	bool march = false;                   // called by the bell: straight down his beat at a run, then the search begins
 	Vec3 goal, was;
 	float stuck = 0.f, detour = 0.f;
+	bool baited = false;             // it was her stone that he heard
 	bool asleep = false, keep = false, found = false, carried = false, stowed = false; // a body: knocked out, stays, seen by a friend, on her shoulder, out of sight
 	bool warped = false;             // the rules moved this fighter, so the host must follow
 	std::vector<uint64_t> hitBy;
@@ -126,8 +130,8 @@ struct Shot
 	bool lure = false;               // a stone thrown to be heard
 };
 /** Something that can be heard for one moment. */
-struct Noise { Vec3 pos; float reach = 900.f; };
-struct SlayMark { int id = -1; Way way = Way::None; bool fatal = true; };
+struct Noise { Vec3 pos; float reach = 900.f; bool lure = false; };
+struct SlayMark { int id = -1; Way way = Way::None; bool fatal = true, twin = false; };
 
 /** A cut that lands later: echoes, repeated bells, falling volleys and eruptions. */
 struct Later
@@ -161,6 +165,8 @@ struct HeroInput
 	float seen = 1.f;                // how far she can be seen, against standing in plain light
 	bool crouched = false, covered = false, hanging = false; // low, behind reeds or a screen, and from a ledge
 	bool slay = false, knock = false; // a takedown, and the button still held, which only puts to sleep
+	bool beat = false;               // the press fell on a hoof beat
+	float saddle = 0.f;              // where the horse under her faces
 };
 
 struct Ally { int id = 0; Vec3 pos; float hp = 60.f; };
@@ -213,6 +219,19 @@ struct Hero
 	bool Busy() const { return act != Act::Free && act != Act::Guard; }
 };
 
+/** What the skills of the second chart remember between blows. Times are seconds left. */
+struct Knack
+{
+	float primed = 0.f;              // Conductor: the next lightning leaps without rain
+	float rime = 0.f;                // Rime: ice waits for the next foe that steps forward
+	int rimed = -1;                  // the foe that was cut, who is not the next one
+	float sheet = 0.f;               // Breakwater: one thrown weapon will be turned
+	Element second = Element::Count; // Double Current: on the blade beside the last cast, for one hit
+	float flank = 0.f;               // Saddle Guard: until another glancing blow can be caught
+	float twin = 0.f;                // Twin Shadow: to reach the second foe
+	bool twinned = false;            // this takedown is already the second
+};
+
 /** The live state of one boss fight. */
 struct BossFight
 {
@@ -240,6 +259,7 @@ public:
 	std::vector<Ally> allies;
 	std::vector<Event> events;
 	BossFight boss;
+	Knack knack;
 	bool invincible = false;         // practice and debug only
 	bool raining = false;            // open ground is wet
 	bool freezing = false, scorching = false;   // blows struck in the snow chill, spells in the ash burn
@@ -279,8 +299,19 @@ public:
 	bool SaddleStrike(int id);
 	float ElementCooldown(Element e) const { return GetElement(e).cooldown - (hero.elementDepth[static_cast<int>(e)] > 0 ? 1.f : 0.f); }
 	static Move AltFinisher(Weapon w);
+	/** Seconds a cast stays on her blade. */
+	float InfuseTime() const { return kInfuseTime * Mul(Stat::InfusionTime); }
+	/** What Reach does for any weapon that shoots: its guard damage, the speed of its shots and how far its aim wanders. */
+	float RangedGuard(float guard) const { return guard * Mul(Stat::RangedPosture); }
+	float ShotSpeed(float speed) const { return speed * Mul(Stat::ShotSpeed); }
+	float AimSway(float degrees) const { return degrees / Mul(Stat::AimSteady); }
+	/** Steam stands somewhere between these points, so neither can see the other. */
+	bool Fogged(const Vec3& a, const Vec3& b) const;
+	/** The next search of this encounter ends after so many seconds. The one after it is as long as ever. */
+	void CutShort(int encounter, float seconds);
 	/** The unaware foe a takedown would take now, if any. */
 	SlayMark SlayTarget(bool crouched, bool covered, bool airborne, bool hanging) const;
+	SlayMark TwinTarget() const;
 	/** A stone that falls where it is thrown and is heard there. */
 	void Toss(const Vec3& from, const Vec3& vel);
 	/** It knows. Friends within earshot learn it too. */
@@ -307,6 +338,22 @@ private:
 	void React(Fighter& f, bool heavy);
 	void Shock(Fighter& f, float seconds, float bossGuard);
 	void HeroEnter(Act a, float hold);
+	// Torrent, in SkillsTorrent.cpp.
+	bool Charged(Shot* shot);
+	void BeforeCast(Element next);
+	void AfterCast(Element e, const HeroInput& in);
+	void Edge(Element e, Fighter& f, float& dmg, float& guard);
+	void BladeSkills(Fighter& f, bool heavy);
+	void Broke(const Fighter& f);
+	bool Sheet(Shot& s);
+	void Feet(Fighter& f, float dt);
+	void TorrentTick(float dt);
+	/** Twin Shadow: the first foe has just fallen and the hand may go on to the next. */
+	bool Chained() const { return knack.twin > 0.f && hero.act == Act::Slay && hero.prey < 0; }
+	// Rider, in SkillsRider.cpp.
+	bool CatchFlank(const Strike& s, const Vec3& from, const Fighter* by, Shot* shot);
+	float GuardCost(float guard) const { return saddled ? guard / Mul(Stat::MountedGuard) : guard; }
+	bool PastShield() const { return hero.act == Act::Attack && hero.mv && std::string_view(hero.mv->id) == "stirrup_cut"; }
 	void HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot);
 	bool HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t serial, int window, bool echo, float dmgMul, float guardMul, bool clean = false);
 	void FoeTick(Fighter& f, float dt);
@@ -375,7 +422,8 @@ private:
 	std::vector<Shot> newShots;         // projectiles made while the list is being walked
 	int tokens = 0;
 	float seen = 1.f;                   // from the last input
-	bool ducked = false, covered = false;
+	bool ducked = false, covered = false, saddled = false, onBeat = false;
+	float saddleYaw = 0.f;
 	std::vector<Noise> heard;           // this slice's noises
 	float in_pitch = 0.f, guardWant = 0.f, dodgeCool = 0.f, fearT = 7.f;
 	Vec3 aim_point, input_move;

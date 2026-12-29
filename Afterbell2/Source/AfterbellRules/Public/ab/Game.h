@@ -162,6 +162,13 @@ public:
 	bool BossReady(Boss b) const;
 	double Clock() const { return clock; }
 
+	// What the newer stats do outside a fight. Stations, tools and sights of later parts ask here as well.
+	float TrailSight() const { return 4500.f * book.Mul(Stat::TrailSight); }
+	float Survey(float range) const { return range * book.Mul(Stat::SurveyRange); }
+	int RepairYield(int base) const { return static_cast<int>(static_cast<float>(base) * book.Mul(Stat::RepairYield) + 0.5f); }
+	int SalvageYield(int base) const { return static_cast<int>(static_cast<float>(base) * book.Mul(Stat::SalvageYield) + 0.5f); }
+	float ToolTime(float seconds) const { return seconds * book.Mul(Stat::ToolTime); }
+
 private:
 	void Place(const Vec3& p, float yaw);
 	void ApplyLoadout();
