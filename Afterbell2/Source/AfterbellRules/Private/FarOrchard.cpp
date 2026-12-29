@@ -343,7 +343,7 @@ void FarOrchard(World& w)
 	FarField f(w, Region::OrchardOfNames, 9001u, "orchard");
 	f.Travel("shrine-orchard", "Crossroads Shrine", "orchard-shrine");
 	f.Bell("bell-orchard", "Lychgate Bell", "orchard-bell");
-	f.Keep(1310.f, 3592.f, 7.f);                                      // beside the shrine, level and empty: room for a well
+	f.Keep(1304.f, 3594.f, 7.f);                                      // beside the shrine, level and empty: room for a well
 	Bridges(f);
 	Secrets(f);
 	OldCity(f);
