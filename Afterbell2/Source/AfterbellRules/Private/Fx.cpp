@@ -14,6 +14,12 @@ Tint BladeTint(Weapon w)
 	switch (w)
 	{
 	case Weapon::Refrain: return {2.2f, 3.0f, 3.2f, 1.f};
+	case Weapon::SluiceFork: return {0.8f, 2.6f, 3.4f, 1.f};
+	case Weapon::ReedWhip: return {2.4f, 3.0f, 1.0f, 1.f};
+	case Weapon::LedgerBow: return {3.6f, 2.9f, 1.5f, 1.f};
+	case Weapon::HerdCrook: return {4.8f, 2.3f, 1.0f, 1.f};
+	case Weapon::BasaltRam: return {3.0f, 2.2f, 1.5f, 1.f};
+	case Weapon::HollowPicks: return {2.6f, 2.0f, 3.2f, 1.f};
 	case Weapon::TollGlaive: return {4.2f, 2.6f, 1.0f, 1.f};
 	case Weapon::SpindleKnives: return {3.2f, 2.4f, 3.6f, 1.f};
 	case Weapon::BriarSpear: return {1.6f, 3.4f, 1.5f, 1.f};
@@ -130,6 +136,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 	for (const Event& e : g.events)
 	{
 		const Vec3 mid = e.pos + Vec3(0.f, 0.f, 110.f);
+		if (ReedEvent(e, g)) { continue; }
 		switch (e.type)
 		{
 		case Ev::Hit: Sparks(e.pos.z > g.stride.pos.z + 60.f ? e.pos : mid, e.dir, e.b ? 26 : 16, kSpark, 900.f, 5.f); break;
@@ -354,6 +361,7 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 			}
 		}
 	}
+	ReedDraw(eye, right, up, g);
 	for (const Prop& p : g.duel.props)
 	{
 		if (!p.alive || p.life <= 0.f) { continue; }

@@ -232,8 +232,8 @@ struct Bot
 		{
 			for (const Prop& p : d.props)
 			{
-				if (p.kind != PropKind::Omen || Dist2D(p.pos, h.pos) > p.radius + h.radius || p.life > soon) { continue; }
-				soon = p.life; dodge = true; jump = false; key = (1ull << 48) + static_cast<uint64_t>(p.id); from = p.pos;
+				if (p.kind != PropKind::Omen || Dist2D(p.pos, h.pos) > p.radius + h.radius || p.t > soon) { continue; }
+				soon = p.t; dodge = true; jump = false; key = (1ull << 48) + static_cast<uint64_t>(p.id); from = p.pos;
 			}
 		}
 		if (d.boss.id == Boss::LockWarden && e.stage == 3 && !e.wet && !e.locks.empty())

@@ -41,6 +41,9 @@ private:
 	void Line(const Vec3& a, const Vec3& b, float width, const Tint& c, const Vec3& eye);
 	void Circle(const Vec3& c, const Vec3& n, float r, float width, const Tint& t, const Vec3& eye, float gap = 0.f, float turn = 0.f);
 	void Dot3(Sheet s, const Vec3& p, float size, const Tint& c, const Vec3& right, const Vec3& up);
+	void Strip(const Vec3& a, const Vec3& b, float w0, float w1, const Tint& c);
+	bool ReedEvent(const Event& e, const Game& g);
+	void ReedDraw(const Vec3& eye, const Vec3& right, const Vec3& up, const Game& g);
 	float Rand() { seed = seed * 1664525u + 1013904223u; return static_cast<float>(seed >> 8) / 16777216.f; }
 	float Rand(float a, float b) { return a + (b - a) * Rand(); }
 	Vec3 Ball() { return Norm(Vec3(Rand(-1.f, 1.f), Rand(-1.f, 1.f), Rand(-1.f, 1.f)), {0.f, 0.f, 1.f}); }

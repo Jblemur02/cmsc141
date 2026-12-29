@@ -232,6 +232,7 @@ void Weather(Mix1& m, int land)
 }
 
 struct Item { SoundDef def; float seconds; float peak; void (*make)(Mix1&, int); int arg; };
+#include "SoundReed.inc"
 std::vector<Item> MakeItems()
 {
 	std::vector<Item> v;
@@ -354,6 +355,7 @@ std::vector<Item> MakeItems()
 	One("toss", 0.35f, 0.35f, [](Mix1& m, int) { Hiss(m, 0.f, 0.26f, 900.f, 2400.f, 2.f, 0.8f, 1); });
 	One("clack", 0.6f, 0.75f, [](Mix1& m, int) { float t = 0.f, gap = 0.15f, gain = 1.f; for (int i = 0; i < 5; ++i) { Modes(m, t, 1450.f * (1.f + 0.09f * static_cast<float>(i % 3)), kStone, gain, 0.28f); Hiss(m, t, 0.02f, 3200.f, 2200.f, 1.f, 0.6f * gain, 0); t += gap; gap *= 0.62f; gain *= 0.6f; } });
 	One("alarm", 1.1f, 0.9f, [](Mix1& m, int) { for (int i = 0; i < 4; ++i) { Modes(m, 0.24f * static_cast<float>(i), 587.f, kBell, 0.8f, 0.7f); Hiss(m, 0.24f * static_cast<float>(i), 0.02f, 3000.f, 2000.f, 1.f, 0.4f, 0); } });
+	ReedSounds(v);
 	return v;
 }
 const std::vector<Item>& Items() { static const std::vector<Item> v = MakeItems(); return v; }
@@ -385,6 +387,7 @@ Heard Hear(const Event& e, const Duel& d)
 	const Weapon w = d.hero.Current();
 	const WeaponDef& def = GetWeapon(w);
 	const float size = def.hands == 2 ? 0.84f : (def.hands == 3 ? 1.18f : 1.f);
+	{ Heard own; own.sound = ReedHeard(e, own.volume, own.pitch); if (own.sound >= 0) { return own; } }
 	switch (e.type)
 	{
 	case Ev::Swing: return e.b ? H("swing_heavy", 0.8f, size) : H("swing_light", 0.7f, size);

@@ -60,9 +60,12 @@ bool Shieldy(Gear g) { return GripOf(g) == Gear::FrostShield; }
 Rot R(const Vec3& v) { return {v.x, v.y, v.z}; }
 Vec3 Flip(const Vec3& v) { return {v.x, -v.y, v.z}; }
 
+#include "FigureReed.inc"
+
 /** How each weapon is carried when nothing is happening. */
 void Carry(Stance& s, Gear g, bool upright)
 {
+	if (ReedCarry(s, g, upright)) { return; }
 	switch (GripOf(g))
 	{
 	case Gear::Refrain: s.hand[1] = {9.f, 27.f, -20.f}; s.blade = {0.52f, 0.30f, -0.80f}; s.edge = {0.8f, 0.2f, 0.5f}; break;

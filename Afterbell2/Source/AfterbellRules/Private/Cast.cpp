@@ -103,7 +103,7 @@ void Cast::Tick(float dt, const Game& g)
 		b.pose = PoseOf(f, &g.duel.boss);
 		b.main = b.pose.main; b.off = b.pose.off; b.shadow = f.shadow;
 		b.veil = f.kind == Foe::Copy ? Veil::Violet : Veil::None;
-		const float want = f.act == Act::Dead ? (f.keep ? (f.stowed ? 0.25f : 1.f) : Clamp01(1.6f - f.t)) : (f.hidden && f.reveal <= 0.f ? 0.10f : 1.f);
+		const float want = f.act == Act::Dead ? (f.keep ? (f.stowed ? 0.25f : 1.f) : Clamp01(1.6f - f.t)) : (f.hidden && f.reveal <= 0.f ? (f.boss == Boss::BasketMaker ? 0.f : 0.10f) : 1.f);
 		b.fade = Approach(b.fresh ? want : b.fade, want, dt * 5.f);
 	}
 
@@ -203,9 +203,11 @@ void Cast::Tick(float dt, const Game& g)
 	}
 	for (const Shot& s : g.duel.shots)
 	{
-		const bool arrow = s.hero && !s.wave && g.duel.hero.Current() == Weapon::HushBow;
+		const bool arrow = s.hero && !s.wave && KinOf(g.duel.hero.Current()) == Weapon::HushBow;
 		if (arrow) { models.push_back({kGhostKey - 200000 + s.id, true, static_cast<int>(Gear::Arrow), s.pos, {std::atan2(s.vel.z, Len2D(s.vel)) / kDeg, DirYaw(s.vel), 0.f}, {1.f, 1.f, 1.f}, s.echo ? Veil::Echo : Veil::None}); }
 	}
+
+	Reed(g);
 
 	for (size_t i = 0; i < bodies.size();)
 	{

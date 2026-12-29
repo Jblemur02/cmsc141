@@ -34,7 +34,8 @@ bool Duel::ReedBegin(Fighter& f, const char* id)
 /** A marked place where something lands `delay` seconds from now. The mark shrinks as it falls. */
 void Duel::ReedOmen(const Vec3& at, float radius, float delay, float damage, float guard, int flags, int from, const char* tag)
 {
-	AddProp(PropKind::Omen, at, radius, 10.f, 1.f, delay);
+	// `order` is what falls: thorns, arrows or stone. `hp` keeps the whole delay, so the mark knows how far along it is.
+	AddProp(PropKind::Omen, at, radius, 10.f, delay, delay + 0.05f, tag[0] == 's' ? 2 : tag[0] == 'a' ? 1 : 0);
 	props.back().t = delay;
 	Later l;
 	l.t = delay; l.from = from; l.pos = at; l.serial = nextSerial++; l.tag = tag;
@@ -844,6 +845,13 @@ void Duel::ReedRest(bool call)
 /** Whatever the weapons have set going, awake or not. */
 void Duel::ReedTick(float dt)
 {
+	for (Prop& p : props)
+	{
+		if (p.kind == PropKind::Ridge) { p.t -= dt; }
+		if (p.kind != PropKind::Omen || p.t <= 0.f || (p.t -= dt) > 0.f) { continue; }
+		p.life = 0.f;
+		if (p.order != 2) { Emit(Ev::Eruption, p.pos, {}, 0, 0, p.radius, p.order ? "arrows" : "thorns"); }
+	}
 	for (Fighter& f : foes)
 	{
 		f.bare = std::max(0.f, f.bare - dt); f.caged = std::max(0.f, f.caged - dt);
