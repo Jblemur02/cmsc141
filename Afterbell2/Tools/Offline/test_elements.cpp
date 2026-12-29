@@ -182,7 +182,7 @@ static void Waking()
 
 int main()
 {
-	gJson = ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json");
+	gJson = ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json");
 	Lightning(); Others(); Guardians(); Waking();
 	return Done("elements");
 }

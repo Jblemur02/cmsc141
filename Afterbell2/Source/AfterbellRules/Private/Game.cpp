@@ -102,7 +102,8 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	Progress p;
 	SkillBook b;
 	b.Bind(&graph);
-	const int from = DecodeBest(main, backup, p, b, error);
+	int returned = 0;
+	const int from = DecodeBest(main, backup, p, b, error, &returned);
 	if (from < 0) { return false; }
 	prog = std::move(p);
 	book = b;
@@ -123,6 +124,7 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	if (!prog.introSeen) { phase = Phase::Intro; spoke = 0; }
 	else if (!quests.State("last-ferry")) { quests.Start("last-ferry"); }
 	if (from == 1) { Say(NoteKind::Toast, "Backup loaded", "The newest save could not be read, so the one before it was used."); }
+	if (returned > 0) { Say(NoteKind::Toast, "Skill points returned", std::to_string(returned) + (returned == 1 ? " skill" : " skills") + " in this save could not be kept. The points are yours to spend again."); }
 	return true;
 }
 
@@ -163,6 +165,17 @@ int Game::RefundSkill(int node)
 {
 	if (!CanAct("Refunds need calm")) { return 0; }
 	const int n = book.Refund(node, prog.BossCount());
+	ApplyLoadout();
+	duel.hero.hp = std::min(duel.hero.hp, duel.hero.MaxHp(book));
+	duel.hero.guard = std::min(duel.hero.guard, duel.hero.MaxGuard(book));
+	wantSave = n > 0;
+	return n;
+}
+int Game::RefundEverything()
+{
+	if (!CanAct("Refunds need calm")) { return 0; }
+	const int n = book.Count();
+	book.RefundAll();
 	ApplyLoadout();
 	duel.hero.hp = std::min(duel.hero.hp, duel.hero.MaxHp(book));
 	duel.hero.guard = std::min(duel.hero.guard, duel.hero.MaxGuard(book));

@@ -818,7 +818,7 @@ TArray<FString> UAbBakeLibrary::Check()
 	const auto Need = [&Out](bool bOk, const FString& What) { if (!bOk) { Out.Add(What); } };
 	const auto Full = [](const auto& List, int32 Count) { if (List.Num() != Count) { return false; } for (const auto& Each : List) { if (Each == nullptr) { return false; } } return true; };
 	Need(B->Tuning != nullptr, TEXT("tuning"));
-	Need(B->Skills && B->Skills->Nodes.Num() == 600 && B->Skills->LinkCount == 738, TEXT("skill map with 600 nodes and 738 links"));
+	Need(B->Skills && B->Skills->Nodes.Num() == 1200 && B->Skills->LinkCount == 1476, TEXT("skill map with 1,200 nodes and 1,476 links"));
 	Need(Full(B->Weapons, ab::kWeapons), TEXT("weapons"));
 	Need(Full(B->Bosses, ab::kBosses), TEXT("bosses"));
 	Need(Full(B->Foes, static_cast<int32>(ab::Foe::Boss)), TEXT("foes"));

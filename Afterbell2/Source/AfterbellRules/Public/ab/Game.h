@@ -139,6 +139,7 @@ public:
 	bool BuySkill(int node);
 	bool BuyRoute(int target);
 	int RefundSkill(int node);
+	int RefundEverything();
 	bool Equip(int slot, Weapon w);
 	bool EquipArt(int slot, int art);
 	bool SetModifier(Weapon w, int modifier);

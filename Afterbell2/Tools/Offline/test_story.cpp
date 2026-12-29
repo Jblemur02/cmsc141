@@ -139,7 +139,8 @@ int main(int argc, char** argv)
 		CHECK(g.choosing && g.prog.quests["last-ferry"].step == 6);
 		const int points = g.prog.Points();
 		std::printf("  ending reached at level %d with %d points earned, %.0f min of play, %d deaths\n", g.prog.level + 1, points, g.prog.seconds / 60.0, g.prog.deaths);
-		CHECKM(points >= 150 && points <= 200, "%d points at the ending", points);
+		// One shore's story with no garrison freed is under half of the way to the 300 to 400 that test_progress works out for both.
+		CHECKM(points >= 115 && points <= 160, "%d points at the ending", points);
 		g.Choose(Ending::TakeSister);
 		r.Run(1.f);
 		CHECK(g.quests.Done("last-ferry") && r.world.layers.test(static_cast<size_t>(Layer::CityForgets)) && !r.world.layers.test(static_cast<size_t>(Layer::CityBefore)));

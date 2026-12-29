@@ -347,7 +347,7 @@ void Screens::SystemPage(Game& g)
 	const auto line = [&](const char* a, const std::string& b) { canvas.Text(x + 36.f, ty, 25.f, a, kDim); canvas.Text(x + pw - 36.f, ty, 25.f, b, kPaper, Align::Right, Face::Bold); ty += 44.f; };
 	line("Time played", Num(static_cast<int>(g.prog.seconds / 3600.0)) + " h " + Num(static_cast<int>(g.prog.seconds / 60.0) % 60) + " min");
 	line("Level", Num(g.prog.level) + (g.prog.level < kMaxLevel ? "   (" + Num(g.prog.xp) + " of " + Num(g.XpNext()) + " to the next)" : ""));
-	line("Skills learned", Num(g.book.Count()) + " of 600   (" + Num(g.Unspent()) + " to spend)");
+	line("Skills learned", Num(g.book.Count()) + " of " + Num(static_cast<int>(g.graph.Nodes().size())) + "   (" + Num(g.Unspent()) + " to spend)");
 	line("Trophies", Num(g.prog.BossCount()) + " of 12");
 	line("Bells rung", Num(g.prog.OuterBells() + (g.prog.Rung(Region::HangingCourt) ? 1 : 0)) + " of 6");
 	line("Hidden shrines", Num(static_cast<int>(g.prog.hidden.size())) + " of " + Num(kHiddenShrines));

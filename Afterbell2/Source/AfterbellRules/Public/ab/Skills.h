@@ -7,9 +7,16 @@
 
 namespace ab
 {
-enum class School : uint8_t { Blade, Ward, Stride, Echo, Spirit, Vigor, Count };
+enum class School : uint8_t { Blade, Ward, Stride, Echo, Spirit, Vigor, Rider, Torrent, Scout, Craft, Reach, Resolve, Count };
+constexpr int kSchools = static_cast<int>(School::Count);
+/** Six schools to a chart. Both charts grow from the same free centre and share its points. */
+constexpr int kCharts = 2;
+constexpr int kChartSchools = kSchools / kCharts;
+constexpr int ChartOf(School s) { return static_cast<int>(s) / kChartSchools; }
+/** What the finished world holds. The file carries the same numbers, and loading compares them. */
+constexpr int kAllBosses = 24;
 
-/** The eighteen stats that skill nodes raise. Order follows the supplied file. */
+/** The thirty-six stats that skill nodes raise, three to a school. Order follows the supplied file. */
 enum class Stat : uint8_t
 {
 	LightDamage, HeavyDamage, GuardDamage,
@@ -18,6 +25,12 @@ enum class Stat : uint8_t
 	EchoDamage, EchoGuardDamage, EchoReach,
 	ArtDamage, ArtRadius, ArtCooldown,
 	MaxHealth, Healing, StatusRecovery,
+	MountedGuard, MountAccel, MountedReach,
+	ElementImpact, InfusionTime, ElementRecovery,
+	TrailSight, CrouchSpeed, SurveyRange,
+	RepairYield, ToolTime, SalvageYield,
+	RangedPosture, ShotSpeed, AimSteady,
+	PoiseRecovery, RescueSpeed, AllyGuard,
 	Count
 };
 
@@ -30,11 +43,20 @@ enum class Ability : uint8_t
 	Aftertone, BlueShift, SplitBeat, Reprise, MuteStep, ResonantGuard, HighNote, LongRest, Counterpoint, FullChorus,
 	Lantern, Tether, DuskFan, HollowShell, SaltCircle, Hush, GraveLight, FallingStar, Chime, BlackSun,
 	SecondBreath, SteadyHand, LowProfile, SafeDescent, ClearMind, Pursuit, Scavenger, Anchor, Kindling, LastCrossing,
+	SoftHand, LowBranch, SaddleGuard, RunningStart, HeelTurn, StirrupCut, Spur, ReinCheck, FlyingExit, Homeward,
+	Conductor, HeatSink, Rime, Crossdraft, Breakwater, FaultLine, BriarKnot, GlassEye, Tempering, DoubleCurrent,
+	Hoofprint, ReedCover, ListeningPost, Lookout, VeiledCut, TwinShadow, Roofline, SilentFall, OldMaps, VanishingAct,
+	FieldKit, OilFlask, QuickSplice, SpringWire, DryPowder, Splint, MirrorPolish, Counterweight, Recast, Masterwork,
+	SightLine, Pinpoint, ShallowArc, ReturnFlight, BellRinger, CutCord, VolleyStep, Skyward, BankShot, ClearLane,
+	Rally, SharedCover, StayClose, SecondChance, DangerCall, Steadfast, LanternLine, HoldFast, Relief, LastEscort,
 	Count
 };
 constexpr int kAbilityCount = static_cast<int>(Ability::Count);
 constexpr int kStatCount = static_cast<int>(Stat::Count);
 constexpr int kOrigin = -1;
+
+/** False while an ability has only its place, text and gate. The skill page says so. Whoever builds the behaviour changes the answer in Skills.cpp. */
+AFTERBELLRULES_API bool Acts(Ability a);
 
 struct SkillGate
 {
@@ -64,6 +86,13 @@ struct SchoolInfo
 	std::string stats[3];
 };
 
+/** Where every point comes from. All of it together buys every node exactly once. */
+struct SkillBudget
+{
+	int starting = 0, firstCrossing = 0, levelUps = 0, perLevel = 0, bosses = 0, perBoss = 0, shrines = 0;
+	int All() const { return starting + firstCrossing + levelUps * perLevel + bosses * perBoss + shrines; }
+};
+
 class AFTERBELLRULES_API SkillGraph
 {
 public:
@@ -76,12 +105,17 @@ public:
 	int NodeOf(Ability a) const { return abilityNode[static_cast<int>(a)]; }
 	const SkillNode& At(int i) const { return nodes[static_cast<size_t>(i)]; }
 	const std::vector<int>& FreeEntries() const { return originLinks; }
+	const SkillBudget& Budget() const { return budget; }
+	const std::string& ChartName(int chart) const { return charts[chart]; }
+	int ChartOfNode(int i) const { return ChartOf(At(i).school); }
 
 private:
 	std::vector<SkillNode> nodes;
 	std::vector<std::pair<int, int>> edges;
 	std::vector<int> originLinks;
-	SchoolInfo schools[6];
+	SchoolInfo schools[kSchools];
+	std::string charts[kCharts];
+	SkillBudget budget;
 	std::map<std::string, int> byId;
 	int abilityNode[kAbilityCount] = {};
 };
@@ -115,6 +149,8 @@ public:
 	NodeState StateOf(int i, int bosses, int points) const;
 	bool Buy(int i, int bosses, int points);
 	SkillRoute CheapestRoute(int target, int bosses) const;
+	/** The cheapest total for every node at once: 0 for owned ones, -1 where a closed gate is on the way or on the node itself. */
+	std::vector<int> Costs(int bosses) const;
 
 	/** Every node that a refund of this one would also remove, itself included. */
 	std::vector<int> RefundPreview(int i, int bosses) const;
@@ -128,6 +164,7 @@ public:
 private:
 	static bool GateMetFor(const SkillGraph& g, const std::vector<uint8_t>& set, int i, int bosses);
 	void Stabilise(std::vector<uint8_t>& set, int bosses) const;
+	std::vector<int> Far(int bosses, bool open) const;
 	void Recompute();
 	const SkillGraph* graph = nullptr;
 	std::vector<uint8_t> owned;
