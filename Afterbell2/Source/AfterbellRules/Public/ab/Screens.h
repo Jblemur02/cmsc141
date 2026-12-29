@@ -98,8 +98,10 @@ private:
 	std::string FormLine(const Game& g, int e) const;
 	void DialForm(const Game& g, int e);
 	void Powers(const Game& g, float& ty);
-	void ElementStrip(Game& g);
-	void ElementEntry(Game& g, int e);
+	/** How far the foot of the element pages moves down for large text. The same for all eight, so nothing jumps. */
+	float ElementDrop(const Game& g) const;
+	void ElementStrip(Game& g, float drop);
+	void ElementEntry(Game& g, int e, float drop);
 	void Dial(const Game& g);
 	void Stirrup(const Game& g);
 	void Sneak(const Game& g);

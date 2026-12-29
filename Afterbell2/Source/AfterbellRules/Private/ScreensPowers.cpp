@@ -38,8 +38,11 @@ std::string Screens::FormLine(const Game& g, int e) const
 void Screens::DialForm(const Game& g, int e)
 {
 	const bool open = g.FormOpen(static_cast<Element>(e));
-	canvas.Box(w * 0.5f - 440.f, 914.f, 880.f, 44.f * canvas.textScale, kNight.Dim(0.72f));
-	canvas.Text(w * 0.5f, 922.f, 22.f, FormLine(g, e), open ? Tone(e) : kDim, Align::Centre, Face::Bold);
+	const std::string line = FormLine(g, e);
+	// The first line's box is 52 high at normal text and starts at 858.
+	const float half = canvas.Measure(line, 22.f, Face::Bold) * 0.5f + 26.f, y = 858.f + 56.f * canvas.textScale;
+	canvas.Box(w * 0.5f - half, y, half * 2.f, 44.f * canvas.textScale, kNight.Dim(0.72f));
+	canvas.Text(w * 0.5f, y + 8.f, 22.f, line, open ? Tone(e) : kDim, Align::Centre, Face::Bold);
 }
 
 /** Something close by that an element would work on, and how a field trial is going. */
@@ -70,34 +73,50 @@ void Screens::Powers(const Game& g, float& ty)
 	canvas.Text(x + 44.f, y, 23.f, line, has ? kPaper : kDim, Align::Left, Face::Bold);
 }
 
+float Screens::ElementDrop(const Game& g) const
+{
+	const float pw = w - 780.f - 90.f, up = std::max(1.f, canvas.textScale);
+	const auto Tall = [&](const std::string& s, float wide, float size, Face f) { return static_cast<float>(canvas.Wrap(s, wide, size, f).size()) * size * canvas.textScale * 1.32f; };
+	float low = 0.f;
+	for (int e = 0; e < kElements; ++e)
+	{
+		const ElementDef& d = GetElement(static_cast<Element>(e));
+		const Lore& l = kLore[e];
+		float y = 166.f + 94.f * up + Tall(d.text, pw - 80.f, 25.f, Face::Body) + 12.f;
+		for (const std::string& s : {std::string(l.blade), std::string(l.cut), std::string(l.world), std::string(l.deep), std::string(d.other) + ". " + d.otherText}) { y += std::max(Tall(s, pw - 270.f, 23.f, Face::Body), 30.f) + 6.f; }
+		low = std::max(low, y - 4.f + Tall(FormLine(g, e), pw - 270.f, 21.f, Face::Bold));
+	}
+	return std::max(0.f, low + 10.f - 632.f);
+}
+
 /** Eight small doors under the arts. The chosen one fills the panel above: ids 300 to 307, picks 10 to 17. */
-void Screens::ElementStrip(Game& g)
+void Screens::ElementStrip(Game& g, float drop)
 {
 	const float x = 780.f, pw = w - x - 90.f, step = pw / static_cast<float>(kElements);
-	canvas.Text(x, 722.f, 24.f, "Elements", kBronze, Align::Left, Face::Bold);
+	canvas.Text(x, 722.f + drop, 24.f, "Elements", kBronze, Align::Left, Face::Bold);
 	for (int i = 0; i < kElements; ++i)
 	{
 		const float bx = x + step * static_cast<float>(i);
 		const bool has = g.prog.Has(static_cast<Element>(i));
-		if (Button(300 + i, bx, 760.f, step - 12.f, 108.f, "", {}, pick == 10 + i, !has)) { pick = 10 + i; }
+		if (Button(300 + i, bx, 760.f + drop, step - 12.f, 108.f, "", {}, pick == 10 + i, !has)) { pick = 10 + i; }
 		if (focus == 300 + i) { pick = 10 + i; }
 		const float mx = bx + (step - 12.f) * 0.5f;
-		Emblem(i, mx, 800.f, 23.f, has ? Tone(i) : kFaint.Dim(0.6f));
-		canvas.Text(mx, 834.f, 20.f, GetElement(static_cast<Element>(i)).name, has ? kPaper : kFaint, Align::Centre, Face::Bold);
+		Emblem(i, mx, 800.f + drop, 23.f, has ? Tone(i) : kFaint.Dim(0.6f));
+		canvas.Text(mx, 834.f + drop, 20.f, GetElement(static_cast<Element>(i)).name, has ? kPaper : kFaint, Align::Centre, Face::Bold);
 	}
 }
 
-void Screens::ElementEntry(Game& g, int e)
+void Screens::ElementEntry(Game& g, int e, float drop)
 {
-	const float x = 780.f, pw = w - x - 90.f;
+	const float x = 780.f, pw = w - x - 90.f, up = std::max(1.f, canvas.textScale);
 	const Element el = static_cast<Element>(e);
 	const ElementDef& d = GetElement(el);
 	const Lore& l = kLore[e];
 	const bool has = g.prog.Has(el), deep = g.prog.used[e] >= kElementMastery;
 	Emblem(e, x + 74.f, 198.f, 32.f, has ? Tone(e) : kFaint);
 	canvas.Text(x + 126.f, 166.f, 42.f, d.cast, kPaper, Align::Left, Face::Title);
-	canvas.Text(x + 126.f, 218.f, 22.f, has ? std::string(d.name) + (g.prog.element == el ? ", in hand" : "") : std::string(d.name) + " still sleeps. " + d.where, has ? kDim : kBronze, Align::Left, Face::Bold);
-	float y = 260.f;
+	canvas.Text(x + 126.f, 166.f + 52.f * up, 22.f, has ? std::string(d.name) + (g.prog.element == el ? ", in hand" : "") : std::string(d.name) + " still sleeps. " + d.where, has ? kDim : kBronze, Align::Left, Face::Bold);
+	float y = 166.f + 94.f * up;
 	y += canvas.Para(x + 40.f, y, pw - 80.f, 25.f, d.text, kPaper) + 12.f;
 	const auto Row = [&](const char* head, const std::string& text, const Ink& c) { canvas.Text(x + 40.f, y, 22.f, head, kBronze, Align::Left, Face::Bold); y += std::max(canvas.Para(x + 230.f, y, pw - 270.f, 23.f, text, c), 30.f) + 6.f; };
 	Row("On the blade", l.blade, kDim);
@@ -106,8 +125,8 @@ void Screens::ElementEntry(Game& g, int e)
 	Row(deep ? "Deepened" : Num(std::min(g.prog.used[e], kElementMastery)).append(" of 10 fights").c_str(), l.deep, deep ? kTeal : kFaint);
 	Row("Second form", std::string(d.other) + ". " + d.otherText, g.FormOpen(el) ? kTeal : kFaint);
 	canvas.Para(x + 230.f, y - 4.f, pw - 270.f, 21.f, FormLine(g, e), g.FormOpen(el) ? Tone(e) : kDim, Face::Bold);
-	if (has && Button(320, x + 40.f, 632.f, 230.f, 52.f, g.prog.element == el ? "In hand" : "Take in hand", {}, g.prog.element == el)) { g.TakeElement(el); }
+	if (has && Button(320, x + 40.f, 632.f + drop, 230.f, 52.f, g.prog.element == el ? "In hand" : "Take in hand", {}, g.prog.element == el)) { g.TakeElement(el); }
 	const Thing* t = g.world->FindThing(FieldId(el));
-	if (t && Button(321, x + 290.f, 632.f, 330.f, 52.f, g.prog.trials.count(t->id) ? "Field trial, done" : "Show the field stone")) { const Vec3 p = t->pos; Open(Page::Map); mapPick = t->id; mapX = p.x / kM; mapY = p.y / kM; mapZoom = 0.8f; }
+	if (t && Button(321, x + 290.f, 632.f + drop, 330.f, 52.f, g.prog.trials.count(t->id) ? "Field trial, done" : "Show the field stone")) { const Vec3 p = t->pos; Open(Page::Map); mapPick = t->id; mapX = p.x / kM; mapY = p.y / kM; mapZoom = 0.8f; }
 }
 } // namespace ab

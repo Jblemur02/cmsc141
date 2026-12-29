@@ -29,6 +29,29 @@ struct Desk
 	void Key(const char* k) { Frame({k}); Idle(12); }
 	void Click(float x, float y) { UiInput in; in.px = x; in.py = y; Frame({}, in); in.down = {"LeftMouseButton"}; Frame({"LeftMouseButton"}, in); in.down.clear(); Frame({}, in); Frame({}, in); }
 	bool Wanted(Want w) { bool f = false; for (const Request& q : wants) { f = f || q.want == w; } wants.clear(); return f; }
+	/** Pieces of text that lie over the button with this label. -1 when there is no such button. */
+	int Over(const char* label) const
+	{
+		const std::vector<Canvas::Cmd>& all = s.canvas.cmds;
+		for (size_t k = 1; k < all.size(); ++k)
+		{
+			if (all[k].kind != Canvas::Kind::Text || all[k].text != label) { continue; }
+			// Its plate is the last large shape drawn before it.
+			size_t m = k;
+			float x0 = 0.f, x1 = 0.f, y0 = 0.f, y1 = 0.f;
+			while (m-- > 0) { if (all[m].kind != Canvas::Kind::Mesh || all[m].v.empty()) { continue; } x0 = y0 = 1e9f; x1 = y1 = -1e9f; for (const UiVertex& v : all[m].v) { x0 = std::min(x0, v.x); x1 = std::max(x1, v.x); y0 = std::min(y0, v.y); y1 = std::max(y1, v.y); } if (x1 - x0 > 60.f) { break; } }
+			int n = 0;
+			for (size_t j = 0; j < all.size(); ++j)
+			{
+				const Canvas::Cmd& c = all[j];
+				if (j == k || c.kind != Canvas::Kind::Text) { continue; }
+				const float tw = ruler.Width(c.text, c.size, c.face), a = c.align == Align::Left ? c.x : (c.align == Align::Right ? c.x - tw : c.x - tw * 0.5f);
+				n += a < x1 && a + tw > x0 && c.y < y1 && c.y + c.size > y0 ? 1 : 0;
+			}
+			return n;
+		}
+		return -1;
+	}
 	bool Shows(const char* t) const { for (const Canvas::Cmd& c : s.canvas.cmds) { if (c.kind == Canvas::Kind::Text && c.text.find(t) != std::string::npos) { return true; } } return false; }
 	/** Text must stay on the page, whatever the shape of the window. */
 	int Outside(bool top) const
@@ -254,6 +277,23 @@ static void Powers(Desk& d)
 	// Large text and other shapes keep the panel on the page, whatever stands in it.
 	g.prog.elements = 0xffu;
 	for (const float a : {16.f / 9.f, 16.f / 10.f, 21.f / 9.f}) { for (const float size : {1.f, 1.3f}) { d.aspect = a; d.prefs.Set(Opt::TextScale, size); for (int e = 0; e < kElements; ++e) { s.ShowElement(static_cast<Element>(e)); d.Idle(); CHECK(d.Outside(true) == 0); } } }
+	// Nor may the last lines run under the buttons, or the doors move when another one is chosen.
+	for (const float a : {16.f / 9.f, 16.f / 10.f, 21.f / 9.f})
+	{
+		for (const float size : {0.9f, 1.f, 1.15f, 1.3f})
+		{
+			d.aspect = a; d.prefs.Set(Opt::TextScale, size);
+			float door = -1.f;
+			for (int e = 0; e < kElements; ++e)
+			{
+				s.ShowElement(static_cast<Element>(e)); d.Idle();
+				const int over = d.Over(g.prog.element == static_cast<Element>(e) ? "In hand" : "Take in hand"), far_ = d.Over("Show the field stone");
+				CHECKM(over == 0 && far_ <= 0, "%s, aspect %.2f, text %.2f: %d and %d lines on the buttons", GetElement(static_cast<Element>(e)).name, static_cast<double>(a), static_cast<double>(size), over, far_);
+				for (const Canvas::Cmd& c : s.canvas.cmds) { if (c.kind == Canvas::Kind::Text && c.text == "Elements") { CHECK((door < 0.f || std::fabs(door - c.y) < 0.5f) && c.y < 885.f); door = c.y; } }
+			}
+			CHECK(size > 1.f || std::fabs(door - 722.f) < 1.f || a < 1.7f);
+		}
+	}
 	d.aspect = 16.f / 9.f; d.prefs.Reset();
 	s.ShowElement(Element::Fire); d.Idle(); s.Press("Take in hand"); d.Idle(); CHECK(g.prog.element == Element::Fire && d.Shows("in hand"));
 	s.Press("Show the field stone"); d.Idle(); CHECK(s.Now() == Page::Map && d.Shows("Trial of the three bowls"));
