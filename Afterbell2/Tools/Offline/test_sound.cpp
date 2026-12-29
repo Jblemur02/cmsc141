@@ -47,6 +47,7 @@ int main(int argc, char** argv)
 			for (int e = 0; e < kElements; ++e) { casts.insert(Hear(Event{Ev::Cast, {}, {}, e, 0, 1.f, ""}, d).sound); }
 			for (int m = 0; m < kMarkKinds; ++m) { works.insert(Hear(Event{Ev::Worked, {}, {}, m, 0, 1.f, ""}, d).sound); }
 			CHECKM(casts.size() == static_cast<size_t>(kElements) && casts.count(-1) == 0 && works.size() == 9u && works.count(-1) == 0, "%zu casts, %zu uses", casts.size(), works.size()); // bowl and creepers both catch fire
+			CHECK(Hear(Event{Ev::Worked, {}, {}, 0, 0, 1.f, "out"}, d).sound >= 0 && !works.count(Hear(Event{Ev::Worked, {}, {}, 0, 0, 1.f, "out"}, d).sound)); // and a bowl put out does neither
 			std::set<int> ice; for (int b = 0; b < 3; ++b) { ice.insert(Hear(Event{Ev::Thaw, {}, {}, 0, b, 0.f, ""}, d).sound); } CHECK(ice.size() == 3 && ice.count(-1) == 0);
 			CHECK(Hear(Event{Ev::Bound, {}, {}, -1, 0, 0.f, ""}, d).sound < 0);
 		}

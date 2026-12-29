@@ -103,6 +103,7 @@ void Effects::PowerEvent(const Event& e, const Game& g)
 		static constexpr Element by[kMarkKinds] = {Element::Fire, Element::Fire, Element::Lightning, Element::Frost, Element::Wind, Element::Water, Element::Stone, Element::Stone, Element::Wood, Element::Light};
 		const Tint t = ElementTint(by[std::clamp(e.a, 0, kMarkKinds - 1)]);
 		if (e.b == 3) { Puff(e.pos, 3, 20.f, k == MarkKind::Brazier ? kSmoke : kMist, 80.f); break; }
+		if (e.tag == std::string_view("out")) { Hoop(e.pos, 20.f, 150.f, 0.55f, 7.f, ElementTint(Element::Water)); Spill(e.pos, 0.f, 180.f, 200.f, 30); Puff(e.pos, 14, 40.f, kSmoke, 210.f); break; }
 		Hoop(e.pos, 20.f, 190.f, 0.55f, 9.f, t, k == MarkKind::Mill || k == MarkKind::Lens ? e.dir : up);
 		if (k == MarkKind::Brazier) { Flames(e.pos, 26, 34.f, 190.f); }
 		else if (k == MarkKind::Vines) { Flames(e.pos - up * 120.f, 40, 120.f, 240.f); }

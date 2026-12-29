@@ -44,9 +44,10 @@ struct MarkRun
 	std::vector<State> marks;             // beside World::marks
 	std::vector<float> works;             // beside World::works, 0 shut to 1 open
 	std::vector<Ice> ice;
-	float footing = 0.f;                  // seconds since she last stood on ice, counted down from a little over half a second
+	float footing = 0.f;                  // counted down from a little over half a second since she last stood on ice. A jump over it stops the count
 	int bank = -1, side = 0;              // the ford she is on, and the bank she came from: 0 its foot, 1 its goal
 	int leg = 0;                          // of the frost trial: 0 on the near bank, 1 on the way back
+	bool across = false;                  // on this leg she has stood on the ice in midstream, so a bridge does not count
 };
 constexpr float kIceTime = 8.f, kIceCrack = 5.2f;
 constexpr float kFieldHold = 9.f;         // seconds a mark stays awake in a field trial

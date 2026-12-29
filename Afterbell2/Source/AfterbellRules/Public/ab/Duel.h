@@ -296,6 +296,8 @@ public:
 	void Oil(const Vec3& at, float reach);
 	/** A jar of it that breaks when struck. */
 	int AddJar(const Vec3& at) { return AddProp(PropKind::OilJar, at, 34.f, 90.f, 1.f, 1e9f); }
+	/** A cast was asked for and waits for the blow under way to end. */
+	bool Calling() const { return want == Want::Element; }
 	/** The raised wall between two points, or -1, and where the line meets it. */
 	int WallBetween(const Vec3& a, const Vec3& b, Vec3* at = nullptr) const;
 	static Move AltFinisher(Weapon w);

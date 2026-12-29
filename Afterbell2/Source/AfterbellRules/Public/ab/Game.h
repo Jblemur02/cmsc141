@@ -219,12 +219,15 @@ private:
 	bool CanAct(const char* what);
 	void MarksReset();
 	void MarksReady(const Pad& pad);
+	/** `p`, or the nearest standing room on top of or beside whatever has risen there since. */
+	Vec3 Roomy(const Vec3& p) const;
 	void MarksTick(float dt);
 	void MarkDone(size_t i);
 	bool Answers(size_t i, float dt);
 	void Freeze(size_t i);
 	void Ice(float dt);
 	void Solids();
+	void Bowls();
 	void StartField(const Thing& t);
 	int FieldTick();
 	void FieldDone(Element e);

@@ -470,6 +470,7 @@ Heard Hear(const Event& e, const Duel& d)
 	{
 		if (e.b == 2) { return H("grind", 0.9f); }
 		if (e.b == 3) { return H("fades", 0.7f); }
+		if (e.tag == std::string_view("out")) { return H("fades", 1.f, 0.8f); }
 		static constexpr std::string_view work[kMarkKinds] = {"kindle", "kindle", "switch", "freeze", "sails", "afloat", "plate", "crumble", "rootfall", "lens"};
 		return H(work[std::clamp(e.a, 0, kMarkKinds - 1)], 0.95f);
 	}

@@ -123,7 +123,7 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	duel.hero.act = Act::Free;
 	MarksReset();
 	const bool good = probe->Ground(prog.safe + Vec3(0.f, 0.f, 80.f), 400.f) > -1e8f;
-	Place(good ? prog.safe : world->start, good ? prog.safeYaw : world->startYaw);
+	Place(good ? Roomy(prog.safe) : world->start, good ? prog.safeYaw : world->startYaw);
 	phase = Phase::Play; phaseT = 0.f;
 	if (!prog.introSeen) { phase = Phase::Intro; spoke = 0; }
 	else if (!quests.State("last-ferry")) { quests.Start("last-ferry"); }
@@ -786,7 +786,8 @@ void Game::Trials(float dt)
 		if (won)
 		{
 			const bool first = prog.trials.insert(trial.id).second;
-			GiveXp(Progress::CostOf(prog.level) * 3 / 2 + (first ? 200 : 0), name.c_str());
+			// A field can be over in seconds, so doing it again is practice and not a living.
+			GiveXp(trial.field > 0 && !first ? 40 : Progress::CostOf(prog.level) * 3 / 2 + (first ? 200 : 0), name.c_str());
 			char b[64];
 			std::snprintf(b, sizeof(b), "%.1f seconds", static_cast<double>(trial.t));
 			Say(NoteKind::Title, name + " complete", b);
@@ -1031,7 +1032,7 @@ void Game::Steeds(float dt)
 			if (!h.warping) { steed.pos = stride.pos; steed.yaw = stride.yaw; steed.vel = stride.vel; steed.turn = stride.Turning(); }
 			steed.t += dt;
 			const float w = WaterLevel(stride.pos);
-			if (stride.grounded && (stride.pos.z > w - 20.f || World::Height(stride.pos.x, stride.pos.y) > w)) { dry = stride.pos; }
+			if (stride.grounded && (stride.pos.z > w - 20.f || World::Height(stride.pos.x, stride.pos.y) > w) && world->LooseUnder(stride.pos) < 0) { dry = stride.pos; }
 			if ((crowdT -= dt) <= 0.f)
 			{
 				// People in the way, so she goes at their pace.
@@ -1125,7 +1126,7 @@ void Game::Respawn()
 	const float z = probe->Ground(p + Vec3(0.f, 0.f, 200.f), 900.f);
 	if (z > -1e8f) { p.z = z; }
 	lastBoss = -1;
-	Place(p, yaw);
+	Place(Roomy(p), yaw);
 	phase = Phase::Play; phaseT = 0.f;
 	wantSave = true;
 }

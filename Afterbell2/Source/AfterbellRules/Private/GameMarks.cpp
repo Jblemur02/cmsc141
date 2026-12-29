@@ -48,6 +48,17 @@ Vec3 Game::RaftPos(size_t i) const
 	return p;
 }
 
+/** Which bowls throw light on her: those Fire has lit, and those Water has not yet put out. */
+void Game::Bowls()
+{
+	lamps.resize(lampBase);
+	for (size_t i = 0; i < world->marks.size(); ++i)
+	{
+		const WorkMark& m = world->marks[i];
+		if (m.kind == MarkKind::Brazier && m.field.empty() && marks.marks[i].on == (m.element == Element::Fire)) { lamps.push_back(m.pos + Vec3(0.f, 0.f, 290.f)); }
+	}
+}
+
 /** Everything back to what the save says. */
 void Game::MarksReset()
 {
@@ -57,14 +68,13 @@ void Game::MarksReset()
 	duel.hero.infuse = duel.hero.glow = 0.f;
 	marks.marks.assign(world->marks.size(), {});
 	marks.works.assign(world->works.size(), 0.f);
-	lamps.resize(lampBase);
 	for (size_t i = 0; i < world->marks.size(); ++i)
 	{
 		const WorkMark& m = world->marks[i];
 		if (m.kind == MarkKind::Ford || !m.field.empty() || !prog.marks.count(m.id)) { continue; }
 		marks.marks[i] = {true, 1.0e4f, 1.0e7f};
-		if (m.kind == MarkKind::Brazier && m.element == Element::Fire) { lamps.push_back(m.pos + Vec3(0.f, 0.f, 290.f)); }
 	}
+	Bowls();
 	for (size_t i = 0; i < world->works.size(); ++i) { int left = 0; marks.works[i] = MarksLeft(world->works[i].id, left) > 0 && left == 0 ? 1.f : 0.f; }
 	world->ClearLoose();
 	Solids();
@@ -116,19 +126,46 @@ void Game::Solids()
 	}
 }
 
+Vec3 Game::Roomy(const Vec3& p) const
+{
+	const auto Room = [this](const Vec3& q) { return world->Free(q + Vec3(0.f, 0.f, 8.f), 32.f, 168.f); };
+	if (Room(p)) { return p; }
+	// Only what can move is looked at here: a place that was always tight is left as it was.
+	world->MuteLoose(kMarkKey, kWallKey + 9, true);
+	const bool tight = !Room(p);
+	world->MuteLoose(kMarkKey, kWallKey + 9, false);
+	if (tight) { return p; }
+	for (float up = 60.f; up <= 660.f; up += 60.f)
+	{
+		const float z = world->Ground(p + Vec3(0.f, 0.f, up), up);
+		if (z > p.z && Room({p.x, p.y, z})) { return {p.x, p.y, z}; }
+	}
+	for (int i = 0; i < 32; ++i)
+	{
+		const Vec3 q = p + YawDir(45.f * static_cast<float>(i)) * (120.f + 120.f * static_cast<float>(i / 8));
+		const float z = world->Ground(q + Vec3(0.f, 0.f, 120.f), 400.f);
+		if (z > WaterLevel(q) - 40.f && Room({q.x, q.y, z})) { return {q.x, q.y, z}; }
+	}
+	return p;
+}
+
 /** What the fight needs to know about the place it is in. Runs before each step. */
 void Game::MarksReady(const Pad& pad)
 {
 	// The wall that stands is about to make way for the next one, so it must not be counted as an obstacle to it.
 	world->MuteLoose(kWallKey, kWallKey + 9, true);
-	duel.waterline = WaterLevel(stride.pos);
 	duel.lodes.clear(); duel.bystanders.clear();
 	for (size_t i = 0; i < world->marks.size(); ++i)
 	{
 		const WorkMark& m = world->marks[i];
 		if (m.kind == MarkKind::Switch && !marks.marks[i].on && Fits(m, trial) && Dist(m.pos, stride.pos) < 2600.f) { duel.lodes.push_back(m.Heart()); }
 	}
-	if (!pad.cast) { return; }
+	if (!pad.cast && !duel.Calling()) { return; }
+	// Neither ice nor a raft is ground to raise a wall from: both go away under it.
+	const int under = world->LooseUnder(stride.pos);
+	const bool afloat = (under >= kIceKey && under < kWallKey) || (under >= kMarkKey && under < kWorksKey && world->marks[static_cast<size_t>(under - kMarkKey)].kind == MarkKind::Raft);
+	duel.waterline = afloat ? 1.0e9f : WaterLevel(stride.pos) + (marks.ice.empty() ? 0.f : 14.f);
+	if (steed.Out() && !Riding()) { for (const float s : {-75.f, 0.f, 75.f}) { duel.bystanders.push_back(steed.pos + YawDir(steed.yaw) * s); } }
 	for (size_t i = 0; i < world->things.size(); ++i)
 	{
 		const Thing& t = world->things[i];
@@ -145,7 +182,7 @@ void Game::Freeze(size_t i)
 	const Vec3 a = back ? m.goal : m.pos, b = back ? m.pos : m.goal, dir = Norm(Flat(b - a));
 	const float len = Dist2D(a, b);
 	std::vector<MarkRun::Ice> old;
-	if (!trial.field) { marks.leg = 0; }
+	if (!trial.field) { marks.leg = 0; marks.across = false; }
 	for (const MarkRun::Ice& e : marks.ice) { if (e.mark == mark_) { old.push_back(e); } }
 	marks.ice.erase(std::remove_if(marks.ice.begin(), marks.ice.end(), [mark_](const MarkRun::Ice& e) { return e.mark == mark_; }), marks.ice.end());
 	for (int n = 0; n < kFloes; ++n)
@@ -224,11 +261,12 @@ bool Game::Answers(size_t i, float dt)
 void Game::MarkDone(size_t i)
 {
 	const WorkMark& m = world->marks[i];
+	const bool out = m.kind == MarkKind::Brazier && m.element == Element::Water;
 	marks.marks[i] = {true, 0.f, 0.f};
-	events.push_back({Ev::Worked, m.Heart(), YawDir(m.yaw), static_cast<int>(m.kind), m.field.empty() ? 0 : 1, m.size, ""});
+	events.push_back({Ev::Worked, m.Heart(), YawDir(m.yaw), static_cast<int>(m.kind), m.field.empty() ? 0 : 1, m.size, out ? "out" : ""});
 	if (!m.field.empty()) { return; }
 	const bool first = prog.marks.insert(m.id).second;
-	if (m.kind == MarkKind::Brazier && m.element == Element::Fire) { lamps.push_back(m.pos + Vec3(0.f, 0.f, 290.f)); }
+	Bowls();
 	int left = 0;
 	const int all = MarksLeft(m.works, left);
 	if (left > 0) { Say(NoteKind::Toast, m.name, std::to_string(all - left) + " of " + std::to_string(all)); }
@@ -237,7 +275,7 @@ void Game::MarkDone(size_t i)
 		const char* says = "";
 		for (const Gatework& v : world->works) { if (v.id == m.works) { says = v.says.c_str(); events.push_back({Ev::Worked, v.shut, YawDir(v.yaw), static_cast<int>(m.kind), 2, v.seconds, ""}); } }
 		static const char* alone[kMarkKinds] = {"It burns again.", "The way is open.", "", "", "", "It floats.", "", "The way is open.", "It hangs within reach.", ""};
-		Say(NoteKind::Toast, m.name, *says ? says : alone[static_cast<int>(m.kind)]);
+		Say(NoteKind::Toast, m.name, *says ? says : out ? "The fire is out." : alone[static_cast<int>(m.kind)]);
 	}
 	if (first) { GiveXp(60, m.name.c_str()); }
 	wantSave = true;
@@ -245,7 +283,7 @@ void Game::MarkDone(size_t i)
 
 void Game::MarksTick(float dt)
 {
-	duel.brisk = trial.field != 0;
+	duel.brisk = trial.field != 0 && !duel.InFight();
 	markNear = -1;
 	float close = 1300.f;
 	const size_t many = events.size();
@@ -299,13 +337,16 @@ void Game::MarksTick(float dt)
 void Game::Ice(float dt)
 {
 	const int under = stride.grounded && !marks.ice.empty() ? world->LooseUnder(stride.pos) : -1;
-	marks.footing = std::max(0.f, marks.footing - dt);
+	// While she is in the air over a ford the count stands still, so jumping as it goes is no worse than standing.
+	const bool above = !stride.grounded && marks.bank >= 0 && stride.gait != Gait::Swim && PointSeg(Flat(stride.pos), Flat(world->marks[static_cast<size_t>(marks.bank)].pos), Flat(world->marks[static_cast<size_t>(marks.bank)].goal)) < 260.f;
+	if (!above) { marks.footing = std::max(0.f, marks.footing - dt); }
 	if (under >= kIceKey && under < kWallKey)
 	{
 		const int on = (under - kIceKey) / kFloes;
 		const WorkMark& f = world->marks[static_cast<size_t>(on)];
 		if (marks.bank != on) { marks.side = Dist2D(stride.pos, f.goal) < Dist2D(stride.pos, f.pos) ? 1 : 0; }
 		marks.footing = 0.8f; marks.bank = on;
+		marks.across = marks.across || std::fabs(Dist2D(stride.pos, f.goal) - Dist2D(stride.pos, f.pos)) < 500.f;
 	}
 	for (size_t i = 0; i < marks.ice.size();)
 	{
@@ -315,21 +356,38 @@ void Game::Ice(float dt)
 		const int key = kIceKey + e.mark * kFloes + static_cast<int>(Dist2D(e.pos, world->marks[static_cast<size_t>(e.mark)].pos) / kFloe);
 		if (was < 0.f && e.t >= 0.f) { events.push_back({Ev::Thaw, e.pos, {}, key, 2, e.yaw, ""}); }
 		if (!e.cracked && e.t > kIceCrack) { e.cracked = true; events.push_back({Ev::Thaw, e.pos, {}, key, 0, e.yaw, ""}); }
-		if (e.t >= kIceTime) { events.push_back({Ev::Thaw, e.pos, {}, key, 1, e.yaw, ""}); world->DropLoose(key); marks.ice.erase(marks.ice.begin() + static_cast<std::ptrdiff_t>(i)); continue; }
+		if (e.t >= kIceTime)
+		{
+			// A horse left standing on it goes to the nearer bank.
+			if (steed.Out() && !Riding() && world->LooseUnder(steed.pos) == key)
+			{
+				const WorkMark& f = world->marks[static_cast<size_t>(e.mark)];
+				const bool far_ = Dist2D(steed.pos, f.goal) < Dist2D(steed.pos, f.pos);
+				Vec3 p = far_ ? f.goal : f.pos;
+				p.z = World::Height(p.x, p.y);
+				steed.Wait(p, far_ ? f.yaw : f.yaw + 180.f);
+			}
+			events.push_back({Ev::Thaw, e.pos, {}, key, 1, e.yaw, ""}); world->DropLoose(key); marks.ice.erase(marks.ice.begin() + static_cast<std::ptrdiff_t>(i));
+			continue;
+		}
 		if (e.t >= 0.f) { world->SetLoose(key, Piece::IceSlab, e.pos, e.yaw); }
 		++i;
 	}
 	if (marks.bank < 0) { return; }
 	const WorkMark& m = world->marks[static_cast<size_t>(marks.bank)];
 	const float water = WaterLevel(stride.pos);
-	if (marks.footing > 0.f && under < 0 && stride.pos.z < water - 8.f && World::Height(stride.pos.x, stride.pos.y) < water - 60.f)
+	// Whoever steps off the side of a floe that still lies there has chosen to swim.
+	const auto Still = [&](const MarkRun::Ice& e) { return e.mark == marks.bank && e.t >= 0.f && std::fabs(Dot(e.pos - stride.pos, YawDir(m.yaw))) < 90.f; };
+	if (marks.footing > 0.f && under < 0 && stride.pos.z < water - 8.f && World::Height(stride.pos.x, stride.pos.y) < water - 60.f && std::none_of(marks.ice.begin(), marks.ice.end(), Still))
 	{
 		const bool far_ = Dist2D(stride.pos, m.goal) < Dist2D(stride.pos, m.pos);
 		Vec3 p = far_ ? m.goal : m.pos;
 		const float z = probe->Ground(p + Vec3(0.f, 0.f, 150.f), 500.f);
 		if (z > -1e8f) { p.z = z; }
 		events.push_back({Ev::Thaw, stride.pos, {}, -1, 1, 0.f, "ashore"});
+		const Steed waits = steed;
 		Place(p, far_ ? m.yaw : m.yaw + 180.f);
+		if (waits.state == Ride::Waiting) { steed = waits; }
 		marks.footing = 0.f; marks.leg = -1; marks.bank = -1;
 		Say(NoteKind::Toast, "The ice gave way", "The river sets Ren down on the bank.");
 	}
@@ -355,7 +413,7 @@ void Game::StartField(const Thing& t)
 	ApplyLoadout();
 	trial = Trial();
 	trial.id = t.id; trial.field = 1 + static_cast<int>(e); trial.limit = 60.f;
-	marks.leg = 0;
+	marks.leg = 0; marks.across = false;
 	duel.hero.elementCool[static_cast<int>(e)] = 0.f;
 	Say(NoteKind::Title, t.name, FieldRule(e));
 }
@@ -380,8 +438,8 @@ int Game::FieldTick()
 		float low = 6000.f;
 		for (const WorkMark& m : world->marks) { if (t && m.kind == MarkKind::Ford && Dist2D(m.pos, t->pos) < low) { low = Dist2D(m.pos, t->pos); ford = &m; } }
 		if (!ford || marks.leg < 0 || stride.gait == Gait::Swim) { return -1; }
-		if (marks.leg == 0 && Dist2D(stride.pos, ford->goal) < 330.f && stride.grounded) { marks.leg = 1; Say(NoteKind::Toast, "Halfway", "Now back."); }
-		return marks.leg == 1 && Dist2D(stride.pos, ford->pos) < 330.f && stride.grounded ? 1 : 0;
+		if (marks.leg == 0 && marks.across && Dist2D(stride.pos, ford->goal) < 330.f && stride.grounded) { marks.leg = 1; marks.across = false; Say(NoteKind::Toast, "Halfway", "Now back."); }
+		return marks.leg == 1 && marks.across && Dist2D(stride.pos, ford->pos) < 330.f && stride.grounded ? 1 : 0;
 	}
 	int awake = 0;
 	const int all = FieldCount(awake);

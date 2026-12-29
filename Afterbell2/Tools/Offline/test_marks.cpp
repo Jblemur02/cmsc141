@@ -207,6 +207,17 @@ static void Rising(Rig& r)
 		CHECK(r.g.marks.works[i] >= 1.f && r.world.Free(at + Vec3(0.f, 0.f, 8.f), 30.f, 165.f));
 		if (w.piece == Piece::StoneStep) { CHECKM(at.z > z + 60.f && r.g.stride.grounded, "%s lifts her %.0f cm", w.id.c_str(), D(at.z - z)); }
 		CHECK(Push(r, YawDir(w.yaw), 1.5f) > 400.f);
+		// A save from before it moved, taken on that very spot, must not wake her inside it.
+		Fresh(r);
+		Stand(r, {w.open.x, w.open.y, World::Height(w.open.x, w.open.y)}, w.yaw);
+		r.g.prog.safe = r.g.stride.pos;
+		for (const WorkMark& m : r.world.marks) { if (m.works == w.id) { r.g.prog.marks.insert(m.id); } }
+		std::string err; CHECK(r.g.LoadGame(r.g.SaveText(), "", err)); Run(r, 0.3f);
+		CHECKM(r.world.Free(r.g.stride.pos + Vec3(0.f, 0.f, 8.f), 30.f, 165.f) && Dist2D(r.g.stride.pos, w.open) < 400.f, "%s: loaded inside it", w.id.c_str());
+		CHECK(Push(r, YawDir(w.yaw), 1.5f) > 400.f);
+		// The same after a death far from any shrine.
+		r.g.prog.rest.clear(); r.g.prog.safe = {w.open.x, w.open.y, World::Height(w.open.x, w.open.y)};
+		r.g.Respawn(); Run(r, 0.3f); CHECK(r.world.Free(r.g.stride.pos + Vec3(0.f, 0.f, 8.f), 30.f, 165.f));
 	}
 }
 
@@ -298,6 +309,43 @@ static void Fords(Rig& r)
 		std::string err;
 		CHECK(r.g.LoadGame(mid, "", err)); Run(r, 1.f);
 		CHECK(r.g.marks.ice.empty() && r.g.stride.gait != Gait::Swim && r.g.stride.pos.z > World::WaterAt(r.g.stride.pos.x, r.g.stride.pos.y));
+		// Jumping as it goes ends on the bank as well, whenever she leaves the ice. Jumping off its side is a swim.
+		const auto Middle_ = [&] { Fresh(r); Stand(r, m.pos, m.yaw); LookAt(r, m.goal); Throw(r, Element::Frost); Run(r, 0.5f); for (int i = 0; i < 400 && Dist2D(r.g.stride.pos, m.pos) < 2300.f; ++i) { Pad p; p.move = YawDir(m.yaw); p.sprint = true; Tick(r, p); } Run(r, 0.3f); };
+		for (const float early : {0.05f, 0.3f, 0.6f, -1.f})
+		{
+			Middle_();
+			bool jumped = false, ashore = false, wet = false;
+			for (int i = 0; i < 660 && !ashore; ++i)
+			{
+				float left = 9.f;
+				for (const MarkRun::Ice& e : r.g.marks.ice) { if (Dist2D(e.pos, r.g.stride.pos) < 110.f) { left = std::min(left, kIceTime - e.t); } }
+				Pad p; p.jump = !jumped && left < (early < 0.f ? 6.f : early); jumped = jumped || p.jump; p.jumpHeld = jumped;
+				if (early < 0.f && jumped) { p.move = YawRight(m.yaw); p.sprint = true; }
+				Tick(r, p);
+				for (const Event& e : r.g.events) { ashore = ashore || (e.type == Ev::Thaw && e.tag == std::string_view("ashore")); }
+				wet = wet || r.g.stride.gait == Gait::Swim;
+			}
+			CHECKM(jumped && ashore == (early > 0.f) && wet == (early < 0.f), "a jump %.2f s before the end: ashore %d, swam %d", D(early), ashore ? 1 : 0, wet ? 1 : 0);
+		}
+		// Nothing is built on ice, by either wall, on it or from the bank.
+		Middle_(); Throw(r, Element::Stone); Run(r, 0.4f);
+		Stand(r, m.pos, m.yaw); LookAt(r, m.goal); Throw(r, Element::Frost); Run(r, 0.5f); r.g.duel.hero.elementOther[2] = true;
+		for (int i = 0; i < 60; ++i) { Pad p; p.move = YawDir(m.yaw); Tick(r, p); }
+		Throw(r, Element::Frost, true); Run(r, 0.4f); Throw(r, Element::Stone); Run(r, 0.4f);
+		for (const Prop& p : r.g.duel.props) { CHECKM(p.kind != PropKind::Rampart || !p.alive || p.pos.z > World::WaterAt(p.pos.x, p.pos.y) + 14.f, "a wall on the ice, %.0f cm over the water", D(p.pos.z - World::WaterAt(p.pos.x, p.pos.y))); }
+		// A horse crosses it at a gallop, and one left standing on it is on the bank when it has gone.
+		Fresh(r); Stand(r, m.pos, m.yaw); LookAt(r, m.goal); r.g.steed.Wait(r.g.stride.pos + YawRight(m.yaw) * 110.f, m.yaw);
+		{ Pad p; p.mount = true; Tick(r, p); Run(r, 1.f); }
+		CHECK(r.g.Riding());
+		r.g.TakeElement(Element::Frost); { Pad p; p.cast = true; Tick(r, p); } Run(r, 0.4f);
+		const float set = r.time; bool dipped = false;
+		while (r.time < set + 8.f && Dist2D(r.g.stride.pos, m.goal) > 160.f) { Pad p; p.move = Norm(Flat(m.goal - r.g.stride.pos)); p.sprint = true; r.g.lens.yaw = m.yaw; Tick(r, p); dipped = dipped || r.g.stride.pos.z < World::WaterAt(r.g.stride.pos.x, r.g.stride.pos.y) - 8.f; }
+		CHECKM(r.g.Riding() && !dipped && r.time < set + 7.f, "the ride took %.1f s", D(r.time - set));
+		Fresh(r); Stand(r, m.pos, m.yaw); LookAt(r, m.goal); Throw(r, Element::Frost); Run(r, 2.f); r.g.steed.Wait(Mix(m.pos, m.goal, 0.6f) + Vec3(0.f, 0.f, World::WaterAt(m.pos.x, m.pos.y) + 5.f - Mix(m.pos, m.goal, 0.6f).z), m.yaw);
+		CHECK(r.world.LooseUnder(r.g.steed.pos) >= Game::kIceKey); Run(r, 9.f);
+		CHECKM(r.g.steed.pos.z > World::WaterAt(r.g.steed.pos.x, r.g.steed.pos.y) + 10.f && Dist2D(r.g.steed.pos, m.goal) < 60.f, "the horse stands %.0f cm over open water", D(r.g.steed.pos.z - World::WaterAt(r.g.steed.pos.x, r.g.steed.pos.y)));
+		// One that waits on dry land is still there after the river has set Ren down.
+		Middle_(); r.g.steed.Wait(m.goal, m.yaw); Run(r, 8.f); CHECK(r.g.steed.state == Ride::Waiting && Dist2D(r.g.steed.pos, m.goal) < 60.f && Dist2D(r.g.stride.pos, m.pos) < 260.f);
 	}
 }
 
@@ -355,6 +403,35 @@ static void Walls(Rig& r)
 		}
 		std::printf("  %d of 8 walls found room in a small yard, and she always got out\n", raised);
 		CHECK(raised >= 3);
+	}
+	{
+		// Nor inside a resident or the horse, not even when the cast has to wait for a swing to end.
+		size_t who = 0;
+		while (who < r.world.things.size() && !(r.world.things[who].kind == ThingKind::Resident && r.world.things[who].path.size() < 2 && r.world.things[who].camp < 0)) { ++who; }
+		Thing& t = r.world.things[who]; const Vec3 home = t.pos;
+		int raised = 0, waited = 0;
+		for (int horse = 0; horse < 2; ++horse)
+		{
+			for (int after = 0; after < 24; ++after)
+			{
+				Fresh(r); Stand(r, field, 0.f); r.g.lens.pitch = -4.f; r.g.TakeElement(Element::Stone); r.g.duel.hero.elementCool[5] = 0.f;
+				if (after) { Pad p; p.light = true; Tick(r, p); Run(r, static_cast<float>(after) / 60.f); }
+				const Vec3 at = r.g.stride.pos + YawDir(r.g.stride.yaw) * 205.f;
+				if (horse) { r.g.steed.Wait(at, 90.f); } else { t.pos = at; }
+				Pad p; p.cast = true; Tick(r, p);
+				for (int i = 0; i < 40; ++i)
+				{
+					const Prop* w = Prop_(PropKind::Rampart);
+					if (!w) { Tick(r); continue; }
+					const Vec3 d = at - w->pos;
+					++raised; waited += i > 0 ? 1 : 0;
+					CHECKM(std::fabs(Dot(d, YawDir(w->yaw))) > 60.f || std::fabs(Dot(d, YawRight(w->yaw))) > w->radius + 38.f, "a wall inside %s, %d ticks after the cast", horse ? "the horse" : "a resident", i);
+					break;
+				}
+			}
+			t.pos = home;
+		}
+		CHECKM(raised > 24 && waited > 4, "%d walls, %d of them late", raised, waited);
 	}
 	{
 		// In a save there is no wall, and nobody comes back inside one.
@@ -513,12 +590,16 @@ static void Fields(Rig& r)
 		{
 			// Swimming does not count.
 			Begin(); const WorkMark m = r.world.marks[static_cast<size_t>(MarkOf(r, "ford-river"))]; Go(r, m.goal, 25.f, 200.f); CHECK(!r.g.trial.On() && r.g.prog.trials.count(id) == 0);
+			// Nor does the long way round by land.
+			Begin(); for (const Vec3& b : {m.goal, m.pos}) { r.Teleport({b.x, b.y, World::Height(b.x, b.y)}, m.yaw); Run(r, 0.5f); } CHECK(r.g.trial.On() && r.g.marks.leg == 0); r.g.trial = Trial();
 		}
 		r.said.clear();
 		Begin();
 		const float start = r.time; const bool won = Win(); const float took = r.time - start;
 		CHECKM(won && r.g.prog.trials.count(id) == 1 && r.g.prog.level > level, "%s: %s", GetElement(el).name, won ? "nothing given" : "not won");
 		std::printf("  %-24s %.0f s of 60\n", t->name.c_str(), D(took));
+		// Won once it has paid. Winning it again is a few seconds' work and pays like it.
+		{ Progress& g = r.g.prog; const int was = g.level; g.trials.insert(id); int again = 0; for (int k = 0; k < 3; ++k) { Begin(); again += Win() ? 1 : 0; } CHECKM(again == 3 && g.level <= was + 1, "three more rounds: %d won, %d levels", again, g.level - was); r.said.clear(); g.trials.erase(id); Begin(); CHECK(Win()); }
 		// The second form wants ten encounters as well, and says how many are left.
 		CHECK(!r.g.FormOpen(el) && !r.g.duel.hero.elementOther[e] && r.Said(NoteKind::Hint, "more fights") == 1);
 		r.g.prog.used[e] = kElementMastery;
@@ -599,6 +680,24 @@ static void Sights(Rig& r)
 		CHECKM(Shown(s.off, Cast::kMarkKey + i) == 1, "%s is not shown asleep", s.id);
 		Wake(r, s.id, m.element); Run(r, 1.f);
 		CHECKM(Shown(s.on, Cast::kMarkKey + i) == (s.vanish ? 0 : 1), "%s is not shown awake", s.id);
+	}
+	{
+		// A bowl is seen by, and she is seen by it: Fire makes the light, Water takes it. A save keeps either.
+		for (const char* id : {"bowl-slag-left", "t-bowl"})
+		{
+			Fresh(r);
+			const WorkMark m = r.world.marks[static_cast<size_t>(MarkOf(r, id))];
+			const auto Lit = [&] { Stand(r, Before(m), m.yaw + 180.f); Run(r, 2.5f); return r.g.lit; };
+			const float was = Lit(); Wake(r, id, m.element); const float is = Lit();
+			const std::string save = r.g.SaveText(); std::string err; CHECK(r.g.LoadGame(save, "", err)); r.g.duel.invincible = true;
+			const float again = Lit(), dark = std::min(was, is), bright = std::max(was, is);
+			CHECKM(bright > dark + 0.08f && (is > was) == (m.element == Element::Fire) && std::fabs(again - is) < 0.03f, "%s: %.2f before, %.2f after, %.2f loaded", id, static_cast<double>(was), static_cast<double>(is), static_cast<double>(again));
+		}
+	}
+	{
+		// Fire flares where it takes hold. Where Water puts it out there is no flame at all.
+		const auto Hot = [&](const char* tag) { Fresh(r); Stand(r, OnLand(-387.f, 58.f), 0.f); Cast c; Effects fx; r.g.events = {Event{Ev::Worked, r.g.stride.pos + Vec3(300.f, 0.f, 120.f), {1.f, 0.f, 0.f}, static_cast<int>(MarkKind::Brazier), 0, 1.f, tag}}; c.Tick(1.f / 60.f, r.g); fx.Tick(1.f / 60.f, r.g, c); fx.Build(r.g.lens.eye, {0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}, r.g); int n = 0; for (const auto& b : fx.quads) { for (const FxVertex& v : b) { n += v.c.r > 5.f ? 1 : 0; } } return n; };
+		const int lit = Hot(""), out = Hot("out"); CHECKM(lit > 40 && out == 0, "%d bright corners lit, %d put out", lit, out);
 	}
 	{ Fresh(r); const WorkMark m = r.world.marks[static_cast<size_t>(MarkOf(r, "ford-river"))]; Stand(r, m.pos, m.yaw); LookAt(r, m.goal); Throw(r, Element::Frost); Run(r, 3.f); CHECKM(Shown(Piece::IceSlab) > 20, "%d floes", Shown(Piece::IceSlab)); Run(r, 3.2f); CHECK(Shown(Piece::IceCracked) > 5); Run(r, 6.f); CHECK(Shown(Piece::IceCracked) + Shown(Piece::IceSlab) == 0); }
 	{
