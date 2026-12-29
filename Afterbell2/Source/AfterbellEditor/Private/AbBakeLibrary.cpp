@@ -24,6 +24,7 @@
 #include "WorldPartition/DataLayer/DataLayerAsset.h"
 #include "ab/Cast.h"
 #include "ab/Figure.h"
+#include "ab/Panes.h"
 #include "ab/Screens.h"
 #include "ab/Skills.h"
 #include "ab/Sound.h"
@@ -657,39 +658,20 @@ int32 UAbBakeLibrary::BakeLand(int32 First, int32 Last)
 			Book->Land[AAbTile::Index(X, Y)] = MakeMesh(FString(kBaked) / TEXT("Land"), FString::Printf(TEXT("SM_Land_%02d_%02d"), X, Y), Parts, nullptr, ESolid::Exact, false);
 			++Count;
 
-			// Water, in 8 m panes where a pane is all open and in 2 m panes along the shore.
+			// Water. Panes share their corners, so a falling river has no steps.
 			TArray<FPart> Sheets;
 			FPart& Sea = Sheets.AddDefaulted_GetRef();
 			Sea.Slot = TEXT("Water"); Sea.Material = Wet;
-			const auto Pane = [&](int32 I, int32 J, int32 Size, float Level)
+			for (const ab::Pane& P : ab::WaterPanes(Land(), Bx, By))
 			{
 				const uint32 V = static_cast<uint32>(Sea.Corners.Num());
-				for (const FIntPoint& P : {FIntPoint(I, J), FIntPoint(I + Size, J), FIntPoint(I, J + Size), FIntPoint(I + Size, J + Size)})
+				for (const ab::Vec3& At : P.p)
 				{
 					FCorner& C = Sea.Corners.AddDefaulted_GetRef();
-					C.Pos = FVector3f(P.X * ab::kGrid, P.Y * ab::kGrid, Level); C.Normal = FVector3f(0.f, 0.f, 1.f);
-					C.UV = FVector2f((Bx + P.X * ab::kGrid) / 900.f, (By + P.Y * ab::kGrid) / 900.f);
+					C.Pos = FVector3f(At.x - Bx, At.y - By, At.z); C.Normal = FVector3f(P.n.x, P.n.y, P.n.z);
+					C.UV = FVector2f(At.x / 900.f, At.y / 900.f);
 				}
 				Sea.Faces.Append({V, V + 2, V + 1, V + 1, V + 2, V + 3});
-			};
-			const auto Open = [&](int32 I, int32 J, float& Level)
-			{
-				const float Px = Bx + (I + 0.5f) * ab::kGrid, Py = By + (J + 0.5f) * ab::kGrid;
-				Level = ab::World::WaterAt(Px, Py);
-				// The harbor also needs panes over ground that only the high tide covers.
-				const float Rise = Level < 1.f ? ab::kTideRise * ab::World::TideShare(Px, Py) : 0.f;
-				return Land().MeshHeight(Px, Py) < Level + Rise + 40.f;
-			};
-			for (int32 J = 0; J < N - 1; J += 4)
-			{
-				for (int32 I = 0; I < N - 1; I += 4)
-				{
-					float Levels[16];
-					bool bOpen[16], bAll = true;
-					for (int32 K = 0; K < 16; ++K) { bOpen[K] = Open(I + K % 4, J + K / 4, Levels[K]); bAll &= bOpen[K] && Levels[K] == Levels[0]; }
-					if (bAll) { Pane(I, J, 4, Levels[0]); }
-					else { for (int32 K = 0; K < 16; ++K) { if (bOpen[K]) { Pane(I + K % 4, J + K / 4, 1, Levels[K]); } } }
-				}
 			}
 			Book->Water[AAbTile::Index(X, Y)] = Sea.Faces.Num() > 0 ? MakeMesh(FString(kBaked) / TEXT("Water"), FString::Printf(TEXT("SM_Water_%02d_%02d"), X, Y), Sheets, nullptr, ESolid::None, false) : nullptr;
 		}
