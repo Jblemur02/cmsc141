@@ -14,6 +14,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "Rendering/SkeletalMeshModel.h"
 #include "Sound/SoundWave.h"
 #include "SkeletalMeshAttributes.h"
 #include "StaticMeshAttributes.h"
@@ -520,7 +521,7 @@ USkeletalMesh* MakeBody(const FString& Id)
 		Mesh->ReleaseResources();
 		Mesh->ReleaseResourcesFence.Wait();
 		Mesh->GetImportedModel()->LODModels.Empty();
-		Mesh->ResetLODInfo();
+		Mesh->SetNumSourceModels(0);
 	}
 	TArray<const FMeshDescription*> Ask;
 	for (const FMeshDescription& Desc : Shapes) { Ask.Add(&Desc); }
