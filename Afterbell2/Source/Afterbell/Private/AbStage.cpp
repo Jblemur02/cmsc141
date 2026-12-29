@@ -170,6 +170,13 @@ void AAbStage::BeginPlay()
 		}
 	};
 	for (const ab::Placement& P : Host->Core().Map.items) { Note(P); }
+	const std::vector<ab::Vec3>& Posts = Host->Core().Game.Lamps();
+	for (FLamp& L : AllLamps)
+	{
+		double Best = FMath::Square(200.0);
+		for (size_t I = 0; I < Posts.size(); ++I) { const double D = FVector::DistSquared(AbTo::Vec(Posts[I]), L.Pos); if (D < Best) { Best = D; L.Post = static_cast<int32>(I); } }
+	}
+	for (int32 I = 0; I < Carried; ++I) { FLamp& L = AllLamps.AddDefaulted_GetRef(); L.Pos = FVector(0.0, 0.0, -1.0e7); L.Reach = 1100.f; L.bRed = false; }
 	Mountains();
 	Ambience.Voice = &Voices[0]; Music.Voice = &Voices[2]; Rush.Voice = &Voices[4];
 }
@@ -566,13 +573,16 @@ void AAbStage::Mood(float DeltaSeconds)
 	if (!Show || !Show->Regions.IsValidIndex(Region)) { return; }
 	const FAbRegionLook& L = Show->Regions[Region];
 	const float K = 1.f - FMath::Exp(-3.f * DeltaSeconds / FMath::Max(Show->FadeSeconds, 0.1f));
-	SunTint = FMath::Lerp(SunTint, L.Sun, K);
+	// The region gives the light its colour and the hour its strength. Nights stay bright enough to ride by.
+	const float Day = G.phase == ab::Phase::Title ? 1.f : G.sky.day, Dusk = 4.f * Day * (1.f - Day);
+	SunTint = FMath::Lerp(SunTint, FMath::Lerp(FLinearColor(0.42f, 0.55f, 0.85f), FMath::Lerp(L.Sun, FLinearColor(1.f, 0.42f, 0.16f), 0.45f * Dusk), Day), K);
 	Sun->SetLightColor(SunTint);
-	Sun->SetIntensity(FMath::Lerp(Sun->Intensity, L.SunLux, K));
+	Sun->SetIntensity(FMath::Lerp(Sun->Intensity, L.SunLux * FMath::Lerp(0.16f, 1.f, Day), K));
 	Sun->SetWorldRotation(FQuat::Slerp(Sun->GetComponentQuat(), FRotator(L.SunPitch, L.SunYaw, 0.f).Quaternion(), K));
-	Sky->SetIntensity(FMath::Lerp(Sky->Intensity, L.SkyBrightness, K));
+	SkyPower = FMath::Lerp(SkyPower, L.SkyBrightness * FMath::Lerp(0.34f, 1.f, Day), K);
+	Sky->SetIntensity(SkyPower * (1.f + 2.2f * Host->Core().Fx.Lightning()));
 	Fog->SetFogDensity(FMath::Lerp(Fog->FogDensity, L.FogDensity, K));
-	Tint = FMath::Lerp(Tint, L.Fog, K);
+	Tint = FMath::Lerp(Tint, L.Fog * FMath::Lerp(0.22f, 1.f, Day), K);
 	Fog->SetFogInscatteringColor(Tint);
 	Grade->Settings.bOverride_WhiteTemp = true;
 	Grade->Settings.WhiteTemp = FMath::Lerp(Grade->Settings.WhiteTemp, L.Warmth, K);
@@ -582,9 +592,14 @@ void AAbStage::Mood(float DeltaSeconds)
 void AAbStage::Weather(const FAbRegionLook& L, const FVector& Eye, float K)
 {
 	if (Heaven.Num() < 3 || !Book->Weather) { return; }
-	Now.SkyTop = FMath::Lerp(Now.SkyTop, L.SkyTop, K); Now.SkyLow = FMath::Lerp(Now.SkyLow, L.SkyLow, K); Now.SkyGlow = FMath::Lerp(Now.SkyGlow, L.SkyGlow, K);
-	Now.Wet = FMath::Lerp(Now.Wet, L.Wet, K); Now.Puddle = FMath::Lerp(Now.Puddle, L.Puddle, K); Now.Wind = FMath::Lerp(Now.Wind, L.Wind, K);
-	Now.Rain = FMath::Lerp(Now.Rain, L.Rain, K); Now.Snow = FMath::Lerp(Now.Snow, L.Snow, K);
+	const ab::Game& G = Host->Core().Game;
+	const bool bTitle = G.phase == ab::Phase::Title;
+	const float Dim = bTitle ? 1.f : FMath::Lerp(0.16f, 1.f, G.sky.day), Falls = bTitle ? 0.6f : G.sky.rain, Flare = 1.f + 3.f * Host->Core().Fx.Lightning();
+	// Where it always rains a little, a front makes it pour. Elsewhere the front brings what falls at all.
+	const float RainNow = G.sky.snowy ? L.Rain : FMath::Max(L.Rain * (0.35f + 0.75f * Falls), 0.9f * Falls), SnowNow = L.Snow * (0.45f + 0.9f * Falls);
+	Now.SkyTop = FMath::Lerp(Now.SkyTop, L.SkyTop * Dim, K); Now.SkyLow = FMath::Lerp(Now.SkyLow, L.SkyLow * Dim, K); Now.SkyGlow = FMath::Lerp(Now.SkyGlow, L.SkyGlow * Dim, K);
+	Now.Wet = FMath::Lerp(Now.Wet, FMath::Max(L.Wet, G.sky.snowy ? 0.f : 0.85f * Falls), K); Now.Puddle = FMath::Lerp(Now.Puddle, L.Puddle, K); Now.Wind = FMath::Lerp(Now.Wind, L.Wind, K);
+	Now.Rain = FMath::Lerp(Now.Rain, RainNow, K); Now.Snow = FMath::Lerp(Now.Snow, SnowNow, K);
 	// Under a roof the drops round the camera thin out.
 	const bool bCovered = Host->Core().Map.Ray(AbFrom::Vec(Eye + FVector(0.0, 0.0, 160.0)), AbFrom::Vec(Eye + FVector(0.0, 0.0, 1800.0))).hit;
 	Shelter = FMath::Lerp(Shelter, bCovered ? 1.f : 0.f, FMath::Min(K * 6.f, 1.f));
@@ -595,7 +610,7 @@ void AAbStage::Weather(const FAbRegionLook& L, const FVector& Eye, float K)
 	{
 		W->SetScalarParameterValue(TEXT("Wet"), Now.Wet); W->SetScalarParameterValue(TEXT("Puddle"), Now.Puddle);
 		W->SetScalarParameterValue(TEXT("Rain"), Now.Rain); W->SetScalarParameterValue(TEXT("Wind"), Now.Wind);
-		W->SetVectorParameterValue(TEXT("SkyTop"), Now.SkyTop); W->SetVectorParameterValue(TEXT("SkyLow"), Now.SkyLow); W->SetVectorParameterValue(TEXT("SkyGlow"), Now.SkyGlow);
+		W->SetVectorParameterValue(TEXT("SkyTop"), Now.SkyTop * Flare); W->SetVectorParameterValue(TEXT("SkyLow"), Now.SkyLow * Flare); W->SetVectorParameterValue(TEXT("SkyGlow"), Now.SkyGlow * Flare);
 		const FVector Way = -Sun->GetForwardVector();
 		W->SetVectorParameterValue(TEXT("SunWay"), FLinearColor(static_cast<float>(Way.X), static_cast<float>(Way.Y), static_cast<float>(Way.Z), 0.f));
 	}
@@ -676,6 +691,9 @@ void AAbStage::Dressing(const FVector& Eye)
 void AAbStage::Lamps(const FVector& Eye, float DeltaSeconds)
 {
 	// The nearest lanterns light what is round them. A lamp gives up its light only after it has faded, so nothing pops.
+	const std::vector<ab::Vec3>& Held = Host->Core().Troupe.lights;
+	const int32 First = AllLamps.Num() - Carried;
+	for (int32 I = 0; I < Carried; ++I) { AllLamps[First + I].Pos = I < static_cast<int32>(Held.size()) ? AbTo::Vec(Held[static_cast<size_t>(I)]) : FVector(0.0, 0.0, -1.0e7); }
 	LampClock -= DeltaSeconds;
 	if (LampClock <= 0.f)
 	{
@@ -713,7 +731,10 @@ void AAbStage::Lamps(const FVector& Eye, float DeltaSeconds)
 		Lights[I]->SetVisibility(B.Power > 0.01f);
 		if (B.Power <= 0.01f || !AllLamps.IsValidIndex(B.Lamp)) { continue; }
 		const float Flicker = 1.f + 0.06f * static_cast<float>(FMath::Sin(Clock * 9.0 + B.Lamp * 1.7) + FMath::Sin(Clock * 23.0 + B.Lamp));
-		Lights[I]->SetIntensity(B.Power * Flicker * AllLamps[B.Lamp].Reach * 0.0055f);
+		const FLamp& L = AllLamps[B.Lamp];
+		if (B.Lamp >= First) { Lights[I]->SetWorldLocation(L.Pos); }
+		const float Lit = L.Post >= 0 ? Host->Core().Game.LampGlow(static_cast<size_t>(L.Post)) : 1.f;
+		Lights[I]->SetIntensity(B.Power * Flicker * Lit * L.Reach * 0.0055f);
 	}
 }
 
