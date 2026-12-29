@@ -626,7 +626,7 @@ void Tuft(B& b, Rng& r, const Vec3& at, float wide, float tall, int cards)
 	}
 }
 void WeedTuftPiece(B& b) { Rng r(3u); Tuft(b, r, {}, 21.f, 46.f, 3); Tuft(b, r, {24.f, 14.f, 0.f}, 13.f, 27.f, 2); Tuft(b, r, {-17.f, 22.f, 0.f}, 11.f, 22.f, 2); }
-void GrassTuftPiece(B& b) { Rng r(9u); for (int i = 0; i < 6; ++i) { const float k = r.R(0.7f, 1.15f); Tuft(b, r, YawDir(60.f * static_cast<float>(i)) * r.R(6.f, 52.f), 34.f * k, 48.f * k, 2); } }
+void GrassTuftPiece(B& b) { Rng r(9u); for (int i = 0; i < 13; ++i) { const float d = i < 4 ? r.R(4.f, 40.f) : r.R(45.f, 135.f), k = r.R(0.75f, 1.15f) * (1.f - 0.0042f * d); Tuft(b, r, YawDir(83.f * static_cast<float>(i) + r.R(-20.f, 20.f)) * d, 30.f * k, 50.f * k, 2); } }
 void GravelPiece(B& b)
 {
 	// Flat chips and grit, crowded in the middle. Big round stones read as balls from above.

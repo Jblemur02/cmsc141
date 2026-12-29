@@ -261,6 +261,14 @@ void AAbStage::Dolls()
 			if (bHalo) { Put(ab::kJoints + 2, Mesh(Book->Gear, static_cast<int32>(ab::Gear::Halo))); }
 			D->Look = Look; D->Veil = Veil; D->bShadow = B.shadow; D->Main = Main; D->Off = Off; D->bHalo = bHalo; D->Fade = -1.f;
 		}
+		// With the camera backed against a wall, Ren thins out rather than filling the picture.
+		float Shown = B.fade;
+		if (B.key == ab::Cast::kHeroKey && PC && PC->PlayerCameraManager)
+		{
+			const FVector Eye = PC->PlayerCameraManager->GetCameraLocation(), At = AbTo::Vec(B.pose.pos);
+			const double Off = FVector::Dist(Eye, FVector(At.X, At.Y, FMath::Clamp(Eye.Z, At.Z + 20.0, At.Z + 165.0)));
+			Shown *= FMath::Clamp(static_cast<float>((Off - 48.0) / 70.0), 0.f, 1.f);
+		}
 		if (D->Skin)
 		{
 			std::array<ab::Frame3, ab::kBones> Own;
@@ -277,7 +285,7 @@ void AAbStage::Dolls()
 			for (int32 I = 0; I < Count; ++I) { const ab::Frame3 F = B.steed ? B.steed->World(static_cast<ab::HB>(I)) : Own[static_cast<size_t>(I)]; Pose[I + 1] = FTransform(AbTo::Quat(F.m), (AbTo::Vec(F.pos) - Feet) / Def.scale); }
 			D->Skin->SetWorldTransform(FTransform(FQuat::Identity, Feet, FVector(Def.scale)));
 			D->Skin->Pose(MakeArrayView(Pose, Count + 1));
-			if (!FMath::IsNearlyEqual(D->Fade, B.fade, 0.004f)) { D->Skin->SetCustomPrimitiveDataFloat(0, B.fade); }
+			if (!FMath::IsNearlyEqual(D->Fade, Shown, 0.004f)) { D->Skin->SetCustomPrimitiveDataFloat(0, Shown); }
 		}
 		static constexpr ab::Joint Hands[3] = {ab::Joint::Grip, ab::Joint::GripL, ab::Joint::Back};
 		for (int32 I = 0; I < Slots; ++I)
@@ -286,9 +294,9 @@ void AAbStage::Dolls()
 			if (!C) { continue; }
 			const ab::Frame3 F = B.anim.World(I < ab::kJoints ? static_cast<ab::Joint>(I) : Hands[I - ab::kJoints]);
 			C->SetWorldTransform(FTransform(AbTo::Quat(F.m), AbTo::Vec(F.pos), FVector(Def.scale)));
-			if (!FMath::IsNearlyEqual(D->Fade, B.fade, 0.004f)) { C->SetCustomPrimitiveDataFloat(0, B.fade); }
+			if (!FMath::IsNearlyEqual(D->Fade, Shown, 0.004f)) { C->SetCustomPrimitiveDataFloat(0, Shown); }
 		}
-		D->Fade = B.fade;
+		D->Fade = Shown;
 		if (B.steed) { continue; }                // her hooves are heard in Cues
 		if (B.anim.footfalls != D->Falls)
 		{

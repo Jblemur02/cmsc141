@@ -3,6 +3,7 @@
 #include "AbData.h"
 #include "AbTile.h"
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "Async/ParallelFor.h"
 #include "Editor.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/SkinnedAssetCommon.h"
@@ -182,17 +183,41 @@ UStaticMesh* FromKit(const FString& Folder, const FString& Name, const ab::KitMe
 	return MakeMesh(Folder, Name, Parts, &Kit.solids, Solid == ESolid::Hulls && Kit.solids.empty() ? ESolid::None : Solid, bNanite);
 }
 
-FVector4f GroundColour(float X, float Y, float Z, float Up)
-{
-	const ab::Mat M = ab::World::GroundMat(X, Y, Z, Up);
-	// Weights for the land material: red paving, green grass, blue rock, alpha snow. The rest is earth, and the coast finds its own sand.
-	return FVector4f(M == ab::Mat::Cobble ? 1.f : 0.f, M == ab::Mat::Grass ? 1.f : 0.f, M == ab::Mat::Rock || M == ab::Mat::Basalt ? 1.f : 0.f, M == ab::Mat::Snow ? 1.f : 0.f);
-}
 FVector3f GroundNormal(float X, float Y, float Step)
 {
 	const ab::Vec3 N = ab::Norm({ab::World::Height(X - Step, Y) - ab::World::Height(X + Step, Y), ab::World::Height(X, Y - Step) - ab::World::Height(X, Y + Step), 2.f * Step});
 	return FVector3f(N.x, N.y, N.z);
 }
+/** What covers the ground at every vertex of one square and two rows round it: red paving, green grass, blue rock, alpha snow. */
+struct FCover
+{
+	static constexpr int32 Edge = 2, Side = ab::kTileVerts + 2 * Edge;
+	TArray<FVector4f> Kinds;
+	FCover(float Bx, float By)
+	{
+		Kinds.SetNumUninitialized(Side * Side);
+		ParallelFor(Side, [&](int32 J)
+		{
+			for (int32 I = 0; I < Side; ++I)
+			{
+				const float Px = Bx + (I - Edge) * ab::kGrid, Py = By + (J - Edge) * ab::kGrid;
+				const ab::Mat M = ab::World::GroundMat(Px, Py, ab::World::Height(Px, Py), GroundNormal(Px, Py, 100.f).Z);
+				Kinds[J * Side + I] = FVector4f(M == ab::Mat::Cobble ? 1.f : 0.f, M == ab::Mat::Grass ? 1.f : 0.f, M == ab::Mat::Rock || M == ab::Mat::Basalt ? 1.f : 0.f, M == ab::Mat::Snow ? 1.f : 0.f);
+			}
+		});
+	}
+	/** Weights for the land material. The rest is earth, and the coast finds its own sand. Paving keeps its edge; grass, rock and snow fade into each other. */
+	FVector4f At(int32 I, int32 J) const
+	{
+		const auto Kind = [&](int32 X, int32 Y) { return Kinds[(J + Edge + Y) * Side + I + Edge + X]; };
+		if (Kind(0, 0).X > 0.5f) { return Kind(0, 0); }
+		FVector4f Mean(0.f, 0.f, 0.f, 0.f);
+		float Sum = 0.f;
+		for (int32 X = -Edge; X <= Edge; ++X) { for (int32 Y = -Edge; Y <= Edge; ++Y) { const float W = 1.f / (1.f + 0.7f * static_cast<float>(X * X + Y * Y)); Mean += Kind(X, Y) * W; Sum += W; } }
+		Mean.X = 0.f;
+		return Mean / Sum;
+	}
+};
 
 // ---- Tables ----
 
@@ -602,6 +627,7 @@ int32 UAbBakeLibrary::BakeLand(int32 First, int32 Last)
 			const FVector Base = AAbTile::Corner(X, Y);
 			const float Bx = static_cast<float>(Base.X), By = static_cast<float>(Base.Y);
 			TArray<FPart> Parts;
+			const FCover Cover(Bx, By);
 			FPart& Ground = Parts.AddDefaulted_GetRef();
 			Ground.Slot = TEXT("Land"); Ground.Material = Book->LandMaterial;
 			for (int32 J = 0; J < N; ++J)
@@ -613,7 +639,7 @@ int32 UAbBakeLibrary::BakeLand(int32 First, int32 Last)
 					C.Pos = FVector3f(I * ab::kGrid, J * ab::kGrid, Z);
 					C.Normal = GroundNormal(Px, Py, 100.f);
 					C.UV = FVector2f(Px / 500.f, Py / 500.f);
-					C.Colour = GroundColour(Px, Py, Z, C.Normal.Z);
+					C.Colour = Cover.At(I, J);
 				}
 			}
 			// Split along the (1,0)-(0,1) diagonal, the same way World::MeshHeight reads the grid.

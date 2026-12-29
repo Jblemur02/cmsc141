@@ -260,9 +260,10 @@ def cards():
     g.material.set_editor_property("opacity_mask_clip_value", 0.4)
     picture, tint = g.texture("Colour", "T_Leaves_C"), g.colour("Tint", (1.0, 1.0, 1.0, 1.0))
     wet, luck = g.weather("Wet"), g.node(unreal.MaterialExpressionPerInstanceRandom)
-    base = g.code("return C * Tint.rgb * lerp(0.72, 1.15, Luck) * lerp(1.0, 0.62, Wet);", {"C": picture, "Tint": tint, "Wet": wet, "Luck": luck}, 3)
+    # Cards that stand on the ground are dark at the root, where little light reaches.
+    base = g.code("return C * Tint.rgb * lerp(0.72, 1.12, Luck) * lerp(1.0, 0.62, Wet) * lerp(1.0, lerp(1.0, 0.38, saturate(UV.y * UV.y * 1.15)), Root);", {"C": picture, "Tint": tint, "Wet": wet, "Luck": luck, "Root": g.scalar("Root", 0.0), "UV": g.node(unreal.MaterialExpressionTextureCoordinate)}, 3)
     g.out(base, P.MP_BASE_COLOR)
-    g.out(g.code("return Base * 0.55;", {"Base": base}, 3), P.MP_SUBSURFACE_COLOR)
+    g.out(g.code("return Base * 0.30;", {"Base": base}, 3), P.MP_SUBSURFACE_COLOR)
     g.out((picture, "A"), P.MP_OPACITY_MASK)
     # The engine turns a card's shading round when it is seen from behind. Turn it back, so that both sides sit in the same light.
     g.out(g.code("return float3(0, 0, Side);", {"Side": g.node(unreal.MaterialExpressionTwoSidedSign)}, 3), P.MP_NORMAL)
@@ -351,7 +352,10 @@ float3 V = normalize(Toward);
 float4 Far = Texture2DSample(Noise, SHARED, Metres / 61.0);
 float4 Mid = Texture2DSample(Noise, SHARED, Metres / 13.0 + 0.37);
 float3 Weights = pow(max(Colour.rgb, 0.0), 2.2);
-float Paved = Weights.r, Grass = Weights.g, Rock = Weights.b, Snow = Share;
+// The vertices stand two metres apart. Noise frays the borders between them.
+float Fray = Mid.r * 0.45 + Mid.g * 0.25 + Far.b * 0.30 - 0.5;
+float Paved = Weights.r, Grass = saturate((Colour.g - 0.5 + Fray * 0.9) * 2.6 + 0.5), Rock = saturate((Colour.b - 0.5 - Fray * 0.9) * 3.0 + 0.5), Snow = saturate((Share - 0.5 + Fray * 0.9) * 4.0 + 0.5);
+Grass *= 1.0 - Paved;
 float Coast = saturate((170.0 - Here.z) / 60.0) * (1.0 - Paved);
 float Ash = saturate((520.0 - length(Here.xy / 100.0 - float2(380.0, -1260.0))) / 130.0);
 float2 A = Metres / 6.0;
@@ -371,7 +375,7 @@ BRANCH if (Paved > 0.3 && Close > 0.0)
 float3 C1 = Texture2DSample(SlabsC, SHARED, A).rgb, M1 = Texture2DSample(SlabsM, SHARED, A).rgb; float2 N1 = UnpackNormalMap(Texture2DSample(SlabsN, SHARED, A)).xy;
 float2 E = Metres / 4.0;
 float3 C2 = Texture2DSample(EarthC, SHARED, E).rgb, M2 = Texture2DSample(EarthM, SHARED, E).rgb; float2 N2 = UnpackNormalMap(Texture2DSample(EarthN, SHARED, E)).xy;
-float3 C3 = Texture2DSample(GrassC, SHARED, E * 1.03).rgb, M3 = Texture2DSample(GrassM, SHARED, E * 1.03).rgb; float2 N3 = UnpackNormalMap(Texture2DSample(GrassN, SHARED, E * 1.03)).xy;
+float3 C3 = Texture2DSample(GrassC, SHARED, E * 1.03).rgb * float3(1.18, 1.30, 1.05), M3 = Texture2DSample(GrassM, SHARED, E * 1.03).rgb; float2 N3 = UnpackNormalMap(Texture2DSample(GrassN, SHARED, E * 1.03)).xy;
 float3 C5 = Texture2DSample(SnowC, SHARED, E).rgb, M5 = Texture2DSample(SnowM, SHARED, E).rgb; float2 N5 = UnpackNormalMap(Texture2DSample(SnowN, SHARED, E)).xy;
 float3 C6 = Texture2DSample(SandC, SHARED, E).rgb, M6 = Texture2DSample(SandM, SHARED, E).rgb; float2 N6 = UnpackNormalMap(Texture2DSample(SandN, SHARED, E)).xy;
 // Rock faces are painted from the side as well, so cliffs do not smear.
@@ -594,6 +598,7 @@ def materials(book):
                     lib.set_material_instance_texture_parameter_value(made, "Colour", load("%s/T_%s_C" % (TEXTURES, paint)))
                 if card:
                     scalar("Sway", 9.0 if paint == "Weeds" else 3.0)
+                    scalar("Root", 1.0 if paint == "Weeds" else 0.0)
                 elif lit:
                     scalar("Glow", shine)
                 else:
