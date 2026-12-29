@@ -43,16 +43,15 @@ namespace
 Json Names(const std::set<std::string>& s) { Json a = Json::Array(); for (const std::string& v : s) { a.Push(v); } return a; }
 Json Point(const Vec3& v) { Json a = Json::Array(); a.Push(v.x).Push(v.y).Push(v.z); return a; }
 /** Only short plain ids are accepted, so an imported file cannot smuggle anything odd into the game. */
+bool Plain(const std::string& s)
+{
+	bool ok = !s.empty() && s.size() <= 48;
+	for (const char c : s) { ok = ok && ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'); }
+	return ok;
+}
 void ReadNames(const Json& a, std::set<std::string>& out)
 {
-	for (const Json& v : a.Items())
-	{
-		const std::string& s = v.S();
-		if (s.empty() || s.size() > 48 || out.size() >= 512) { continue; }
-		bool ok = true;
-		for (const char c : s) { ok = ok && ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'); }
-		if (ok) { out.insert(s); }
-	}
+	for (const Json& v : a.Items()) { if (out.size() < 512 && Plain(v.S())) { out.insert(v.S()); } }
 }
 Vec3 ReadPoint(const Json& a)
 {
@@ -83,7 +82,7 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 		o.Set("foes", m.foes).Set("counter", m.counter).Set("best", m.best).Set("modifier", m.modifier).Set("alternate", m.alternate);
 		mastery.Set(GetWeapon(static_cast<Weapon>(i)).id, o);
 	}
-	for (const auto& [id, q] : p.quests) { Json o = Json::Object(); o.Set("step", q.step).Set("done", q.done).Set("got", Names(q.got)); quests.Set(id, o); }
+	for (const auto& [id, q] : p.quests) { Json o = Json::Object(); o.Set("step", q.step).Set("done", q.done).Set("got", Names(q.got)); if (!q.at.empty()) { o.Set("at", q.at); } if (Len2D(q.spot) > 0.f) { o.Set("spot", Point(q.spot)); } if (q.along) { o.Set("along", q.along); } quests.Set(id, o); }
 	for (const Pin& pin : p.pins) { Json o = Json::Object(); o.Set("pos", Point(pin.pos)).Set("kind", pin.kind); pins.Push(o); }
 	for (const std::string& id : book.SaveIds()) { skills.Push(id); }
 	j.Set("slots", weapons).Set("arts", arts).Set("mastery", mastery).Set("quests", quests).Set("tracked", p.tracked).Set("pins", pins).Set("skills", skills);
@@ -98,6 +97,9 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	Json edges = Json::Object();
 	for (int i = 0; i < kWeapons; ++i) { if (p.wardrobe.edge[i] > 0) { edges.Set(GetWeapon(static_cast<Weapon>(i)).id, static_cast<int>(p.wardrobe.edge[i])); } }
 	j.Set("edges", edges);
+	Json chosen = Json::Object();
+	for (const auto& [id, side] : p.chosen) { chosen.Set(id, side); }
+	j.Set("chosen", chosen).Set("facts", Names(p.facts));
 	j.Set("silver", p.wardrobe.silver).Set("salvage", p.wardrobe.salvage).Set("ingots", p.wardrobe.ingots);
 	const std::string body = j.Dump();
 	char head[64];
@@ -151,9 +153,11 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	for (size_t a = 0; a < 4 && a < j["arts"].Items().size(); ++a) { const int v = j["arts"].Items()[a].I(-1); p.arts[a] = v >= 0 && v < 10 ? v : -1; }
 	for (const auto& [id, q] : j["quests"].Fields())
 	{
-		if (id.size() > 48 || p.quests.size() >= 64) { continue; }
+		if (id.size() > 48 || p.quests.size() >= 128) { continue; }
 		QuestSave s;
 		s.step = std::clamp(q["step"].I(), 0, 31); s.done = q["done"].B(); ReadNames(q["got"], s.got);
+		if (Plain(q["at"].S())) { s.at = q["at"].S(); }
+		s.spot = ReadPoint(q["spot"]); s.along = std::clamp(q["along"].I(), 0, 999);
 		p.quests[id] = s;
 	}
 	p.tracked = j["tracked"].S().substr(0, 48);
@@ -179,6 +183,10 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	for (size_t g = 0; g < static_cast<size_t>(kGearSlots) && g < j["worn"].Items().size(); ++g) { for (int s = 0; s < kSets; ++s) { if (j["worn"].Items()[g].S() == GetSet(static_cast<ArmorSet>(s)).id) { p.wardrobe.Wear(static_cast<ArmorSet>(s), static_cast<GearSlot>(g)); } } }
 	for (int i = 0; i < kWeapons; ++i) { p.wardrobe.edge[i] = static_cast<int8_t>(std::clamp(j["edges"][GetWeapon(static_cast<Weapon>(i)).id].I(), 0, kTopRank)); }
 	p.wardrobe.silver = std::clamp(j["silver"].I(), 0, 9999999); p.wardrobe.salvage = std::clamp(j["salvage"].I(), 0, 99999); p.wardrobe.ingots = std::clamp(j["ingots"].I(), 0, 9999);
+
+	// Decisions and facts of the story. A save without them has decided nothing yet.
+	for (const auto& [id, side] : j["chosen"].Fields()) { if (p.chosen.size() < 128 && Plain(id) && Plain(side.S())) { p.chosen[id] = side.S(); } }
+	ReadNames(j["facts"], p.facts);
 
 	std::vector<std::string> ids;
 	for (const Json& s : j["skills"].Items()) { ids.push_back(s.S()); }

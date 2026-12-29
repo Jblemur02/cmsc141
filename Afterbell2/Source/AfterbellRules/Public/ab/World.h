@@ -2,6 +2,7 @@
 #include "ab/Kit.h"
 #include "ab/Duel.h"
 #include "ab/Tables.h"
+#include <map>
 #include <bitset>
 #include <unordered_map>
 
@@ -26,7 +27,10 @@ enum class Layer : uint8_t
 {
 	Always, RoofShut, RoofOpen, DocksDark, DocksLit, TideHigh, FurnaceBlocked, FurnaceClear, ChoirLost, ChoirFound,
 	BridgeFallen, BridgeRaised, CourtSealed, CourtOpen, CityBefore, CityForgets, FerryGone, Mill, MillFixed, BrazierCold, BrazierLit,
-	CrossingShut, CrossingOpen, Count
+	CrossingShut, CrossingOpen,
+	StillwaterShut, StillwaterOpen,       // the leaves of the gates on the roads to the lake
+	CityRemembers,                        // what stands in Crownreach when it has kept its memories
+	Count
 };
 constexpr int kLayers = static_cast<int>(Layer::Count);
 AFTERBELLRULES_API const char* LayerName(Layer l);
@@ -162,6 +166,11 @@ public:
 
 	std::bitset<static_cast<size_t>(kLayers)> layers{1u};
 	void SetLayer(Layer l, bool on) { layers.set(static_cast<size_t>(l), on); }
+	/** Puts somebody or something in another place for a while, and back. `moved` keeps them as they were built. */
+	void MoveThing(int i, const Vec3& pos, float yaw, std::vector<Vec3> path = {});
+	void ReturnThing(int i);
+	void ReturnThings() { while (!moved.empty()) { ReturnThing(moved.begin()->first); } }
+	std::map<int, Thing> moved;
 
 	RayHit Ray(const Vec3& a, const Vec3& b) const override;
 	bool Free(const Vec3& feet, float radius, float height) const override;

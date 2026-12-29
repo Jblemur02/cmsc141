@@ -25,7 +25,8 @@ struct Mastery
 	bool Done(Weapon w) const { return foes >= kMasteryFoes && counter && TrialDone(w); }
 };
 
-struct QuestSave { int step = 0; bool done = false; std::set<std::string> got; };
+/** `at` is the id of the step he is on, so a quest can gain steps later without moving anybody. The last two are for steps that move something: where it was left, and how far along it is. */
+struct QuestSave { int step = 0; bool done = false; std::set<std::string> got; std::string at; Vec3 spot; int along = 0; };
 struct Pin { Vec3 pos; int kind = 0; };
 enum class Ending : uint8_t { None, KeepMemories, TakeSister };
 
@@ -57,6 +58,8 @@ struct AFTERBELLRULES_API Progress
 	bool called = false;                        // has whistled at least once
 	std::set<std::string> looted, freed, keys;  // outposts: strongbox claimed, liberated, and strongbox keys in hand
 	Wardrobe wardrobe;
+	std::map<std::string, std::string> chosen;  // what he decided, for good: the choice and the side he took
+	std::set<std::string> facts;                // what has happened in the world and belongs to no single step
 
 	static int CostOf(int levelIndex) { return 150 + 18 * levelIndex / 5; }
 	/** Returns how many levels were gained. */

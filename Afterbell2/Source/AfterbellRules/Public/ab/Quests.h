@@ -1,10 +1,25 @@
 #pragma once
+#include "ab/Choices.h"
+#include "ab/Folk.h"
 #include "ab/Progress.h"
 #include "ab/World.h"
 
 namespace ab
 {
-enum class Goal : uint8_t { Reach, Talk, Use, Clear, Slay, SlayAny, Bells, Race, Guide, Deliver, Choose };
+enum class Goal : uint8_t
+{
+	Reach, Talk, Use, Clear, Slay, SlayAny, Bells, Race, Guide, Deliver, Choose,
+	Decide,   // one of the two things a choice offers
+	Read,     // discoveries, whenever they were read
+	Parts,    // other quests, which begin with this step and may be done in any order
+	Carry,    // things that take both hands, to one place
+	Escort,   // somebody who walks a road
+	Hunt,     // signs in their order, and what left them
+	Defend,   // a place, through waves
+	Herd,     // animals, from the saddle
+	Order,    // things in the right order
+	Wait,     // for the tide, the hour or the wind
+};
 enum class QuestKind : uint8_t { Main, Deed, Side };
 
 struct QuestStep
@@ -17,6 +32,25 @@ struct QuestStep
 	Vec3 at;                             // marker, and the goal for Reach
 	float reach = 0.f;
 	Boss boss = Boss::Count;
+
+	// What the longer kinds of step need. Private/QuestKit.h has a function for each that fills these in.
+	std::string id;                      // saved. Every step of a long quest should have one
+	const char* chapter = "";            // a new part of the story begins here, and this is what it is called
+	std::string fact;                    // done as soon as this is known, whatever else the step asks
+	bool (*met)(const Progress&) = nullptr; // the same for what the progress already shows
+	Boss also = Boss::Count;             // Slay: and this one
+	Region enter = Region::Count;        // Reach: anywhere in this region
+	std::string choice;                  // Decide
+	std::string to;                      // Carry: the thing it is brought to
+	std::string who;                     // Escort: the one who walks. Defend: the one who has to live
+	std::vector<Vec3> way;               // Escort and Herd: from where it starts to where it ends. Escort: every point is a place to try again from
+	std::vector<std::string> foes;       // encounters that are only out during this step. Hunt: the first is the quarry
+	std::vector<std::vector<Foe>> waves; // Defend
+	std::string until;                   // Wait: low-tide, high-tide, dusk, night, dawn, calm, wind
+	std::string trouble;                 // said when it goes wrong
+	bool fragile = false;                // Carry: breaks in a fall or under a blow
+	int beast = 0;                       // Herd: 0 mules, 1 deer
+	Piece behind = Piece::Count;         // Escort: the cart that rolls behind
 };
 /** A place the player can fast travel to besides the six shrines. */
 struct Stop { const char* id; const char* name; Vec3 pos; float yaw; };
@@ -34,6 +68,17 @@ struct QuestDef
 	std::vector<std::string> quiet;      // encounters that no longer appear
 	std::string stop;                    // unlocked travel stop
 	int heals = 0;                       // extra healing charges
+	std::string part;                    // the quest this is a part of. It has no giver, and the journal shows it there
+};
+/** What a running step needs besides its save. A reload starts it again from there. */
+struct QuestRun
+{
+	int step = -1;
+	std::vector<Vec3> pos, vel;          // the one who walks, or the herd
+	std::map<std::string, Vec3> lies;    // where a thing was set down
+	float t = 0.f, away = 0.f, hp = 100.f;
+	int wave = -1;
+	bool on = false, hurt = false;
 };
 
 enum class NoteKind : uint8_t { Toast, Title, Quest, QuestDone, Reward, Talk, Denied, Save, Hint, Choice, Ending };
@@ -58,7 +103,19 @@ public:
 	float calling = 0.f;
 	bool spiritOut = false;
 
+	std::vector<ChoiceDef> choices;
+	std::vector<StallGood> goods;
+	FolkBook folk;
+	std::map<std::string, QuestRun> runs;
+	std::string hands, handsFor;         // the thing he carries, and its quest
+	// Told by the game before every tick, for steps and for what people say.
+	float hour = 15.f;                   // of the day, 0 to 24
+	float rain = 0.f, gust = 0.f;        // 0 to 1
+	bool tide = false;                   // it is high
+
 	void Bind(const World* w, Progress* p, const IWorldProbe* pr);
+	/** Forgets what is not saved. After a load and before a new game. */
+	void Drop();
 	const QuestDef* Def(const std::string& id) const;
 	const QuestDef* ByGiver(const std::string& thing) const;
 	QuestSave* State(const std::string& id) { const auto it = prog->quests.find(id); return it == prog->quests.end() ? nullptr : &it->second; }
@@ -88,7 +145,70 @@ public:
 	std::vector<Vec3> Markers(const std::string& id) const;
 	std::string Line(const std::string& id) const;
 
+	// Choices.
+	const ChoiceDef* Choice(const std::string& id) const;
+	/** The side he took, or nothing. */
+	std::string Chosen(const std::string& choice) const { const auto it = prog->chosen.find(choice); return it == prog->chosen.end() ? std::string() : it->second; }
+	bool Chosen(const std::string& choice, const std::string& side) const { return Chosen(choice) == side; }
+	/** The choice a thing would settle now, and which side of it. Null when there is none. */
+	const ChoiceDef* Offers(const std::string& thing, int* side = nullptr) const;
+	void Decide(const std::string& choice, int side);
+	/** An encounter that waits for its quest or for a decision. */
+	bool Held(const std::string& encounter) const;
+
+	// Facts, and what follows from them. See Folk.h for the words.
+	bool Holds(const std::string& when) const;
+	bool Fact(const std::string& f) const { return prog->facts.count(f) > 0; }
+	/** True the first time. */
+	bool Learn(const std::string& f) { if (!prog->facts.insert(f).second) { return false; } changed = true; Settle(); return true; }
+	/** What somebody says now. Empty when no rule holds. Several lines take turns. */
+	std::string Speech(const Thing& t);
+	const FolkTalk* TalkOf(const std::string& about) const;
+	/** The page that comes next of something to read. `last` says that he has read all of it. */
+	std::string Page(const Thing& t, bool& last);
+	/** Read already, but it says something else now. */
+	bool Rewritten(const Thing& t) const;
+	const FolkRule* Rule(const Thing& t) const;
+	/** A text that is not a thing's own: what a rule for this id says now, or `text`. */
+	std::string Wording(const std::string& id, const std::string& text) const { for (const FolkRule& r : folk.rules) { if (r.who == id && !r.lines.empty() && Holds(r.when)) { return r.lines[0]; } } return text; }
+	std::string Name(const Thing& t) const;
+	bool Present(const Thing& t) const;
+	const FolkPlace* PlaceOf(const Thing& t) const;
+	/** What a stall sells now. */
+	std::vector<StallGood> Stock(const std::string& stall) const;
+	/** For another list of goods: 1 it is sold here now, -1 it is not, 0 nobody has a say in it. */
+	int Stocks(const std::string& stall, const std::string& ware) const;
+	/** The next line of an exchange is still to come from this person. */
+	bool Talking(const std::string& who) const { return !exchange.empty() && exchange == who; }
+
+	// The longer steps. The game moves things and asks these.
+	QuestRun& Run(const QuestDef& d);
+	int StepOf(const QuestDef& d, const std::string& step) const;
+	/** He has gone past this step, or finished the quest. */
+	bool Past(const std::string& quest, const std::string& step) const;
+	void Got(const QuestDef& d, const std::string& what) { Collect(d, what); }
+	void Fail(const QuestDef& d, const std::string& why);
+	/** The running step of this quest is done. */
+	void Finish(const QuestDef& d) { Advance(d); Settle(); }
+	/** Lets go on whatever is done already. */
+	void Tidy() { Settle(); }
+	bool Until(const std::string& what) const;
+	/** He has read all of it. True the first time. A step may have waited for it. */
+	bool Noted(const Thing& t);
+	/** Where a thing lies that he has set down. False when it is where it always was. */
+	bool Lies(const std::string& thing, Vec3& at) const;
+	/** How a quest stands in the story: chapter 2 of 6. Null and zeros for a quest without chapters. */
+	const char* Chapter(const std::string& id, int& now, int& of) const;
+
 private:
+	void Mend();
+	std::string Edition(const Thing& t) const;
+	std::string Turn(const std::string& who, const FolkTalk& say, bool& last);
+	int Rang(const QuestStep& s) const;
+	bool Met(const QuestDef& d, const QuestStep& s) const;
+	std::string exchange;                // who is in the middle of saying something
+	size_t sentence = 0;
+	std::map<std::string, size_t> turns; // which of several lines comes next
 	void Advance(const QuestDef& d);
 	void Collect(const QuestDef& d, const std::string& what);
 	void Settle();

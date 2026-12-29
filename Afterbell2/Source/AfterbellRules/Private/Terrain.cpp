@@ -475,10 +475,25 @@ Thing& World::AddThing(ThingKind k, const std::string& id, const std::string& na
 	things.push_back(std::move(t));
 	return things.back();
 }
+void World::MoveThing(int i, const Vec3& pos, float yaw, std::vector<Vec3> path)
+{
+	if (i < 0 || i >= static_cast<int>(things.size())) { return; }
+	Thing& t = things[static_cast<size_t>(i)];
+	moved.emplace(i, t);
+	t.pos = pos; t.yaw = yaw; t.path = std::move(path);
+}
+void World::ReturnThing(int i)
+{
+	const auto it = moved.find(i);
+	if (it == moved.end()) { return; }
+	things[static_cast<size_t>(i)] = std::move(it->second);
+	moved.erase(it);
+}
 const char* LayerName(Layer l)
 {
 	static const char* names[kLayers] = {"Always", "RoofShut", "RoofOpen", "DocksDark", "DocksLit", "TideHigh", "FurnaceBlocked", "FurnaceClear", "ChoirLost", "ChoirFound",
-		"BridgeFallen", "BridgeRaised", "CourtSealed", "CourtOpen", "CityBefore", "CityForgets", "FerryGone", "Mill", "MillFixed", "BrazierCold", "BrazierLit", "CrossingShut", "CrossingOpen"};
+		"BridgeFallen", "BridgeRaised", "CourtSealed", "CourtOpen", "CityBefore", "CityForgets", "FerryGone", "Mill", "MillFixed", "BrazierCold", "BrazierLit", "CrossingShut", "CrossingOpen",
+		"StillwaterShut", "StillwaterOpen", "CityRemembers"};
 	return names[static_cast<int>(l)];
 }
 } // namespace ab

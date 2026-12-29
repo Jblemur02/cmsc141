@@ -75,8 +75,10 @@ void Game::NewGame()
 {
 	prog = Progress();
 	book.Bind(&graph);
+	quests.Drop();
+	world->ReturnThings();
 	quests.Bind(world, &prog, probe);
-	quests.notes.clear(); quests.timed.clear(); quests.spiritOut = false;
+	extras.clear(); asking = Doubt(); stall.clear(); declined = false; hour = 15.f;
 	duel.Reset(0xA57E2u);
 	live.assign(world->encounters.size(), {});
 	taken.clear(); trial = Trial(); notes.clear();
@@ -87,6 +89,7 @@ void Game::NewGame()
 	prog.safe = world->start; prog.safeYaw = world->startYaw;
 	Place(world->start, world->startYaw);
 	ApplyWorld();
+	PlaceFolk(true);
 	phase = Phase::Intro; phaseT = 0.f; spoke = 0;
 }
 
@@ -109,8 +112,10 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	if (from < 0) { return false; }
 	prog = std::move(p);
 	book = b;
+	quests.Drop();
+	world->ReturnThings();
 	quests.Bind(world, &prog, probe);
-	quests.notes.clear(); quests.timed.clear(); quests.course.clear(); quests.spiritOut = false;
+	extras.clear(); asking = Doubt(); stall.clear(); declined = false; hour = 15.f;
 	duel.Reset(0xA57E2u);
 	live.assign(world->encounters.size(), {});
 	taken.clear(); trial = Trial(); notes.clear();
@@ -124,6 +129,7 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	Vec3 at = prog.safe; float yaw = prog.safeYaw;
 	if (probe->Ground(at + Vec3(0.f, 0.f, 80.f), 400.f) < -1e8f && !AtRest(at, yaw)) { at = world->start; yaw = world->startYaw; }
 	Place(at, yaw);
+	PlaceFolk(true);
 	phase = Phase::Play; phaseT = 0.f;
 	if (!prog.introSeen) { phase = Phase::Intro; spoke = 0; }
 	else if (!quests.State("last-ferry")) { quests.Start("last-ferry"); }
@@ -257,7 +263,8 @@ bool Game::BossReady(Boss b) const
 {
 	if (b != Boss::Count && !GetBoss(b).built) { return false; }
 	if (b == Boss::GateSculptor) { return prog.OuterBells() >= 5; }
-	if (b == Boss::LastFerryman) { return prog.OuterBells() >= 5 && prog.Has(Boss::GateSculptor); }
+	// He is out on the water until the ledger comes home. Whoever has met him before keeps him.
+	if (b == Boss::LastFerryman) { return prog.OuterBells() >= 5 && prog.Has(Boss::GateSculptor) && (quests.Fact("ledger-home") || prog.Has(b) || prog.ending != Ending::None); }
 	return b != Boss::Count;
 }
 bool Game::Rematch(Boss b)
@@ -391,7 +398,7 @@ void Game::Spawn(float dt)
 		const float d = Dist2D(h, e.pos), dz = std::fabs(h.z - e.pos.z);
 		if (!l.out)
 		{
-			if (d > 7500.f || dz > 4000.f || quests.Quiet(e.id) || trial.On() || duel.boss.Active()) { continue; }
+			if (d > 7500.f || dz > 4000.f || quests.Quiet(e.id) || quests.Held(e.id) || trial.On() || duel.boss.Active()) { continue; }
 			// The bounty and the thieves wait for their quest.
 			if ((e.id == "nine-bells" && !quests.Active("nine-bells")) || (e.id == "tool-thieves" && !quests.Active("stolen-tools"))) { continue; }
 			// Fewer patrols dare to come out near an outpost that has changed hands.
@@ -413,6 +420,8 @@ void Game::Spawn(float dt)
 			l.out = true; l.walk = 0.f;
 			continue;
 		}
+		// A quest that has moved on takes its ambushes with it, unless a fight is under way.
+		if (quests.Held(e.id) && !duel.InFight()) { duel.ClearFoes(id); l.out = false; continue; }
 		int alive = 0;
 		bool awake = false;
 		for (Fighter& f : duel.foes)
@@ -592,7 +601,6 @@ void Game::Bosses()
 
 std::string Game::Voice(const Thing& t) const
 {
-	if (prog.ending == Ending::TakeSister && t.region == Region::Crownreach) { return "Sorry. Have we met? There is a lamp here I do not remember lighting."; }
 	if (!t.text.empty()) { return t.text; }
 	if (FarShore(t.region) && t.look < 20)
 	{
@@ -632,11 +640,12 @@ bool Game::ThingShown(size_t i) const
 {
 	const Thing& t = world->things[i];
 	if (t.camp >= 0 && !prog.freed.count(world->outposts[static_cast<size_t>(t.camp)].id)) { return false; }
+	if (!quests.Present(t)) { return false; }
 	switch (t.kind)
 	{
 	case ThingKind::Supply: return !taken.count(t.id);
 	case ThingKind::HiddenShrine: return true;
-	case ThingKind::Relic: return t.text != "dummy" && quests.Wants(t);
+	case ThingKind::Relic: return t.text != "dummy" && t.id != quests.hands && (quests.Wants(t) || quests.Offers(t.id));
 	case ThingKind::Evacuee: case ThingKind::Chorister:
 	{
 		const QuestDef* d = quests.Def(t.kind == ThingKind::Evacuee ? "lower-streets" : "bell-choir");
@@ -653,9 +662,10 @@ void Game::FindPrompt()
 {
 	prompt = Prompt();
 	if (phase != Phase::Play || stride.Busy() || duel.hero.act == Act::Dead) { return; }
-	if (choosing) { prompt = {Verb::Choose, -1, "Answer the Ferryman"}; return; }
+	if (choosing || declined) { prompt = {Verb::Choose, -1, "Answer the Ferryman"}; return; }
 	if (duel.InFight() || duel.boss.Active() || trial.On()) { return; }
 	if (load >= 0) { prompt = {Verb::Drop, -1, InReeds(stride.pos) ? "Hide the body" : "Set the body down"}; return; }
+	if (StoryPrompt()) { return; }
 	if (CampPrompt() || CarPrompt()) { return; }
 	float best = 1e9f;
 	for (const Fighter& f : duel.foes)
@@ -678,8 +688,8 @@ void Game::FindPrompt()
 		case ThingKind::HiddenShrine: if (!prog.hidden.count(t.id)) { v = Verb::Pray; say = "Pray"; } break;
 		case ThingKind::Lookout: if (!prog.lookouts.count(t.id)) { v = Verb::Survey; say = "Survey the land"; } break;
 		case ThingKind::RegionBell: if (!prog.Rung(RegionOfBell(t))) { const bool up = prog.RegionBeaten(RegionOfBell(t)); v = up ? Verb::Ring : Verb::Asleep; say = up ? "Ring the bell" : "The bell will not wake while its guardians stand"; } break;
-		case ThingKind::Resident: v = Verb::Talk; say = t.name; break;
-		case ThingKind::Discovery: if (!prog.notes.count(t.id)) { v = Verb::Read; say = t.name; } break;
+		case ThingKind::Resident: { const bool sells = !quests.Stock(t.id).empty(); v = Verb::Talk; say = quests.Talking(t.id) ? "Go on" : sells ? "Trade with " + quests.Name(t) : quests.Name(t); break; }
+		case ThingKind::Discovery: if (!prog.notes.count(t.id) || quests.Rewritten(t)) { v = Verb::Read; say = quests.Talking(t.id) ? "Go on" : t.name; } break;
 		case ThingKind::Supply: v = Verb::Take; say = "Gather herbs"; break;
 		case ThingKind::Source: for (int e = 0; e < kElements; ++e) { if (t.text == GetElement(static_cast<Element>(e)).id && !prog.Has(static_cast<Element>(e))) { v = Verb::Wake; say = t.name; } } break;
 		case ThingKind::TrialStone: v = Verb::Trial; say = "Begin: " + t.name; break;
@@ -703,15 +713,18 @@ void Game::Rest(const Thing& t)
 	lures = kLures; lureT = 0.f;
 	for (size_t i = 0; i < live.size(); ++i) { if (!live[i].out || Dist2D(world->encounters[i].pos, stride.pos) > 4000.f) { duel.ClearFoes(static_cast<int>(i)); live[i] = Live(); } }
 	atShrine = t.id;
+	if (quests.Active("boat-owes") && quests.Learn("hint-boat")) { Say(NoteKind::Hint, "What the Boat Still Owes", "Past the Hanging Court the aqueduct is open, and there is another shore. Somebody over there has kept the lists."); }
+	PlaceFolk(false);
 	wantSave = true;
 }
 
 void Game::Interact()
 {
-	if (prompt.verb == Verb::None || prompt.verb == Verb::Choose) { return; }
+	if (prompt.verb == Verb::Choose) { choosing = true; declined = false; return; }
+	if (prompt.verb == Verb::None || (prompt.verb != Verb::Drop && StoryUse())) { return; }
 	if (prompt.verb == Verb::Whistle) { quests.Whistle(stride.pos); steps.push_back({Step::Count, stride.pos, 1.f}); return; }
 	if (prompt.verb == Verb::Carry) { if (Fighter* f = duel.Find(prompt.thing)) { f->carried = true; load = f->id; steps.push_back({Step::Mount, stride.pos}); } return; }
-	if (prompt.verb == Verb::Drop) { PutDown(); return; }
+	if (prompt.verb == Verb::Drop) { if (load >= 0) { PutDown(); } else { SetDown(true); wantSave = true; } return; }
 	if (prompt.verb == Verb::Cut || prompt.verb == Verb::Key || prompt.verb == Verb::Open) { CampUse(); return; }
 	if (prompt.verb == Verb::Asleep && CampPrompt()) { Say(NoteKind::Denied, prompt.text); return; }
 	if (prompt.verb == Verb::Use && prompt.thing < -1) { Release(-2 - prompt.thing); return; }
@@ -754,17 +767,29 @@ void Game::Interact()
 	case Verb::Asleep: Say(NoteKind::Denied, "The bell sleeps", "Defeat one of this region's guardians first."); break;
 	case Verb::Talk:
 	{
-		const std::string text = quests.ByGiver(t.id) || quests.Wants(t) || t.id == "path-keeper" ? quests.Talk(t) : Voice(t);
-		Say(NoteKind::Talk, t.name, prog.ending == Ending::TakeSister && t.region == Region::Crownreach ? Voice(t) : text);
+		std::string text = quests.ByGiver(t.id) || quests.Wants(t) || t.id == "path-keeper" ? quests.Talk(t) : quests.Speech(t);
+		if (text.empty()) { text = Voice(t); }
+		Say(NoteKind::Talk, quests.Name(t), text);
+		if (!quests.Talking(t.id) && !quests.Stock(t.id).empty()) { stall = t.id; }
 		break;
 	}
 	case Verb::Use:
 		if (t.kind == ThingKind::Berth) { Board(t); break; }
 		quests.Use(t, tideHigh);
+		// A sign or a drawer that has something to tell tells it.
+		if (const std::string tells = t.kind == ThingKind::Relic ? quests.Speech(t) : std::string(); !tells.empty()) { Say(NoteKind::Talk, t.name, tells); }
+		quests.Tidy();
 		if (!t.text.empty() && (t.kind == ThingKind::Evacuee || t.kind == ThingKind::Chorister)) { Say(NoteKind::Talk, t.name, t.text); }
 		wantSave = true;
 		break;
-	case Verb::Read: prog.notes.insert(t.id); Say(NoteKind::Talk, t.name, t.text); GiveXp(60, "Discovery"); wantSave = true; break;
+	case Verb::Read:
+	{
+		bool last = true;
+		Say(NoteKind::Talk, t.name, quests.Page(t, last));
+		if (last && quests.Noted(t)) { GiveXp(60, "Discovery"); }
+		wantSave = wantSave || last;
+		break;
+	}
 	case Verb::Take:
 	{
 		const int cap = Tune().healCharges + quests.ExtraHeals();
@@ -784,9 +809,11 @@ void Game::Board(const Thing& t)
 	int owed = 0; for (const Boss b : GetRegion(t.region).bosses) { owed += prog.Has(b) ? 0 : 1; }
 	if (owed > 0 || !to) { Say(NoteKind::Denied, t.name, owed == 1 ? "It departs when full. One fare is still owed." : "It departs when full. Two fares are still owed."); return; }
 	if (steed.Out()) { StepDown(); if (Riding()) { return; } }
+	const bool ledger = t.id == "return-ferry" && prog.notes.count("note-manifest") > 0;
 	travelTo = to->pos + YawDir(to->yaw) * 260.f; travelYaw = to->yaw + 180.f;
 	travelling = true;
-	Say(NoteKind::Title, t.name, "Nobody rows. Nobody has to be told where to.");
+	Say(NoteKind::Title, t.name, ledger && !quests.Fact("ledger-home") ? "One fare, one ledger. Nobody rows. Nobody has to be told where to." : "Nobody rows. Nobody has to be told where to.");
+	if (ledger) { quests.Learn("ledger-home"); }
 }
 
 void Game::StartTrial(const Thing& t)
@@ -1173,6 +1200,8 @@ void Game::Respawn()
 	duel.shots.clear(); duel.later.clear(); duel.allies.clear();
 	for (Live& l : live) { l = Live(); }
 	taken.clear(); trial = Trial(); postBoss = false; quests.timed.clear(); quests.course.clear();
+	// Whatever was under way begins again from its last good place.
+	quests.runs.clear(); quests.hands.clear(); quests.handsFor.clear();
 	duel.Rest();
 	duel.hero.heals += quests.ExtraHeals();
 	duel.hero.act = Act::Free; duel.hero.charges = 0;
@@ -1190,6 +1219,14 @@ void Game::Respawn()
 }
 
 Vec3 Game::HeroVelocity() const { return stride.vel * (stride.grounded ? duel.MotionScale() : 1.f) + HeroExtra(); }
+
+/** He has set foot on the second shore. Only the first time counts. */
+void Game::Landed()
+{
+	if (!quests.Learn("crossed")) { return; }
+	// HOOK Cross: `prog.Cross();` goes here, and only here. It is the crossing that brings two skill points, and it lives on the branch with the skills.
+	wantSave = true;
+}
 
 void Game::Tick(float dt, const Pad& pad)
 {
@@ -1242,7 +1279,8 @@ void Game::Tick(float dt, const Pad& pad)
 	if (Len(wind) > 700.f) { si.wind = wind * Clamp01((kDesertSpeed - Dot(stride.vel, Norm(wind))) / 200.f); }
 	si.stand = hero.act != Act::Free && hero.act != Act::Guard && hero.act != Act::Slay && hero.act != Act::Heal;
 	if (load >= 0) { si.sprint = si.jump = si.drop = false; }
-	si.runScale = load >= 0 ? 0.42f : duel.InFight() && lockIn ? 0.92f : 1.f;
+	if (!quests.hands.empty()) { si.sprint = si.drop = si.dash = si.hook = si.canTraverse = false; }
+	si.runScale = load >= 0 ? 0.42f : !quests.hands.empty() ? 0.78f : duel.InFight() && lockIn ? 0.92f : 1.f;
 	if (hero.chill > 0.f) { si.runScale *= 0.8f; }
 	const Wardrobe& worn = prog.wardrobe;
 	si.gripScale = worn.Two(ArmorSet::Mossweave) ? 1.35f : 1.f;
@@ -1321,6 +1359,7 @@ void Game::Tick(float dt, const Pad& pad)
 		Garrison(dt);
 		Bosses();
 		Trials(dt);
+		Story(dt);
 		quests.Tick(dt, stride.pos, duel.InFight(), tideHigh);
 		if (quests.changed) { quests.changed = false; ApplyWorld(); wantSave = true; }
 		if (quests.xpEarned > 0) { const int x = quests.xpEarned; quests.xpEarned = 0; GiveXp(x, "Quest complete"); }
@@ -1328,7 +1367,7 @@ void Game::Tick(float dt, const Pad& pad)
 		FindPrompt();
 		if (pad.interact) { Interact(); }
 		const Region now = World::RegionAt(stride.pos);
-		if (now != here) { if (here != Region::Count && !duel.InFight()) { Say(NoteKind::Title, GetRegion(now).name, GetRegion(now).tagline); } here = now; }
+		if (now != here) { if (FarShore(now)) { Landed(); } if (here != Region::Count && !duel.InFight()) { Say(NoteKind::Title, GetRegion(now).name, GetRegion(now).tagline); } here = now; }
 		if ((safeT -= dt) <= 0.f) { safeT = 2.f; if (SafeGround() && aboard < 0 && (stride.gait == Gait::Ground || (stride.Riding() && steed.state == Ride::Ridden)) && World::RegionAt(stride.pos) == here) { prog.safe = stride.pos; prog.safeYaw = stride.yaw; } }
 		if ((saveT += dt) > 90.f && SafeGround()) { saveT = 0.f; wantSave = true; }
 	}

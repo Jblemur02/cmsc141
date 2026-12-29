@@ -1,5 +1,6 @@
 #pragma once
 #include "ab/Duel.h"
+#include "ab/Figure.h"
 #include "ab/Lens.h"
 #include "ab/Progress.h"
 #include "ab/Quests.h"
@@ -23,7 +24,8 @@ struct Pad
 	float pointX = 0.f, pointY = 0.f; // pointer movement inside a wheel, right and up
 };
 
-enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open };
+enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open,
+	Lift, Place, Decide, Sit };               // a thing for both hands, where it belongs, one side of a choice, and waiting
 struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
 
 enum class Phase : uint8_t { Title, Intro, Play, Dead };
@@ -86,6 +88,16 @@ public:
 	Prompt prompt;
 	std::string atShrine;                // set when a rest opens the shrine menu, cleared by the interface
 	bool choosing = false;               // the Ferryman's question is open
+	/** "Not yet." He asks again when Ren turns to him, or comes back. */
+	void Later() { choosing = false; declined = true; }
+	/** A decision that waits to be confirmed: the choice, and the side he is about to take. */
+	struct Doubt { std::string choice; int side = 0; };
+	Doubt asking;
+	/** What he says to that. No leaves everything as it is. */
+	void Answer(bool yes);
+	std::string stall;                   // whose goods he is looking at
+	std::vector<StallGood> Goods() const { return stall.empty() ? std::vector<StallGood>() : quests.Stock(stall); }
+	bool BuyGood(size_t i);
 	bool placed = false;                 // the rules moved the hero, so the host must follow stride.pos
 	bool wantSave = false;
 	uint32_t worldStamp = 1;             // grows whenever world layers change
@@ -175,6 +187,12 @@ public:
 	int Unspent() const { return prog.Points() - book.Count(); }
 	bool BossReady(Boss b) const;
 	double Clock() const { return clock; }
+	/** The hour of the day, 0 to 24, and how to let time pass. There is no night yet, so it stands still until somebody waits for another hour. */
+	float Hour() const { return hour; }
+	void SetHour(float h) { hour = std::fmod(h + 24.f, 24.f); }
+	/** What the running step does with one of its people or animals, for the figures. */
+	struct Extra { int key = 0; Look look = Look::Town0; Vec3 pos, vel; float yaw = 0.f; bool low = false; int mule = -1; Piece cart = Piece::Count; Vec3 cartPos; float cartYaw = 0.f; };
+	std::vector<Extra> extras;
 
 private:
 	void Place(const Vec3& p, float yaw);
@@ -218,6 +236,22 @@ private:
 	void CampUse();
 	bool CanAct(const char* what);
 	std::string Voice(const Thing& t) const;
+	// GameStory.cpp: what the longer steps, decisions, stalls and changed places need.
+	void Story(float dt);
+	bool StoryPrompt();
+	bool StoryUse();
+	void PlaceFolk(bool now);
+	void Hails();
+	void SetDown(bool gently);
+	void CityNoise(float dt);
+	void Landed();
+	Vec3 Tread(const Vec3& from, const Vec3& dir, float far, float wide = 26.f) const;
+	bool WorkCarry(const QuestDef& d, const QuestStep& s, float dt);
+	bool WorkEscort(const QuestDef& d, const QuestStep& s, float dt);
+	bool WorkDefend(const QuestDef& d, const QuestStep& s, float dt);
+	bool WorkHerd(const QuestDef& d, const QuestStep& s, float dt);
+	bool declined = false;
+	float hour = 15.f, noiseT = 9.f, folkT = 0.f;
 
 	struct Live { bool out = false, beaten = false; float walk = 0.f; };
 	std::vector<Live> live;

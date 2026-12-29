@@ -218,7 +218,7 @@ void Game::CampUse()
 		char b[96];
 		std::snprintf(b, sizeof(b), "%d silver, %d salvage.", silver, 6 + 3 * tier);
 		Say(NoteKind::Reward, fresh ? GetSet(set).piece[tier] : "Strongbox", b);
-		if (!o.story.empty()) { Say(NoteKind::Talk, "", o.story); }
+		if (!o.story.empty()) { Say(NoteKind::Talk, "", quests.Wording(o.id, o.story)); }
 		events.push_back({Ev::Reveal, o.chest + Vec3(0.f, 0.f, 60.f), {}, 0, 0, 0.f, ""});
 		GiveXp(120 + 60 * tier, "");
 		wantSave = true;

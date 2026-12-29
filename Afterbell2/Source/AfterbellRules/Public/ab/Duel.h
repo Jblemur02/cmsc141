@@ -164,7 +164,8 @@ struct HeroInput
 	bool slay = false, knock = false; // a takedown, and the button still held, which only puts to sleep
 };
 
-struct Ally { int id = 0; Vec3 pos; float hp = 60.f; };
+/** Somebody who stands in the way of blows. Foes go for one who is `hunted` when he is nearer than Ren. */
+struct Ally { int id = 0; Vec3 pos; float hp = 60.f; bool hunted = false; uint64_t hitBy = 0; };
 
 struct Hero
 {

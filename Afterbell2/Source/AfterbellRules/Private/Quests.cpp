@@ -1,4 +1,4 @@
-#include "ab/Quests.h"
+#include "QuestKit.h"
 #include "ab/FarPlan.h"
 #include <cstdio>
 
@@ -15,23 +15,11 @@ Vec3 QuestLog::At(const std::string& thing) const
 void QuestLog::Bind(const World* w, Progress* p, const IWorldProbe* pr)
 {
 	world = w; prog = p; probe = pr;
-	defs.clear();
+	defs.clear(); runs.clear();
 	const auto Step = [](Goal g, const char* text, std::vector<std::string> targets = {}, float seconds = 0.f, int need = 0) { QuestStep s; s.goal = g; s.text = text; s.targets = std::move(targets); s.seconds = seconds; s.need = need; return s; };
 	const auto Go = [](const char* text, const Vec3& at, float reach) { QuestStep s; s.goal = Goal::Reach; s.text = text; s.at = at; s.reach = reach; return s; };
-	const auto Kill = [](const char* text, Boss b) { QuestStep s; s.goal = Goal::Slay; s.text = text; s.boss = b; return s; };
-
-	{
-		QuestDef q; q.id = "last-ferry"; q.name = "The Last Ferry"; q.kind = QuestKind::Main; q.xp = 900;
-		q.steps = {Go("Follow the ferry to the docks, or go wherever you like", world->arenas[0].pos, 4500.f),
-			Step(Goal::SlayAny, "Defeat a guardian and take its weapon", {}, 0.f, 1),
-			Step(Goal::Bells, "Ring five regional bells. A bell wakes once a guardian of its region has fallen", {"bell-crownreach", "bell-cedar", "bell-harbor", "bell-ash", "bell-white"}, 0.f, 5),
-			Go("Cross to the Hanging Court", world->arenas[static_cast<int>(Boss::GateSculptor)].gate, 1600.f),
-			Kill("Defeat the Gate Sculptor", Boss::GateSculptor), Kill("Face the Last Ferryman", Boss::LastFerryman),
-			Step(Goal::Choose, "Answer the Ferryman")};
-		q.steps[2].reach = 0.f;
-		q.change = "The ferry has gone."; q.on = {Layer::FerryGone};
-		defs.push_back(q);
-	}
+	choices.clear(); goods.clear(); folk = FolkBook();
+	MainLine(*this, *w);
 	{
 		QuestDef q; q.id = "roof-key"; q.name = "The Courier's Wager"; q.kind = QuestKind::Deed; q.giver = "pell"; q.region = Region::Crownreach; q.xp = 450;
 		q.steps = {Step(Goal::Race, "Reach the ferry gate before Pell", {}, 48.f), Go("Use the key on the hall roof west of the tower", world->items.empty() ? Vec3() : OnLand(-170.f, -20.f, 4.5f), 700.f)};
@@ -89,10 +77,38 @@ void QuestLog::Bind(const World* w, Progress* p, const IWorldProbe* pr)
 
 	stopDefs = {{"ferry-gate", "Ferry Gate", OnLand(0.f, 138.f, 0.1f), 90.f}, {"upper-step", "The Upper Step", OnLand(436.f, -1150.f, 0.1f), 180.f},
 		{"pass-cairn", "Path-keeper's Cairn", OnLand(1124.f, -140.f, 0.1f), 0.f}, {"bridge-head", "The Bridge Head", OnLand(1070.f, 896.f, 0.1f), 180.f}};
+	// Chapters, their choices and what people say. Each has a file of its own; add a line here for a new one.
+	FolkLines(*this, *w);
+	Mend();
+}
+
+/** Finds the place of every running quest again. Quests have gained steps since the oldest saves, so the name of a step counts and its number does not. */
+void QuestLog::Mend()
+{
+	for (const QuestDef& d : defs)
+	{
+		QuestSave* s = State(d.id);
+		if (!s || s->done) { continue; }
+		const int last = static_cast<int>(d.steps.size()) - 1;
+		int at = s->at.empty() ? -1 : StepOf(d, s->at);
+		if (at < 0) { at = s->at.empty() ? OldStep(d, s->step) : std::clamp(s->step, 0, last); }
+		if (at != s->step && s->at.empty()) { s->got.clear(); }
+		s->step = std::clamp(at, 0, last);
+		s->at = d.steps[static_cast<size_t>(s->step)].id;
+	}
+	// Whoever has met the Ferryman before there was a far shore still has a boat to pay for.
+	if (Def("boat-owes") && (prog->ending != Ending::None || prog->Has(Boss::LastFerryman)) && !Fact("ledger-home")) { Start("boat-owes"); }
+	Settle();
 }
 
 const QuestDef* QuestLog::Def(const std::string& id) const { for (const QuestDef& d : defs) { if (d.id == id) { return &d; } } return nullptr; }
-const QuestDef* QuestLog::ByGiver(const std::string& thing) const { for (const QuestDef& d : defs) { if (!d.giver.empty() && d.giver == thing) { return &d; } } return nullptr; }
+/** What this person asks for now: the first quest that is not done, or the last one that is. */
+const QuestDef* QuestLog::ByGiver(const std::string& thing) const
+{
+	const QuestDef* last = nullptr;
+	for (const QuestDef& d : defs) { if (!d.giver.empty() && d.giver == thing) { last = &d; if (!Done(d.id)) { break; } } }
+	return last;
+}
 const QuestStep* QuestLog::Current(const std::string& id) const
 {
 	const QuestDef* d = Def(id);
@@ -105,9 +121,18 @@ void QuestLog::Start(const std::string& id)
 	const QuestDef* d = Def(id);
 	if (!d || State(id)) { return; }
 	prog->quests[id] = QuestSave();
-	if (prog->tracked.empty() || d->kind != QuestKind::Main) { prog->tracked = id; }
+	prog->quests[id].at = d->steps[0].id;
+	if (prog->tracked.empty() || (d->kind != QuestKind::Main && d->part.empty())) { prog->tracked = id; }
 	notes.push_back({NoteKind::Quest, d->name, d->steps[0].text});
 	Settle();
+}
+int QuestLog::StepOf(const QuestDef& d, const std::string& step) const { for (size_t i = 0; i < d.steps.size(); ++i) { if (!step.empty() && d.steps[i].id == step) { return static_cast<int>(i); } } return -1; }
+bool QuestLog::Past(const std::string& quest, const std::string& step) const
+{
+	const QuestDef* d = Def(quest);
+	const QuestSave* s = State(quest);
+	const int at = d ? StepOf(*d, step) : -1;
+	return s && at >= 0 && (s->done || s->step > at);
 }
 
 void QuestLog::Advance(const QuestDef& d)
@@ -115,14 +140,22 @@ void QuestLog::Advance(const QuestDef& d)
 	QuestSave& s = prog->quests[d.id];
 	if (s.done) { return; }
 	if (timed == d.id) { timed.clear(); course.clear(); }
+	if (handsFor == d.id) { hands.clear(); handsFor.clear(); }
+	runs.erase(d.id);
 	++s.step;
-	s.got.clear();
+	s.got.clear(); s.at.clear(); s.spot = {}; s.along = 0;
 	changed = true;
-	if (s.step < static_cast<int>(d.steps.size())) { notes.push_back({NoteKind::Quest, d.name, d.steps[static_cast<size_t>(s.step)].text}); return; }
+	if (s.step < static_cast<int>(d.steps.size()))
+	{
+		const QuestStep& next = d.steps[static_cast<size_t>(s.step)];
+		s.at = next.id;
+		notes.push_back({NoteKind::Quest, d.name, next.text});
+		return;
+	}
 	s.done = true;
 	xpEarned += d.xp;
 	if (!d.stop.empty()) { prog->stops.insert(d.stop); }
-	if (prog->tracked == d.id) { prog->tracked = Active("last-ferry") ? "last-ferry" : ""; }
+	if (prog->tracked == d.id) { prog->tracked = !d.part.empty() && Active(d.part) ? d.part : Active("last-ferry") ? "last-ferry" : Active("boat-owes") ? "boat-owes" : ""; }
 	notes.push_back({NoteKind::QuestDone, d.name, d.change});
 }
 
@@ -138,6 +171,24 @@ void QuestLog::Collect(const QuestDef& d, const std::string& what)
 	notes.push_back({NoteKind::Toast, d.name, line});
 }
 
+int QuestLog::Rang(const QuestStep& s) const { int n = 0; for (const std::string& id : s.targets) { const Thing* t = world->FindThing(id); n += t && prog->Rung(t->region) ? 1 : 0; } return n; }
+bool QuestLog::Met(const QuestDef&, const QuestStep& s) const
+{
+	if ((!s.fact.empty() && Fact(s.fact)) || (s.met && s.met(*prog))) { return true; }
+	const auto All = [&s](const std::set<std::string>& in) { return !s.targets.empty() && std::all_of(s.targets.begin(), s.targets.end(), [&in](const std::string& id) { return in.count(id) > 0; }); };
+	switch (s.goal)
+	{
+	case Goal::SlayAny: return prog->BossCount() >= s.need;
+	case Goal::Slay: return prog->Has(s.boss) && (s.also == Boss::Count || prog->Has(s.also));
+	case Goal::Bells: return Rang(s) >= s.need;
+	case Goal::Choose: return prog->ending != Ending::None;
+	case Goal::Clear: return !s.targets.empty() && prog->cleared.count(s.targets[0]) > 0;
+	case Goal::Decide: return !Chosen(s.choice).empty();
+	case Goal::Read: return All(prog->notes);
+	case Goal::Parts: return !s.targets.empty() && std::all_of(s.targets.begin(), s.targets.end(), [this](const std::string& id) { return Done(id); });
+	default: return false;
+	}
+}
 /** Steps that describe a state of the world finish at once when it is already true. */
 void QuestLog::Settle()
 {
@@ -147,18 +198,8 @@ void QuestLog::Settle()
 		{
 			const QuestStep* s = Current(d.id);
 			if (!s) { break; }
-			bool met = false;
-			switch (s->goal)
-			{
-			case Goal::SlayAny: met = prog->BossCount() >= s->need; break;
-			case Goal::Slay: met = prog->Has(s->boss); break;
-			case Goal::Bells: met = prog->OuterBells() >= s->need; break;
-			case Goal::Choose: met = prog->ending != Ending::None; break;
-			case Goal::Reach: met = d.id == "last-ferry" && (prog->quests[d.id].step == 0 ? prog->BossCount() > 0 : prog->Has(Boss::GateSculptor)); break;
-			case Goal::Clear: met = !s->targets.empty() && prog->cleared.count(s->targets[0]) > 0; break;
-			default: break;
-			}
-			if (!met) { break; }
+			if (s->goal == Goal::Parts) { for (const std::string& part : s->targets) { if (!State(part)) { Start(part); } } s = Current(d.id); if (!s) { break; } }
+			if (!Met(d, *s)) { break; }
 			Advance(d);
 		}
 	}
@@ -169,8 +210,10 @@ bool QuestLog::Wants(const Thing& t) const
 	for (const QuestDef& d : defs)
 	{
 		const QuestStep* s = Current(d.id);
-		if (!s || (s->goal != Goal::Use && s->goal != Goal::Talk && s->goal != Goal::Deliver)) { continue; }
+		if (!s || (s->goal != Goal::Use && s->goal != Goal::Talk && s->goal != Goal::Deliver && s->goal != Goal::Order && s->goal != Goal::Hunt && s->goal != Goal::Carry)) { continue; }
 		if (s->goal == Goal::Deliver && timed != d.id) { continue; }
+		// Signs show one after the other: nobody sees the third before the second has told him where to look.
+		if (s->goal == Goal::Hunt) { const size_t next = State(d.id)->got.size(); if (next < s->targets.size() && s->targets[next] == t.id) { return true; } continue; }
 		for (const std::string& id : s->targets) { if (id == t.id) { return State(d.id)->got.count(id) == 0; } }
 	}
 	return false;
@@ -182,12 +225,19 @@ std::string QuestLog::Talk(const Thing& t)
 	{
 		const QuestStep* s = Current(d.id);
 		if (!s || (s->goal != Goal::Talk && s->goal != Goal::Deliver)) { continue; }
-		if (s->targets[0] == t.id && (s->goal != Goal::Deliver || timed == d.id)) { Advance(d); return t.text; }
+		if (s->targets[0] == t.id && (s->goal != Goal::Deliver || timed == d.id)) { Advance(d); Settle(); return t.text; }
 	}
 	const QuestDef* d = ByGiver(t.id);
 	if (!d) { return t.id == "path-keeper" && !Done("warm-bread") ? "Nothing comes up the pass any more. Not even bread." : t.text; }
-	if (Done(d->id)) { return d->thanks; }
+	if (Done(d->id)) { const FolkRule* own = Rule(t); return own && own->who == t.id ? Speech(t) : d->thanks; }
 	const bool fresh = !State(d->id);
+	if (const FolkTalk* say = fresh ? TalkOf(d->id) : nullptr)
+	{
+		bool last = false;
+		const std::string now = Turn(t.id, *say, last);
+		if (last) { Start(d->id); }
+		return now;
+	}
 	if (fresh) { Start(d->id); }
 	const QuestStep* s = Current(d->id);
 	if (s && (s->goal == Goal::Race || s->goal == Goal::Deliver) && timed != d->id)
@@ -205,10 +255,19 @@ bool QuestLog::Use(const Thing& t, bool tideHigh)
 	for (const QuestDef& d : defs)
 	{
 		const QuestStep* s = Current(d.id);
-		if (!s || s->goal != Goal::Use) { continue; }
+		if (!s || (s->goal != Goal::Use && s->goal != Goal::Order && s->goal != Goal::Hunt)) { continue; }
 		for (const std::string& id : s->targets)
 		{
 			if (id != t.id || State(d.id)->got.count(id)) { continue; }
+			// In the right order, or from the beginning. Whoever has not done anything yet has nothing to lose.
+			if (s->goal == Goal::Order && s->targets[State(d.id)->got.size()] != id)
+			{
+				const bool some = !State(d.id)->got.empty();
+				State(d.id)->got.clear();
+				notes.push_back({NoteKind::Denied, d.name, !s->trouble.empty() ? s->trouble : some ? "That was not the next one. It all has to be done again." : "That is not the first one."});
+				return true;
+			}
+			if (s->goal == Goal::Hunt) { State(d.id)->got.insert(id); changed = true; char say[48]; std::snprintf(say, sizeof(say), "Sign %d of %d", static_cast<int>(State(d.id)->got.size()), static_cast<int>(s->targets.size())); notes.push_back({NoteKind::Toast, d.name, State(d.id)->got.size() < s->targets.size() ? say : "It is close."}); return true; }
 			if (t.kind == ThingKind::Lamp && tideHigh) { notes.push_back({NoteKind::Denied, "The sea is over the wick", "Wait for low tide."}); return true; }
 			Collect(d, id);
 			return true;
@@ -228,6 +287,7 @@ void QuestLog::Cleared(const std::string& encounter)
 	for (const QuestDef& d : defs)
 	{
 		const QuestStep* s = Current(d.id);
+		if (s && s->goal == Goal::Hunt && !s->foes.empty() && s->foes[0] == encounter && State(d.id)->got.size() >= s->targets.size()) { Advance(d); continue; }
 		if (!s || s->goal != Goal::Clear) { continue; }
 		for (const std::string& id : s->targets) { if (id == encounter) { Collect(d, id); break; } }
 	}
@@ -236,6 +296,7 @@ void QuestLog::Beaten(Boss) { Settle(); }
 void QuestLog::BellRung()
 {
 	if (Active("last-ferry") && prog->OuterBells() == 5) { notes.push_back({NoteKind::Title, "Five bells answer", "The seal on the Hanging Court has broken."}); }
+	if (prog->FarBells() == 5 && prog->facts.insert("far-gates").second) { notes.push_back({NoteKind::Title, "Five bells answer", "Two gates are opening, one in the Basalt March and one on the Mirror Coast."}); }
 	changed = true;
 	Settle();
 }
@@ -257,8 +318,10 @@ void QuestLog::Tick(float dt, const Vec3& hero, bool fighting, bool tideHigh)
 	for (const QuestDef& d : defs)
 	{
 		const QuestStep* s = Current(d.id);
-		if (s && s->goal == Goal::Reach && Dist2D(hero, s->at) < s->reach && std::fabs(hero.z - s->at.z) < 1800.f) { Advance(d); Settle(); }
+		if (s && s->goal == Goal::Reach && ((s->enter != Region::Count && World::RegionAt(hero) == s->enter) || (Dist2D(hero, s->at) < s->reach && std::fabs(hero.z - s->at.z) < 1800.f))) { Advance(d); Settle(); }
 	}
+	// Whoever walks off in the middle of a sentence hears it again from the start.
+	if (!exchange.empty()) { const Thing* t = world->FindThing(exchange); if (!t || Dist2D(hero, t->pos) > 900.f + (t->path.size() > 1 ? Dist2D(t->path[0], t->path[1]) : 0.f)) { exchange.clear(); sentence = 0; } }
 	if (!timed.empty())
 	{
 		const QuestDef* d = Def(timed);
@@ -309,13 +372,21 @@ void QuestLog::Apply(World& w) const
 	Both(Layer::CourtOpen, Layer::CourtSealed, prog->OuterBells() >= 5);
 	Both(Layer::BrazierLit, Layer::BrazierCold, prog->Has(Element::Fire));
 	Both(Layer::CrossingOpen, Layer::CrossingShut, prog->Has(kCrossingOpens));
+	Both(Layer::StillwaterOpen, Layer::StillwaterShut, prog->FarBells() >= 5);
 	Both(Layer::CityForgets, Layer::CityBefore, prog->ending == Ending::TakeSister);
+	w.SetLayer(Layer::CityRemembers, prog->ending == Ending::KeepMemories);
+	for (const ChoiceDef& c : choices)
+	{
+		for (const ChoiceSide& side : c.side) { for (const Layer l : side.on) { w.SetLayer(l, false); } for (const Layer l : side.off) { w.SetLayer(l, true); } }
+		if (const ChoiceSide* side = c.Side(Chosen(c.id))) { for (const Layer l : side->on) { w.SetLayer(l, true); } for (const Layer l : side->off) { w.SetLayer(l, false); } }
+	}
 	w.SetLayer(Layer::FerryGone, prog->ending != Ending::None);
 }
 
 bool QuestLog::Quiet(const std::string& e) const
 {
 	for (const QuestDef& d : defs) { if (Done(d.id)) { for (const std::string& q : d.quiet) { if (q == e) { return true; } } } }
+	for (const ChoiceDef& c : choices) { if (const ChoiceSide* side = c.Side(Chosen(c.id))) { for (const std::string& q : side->quiet) { if (q == e) { return true; } } } }
 	return false;
 }
 int QuestLog::ExtraHeals() const { int n = 0; for (const QuestDef& d : defs) { if (Done(d.id)) { n += d.heals; } } return n; }
@@ -327,25 +398,47 @@ std::vector<Vec3> QuestLog::Markers(const std::string& id) const
 	const QuestStep* s = Current(id);
 	if (!d || !s) { return out; }
 	const QuestSave& st = *State(id);
+	const auto live = runs.find(id);
+	const QuestRun* run = live == runs.end() ? nullptr : &live->second;
 	switch (s->goal)
 	{
-	case Goal::Reach: out.push_back(s->at); break;
+	case Goal::Reach: out.push_back(s->at); if (Len2D(s->at) < 1.f) { out.clear(); } for (const std::string& t : s->targets) { out.push_back(At(t)); } break;
 	case Goal::Race: out.push_back(timed == id && mark < course.size() ? course[mark] : At(d->giver)); break;
 	case Goal::Deliver: out.push_back(timed == id ? At(s->targets[0]) : At(d->giver)); break;
 	case Goal::Guide: out.push_back(spirit); out.push_back(At("shrine-cedar")); break;
-	case Goal::Slay: out.push_back(world->arenas[static_cast<int>(s->boss)].pos); break;
+	case Goal::Slay: for (const Boss b : {s->boss, s->also}) { if (b != Boss::Count && !prog->Has(b)) { out.push_back(world->arenas[static_cast<int>(b)].pos); } } break;
 	case Goal::SlayAny: out.push_back(world->arenas[0].pos); break;
 	case Goal::Bells:
-		for (int r = 0; r < 5; ++r)
+		for (const std::string& bell : s->targets)
 		{
-			const Region reg = static_cast<Region>(r);
-			if (prog->Rung(reg)) { continue; }
-			if (prog->RegionBeaten(reg)) { out.push_back(At(s->targets[static_cast<size_t>(r)])); continue; }
-			for (const Boss b : GetRegion(reg).bosses) { out.push_back(world->arenas[static_cast<int>(b)].pos); }
+			const Thing* t = world->FindThing(bell);
+			if (!t || prog->Rung(t->region)) { continue; }
+			if (prog->RegionBeaten(t->region)) { out.push_back(t->pos); continue; }
+			for (const Boss b : GetRegion(t->region).bosses) { out.push_back(world->arenas[static_cast<int>(b)].pos); }
 		}
 		break;
 	case Goal::Choose: out.push_back(world->arenas[static_cast<int>(Boss::LastFerryman)].pos); break;
-	default: for (const std::string& t : s->targets) { if (!st.got.count(t)) { out.push_back(At(t)); } } break;
+	case Goal::Decide:
+		if (!s->targets.empty() && hands != s->targets[0]) { const auto lies = run ? run->lies.find(s->targets[0]) : std::map<std::string, Vec3>::const_iterator(); out.push_back(run && lies != run->lies.end() ? lies->second : At(s->targets[0])); break; }
+		if (const ChoiceDef* c = Choice(s->choice)) { for (const ChoiceSide& side : c->side) { out.push_back(At(side.target)); } }
+		break;
+	case Goal::Parts: for (const std::string& part : s->targets) { for (const Vec3& p : Markers(part)) { out.push_back(p); } } break;
+	case Goal::Carry:
+		if (handsFor == id) { out.push_back(At(s->to)); break; }
+		for (const std::string& t : s->targets) { if (st.got.count(t)) { continue; } const auto lies = run ? run->lies.find(t) : std::map<std::string, Vec3>::const_iterator(); out.push_back(run && lies != run->lies.end() ? lies->second : At(t)); }
+		break;
+	case Goal::Escort: out.push_back(run && !run->pos.empty() ? run->pos[0] : s->way[static_cast<size_t>(std::clamp(st.along, 0, static_cast<int>(s->way.size()) - 1))]); out.push_back(s->way.back()); break;
+	case Goal::Herd:
+	{
+		Vec3 mid; int n = 0;
+		if (run) { for (const Vec3& p : run->pos) { mid += p; ++n; } }
+		out.push_back(n ? mid * (1.f / static_cast<float>(n)) : Len2D(st.spot) > 0.f ? st.spot : s->way.front()); out.push_back(s->way.back());
+		break;
+	}
+	// The compass goes as far as the last sign. The tracks go on from there.
+	case Goal::Hunt: out.push_back(st.got.empty() ? At(s->targets[0]) : st.got.size() >= s->targets.size() ? At(s->foes.empty() ? s->targets.back() : s->foes[0]) : At(s->targets[st.got.size() - 1])); break;
+	case Goal::Defend: case Goal::Wait: out.push_back(s->at); break;
+	default: for (const std::string& t : s->targets) { if (!st.got.count(t) && !(s->goal == Goal::Read && prog->notes.count(t))) { out.push_back(At(t)); } } break;
 	}
 	return out;
 }
@@ -357,8 +450,11 @@ std::string QuestLog::Line(const std::string& id) const
 	if (!d) { return {}; }
 	if (!s) { return Done(id) ? d->change : std::string(); }
 	std::string out = s->text;
-	const int need = s->goal == Goal::Bells || s->goal == Goal::Use ? (s->need ? s->need : static_cast<int>(s->targets.size())) : 0;
-	const int have = s->goal == Goal::Bells ? prog->OuterBells() : static_cast<int>(State(id)->got.size());
+	const bool counts = s->goal == Goal::Bells || s->goal == Goal::Use || s->goal == Goal::Order || s->goal == Goal::Hunt || s->goal == Goal::Carry || s->goal == Goal::Read || s->goal == Goal::Parts || s->goal == Goal::Herd;
+	const int need = s->goal == Goal::Defend ? static_cast<int>(s->waves.size()) : counts ? (s->need ? s->need : static_cast<int>(s->targets.size())) : 0;
+	int have = s->goal == Goal::Bells ? Rang(*s) : static_cast<int>(State(id)->got.size());
+	if (s->goal == Goal::Read) { have = 0; for (const std::string& t : s->targets) { have += prog->notes.count(t) ? 1 : 0; } }
+	if (s->goal == Goal::Parts) { have = 0; for (const std::string& t : s->targets) { have += Done(t) ? 1 : 0; } }
 	char tail[48];
 	if (need > 1) { std::snprintf(tail, sizeof(tail), " (%d/%d)", have, need); out += tail; }
 	if (timed == id) { std::snprintf(tail, sizeof(tail), "  %.0f s", static_cast<double>(std::max(0.f, limit - clock))); out += tail; }

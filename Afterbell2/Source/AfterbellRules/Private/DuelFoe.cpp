@@ -446,13 +446,14 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 	{
 		for (const Strike& s : m.strikes)
 		{
-			if (s.shape == Shape::Shot || t1 < s.t0 || t0 > s.t0 || a.hp <= 0.f || !Touch(s, f.pos, f.yaw, 0.f, 1.f, 1.f, a.pos, 35.f, 170.f)) { continue; }
+			const uint64_t key = (static_cast<uint64_t>(f.serial) << 6) | static_cast<uint64_t>(&s - m.strikes.data());
+			if (a.hitBy == key || s.shape == Shape::Shot || t1 < s.t0 || t0 > s.t0 || a.hp <= 0.f || !Touch(s, f.pos, f.yaw, 0.f, 1.f, 1.f, a.pos, 35.f, 170.f)) { continue; }
 			if (Has(Ability::Shelter) && hero.act == Act::Guard && Dist(a.pos, hero.pos) < 260.f && !(s.flags & SF_Unblockable))
 			{
 				hero.guard = std::max(1.f, hero.guard - s.guard * 0.6f);
 				Emit(Ev::Block, a.pos, {}, f.id, 2);
 			}
-			else { a.hp -= s.damage; }
+			else { a.hitBy = key; a.hp -= s.damage; if (a.hunted) { Emit(Ev::PropHit, a.pos + Vec3(0.f, 0.f, 110.f), {}, f.id, 0, s.damage, "ally"); } }
 		}
 	}
 }
@@ -493,6 +494,10 @@ void Duel::FoeTick(Fighter& f, float dt)
 	{
 		if (p.kind == PropKind::Decoy && p.alive && f.light && (p.order == 0 || p.order == 1) && Dist(p.pos, f.pos) < 900.f) { want3 = Flat(p.pos - f.pos); wantDist = Len2D(want3); }
 	}
+
+	// Somebody who is led along a road is easier prey than Ren, if he is nearer.
+	bool prey = false;
+	for (const Ally& a : allies) { if (a.hunted && a.hp > 0.f && !f.IsBoss() && Dist(a.pos, f.pos) < std::min(wantDist, 1500.f)) { want3 = Flat(a.pos - f.pos); wantDist = Len2D(want3); prey = true; } }
 
 	switch (f.act)
 	{
@@ -579,7 +584,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 		return;
 	}
 	if (!f.aware) { Watch(f, dt); return; }
-	if (f.encounter >= 0)
+	if (f.encounter >= 0 && !prey)
 	{
 		// Hunters go to where they last saw her. When she is not there they search, and then they give up.
 		const Vec3 eye = f.pos + Vec3(0.f, 0.f, f.height * 0.86f);
@@ -611,7 +616,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 		if (r < 150.f && r > 1.f) { f.vel += away * (220.f / r); }
 	}
 	const bool ranged = ideal > 500.f;
-	if (f.cool <= 0.f && !d->moves.empty() && (ranged ? wantDist < 2400.f : gap < ideal + 110.f) && std::fabs(hero.pos.z - f.pos.z) < (ranged ? 1500.f : 180.f) && (tokens < 2 || ranged) && !hidingHero)
+	if (f.cool <= 0.f && !d->moves.empty() && (ranged ? wantDist < 2400.f : gap < ideal + 110.f) && (prey || std::fabs(hero.pos.z - f.pos.z) < (ranged ? 1500.f : 180.f)) && (tokens < 2 || ranged) && (prey || !hidingHero))
 	{
 		if (!ranged) { ++tokens; }
 		const int i = rng.I(static_cast<int>(d->moves.size()));

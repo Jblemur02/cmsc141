@@ -1,6 +1,6 @@
 // The whole game: every deed and side quest, twelve guardians, the finale, both endings and free roam after.
 //   test_story quests | story | keep
-#include "rig.h"
+#include "mainline.h"
 #include <cstring>
 using namespace ab;
 
@@ -137,11 +137,19 @@ int main(int argc, char** argv)
 		r.Teleport(r.world.FindThing("shrine-court")->pos + Vec3(300.f, 0.f, 0.f));
 		CHECKM(r.Beat(Boss::GateSculptor, 12), "the Sculptor stands");
 		CHECK(Reload(r));
+		// The first shore ends here now, with as many points as it always had. Nobody waits on the far floor of the Court yet.
+		const int near_ = g.prog.Points();
+		std::printf("  the first shore ends at level %d with %d points earned, %.0f min of play, %d deaths\n", g.prog.level + 1, near_, g.prog.seconds / 60.0, g.prog.deaths);
+		CHECKM(near_ >= 150 && near_ <= 200, "%d points at the end of the first shore", near_);
+		r.d.invincible = true;
+		mainline::FarHalf(r);
+		r.d.invincible = false;
 		CHECKM(r.Beat(Boss::LastFerryman, 16), "the Ferryman stands");
-		CHECK(g.choosing && g.prog.quests["last-ferry"].step == 6);
+		CHECK(g.choosing && mainline::At(r, "answer"));
 		const int points = g.prog.Points();
 		std::printf("  ending reached at level %d with %d points earned, %.0f min of play, %d deaths\n", g.prog.level + 1, points, g.prog.seconds / 60.0, g.prog.deaths);
-		CHECKM(points >= 150 && points <= 200, "%d points at the ending", points);
+		// The main line goes on over the aqueduct: seven more guardians and the Ferryman, at a trophy and a level or two each, and nothing else done over there.
+		CHECKM(points >= near_ + 8 * 6 && points <= near_ + 8 * 11, "%d points at the ending, %d of them on the first shore", points, near_);
 		g.Choose(Ending::TakeSister);
 		r.Run(1.f);
 		CHECK(g.quests.Done("last-ferry") && r.world.layers.test(static_cast<size_t>(Layer::CityForgets)) && !r.world.layers.test(static_cast<size_t>(Layer::CityBefore)));

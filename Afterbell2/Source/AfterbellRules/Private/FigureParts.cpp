@@ -574,7 +574,7 @@ Look LookOf(const Thing& t)
 	if (t.kind == ThingKind::LostSpirit) { return Look::Shade; }
 	if (t.kind == ThingKind::Relic) { return Look::Cat; }
 	if (t.kind == ThingKind::Chorister) { return Look::Town4; }
-	switch (t.look) { case 20: return Look::Cat; case 21: return Look::Deer; case 22: return Look::Gull; case 23: return Look::Shade; default: return static_cast<Look>(static_cast<int>(Look::Town0) + std::clamp(t.look, 0, 5)); }
+	switch (t.look) { case 20: return Look::Cat; case 21: return Look::Deer; case 22: return Look::Gull; case 23: return Look::Shade; case 24: return Look::Sister; default: return static_cast<Look>(static_cast<int>(Look::Town0) + std::clamp(t.look, 0, 5)); }
 }
 Gear GripOf(Gear g) { return static_cast<int>(g) < kWeapons ? static_cast<Gear>(KinOf(static_cast<Weapon>(g))) : g; }
 Gear OffHandOf(Weapon w) { return GetWeapon(w).hands == 3 ? static_cast<Gear>(w) : Gear::None; }
