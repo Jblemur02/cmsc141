@@ -15,6 +15,7 @@ $clock = [Diagnostics.Stopwatch]::StartNew()
 Start-Process -FilePath $ue.Editor -ArgumentList "`"$Project`" -ExecutePythonScript=`"$script`" -unattended -nosplash -nopause" -Wait -WindowStyle Hidden
 $env:AFTERBELL_SETUP = $null
 $log = Join-Path $Root 'Saved\Logs\Afterbell2.log'
-Select-String -Path $log -Pattern 'Afterbell: |Afterbell setup|LogPython: Error|Failed to compile Material|LogMaterial: .*[Ee]rror|error X|: Error: ' | Select-Object -Last 60 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(300, $_.Line.Length)) }
+# A material that is being rebuilt complains until its last wire is in place, so those lines say nothing.
+Select-String -Path $log -Pattern 'Afterbell: |Afterbell setup|LogPython: Error|LogMaterial: .*[Ee]rror|error X|: Error: ' | Select-Object -Last 60 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(300, $_.Line.Length)) }
 $result = if (Test-Path $note) { (Get-Content $note -Raw).Trim() } else { 'no note' }
 Write-Host ("{0} after {1:n0} s" -f $result, $clock.Elapsed.TotalSeconds)

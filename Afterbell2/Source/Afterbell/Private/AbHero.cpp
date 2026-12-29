@@ -115,6 +115,8 @@ AAbCameraManager::AAbCameraManager()
 	ViewPitchMin = -89.f; ViewPitchMax = 89.f;
 }
 
+static TAutoConsoleVariable<float> CVarAbFov(TEXT("ab.Fov"), 0.f, TEXT("Vertical field of view in degrees for close pictures. 0 leaves it to the game."), ECVF_Cheat);
+
 float AAbCameraManager::Aspect(const APlayerController* Controller)
 {
 	int32 X = 0, Y = 0;
@@ -141,7 +143,7 @@ void AAbCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float DeltaTime)
 	else
 	{
 		View.Rotation = FRotator(G.lens.pitch + G.lens.ShakePitch() * G.view.shake, G.lens.yaw + G.lens.ShakeYaw() * G.view.shake, G.lens.ShakeRoll() * G.view.shake);
-		View.FOV = ab::Lens::Horizontal(G.lens.fov, Shape);
+		View.FOV = ab::Lens::Horizontal(CVarAbFov.GetValueOnGameThread() > 1.f ? CVarAbFov.GetValueOnGameThread() : G.lens.fov, Shape);
 	}
 	if (bTitle != bWasTitle) { SetGameCameraCutThisFrame(); bWasTitle = bTitle; }
 	View.bConstrainAspectRatio = false;

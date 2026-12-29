@@ -74,8 +74,15 @@ void UAbTour::Plan()
 			Line.ParseIntoArrayWS(W);
 			if (W.Num() < 5) { continue; }
 			const float X = FCString::Atof(*W[1]) * 100.f, Y = FCString::Atof(*W[2]) * 100.f, Yaw = FCString::Atof(*W[3]), Pitch = FCString::Atof(*W[4]);
-			const bool bFight = W.Num() > 5 && W[5] == TEXT("fight"), bRun = W.Num() > 5 && W[5] == TEXT("run");
-			Add(*W[0], bFight ? 5.f : 3.f, [Go, X, Y, Yaw](FAbCore& C) { Go(C, ab::Vec3(X, Y, C.Map.Ground(ab::Vec3(X, Y, ab::World::Height(X, Y) + 300.f), 600.f) + 20.f), Yaw); },
+			// Words after the numbers: run, fight, front (seen from the front) and close (through a long lens).
+			const auto Says = [&W](const TCHAR* Word) { for (int32 I = 5; I < W.Num(); ++I) { if (W[I] == Word) { return true; } } return false; };
+			const bool bFight = Says(TEXT("fight")), bRun = Says(TEXT("run")), bClose = Says(TEXT("close"));
+			const float Faces = Says(TEXT("front")) ? Yaw + 180.f : Yaw;
+			Add(*W[0], bFight ? 5.f : 3.f, [Go, X, Y, Faces, bClose](FAbCore& C)
+				{
+					Go(C, ab::Vec3(X, Y, C.Map.Ground(ab::Vec3(X, Y, ab::World::Height(X, Y) + 300.f), 600.f) + 20.f), Faces);
+					if (IConsoleVariable* Lens = IConsoleManager::Get().FindConsoleVariable(TEXT("ab.Fov"))) { Lens->Set(bClose ? 17.f : 0.f, ECVF_SetByCode); }
+				},
 				[=](FAbCore& C, float T) { if (bFight) { Fight(C, T); } else { if (bRun) { Run(C, T); } C.Game.lens.yaw = Yaw; C.Game.lens.pitch = Pitch; } });
 		}
 		return;

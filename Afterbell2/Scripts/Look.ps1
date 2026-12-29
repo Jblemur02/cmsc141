@@ -3,7 +3,7 @@
   Developers only: starts the game, stands the hero at each place listed in a file, saves a picture of each in Saved\Tour, and quits.
   Watches the graphics card and stops the game if it gets hot or takes too long.
 .PARAMETER Views
-  A file with one place per line: name, metres north, metres east, yaw, pitch, and optionally "fight" or "run".
+  A file with one place per line: name, metres north, metres east, yaw, pitch, and optionally the words fight, run, front (seen from the front) or close (a long lens).
 #>
 param([string]$Views, [int]$Seconds = 500, [int]$Hot = 78, [int]$Width = 1600, [int]$Height = 900, [string]$EngineRoot, [string]$More = '')
 . (Join-Path $PSScriptRoot 'Common.ps1')

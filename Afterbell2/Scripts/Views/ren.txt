@@ -1,0 +1,6 @@
+ren-front 0 -100 90 0 front
+ren-face 0 -100 90 -4 front close
+ren-back 0 -100 90 2
+ren-run 0 -110 90 2 run
+ren-side 0 -100 0 0
+fight 0 46 90 0 fight
