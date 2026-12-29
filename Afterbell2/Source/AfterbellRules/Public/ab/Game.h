@@ -178,6 +178,7 @@ private:
 	void Rest(const Thing& t);
 	void Trials(float dt);
 	void StartTrial(const Thing& t);
+	void Board(const Thing& t);
 	void Tracks(float dt);
 	void Weather(float dt);
 	void Wheel(float dt, const Pad& pad);

@@ -75,6 +75,7 @@ void ReturnFerry(FarField& f)
 	}
 	f.w.PutAt(Piece::Ferry, Vec3(back - 36.f, y + 6.6f, kLake) * kM, 180.f);
 	f.Discovery("note-berth", "Berth four", Vec3(back - 26.f, y + 13.f, kLake + 0.69f) * kM, "Return. Departs when full. Under the board a row of tally strokes, one short.");
+	f.w.AddThing(ThingKind::Berth, "return-ferry", "The return ferry", f.region, Vec3(back - 36.f, y + 11.5f, kLake + 0.69f) * kM, 180.f, "shrine-court").reach = 260.f;
 	// What the queue left. The benches are worn on one side only.
 	for (int i = 0; i < 26; ++i)
 	{
@@ -186,10 +187,10 @@ void Archives(FarField& f)
 	// The far side of the street, which nobody has to climb.
 	Set(Piece::Archive, 151.5f, 15.f, 8.9f, 15.f); Set(Piece::Archive, 187.f, 15.f, 8.9f, 15.f); Set(Piece::Archive, 82.f, -15.f, 8.9f, 15.f);
 	const auto Between = [&](int i, int k) { return Mix(f.w.items[static_cast<size_t>(i)].pos, f.w.items[static_cast<size_t>(k)].pos, 0.5f); };
-	// A gate over the street. Its lintel lies on both roofs.
+	// A gate over the street, a few steps short of the two doors. Its lintel lies on both roofs.
 	Vec3 lintel[2];
 	{
-		const Vec3 m = Between(a3, b1), ground = OnLand(m.x / kM, m.y / kM); const float up = f.w.items[static_cast<size_t>(a3)].pos.z + 790.f - ground.z, yaw = f.w.items[static_cast<size_t>(b1)].yaw - 90.f;
+		const Vec3 m = Between(a3, b1) - YawRight(f.w.items[static_cast<size_t>(a3)].yaw) * 750.f, ground = OnLand(m.x / kM, m.y / kM); const float up = f.w.items[static_cast<size_t>(a3)].pos.z + 790.f - ground.z, yaw = f.w.items[static_cast<size_t>(b1)].yaw - 90.f;
 		f.w.PutAt(Piece::Torii, ground, yaw, {1.6f, 2.55f, (up + 66.f) / 548.f});
 		for (const int k : {0, 1}) { lintel[k] = ground + YawRight(yaw) * (k ? -850.f : 850.f) + Vec3(0.f, 0.f, up + 70.f); }
 		if (Dist2D(lintel[1], f.w.items[static_cast<size_t>(a3)].pos) < Dist2D(lintel[0], f.w.items[static_cast<size_t>(a3)].pos)) { std::swap(lintel[0], lintel[1]); }
@@ -209,7 +210,7 @@ void Archives(FarField& f)
 	std::vector<Vec3> way = {f.Above(first, 0.f, 7.2f, 0.f)};
 	way[0] = OnLand(way[0].x / kM, way[0].y / kM);
 	way.push_back(f.Above(first, -4.1f, 0.f, 10.55f));
-	way.push_back(Roof(a1, 4.4f, 0.f)); way.push_back(Roof(a2, 4.4f, 0.f)); way.push_back(Roof(a3, 4.4f, 0.f)); way.push_back(lintel[0]); way.push_back(lintel[1]); way.push_back(Roof(b1, 4.4f, 0.f)); way.push_back(Roof(b2, 4.4f, 0.f)); way.push_back(Roof(b3, 4.4f, 0.f));
+	way.push_back(Roof(a1, 4.4f, 0.f)); way.push_back(Roof(a2, 4.4f, 0.f)); way.push_back(lintel[0]); way.push_back(lintel[1]); way.push_back(Roof(b1, 4.4f, 0.f)); way.push_back(Roof(b2, 4.4f, 0.f)); way.push_back(Roof(b3, 4.4f, 0.f));
 	way.push_back(f.Above(last, 0.f, 0.f, 20.55f));
 	f.w.routes.push_back({"trial-roofs", "Take the archive roofs", way});
 	f.Trial("trial-roofs", "The clerk's short cut", way[0].x / kM + 3.f, way[0].y / kM + 4.f, "race");

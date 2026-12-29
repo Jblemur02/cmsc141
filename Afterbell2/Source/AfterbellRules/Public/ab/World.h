@@ -42,7 +42,9 @@ struct Placement
 
 enum class ThingKind : uint8_t
 {
-	Shrine, HiddenShrine, Lookout, RegionBell, Resident, Lamp, Winch, Vent, Chorister, LostSpirit, Discovery, Supply, TrialStone, Relic, Evacuee, Source, Count
+	Shrine, HiddenShrine, Lookout, RegionBell, Resident, Lamp, Winch, Vent, Chorister, LostSpirit, Discovery, Supply, TrialStone, Relic, Evacuee, Source,
+	Berth, // a boat that takes one somewhere: `text` is the id of the thing it lands at
+	Count
 };
 struct Thing
 {

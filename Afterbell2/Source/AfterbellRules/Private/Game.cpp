@@ -662,6 +662,7 @@ void Game::FindPrompt()
 		case ThingKind::Supply: v = Verb::Take; say = "Gather herbs"; break;
 		case ThingKind::Source: for (int e = 0; e < kElements; ++e) { if (t.text == GetElement(static_cast<Element>(e)).id && !prog.Has(static_cast<Element>(e))) { v = Verb::Wake; say = t.name; } } break;
 		case ThingKind::TrialStone: v = Verb::Trial; say = "Begin: " + t.name; break;
+		case ThingKind::Berth: v = Verb::Use; say = "Board: " + t.name; break;
 		default: if (quests.Wants(t)) { v = Verb::Use; say = t.name; } break;
 		}
 		const float score = d + (v == Verb::Asleep ? 400.f : 0.f) + (v == Verb::Talk && t.text.empty() ? 150.f : 0.f) - (v == Verb::Use ? 120.f : 0.f);
@@ -736,6 +737,7 @@ void Game::Interact()
 		break;
 	}
 	case Verb::Use:
+		if (t.kind == ThingKind::Berth) { Board(t); break; }
 		quests.Use(t, tideHigh);
 		if (!t.text.empty() && (t.kind == ThingKind::Evacuee || t.kind == ThingKind::Chorister)) { Say(NoteKind::Talk, t.name, t.text); }
 		wantSave = true;
@@ -751,6 +753,18 @@ void Game::Interact()
 	case Verb::Trial: StartTrial(t); break;
 	default: break;
 	}
+}
+
+/** The ferry home. It leaves when both guardians of its shore have paid, and it only knows one way. */
+void Game::Board(const Thing& t)
+{
+	const Thing* to = world->FindThing(t.text);
+	int owed = 0; for (const Boss b : GetRegion(t.region).bosses) { owed += prog.Has(b) ? 0 : 1; }
+	if (owed > 0 || !to) { Say(NoteKind::Denied, t.name, owed == 1 ? "It departs when full. One fare is still owed." : "It departs when full. Two fares are still owed."); return; }
+	if (steed.Out()) { StepDown(); if (Riding()) { return; } }
+	travelTo = to->pos + YawDir(to->yaw) * 260.f; travelYaw = to->yaw + 180.f;
+	travelling = true;
+	Say(NoteKind::Title, t.name, "Nobody rows. Nobody has to be told where to.");
 }
 
 void Game::StartTrial(const Thing& t)

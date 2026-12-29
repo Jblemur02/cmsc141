@@ -1,5 +1,5 @@
 // The Orchard of Names, the Mirror Coast and Stillwater: the three ways to cross them, the tide, the trials, and every hidden place reached on foot, by hand or by a leap.
-// Usage: test_farlands [talk [roots|cliffs|roofs|hidden|tide|trials [part of a region's name]]]
+// Usage: test_farlands [talk [roots|cliffs|roofs|hidden|tide|trials|ferry [part of a region's name]]]
 #include "runner.h"
 #include "rig.h"
 using namespace ab;
@@ -83,7 +83,7 @@ void Cliffs()
 void Roofs()
 {
 	const Route* r = RouteOf("trial-roofs");
-	CHECKM(r && r->way.size() == 11, "%s", "the archive roofs have eleven marks");
+	CHECKM(r && r->way.size() == 10, "%s", "the archive roofs have ten marks");
 	if (!r) { return; }
 	// Once as she comes, once with the skill that turns a bar into a swing.
 	for (const bool skilled : {false, true})
@@ -94,7 +94,7 @@ void Roofs()
 		for (size_t i = 1; i < r->way.size() && ok; ++i)
 		{
 			const bool climb = i == 1 || i + 1 == r->way.size();
-			if (!climb) { const bool beam = i == 5 || i == 6; ok = n.Go(r->way[i], 30.f, beam ? 90.f : 200.f, !beam, true, i != 6, beam ? 34.f : 260.f); }
+			if (!climb) { const bool beam = i == 4 || i == 5; ok = n.Go(r->way[i], 30.f, beam ? 90.f : 200.f, !beam, true, i != 5, beam ? 34.f : 260.f); }
 			else
 			{
 				// A tower has a gallery at every floor, open on one side only. She walks round to the opening below, and up she goes.
@@ -237,6 +237,28 @@ void Trials(Rig& r)
 		CHECKM(waves == 3 && most == 3 && g.prog.trials.count(id) == 1, "%s: %d waves of %zu", id, waves, most);
 	}
 }
+/** The boat at Stillwater waits for two fares, says how many are owed, and then lands below the Hanging Court. */
+void Ferry(Rig& r)
+{
+	Game& g = r.g;
+	const Region lake = Region::StillwaterReach;
+	const Thing* t = r.world.FindThing("return-ferry"); const Thing* home = r.world.FindThing("shrine-court");
+	CHECK(t && home); if (!t || !home) { return; }
+	Nav nav{r.world}; std::vector<Vec3> way;
+	CHECKM(nav.Path(NearestRoad(r.world, t->pos), t->pos, way, 200.f, 120000), "%s", "the berth can be walked to");
+	for (int paid = 0; paid < 2; ++paid)
+	{
+		const size_t from = r.said.size();
+		CHECKM(r.Touch("return-ferry", Verb::Use) && Dist2D(g.stride.pos, t->pos) < 400.f, "the boat leaves with %d fares", paid);
+		bool told = false; for (size_t i = from; i < r.said.size(); ++i) { told = told || r.said[i].b.find(paid ? "One fare" : "Two fares") != std::string::npos; }
+		CHECKM(told, "%d fares paid, and it does not say so", paid);
+		g.prog.AwardBoss(GetRegion(lake).bosses[paid]);
+	}
+	CHECK(r.Touch("return-ferry", Verb::Use));
+	r.Run(0.3f);
+	CHECKM(Dist2D(g.stride.pos, home->pos) < 600.f && std::fabs(g.stride.pos.z - home->pos.z) < 200.f && World::RegionAt(g.stride.pos) == Region::HangingCourt, "landed at (%.0f, %.0f, %.0f)", g.stride.pos.x / 100, g.stride.pos.y / 100, g.stride.pos.z / 100);
+	CHECK(r.saves > 0 && Dist2D(g.prog.safe, g.stride.pos) < 300.f);
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -250,8 +272,9 @@ int main(int argc, char** argv)
 	if (On("cliffs")) { Cliffs(); }
 	if (On("roofs")) { Roofs(); }
 	if (On("hidden")) { Hidden(); }
-	if (On("tide") || On("trials")) { rig.g.NewGame(); rig.Run(8.f); }
+	if (On("tide") || On("trials") || On("ferry")) { rig.g.NewGame(); rig.Run(8.f); }
 	if (On("tide")) { Tides(rig); }
 	if (On("trials")) { Trials(rig); }
+	if (On("ferry")) { Ferry(rig); }
 	return Done("farlands");
 }
