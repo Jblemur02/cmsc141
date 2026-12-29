@@ -540,6 +540,16 @@ static void Trade()
 	r.d.Find(foe)->aware = true; r.Run(0.5f);
 	CHECK(r.g.barter < 0); CHECK(r.g.passers.empty() || r.g.passers[0].mood == Passer::Mood::Cower);
 	r.d.Remove(foe); r.Run(14.f); CHECK(r.g.passers.empty() || r.g.passers[0].mood == Passer::Mood::Go);
+	// Between a shrine and a farmer the nearer one is meant.
+	Alone(r, -1);
+	const Vec3 shrine = r.world.FindThing("shrine-cedar")->pos;
+	r.Teleport(shrine + Vec3(150.f, 0.f, 0.f)); r.Run(0.3f); CHECK(r.g.prompt.verb == Verb::Rest);
+	for (const float gap : {235.f, 60.f})
+	{
+		Passer man; man.party = f; man.mood = Passer::Mood::Stand; man.pos = r.g.stride.pos + Vec3(0.f, gap, 0.f);
+		r.g.passers.assign(1, man); r.Tick();
+		CHECKM(r.g.prompt.verb == (gap > 200.f ? Verb::Rest : Verb::Hail), "a farmer at %.0f cm: '%s'", D(gap), r.g.prompt.text.c_str());
+	}
 }
 
 /** Farmers in a downpour. */
@@ -676,7 +686,7 @@ struct Diary
 	std::map<std::string, int> met;
 	std::map<int, int> seen;             // hostile groups by region
 	float last = -1e9f, longest = 0.f, shortest = 1e9f, time = 0.f;
-	int near = 0, inQuiet = 0, twice = 0, inRest = 0, fights = 0, signs = 0, warned = 0, walls = 0;
+	int near = 0, inQuiet = 0, twice = 0, inRest = 0, signs = 0, warned = 0, walls = 0;
 	std::set<int> bodies, out;
 	std::map<int, float> told;
 	std::vector<float> gaps;
@@ -685,7 +695,7 @@ static void Watch(Rig& r, Diary& d, float dt)
 {
 	Game& g = r.g;
 	d.time += dt;
-	for (const Event& e : g.events) { if (e.type == Ev::Omen) { ++d.signs; d.walls += e.b; } if (e.type == Ev::FightStart) { ++d.fights; } }
+	for (const Event& e : g.events) { if (e.type == Ev::Omen) { ++d.signs; d.walls += e.b; } }
 	int groups = 0;
 	for (size_t i = 0; i < g.roads.parties.size(); ++i)
 	{
@@ -725,10 +735,13 @@ static bool Saddle(Rig& r)
 	}
 	return r.g.Riding();
 }
-/** Along every main road of the map, on horseback, past everybody. */
+/** Along every main road of the map, on horseback, past everybody. In the last part she fights whoever sees her. */
 static void Rides(int part)
 {
-	Rig r; Begin(r, true);
+	const bool brave = part == 2;
+	Rig r; Begin(r, !brave);
+	float brawl = 0.f, peace = 1e9f, since = -1.f;
+	int wins = 0;
 	// Some roads cross an arena. Its guardian is beaten already.
 	for (int b = 0; b < kBosses; ++b) { r.g.prog.AwardBoss(static_cast<Boss>(b)); }
 	r.g.NewNight(); r.g.NewNight();
@@ -754,11 +767,17 @@ static void Rides(int part)
 			while (i < way.size())
 			{
 				r.d.hero.hp = r.d.hero.MaxHp(r.g.book);
+				// How long the road stays quiet after a group that she has beaten.
+				const size_t before = d.gaps.size();
+				const float then = r.g.quiet;
+				const auto Peace_ = [&] { if (r.g.quiet > then + 60.f) { since = d.time; ++wins; } if (d.gaps.size() > before && since >= 0.f) { peace = std::min(peace, d.time - since); since = -1.f; } };
+				if (brave && r.Foes()) { r.Fight(); Watch(r, d, dt); Peace_(); brawl += dt; still = 0.f; best = 1e9f; continue; }
+				if (brave && !r.g.Riding() && !r.d.InFight()) { Saddle(r); }
 				Pad p;
 				p.move = Norm(Flat(way[i] - r.g.stride.pos));
 				p.turn = Clamp(Wrap180(DirYaw(p.move) - r.g.lens.yaw), -4.f, 4.f);
 				r.Tick(p);
-				Watch(r, d, dt);
+				Watch(r, d, dt); Peace_();
 				spent[static_cast<int>(World::RegionAt(r.g.stride.pos))] += dt; saddle += r.g.Riding() ? dt : 0.f;
 				if (Dist2D(r.g.stride.pos, way[i]) < 420.f) { ++i; still = 0.f; tries = 0; best = 1e9f; if (!r.g.Riding()) { Saddle(r); } continue; }
 				const float left = Dist2D(r.g.stride.pos, way[i]);
@@ -781,8 +800,13 @@ static void Rides(int part)
 	for (const auto& [k, n] : d.seen) { groups += n; }
 	for (const auto& [k, t] : spent) { std::printf("  %-18s %4.0f s, %d hostile groups\n", GetRegion(static_cast<Region>(k)).name, D(t), d.seen[k]); }
 	std::sort(d.gaps.begin(), d.gaps.end());
-	std::printf("  %.0f min, %.0f in the saddle, %d gaps: %d groups, %d hostile, %.1f min between two, %d signs, %d fights\n", D(d.time / 60.f), D(saddle / 60.f), jumps, all, groups, D(d.time / 60.f / static_cast<float>(std::max(groups, 1))), d.signs, d.fights);
-	CHECKM(saddle > d.time * 0.6f, "only %.0f s in the saddle", D(saddle));
+	std::printf("  %.0f min, %.0f in the saddle, %d gaps: %d groups, %d hostile, %.1f min between two, %d signs\n", D(d.time / 60.f), D(saddle / 60.f), jumps, all, groups, D(d.time / 60.f / static_cast<float>(std::max(groups, 1))), d.signs);
+	if (brave)
+	{
+		std::printf("  %d groups beaten, %.0f s of fighting, never less than %.0f s of peace after one\n", wins, D(brawl), D(peace));
+		CHECKM(wins >= 4, "she only beat %d groups", wins); CHECKM(peace > 100.f, "the next ones came after %.0f s", D(peace)); CHECKM(brawl < d.time * 0.5f, "%.0f of %.0f s in a fight", D(brawl), D(d.time));
+	}
+	else { CHECKM(saddle > d.time * 0.6f, "only %.0f s in the saddle", D(saddle)); }
 	CHECKM(d.walls > 0 && d.walls < d.signs, "%d of %d signs came from behind something", d.walls, d.signs);
 	CHECKM(d.near == 0, "%d appeared within sixty metres", d.near);
 	CHECKM(d.inQuiet == 0, "%d came during a quiet time", d.inQuiet);
@@ -936,6 +960,7 @@ static void Again()
 			CHECKM(std::fabs(r.g.quiet - quiet) < 1.5f && quiet > 30.f, "%.0f s of peace before a load, %.0f after it", D(quiet), D(r.g.quiet));
 			CHECKM(Meet(r, i), "%s is not on its way any more", GetBand(b).id);
 			r.g.quiet = 100.f; r.Run(2.f);
+			if (b == Band::Caravan) { r.g.barter = i; const std::vector<Offer> now = r.g.Offers(); CHECKM(now.size() == 4 && now[1].price < 40, "they have forgotten who saved them"); r.g.barter = -1; }
 			CHECKM(Xp(r) == xp && r.g.prog.wardrobe.silver == silver && r.g.prog.rescued.size() == rescued, "%s, load %d: %d XP, %d silver and %d rescued more", GetBand(b).id, k + 1, Xp(r) - xp, r.g.prog.wardrobe.silver - silver, static_cast<int>(r.g.prog.rescued.size() - rescued));
 		}
 	}
@@ -1065,6 +1090,55 @@ static void Places()
 		q->duty = Duty::Gone;
 	}
 	CHECK(tried > 0);
+	// Where she has just won a fight nobody else turns up for ten minutes, and round a camp that is free nobody does at all.
+	const auto Comes = [&r](int k, const Vec3& at) { Party& q = P(r, k); for (int n = 0; n < 60 * 3 && !q.out; ++n) { q.pos = at; q.shy = false; q.held = 1.f; q.duty = Duty::Walk; Busy(r); r.Tick(); } return q.out; };
+	const auto Beside = [&r](const Vec3& at, float gap) { for (int k = 0; k < 24; ++k) { Vec3 me = at + YawDir(15.f * static_cast<float>(k)) * gap; me.z = r.world.MeshHeight(me.x, me.y); if (Traffic::Stand(r.world, me)) { r.Teleport(me, DirYaw(at - me)); return true; } } return false; };
+	Begin(r);
+	const int w = Bring(r, Band::Patrol, 11500.f, true, 0, true);
+	CHECK(w >= 0 && Wait(r, w, 60.f));
+	for (Fighter& f : r.d.foes) { if (f.encounter == kParties + w) { Fell(f); } }
+	r.Run(0.5f);
+	const Vec3 won = P(r, w).pos;
+	CHECK(P(r, w).duty == Duty::Gone && r.g.quiet > 60.f);
+	CHECK(Beside(won, 11600.f));
+	for (Member& m : P(r, w).men) { m.alive = true; }
+	CHECKM(!Comes(w, won), "more of them where the last ones fell");
+	r.g.prog.seconds += 700.0; CHECKM(Comes(w, won), "nobody ever comes back there");
+	Begin(r);
+	const int g = Bring(r, Band::Patrol, 11500.f, true, 0, true);
+	const Outpost& free = r.world.outposts[static_cast<size_t>(P(r, g).camp)];
+	const Vec3 by = free.pos + Norm(Flat(free.road[0] - free.pos)) * (free.radius + 1500.f);
+	r.g.prog.freed.insert(free.id);
+	CHECK(Beside(by, 11600.f)); CHECKM(!Comes(g, by), "a patrol at the gate of a camp that is free");
+	// Whoever is close to her when she loads stays a number until she has gone away from there.
+	Begin(r);
+	const int c = Bring(r, Band::Patrol, 11500.f, true, 0, true);
+	CHECK(c >= 0 && Wait(r, c, 60.f));
+	Closer(r, Lead(r, c), 7500.f); r.Tick(); Reload(r); Busy(r);
+	CHECK(!P(r, c).out && P(r, c).shy);
+	// All round a broken cart, from every side and distance: she never sees robbers come out of the air beside it.
+	int came = 0, seen = 0;
+	for (int n = 0; n < 3; ++n)
+	{
+		Begin(r); r.g.prog.night = n; r.g.roads.Deal(n, {}, {}, {});
+		for (size_t k = 0; k < r.g.roads.parties.size(); ++k)
+		{
+			if (!r.g.roads.parties[k].on || r.g.roads.parties[k].band != Band::Ambush) { continue; }
+			const Vec3 cart = r.g.roads.parties[k].pos;
+			for (int t = 0; t < 96; ++t)
+			{
+				Vec3 me = cart + YawDir(15.f * static_cast<float>(t % 24)) * (6600.f + 1100.f * static_cast<float>(t / 24)); me.z = r.world.MeshHeight(me.x, me.y);
+				if (!Traffic::Stand(r.world, me)) { continue; }
+				Alone(r, static_cast<int>(k)); r.g.roads.parties[k].duty = Duty::Halt;
+				Busy(r); r.Teleport(me, DirYaw(cart - me)); r.Tick();
+				for (int m = 0; m < 14 && !r.g.roads.parties[k].out; ++m) { r.g.roads.parties[k].shy = false; r.g.quiet = 0.f; r.Tick(); }
+				if (!r.g.roads.parties[k].out) { continue; }
+				++came;
+				for (const Fighter& f : r.d.foes) { if (f.encounter == kParties + static_cast<int>(k) && Dist2D(f.pos, me) < 10600.f && !r.world.Ray(r.g.lens.eye, f.pos + Vec3(0.f, 0.f, 170.f)).hit && !r.world.Ray(r.g.lens.eye, f.pos + Vec3(0.f, 0.f, 60.f)).hit) { ++seen; break; } }
+			}
+		}
+	}
+	CHECKM(came > 20 && seen == 0, "%d of %d ambushes appeared before her eyes", seen, came);
 	// Robbers who lost her go back to where they lay.
 	for (int n = 1; n < 9; ++n) { Begin(r); r.g.prog.night = n; r.g.roads.Deal(n, {}, {}, {}); if (std::any_of(r.g.roads.parties.begin(), r.g.roads.parties.end(), [](const Party& o) { return o.on && o.band == Band::Ambush; })) { break; } }
 	const int a = Bring(r, Band::Ambush, 12200.f);
@@ -1075,6 +1149,83 @@ static void Places()
 	int back = 0, all = 0;
 	for (const Fighter& f : r.d.foes) { if (f.encounter == kParties + a && f.Alive()) { ++all; back += Dist2D(f.pos, bait) < 1300.f ? 1 : 0; } }
 	CHECKM(all > 0 && back == all, "%d of %d robbers are back at the bait", back, all);
+}
+
+/** What a hunter, a messenger and a horse do when she is close. */
+static void Chase()
+{
+	Rig r; Begin(r);
+	int i = Bring(r, Band::Patrol, 15000.f, true, 0, true);
+	CHECK(i >= 0 && Wait(r, i, 60.f));
+	const auto First = [&r](int k) { Fighter* f = nullptr; for (Fighter& q : r.d.foes) { if (q.encounter == kParties + k && q.Alive() && !f) { f = &q; } } return f; };
+	// Too far from home they let her go, unless she stands before them.
+	const Vec3 lead = Lead(r, i);
+	for (const float gap : {6000.f, 11800.f})
+	{
+		Fighter* f = First(i);
+		f->pos = P(r, i).pos + Norm(Flat(r.g.stride.pos - lead)) * gap; f->pos.z = r.world.MeshHeight(f->pos.x, f->pos.y); f->home = f->pos; f->aware = true; f->act = Act::Free;
+		r.g.stride.pos = f->pos + Norm(Flat(r.g.stride.pos - lead)) * 2500.f; r.g.stride.pos.z = r.world.MeshHeight(r.g.stride.pos.x, r.g.stride.pos.y) + 5.f; f->lead = r.g.stride.pos;
+		r.Tick(); f = First(i);
+		CHECKM(f->aware == (gap < 10000.f), "%.0f m from his way he %s", D(gap / kM), f->aware ? "still runs after her" : "gives up");
+	}
+	// Somebody who looks for her finds her tracks in soft ground and goes where they go.
+	Begin(r);
+	i = Bring(r, Band::Patrol, 15000.f, true, 0, true);
+	CHECK(i >= 0 && Wait(r, i, 60.f));
+	const auto Blind = [&] { for (Fighter& f : r.d.foes) { f.aware = false; f.doubt = 0.f; f.mind = Mind::Calm; } };
+	std::vector<Vec3> path;
+	for (int k = 0; k < 60 * 25 && path.size() < 14; ++k)
+	{
+		Pad p; p.move = YawDir(DirYaw(r.g.stride.pos - Lead(r, i)));
+		r.Tick(p); Blind();
+		if (r.g.Soft(r.g.stride.pos) && (path.empty() || Dist2D(path.back(), r.g.stride.pos) > 120.f)) { path.push_back(r.g.stride.pos); }
+	}
+	CHECKM(path.size() == 14, "%d steps in soft ground", static_cast<int>(path.size()));
+	if (path.size() == 14)
+	{
+		Fighter* f = First(i);
+		const int id = f->id;
+		f->pos = path[2] + Vec3(60.f, 60.f, 0.f); f->mind = Mind::Search; f->mindT = 0.f; f->goal = f->lead = f->pos;
+		r.g.stride.pos = path.back() + Vec3(0.f, 0.f, -4000.f);     // gone, as if she had climbed out of sight
+		float on = 0.f;
+		for (int k = 0; k < 60 * 6; ++k) { r.g.stride.vel = {}; r.g.placed = true; const Vec3 stay = path.back() + Vec3(0.f, 0.f, -4000.f); r.g.stride.pos = stay; r.Tick(); r.walk.s.pos = stay; f = r.d.Find(id); if (!f || f->aware) { break; } on = std::max(on, Dot(f->pos - path[2], Norm(Flat(path.back() - path[2])))); }
+		CHECKM(on > 500.f, "he followed her tracks for %.0f cm", D(on));
+	}
+	// A messenger makes a wide turn round her, and a blow holds him up only as long as she stays on him.
+	Begin(r);
+	i = Bring(r, Band::Courier, 15000.f, true, 0, true);
+	CHECK(i >= 0 && Wait(r, i, 60.f));
+	Fighter* f = First(i);
+	const int camp = r.g.roads.NearestCamp(f->pos, r.g.prog.freed);
+	std::vector<Vec3> home;
+	CHECK(camp >= 0 && r.g.roads.Homeward(P(r, i), f->pos, camp, home) && home.size() > 3);
+	size_t mid = 1;
+	while (mid + 1 < home.size() && Dist2D(home[mid], f->pos) < 2200.f) { ++mid; }
+	CHECK(Dist2D(home[mid], f->pos) < 6000.f);
+	r.g.stride.pos = home[mid] + Vec3(0.f, 0.f, 5.f);
+	for (int k = 0; k < 300 && r.g.roads.errands.empty(); ++k) { for (Fighter& q : r.d.foes) { q.aware = true; q.lead = r.g.stride.pos; } r.g.stride.pos = home[mid] + Vec3(0.f, 0.f, 5.f); r.Tick(); }
+	CHECK(r.g.roads.errands.size() == 1);
+	if (r.g.roads.errands.empty()) { return; }
+	float close = 1e9f;
+	for (const Vec3& q : r.g.roads.errands[0].way) { close = std::min(close, Dist2D(q, home[mid])); }
+	CHECKM(close > 780.f, "his way home leads by her at %.0f cm", D(close));
+	f = r.d.Find(r.g.roads.errands[0].fighter);
+	CHECK(f); if (!f) { return; }
+	f->errand = false; f->act = Act::Free; f->pos = r.g.stride.pos + Vec3(1500.f, 0.f, 0.f); r.Tick();
+	CHECKM(f->errand, "one blow, and he forgets the message");
+	// People on foot step out of the way of a horse.
+	Begin(r); r.g.roads.Deal(0, {}, {}, {});
+	i = Bring(r, Band::Walkers, 13000.f, true, 0, true);
+	CHECK(i >= 0 && Wait(r, i, 60.f) && Saddle(r));
+	close = 1e9f; float fast = 0.f;
+	for (int k = 0; k < 60 * 40 && !r.g.passers.empty(); ++k)
+	{
+		const Vec3 at = Lead(r, i), to = Flat(at - r.g.stride.pos);
+		if (k > 60 && Len2D(to) > 400.f && Dot(to, r.g.stride.vel) < 0.f) { break; }
+		Pad p; p.move = Norm(Len2D(to) > 300.f ? to : Flat(r.g.stride.vel)); p.turn = Clamp(Wrap180(DirYaw(p.move) - r.g.lens.yaw), -4.f, 4.f); r.Tick(p);
+		for (const Passer& q : r.g.passers) { const float d = Dist2D(q.pos, r.g.stride.pos); if (d < close) { close = d; fast = Len2D(r.g.stride.vel); } }
+	}
+	CHECKM(close > 60.f && close < 900.f, "she rode past them at %.0f cm with %.0f cm/s", D(close), D(fast));
 }
 
 /** Anything in any order for a long time. These rules hold in every single frame. */
@@ -1183,9 +1334,9 @@ int main(int argc, char** argv)
 	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const char* what = argc > 1 ? argv[1] : "all";
 	const auto Want = [what](const char* n) { return !std::strcmp(what, "all") || !std::strcmp(what, n); };
-	const struct { const char* name; void (*go)(); } all[] = {{"plan", Plans}, {"cost", Price}, {"meet", Meeting}, {"losses", Losses}, {"courier", Couriers}, {"straggler", Stragglers}, {"pursuit", Pursuit}, {"signs", Signs}, {"peace", Peace}, {"beasts", Beasts}, {"trade", Trade}, {"events", Events}, {"looks", Looks}, {"farmers", Farmers}, {"again", Again}, {"relay", Relay}, {"riders", Riders}, {"places", Places}, {"hunters", Hunters}};
+	const struct { const char* name; void (*go)(); } all[] = {{"plan", Plans}, {"cost", Price}, {"meet", Meeting}, {"losses", Losses}, {"courier", Couriers}, {"straggler", Stragglers}, {"pursuit", Pursuit}, {"signs", Signs}, {"peace", Peace}, {"beasts", Beasts}, {"trade", Trade}, {"events", Events}, {"looks", Looks}, {"farmers", Farmers}, {"again", Again}, {"relay", Relay}, {"riders", Riders}, {"chase", Chase}, {"places", Places}, {"hunters", Hunters}};
 	for (const auto& [name, go] : all) { if (Want(name)) { std::printf("%s\n", name); go(); } }
 	for (int k = 0; k < 3; ++k) { const std::string name = "wild" + std::to_string(k); if (Want(name.c_str())) { std::printf("%s\n", name.c_str()); Wild(k); } }
-	for (int k = 0; k < 2; ++k) { const std::string name = "ride" + std::to_string(k); if (Want(name.c_str())) { std::printf("%s\n", name.c_str()); Rides(k); } }
+	for (int k = 0; k < 3; ++k) { const std::string name = "ride" + std::to_string(k); if (Want(name.c_str())) { std::printf("%s\n", name.c_str()); Rides(k); } }
 	return Done("roads");
 }

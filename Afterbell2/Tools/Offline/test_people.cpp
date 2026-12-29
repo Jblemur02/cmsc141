@@ -185,6 +185,30 @@ static void Flight()
 	for (const size_t i : all) { CHECKM(r.g.folk[i].mood == Folk::Mood::Stroll, "%s did not come back", r.world.things[i].id.c_str()); }
 }
 
+/** A deer lets her walk by and bolts from a run. */
+static void Deer()
+{
+	Rig r; Begin(r);
+	int tried = 0;
+	for (size_t i = 0; i < r.world.things.size() && tried < 3; ++i)
+	{
+		const Thing& t = r.world.things[i];
+		if (t.kind != ThingKind::Resident || t.look != 21) { continue; }
+		for (const bool run : {false, true})
+		{
+			r.g.folk[i] = {};
+			const Vec3 at = r.g.ThingPos(i);
+			Vec3 me = at + Vec3(1000.f, 0.f, 0.f); me.z = r.world.MeshHeight(me.x, me.y);
+			r.Teleport(me, 90.f);
+			bool fled = false;
+			for (int k = 0; k < 50; ++k) { Pad p; p.move = YawDir(90.f); p.sprint = run; p.slide = !run && k == 0; r.Tick(p); fled = fled || r.g.folk[i].mood == Folk::Mood::Flee; }
+			CHECKM(fled == run, "%s %s when she %s", t.id.c_str(), fled ? "bolted" : "stayed", run ? "ran by" : "went by quietly");
+		}
+		++tried;
+	}
+	CHECKM(tried > 0, "there are no deer");
+}
+
 // ---- What the ground tells ----
 
 static void Footprints()
@@ -271,7 +295,7 @@ int main(int argc, char** argv)
 {
 	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const char* what = argc > 1 ? argv[1] : "all";
-	const struct { const char* name; void (*go)(); } all[] = {{"hours", Hours}, {"shelter", Shelter}, {"lanterns", Lanterns}, {"crowds", Crowds}, {"flight", Flight}, {"prints", Footprints}, {"noise", Quietly}};
+	const struct { const char* name; void (*go)(); } all[] = {{"hours", Hours}, {"shelter", Shelter}, {"lanterns", Lanterns}, {"crowds", Crowds}, {"flight", Flight}, {"deer", Deer}, {"prints", Footprints}, {"noise", Quietly}};
 	for (const auto& [name, go] : all) { if (!std::strcmp(what, "all") || !std::strcmp(what, name)) { std::printf("%s\n", name); go(); } }
 	return Done("people");
 }

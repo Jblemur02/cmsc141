@@ -278,7 +278,7 @@ static void Road(Desk& d)
 	for (size_t i = 0; i < g.roads.parties.size() && g.barter < 0; ++i) { if (g.roads.parties[i].on && g.roads.parties[i].band == Band::Merchant) { g.barter = static_cast<int>(i); } }
 	CHECK(g.barter >= 0);
 	g.prog.wardrobe.silver = 77;
-	for (const float scale : {1.f, 1.6f})
+	for (const float scale : {1.f, 1.3f})
 	{
 		for (const float shape : {16.f / 9.f, 4.f / 3.f})
 		{
@@ -291,7 +291,7 @@ static void Road(Desk& d)
 	// He talks while she looks at his goods, and there are three sounds in the hills. Everything can still be read.
 	d.prefs.Set(Opt::Captions, 1.f);
 	const int merchant = g.barter;
-	for (const float scale : {0.8f, 1.f, 1.3f, 1.6f})
+	for (const float scale : {0.9f, 1.f, 1.15f, 1.3f})
 	{
 		for (const float shape : {21.f / 9.f, 16.f / 9.f, 4.f / 3.f})
 		{
@@ -300,16 +300,28 @@ static void Road(Desk& d)
 			{
 				g.barter = deals ? merchant : -1; g.prompt = {Verb::Hail, merchant, "Speak with the herb woman"};
 				g.signs.clear(); for (const Omen o : {Omen::Lantern, Omen::Gun, Omen::Birds}) { g.signs.push_back({o, me + YawDir(120.f * static_cast<float>(o)) * 9000.f, 90.f, 1.f}); }
-				d.Frame(); CHECKM(d.Crossed(250.f, 1000.f) == 0, "scale %.1f, shape %.2f, deals %d", static_cast<double>(scale), static_cast<double>(shape), deals);
+				d.Frame(); CHECKM(d.Crossed(250.f, 1000.f) == 0, "scale %.2f, shape %.2f, deals %d", static_cast<double>(scale), static_cast<double>(shape), deals);
 				CHECK(d.Shows("Birds lift off") && d.Outside(true) == 0);
 				g.notes.push_back({NoteKind::Talk, "Herb woman", "Somebody nailed up a warning about Halmar the Toll-Taker. Off to the north-west. I marked it for you."});
-				d.Idle(20); CHECKM(d.Shows("Somebody nailed") && d.Crossed(250.f, 1000.f) == 0, "scale %.1f, shape %.2f, deals %d, and he talks", static_cast<double>(scale), static_cast<double>(shape), deals);
+				d.Idle(20); CHECKM(d.Shows("Somebody nailed") && d.Crossed(250.f, 1000.f) == 0, "scale %.2f, shape %.2f, deals %d, and he talks", static_cast<double>(scale), static_cast<double>(shape), deals);
 				CHECK(d.Outside(true) == 0);
 				g.signs.clear(); d.Idle(700);
 			}
 		}
 	}
 	g.barter = merchant; g.prompt = {}; d.prefs.Set(Opt::Captions, 0.f);
+	// Every option can be read in the largest letters on the narrowest screen.
+	for (const float shape : {16.f / 9.f, 4.f / 3.f})
+	{
+		d.prefs.Set(Opt::TextScale, 1.3f); d.aspect = shape;
+		s.Open(Page::Options); d.Idle(20);
+		for (int k = 0; k < 4; ++k)
+		{
+			d.Click(200.f, 200.f + 70.f * static_cast<float>(k)); d.Idle(4);
+			CHECK(d.Shows("Captions for sounds") == (k == 1)); CHECKM(d.Crossed(150.f, 1000.f) == 0, "options %d, shape %.2f", k, static_cast<double>(shape));
+		}
+		s.Home(Page::None); d.Idle();
+	}
 	d.prefs.Set(Opt::TextScale, 1.f); d.aspect = 16.f / 9.f;
 	g.barter = -1; d.Frame(); CHECK(!d.Shows("77 silver"));
 	// What she was told is on the map, and a click says so.
