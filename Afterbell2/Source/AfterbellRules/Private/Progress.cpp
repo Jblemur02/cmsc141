@@ -96,6 +96,7 @@ void GearOut(Json& j, const Wardrobe& w, const Progress& p)
 	{
 		Json o = TraitsOut(f.traits);
 		o.Set("id", static_cast<int>(f.id)).Set("kind", f.Def().id).Set("rank", static_cast<int>(f.rank)).Set("locked", f.locked).Set("stashed", f.stashed);
+		if (!f.from.empty()) { o.Set("from", f.from); }
 		finds.Push(o);
 	}
 	for (const uint32_t id : w.hung) { hung.Push(static_cast<int>(id)); }
@@ -127,6 +128,7 @@ void GearIn(const Json& j, Progress& p)
 		f.rank = static_cast<int8_t>(std::clamp(o["rank"].I(), 0, kTopRank));
 		f.locked = o["locked"].B(); f.stashed = o["stashed"].B();
 		f.traits = TraitsIn(o);
+		if (Plain(o["from"].S())) { f.from = o["from"].S(); }
 		w.finds.push_back(f);
 	}
 	for (size_t h = 0; h < static_cast<size_t>(kPegs) && h < j["hung"].Items().size(); ++h) { w.hung[h] = static_cast<uint32_t>(std::max(0, j["hung"].Items()[h].I())); }

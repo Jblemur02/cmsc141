@@ -170,10 +170,15 @@ int Game::RefundSkill(int node)
 	wantSave = n > 0;
 	return n;
 }
+bool Game::AtRack() const
+{
+	if (!atShrine.empty()) { return true; }
+	for (const Thing& t : world->things) { if (t.kind == ThingKind::Shrine && Dist(t.pos, stride.pos) < 900.f) { return true; } }
+	return false;
+}
 bool Game::Equip(int slot, Weapon w)
 {
-	const bool near_ = !atShrine.empty() || [this] { for (const Thing& t : world->things) { if (t.kind == ThingKind::Shrine && Dist(t.pos, stride.pos) < 900.f) { return true; } } return false; }();
-	if (!near_) { Say(NoteKind::Denied, "Weapons are changed at shrines"); return false; }
+	if (!AtRack()) { Say(NoteKind::Denied, "Weapons are changed at shrines"); return false; }
 	if (!CanAct("Not in a fight") || !prog.Equip(slot, w)) { return false; }
 	ApplyLoadout();
 	wantSave = true;

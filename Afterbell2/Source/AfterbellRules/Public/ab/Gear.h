@@ -33,7 +33,10 @@ struct Find
 	bool locked = false;             // never salvaged
 	bool stashed = false;            // at the shrines, not in the bag
 	Traits traits;
+	std::string from;                // "leader", or the name of the strongbox, guardian or stall it came from
 	const FindDef& Def() const { return GetFind(def); }
+	/** What its base function is worth at this rank. A place in a bag is whole, so a bag grows by one place a rank. */
+	float Value() const { return Def().base == PerkKind::DeepBags ? Def().value + static_cast<float>(rank) : Def().value * (1.f + 0.03f * static_cast<float>(rank)); }
 };
 /** Where a find is worn. */
 enum class Peg : uint8_t { CharmLeft, CharmRight, Saddle, Pouch, Count };
@@ -148,7 +151,7 @@ struct AFTERBELLRULES_API Wardrobe
 	int Stashed() const { return static_cast<int>(finds.size()) - Carried(); }
 	bool Hanging(uint32_t id) const { for (const uint32_t h : hung) { if (h == id && id != 0) { return true; } } return false; }
 	/** Adds a new find. Where it went: 1 the bag, 2 the shrines, 0 nowhere, and then it was broken up. */
-	int Gain(int def, Rarity r, uint32_t* id = nullptr);
+	int Gain(int def, Rarity r, uint32_t* id = nullptr, const Traits* as = nullptr);
 	bool HangUp(uint32_t id, Peg where);
 	void TakeDown(Peg h) { hung[static_cast<int>(h)] = 0; Overflow(); }
 	bool Lock(uint32_t id, bool on);
@@ -168,6 +171,8 @@ struct AFTERBELLRULES_API Wardrobe
 	bool Pretend(GearSlot g, int set);
 
 	Tally Sum(Weapon hand) const;
+	/** The tier and perks a piece of a set comes with, whether it is owned or not. */
+	Traits Fresh(ArmorSet s, GearSlot g) const { return Roll(static_cast<Home>(g), KeyOf(s, g), Base(g), Named(s, g)); }
 	/** Fills in what a loaded wardrobe lacks and throws out what it cannot have. `mine` says which weapons are owned. */
 	void Settle(const bool mine[kWeapons]);
 private:

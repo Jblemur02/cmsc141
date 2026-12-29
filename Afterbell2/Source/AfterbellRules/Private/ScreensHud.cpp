@@ -224,6 +224,12 @@ void Screens::Bars(const Game& g)
 	canvas.Box(x - 3.f, y - 3.f, hw + 6.f, 22.f, kNight.Dim(0.75f)); canvas.Box(x, y, hw * hurt, 16.f, kPaper.Dim(0.35f)); canvas.Box(x, y, hw * hk, 16.f, hk < 0.3f ? kRed : Ink{0.72f, 0.24f, 0.18f, 1.f});
 	canvas.Box(x - 3.f, y + 24.f, gw + 6.f, 14.f, kNight.Dim(0.75f)); canvas.Box(x, y + 27.f, gw * Clamp01(h.guard / mg), 8.f, h.act == Act::GuardBroken ? kRed : kBronze);
 	for (int i = 0; i < std::max(h.heals, 0) && i < 9; ++i) { canvas.Disc(x + 10.f + 26.f * static_cast<float>(i), y + 60.f, 8.f, kGreen); }
+	{
+		// What has hold of her, or stands before her, in words. The bar under each word runs out with it.
+		float sx = x + 26.f * static_cast<float>(std::clamp(h.heals, 0, 9)) + 14.f;
+		const auto word = [&](const char* t, float left, float full, const Ink& c) { if (left <= 0.f) { return; } const float tw = canvas.Text(sx, y + 46.f, 20.f, t, c, Align::Left, Face::Bold, true); canvas.Box(sx, y + 46.f + 27.f * canvas.textScale, tw * Clamp01(left / full), 3.f, c); sx += tw + 20.f; };
+		word("Burning", h.burn, 3.f, kRed); word("Chilled", h.chill, 2.6f, kSky); word("Tethered", h.snare, 2.4f, kBronze); word("Shielded", h.shield, 8.f, kTeal);
+	}
 	// Echo charges: three cut diamonds that read by shape as well as colour.
 	for (int i = 0; i < 3; ++i)
 	{

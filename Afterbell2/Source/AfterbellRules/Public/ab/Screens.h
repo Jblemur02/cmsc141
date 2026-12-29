@@ -5,7 +5,7 @@
 
 namespace ab
 {
-enum class Page : uint8_t { None, Title, Slots, System, Skills, Map, Trophies, Arts, Journal, Options, Keys, Shrine, Travel, Rematch, Choice, Credits, Gear, Count };
+enum class Page : uint8_t { None, Title, Slots, System, Skills, Map, Trophies, Arts, Journal, Options, Keys, Shrine, Travel, Rematch, Choice, Credits, Gear, Stash, Trade, Count };
 
 /** What the host saw this frame. Keys use Unreal's FKey names. Positions are in page units, 1080 tall. */
 struct UiInput
@@ -65,6 +65,7 @@ public:
 	/** Presses a focusable item by its label, for tests. */
 	bool Press(std::string_view label) { force = std::string(label); return true; }
 	const std::vector<std::string>& Labels() const { return labels; }
+	int Focus() const { return focus; }
 
 private:
 	struct Item { int id; float x, y, w, h; bool grabX; };
@@ -101,8 +102,24 @@ private:
 	void SkillsPage(float dt, Game& g);
 	void MapPage(float dt, Game& g);
 	void TrophyPage(Game& g);
+	// Gear, stash and trader. ScreensGear.cpp.
 	void GearPage(Game& g);
-	int gearSet = 0;
+	/** Which of the three columns has the focus. */
+	int GearSide() const { return focus >= 1000 ? 1 : focus >= 300 ? 2 : 0; }
+	void GearItem(Game& g, float x, float pw, bool act);
+	void GearSmith(Game& g, float tx, float y, float tw, float end);
+	void GearLook(Game& g, float tx, float y, float tw, float end);
+	void StashPage(Game& g);
+	void TradePage(Game& g);
+	std::string Fit(std::string_view s, float most, float size, Face f = Face::Body) const;
+	void Pips(float x, float y, float r, Rarity t);
+	bool Slab(int id, float x, float y, float bw, float h, std::string_view over, std::string_view label, std::string_view side, Rarity t, bool on, bool dead = false);
+	/** Registers `n` rows of which only some fit, and moves on when the chosen one leaves the window. */
+	void Roll_(int which, int id, int n, int shown, float x, float y, float bw, float pitch);
+	float Lines(float x, float y, float most, float end, const Wardrobe& before, const Wardrobe& after, Weapon was, Weapon now);
+	float PerkRows(float x, float y, float most, float end, const Traits& t);
+	bool Steered() const { return navX != 0 || navY != 0; }
+	int gearItem = -1, gearMode = 0, gearSide = 0, listTop[2] = {0, 0};
 	void ArtsPage(Game& g);
 	void JournalPage(Game& g);
 	void OptionsPage();

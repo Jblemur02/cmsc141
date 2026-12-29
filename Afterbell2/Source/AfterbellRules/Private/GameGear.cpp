@@ -20,16 +20,31 @@ const char* KindName(FindKind k) { return k == FindKind::Charm ? "charm" : k == 
 } // namespace
 
 // --- Finds -----------------------------------------------------------------------------------------------------------
-void Game::Found(int def, Rarity r, const char* where)
+void Game::Found(int def, Rarity r, const std::string& where, const Traits* as)
 {
 	Wardrobe& w = prog.wardrobe;
 	const FindDef& d = GetFind(def);
-	const int went = w.Gain(def, r);
+	uint32_t id = 0;
+	const int went = w.Gain(def, r, &id, as);
+	if (Find* f = w.FindById(id)) { f->from = where; }
 	std::string text = std::string(GetRarity(r).name) + " " + KindName(d.kind) + ". ";
 	text += went == 1 ? "It is in your bag." : went == 2 ? "Your bag is full, so it waits at the shrines." : "There is no room anywhere, so it was broken up for salvage.";
-	if (where && *where) { text = std::string(where) + ". " + text; }
+	if (where == "leader") { text = "Taken from a leader. " + text; }
 	Say(NoteKind::Reward, d.name, text);
 	wantSave = true;
+}
+
+std::string Game::Whence(const Find& f) const
+{
+	const auto after = [&f](const char* head) { const std::string h(head); return f.from.compare(0, h.size(), h) == 0 ? f.from.substr(h.size()) : std::string(); };
+	if (f.from == "leader") { return "Taken from a captain or a patrol leader"; }
+	for (int b = 0; b < kBosses; ++b) { if (after("boss-") == GetBoss(static_cast<Boss>(b)).id) { return std::string("Left behind by ") + GetBoss(static_cast<Boss>(b)).name; } }
+	for (const Outpost& o : world->outposts)
+	{
+		if (after("chest-") == o.id) { return "Strongbox of " + o.name; }
+		if (after("stall-") == o.id) { return "Bought at " + o.name; }
+	}
+	return {};
 }
 
 /** Seals and a find from a place or a guardian, once for each name. */
@@ -39,7 +54,7 @@ bool Game::Reward(const std::string& source, int seals, Rarity least)
 	if (!w.claims.insert(source).second) { return false; }
 	if (seals > 0) { w.seals += seals; Say(NoteKind::Reward, seals == 1 ? "A seal" : std::to_string(seals) + " seals", "A smith can raise one item by a tier with it."); }
 	Rng dice(ItemKey(source, w.seed));
-	Found(dice.I(FindCount()), Tier(dice, least), "");
+	Found(dice.I(FindCount()), Tier(dice, least), source);
 	return true;
 }
 
@@ -60,7 +75,7 @@ void Game::Hunted()
 	Wardrobe& w = prog.wardrobe;
 	if (++w.hunts % kHuntFor != 0) { return; }
 	Rng dice(ItemKey("hunt", w.seed ^ (static_cast<uint32_t>(w.hunts) * 40503u)));
-	Found(dice.I(FindCount()), Tier(dice, Rarity::Common), "Taken from a leader");
+	Found(dice.I(FindCount()), Tier(dice, Rarity::Common), "leader");
 }
 
 void Game::Trophy(Boss b, bool first)
@@ -75,9 +90,17 @@ void Game::Trophy(Boss b, bool first)
 }
 
 // --- The smith -------------------------------------------------------------------------------------------------------
-bool Game::Promote(ArmorSet s, GearSlot g, PerkKind pick) { if (!AtSmith() || !prog.wardrobe.Promote(s, g, pick)) { return false; } wantSave = true; return true; }
-bool Game::Promote(Weapon w, PerkKind pick) { if (!AtSmith() || !prog.Owns(w) || !prog.wardrobe.Promote(w, pick)) { return false; } wantSave = true; return true; }
-bool Game::Promote(uint32_t id, PerkKind pick) { if (!AtSmith() || !prog.wardrobe.Promote(id, pick)) { return false; } wantSave = true; return true; }
+bool Game::Raised(const char* name, Rarity r, PerkKind pick)
+{
+	Say(NoteKind::Reward, std::string(name) + " is " + GetRarity(r).name, std::string(GetPerk(pick).name) + ". " + PerkLine(pick) + ".");
+	events.push_back({Ev::Reveal, stride.pos + Vec3(0.f, 0.f, 110.f), {}, 0, 0, 0.f, ""});
+	duel.hero.heals = std::max(duel.hero.heals, std::min(duel.hero.heals + (pick == PerkKind::FifthDose ? 1 : 0), Doses()));
+	wantSave = true;
+	return true;
+}
+bool Game::Promote(ArmorSet s, GearSlot g, PerkKind pick) { return AtSmith() && prog.wardrobe.Promote(s, g, pick) && Raised(GetSet(s).piece[static_cast<int>(g)], prog.wardrobe.Of(s, g).rarity, pick); }
+bool Game::Promote(Weapon w, PerkKind pick) { return AtSmith() && prog.Owns(w) && prog.wardrobe.Promote(w, pick) && Raised(GetWeapon(w).name, prog.wardrobe.Of(w).rarity, pick); }
+bool Game::Promote(uint32_t id, PerkKind pick) { return AtSmith() && prog.wardrobe.Promote(id, pick) && Raised(prog.wardrobe.FindById(id)->Def().name, prog.wardrobe.FindById(id)->traits.rarity, pick); }
 bool Game::Raise(uint32_t id) { if (!AtSmith() || !prog.wardrobe.Raise(id)) { return false; } wantSave = true; return true; }
 bool Game::Salvage(uint32_t id) { if (!AtSmith() || !prog.wardrobe.Salvage(id)) { return false; } wantSave = true; return true; }
 bool Game::Lock(uint32_t id, bool on) { if (!prog.wardrobe.Lock(id, on)) { return false; } wantSave = true; return true; }
@@ -282,6 +305,7 @@ std::vector<Ware> Game::Wares(const Outpost& o) const
 		v.price = GetRarity(v.rarity).price;
 		v.id = o.id + "-" + std::to_string(i);
 		v.sold = w.bought.count(v.id) > 0;
+		v.traits = Roll(HomeOf(GetFind(v.def).kind), ItemKey(v.id, w.seed ^ (static_cast<uint32_t>(w.turns) * 6151u)), v.rarity);
 		out.push_back(v);
 	}
 	return out;
@@ -296,7 +320,7 @@ bool Game::Buy(const Outpost& o, int i)
 	if (w.Carried() >= w.BagRoom() && w.Stashed() >= kStash) { Say(NoteKind::Denied, "No room", "Break something up at a smith first."); return false; }
 	w.silver -= x.price;
 	w.bought.insert(x.id);
-	Found(x.def, x.rarity, "");
+	Found(x.def, x.rarity, "stall-" + o.id, &x.traits);
 	return true;
 }
 

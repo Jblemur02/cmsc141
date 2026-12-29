@@ -38,7 +38,7 @@ struct Post
 };
 
 /** One thing on a trader's cloth. */
-struct Ware { int def = 0; Rarity rarity = Rarity::Common; int price = 0; bool sold = false; std::string id; };
+struct Ware { int def = 0; Rarity rarity = Rarity::Common; int price = 0; bool sold = false; std::string id; Traits traits; };
 
 /** A running trial or practice bout. */
 struct Trial
@@ -136,6 +136,8 @@ public:
 	bool Pretend(GearSlot g, int set);
 	/** The stash is one place with many doors: every shrine where she can rest. */
 	bool AtStash() const { return !atShrine.empty(); }
+	/** Weapons are changed beside a shrine. */
+	bool AtRack() const;
 	bool Stash(uint32_t find, bool away);
 	/** The freed outpost whose trader stands within reach, or null. */
 	const Outpost* TraderHere() const;
@@ -150,7 +152,9 @@ public:
 	static Cost Pay(const Contract& c);
 	static std::string Describe(const Contract& c);
 	/** Gives a find and says so. */
-	void Found(int def, Rarity r, const char* where);
+	void Found(int def, Rarity r, const std::string& where, const Traits* as = nullptr);
+	/** Where a find came from, in words. */
+	std::string Whence(const Find& f) const;
 
 	Game() = default;
 	Game(const Game&) = delete;
@@ -231,6 +235,7 @@ private:
 	void CampUse();
 	bool CanAct(const char* what);
 	std::string Voice(const Thing& t) const;
+	bool Raised(const char* name, Rarity r, PerkKind pick);
 	int MoreDoses() const { return quests.ExtraHeals() + static_cast<int>(Perk(PerkKind::FifthDose)); }
 	void GearEvent(const Event& e);
 	void GearTick(float dt);

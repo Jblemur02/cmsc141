@@ -30,7 +30,7 @@ float Wardrobe::Perk(PerkKind k, Weapon hand) const
 		const Find* f = id ? FindById(id) : nullptr;
 		if (!f) { continue; }
 		if (f->traits.Has(k)) { v += each; }
-		if (f->Def().base == k) { v += f->Def().value * (1.f + 0.03f * static_cast<float>(f->rank)); }
+		if (f->Def().base == k) { v += f->Value(); }
 	}
 	if (hand < Weapon::Count && Of(hand).Has(k)) { v += each; }
 	return v;
@@ -83,12 +83,12 @@ int Wardrobe::Worth(const Find& f)
 	for (int r = 1; r <= f.rank; ++r) { spent += RankCost(r).salvage; }
 	return GetRarity(f.traits.rarity).salvage + spent / 2;
 }
-int Wardrobe::Gain(int def, Rarity r, uint32_t* id)
+int Wardrobe::Gain(int def, Rarity r, uint32_t* id, const Traits* as)
 {
 	Find f;
 	f.id = nextFind++;
 	f.def = static_cast<uint8_t>(std::clamp(def, 0, FindCount() - 1));
-	f.traits = Roll(HomeOf(f.Def().kind), KeyOf(f), r);
+	f.traits = as ? *as : Roll(HomeOf(f.Def().kind), KeyOf(f), r);
 	if (id) { *id = f.id; }
 	const bool full = Carried() >= BagRoom();
 	if (full && Stashed() >= kStash) { salvage = std::min(salvage + Worth(f), 99999); return 0; }

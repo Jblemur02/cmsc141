@@ -140,6 +140,7 @@ void UAbTour::Plan()
 	Add(TEXT("menu-journal"), 1.5f, Page(ab::Page::Journal));
 	Add(TEXT("menu-arts"), 1.5f, Page(ab::Page::Arts));
 	Add(TEXT("menu-trophies"), 1.5f, Page(ab::Page::Trophies));
+	Add(TEXT("menu-gear"), 1.5f, Page(ab::Page::Gear));
 	Add(TEXT("menu-options"), 1.5f, Page(ab::Page::Options));
 	Add(TEXT("menu-keys"), 1.5f, Page(ab::Page::Keys));
 }

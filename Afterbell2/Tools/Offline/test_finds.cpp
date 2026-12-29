@@ -141,6 +141,18 @@ void Bags()
 /** A plain charm, a hood and a blade, each taken as far as it goes, with the trial done in play. */
 void Climbing()
 {
+	// No rank of any find is paid for and brings nothing.
+	for (int i = 0; i < FindCount(); ++i)
+	{
+		Wardrobe w; uint32_t id = 0; w.Gain(i, Rarity::Common, &id);
+		w.HangUp(id, GetFind(i).kind == FindKind::Saddle ? Peg::Saddle : GetFind(i).kind == FindKind::Pouch ? Peg::Pouch : Peg::CharmLeft);
+		for (int q = 0; q < kTopRank; ++q)
+		{
+			const float was = w.Perk(GetFind(i).base); const int room = w.BagRoom();
+			w.silver = 9999; w.salvage = 999; w.ingots = 99; CHECK(w.Raise(id));
+			CHECKM(w.Perk(GetFind(i).base) > was + GetFind(i).value * 0.029f && (GetFind(i).base != PerkKind::DeepBags || w.BagRoom() == room + 1), "%s +%d", GetFind(i).id, q + 1);
+		}
+	}
 	Play r;
 	r.Smith();
 	CHECK(r.g.AtSmith());
@@ -316,6 +328,7 @@ void Sources()
 	const Find got = r.W().finds[0];
 	CHECK(!Open());
 	CHECK(r.Reload() && r.W().seals == 1 && r.W().finds.size() == 1 && !Open() && r.W().finds.size() == 1);
+	CHECKM(r.g.Whence(r.W().finds[0]) == "Strongbox of " + fort->name, "from '%s'", r.g.Whence(r.W().finds[0]).c_str());
 	// Going back to before it was opened gives the very same thing, not another roll.
 	CHECK(r.g.LoadGame(before, "", err) && r.W().finds.empty() && Open() && r.W().finds.size() == 1 && r.W().finds[0].def == got.def && Same(r.W().finds[0].traits, got.traits));
 
@@ -324,6 +337,7 @@ void Sources()
 	const auto Win = [&b](int which, bool again) { b.d.events.push_back({Ev::BossDown, b.g.stride.pos, {}, which, again ? 1 : 0, 0.f, ""}); b.Tick(); };
 	Win(0, false);
 	CHECKM(b.W().seals == 1 && b.W().finds.size() == 1 && b.W().finds[0].traits.rarity >= Rarity::Rare, "%d seals, %zu finds", b.W().seals, b.W().finds.size());
+	CHECKM(b.g.Whence(b.W().finds[0]) == std::string("Left behind by ") + GetBoss(static_cast<Boss>(0)).name, "from '%s'", b.g.Whence(b.W().finds[0]).c_str());
 	const int silver = b.W().silver, salvage = b.W().salvage, ingots = b.W().ingots;
 	Win(0, true); CHECKM(b.W().seals == 1 && b.W().silver == silver + 150 && b.W().salvage > salvage && b.W().ingots == ingots + 1, "a rematch: %d seals, %d silver", b.W().seals, b.W().silver - silver);
 	CHECK(b.Reload()); Win(0, true); CHECKM(b.W().seals == 2, "%d seals after two rematches", b.W().seals);
@@ -344,6 +358,7 @@ void Sources()
 	// And a full bag sends the fifth of them to the shrines, with a word about it.
 	Play f; f.Put(OnLand(300.f, 100.f), 90.f); f.d.ClearFoes(); while (f.W().Carried() < kBag) { f.W().Gain(0, Rarity::Common); }
 	for (int i = 0; i < 4; ++i) { f.Fell(Foe::Watchman, true, kCamps + 900); }
+	CHECK(f.g.Whence(f.W().finds.back()) == "Taken from a captain or a patrol leader" && f.g.Whence(f.W().finds.front()).empty());
 	CHECKM(f.W().Stashed() == 1 && f.Said(NoteKind::Reward, "waits at the shrines") == 1, "%d at the shrines", f.W().Stashed());
 }
 
