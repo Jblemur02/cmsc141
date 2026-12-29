@@ -1,6 +1,7 @@
 // The map: everything stands on something, and every main objective can be walked to.
 #include "check.h"
 #include "nav.h"
+#include "ab/FarPlan.h"
 #include "ab/Progress.h"
 #include <cstdlib>
 #include <initializer_list>
@@ -123,6 +124,49 @@ int main(int argc, char** argv)
 			}
 		}
 		CHECKM(metres > 20000, "%d m of road looked at", metres);
+		// The bridges as well, bank to bank and back again: no step a horse would balk at, and nothing across the planks.
+		for (int s = 0; s < kFarSpans; ++s)
+		{
+			const Vec3 from = Span(s).from, to = Span(s).to, across = YawRight(DirYaw(to - from));
+			const int n = static_cast<int>(Dist2D(from, to) / 50.f);
+			float last = World::Height(from.x, from.y);
+			for (int j = 0; j <= n; ++j)
+			{
+				const Vec3 p = Mix(from, to, static_cast<float>(j) / static_cast<float>(n));
+				const float mid = w.Ground({p.x, p.y, last + 170.f}, 600.f);
+				int run = 0, best = 0;
+				for (int o = -5; o <= 5; ++o)
+				{
+					const Vec3 q = p + across * (40.f * static_cast<float>(o));
+					const float g = w.Ground({q.x, q.y, last + 170.f}, 600.f);
+					run = std::fabs(g - last) < 45.f && w.Free({q.x, q.y, g + 55.f}, 62.f, 150.f) ? run + 1 : 0; best = std::max(best, run);
+				}
+				CHECKM(std::fabs(mid - last) < 45.f && best >= 4, "the %s is broken at (%.1f, %.1f) m: a step of %.0f cm, %d lanes", Span(s).name, p.x / 100, p.y / 100, mid - last, best);
+				if (mid > -1e8f) { last = mid; }
+			}
+			CHECKM(std::fabs(last - World::Height(to.x, to.y)) < 60.f, "the %s ends %.0f cm off its bank", Span(s).name, last - World::Height(to.x, to.y));
+		}
+	}
+
+	// The roads of the second shore and its bridges are one web, so whoever stands on any of them can walk to every shrine, gate, garrison and to the boat.
+	if (shard == 0)
+	{
+		std::vector<std::vector<Vec3>> ways;
+		for (const std::vector<Vec3>& road : w.roads) { if (road.size() > 1 && road[0].y > kFarShore) { ways.push_back(road); } }
+		for (int s = 0; s < kFarSpans; ++s) { ways.push_back({Span(s).from, Span(s).to}); }
+		const auto Off = [&ways](size_t i, const Vec3& p) { float best = 1e12f; Vec3 a, b; for (size_t k = 0; k + 1 < ways[i].size(); ++k) { best = std::min(best, SegSeg(Flat(p), Flat(p), Flat(ways[i][k]), Flat(ways[i][k + 1]), a, b)); } return best; };
+		std::vector<bool> in(ways.size(), false);
+		std::vector<size_t> open = {0}; in[0] = true;
+		while (!open.empty())
+		{
+			const size_t i = open.back(); open.pop_back();
+			for (size_t o = 0; o < ways.size(); ++o)
+			{
+				if (in[o] || std::min({Off(i, ways[o].front()), Off(i, ways[o].back()), Off(o, ways[i].front()), Off(o, ways[i].back())}) > 60.f) { continue; }
+				in[o] = true; open.push_back(o);
+			}
+		}
+		for (size_t i = 0; i < ways.size(); ++i) { CHECKM(in[i], "the way from (%.0f, %.0f) to (%.0f, %.0f) m is cut off from the others", ways[i].front().x / 100, ways[i].front().y / 100, ways[i].back().x / 100, ways[i].back().y / 100); }
 	}
 
 	// Ground routes, with no parkour at all. Legs run between shrines, then out to each objective.
