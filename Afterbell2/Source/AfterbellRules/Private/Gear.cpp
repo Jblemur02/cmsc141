@@ -1,0 +1,81 @@
+#include "ab/Gear.h"
+
+namespace ab
+{
+const SetDef& GetSet(ArmorSet s)
+{
+	static const SetDef t[kSets] = {
+		{"night-heron", "Night Heron", Weight::Light, "Quieter crouch", "A roof takedown refreshes one lure", {"Night Heron hood", "Night Heron bracers", "Night Heron boots", "Night Heron coat"}},
+		{"mossweave", "Mossweave", Weight::Light, "Less grip drain", "A branch landing absorbs the next footfall", {"Mossweave hood", "Mossweave wraps", "Mossweave boots", "Mossweave coat"}},
+		{"reef-guard", "Reef Guard", Weight::Medium, "Faster wading", "A wet parry chills the attacker", {"Reef Guard helm", "Reef Guard bracers", "Reef Guard greaves", "Reef Guard cuirass"}},
+		{"kilnplate", "Kilnplate", Weight::Heavy, "Reduced burn", "A perfect heavy block ignites the next swing", {"Kilnplate mask", "Kilnplate gauntlets", "Kilnplate greaves", "Kilnplate cuirass"}},
+		{"snowmantle", "Snowmantle", Weight::Medium, "Resist chill", "An ice shatter restores guard", {"Snowmantle hood", "Snowmantle mitts", "Snowmantle boots", "Snowmantle coat"}},
+		{"high-silk", "High Silk", Weight::Light, "Softer landings", "A wall kick primes a diving cut", {"High Silk veil", "High Silk sleeves", "High Silk slippers", "High Silk robe"}},
+		{"riverglass", "Riverglass", Weight::Medium, "Quieter wading", "Leaving water clears one burn stack", {"Riverglass helm", "Riverglass bracers", "Riverglass boots", "Riverglass mail"}},
+		{"dunehide", "Dunehide", Weight::Light, "Faster mounting", "A mounted dodge sheds a thrown tether", {"Dunehide wrap", "Dunehide bracers", "Dunehide boots", "Dunehide vest"}},
+		{"fault-iron", "Fault Iron", Weight::Heavy, "Less knockback", "A timed brace returns a ground wave", {"Fault Iron helm", "Fault Iron gauntlets", "Fault Iron greaves", "Fault Iron plate"}},
+		{"thorncoat", "Thorncoat", Weight::Medium, "Resist snares", "A riposte binds a second nearby foe", {"Thorncoat crown", "Thorncoat bracers", "Thorncoat boots", "Thorncoat"}},
+		{"prism-mail", "Prism Mail", Weight::Heavy, "Projectile guard", "A parried dart reveals nearby hidden enemies", {"Prism Mail helm", "Prism Mail gauntlets", "Prism Mail greaves", "Prism Mail hauberk"}},
+		{"crossing-robes", "Crossing Robes", Weight::Light, "Faster revives", "A rescued ally grants a brief guard shield", {"Crossing hood", "Crossing sleeves", "Crossing sandals", "Crossing robe"}}};
+	return t[static_cast<int>(s)];
+}
+const char* SlotName(GearSlot s) { static const char* t[kSlots] = {"Head", "Bracers", "Boots", "Chest"}; return t[static_cast<int>(s)]; }
+const char* WeightName(Weight w) { static const char* t[3] = {"Light", "Medium", "Heavy"}; return t[static_cast<int>(w)]; }
+
+Cost RankCost(int rank)
+{
+	if (rank < 1 || rank > kTopRank) { return {}; }
+	return {30 + 25 * rank, 1 + rank, rank == 3 ? 1 : rank == 6 ? 2 : rank == 10 ? 4 : 0};
+}
+
+Wardrobe::Wardrobe()
+{
+	for (auto& r : rank) { for (int8_t& v : r) { v = -1; } }
+	for (int8_t& v : worn) { v = -1; }
+}
+bool Wardrobe::Grant(ArmorSet s, GearSlot g)
+{
+	if (Owns(s, g)) { return false; }
+	rank[static_cast<int>(s)][static_cast<int>(g)] = 0;
+	if (worn[static_cast<int>(g)] < 0) { Wear(s, g); }
+	return true;
+}
+bool Wardrobe::Wear(ArmorSet s, GearSlot g)
+{
+	if (!Owns(s, g)) { return false; }
+	worn[static_cast<int>(g)] = static_cast<int8_t>(s);
+	return true;
+}
+int Wardrobe::Count(ArmorSet s) const { int n = 0; for (const int8_t v : worn) { n += v == static_cast<int8_t>(s) ? 1 : 0; } return n; }
+bool Wardrobe::CanRaise(ArmorSet s, GearSlot g) const
+{
+	const int r = rank[static_cast<int>(s)][static_cast<int>(g)];
+	if (r < 0 || r >= kTopRank) { return false; }
+	const Cost c = RankCost(r + 1);
+	return silver >= c.silver && salvage >= c.salvage && ingots >= c.ingots;
+}
+bool Wardrobe::Raise(ArmorSet s, GearSlot g)
+{
+	if (!CanRaise(s, g)) { return false; }
+	const Cost c = RankCost(++rank[static_cast<int>(s)][static_cast<int>(g)]);
+	silver -= c.silver; salvage -= c.salvage; ingots -= c.ingots;
+	return true;
+}
+float Wardrobe::Guard(ArmorSet s, GearSlot g, int r)
+{
+	static const float base[3] = {0.020f, 0.032f, 0.046f};
+	return base[static_cast<int>(GetSet(s).weight)] * (g == GearSlot::Chest ? 1.8f : 1.f) * (1.f + 0.03f * static_cast<float>(std::max(r, 0)));
+}
+float Wardrobe::Protection() const
+{
+	float p = 0.f;
+	for (int g = 0; g < kSlots; ++g) { if (worn[g] >= 0) { p += Guard(static_cast<ArmorSet>(worn[g]), static_cast<GearSlot>(g), rank[worn[g]][g]); } }
+	return std::min(p, 0.45f);
+}
+float Wardrobe::Loudness() const
+{
+	float k = 1.f;
+	for (const int8_t v : worn) { if (v >= 0) { const Weight w = GetSet(static_cast<ArmorSet>(v)).weight; k += w == Weight::Heavy ? 0.09f : w == Weight::Medium ? 0.03f : 0.f; } }
+	return k;
+}
+} // namespace ab

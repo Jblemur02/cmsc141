@@ -23,10 +23,19 @@ struct Pad
 	float pointX = 0.f, pointY = 0.f; // pointer movement inside a wheel, right and up
 };
 
-enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop };
+enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open };
 struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
 
 enum class Phase : uint8_t { Title, Intro, Play, Dead };
+
+constexpr int kCamps = 1000;             // encounter ids of outposts start here
+/** One garrison while Ren is near it. */
+struct Post
+{
+	bool out = false, rang = false, cut = false, helped = false, captain = true;
+	float toll = 0.f, relief = 0.f, wait = 0.f;
+	int runner = -1, alive = 0, aware = 0;
+};
 
 /** A running trial or practice bout. */
 struct Trial
@@ -99,6 +108,10 @@ public:
 	bool covered = false;                // low, among reeds
 	static constexpr int kLures = 3;
 	bool InReeds(const Vec3& p) const;
+	std::vector<Post> posts;             // one per outpost
+	/** The occupied outpost she is in, if any. */
+	const Outpost* CampHere() const;
+	const Post* PostOf(const Outpost& o) const;
 
 	Game() = default;
 	Game(const Game&) = delete;
@@ -171,6 +184,11 @@ private:
 	void Shade(float dt, const Pad& pad);
 	void Bodies();
 	void PutDown();
+	void Garrison(float dt);
+	void Man(size_t i);
+	void Liberate(size_t i);
+	bool CampPrompt();
+	void CampUse();
 	bool CanAct(const char* what);
 	std::string Voice(const Thing& t) const;
 

@@ -649,7 +649,7 @@ void ReedsPiece(B& b)
 	{
 		const Vec3 foot = YawDir(137.5f * static_cast<float>(i) + 60.f) * (128.f * std::sqrt((static_cast<float>(i) + 0.5f) / 22.f)), tip = foot + Vec3(r.R(-16.f, 16.f), r.R(-16.f, 16.f), r.R(135.f, 188.f)), up = Norm(tip - foot);
 		b.Tube(Mat::Grass, foot - Vec3(0.f, 0.f, 6.f), tip, 0.8f, 0.45f, 5, false);
-		b.Tube(Mat::WoodDark, tip - up * 26.f, tip - up * 9.f, 1.9f, 1.9f, 8, true);
+		b.Tube(Mat::WoodDark, tip - up * 26.f, tip - up * 9.f, 1.9f, 1.9f, 8, false);
 	}
 }
 void GrassTuftPiece(B& b) { Rng r(9u); for (int i = 0; i < 13; ++i) { const float d = i < 4 ? r.R(4.f, 40.f) : r.R(45.f, 135.f), k = r.R(0.75f, 1.15f) * (1.f - 0.0042f * d); Tuft(b, r, YawDir(83.f * static_cast<float>(i) + r.R(-20.f, 20.f)) * d, 30.f * k, 50.f * k, 2); } }

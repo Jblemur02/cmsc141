@@ -302,6 +302,18 @@ void Screens::Hud(float dt, Game& g)
 	if (!g.quests.timed.empty()) { const QuestDef* d = g.quests.Def(g.quests.timed); timer(d ? d->name : "", g.quests.limit - g.quests.clock); }
 	if (World::RegionAt(g.stride.pos) == Region::DrownedHarbor && !g.duel.boss.Active()) { canvas.Text(w * 0.5f, ty, 23.f, (g.tideHigh ? "High water. Turns in " : "Low water. Turns in ") + Clock(g.tideLeft), g.tideHigh ? kSky : kDim, Align::Centre, Face::Bold, true); }
 
+	if (const Outpost* o = g.CampHere())
+	{
+		// The place knows, or it does not. Nobody unseen is counted here.
+		const Post* p = g.PostOf(*o);
+		const bool rings = p && p->toll > 0.f && !p->cut, near_ = p && p->out;
+		const char* state = !near_ ? "Occupied" : rings ? "Someone is at the bell" : p->relief > 0.f ? "Relief on the road" : p->aware > 0 ? "Alarmed" : p->rang ? "Searching" : p->cut ? "Occupied. The bell is dumb" : "Occupied";
+		canvas.Text(w * 0.5f, ty, 27.f, o->name, kPaper, Align::Centre, Face::Title, true);
+		canvas.Text(w * 0.5f, ty + 36.f, 21.f, p && p->relief > 0.f ? std::string(state) + ", " + Num(static_cast<int>(std::ceil(p->relief))) + " s" : std::string(state), rings || (p && (p->aware > 0 || p->relief > 0.f)) ? kRed : kDim, Align::Centre, Face::Bold, true);
+		if (rings) { canvas.Box(w * 0.5f - 90.f, ty + 66.f, 180.f, 7.f, kNight.Dim(0.7f)); canvas.Box(w * 0.5f - 90.f, ty + 66.f, 180.f * Clamp01(p->toll / 3.2f), 7.f, kRed); }
+		ty += 86.f;
+	}
+
 	// Names, health and warnings over the people in the fight.
 	float sx = 0.f, sy = 0.f;
 	for (const Fighter& f : g.duel.foes)

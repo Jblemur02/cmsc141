@@ -107,6 +107,20 @@ void Cast::Tick(float dt, const Game& g)
 		b.fade = Approach(b.fresh ? want : b.fade, want, dt * 5.f);
 	}
 
+	// What changes in an outpost: the strongbox, the flag, the spare key and the stall.
+	for (size_t i = 0; i < g.world->outposts.size(); ++i)
+	{
+		const Outpost& o = g.world->outposts[i];
+		if (Dist2D(o.pos, me) > kFar * 2.f + o.radius) { continue; }
+		const int key = kGhostKey - 300000 + static_cast<int>(i) * 8;
+		const bool free = g.prog.freed.count(o.id) > 0, open = g.prog.looted.count(o.id) > 0;
+		const auto Show = [&](int k, Piece p, const Vec3& at, float yaw, float s) { models.push_back({key + k, false, static_cast<int>(p), at, {0.f, yaw, 0.f}, {s, s, s}, Veil::None}); };
+		Show(open ? 1 : 0, open ? Piece::ChestOpen : Piece::Chest, o.chest, o.chestYaw, 1.f);
+		if (free) { Show(2, Piece::SerpentBanner, o.banner + Vec3(0.f, 0.f, 610.f), o.bannerYaw, 1.6f); Show(3, Piece::Stall, o.stand, o.standYaw, 1.f); }
+		else { Show(4, Piece::Banner, o.banner, o.bannerYaw, 1.f); }
+		if (!free && !open && !g.prog.keys.count(o.id)) { Show(5, Piece::Chest, o.spare, 40.f, 0.24f); }
+	}
+
 	// People, animals and spirits. The nearest ones win when a square is crowded.
 	std::vector<std::pair<float, int>> close;
 	for (size_t i = 0; i < g.world->things.size(); ++i)

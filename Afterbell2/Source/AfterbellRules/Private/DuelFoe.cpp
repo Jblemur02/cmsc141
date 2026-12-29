@@ -464,7 +464,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 	f.push = f.push * std::exp(-6.f * dt);
 	if (f.act == Act::Lifted) { f.push.z -= 1500.f * dt; }
 	f.vel = {};
-	if (f.act == Act::Dead || f.act == Act::Dormant) { return; }
+	if (f.act == Act::Dead || f.act == Act::Dormant || f.act == Act::Held) { if (f.act == Act::Held && f.t > f.hold) { FoeEnter(f, Act::Free, 0.f); } return; }
 	f.wet = std::max(0.f, f.wet - dt); f.chill = std::max(0.f, f.chill - dt); f.react = std::max(0.f, f.react - dt);
 	if (f.burn > 0.f)
 	{

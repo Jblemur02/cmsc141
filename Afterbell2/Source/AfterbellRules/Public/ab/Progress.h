@@ -1,4 +1,5 @@
 #pragma once
+#include "ab/Gear.h"
 #include "ab/Steed.h"
 #include "ab/Tables.h"
 #include <map>
@@ -52,6 +53,8 @@ struct AFTERBELLRULES_API Progress
 	uint32_t mounts = 1u;                       // Sable needs no unlocking
 	Mount mount = Mount::Sable;
 	bool called = false;                        // has whistled at least once
+	std::set<std::string> looted, freed, keys;  // outposts: strongbox claimed, liberated, and strongbox keys in hand
+	Wardrobe wardrobe;
 
 	static int CostOf(int levelIndex) { return 150 + 18 * levelIndex / 5; }
 	/** Returns how many levels were gained. */
@@ -71,7 +74,7 @@ struct AFTERBELLRULES_API Progress
 	static int Bits(uint32_t v) { int n = 0; for (; v; v &= v - 1u) { ++n; } return n; }
 };
 
-constexpr int kSaveVersion = 2;
+constexpr int kSaveVersion = 3;
 /** Text form of a save: a header with the version and checksum, then the payload. Used by slots and by export. */
 AFTERBELLRULES_API std::string EncodeSave(const Progress& p, const SkillBook& book);
 /** Leaves the outputs untouched and explains why when the text is damaged, foreign or from a newer build. */

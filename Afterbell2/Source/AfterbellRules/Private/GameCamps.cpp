@@ -1,0 +1,209 @@
+#include "ab/Game.h"
+
+// Garrisons: who stands where, who runs for the bell, who comes when it rings, and what is left when they are gone.
+namespace ab
+{
+namespace
+{
+constexpr float kRingFor = 3.2f;      // seconds at the rope before the bell carries
+constexpr float kReliefIn = 20.f;     // seconds until help arrives by road
+constexpr float kYield = 0.25f;       // share of the garrison that gives up once everything else is lost
+}
+
+const Outpost* Game::CampHere() const
+{
+	for (const Outpost& o : world->outposts) { if (!prog.freed.count(o.id) && Dist2D(o.pos, stride.pos) < o.radius * 1.15f && std::fabs(o.pos.z - stride.pos.z) < 5000.f) { return &o; } }
+	return nullptr;
+}
+const Post* Game::PostOf(const Outpost& o) const
+{
+	const size_t i = static_cast<size_t>(&o - world->outposts.data());
+	return i < posts.size() ? &posts[i] : nullptr;
+}
+
+void Game::Man(size_t i)
+{
+	const Outpost& o = world->outposts[i];
+	Post& p = posts[i];
+	const int id = kCamps + static_cast<int>(i);
+	duel.ClearFoes(id);
+	p = Post();
+	p.out = true;
+	for (const Guard& g : o.guards)
+	{
+		Vec3 at = g.post;
+		const float z = probe->Ground(at + Vec3(0.f, 0.f, 160.f), 900.f);
+		if (z > -1e8f) { at.z = z; }
+		Fighter& f = *duel.Find(duel.AddFoe(g.foe, at, g.faces, id, Scale()));
+		f.role = g.role; f.faces = g.faces; f.keep = true;
+		f.beat = g.beat.empty() ? std::vector<Vec3>{at} : g.beat;
+		if (g.role == Role::Captain) { f.elite = true; f.light = false; f.maxHp *= 1.9f; f.hp = f.maxHp; f.maxGuard *= 1.5f; f.guard = f.maxGuard; f.title = "Captain"; }
+	}
+}
+
+void Game::Garrison(float dt)
+{
+	for (size_t i = 0; i < world->outposts.size(); ++i)
+	{
+		const Outpost& o = world->outposts[i];
+		Post& p = posts[i];
+		const int id = kCamps + static_cast<int>(i);
+		const float d = Dist2D(o.pos, stride.pos);
+		if (prog.freed.count(o.id)) { if (p.out && d > o.radius + 6000.f) { duel.ClearFoes(id); p = Post(); } continue; }
+		if (!p.out) { if (d < o.radius + 4500.f && !trial.On() && !duel.boss.Active()) { Man(i); } continue; }
+
+		int alive = 0, aware = 0, all = 0;
+		Fighter* captain = nullptr;
+		Fighter* runner = duel.Find(p.runner);
+		if (runner && !runner->Alive()) { runner = nullptr; p.runner = -1; }
+		for (Fighter& f : duel.foes)
+		{
+			if (f.encounter != id) { continue; }
+			++all;
+			if (!f.Alive()) { continue; }
+			++alive; aware += f.aware ? 1 : 0;
+			if (f.role == Role::Captain) { captain = &f; }
+		}
+		// She fell, or travelled away. Whoever is left goes back to his post, and the rope is mended.
+		if (all == 0) { p = Post(); continue; }
+		p.alive = alive; p.aware = aware; p.captain = captain != nullptr;
+		if (d > o.radius + 9000.f && aware == 0) { duel.ClearFoes(id); p = Post(); continue; }
+
+		// The alarm. Somebody has to reach the rope, and has to stay there.
+		if (aware > 0 && !p.rang && !p.cut)
+		{
+			if (!runner)
+			{
+				p.wait += dt;
+				float best = 1e9f;
+				for (Fighter& f : duel.foes)
+				{
+					if (f.encounter != id || !f.Alive() || !f.aware || f.role == Role::Archer || f.role == Role::Captain || f.role == Role::None) { continue; }
+					const float s = Dist2D(f.pos, o.rope) - (f.role == Role::Runner ? 1e6f : 0.f);
+					if ((f.role == Role::Runner || p.wait > 7.f) && s < best) { best = s; runner = &f; }
+				}
+				if (runner) { p.runner = runner->id; p.wait = 0.f; }
+			}
+			if (runner && !runner->errand && (p.wait += dt) > 0.8f && runner->act == Act::Free) { runner->errand = true; runner->goal = o.rope; runner->faces = DirYaw(o.bell - o.rope); p.wait = 0.f; }
+			if (runner && runner->errand && runner->act == Act::Free && Dist2D(runner->pos, o.rope) < 150.f)
+			{
+				const float was = p.toll;
+				p.toll += dt;
+				if (static_cast<int>(was / 0.9f) != static_cast<int>(p.toll / 0.9f) || was == 0.f) { events.push_back({Ev::Alarm, o.bell + Vec3(0.f, 0.f, 420.f), {}, static_cast<int>(i), 0, p.toll / kRingFor}); }
+				if (p.toll >= kRingFor)
+				{
+					p.rang = true; p.toll = 0.f; p.relief = kReliefIn;
+					runner->errand = false;
+					duel.Warn(id, stride.pos, 0.95f);
+					Say(NoteKind::Toast, o.name, "The bell is ringing. Help is coming by road.");
+				}
+			}
+		}
+		else if (runner) { runner->errand = false; p.runner = -1; }
+		if (aware == 0 || p.cut) { p.toll = std::max(0.f, p.toll - dt); }
+
+		// One party answers, once.
+		if (p.relief > 0.f && (p.relief -= dt) <= 0.f && !o.road.empty())
+		{
+			p.helped = true;
+			const int n = 3 + static_cast<int>(o.size);
+			for (int k = 0; k < n; ++k)
+			{
+				Vec3 at = o.road[0] + YawDir(90.f * static_cast<float>(k)) * 130.f;
+				const float z = probe->Ground(at + Vec3(0.f, 0.f, 200.f), 900.f);
+				if (z > -1e8f) { at.z = z; }
+				Fighter& f = *duel.Find(duel.AddFoe(k == 0 ? Foe::Halberdier : Foe::Watchman, at, DirYaw(o.pos - at), id, Scale()));
+				f.keep = true; f.beat = o.road; f.doubt = 0.9f; f.mind = Mind::Search; f.lead = f.goal = stride.pos;
+			}
+			Say(NoteKind::Toast, o.name, "Relief has arrived.");
+		}
+
+		// The quay is won when the captain is down, the bell is silent and there is nothing left worth holding.
+		const bool broken = alive == 0 || (p.cut && prog.looted.count(o.id)) || (p.cut && static_cast<float>(alive) <= kYield * static_cast<float>(o.guards.size()));
+		if (!captain && broken && !duel.InFight() && p.relief <= 0.f) { Liberate(i); }
+	}
+}
+
+void Game::Liberate(size_t i)
+{
+	const Outpost& o = world->outposts[i];
+	const int id = kCamps + static_cast<int>(i), tier = static_cast<int>(o.size);
+	int spared = 0;
+	for (Fighter& f : duel.foes)
+	{
+		if (f.encounter != id) { continue; }
+		if (f.Alive()) { ++spared; f.aware = f.errand = false; f.doubt = 0.f; f.mind = Mind::Calm; f.act = Act::Dormant; f.t = 0.f; f.mv = nullptr; f.vel = {}; }
+		else if (f.asleep) { ++spared; }
+	}
+	prog.freed.insert(o.id);
+	prog.wardrobe.silver += 80 + 50 * tier; prog.wardrobe.salvage += 3 + 2 * tier;
+	GiveXp(260 + 140 * tier, "");
+	Say(NoteKind::Title, o.name, spared > 0 ? "The garrison lays down its arms." : "The garrison is gone.");
+	Say(NoteKind::Reward, "A safe road", "You can travel here, and there are people on it again.");
+	ApplyWorld();
+	wantSave = true;
+}
+
+/** What a hand can do in a guarded place. */
+bool Game::CampPrompt()
+{
+	for (size_t i = 0; i < world->outposts.size(); ++i)
+	{
+		const Outpost& o = world->outposts[i];
+		if (Riding() || Dist2D(o.pos, stride.pos) > o.radius + 3000.f) { continue; }
+		const Post& p = posts[i];
+		const int at = static_cast<int>(i);
+		const bool free = prog.freed.count(o.id) > 0, key = prog.keys.count(o.id) > 0 || free;
+		const auto By = [this](const Vec3& v, float reach) { return Dist2D(v, stride.pos) < reach && std::fabs(v.z - stride.pos.z) < 190.f; };
+		if (!prog.looted.count(o.id) && By(o.chest, 190.f)) { prompt = key ? Prompt{Verb::Open, at, "Open the strongbox"} : Prompt{Verb::Asleep, at, "Locked. The captain keeps the key"}; return true; }
+		if (!free && p.out && !p.cut && By(o.rope, 200.f)) { prompt = {Verb::Cut, at, "Cut the bell rope"}; return true; }
+		if (!key && By(o.spare, 250.f)) { prompt = {Verb::Key, at, "Take the spare key"}; return true; }
+		if (key) { continue; }
+		for (const Fighter& f : duel.foes) { if (f.encounter == kCamps + at && f.role == Role::Captain && !f.Alive() && !f.carried && f.t > 0.8f && Dist(f.pos, stride.pos) < 190.f) { prompt = {Verb::Key, at, "Take the captain's key"}; return true; } }
+	}
+	return false;
+}
+
+void Game::CampUse()
+{
+	const size_t i = static_cast<size_t>(prompt.thing);
+	const Outpost& o = world->outposts[i];
+	Post& p = posts[i];
+	const int tier = static_cast<int>(o.size);
+	switch (prompt.verb)
+	{
+	case Verb::Cut:
+		p.cut = true; p.toll = 0.f;
+		events.push_back({Ev::PropBroken, o.rope + Vec3(0.f, 0.f, 150.f), {}, 0, 0, 0.f, ""});
+		duel.noises.push_back({o.rope, 330.f});
+		Say(NoteKind::Toast, "The bell is dumb", "Nobody can call for help with it now.");
+		break;
+	case Verb::Key:
+		prog.keys.insert(o.id);
+		events.push_back({Ev::Mark, stride.pos + Vec3(0.f, 0.f, 90.f), {}, 0, 0, 0.f, ""});
+		Say(NoteKind::Toast, "Strongbox key", o.name);
+		wantSave = true;
+		break;
+	case Verb::Open:
+	{
+		if (!prog.looted.insert(o.id).second) { break; }
+		prog.keys.erase(o.id);
+		Wardrobe& w = prog.wardrobe;
+		const ArmorSet set = static_cast<ArmorSet>(static_cast<int>(o.region));
+		const GearSlot slot = static_cast<GearSlot>(tier);
+		const bool fresh = w.Grant(set, slot);
+		const int silver = 120 + 70 * tier;
+		w.silver += silver; w.salvage += 6 + 3 * tier; w.ingots += 1 + tier / 2;
+		char b[96];
+		std::snprintf(b, sizeof(b), "%d silver, %d salvage.", silver, 6 + 3 * tier);
+		Say(NoteKind::Reward, fresh ? GetSet(set).piece[tier] : "Strongbox", b);
+		if (!o.story.empty()) { Say(NoteKind::Talk, "", o.story); }
+		events.push_back({Ev::Reveal, o.chest + Vec3(0.f, 0.f, 60.f), {}, 0, 0, 0.f, ""});
+		GiveXp(120 + 60 * tier, "");
+		wantSave = true;
+		break;
+	}
+	default: break;
+	}
+}
+} // namespace ab

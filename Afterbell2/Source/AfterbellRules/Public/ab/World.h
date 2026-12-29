@@ -1,5 +1,6 @@
 #pragma once
 #include "ab/Kit.h"
+#include "ab/Duel.h"
 #include "ab/Tables.h"
 #include <bitset>
 #include <unordered_map>
@@ -49,6 +50,7 @@ struct Thing
 	float reach = 220.f;
 	std::vector<Vec3> path;               // residents and spirits that walk
 	int look = 0;                         // outfit or animal kind
+	int camp = -1;                        // only here once this outpost is free
 };
 struct Encounter
 {
@@ -59,6 +61,24 @@ struct Encounter
 	std::vector<Foe> foes;
 	std::vector<Vec3> path;               // patrols
 	bool rescue = false;
+};
+/** From a lookout with 8 defenders to a fortress with 22. */
+enum class Camp : uint8_t { Lookout, Supply, Checkpoint, Fortress };
+struct Guard { Foe foe = Foe::Watchman; Role role = Role::None; Vec3 post; float faces = 0.f; std::vector<Vec3> beat; };
+struct Outpost
+{
+	std::string id, name, story;
+	Region region = Region::Crownreach;
+	Camp size = Camp::Lookout;
+	Vec3 pos;
+	float radius = 5000.f;
+	std::vector<Guard> guards;
+	Vec3 bell, rope;                      // the alarm, and where a hand reaches it
+	Vec3 chest; float chestYaw = 0.f;
+	Vec3 spare;                           // a second key
+	Vec3 banner; float bannerYaw = 0.f;
+	Vec3 stand; float standYaw = 0.f;     // a stall, once it is free
+	std::vector<Vec3> road;               // the way help comes
 };
 struct Arena
 {
@@ -78,6 +98,7 @@ public:
 	std::vector<Placement> giants;        // karst towers round the horizon: always shown, never streamed
 	std::vector<Thing> things;
 	std::vector<Encounter> encounters;
+	std::vector<Outpost> outposts;
 	Arena arenas[kBosses];
 	std::vector<Vec3> bars;               // swing bar tips, for hints
 	std::vector<Vec3> anchors;            // lit bell anchors for Sky Hook
@@ -139,6 +160,7 @@ public:
 	int PutAt(Piece p, const Vec3& cm, float yaw = 0.f, const Vec3& scale = {1.f, 1.f, 1.f}, Layer layer = Layer::Always);
 	Thing& AddThing(ThingKind k, const std::string& id, const std::string& name, Region r, const Vec3& pos, float yaw = 0.f, const std::string& text = {});
 	Region building = Region::Crownreach;
+	void BuildOutposts();
 };
 /** Vec3 in metres with height taken from the terrain plus a lift. */
 AFTERBELLRULES_API Vec3 OnLand(float mx, float my, float lift = 0.f);

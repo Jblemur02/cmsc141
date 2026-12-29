@@ -761,6 +761,7 @@ void World::Build()
 	m.White();
 	m.Court();
 	m.Wilds();
+	BuildOutposts();
 	m.Giants();
 	for (const Layer l : {Layer::Always, Layer::RoofShut, Layer::DocksDark, Layer::FurnaceBlocked, Layer::ChoirLost, Layer::BridgeFallen, Layer::CourtSealed, Layer::CityBefore, Layer::Mill}) { SetLayer(l, true); }
 }

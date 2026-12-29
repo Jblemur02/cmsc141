@@ -108,7 +108,8 @@ struct Fighter
 	bool Alive() const { return act != Act::Dead; }
 	bool IsBoss() const { return boss != Boss::Count; }
 	bool Open() const { return act == Act::Exposed || act == Act::GuardBroken; }
-	const char* Name() const { return IsBoss() ? GetBoss(boss).name : GetFoe(kind).name; }
+	const char* title = nullptr;     // a rank that replaces the plain name
+	const char* Name() const { return title ? title : IsBoss() ? GetBoss(boss).name : GetFoe(kind).name; }
 };
 
 struct Shot

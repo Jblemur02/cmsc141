@@ -22,6 +22,7 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 	duel.Reset(0xA57E2u);
 	stride.Bind(&book, p);
 	live.assign(w->encounters.size(), {});
+	posts.assign(w->outposts.size(), {});
 	lamps.clear(); reeds.clear();
 	for (const Placement& i : w->items)
 	{
@@ -210,6 +211,7 @@ std::vector<Stop> Game::Stops() const
 	std::vector<Stop> out;
 	for (const char* id : kShrineIds) { const Thing* t = world->FindThing(id); if (t && prog.shrines.count(id)) { out.push_back({t->id.c_str(), t->name.c_str(), t->pos + YawDir(t->yaw) * 260.f, t->yaw + 180.f}); } }
 	for (const Stop& s : quests.stopDefs) { if (prog.stops.count(s.id)) { out.push_back(s); } }
+	for (const Outpost& o : world->outposts) { if (prog.freed.count(o.id)) { out.push_back({o.id.c_str(), o.name.c_str(), o.stand + YawDir(o.standYaw) * 260.f, o.standYaw}); } }
 	return out;
 }
 bool Game::Travel(const std::string& id)
@@ -383,7 +385,10 @@ void Game::Spawn(float dt)
 			if (d > 7500.f || dz > 4000.f || quests.Quiet(e.id) || trial.On() || duel.boss.Active()) { continue; }
 			// The bounty and the thieves wait for their quest.
 			if ((e.id == "nine-bells" && !quests.Active("nine-bells")) || (e.id == "tool-thieves" && !quests.Active("stolen-tools"))) { continue; }
-			for (size_t k = 0; k < e.foes.size(); ++k)
+			// Fewer patrols dare to come out near an outpost that has changed hands.
+			size_t many = e.foes.size();
+			for (const Outpost& o : world->outposts) { if (many > 1 && !e.rescue && prog.freed.count(o.id) && o.region == e.region && Dist2D(o.pos, e.pos) < 30000.f) { many = (e.foes.size() + 1) / 2; } }
+			for (size_t k = 0; k < many; ++k)
 			{
 				const float a = 360.f * static_cast<float>(k) / static_cast<float>(e.foes.size()) + 40.f;
 				Vec3 p = e.pos;
@@ -600,6 +605,7 @@ Vec3 Game::ThingPos(size_t i) const
 bool Game::ThingShown(size_t i) const
 {
 	const Thing& t = world->things[i];
+	if (t.camp >= 0 && !prog.freed.count(world->outposts[static_cast<size_t>(t.camp)].id)) { return false; }
 	switch (t.kind)
 	{
 	case ThingKind::Supply: return !taken.count(t.id);
@@ -624,6 +630,7 @@ void Game::FindPrompt()
 	if (choosing) { prompt = {Verb::Choose, -1, "Answer the Ferryman"}; return; }
 	if (duel.InFight() || duel.boss.Active() || trial.On()) { return; }
 	if (load >= 0) { prompt = {Verb::Drop, -1, InReeds(stride.pos) ? "Hide the body" : "Set the body down"}; return; }
+	if (CampPrompt()) { return; }
 	float best = 1e9f;
 	for (const Fighter& f : duel.foes)
 	{
@@ -679,6 +686,8 @@ void Game::Interact()
 	if (prompt.verb == Verb::Whistle) { quests.Whistle(stride.pos); steps.push_back({Step::Count, stride.pos, 1.f}); return; }
 	if (prompt.verb == Verb::Carry) { if (Fighter* f = duel.Find(prompt.thing)) { f->carried = true; load = f->id; steps.push_back({Step::Mount, stride.pos}); } return; }
 	if (prompt.verb == Verb::Drop) { PutDown(); return; }
+	if (prompt.verb == Verb::Cut || prompt.verb == Verb::Key || prompt.verb == Verb::Open) { CampUse(); return; }
+	if (prompt.verb == Verb::Asleep && CampPrompt()) { Say(NoteKind::Denied, prompt.text); return; }
 	const Thing& t = world->things[static_cast<size_t>(prompt.thing)];
 	// Talking, reading and gathering work from the saddle. Kneeling does not.
 	if (Riding() && (prompt.verb == Verb::Rest || prompt.verb == Verb::Pray || prompt.verb == Verb::Trial || prompt.verb == Verb::Ring)) { StepDown(); if (Riding()) { return; } }
@@ -1213,6 +1222,7 @@ void Game::Tick(float dt, const Pad& pad)
 	if (phase == Phase::Play)
 	{
 		Spawn(dt);
+		Garrison(dt);
 		Bosses();
 		Trials(dt);
 		quests.Tick(dt, stride.pos, duel.InFight(), tideHigh);
