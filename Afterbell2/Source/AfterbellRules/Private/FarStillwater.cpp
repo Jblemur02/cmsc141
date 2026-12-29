@@ -157,7 +157,7 @@ void CallersTown(FarField& f)
 void Strandline(FarField& f)
 {
 	f.Row({-232.f, 5462.f}, {-176.f, 5630.f}, -1.f, 4.f, 6.f, Strand); f.Row({-226.f, 5470.f}, {-176.f, 5630.f}, 1.f, 4.f, 8.f, Strand); f.Row({-214.f, 5434.f}, {-180.f, 5386.f}, 1.f, 4.f, 6.f, Strand);
-	f.Put(Piece::Cart, -226.f, 5456.f, 130.f); f.Put(Piece::StallBlue, -228.f, 5442.f, 40.f); f.Put(Piece::LanternPost, -233.f, 5449.f, 90.f); f.Put(Piece::LanternPost, -205.f, 5432.f, 200.f); f.Put(Piece::WindChimes, -206.f, 5488.f);
+	f.Put(Piece::Cart, -226.f, 5456.f, 130.f); f.Put(Piece::StallBlue, -230.4f, 5437.6f, 61.f); f.Put(Piece::LanternPost, -233.f, 5449.f, 90.f); f.Put(Piece::LanternPost, -205.f, 5432.f, 200.f); f.Put(Piece::WindChimes, -206.f, 5488.f);
 	for (float a = 148.f; a < 214.f; a += 9.4f)
 	{
 		const float r = Shore(a, 0.5f); const Vec2 p = OnLake(a, r - 1.f), q = OnLake(a + 2.6f, r - 9.f), s = OnLake(a - 2.4f, r + 3.f);
@@ -213,7 +213,7 @@ void Archives(FarField& f)
 	way.push_back(Roof(a1, 4.4f, 0.f)); way.push_back(Roof(a2, 4.4f, 0.f)); way.push_back(lintel[0]); way.push_back(lintel[1]); way.push_back(Roof(b1, 4.4f, 0.f)); way.push_back(Roof(b2, 4.4f, 0.f)); way.push_back(Roof(b3, 4.4f, 0.f));
 	way.push_back(f.Above(last, 0.f, 0.f, 20.55f));
 	f.w.routes.push_back({"trial-roofs", "Take the archive roofs", way});
-	f.Trial("trial-roofs", "The clerk's short cut", way[0].x / kM + 3.f, way[0].y / kM + 4.f, "race");
+	f.Trial("trial-roofs", "The clerk's short cut", way[0].x / kM + 7.f, way[0].y / kM + 8.f, "race");
 	f.Hidden(f.Above(first, 0.f, 0.f, 20.52f), "In the counting room on top of the first archive tower");
 	f.Discovery("note-count", "The count", way.back() + Vec3(120.f, 90.f, 4.f), "Boats, year by year. The number goes up by one on days when nobody left. In the margin: so somebody did.");
 	f.Discovery("note-lists", "A list without a heading", OnLand(On(82.f).x, On(82.f).y), "Nine hundred names in one hand. Every name has a price except the last, which has a question mark.");
@@ -245,12 +245,12 @@ void Country(FarField& f)
 	{ const Vec2 p = FarField::Even(66.f, 5772.f, 9.f, 28.6f, 34.f); f.Hidden(OnLand(p.x, p.y), "On the east strand, between three boats that nobody came back for"); for (int i = 0; i < 3; ++i) { const Vec3 d = YawDir(120.f * static_cast<float>(i) + 20.f) * 5.f; f.Put(Piece::Skiff, p.x + d.x, p.y + d.y, 120.f * static_cast<float>(i) + 105.f); f.Keep(p.x + d.x, p.y + d.y, 3.f); } f.Keep(p.x, p.y, 5.f); }
 	const auto Steep = [](float x, float y, float h) { return std::max(std::fabs(FarHeight(x + 1.5f, y) - h), std::fabs(FarHeight(x, y + 1.5f) - h)); };
 	// Reeds in the shallows, all the way round. Where the bank was dug away for boats it is too deep for them.
+	const std::vector<size_t> stands = SolidItems(f.w, Region::StillwaterReach);
 	for (float at = 0.f; at < 360.f; at += 1.7f)
 	{
 		const float luck = f.rng.F(), r = Shore(at, f.rng.R(-0.5f, 0.5f)); const Vec2 p = OnLake(at, r);
 		if (luck > 0.62f || std::fabs(Wrap180(at - 1.f)) < 3.f || FarHeight(p.x, p.y) < kLake - 0.55f) { continue; }
-		bool clear = true; for (const FarField::Plan& b2 : f.built) { clear = clear && (b2.x - p.x) * (b2.x - p.x) + (b2.y - p.y) * (b2.y - p.y) > 60.f; }
-		if (clear) { f.w.PutAt(Piece::Reeds, OnLand(p.x, p.y), 1440.f * luck, {1.f, 1.f, 1.f}); }
+		if (!BuiltOver(f.w, stands, p.x, p.y)) { f.w.PutAt(Piece::Reeds, OnLand(p.x, p.y), 1440.f * luck, {1.f, 1.f, 1.f}); }
 	}
 	// Red maples by the water, cedars on the slopes, bare trees above the wind.
 	f.Grow(-520.f, 1010.f, 4680.f, 5960.f, 17.f, 0.47f, 4301u, [&](float x, float y, float luck)

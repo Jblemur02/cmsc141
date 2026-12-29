@@ -29,6 +29,9 @@ Vec3 FarCentre(Region r);
 void FarRoads(std::vector<std::vector<Vec3>>& out);
 /** The reed beds of the delta and the lake. They hide a crouching man like those of the first shore. */
 void FarWild(World& w);
+/** Everything of a region that has a body, and whether one of these stands over a spot. Nobody has reeds in the parlour. */
+std::vector<size_t> SolidItems(const World& w, Region r);
+bool BuiltOver(const World& w, const std::vector<size_t>& near_, float x, float y);
 /** What people built between the Hanging Court and the quarry: the crossing, then one region each, then their twelve garrisons. */
 void FarCrossing(World& w); void FarDelta(World& w); void FarOchre(World& w); void FarBasalt(World& w); void FarForts(World& w);
 /** What people built in the Orchard of Names, on the Mirror Coast and at Stillwater. Their garrisons come with them. */

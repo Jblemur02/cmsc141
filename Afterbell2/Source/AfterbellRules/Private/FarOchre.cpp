@@ -20,9 +20,10 @@ void FarOchre(World& w)
 	// The canvas bazaar stands over the crossing of the roads. Its street is the first stretch of the way to the wadi.
 	const Vec3 cross(-1130.f, 3490.f, 0.f);
 	const auto Way = [&](float along, float aside, float yaw) { return cross + YawDir(yaw) * along + YawRight(yaw) * aside; };
-	constexpr float wadi = 161.3f, up = 92.6f;
-	for (int i = 0; i < 5; ++i) { const Vec3 p = Way(21.f + 14.6f * static_cast<float>(i), 0.f, wadi); s.Put(Piece::ShadeSail, p.x, p.y, wadi + (i % 2 ? 180.f : 0.f)); }
-	for (int i = 0; i < 3; ++i) { const Vec3 p = Way(20.f + 15.f * static_cast<float>(i), 0.f, up); s.Put(Piece::ShadeSail, p.x, p.y, up + (i % 2 ? 180.f : 0.f)); }
+	constexpr float wadi = 159.1f, up = 83.5f; // as the roads leave the crossing
+	// A pole stands in the middle of each sail, so the canvas hangs a little to one side and leaves the road to the horses.
+	for (int i = 0; i < 5; ++i) { const Vec3 p = Way(21.f + 14.6f * static_cast<float>(i), 1.5f, wadi); s.Put(Piece::ShadeSail, p.x, p.y, wadi + (i % 2 ? 180.f : 0.f)); }
+	for (int i = 0; i < 3; ++i) { const Vec3 p = Way(20.f + 15.f * static_cast<float>(i), 1.5f, up); s.Put(Piece::ShadeSail, p.x, p.y, up + (i % 2 ? 180.f : 0.f)); }
 	for (int i = 0; i < 4; ++i)
 	{
 		const float a = 24.f + 14.6f * static_cast<float>(i);
@@ -30,15 +31,16 @@ void FarOchre(World& w)
 		if (i != 1) { s.Put(Piece::Tent, l.x, l.y, wadi + 90.f + s.rng.R(-8.f, 8.f)); }
 		s.Put(Piece::Tent, r.x, r.y, wadi - 90.f + s.rng.R(-8.f, 8.f));
 	}
-	for (int i = 0; i < 3; ++i) { const Vec3 l = Way(22.f + 15.f * static_cast<float>(i), -13.f, up), r = Way(25.f + 15.f * static_cast<float>(i), 13.f, up); s.Put(Piece::Tent, l.x, l.y, up + 90.f + s.rng.R(-9.f, 9.f)); if (i != 1) { s.Put(Piece::Tent, r.x, r.y, up - 90.f + s.rng.R(-9.f, 9.f)); } }
+	// The smithy is the one solid house in this row.
+	for (int i = 0; i < 3; ++i) { const Vec3 l = Way(22.f + 15.f * static_cast<float>(i), i == 1 ? -14.5f : -13.f, up), r = Way(25.f + 15.f * static_cast<float>(i), 13.f, up); s.Put(i == 1 ? Piece::Armory : Piece::Tent, l.x, l.y, up + 90.f + (i == 1 ? 0.f : 1.f) * s.rng.R(-9.f, 9.f)); if (i) { s.Put(Piece::Tent, r.x, r.y, up - 90.f + s.rng.R(-9.f, 9.f)); } }
 	// The well, its palms, and the place where caravans unload.
 	s.Put(Piece::WellSweep, -1146.f, 3479.f, 40.f);
-	for (const auto& p : {Vec3(-1150.5f, 3473.f, 1.1f), Vec3(-1141.f, 3474.f, 0.95f), Vec3(-1151.f, 3484.f, 0.85f), Vec3(-1108.f, 3478.f, 1.2f), Vec3(-1103.f, 3483.f, 0.9f), Vec3(-1181.f, 3462.f, 1.05f), Vec3(-1184.f, 3468.f, 0.8f), Vec3(-1112.f, 3512.f, 1.f)}) { s.Put(Piece::Palm, p.x, p.y, s.rng.R(0.f, 360.f), 0.f, p.z); }
+	for (const auto& p : {Vec3(-1150.5f, 3473.f, 1.1f), Vec3(-1140.5f, 3484.5f, 0.95f), Vec3(-1151.f, 3484.f, 0.85f), Vec3(-1108.f, 3478.f, 1.2f), Vec3(-1103.f, 3483.f, 0.9f), Vec3(-1181.f, 3462.f, 1.05f), Vec3(-1184.f, 3468.f, 0.8f), Vec3(-1103.f, 3514.f, 1.f)}) { s.Put(Piece::Palm, p.x, p.y, s.rng.R(0.f, 360.f), 0.f, p.z); }
 	for (int i = 0; i < 6; ++i) { const float a = 60.f * static_cast<float>(i) + 14.f; if (i == 4) { continue; } const Vec3 p = Vec3(-1092.f, 3462.f, 0.f) + YawDir(a) * 13.5f; s.Put(Piece::Tent, p.x, p.y, a + 180.f, 0.f, 0.95f); }
 	s.Put(Piece::BrazierLit, -1092.f, 3462.f); s.Put(Piece::CoveredCart, -1106.f, 3459.f, 60.f); s.Put(Piece::CoveredCart, -1104.f, 3469.f, 110.f); s.Put(Piece::CrateStack, -1099.f, 3473.f, 20.f); s.Put(Piece::Sacks, -1097.f, 3474.6f, 0.f, 0.f, 1.3f); s.Put(Piece::Barrel, -1101.6f, 3471.4f);
-	// Workshops: a smithy, a dyer's frame and a row of stalls by the well.
-	s.Put(Piece::Armory, -1117.f, 3519.f, -90.f); s.Put(Piece::Scaffold, -1110.f, 3500.f, 20.f);
-	for (int i = 0; i < 4; ++i) { s.Put(i % 2 ? Piece::StallBlue : Piece::Stall, -1136.f + 4.6f * static_cast<float>(i), 3478.f, 90.f); }
+	// A dyer's frame and a row of stalls, clear of the road.
+	s.Put(Piece::Scaffold, -1110.f, 3500.f, 20.f);
+	for (int i = 0; i < 4; ++i) { s.Put(i % 2 ? Piece::StallBlue : Piece::Stall, -1130.f + 4.6f * static_cast<float>(i), 3478.f, 90.f); }
 	for (int i = 0; i < 9; ++i) { const Vec3 p = Way(17.f + 8.2f * static_cast<float>(i), i % 2 ? 7.6f : -7.6f, wadi); s.Put(i % 3 == 0 ? Piece::Pots : i % 3 == 1 ? Piece::Sacks : Piece::CrateStack, p.x, p.y, 40.f * static_cast<float>(i), 0.f, i % 3 == 0 ? 1.4f : 1.f); }
 	for (int i = 0; i < 10; ++i) { const Vec3 p = Way(14.f + 14.6f * static_cast<float>(i / 2), i % 2 ? 8.4f : -8.4f, i < 6 ? wadi : up); s.Put(Piece::Torch, p.x, p.y); }
 	Mast(-1121.f, 3482.f); Mast(-1175.f, 3479.f, 0.8f); Mast(-1138.f, 3560.f, 0.9f);

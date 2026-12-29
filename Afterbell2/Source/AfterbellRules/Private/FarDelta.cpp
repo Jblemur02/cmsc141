@@ -59,7 +59,7 @@ void FarDelta(World& w)
 	s.Put(Piece::CoveredCart, 297.f, 2862.6f, 12.f);
 
 	// Work: nets, traps and carts between the houses.
-	const float nets[][3] = {{252.6f, 2944.6f, 90.f}, {229.f, 2966.f, 10.f}, {228.f, 2951.f, -8.f}, {174.f, 2790.f, 80.f}, {161.f, 2839.f, 0.f}, {277.f, 2806.f, 60.f}, {345.f, 2742.f, 20.f}, {409.f, 2750.f, 100.f}, {30.f, 2622.f, 40.f}, {-92.f, 2694.f, 120.f}};
+	const float nets[][3] = {{256.6f, 2944.6f, 90.f}, {229.f, 2966.f, 10.f}, {228.f, 2951.f, -8.f}, {174.f, 2790.f, 80.f}, {161.f, 2839.f, 0.f}, {277.f, 2806.f, 60.f}, {345.f, 2742.f, 20.f}, {409.f, 2750.f, 100.f}, {30.f, 2622.f, 40.f}, {-92.f, 2694.f, 120.f}};
 	for (const auto& n : nets) { s.Put(Piece::NetRack, n[0], n[1], n[2]); }
 	s.Put(Piece::Cart, 252.f, 2872.f, 70.f); s.Put(Piece::Cart, 243.f, 2935.f, 95.f); s.Put(Piece::Cart, 335.f, 3121.f, 40.f); s.Put(Piece::CrateStack, 206.f, 2880.6f, 20.f); s.Put(Piece::CrateStack, 206.f, 2896.f, 70.f); s.Put(Piece::Barrel, 204.8f, 2882.f); s.Put(Piece::Barrel, 204.6f, 2895.f, 0.f, 0.f, 0.9f);
 
@@ -119,9 +119,9 @@ void FarDelta(World& w)
 	}
 
 	// The levee: the bell with its three houses, and the first ground after the crossing.
-	for (const auto& h : {Vec3(478.f, 2738.f, 200.f), Vec3(482.f, 2712.f, 160.f), Vec3(512.f, 2742.f, -120.f)}) { s.Put(Piece::StiltHouse, h.x, h.y, h.z); }
-	s.Put(Piece::NetRack, 488.f, 2746.f, 60.f); s.Put(Piece::Torii, 640.f, 2601.f, 124.f, 0.f, 1.3f); s.Put(Piece::Lion, 646.f, 2606.f, 124.f); s.Put(Piece::Lion, 637.f, 2598.f, 124.f);
-	s.Put(Piece::CoveredCart, 631.f, 2606.f, 30.f); s.Put(Piece::CrateStack, 634.f, 2600.4f, 10.f);
+	for (const auto& h : {Vec3(478.f, 2738.f, 200.f), Vec3(482.f, 2712.f, 160.f), Vec3(517.f, 2751.f, -112.f)}) { s.Put(Piece::StiltHouse, h.x, h.y, h.z); }
+	s.Put(Piece::NetRack, 488.f, 2746.f, 60.f); s.Put(Piece::Torii, 636.3f, 2597.9f, 130.4f, 0.f, 1.3f); s.Put(Piece::Lion, 642.f, 2602.8f, 130.4f); s.Put(Piece::Lion, 630.6f, 2593.f, 130.4f);
+	s.Put(Piece::CoveredCart, 637.f, 2611.f, 30.f); s.Put(Piece::CrateStack, 640.6f, 2607.4f, 10.f);
 	// Rice farms on the first steps of the hill.
 	for (const auto& h : {Vec3(356.f, 3100.f, 200.f), Vec3(392.f, 3090.f, 250.f), Vec3(318.f, 3150.f, 90.f), Vec3(520.f, 3032.f, 160.f), Vec3(-40.f, 3110.f, 180.f), Vec3(-236.f, 2990.f, 40.f), Vec3(-300.f, 2800.f, 120.f)}) { if (!s.Wet(h.x, h.y) && s.Open(h.x, h.y, 6.f)) { s.Put(Piece::StiltHouse, h.x, h.y, h.z); s.Put(Piece::Sacks, h.x + 6.f, h.y + 2.f, h.z, 0.f, 1.2f); } }
 

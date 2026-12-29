@@ -312,10 +312,8 @@ int main(int argc, char** argv)
 	if (On("cliffs")) { Cliffs(); }
 	if (On("roofs")) { Roofs(); }
 	if (On("hidden")) { Hidden(); }
-	if (On("tide") || On("trials") || On("ferry") || On("places")) { rig.g.NewGame(); rig.Run(8.f); }
-	if (On("tide")) { Tides(rig); }
-	if (On("trials")) { Trials(rig); }
-	if (On("places")) { Places(rig); }
-	if (On("ferry")) { Ferry(rig); }
+	// Each of these begins its own game, so that none inherits a fight from the one before it.
+	const auto Fresh = [&](const char* n, void (*part)(Rig&)) { if (On(n)) { rig.g.NewGame(); rig.Run(8.f); part(rig); } };
+	Fresh("tide", Tides); Fresh("trials", Trials); Fresh("places", Places); Fresh("ferry", Ferry);
 	return Done("farlands");
 }

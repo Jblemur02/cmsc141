@@ -771,8 +771,8 @@ void World::Build()
 	BuildOutposts();
 	FarForts(*this);
 	m.Giants();
-	FarWild(*this);
 	FarOrchard(*this); FarMirror(*this); FarStillwater(*this);
+	FarWild(*this); // last, so that no reeds come up through a floor
 	for (const Layer l : {Layer::Always, Layer::RoofShut, Layer::DocksDark, Layer::FurnaceBlocked, Layer::ChoirLost, Layer::BridgeFallen, Layer::CourtSealed, Layer::CityBefore, Layer::Mill, Layer::CrossingShut}) { SetLayer(l, true); }
 }
 } // namespace ab

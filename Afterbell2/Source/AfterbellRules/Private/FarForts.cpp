@@ -279,7 +279,7 @@ void CaravanArch(World& w)
 	c.Put(Piece::BrazierLit, -5.f, 0.f);
 	c.Crates({{15.f, -6.f, 15.f}, {-9.f, 4.f, -20.f}, {-1.f, -11.f, 40.f}, {-20.f, -2.f, 0.f}, {17.f, 7.f, 70.f}}); c.Put(Piece::Sacks, -3.f, -9.f); c.Put(Piece::Pots, 13.f, -10.f, 0.f, 0.f, {1.4f, 1.4f, 1.4f}); c.Put(Piece::Cart, -12.f, -19.f, 30.f); c.Put(Piece::Palm, -10.f, 21.f); c.Put(Piece::Palm, 19.f, -14.f, 90.f);
 	c.Lights({{24.f, -6.5f}, {24.f, 6.5f}, {-8.f, -3.f}, {-20.f, 4.f}, {2.f, 12.f}});
-	c.Hide({{29.f, -11.f}, {29.f, 13.f}, {-29.f, 1.f}, {-28.f, -13.f}, {-10.f, 28.f}, {5.f, 29.f}, {2.f, -29.f}, {-14.f, -27.f}, {-22.f, 14.f}, {20.f, 20.f}, {17.f, -21.f}});
+	c.Hide({{29.f, -11.f}, {29.f, 13.f}, {-29.f, 1.f}, {-28.f, -13.f}, {-10.f, 28.f}, {5.f, 29.f}, {2.f, -29.f}, {-14.f, -27.f}, {-25.5f, 12.f}, {20.f, 20.f}, {14.f, -25.f}});
 	for (const float side : {-3.f, 3.f}) { c.Stand(side < 0.f ? c.plain : c.heavy, 22.f, side, 0.f); c.Stand(c.plain, -22.f, 3.f + side * 0.4f, 180.f); }
 	c.Pair({{17.f, 0.f}, {6.f, 0.f}, {-2.f, -1.f}, {6.f, 0.f}}, true); c.Pair({{12.f, 8.f}, {1.f, 9.f}, {-8.f, 9.f}, {1.f, 9.f}});
 	c.Stand(c.heavy, 14.f, -3.f, 0.f, Role::Shield); c.Stand(c.odd, -8.f, 1.f, 0.f);
@@ -414,7 +414,7 @@ void AnvilKeep(World& w)
 	for (const Vec3& p : {Vec3(14.f, -8.f, 90.f), Vec3(14.f, 8.f, 90.f), Vec3(-11.f, -10.f, 10.f), Vec3(-12.f, 8.f, 60.f), Vec3(18.f, 23.f, 40.f)}) { c.Put(Piece::BlockStack, p.x, p.y, p.z); }
 	c.Crates({{18.f, -7.f, 10.f}, {-1.f, -10.f, 45.f}, {-27.f, 6.f, 80.f}, {-16.f, -14.f, 15.f}}); c.Put(Piece::CoveredCart, 38.f, 12.f, 10.f); c.Put(Piece::Cart, 10.f, 11.f, 30.f); c.Line(Piece::Rail, {25.f, 5.f}, {5.f, 5.f}, 10.f);
 	c.Lights({{35.f, -6.f}, {35.f, 6.f}, {-13.f, -6.f}, {-8.f, 9.f}, {11.f, -14.f}, {-26.f, -12.f}});
-	c.Hide({{39.f, -13.f}, {37.f, 18.f}, {-10.f, 34.f}, {12.f, 34.f}, {-35.f, -10.f}, {-34.f, 8.f}, {-14.f, -34.f}, {10.f, -34.f}, {-27.f, 10.f}, {-20.f, -17.f}, {-2.f, 26.f}, {21.f, -21.f}, {-26.f, -17.f}});
+	c.Hide({{39.f, -13.f}, {37.f, 18.f}, {-10.f, 34.f}, {12.f, 34.f}, {-35.f, -10.f}, {-34.f, 8.f}, {-14.f, -34.f}, {10.f, -34.f}, {-27.f, 10.f}, {-20.f, -17.f}, {3.f, 26.5f}, {21.f, -21.f}, {-26.f, -17.f}});
 	for (const float side : {-3.f, 3.f})
 	{
 		c.Stand(side < 0.f ? c.plain : c.heavy, 36.f, side * 1.2f, 0.f); c.Stand(c.plain, 22.f, side * 1.3f, 0.f);

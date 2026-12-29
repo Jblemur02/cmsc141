@@ -50,7 +50,6 @@ void Bridges(FarField& f)
 	f.Keep(tree.x, tree.y, 17.f);
 	const Vec3 fork = f.Above(great, 0.f, 0.f, 29.25f);
 	f.Look("look-orchard-crown", "Crown of the Great Tree", f.Above(great, -2.4f, 0.f, 29.27f), false);
-	f.Hidden(f.Above(great, 0.6f, 0.f, 0.06f), "In the hollow of the great tree, among the names nobody could read");
 	// The bough that grows level: seven eighths of the way out along it.
 	const float a = 124.86f, t = 0.70f; const Vec3 d = Norm(YawDir(a) + Vec3(0.f, 0.f, 0.16f)), root = YawDir(a) * 330.f + Vec3(0.f, 0.f, 2860.f);
 	const Vec3 on = root + d * (2300.f * t) + YawRight(a) * (std::sin(t * 3.1f + 2.f) * 150.f) + Vec3(0.f, 0.f, 60.f * std::sin(t * 2.2f) + Lerp(118.f, 26.f, std::pow(t, 0.8f)) - 6.f);
@@ -107,7 +106,7 @@ void OldCity(FarField& f)
 	for (const float u : {-150.f, -132.f, -100.f, -84.f, -44.f, -26.f, 128.f, 146.f, 164.f, 192.f}) { const float side = static_cast<int>(u) % 4 ? 1.f : -1.f; const Vec2 p = City(u, 1.f + side * 5.f); f.Put(Piece::LanternPost, p.x, p.y, kCityYaw + (side > 0.f ? -90.f : 90.f)); }
 
 	// The market at the crossing: what is grown here, and what is written here.
-	const float stall[7][3] = {{12.f, 32.f, 180.f}, {12.f, 38.f, 180.f}, {12.6f, 26.f, 180.f}, {-7.5f, 14.f, 0.f}, {-7.5f, 20.f, 0.f}, {-7.5f, 28.f, 0.f}, {-7.5f, 34.f, 0.f}};
+	const float stall[7][3] = {{15.5f, 16.5f, 180.f}, {15.5f, 22.5f, 180.f}, {15.5f, 10.5f, 180.f}, {-7.5f, 14.f, 0.f}, {-7.5f, 20.f, 0.f}, {-7.5f, 28.f, 0.f}, {-7.5f, 34.f, 0.f}};
 	for (int i = 0; i < 7; ++i) { const Vec2 p = City(stall[i][0], stall[i][1]); f.Put(i % 3 ? Piece::Stall : Piece::StallBlue, p.x, p.y, kCityYaw + stall[i][2]); f.Keep(p.x, p.y, 2.4f); }
 	for (const Vec3& q : {Vec3{46.f, 32.f, 90.f}, Vec3{46.f, 24.f, 90.f}, Vec3{28.f, 41.f, 0.f}}) { const Vec2 p = City(q.x, q.y); f.Put(Piece::NameWall, p.x, p.y, kCityYaw + q.z + 90.f); f.Keep(p.x, p.y, 3.5f); }
 	{ const Vec2 a = City(6.f, 40.f), b = City(-5.f, 9.f), c = City(10.f, -8.f); f.Put(Piece::Cart, a.x, a.y, 40.f); f.Put(Piece::CoveredCart, b.x, b.y, 110.f); f.Put(Piece::Cart, c.x, c.y, 200.f); f.Keep(a.x, a.y, 2.f); f.Keep(b.x, b.y, 2.4f); f.Keep(c.x, c.y, 2.f); }
@@ -207,13 +206,14 @@ void Secrets(FarField& f)
 	// A school with a flat roof, a root that goes nowhere, a house with a tree for a roof.
 	{ const Vec2 p = City(-146.f, 24.f); const float yaw = kCityYaw - 90.f; f.Rough(p.x, p.y, yaw, 8.f, 5.8f); f.Raise(Piece::FlatRoofHall, p.x, p.y, yaw, 8.4f, 6.2f); f.Hidden(f.Above(static_cast<int>(f.w.items.size()) - 1, 5.6f, 3.2f, 4.5f), "On the flat roof of the school, at the south end of the old city"); }
 	{ const float x = 1486.f, y = 3372.f; f.Put(Piece::RootColumn, x, y, 20.f); f.Keep(x, y, 5.f); f.Hidden(OnLand(x, y, 8.0f), "On a root that climbs out of the slope and goes nowhere, west of the chapel"); }
-	{ const Vec2 p = City(-146.f, -24.f); f.Raise(Piece::TreeHouse, p.x, p.y, kCityYaw, 5.4f, 4.9f); f.Hidden(f.Above(static_cast<int>(f.w.items.size()) - 1, 1.6f, -2.2f, 0.32f), "In a house with a tree for a roof, on a street with nobody left in it"); }
-	{ const Vec2 p = City(-92.f, 41.f); f.Hidden(OnLand(p.x, p.y), "Behind the sap press on Weavers' Row"); }
+	{ const Vec2 p = City(146.f, 117.f); f.Raise(Piece::TreeHouse, p.x, p.y, kCityYaw, 5.4f, 4.9f); f.Hidden(f.Above(static_cast<int>(f.w.items.size()) - 1, 1.6f, -2.2f, 0.32f), "In a house with a tree for a roof, on a street with nobody left in it"); }
+	{ const Vec2 p = City(-84.f, 44.f); f.Hidden(OnLand(p.x, p.y), "Behind the sap press on Weavers' Row"); }
 	// Five trees in a ring. Four have their tablets, and the fifth waits.
 	{ const float x = 1222.f, y = 3190.f; for (int i = 0; i < 5; ++i) { const Vec3 d = YawDir(72.f * static_cast<float>(i)) * 6.4f; f.Put(Piece::NameTree, x + d.x, y + d.y, 72.f * static_cast<float>(i) + 180.f, 0.f, 1.1f); } f.Keep(x, y, 9.f); f.Hidden(OnLand(x, y), "In a ring of five trees on the hill above the western road"); }
 	{ const float x = 1512.f, y = 3148.f; f.Hidden(OnLand(x, y), "On the crown of Roll-Call Hill, where the terraces end"); }
 	{ const float x = 1740.f, y = 3118.f; f.Hidden(OnLand(x, y), "Beyond the high terrace road, on the way down to the sea"); }
 	{ const float x = 1052.f, y = 3862.f; f.Hidden(OnLand(x, y), "In the wood under the far road, south-east of the city"); }
+	{ const float x = 1737.f, y = 2706.f; f.Keep(x, y, 2.f); f.Hidden(OnLand(x, y), "Between two boats that lie in the grass above the sea, with trees where their masts were"); }
 	f.Discovery("note-nineteen", "Nineteen beds", OnLand(1528.f, 3800.f), "A bill for nineteen beds, paid in full. Delivery to Briar Manor. Nobody signed for them.");
 	f.Discovery("note-lychgate", "Words over a gate", FarField::PlotAt("orchard-bell").gate, "LEAVE YOUR NAME AND TAKE A TREE. Under it, smaller and later: in that order.");
 	{ const Vec2 p = City(-6.f, 52.f); f.Trial("trial-orchard", "Trial of the Orchard", p.x, p.y, "waves"); }
@@ -300,7 +300,7 @@ void RootChapel(FarField& f)
 	for (const Vec2& p : {Vec2{18.f, -19.f}, Vec2{1.f, 19.f}, Vec2{-22.f, -14.f}, Vec2{9.f, 7.f}}) { c.Put(Piece::NameTree, p.x, p.y, 60.f * p.x); }
 	c.Put(Piece::CoveredCart, 28.f, 8.f, 15.f); c.Put(Piece::Scaffold, 13.f, 25.2f, 90.f);
 	c.Lights({{26.f, -5.5f}, {26.f, 5.5f}, {-1.f, -5.8f}, {-19.f, 9.f}, {5.f, -20.f}});
-	c.Hide({{29.f, -12.f}, {28.f, 17.f}, {0.5f, -26.f}, {-14.f, -21.f}, {-28.f, 4.f}, {-27.f, 14.f}, {-3.f, 25.f}, {7.f, 26.f}, {19.f, 19.f}, {8.f, -12.f}});
+	c.Hide({{29.f, -12.f}, {28.f, 17.f}, {0.5f, -26.f}, {-14.f, -21.f}, {-28.f, 4.f}, {-27.f, 14.f}, {-3.f, 25.f}, {7.f, 26.f}, {17.3f, 21.5f}, {8.f, -12.f}});
 	for (const float side : {-3.f, 3.f}) { c.Stand(side < 0.f ? c.plain : c.heavy, 21.f, side, 0.f); c.Stand(c.plain, -20.f, 13.f + side * 0.6f, 180.f); }
 	c.Pair(c.plain, c.odd, {{16.f, 0.f}, {5.f, 1.f}, {1.f, 1.f}, {5.f, 1.f}}); c.Pair(c.plain, c.odd, {{10.f, 11.f}, {0.f, 13.f}, {-2.f, 9.5f}, {0.f, 13.f}});
 	c.Stand(c.heavy, 9.f, -3.5f, 0.f, Role::Shield); c.Stand(Foe::Chanter, 6.f, 4.f, -20.f);

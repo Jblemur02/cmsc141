@@ -126,7 +126,7 @@ void FarBasalt(World& w)
 	s.Hidden(s.On(-566.f, 4418.f), "Behind the block that Crane Head was named for");
 	s.Hidden(s.On(-1716.f, 4700.f), "On the lava shelf, in the lee of a frozen wave");
 	s.Hidden(s.On(-1304.f, 5262.f), "Below the Column Seat, on the side away from the road");
-	s.Hidden(s.On(-300.f, 5000.f), "Where the rim road meets the wind from the lake");
+	s.Hidden(s.On(-344.f, 4856.f), "Where the rim road meets the wind from the lake");
 	{
 		const int c = s.Put(Piece::BasaltColumns, -1120.f, 5470.f, 120.f, -0.2f, 1.f); w.items.back().scale.z = 1.25f;
 		float bx = 0.f, by = 0.f, best = -1e9f;

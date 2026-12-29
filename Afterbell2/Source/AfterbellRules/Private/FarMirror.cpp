@@ -175,7 +175,7 @@ void Pans(FarField& f)
 void Country(FarField& f)
 {
 	{ const float x = 1140.f, y = 4560.f; f.Hidden(OnLand(x, y), "In the wood below the old coach road, where it bends back from the wind"); }
-	{ const float x = 1006.f, y = 5168.f; f.Hidden(OnLand(x, y), "Under a boulder on the southern downs, by the road to the lake"); for (int i = 0; i < 3; ++i) { const Vec3 d = YawDir(120.f * static_cast<float>(i) + 40.f) * 5.6f; f.Put(Piece::Boulder, x + d.x, y + d.y, 70.f * static_cast<float>(i)); f.Keep(x + d.x, y + d.y, 3.6f); } }
+	{ const float x = 1020.f, y = 5158.f; f.Hidden(OnLand(x, y), "Under a boulder on the southern downs, by the road to the lake"); for (int i = 0; i < 3; ++i) { const Vec3 d = YawDir(120.f * static_cast<float>(i) + 40.f) * 5.6f; f.Put(Piece::Boulder, x + d.x, y + d.y, 70.f * static_cast<float>(i)); f.Keep(x + d.x, y + d.y, 3.6f); } }
 	// Wind keeps everything low. Cedars only stand where the ground folds.
 	f.Grow(830.f, 1860.f, 4010.f, 5780.f, 19.f, 0.50f, 4201u, [&](float x, float y, float luck)
 	{
@@ -215,7 +215,7 @@ void TernRock(FarField& f)
 	c.Line(Piece::Wall, {19.f, -14.f}, {19.f, -6.f}, 8.f); c.Line(Piece::Wall, {16.f, 14.f}, {9.f, 19.f}, 8.f);
 	c.Put(Piece::Cart, 12.f, 12.f, 70.f); c.Put(Piece::Barrel, 3.f, 8.5f); c.Put(Piece::Sacks, 9.f, 4.5f); c.Put(Piece::Boulder, -19.f, -14.f, 30.f, 0.f, {0.7f, 0.7f, 0.7f}); c.Put(Piece::Boulder, 8.f, -20.f, 80.f, 0.f, {0.6f, 0.6f, 0.6f});
 	c.Lights({{17.f, 4.5f}, {17.f, -4.5f}, {-4.f, 4.f}});
-	c.Hide({{22.f, -9.f}, {21.f, 13.f}, {-20.f, 7.f}, {-18.f, 18.f}, {-1.f, -21.f}, {12.f, -17.f}, {-23.f, -7.f}, {5.f, 20.f}});
+	c.Hide({{22.f, -9.f}, {21.f, 13.f}, {-20.f, 7.f}, {-18.f, 18.f}, {-1.f, -21.f}, {12.f, -17.f}, {-26.5f, -7.3f}, {5.f, 20.f}});
 	c.Stand(c.plain, 18.f, -2.5f, 0.f); c.Stand(c.heavy, 18.f, 2.f, 0.f);
 	c.Walk(c.odd, {{12.f, 0.f}, {2.f, 0.f}, {-3.f, 7.f}, {2.f, 0.f}});
 	c.Lead({{6.f, -3.f}, {-1.f, -1.f}, {-2.f, -14.f}, {-1.f, -1.f}});
