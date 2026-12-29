@@ -201,6 +201,7 @@ void Cast::Tick(float dt, const Game& g)
 		if (piece == Piece::Slab) { at.z += 12.f; }
 		models.push_back({kGhostKey - 100000 + p.id, false, static_cast<int>(piece), at, {0.f, p.yaw, 0.f}, s, veil});
 	}
+	Delta(g);
 	for (const Shot& s : g.duel.shots)
 	{
 		const bool arrow = s.hero && !s.wave && g.duel.hero.Current() == Weapon::HushBow;

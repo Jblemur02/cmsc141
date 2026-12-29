@@ -25,6 +25,12 @@ Tint BladeTint(Weapon w)
 	case Weapon::FrostShield: return kIce;
 	case Weapon::HushBow: return {3.4f, 3.2f, 2.6f, 1.f};
 	case Weapon::MasonStaff: return {3.2f, 2.8f, 2.0f, 1.f};
+	case Weapon::PruningHook: return {2.4f, 3.6f, 1.2f, 1.f};
+	case Weapon::SealBlade: return {6.2f, 1.7f, 0.9f, 1.f};
+	case Weapon::SunLance: return {6.4f, 5.2f, 2.8f, 1.f};
+	case Weapon::CoralBuckler: return {4.6f, 2.0f, 1.9f, 1.f};
+	case Weapon::QuillSaber: return {1.3f, 2.2f, 4.8f, 1.f};
+	case Weapon::BalanceScales: return {5.0f, 3.9f, 1.3f, 1.f};
 	default: return {1.8f, 1.4f, 4.6f, 1.f};
 	}
 }
@@ -251,6 +257,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 	while (drip > 0.05f)
 	{
 		drip -= 0.05f;
+		DeltaTick(g, cast);
 		if (h.awake > 0.f) { Rise(h.pos, 3, 55.f, BladeTint(h.awakeWeapon)); }
 		if (g.stride.gait == Gait::Cloud) { Puff(h.pos, 1, 30.f, {0.6f, 0.8f, 0.85f, 0.35f}, 60.f); Rise(h.pos, 1, 30.f, kEcho); }
 		if (g.stride.gait == Gait::Slide) { Puff(h.pos, 1, 22.f, kDust, 80.f); }
@@ -354,6 +361,7 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 			}
 		}
 	}
+	Delta(eye, right, up, g);
 	for (const Prop& p : g.duel.props)
 	{
 		if (!p.alive || p.life <= 0.f) { continue; }

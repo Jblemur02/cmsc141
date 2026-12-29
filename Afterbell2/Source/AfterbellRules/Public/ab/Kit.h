@@ -128,7 +128,9 @@ enum class Piece : uint8_t
 	Ferry, FlatRoofHall, Quay, Terrace, Winch, Lamp, LampLit, Seal, Brazier, BrazierLit, FrostBasin, WindChimes,
 	Lion, SerpentBanner, BellFrame, WatchTower, CrateStack, CoveredCart, Armory, Scaffold, Chest, ChestOpen, Skiff,
 	// Dressing: small things without collision that World::Dress scatters, and the far karst towers.
-	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Reeds, Count
+	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Reeds,
+	// What the guardians of the far shore fight with. The rules put these up and take them down.
+	RootHeart, RootLit, SealCut, SealPress, SealRead, SunLamp, SunDish, AnchorFoot, NamePage, Briar, ThornHedge, FareCoin, TideSheet, Count
 };
 constexpr int kPieces = static_cast<int>(Piece::Count);
 struct KitMesh

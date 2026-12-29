@@ -3,6 +3,7 @@
 #include "ab/Kit.h"
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace ab
 {
@@ -50,4 +51,7 @@ void ArmoryPiece(Builder& b);
 void ScaffoldPiece(Builder& b);
 void ChestPiece(Builder& b, bool open);
 void SkiffPiece(Builder& b);
+
+// PiecesDelta.cpp
+void AddDeltaPieces(const std::function<void(Piece, const char*, const std::function<void(Builder&)>&)>& put);
 } // namespace ab

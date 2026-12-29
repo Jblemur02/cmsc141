@@ -344,6 +344,14 @@ void Screens::Hud(float dt, Game& g)
 			canvas.Text(x, y - 40.f, 30.f, f->Name(), kPaper, Align::Left, Face::Title, true); canvas.Text(x + bw, y - 32.f, 21.f, GetBoss(f->boss).title, kDim, Align::Right, Face::Body, true);
 			canvas.Box(x - 3.f, y - 3.f, bw + 6.f, 26.f, kNight.Dim(0.8f)); canvas.Box(x, y, bw * Clamp01(f->hp / f->maxHp), 12.f, kRed); canvas.Box(x, y + 15.f, bw * Clamp01(f->guard / std::max(f->maxGuard, 1.f)), 5.f, f->Open() ? kSky : kBronze);
 			if (g.duel.boss.id == Boss::PorcelainRegent) { for (int i = 0; i < 3; ++i) { const bool up = g.duel.boss.arm[i] > 0.f; canvas.Disc(x + bw * 0.5f - 30.f + 30.f * static_cast<float>(i), y + 34.f, 7.f, up ? kPaper : kFaint.Dim(0.5f)); } }
+			// What the guardian is doing that only he does: a word, how long it lasts, and how much of it is done.
+			if (const BossSign sign = g.duel.Sign(); sign.text[0])
+			{
+				const float half = 150.f, mid = x + bw * 0.5f;
+				canvas.Text(mid, y + 27.f, 21.f, sign.text, kPaper, Align::Centre, Face::Bold, true);
+				if (sign.part > 0.f) { canvas.Box(mid - half, y + 54.f, half * 2.f, 4.f, kNight.Dim(0.8f)); canvas.Box(mid - half * Clamp01(sign.part), y + 54.f, half * 2.f * Clamp01(sign.part), 4.f, kSky); }
+				for (int i = 0; i < sign.pips; ++i) { canvas.Disc(mid + half + 24.f + 20.f * static_cast<float>(i), y + 39.f, 6.f, i < sign.lit ? kSky : kFaint.Dim(0.6f)); }
+			}
 		}
 	}
 

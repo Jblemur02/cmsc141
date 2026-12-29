@@ -29,6 +29,8 @@ struct FarB
 	/** Something of mine that a blow from here can break. */
 	static bool Target(const Duel& d, const Prop& p, const Vec3& from);
 	static bool Broken(Duel& d, Prop& p, Fighter& f);
+	/** Where the coin of a shuffle is, given his two palms. */
+	static Vec3 Coin(const Duel& d, const Vec3& left, const Vec3& right);
 	/** A swing beside a root or a seal is meant for it. */
 	static void Aim(Duel& d, const Vec3& move);
 

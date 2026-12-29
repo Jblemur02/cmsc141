@@ -484,6 +484,20 @@ void FarB::Fares(Duel& d, Fighter& f)
 	if (z.t > 8.f && f.act == Act::Free) { z.mode = 0; z.t = 0.f; z.wait = 6.f; }
 }
 
+Vec3 FarB::Coin(const Duel& d, const Vec3& left, const Vec3& right)
+{
+	const DeltaFight& z = d.delta;
+	const Fighter* f = d.Find(d.boss.fighter);
+	const Vec3& to = z.hand ? right : left;
+	if (!f) { return to; }
+	const Vec3 out = YawDir(f->yaw) * 40.f + Vec3(0.f, 0.f, 30.f);   // over the palm, and never behind his belly
+	if (z.pass == 0) { return to + out; }
+	const float gap = PassGap(d.boss.phase), u = Clamp01((f->t - kFirstPass - gap * static_cast<float>(z.pass - 1)) / (gap * 0.78f)), arc = std::sin(u * kPi);
+	const Vec3& from = z.hop ? to : z.hand ? left : right;
+	// The feint goes half of the way and drops back.
+	return (z.hop ? Mix(to, z.hand ? left : right, 0.42f * arc) : Mix(from, to, u)) + out + YawDir(f->yaw) * (55.f * arc) + Vec3(0.f, 0.f, 95.f * arc);
+}
+
 void FarB::Rules(Duel& d, Fighter& f, float dt)
 {
 	d.delta.t += dt;
