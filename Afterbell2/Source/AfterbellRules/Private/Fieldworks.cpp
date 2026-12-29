@@ -195,7 +195,7 @@ void IcePlate(B& b, bool cracked)
 		if (cracked && i % 2 == 0) { b.Limb(Mat::StoneDark, {{heart + gap + Vec3(0.f, 0.f, 1.f), 2.6f}, {Mix(heart, p, 0.5f) + Vec3(r.R(-9.f, 9.f), r.R(-9.f, 9.f), 1.2f), 2.f}, {p + Vec3(0.f, 0.f, 1.f), 1.f}}, 4); }
 	}
 	for (int i = 0; i < (cracked ? 4 : 7); ++i) { const Vec3 at = YawDir(r.R(0.f, 360.f)) * r.R(20.f, 90.f); b.Ball(Mat::Snow, at, {r.R(10.f, 26.f), r.R(8.f, 20.f), 2.f}, 8, 4); }
-	b.SolidBox({0.f, 0.f, -14.f}, {104.f, 130.f, 14.f});
+	b.SolidBox({0.f, 0.f, -14.f}, {104.f, 130.f, 14.f}, {}, ST_Ice);
 }
 /** Lashed logs with a low rail. The deck is at zero. */
 void RaftPiece(B& b)

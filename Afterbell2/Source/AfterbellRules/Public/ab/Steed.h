@@ -51,7 +51,7 @@ public:
 	void Halt(const Vec3& at, float facing, const Vec3& speed);
 	void Wait(const Vec3& at, float facing);
 	/** A few steps at a walk, for an animal that is making up its mind. No more than four metres. */
-	void Stroll(const Vec3& to, float pace) { goal = to; cruise = pace; marked = false; late = 0.f; Enter(Ride::Coming); }
+	void Stroll(const Vec3& to, float pace) { goal = to; cruise = pace; marked = runs = false; late = 0.f; Enter(Ride::Coming); }
 	void Leave();
 	void Tick(float dt, const World& w, const IWorldProbe& p, const Vec3& hero);
 	bool Near(const Vec3& hero) const { return (state == Ride::Waiting || (state == Ride::Coming && t > 0.4f)) && Dist2D(hero, pos) < kReach && std::fabs(hero.z - pos.z) < 130.f; }
@@ -60,5 +60,6 @@ public:
 private:
 	void Enter(Ride r) { state = r; t = 0.f; }
 	float cruise = 1200.f, facing = 0.f, far_ = 0.f, late = 0.f;
+	bool runs = false;                           // on its own after a jump from the saddle: it stops where something stands in the way
 };
 } // namespace ab

@@ -165,7 +165,16 @@ void Game::MarksReady(const Pad& pad)
 	const int under = world->LooseUnder(stride.pos);
 	const bool afloat = (under >= kIceKey && under < kWallKey) || (under >= kMarkKey && under < kWorksKey && world->marks[static_cast<size_t>(under - kMarkKey)].kind == MarkKind::Raft);
 	duel.waterline = afloat ? 1.0e9f : WaterLevel(stride.pos) + (marks.ice.empty() ? 0.f : 14.f);
-	if (steed.Out() && !Riding()) { for (const float s : {-75.f, 0.f, 75.f}) { duel.bystanders.push_back(steed.pos + YawDir(steed.yaw) * s); } }
+	for (const Steed* s : {&steed, &guest})
+	{
+		if (!s->Out() || s->state == Ride::Ridden) { continue; }
+		for (const float k : {-75.f, 0.f, 75.f})
+		{
+			duel.bystanders.push_back(s->pos + YawDir(s->yaw) * k);
+			// Nor where one is about to stand.
+			if (s->state == Ride::Coming) { duel.bystanders.push_back(s->goal + Norm(Flat(s->goal - s->pos), YawDir(s->yaw)) * k); }
+		}
+	}
 	for (size_t i = 0; i < world->things.size(); ++i)
 	{
 		const Thing& t = world->things[i];
@@ -306,8 +315,9 @@ void Game::MarksTick(float dt)
 		if (s.on)
 		{
 			s.t += dt;
-			// It drifts as long as nobody stands on it.
-			if (m.kind == MarkKind::Raft && s.held < 1.0e6f && world->LooseUnder(stride.pos) != kMarkKey + static_cast<int>(i)) { s.held += kDrift * dt; if (s.held > Dist2D(m.pos, m.goal) + 60.f) { s.held = 1.0e7f; } }
+			// It drifts as long as nobody stands on it, on two feet or four.
+			const auto Bears = [&](const Vec3& feet) { return world->LooseUnder(feet) == kMarkKey + static_cast<int>(i); };
+			if (m.kind == MarkKind::Raft && s.held < 1.0e6f && !Bears(stride.pos) && !(steed.Out() && Bears(steed.pos)) && !(guest.Out() && Bears(guest.pos))) { s.held += kDrift * dt; if (s.held > Dist2D(m.pos, m.goal) + 60.f) { s.held = 1.0e7f; } }
 			if (!m.field.empty() && (m.field != trial.id || s.t > kFieldHold)) { s = {}; if (m.field == trial.id) { events.push_back({Ev::Worked, m.Heart(), YawDir(m.yaw), static_cast<int>(m.kind), 3, m.size, ""}); } }
 			continue;
 		}
@@ -323,6 +333,7 @@ void Game::MarksTick(float dt)
 	}
 	Ice(dt);
 	Solids();
+	Herd(dt);
 	// Said once for each kind in a sitting, when there is time to read it.
 	if (markNear >= 0 && !duel.InFight() && !trial.On() && hinting)
 	{
@@ -339,7 +350,8 @@ void Game::Ice(float dt)
 	const int under = stride.grounded && !marks.ice.empty() ? world->LooseUnder(stride.pos) : -1;
 	// While she is in the air over a ford the count stands still, so jumping as it goes is no worse than standing.
 	const bool above = !stride.grounded && marks.bank >= 0 && stride.gait != Gait::Swim && PointSeg(Flat(stride.pos), Flat(world->marks[static_cast<size_t>(marks.bank)].pos), Flat(world->marks[static_cast<size_t>(marks.bank)].goal)) < 260.f;
-	if (!above) { marks.footing = std::max(0.f, marks.footing - dt); }
+	const bool swings = duel.hero.warping;       // into the saddle or out of it: that is decided when she sits or stands
+	if (!above && !swings) { marks.footing = std::max(0.f, marks.footing - dt); }
 	if (under >= kIceKey && under < kWallKey)
 	{
 		const int on = (under - kIceKey) / kFloes;
@@ -358,14 +370,15 @@ void Game::Ice(float dt)
 		if (!e.cracked && e.t > kIceCrack) { e.cracked = true; events.push_back({Ev::Thaw, e.pos, {}, key, 0, e.yaw, ""}); }
 		if (e.t >= kIceTime)
 		{
-			// A horse left standing on it goes to the nearer bank.
-			if (steed.Out() && !Riding() && world->LooseUnder(steed.pos) == key)
+			// An animal left standing on it goes to the nearer bank.
+			for (Steed* s : {&steed, &guest})
 			{
+				if (!s->Out() || s->state == Ride::Ridden || world->LooseUnder(s->pos) != key) { continue; }
 				const WorkMark& f = world->marks[static_cast<size_t>(e.mark)];
-				const bool far_ = Dist2D(steed.pos, f.goal) < Dist2D(steed.pos, f.pos);
+				const bool far_ = Dist2D(s->pos, f.goal) < Dist2D(s->pos, f.pos);
 				Vec3 p = far_ ? f.goal : f.pos;
 				p.z = World::Height(p.x, p.y);
-				steed.Wait(p, far_ ? f.yaw : f.yaw + 180.f);
+				Ashore(*s, p, far_ ? f.yaw : f.yaw + 180.f);
 			}
 			events.push_back({Ev::Thaw, e.pos, {}, key, 1, e.yaw, ""}); world->DropLoose(key); marks.ice.erase(marks.ice.begin() + static_cast<std::ptrdiff_t>(i));
 			continue;
@@ -373,7 +386,7 @@ void Game::Ice(float dt)
 		if (e.t >= 0.f) { world->SetLoose(key, Piece::IceSlab, e.pos, e.yaw); }
 		++i;
 	}
-	if (marks.bank < 0) { return; }
+	if (marks.bank < 0 || swings) { return; }
 	const WorkMark& m = world->marks[static_cast<size_t>(marks.bank)];
 	const float water = WaterLevel(stride.pos);
 	// Whoever steps off the side of a floe that still lies there has chosen to swim.
@@ -385,19 +398,57 @@ void Game::Ice(float dt)
 		const float z = probe->Ground(p + Vec3(0.f, 0.f, 150.f), 500.f);
 		if (z > -1e8f) { p.z = z; }
 		events.push_back({Ev::Thaw, stride.pos, {}, -1, 1, 0.f, "ashore"});
-		const Steed left = steed;
-		Place(p, far_ ? m.yaw : m.yaw + 180.f);
-		if (left.state == Ride::Waiting) { steed = left; }
+		const bool rode = Riding();
+		SetDown(p, far_ ? m.yaw : m.yaw + 180.f);
+		if (rode) { Ashore(steed, p, stride.yaw); }
 		marks.footing = 0.f; marks.leg = -1; marks.bank = -1;
-		Say(NoteKind::Toast, "The ice gave way", "The river sets Ren down on the bank.");
+		Say(NoteKind::Toast, "The ice gave way", rode ? "The river sets them both down on the bank." : "The river sets Ren down on the bank.");
 	}
 	else if (stride.gait == Gait::Swim) { marks.bank = -1; }
-	else if (stride.grounded && under < 0)
+	else if (stride.grounded && under < 0 && probe->Ground(stride.pos + Vec3(0.f, 0.f, 40.f), 120.f) > -1e8f)
 	{
 		// Over the water with dry feet, for the first time.
 		const Vec3& other = marks.side ? m.pos : m.goal;
 		if (Dist2D(other, stride.pos) < 420.f && prog.marks.insert(m.id).second) { GiveXp(60, m.name.c_str()); wantSave = true; }
 		marks.bank = -1;
+	}
+}
+
+void Game::Ashore(Steed& s, const Vec3& p, float yaw)
+{
+	const auto There = [&p](const Vec3& q) { return Dist2D(p, q) < 180.f; };
+	const Steed& other = &s == &steed ? guest : steed;
+	Vec3 to = p;
+	bool reach = false;
+	if ((There(stride.pos) || (other.Out() && There(other.pos))) && !Steed::FindSpot(*world, *probe, p, yaw, WaterLevel(p), to, reach, ShyOf(s.who) | ST_Ice)) { to = p; }
+	s.Wait(to, yaw);
+}
+
+/** What rises, drifts or melts under an animal that stands still, or beside it: it is not left in the air, in the river or in stone. */
+void Game::Herd(float dt)
+{
+	herdT = std::max(0.f, herdT - dt);
+	for (Steed* s : {&steed, &guest})
+	{
+		if (s->state != Ride::Waiting) { continue; }
+		const float z = probe->Ground(s->pos + Vec3(0.f, 0.f, 60.f), 3000.f), water = WaterLevel(s->pos);
+		// The bed of a river, or a shoal when the tide has come in.
+		const bool deep = z < water - HabitOf(s->who).ford - 45.f;
+		bool move = deep;
+		if (!move) { s->pos.z = std::max(z, s->pos.z - 520.f * dt); }
+		if (s == &guest && !meet.free) { continue; }          // held fast, or bound to a place
+		const auto Room = [&](float girth) { return probe->Free(s->pos + Vec3(0.f, 0.f, 62.f), girth, 130.f); };
+		if (!move && !Room(Steed::kGirth))
+		{
+			world->MuteLoose(kMarkKey, kWallKey + 9, true);
+			move = Room(Steed::kGirth);
+			world->MuteLoose(kMarkKey, kWallKey + 9, false);
+		}
+		Vec3 to;
+		bool reach = false;
+		if (!move || herdT > 0.f) { continue; }
+		if (!Steed::FindSpot(*world, *probe, s->pos, s->yaw, water, to, reach, ShyOf(s->who) | ST_Ice)) { herdT = 0.5f; continue; }
+		if (deep || !Room(44.f)) { s->Wait(to, s->yaw); } else { s->Stroll(to, 300.f); }
 	}
 }
 

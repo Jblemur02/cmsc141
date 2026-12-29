@@ -99,8 +99,17 @@ void Game::Meetings(float dt)
 	}
 	if (!meet.On() || !guest.Out()) { return; }
 	const float d = Dist2D(guest.pos, stride.pos), pace = Len2D(stride.vel);
-	const bool loud = Riding() || pace > 330.f || duel.InFight() || duel.hero.act == Act::Attack;
+	// A cast is heard a moment after it is seen, so nothing shies into a wall that is only just coming up.
+	const bool cast = duel.hero.act == Act::Cast && duel.hero.t > 0.08f;
+	const bool loud = Riding() || pace > 330.f || duel.InFight() || duel.hero.act == Act::Attack || cast;
 	meet.wait -= dt;
+	if (!cast) { meet.jolt = false; }
+	else if (!meet.jolt && d < 760.f)
+	{
+		// It stops a walk that had begun.
+		meet.jolt = true; meet.wait = 0.f;
+		if (meet.free && guest.state == Ride::Coming) { guest.Wait(guest.pos, guest.yaw); }
+	}
 	if (!meet.free)
 	{
 		// Held fast, or bound to a place. It only shies.
@@ -134,7 +143,7 @@ bool Game::Clear(const Vec3& a, const Vec3& b) const
 {
 	const Vec3 up(0.f, 0.f, 110.f);
 	const float z = probe->Ground(b + Vec3(0.f, 0.f, 120.f), 320.f);
-	return z > -1e8f && std::fabs(z - a.z) < 130.f && probe->Free({b.x, b.y, z + 62.f}, 46.f, 130.f) && !probe->Ray(a + up, Vec3(b.x, b.y, z) + up).hit;
+	return z > -1e8f && std::fabs(z - a.z) < 130.f && probe->Free({b.x, b.y, z + 62.f}, 46.f, 130.f) && probe->Reach(a + up, Vec3(b.x, b.y, z) + up, 40.f) >= 1.f;
 }
 
 bool Game::MeetPrompt()

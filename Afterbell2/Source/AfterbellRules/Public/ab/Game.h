@@ -50,6 +50,7 @@ struct Meeting
 	float wait = 0.f, look = 0.f;
 	bool free = false;                   // it can come closer: nothing holds it any more
 	bool told = false;
+	bool jolt = false;                   // it has shied at the cast that is going on
 	bool On() const { return who != Mount::Count; }
 };
 /** Where Introduce put an animal. It stays there through journeys, rests and deaths until it is won. */
@@ -217,7 +218,10 @@ public:
 	double Clock() const { return clock; }
 
 private:
+	/** Somewhere else altogether: no animal comes along, and every one of them has rested. */
 	void Place(const Vec3& p, float yaw);
+	/** Only Ren, a few steps away. What stands about her stays. */
+	void SetDown(const Vec3& p, float yaw);
 	void ApplyLoadout();
 	void ApplyWorld();
 	void Say(NoteKind k, std::string a, std::string b = {}) { notes.push_back({k, std::move(a), std::move(b)}); }
@@ -266,6 +270,9 @@ private:
 	bool Answers(size_t i, float dt);
 	void Freeze(size_t i);
 	void Ice(float dt);
+	/** Puts an animal on the bank at `p`, beside whoever stands there already. */
+	void Ashore(Steed& s, const Vec3& p, float yaw);
+	void Herd(float dt);
 	void Solids();
 	void Bowls();
 	void StartField(const Thing& t);
@@ -287,6 +294,7 @@ private:
 	Vec3 postPos;
 	Vec3 dry;                            // the last place a ridden horse stood with dry feet
 	float crowdT = 0.f, crowd = 1e9f, noise = 0.f;
+	float herdT = 0.f;                   // until an animal in a bad place looks for a better one again
 	float mountT = 0.f;                  // a mount key pressed a little early
 	std::vector<Vec3> lamps, reeds;      // from the placed pieces
 	float litT = 0.f, litWant = 0.85f;

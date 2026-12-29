@@ -39,9 +39,15 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 
 void Game::Place(const Vec3& p, float yaw)
 {
+	SetDown(p, yaw);
+	steed.Reset(); guest.Reset(); meet = Meeting(); footing.Fresh();
+}
+
+void Game::SetDown(const Vec3& p, float yaw)
+{
 	stride.Reset(p, yaw);
-	steed.Reset(); guest.Reset(); meet = Meeting(); footing.Fresh(); wheel = 0;
-	duel.hero.pos = p; duel.hero.yaw = yaw; duel.hero.vel = duel.hero.push = {};
+	wheel = 0;
+	duel.hero.pos = p; duel.hero.yaw = yaw; duel.hero.vel = duel.hero.push = {}; duel.hero.warping = false;
 	lens.Snap(p, yaw);
 	lock.Release();
 	placed = true;
@@ -889,7 +895,8 @@ void Game::Wheel(float dt, const Pad& pad)
 	if (wheel == 0) { return; }
 	const int was = wheel, pick = wheelPick;
 	wheel = 0; wheelPick = -1;
-	if (pick < 0 || !can) { return; }
+	// The second form closes the wheel as well: that is a cast, and no choice.
+	if (pick < 0 || !can || pad.cast) { return; }
 	if (was == 1)
 	{
 		const Element e = static_cast<Element>(pick);
@@ -918,6 +925,7 @@ void Game::RideKey()
 	if (Riding()) { StepDown(); return; }
 	if (steed.Near(stride.pos) && steed.state != Ride::Leaving)
 	{
+		if (trial.On()) { Say(NoteKind::Denied, std::string(GetMount(steed.who).name) + " waits here", "This trial is run on foot."); return; }
 		// Beside her the key means one thing. A press in mid-step is kept for a moment.
 		if (stride.grounded && !stride.Busy() && (h.act == Act::Free || h.act == Act::Guard || h.act == Act::Attack)) { mountT = 0.f; MountUp(); }
 		else if (mountT <= 0.f) { mountT = 0.5f; }
@@ -941,7 +949,7 @@ void Game::Whistle()
 	Vec3 spot;
 	bool reach = false;
 	const float water = World::Height(stride.pos.x, stride.pos.y) > WaterLevel(stride.pos) ? -1e9f : WaterLevel(stride.pos);
-	if (!Steed::FindSpot(*world, *probe, stride.pos, lens.yaw, water, spot, reach, ShyOf(prog.mount))) { No("There is no open ground near enough."); return; }
+	if (!Steed::FindSpot(*world, *probe, stride.pos, lens.yaw, water, spot, reach, ShyOf(prog.mount) | ST_Ice)) { No("There is no open ground near enough."); return; }
 	if (steed.Out() && steed.who != prog.mount) { SendOff(); }
 	if (guest.who == prog.mount && guest.Out() && !meet.On()) { steed = guest; steed.Wait(guest.pos, guest.yaw); guest.Reset(); }   // called back on its way out
 	steed.who = prog.mount;

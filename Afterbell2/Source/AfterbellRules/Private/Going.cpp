@@ -32,6 +32,7 @@ const char* Refusal(Going g)
 
 Going GoingAt(const Vec3& p, uint32_t tags, float water)
 {
+	if (tags & ST_Ice) { return Going::Firm; }          // whatever lies on the bed below it
 	if (tags & ST_Mud) { return Going::Mud; }
 	if (tags & ST_Scree) { return Going::Scree; }
 	if (tags & ST_Trail) { return Going::Trail; }
@@ -51,6 +52,7 @@ Going GoingAt(const Vec3& p, uint32_t tags, float water)
 
 Stuff StuffAt(const Vec3& p, uint32_t tags, float water)
 {
+	if (tags & ST_Ice) { return Stuff::Stone; }
 	if (tags & ST_Mud) { return Stuff::Mud; }
 	if ((tags & ST_Water) || water > p.z + 1.f) { return Stuff::Water; }
 	if (tags & (ST_Trail | ST_Beam)) { return Stuff::Wood; }

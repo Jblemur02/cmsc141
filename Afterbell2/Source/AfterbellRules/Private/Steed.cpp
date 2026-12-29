@@ -73,7 +73,7 @@ bool Steed::FindSpot(const World& w, const IWorldProbe& p, const Vec3& at, float
 
 void Steed::Come(const World& w, const IWorldProbe& p, const Vec3& spot, float cameraYaw, float water, bool mark)
 {
-	goal = spot; marked = mark; turn = 0.f; late = 0.f;
+	goal = spot; marked = mark; turn = 0.f; late = 0.f; runs = false;
 	if (state == Ride::Waiting || state == Ride::Coming)
 	{
 		// Already close: she simply walks over.
@@ -116,7 +116,7 @@ void Steed::Halt(const Vec3& at, float face, const Vec3& speed)
 	pos = at; yaw = face; vel = Flat(speed); marked = false;
 	goal = at + Norm(Flat(speed), YawDir(face)) * std::min(Len2D(speed) * 0.42f, 760.f);
 	cruise = std::max(Len2D(speed), 300.f);
-	late = 0.f;
+	late = 0.f; runs = true;
 	Enter(Ride::Coming);
 	t = 1.f;
 }
@@ -139,6 +139,7 @@ void Steed::Tick(float dt, const World& w, const IWorldProbe& p, const Vec3& her
 		const Vec3 q = pos + vel * dt;
 		const float g = p.Ground({q.x, q.y, pos.z + 100.f}, 420.f);
 		if (g < -1e8f || (g < pos.z - 160.f) || !p.Free({q.x, q.y, g + 62.f}, 44.f, 130.f)) { vel = {}; return false; }
+		if (runs && p.Ray(q + Vec3(0.f, 0.f, 90.f), q + Vec3(0.f, 0.f, 90.f) + YawDir(yaw) * 125.f).hit) { vel = {}; return false; }
 		pos = {q.x, q.y, g > pos.z ? Damp(pos.z, g, 18.f, dt) : std::max(g, pos.z - 520.f * dt)};
 		if (g > pos.z + 40.f) { pos.z = g - 40.f; }
 		return true;
@@ -155,7 +156,7 @@ void Steed::Tick(float dt, const World& w, const IWorldProbe& p, const Vec3& her
 		late = ok ? 0.f : late + dt;
 		if (d < 34.f || (t > 1.6f && Len(vel) < 30.f && d < 160.f)) { vel = {}; facing = yaw; Enter(Ride::Waiting); break; }
 		// Something stood in the way. She turns up at the spot all the same.
-		if (late > 0.35f || t > 3.0f) { if (Dist2D(pos, goal) > 60.f) { pos = goal; } vel = {}; facing = yaw; Enter(Ride::Waiting); }
+		if (late > 0.35f || t > 3.0f) { if (!runs && Dist2D(pos, goal) > 60.f) { pos = goal; } vel = {}; facing = yaw; Enter(Ride::Waiting); }
 		break;
 	}
 	case Ride::Waiting:
