@@ -15,6 +15,7 @@ Mat FarTread(float x, float y, float n);
 
 /** The two shafts of the quarry lifts, 16 m wide: where they lie north of the middle, and where each begins east of it. */
 constexpr float kDropX = -968.f, kDropTop = 4445.f, kDropMid = 4523.f, kDropEnd = 4588.f;
+constexpr float kDropHead = 106.2f, kDropLip = 66.6f; // the ground at the head of each
 
 float FarHeight(float x, float y);
 /** Level of standing water there. The sea is zero. */

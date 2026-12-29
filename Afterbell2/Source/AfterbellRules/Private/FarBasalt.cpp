@@ -39,7 +39,7 @@ void FarBasalt(World& w)
 	// The Long Drop. A pair of cars on one rope takes a rider down the first shaft. In the second the rope has parted,
 	// and the way goes from one stranded car to the next, along a line of lamps, to the cradle that still runs.
 	{
-		const float head = World::Height(kDropX * kM, (kDropTop - 2.f) * kM), ledge = World::Height(kDropX * kM, (kDropTop + 20.f) * kM), lip = World::Height(kDropX * kM, (kDropMid - 2.f) * kM), floor = World::Height(kDropX * kM, (kDropMid + 20.f) * kM);
+		const float head = kDropHead * kM, ledge = World::Height(kDropX * kM, (kDropTop + 20.f) * kM), lip = kDropLip * kM, floor = World::Height(kDropX * kM, (kDropMid + 20.f) * kM);
 		s.PutAt(Piece::LiftFrame, {kDropX * kM, kDropTop * kM + 20.f, head + 4.f}, 90.f);
 		Carrier c;
 		c.id = "lift-rim"; c.name = "rim lift"; c.region = Region::BasaltMarch; c.car = Piece::LiftCar; c.cars = 2; c.yaw = 90.f; c.speed = 260.f; c.half = {220.f, 200.f, 0.f};

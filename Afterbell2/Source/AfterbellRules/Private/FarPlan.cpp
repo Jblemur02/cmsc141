@@ -331,6 +331,10 @@ void FarWorks(float x, float y, Lie& l)
 	if (!roads) { Pave(); }
 	// The Long Drop: two shafts cut through the benches of the quarry, sheer at their heads, for the counterweight lifts.
 	if (std::fabs(x - kDropX) < 8.f && y > kDropTop && y < kDropEnd) { l.h = std::min(l.h, y < kDropMid ? 67.65f : 30.5f); }
+	// The ground is graded down to the sill at each head, so that a cart can be rolled onto it.
+	const float aside = 0.7f * std::max(0.f, std::fabs(x - kDropX) - 7.f);
+	if (aside < 6.f && y > kDropTop - 20.f && y <= kDropTop) { l.h = std::min(l.h, kDropHead + aside + 0.28f * std::max(0.f, kDropTop - 3.6f - y)); }
+	if (aside < 6.f && y > kDropMid - 20.f && y <= kDropMid) { l.h = std::min(l.h, kDropLip + aside + 0.28f * std::max(0.f, kDropMid - 3.6f - y)); }
 	// Works that cross a flooded field are kept dry by a low bank.
 	if (l.water > 0.f && made > 0.f && bare > l.water - 0.6f)
 	{
