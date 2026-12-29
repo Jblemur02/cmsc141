@@ -264,6 +264,7 @@ void Duel::ReedBaskets(Fighter& f, float dt)
 		d.stage = 2; d.t = 0.f; d.span = boss.phase > 0 ? 9.f : 10.f; stepT = 0.f;
 		return;
 	}
+	if (d.wrong) { ReedOmen(d.spot, 240.f, 0.85f, 15.f, 30.f, SF_Heavy, f.id, "thorns"); }
 	if (f.Open() || !f.hidden) { Out(pause); return; }
 	// They glide round the middle. In the second half every other one goes against the rest, and all of them stop to listen.
 	const bool halt = boss.phase > 0 && std::fmod(d.t, 2.0f) > 1.35f;
@@ -301,9 +302,8 @@ bool Duel::ReedProp(Prop& p, const Strike& s, const Vec3& from, float yaw, uint3
 	hitStop = std::max(hitStop, 0.03f);
 	const Vec3 at = p.pos;
 	Emit(Ev::PropBroken, at, {}, p.id, static_cast<int>(p.kind), 0.f, "basket");
-	reed.wrong = true;
-	// `p` may move when the list grows, so nothing below touches it.
-	ReedOmen(at, 240.f, 0.85f, 15.f, 30.f, SF_Heavy, boss.fighter, "thorns");
+	// Whoever strikes is still going through the list of things here, so the thorns are put into it by ReedBaskets.
+	reed.wrong = true; reed.spot = at;
 	return true;
 }
 
@@ -346,7 +346,7 @@ void Duel::ReedVolleys(Fighter& f)
 	d.entries.erase(d.entries.begin());
 	if (!unhurt)
 	{
-		if (d.clean > 0) { boss.line = "An error, in his favour"; boss.lineT = 1.6f; }
+		if (d.clean > 0) { boss.line = "An error, in his favor"; boss.lineT = 1.6f; }
 		d.clean = 0;
 		f.guard = std::min(f.maxGuard, f.guard + f.maxGuard * 0.25f);
 		return;
@@ -930,8 +930,9 @@ void Duel::ReedTick(float dt)
 			}
 		}
 	}
-	for (ReedArms::Debt& b : a.debts)
+	for (size_t i = 0; i < a.debts.size(); ++i)
 	{
+		ReedArms::Debt& b = a.debts[i];
 		if (!b.loose) { continue; }
 		b.t += dt;
 		if (b.t < 0.f) { continue; }
@@ -943,7 +944,9 @@ void Duel::ReedTick(float dt)
 		b.pos = Mix(b.from, to, k) + Vec3(0.f, 0.f, 4.f * k * (1.f - k) * (180.f + 0.16f * Dist(b.from, to)));
 		if (k < 1.f) { continue; }
 		b.t = b.span + 1.f;
-		if (HurtFoe(*f, Blow(100.f, 17.f * ModValue(ModEffect::AwakenDamage, 1.f), 7.f, SF_Chain, 60.f), b.from, nextSerial++, 0, false, 1.f, 1.f)) { TrialMark(Weapon::LedgerBow, ++a.settled); }
+		const Vec3 from = b.from;
+		// The last one can end the fight, and that clears the list: nothing below looks at `b` again.
+		if (HurtFoe(*f, Blow(100.f, 17.f * ModValue(ModEffect::AwakenDamage, 1.f), 7.f, SF_Chain, 60.f), from, nextSerial++, 0, false, 1.f, 1.f)) { TrialMark(Weapon::LedgerBow, ++a.settled); }
 	}
 	a.debts.erase(std::remove_if(a.debts.begin(), a.debts.end(), [](const ReedArms::Debt& b) { return b.loose && b.t > b.span; }), a.debts.end());
 }

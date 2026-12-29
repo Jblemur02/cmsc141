@@ -354,6 +354,17 @@ static void Stones()
 		s.in.crouched = false; for (int k = 0; k < 20; ++k) { s.in.move = {0.f, 1.f, 0.f}; s.in.sprinting = true; s.Tick(); }
 		CHECKM(quiet > 1200.f && Dist2D(s.d.reed.ear, s.d.hero.pos) < 30.f, "crept past it %.0f cm wide of the mark, ran and it knew within %.0f", D(quiet), D(Dist2D(s.d.reed.ear, s.d.hero.pos)));
 	}
+	int wide = 0, aimed = 0, all = 0;
+	for (const BossMove& m : GetBoss(Boss::CaveListener).moves)
+	{ // Its cuts go to the last sound as well. She lies low beside it, and they fall where the noise was.
+		if (m.weight <= 0.f || m.move.strikes.empty() || m.move.turn <= 0.f) { continue; }
+		Scene s(5); s.Begin(Boss::CaveListener, 2400.f); s.d.invincible = true; s.d.reed.wait = 99.f; Fighter& f = s.F(); s.Clear();
+		f.pos = {}; f.yaw = 30.f; s.d.hero.pos = YawDir(110.f) * 330.f; s.d.reed.ear = YawDir(0.f) * 1500.f; s.in.crouched = true;
+		f.act = Act::Attack; f.mv = &m.move; f.mvIndex = 0; f.t = 0.f; f.hold = m.move.total; f.serial = 91000u;
+		while (f.act == Act::Attack && f.t < m.move.FirstHit() - 0.02f) { s.Tick(); }
+		++all; wide += std::fabs(Wrap180(f.yaw - DirYaw(s.d.hero.pos - f.pos))) > 60.f; aimed += std::fabs(Wrap180(f.yaw - DirYaw(s.d.reed.ear - f.pos))) < 25.f;
+	}
+	CHECKM(all >= 3 && wide == all && aimed == all, "of %d blows %d go to the sound and %d pass her by", all, aimed, wide);
 	for (int late = 0; late < 2; ++late)
 	{
 		int masked = 0, bare = 0, falls = 0; float took[2] = {}; const int n = 8;
@@ -603,14 +614,6 @@ static void Extras()
 
 // ---- In the game itself, through the keys
 
-/** A level circle that exists, lent to one guardian until somebody has built his own. */
-static void Lend(Rig& r, Boss who)
-{
-	const Arena level = r.world.arenas[static_cast<int>(Boss::AntlerKing)];
-	for (Arena& a : r.world.arenas) { a.gate = a.pos; }
-	Arena& a = r.world.arenas[static_cast<int>(who)]; a = level; a.boss = who;
-	r.g.NewGame(); r.g.SkipIntro(); r.g.view = {};
-}
 static bool Enter(Rig& r, Boss who)
 {
 	const Arena& a = r.world.arenas[static_cast<int>(who)];
@@ -633,7 +636,7 @@ static void Place()
 {
 	for (const Boss who : kReed)
 	{
-		Rig r; Lend(r, who); Effects fx; std::unique_ptr<Cast> cast(new Cast);
+		Rig r; r.Lend(who); Effects fx; std::unique_ptr<Cast> cast(new Cast);
 		CHECKM(Enter(r, who), "%s wakes when she walks in", GetBoss(who).name);
 		// Fights through the Pad, with everything drawn. Whatever she does, the guardian and his arena are on the screen.
 		int frames = 0, seen = 0, falls = 0, most = 0, lit = 0; bool finite = true; std::set<int> stages; size_t bodies = 0, models = 0;
@@ -666,7 +669,7 @@ static void Place()
 	}
 	for (const Boss who : kReed)
 	{ // She falls in the middle of it. Nothing of the arena is left, she stands at the gate, and he begins again from the beginning.
-		Rig r; Lend(r, who); CHECK(Enter(r, who));
+		Rig r; r.Lend(who); CHECK(Enter(r, who));
 		r.g.duel.invincible = true; for (int i = 0; i < 60 * 30 && r.g.duel.reed.stage < 2 && who != Boss::SandAuditor; ++i) { r.Tick(); }
 		r.g.duel.invincible = false; r.g.duel.hero.hp = 1.f; r.g.duel.hero.invuln = 0.f; Strike s; s.damage = 50.f; s.guard = 50.f; s.flags = SF_Unblockable; r.g.duel.Hit(s, r.g.stride.pos + Vec3(80.f, 0.f, 0.f), nullptr);
 		for (int i = 0; i < 400 && r.g.phase != Phase::Dead; ++i) { r.Tick(); }
@@ -681,7 +684,7 @@ static void Place()
 static void Saddle()
 {
 	{ // The Herdsman lets a horse in, whoever is on it.
-		Rig r; Lend(r, Boss::CopperHerdsman); const Arena& a = r.world.arenas[static_cast<int>(Boss::CopperHerdsman)];
+		Rig r; r.Lend(Boss::CopperHerdsman); const Arena& a = r.world.arenas[static_cast<int>(Boss::CopperHerdsman)];
 		r.Teleport(a.gate, DirYaw(a.pos - a.gate)); r.Run(0.5f); CHECK(Mount_(r));
 		for (int i = 0; i < 600 && !r.g.duel.boss.Active(); ++i) { Pad p; p.move = Norm(Flat(a.pos - r.g.stride.pos)); r.Tick(p); }
 		CHECKM(r.g.duel.boss.Active() && r.g.stride.Riding() && r.g.steed.state == Ride::Ridden, "she rides in and stays up");
@@ -706,15 +709,15 @@ static void Saddle()
 		CHECKM(out && open && fast > 900.f, "ridden round at %.0f and opened on foot", D(fast));
 	}
 	{ // Whistling inside works for him, and for nobody else.
-		Rig r; Lend(r, Boss::CopperHerdsman); CHECK(Enter(r, Boss::CopperHerdsman)); CHECK(r.Said(NoteKind::Toast, "will come in here") == 1);
+		Rig r; r.Lend(Boss::CopperHerdsman); CHECK(Enter(r, Boss::CopperHerdsman)); CHECK(r.Said(NoteKind::Toast, "will come in here") == 1);
 		r.g.duel.invincible = true; Pad p; p.mount = true; r.Tick(p); CHECK(r.g.steed.Out() && r.Said(NoteKind::Denied, "cannot come") == 0);
-		Rig o; Lend(o, Boss::LockWarden); const Arena& a = o.world.arenas[static_cast<int>(Boss::LockWarden)];
+		Rig o; o.Lend(Boss::LockWarden); const Arena& a = o.world.arenas[static_cast<int>(Boss::LockWarden)];
 		o.Teleport(a.gate, DirYaw(a.pos - a.gate)); o.Run(0.5f); CHECK(Mount_(o));
 		for (int i = 0; i < 600 && !o.g.duel.boss.Active(); ++i) { Pad q; q.move = Norm(Flat(a.pos - o.g.stride.pos)); o.Tick(q); }
 		CHECK(o.g.duel.boss.Active() && !o.g.stride.Riding()); o.g.duel.invincible = true; Pad q; q.mount = true; o.Tick(q); CHECK(o.Said(NoteKind::Denied, "cannot come") == 1);
 	}
 	{ // The lock lets go when the Basket Maker hides, and finds her again.
-		Rig r; Lend(r, Boss::BasketMaker); CHECK(Enter(r, Boss::BasketMaker)); r.g.duel.invincible = true; const int id = r.g.duel.boss.fighter; CHECK(r.g.lock.id == id);
+		Rig r; r.Lend(Boss::BasketMaker); CHECK(Enter(r, Boss::BasketMaker)); r.g.duel.invincible = true; const int id = r.g.duel.boss.fighter; CHECK(r.g.lock.id == id);
 		int i = 0; for (; i < 60 * 40 && r.g.duel.reed.stage != 2; ++i) { r.Tick(); if (r.g.duel.reed.stage < 2 && r.g.lock.id < 0) { r.g.lock.id = id; } }
 		r.Tick(); r.Tick(); CHECK(r.g.duel.reed.stage == 2 && r.g.lock.id < 0);
 		for (i = 0; i < 60 * 14 && r.g.duel.reed.stage == 2; ++i) { r.Tick(); if (r.g.duel.reed.stage == 2) { CHECK(r.g.lock.id < 0); } }
@@ -773,6 +776,34 @@ static void Bodies()
 	}
 }
 
+/** A cut goes through the list of things in the arena. Nothing it does may put another thing into that list meanwhile. */
+static void Lists()
+{
+	Scene s; s.Begin(Boss::BasketMaker, 2400.f); CHECK(s.Until(2));
+	const Prop* wrong = nullptr; for (const Prop& p : s.d.props) { if (p.kind == PropKind::Basket && !p.open && !wrong) { wrong = &p; } }
+	CHECK(wrong); if (!wrong) { return; }
+	// Something else that can be cut, in the same place and later in the list, which has no room left.
+	const Vec3 at = wrong->pos; const float radius = wrong->radius;
+	Prop web = *wrong; web.kind = PropKind::WebAnchor; web.id = 90001; web.hp = 500.f; s.d.props.push_back(web); s.d.props.shrink_to_fit();
+	s.Cut(at, radius);
+	float left = 0.f; int omens = 0; for (const Prop& p : s.d.props) { if (p.id == 90001) { left = p.hp; } omens += p.kind == PropKind::Omen; }
+	CHECKM(left < 500.f && omens == 1, "the cut that opened a basket reached what stood behind it (%.0f left, %d marks)", D(left), omens);
+	{ // What is owed can end the fight in the middle of being paid, and the end of a fight tears up the list.
+		Scene b; b.Wield(Weapon::LedgerBow); b.Begin(Boss::SandAuditor, 2400.f); b.Wake(); b.d.hero.pos = {-300.f, 0.f, 0.f}; Fighter& f = b.F(); f.hp = 3.f;
+		for (int i = 0; i < 24; ++i) { ReedArms::Debt e; e.pos = e.was = e.from = f.pos + Vec3(60.f * static_cast<float>(i % 5), 0.f, 200.f); e.loose = i % 2 == 0; e.target = f.id; e.span = 0.2f; b.d.reedArms.debts.push_back(e); }
+		b.Run(1.f); CHECKM(b.seen[Ev::BossDown] == 1 && b.d.reedArms.debts.empty(), "he falls once (%d) and nothing is owed (%zu)", b.seen[Ev::BossDown], b.d.reedArms.debts.size());
+	}
+	// An arrow that has cut something has found its mark, and nobody owes it.
+	size_t owed[2] = {};
+	for (int k = 0; k < 2; ++k)
+	{
+		Scene b; b.Wield(Weapon::LedgerBow); b.Wake(); b.d.hero.pos = {}; b.in.aimYaw = 0.f;
+		if (k) { Prop p; p.kind = PropKind::WebAnchor; p.id = 90002; p.pos = {500.f, 0.f, 0.f}; p.radius = 170.f; p.height = 400.f; p.hp = 900.f; p.life = 1e9f; b.d.props.push_back(p); }
+		b.in.light = true; b.Run(2.5f); owed[k] = b.d.reedArms.debts.size();
+	}
+	CHECKM(owed[0] >= 3 && owed[1] < owed[0], "%zu arrows are owed after shooting past everything, %zu after hitting a thing", owed[0], owed[1]);
+}
+
 /** Won, carried, awake, counted and saved: the way one of these weapons goes through the whole game. */
 static void Trophy()
 {
@@ -797,7 +828,7 @@ int main(int argc, char** argv)
 	const std::string only = argc > 1 ? argv[1] : "";
 	struct Part { const char* name; void (*run)(); };
 	const Part parts[] = {{"bodies", Bodies}, {"fair", Fair}, {"rough", Rough}, {"locks", Locks}, {"baskets", Baskets}, {"volleys", Volleys}, {"herd", Herd}, {"cracks", Cracks}, {"stones", Stones}, {"contest", Contest},
-		{"fork", Fork}, {"whip", Whip}, {"ledger", Ledger}, {"crook", Crook}, {"ram", Ram}, {"picks", Picks}, {"extras", Extras}, {"place", Place}, {"saddle", Saddle}, {"trophy", Trophy}};
+		{"fork", Fork}, {"whip", Whip}, {"ledger", Ledger}, {"crook", Crook}, {"ram", Ram}, {"picks", Picks}, {"extras", Extras}, {"place", Place}, {"saddle", Saddle}, {"trophy", Trophy}, {"lists", Lists}};
 	for (const Part& p : parts) { if (only.empty() || only == p.name) { p.run(); } }
 	return Done("reed");
 }

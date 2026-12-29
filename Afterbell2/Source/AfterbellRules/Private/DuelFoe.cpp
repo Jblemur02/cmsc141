@@ -893,7 +893,9 @@ void Duel::ShotTick(float dt)
 				if (!p.alive || s.life <= 0.f || Dist2D(p.pos, s.pos) > p.radius + s.radius + 10.f || s.pos.z > p.pos.z + p.height || s.pos.z < p.pos.z - 20.f) { continue; }
 				Strike k;
 				k.shape = Shape::Disc; k.reach = 60.f; k.damage = s.damage; k.z0 = -300.f; k.z1 = 300.f;
-				if (StrikeProp(p, k, s.pos, 0.f, s.serial, 0.f, 1.f, 1.f) && !s.wave) { s.life = 0.f; }
+				if (!StrikeProp(p, k, s.pos, 0.f, s.serial, 0.f, 1.f, 1.f)) { continue; }
+				s.landed = true;      // a root is as good as a foe: this arrow is not owed
+				if (!s.wave) { s.life = 0.f; }
 			}
 		}
 		else if (SegSeg(a, b, hero.pos + Vec3(0.f, 0.f, hero.radius), hero.pos + Vec3(0.f, 0.f, hero.height - hero.radius), c1, c2) < s.radius + hero.radius)
