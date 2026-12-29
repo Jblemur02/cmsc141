@@ -296,7 +296,7 @@ void Game::Drain()
 		GearEvent(e);
 		switch (e.type)
 		{
-		case Ev::Kill: GiveXp(static_cast<int>(e.v), ""); prog.wardrobe.silver += 4 + static_cast<int>(e.v) / 12; break;
+		case Ev::Kill: GiveXp(static_cast<int>(e.v), ""); if (!trial.On()) { prog.wardrobe.silver += 4 + static_cast<int>(e.v) / 12; } break;
 		case Ev::Slay: if (static_cast<Way>(e.b) >= Way::Above && prog.wardrobe.Four(ArmorSet::NightHeron)) { lures = std::min(lures + 1, LureRoom()); } break;
 		case Ev::MasteryKill:
 		case Ev::EliteCounter:

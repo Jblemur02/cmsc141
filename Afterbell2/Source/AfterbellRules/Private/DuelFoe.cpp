@@ -880,13 +880,14 @@ void Duel::ShotTick(float dt)
 				if (!f.Alive() || f.act == Act::Dormant || s.life <= 0.f) { continue; }
 				const float d = SegSeg(a, b, f.pos + Vec3(0.f, 0.f, f.radius * 0.5f), f.pos + Vec3(0.f, 0.f, f.height), c1, c2);
 				if (d > s.radius + f.radius) { continue; }
+				// One that has gone through somebody is still inside him for a step or two.
+				if (std::find(f.hitBy.begin(), f.hitBy.end(), static_cast<uint64_t>(s.serial) << 6) != f.hitBy.end()) { continue; }
 				Strike k;
 				k.damage = s.damage; k.guard = s.guard; k.push = s.push;
 				k.flags = static_cast<uint16_t>(s.flags | (s.heavy ? SF_Heavy : 0) | (s.finisher ? SF_Finisher : 0));
 				const bool hit = HurtFoe(f, k, a, s.serial, 0, s.echo, 1.f, 1.f);
 				if (!s.wave && !s.spirit && FliesOn(s, f, hit)) { break; }
-				if (hit && s.pierce-- <= 0) { s.life = 0.f; }
-				else if (s.pierce <= 0 && !s.wave) { s.life = 0.f; }
+				if (s.pierce-- <= 0 && (hit || !s.wave)) { s.life = 0.f; }
 			}
 			for (Prop& p : props)
 			{

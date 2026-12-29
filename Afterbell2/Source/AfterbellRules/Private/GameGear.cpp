@@ -127,6 +127,8 @@ void Game::Credit(Home h, int n)
 
 void Game::GearEvent(const Event& e)
 {
+	// A ring of flags is practice. It can be entered again at once, so it neither pays nor proves anything.
+	if (trial.On()) { return; }
 	switch (e.type)
 	{
 	case Ev::Kill:
@@ -137,7 +139,7 @@ void Game::GearEvent(const Event& e)
 		if (chief)
 		{
 			Credit(Home::Head, 1); Work(Job::Elites, 1);
-			// Leaders who come to be beaten again and again, in a ring of flags, carry nothing.
+			// Those a guardian calls to its side carry nothing.
 			if (f->encounter >= 0) { prog.wardrobe.salvage += 2; Hunted(); }
 		}
 		break;
@@ -146,7 +148,10 @@ void Game::GearEvent(const Event& e)
 	case Ev::Slay: Work(Job::Takedowns, 1); break;
 	case Ev::Parry: Credit(Home::Bracers, 1); Work(Job::Parries, 1); break;
 	case Ev::Dodged: Credit(Home::Boots, 1); break;
-	case Ev::Cast: case Ev::Burst: if (e.b >= 0 && (e.type == Ev::Cast || e.a < kElements)) { Credit(Home::Charm, 1); Work(Job::Elements, 1); } break;
+	case Ev::Cast: case Ev::Burst:
+		// Practice posts feel nothing.
+		if (const Fighter* f = duel.Find(e.b); f && f->kind != Foe::Dummy) { Credit(Home::Charm, 1); Work(Job::Elements, 1); }
+		break;
 	case Ev::HealDone: if (e.b == 0) { Credit(Home::Pouch, 1); } break;
 	case Ev::Clack: for (const Fighter& f : duel.foes) { if (f.Alive() && !f.aware && !f.IsBoss() && f.kind != Foe::Dummy && f.act != Act::Dormant && Dist(f.pos, e.pos) < 1250.f) { Credit(Home::Pouch, 1); break; } } break;
 	default: break;
