@@ -570,8 +570,9 @@ void Game::Bosses()
 		const bool again = prog.Has(a.boss);
 		if ((again && rematch != b) || !BossReady(a.boss)) { continue; }
 		if (steed.Out()) { Unseat(a.gate, DirYaw(a.pos - a.gate)); Say(NoteKind::Toast, std::string(GetMount(steed.who).name) + " waits at the gate", ""); if (duel.hero.warping || !stride.grounded) { return; } }
-		duel.ClearFoes(kDummies); postBoss = false;
-		for (size_t i = 0; i < live.size(); ++i) { if (live[i].out && Dist2D(world->encounters[i].pos, a.pos) < a.radius + 2500.f) { duel.ClearFoes(static_cast<int>(i)); live[i].out = false; } }
+		// A guardian is fought alone. Patrols nearby come back later: sent away they are not beaten.
+		duel.ClearFoes(); duel.allies.clear(); postBoss = false;
+		for (Live& l : live) { l.out = false; }
 		const Vec3 to = Norm(Flat(stride.pos - a.pos), YawDir(a.yaw + 180.f));
 		Vec3 p = a.pos - to * (a.radius * 0.30f);
 		const float z = probe->Ground(p + Vec3(0.f, 0.f, 150.f), 500.f);

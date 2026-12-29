@@ -2,8 +2,39 @@
 #include "rig.h"
 using namespace ab;
 
+/** Those who are sent away were not beaten: a patrol counts and a spirit is free only after a fight. */
+static void SentAway()
+{
+	int posts = 0, lost = 0;
+	Rig r; r.d.invincible = true;
+	const auto Stand = [&r](const Vec3& p) { r.g.stride.pos = {p.x, p.y, r.world.Ground(p + Vec3(0.f, 0.f, 400.f), 3000.f) + 5.f}; r.Run(0.3f); };
+	const auto Here = [&r](size_t i) { int n = 0; for (const Fighter& f : r.d.foes) { n += f.encounter == static_cast<int>(i) && f.Alive() ? 1 : 0; } return n; };
+	for (size_t i = 0; i < r.world.encounters.size(); ++i)
+	{
+		const Encounter& e = r.world.encounters[i];
+		for (const Thing& t : r.world.things)
+		{
+			if (t.kind != ThingKind::Relic || t.text != "dummy" || Dist2D(t.pos, e.pos) > 8800.f) { continue; }
+			r.g.NewGame(); r.g.SkipIntro(); r.Teleport(t.pos + Vec3(0.f, 0.f, 20.f));
+			const Vec3 to = Norm(Flat(e.pos - t.pos)); Stand(t.pos + to * 1500.f);
+			const int out = Here(i); if (out == 0) { continue; }
+			// Now away from the practice post, which is put away, and only the post.
+			++posts; Stand(t.pos + Vec3(-to.y, to.x, 0.f) * 3700.f); lost += Here(i) == out && r.g.prog.rescued.empty() ? 0 : 1;
+		}
+	}
+	CHECKM(posts >= 8 && lost == 0, "%d of %d patrols went away with a practice post", lost, posts);
+	// The same at the door of a guardian: whoever was out near the arena comes back after the fight.
+	const Arena& a = r.world.arenas[static_cast<size_t>(Boss::PorcelainRegent)]; size_t near = 0; float least = 1e9f;
+	for (size_t i = 0; i < r.world.encounters.size(); ++i) { const float d = Dist2D(r.world.encounters[i].pos, a.pos); if (d < least) { least = d; near = i; } }
+	r.g.NewGame(); r.g.SkipIntro(); const Vec3 from = Norm(Flat(r.world.encounters[near].pos - a.pos)); r.Teleport(a.gate); Stand(a.pos + from * (a.radius * 0.85f));
+	const int before = Here(near); Stand(a.pos + from * (a.radius * 0.7f)); const bool fight = r.d.boss.Active(); const int during = Here(near);
+	r.Run(0.5f); r.d.EndBoss(); Stand(a.pos + from * (a.radius * 0.85f));
+	CHECKM(before > 0 && fight && during == 0 && Here(near) == before, "%d on patrol %.0f cm from the arena, %d in the fight, %d after it", before, static_cast<double>(least), during, Here(near));
+}
+
 int main()
 {
+	SentAway();
 	Rig r;
 	Game& g = r.g;
 	g.NewGame();

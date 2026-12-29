@@ -52,7 +52,7 @@ void Duel::ClearFoes(int encounter)
 {
 	for (size_t i = foes.size(); i-- > 0;)
 	{
-		if (encounter < 0 || foes[i].encounter == encounter) { foes.erase(foes.begin() + static_cast<std::ptrdiff_t>(i)); }
+		if (encounter == kEveryone || foes[i].encounter == encounter) { foes.erase(foes.begin() + static_cast<std::ptrdiff_t>(i)); }
 	}
 }
 
@@ -116,7 +116,7 @@ int Duel::StartBoss(Boss b, const Vec3& pos, float yaw, const Vec3& centre, floa
 void Duel::EndBoss()
 {
 	if (!boss.Active()) { return; }
-	ClearFoes(-2);
+	ClearFoes();
 	for (Prop& p : props) { if (p.kind <= PropKind::Slab) { p.life = 0.f; } }
 	boss = BossFight();
 }
