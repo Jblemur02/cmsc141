@@ -332,7 +332,6 @@ def world(book, rebuild):
     """One World Partition map: a square per 128 m and layer, Data Layers for quest changes, distant stand-ins, one stage."""
     editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-    data = unreal.get_editor_subsystem(unreal.DataLayerEditorSubsystem)
     # The asset library cannot see maps, so look for the file. The note says that an earlier run got to the end.
     fresh = not os.path.exists(content("Afterbell", "Maps", "Afterbell.umap"))
     note = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "AfterbellMap.txt")
@@ -352,6 +351,11 @@ def world(book, rebuild):
         squares = [d for d in placed if str(d.get_editor_property("label")).split("_")[0] in set(bake.layer_rows())]
         partition.load_actors([d.get_editor_property("guid") for d in squares])
         say("removed %d old squares" % bake.clear_squares())
+    # Unreal loads its layer tools with the first map of this kind, so they can only be asked for from here on.
+    unreal.load_module("DataLayerEditor")
+    data = unreal.get_editor_subsystem(unreal.DataLayerEditorSubsystem)
+    if not data:
+        raise RuntimeError("Unreal's Data Layer tools did not load")
 
     settings = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world().get_world_settings()
     partition = settings.get_editor_property("world_partition")

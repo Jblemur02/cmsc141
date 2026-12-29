@@ -21,6 +21,12 @@ function Get-Engine([string]$EngineRoot) {
                 if ($folder) { [pscustomobject]@{ Version = $_.PSChildName; Path = $folder.Value } }
             }
         }
+        # The launcher of late 2026 lists its engines per user, by version. Engines built from source are there too, by a long id.
+        $key = 'HKCU:\SOFTWARE\Epic Games\Unreal Engine\Builds'
+        if (Test-Path $key) {
+            $installed += (Get-ItemProperty $key).PSObject.Properties | Where-Object { $_.Name -match '^\d+\.\d+$' } |
+                ForEach-Object { [pscustomobject]@{ Version = $_.Name; Path = $_.Value } }
+        }
         $launcher = Join-Path $env:ProgramData 'Epic\UnrealEngineLauncher\LauncherInstalled.dat'
         if (Test-Path $launcher) {
             $installed += (Get-Content $launcher -Raw | ConvertFrom-Json).InstallationList | Where-Object { $_.AppName -match '^UE_(\d+\.\d+)$' } |
