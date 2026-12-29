@@ -11,6 +11,8 @@ struct AFTERBELLRULES_API Sky
 	float wash = 0.f;                    // the age of the ground: runs with time, and faster in the rain
 	float rumble = 0.f;                  // seconds of thunder left, which cover other sounds
 	float next = 9.f;                    // until the next clap in heavy rain
+	Vec3 strike;                         // where the lightning came down, while its thunder is on the way
+	float far = 0.f;
 	bool snowy = false;                  // it falls as snow here
 
 	static constexpr float kHour = 120.f;   // seconds in an hour of the day

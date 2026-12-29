@@ -57,15 +57,22 @@ void Game::Skies(float dt)
 	sky.rain = Damp(sky.rain, Sky::RainOver(r, prog.seconds), 0.25f, dt);
 	sky.wash += dt * (1.f + 7.f * sky.rain);
 	sky.rumble = std::max(0.f, sky.rumble - dt);
-	if (!sky.Heavy()) { sky.next = std::max(sky.next, 5.f); return; }
-	if ((sky.next -= dt) > 0.f) { return; }
+	if (!sky.Heavy()) { sky.next = std::max(sky.next, 6.f); sky.far = 0.f; return; }
+	sky.next -= dt;
 	const int n = static_cast<int>(prog.seconds);
-	sky.next = 13.f + 17.f * Hash2(n, 71, 613u);
-	sky.rumble = 2.4f;
-	const float far = 60000.f + 120000.f * Hash2(n, 72, 613u);
-	const Vec3 at = stride.pos + YawDir(360.f * Hash2(n, 73, 613u)) * far + Vec3(0.f, 0.f, 30000.f);
-	events.push_back({Ev::Thunder, at, {}, 0, 0, far / kM, ""});
-	signs.push_back({Omen::Thunder, at, far / kM, 0.f});
+	if (sky.far <= 0.f && sky.next < 5.4f)
+	{
+		// The light is there at once. Its voice needs three seconds for each kilometre.
+		const float far = 60000.f + 120000.f * Hash2(n, 72, 613u);
+		if (sky.next > far / 34000.f) { return; }
+		sky.far = far; sky.strike = stride.pos + YawDir(360.f * Hash2(n, 73, 613u)) * far;
+		duel.events.push_back({Ev::Thunder, sky.strike, {}, 0, 0, far / kM, ""});
+	}
+	if (sky.next > 0.f) { return; }
+	duel.events.push_back({Ev::Thunder, sky.strike, {}, 1, 0, sky.far / kM, ""});
+	signs.push_back({Omen::Thunder, sky.strike, sky.far / kM, 0.f});
+	sky.next = 13.f + 17.f * Hash2(n, 71, 613u); sky.far = 0.f;
+	sky.rumble = 2.8f;
 	for (size_t i = 0; i < folk.size(); ++i) { if (world->things[i].look >= 20 && world->things[i].look < 23) { folk[i].t = std::max(folk[i].t, 1.f); } }
 }
 
