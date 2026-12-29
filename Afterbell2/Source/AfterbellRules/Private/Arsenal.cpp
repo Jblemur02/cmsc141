@@ -1,4 +1,5 @@
 #include "ab/Arsenal.h"
+#include "Delta.h"
 #include <deque>
 #include <iterator>
 #include <unordered_map>
@@ -104,6 +105,7 @@ void AddArms(std::vector<WeaponDef>& w)
 		d.mods[0] = {"Keen", "Finishers deal 12% more", ModEffect::FinisherDamage, 1.12f};
 		d.mods[1] = {"Steady", "Finishers restore 10 guard", ModEffect::GuardOnFinisher, 10.f};
 		d.sound = f.sound; d.stanceYaw = f.stance; d.hands = f.hands;
+		DeltaArm(static_cast<Weapon>(i), d);
 		w.push_back(std::move(d));
 	}
 }

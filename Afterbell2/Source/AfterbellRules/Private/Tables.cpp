@@ -1,4 +1,5 @@
 #include "ab/Arsenal.h"
+#include "Delta.h"
 #include <deque>
 
 namespace ab
@@ -279,15 +280,10 @@ std::vector<BossDef> MakeBosses()
 			{Mv("ferry_bell_volley", Clip::HeavySweep, 2.60f, 0.f, 0.f, 120.f, {Arc(1.00f, 1.22f, 170.f, -170.f, 470.f, 28.f, 56.f, U | H, 460.f), ShotS(1.70f, 5, 14.f, 1700.f, 12.f, 12.f, SF_Spirit)}, Cue::LowBell, 150.f), 0.f, 620.f, 1.8f, 0},
 			{Mv("ferry_charge_cut", Clip::Charge, 2.60f, 0.f, 0.f, 900.f, {Thr(0.95f, 1.35f, 220.f, 80.f, 22.f, 36.f, H), Arc(1.70f, 1.90f, 150.f, -150.f, 420.f, 22.f, 34.f)}, Cue::Scrape, 150.f), 420.f, 1800.f, 2.f, 1},
 			{Mv("ferry_dark", Clip::Raise, 2.80f, 0.f, 0.f, 0.f, {RingS(1.20f, 1.90f, 90.f, 900.f, 80.f, 20.f, 30.f, SF_Low), DiscS(2.05f, 2.18f, 0.f, 330.f, 32.f, 60.f, U | H)}, Cue::Inhale, 80.f), 0.f, 900.f, 1.4f, 2}}});
-	// The far shore. Each borrows the cuts of a guardian of the first shore until its own fight is written.
+	AddDeltaBosses(b);
+	// The rest of the far shore. Each borrows the cuts of a guardian of the first shore until its own fight is written.
 	struct Borrowed { const char* id; const char* name; const char* title; Region region; const char* lesson; Boss from; };
 	const Borrowed others[] = {
-		{"lock_warden", "The Lock Warden", "Who sells the river by the hour", Region::ReedDelta, "He shuts one gate as he opens another. Stand in the gap between them and his guard is behind the water.", Boss::SnowMarshal},
-		{"basket_maker", "The Basket Maker", "Who weaves whatever is missing", Region::ReedDelta, "Only one of her figures leaves a wake in the reeds. The others are baskets.", Boss::SilkWidow},
-		{"sand_auditor", "The Sand Auditor", "Every grain accounted for", Region::OchreExpanse, "The hand he raises before a volley tells you how it will fall.", Boss::MothOracle},
-		{"copper_herdsman", "The Copper Herdsman", "Who lost only one", Region::OchreExpanse, "Ride around the stampede. Close on foot when the herd has passed.", Boss::AntlerKing},
-		{"pillar_bearer", "The Pillar Bearer", "Who will not put it down", Region::BasaltMarch, "The cracks widen before they burst. Step between them.", Boss::KilnSaint},
-		{"cave_listener", "The Cave Listener", "Who has never seen you", Region::BasaltMarch, "It strikes at footsteps. Falling rubble is louder than you are.", Boss::KeelEater},
 		{"graftmother", "The Graftmother", "Whose orchard remembers", Region::OrchardOfNames, "One root is lit. Cut it before it reaches her and she cannot mend.", Boss::AntlerKing},
 		{"wax_notary", "The Wax Notary", "Signed, sealed and kept", Region::OrchardOfNames, "The seal on his chest matches his stance. Break the right one and the deed is void.", Boss::PorcelainRegent},
 		{"lensmaker", "The Lensmaker", "Who sold the sunrise", Region::MirrorCoast, "The light turns with the reflector. Stand in its shadow.", Boss::GlassDancer},

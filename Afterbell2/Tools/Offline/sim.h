@@ -42,7 +42,9 @@ struct Bench
 		const float s = d.MotionScale() * dt;
 		Hero& h = d.hero;
 		if (h.warping) { h.pos = Mix(h.warpFrom, h.warpTo, Clamp01(h.warpT / std::max(h.warpSpan, 0.01f))); }
-		else { h.pos += (h.vel + Flat(h.push) + in.move * (Tune().runSpeed * h.control)) * s; }
+		// A bench is small enough to run in. Only an arena at work makes her sprint or ride.
+		else { h.pos += (h.vel + Flat(h.push) + in.move * ((in.mounted ? 1500.f : in.sprinting && d.delta.stage > 0 ? 900.f : Tune().runSpeed) * h.control)) * s; }
+		in.pace = in.mounted ? 1500.f * Len2D(in.move) : 0.f;
 		if (vz != 0.f || h.pos.z > 0.f)
 		{
 			vz -= Tune().gravity * s;
@@ -86,6 +88,8 @@ struct Bot
 {
 	float skill = 1.f;      // chance to answer an attack correctly
 	bool useSkills = true;
+	bool useMechanic = true; // takes the opening each arena of DuelDelta.cpp offers, instead of only trading blows
+	bool rides = true;       // has a horse where one is allowed
 	ab::Rng rng{5};
 	uint64_t decided = 0;
 	bool answer = true;
@@ -111,7 +115,7 @@ struct Bot
 		Fighter* boss = d.Find(d.boss.fighter);
 		for (Fighter& f : d.foes)
 		{
-			if (!f.Alive() || f.kind == Foe::Copy) { continue; }
+			if (!f.Alive() || f.kind == Foe::Copy || (f.hidden && !f.aware && f.IsBoss())) { continue; }
 			float score = Dist2D(f.pos, h.pos);
 			if (f.kind == Foe::Singer) { if (f.act == Act::Charge && f.hold > 0.f && !(boss && boss->Open())) { score = -1000.f; } else { continue; } }
 			if (f.IsBoss()) { score = boss && boss->Open() ? -2000.f : score; }
@@ -123,6 +127,16 @@ struct Bot
 			{
 				const bool t = (p.kind == PropKind::WebAnchor && p.alive) || (p.kind == PropKind::ChainLink && p.alive && p.open) || (p.kind == PropKind::Vent && p.open && d.boss.heat > 35.f);
 				if (t && Dist2D(p.pos, h.pos) - 3000.f < best) { best = Dist2D(p.pos, h.pos) - 3000.f; goal = p.pos; goalR = p.radius; goalId = -1; goalProp = true; }
+			}
+		}
+		if (d.delta.stage == 2 && d.boss.id == Boss::BasketMaker)
+		{
+			// Whoever watches the ground finds the one that leaves a wake. Whoever does not takes the nearest.
+			best = 1e9f;
+			for (const Prop& p : d.props)
+			{
+				if (p.kind != PropKind::Basket || !p.alive || (useMechanic && !p.open)) { continue; }
+				if (Dist2D(p.pos, h.pos) < best) { best = Dist2D(p.pos, h.pos); goal = p.pos; goalR = p.radius; goalId = -1; goalProp = true; }
 			}
 		}
 		const Vec3 to = Flat(goal - h.pos);
@@ -158,14 +172,20 @@ struct Bot
 				soon = left; from = f.pos; key = (static_cast<uint64_t>(f.serial) << 8) + i;
 				dodge = (s.flags & SF_Unblockable) != 0;
 				jump = (s.flags & SF_Low) != 0;
+				if (!useMechanic && f.boss == Boss::SandAuditor && s.shape == Shape::Shot) { dodge = jump = false; } // one answer for every signal
 			}
 		}
 		for (const Shot& s : d.shots)
 		{
 			if (s.hero) { continue; }
 			const float left = (Dist(s.pos, h.pos + Vec3(0, 0, 90)) - 60.f) / std::max(Len(s.vel), 1.f);
-			if (Dot(s.vel, h.pos - s.pos) > 0.f && left < soon) { soon = left; from = s.pos; dodge = jump = false; key = static_cast<uint64_t>(s.id) << 32; }
+			if (Dot(s.vel, h.pos - s.pos) > 0.f && left < soon)
+			{
+				soon = left; from = s.pos; key = static_cast<uint64_t>(s.id) << 32;
+				jump = useMechanic && (s.flags & SF_Low) != 0; dodge = useMechanic && !jump && (s.flags & SF_Unblockable) != 0;
+			}
 		}
+		Omens(b, soon, dodge, jump, key, from);
 		if (soon < (jump ? 0.24f : 0.10f))
 		{
 			if (key != decided) { decided = key; answer = rng.P(skill); if (answer) { if (jump) { b.Jump(); } else if (dodge) { in.dodge = true; const Vec3 away = Norm(Flat(h.pos - from)); in.move = Norm(Vec3(-away.y, away.x, 0.f) + away * 0.4f); } } }
@@ -173,6 +193,7 @@ struct Bot
 			return;
 		}
 		if (guardLeft > 0.f) { return; }
+		if (boss && !boss->Open() && Stand(b, *boss)) { return; }
 		if (h.hp < 38.f && h.heals > 0 && soon > 1.0f) { in.heal = true; return; }
 		if (useSkills && h.charges >= 3 && h.awake <= 0.f && gap < 500.f && soon > 0.5f) { in.awaken = true; return; }
 		if (h.act == Act::Heal || h.act == Act::Awaken) { return; }
@@ -195,7 +216,129 @@ struct Bot
 			if (h.combo >= 2 && soon > 1.1f) { in.heavy = true; pressGap = 0.10f; }
 			else if (open && h.combo == 0 && h.act == Act::Free && soon > 1.6f) { in.heavy = true; pressGap = 0.10f; }
 			else { in.light = true; pressGap = 0.06f; }
+			if (goalProp) { in.move = Norm(to) * 0.35f; }
 		}
-		(void)goalProp;
+	}
+
+	/** What the ground itself is about to do, in the arenas of DuelDelta.cpp. */
+	template <class Host> void Omens(Host& b, float& soon, bool& dodge, bool& jump, uint64_t& key, ab::Vec3& from)
+	{
+		using namespace ab;
+		Duel& d = b.d;
+		const Hero& h = d.hero;
+		const DeltaFight& e = d.delta;
+		if (!d.boss.Active()) { return; }
+		if (useMechanic || d.boss.id != Boss::SandAuditor)
+		{
+			for (const Prop& p : d.props)
+			{
+				if (p.kind != PropKind::Omen || Dist2D(p.pos, h.pos) > p.radius + h.radius || p.life > soon) { continue; }
+				soon = p.life; dodge = true; jump = false; key = (1ull << 48) + static_cast<uint64_t>(p.id); from = p.pos;
+			}
+		}
+		if (d.boss.id == Boss::LockWarden && e.stage == 3 && !e.wet && !e.locks.empty())
+		{
+			const float ahead = Dot(Flat(h.pos - e.locks[0].mid), YawDir(e.locks[0].yaw));
+			const float left = std::max(0.f, 0.75f - e.t) + (ahead - e.surge) / 800.f - 0.10f;
+			if (ahead > e.surge && left < soon) { soon = left; jump = true; dodge = false; key = (2ull << 48) + static_cast<uint64_t>(e.rounds); from = e.locks[0].mid; }
+		}
+		if (d.boss.id == Boss::PillarBearer && e.stage >= 2 && e.span - e.t < soon)
+		{
+			for (const Prop& p : d.props)
+			{
+				const Vec3 to = Flat(h.pos - p.pos);
+				if (p.kind != PropKind::Crack || !p.open || Len2D(to) > p.radius || std::fabs(Wrap180(DirYaw(to) - p.yaw)) > 21.f) { continue; }
+				soon = e.span - e.t; dodge = true; jump = false; key = (3ull << 48) + static_cast<uint64_t>(p.id); from = p.pos;
+			}
+		}
+		if (d.boss.id == Boss::CopperHerdsman && e.stage == 2 && e.trampled <= 0.f)
+		{
+			for (const Prop& p : d.props)
+			{
+				if (p.kind != PropKind::Beast) { continue; }
+				const float left = (Dist2D(p.pos, h.pos) - p.radius - h.radius) / 1050.f;
+				if (left < soon && Dot(YawDir(p.yaw), Norm(Flat(h.pos - p.pos))) > 0.75f) { soon = std::max(left, 0.f); dodge = true; jump = false; key = (4ull << 48) + static_cast<uint64_t>(e.span * 1000.f) + static_cast<uint64_t>(d.boss.since) * 64u; from = p.pos; }
+			}
+		}
+	}
+
+	/** Where to be while an arena is at work. True when that decides the whole frame. */
+	template <class Host> bool Stand(Host& b, const ab::Fighter& boss)
+	{
+		using namespace ab;
+		Duel& d = b.d;
+		const Hero& h = d.hero;
+		HeroInput& in = b.in;
+		const DeltaFight& e = d.delta;
+		const auto Go = [&](const Vec3& at, bool fast) { const Vec3 way = Flat(at - h.pos); in.sprinting = fast; in.move = Len2D(way) > 25.f ? Norm(way) : Vec3(); return true; };
+		// Off any mark on the ground first.
+		if (useMechanic || boss.boss != Boss::SandAuditor)
+		{
+			for (const Prop& p : d.props)
+			{
+				if (p.kind != PropKind::Omen || Dist2D(p.pos, h.pos) > p.radius + 60.f) { continue; }
+				Vec3 away = Norm(Flat(h.pos - p.pos), Norm(Flat(h.pos - boss.pos)));
+				if (Dist2D(h.pos + away * 200.f, d.boss.centre) > d.boss.radius) { away = Vec3(-away.y, away.x, 0.f); }
+				return Go(h.pos + away * 300.f, true);
+			}
+		}
+		if (boss.boss == Boss::LockWarden && e.stage == 2)
+		{
+			for (const DeltaFight::Lock& k : e.locks)
+			{
+				const Vec3 n = YawDir(k.yaw), door = k.mid + YawRight(k.yaw) * k.side;
+				const float ahead = Dot(Flat(h.pos - k.mid), n), aside = std::fabs(Dot(Flat(h.pos - door), YawRight(k.yaw)));
+				if (ahead < 0.f) { continue; }
+				if (!useMechanic || Dist2D(h.pos, door) / 860.f > k.left - 0.12f) { return ahead < 260.f ? Go(h.pos + n * 200.f, false) : true; }
+				return aside > k.gap * 0.5f && ahead < 130.f ? Go(door + n * 90.f, true) : Go(aside > k.gap * 0.5f ? door + n * 70.f : door - n * 160.f, true);
+			}
+		}
+		if (boss.boss == Boss::PillarBearer && useMechanic && e.stage >= 2)
+		{
+			const Prop* c = nullptr;
+			for (const Prop& p : d.props) { if (p.kind == PropKind::Crack && p.open && (!c || p.order < c->order)) { c = &p; } }
+			if (c)
+			{
+				const Vec3 at = Flat(h.pos - c->pos);
+				const float k = std::floor(Wrap180(DirYaw(at) - c->yaw) / 60.f) * 60.f + 30.f, r = Clamp(Len2D(at), 330.f, 640.f);
+				const Vec3 spot = c->pos + YawDir(c->yaw + k) * r;
+				if (Dist2D(spot, h.pos) > 30.f) { return Go(spot, true); }
+				return Dist2D(h.pos, boss.pos) - boss.radius - h.radius > d.HeroMoveReach();
+			}
+		}
+		if (boss.boss == Boss::CopperHerdsman)
+		{
+			if (e.stage == 1 && rides && useMechanic) { in.mounted = true; }
+			if (e.stage == 2)
+			{
+				const Prop* near_ = nullptr;
+				for (const Prop& p : d.props) { if (p.kind == PropKind::Beast && Dot(YawDir(p.yaw), Norm(Flat(h.pos - p.pos))) > 0.3f && (!near_ || Dist2D(p.pos, h.pos) < Dist2D(near_->pos, h.pos))) { near_ = &p; } }
+				const Vec3 home = Norm(Flat(boss.pos - h.pos));
+				if (near_ && Dist2D(near_->pos, h.pos) < (useMechanic ? 900.f : 700.f))
+				{
+					const Vec3 right = YawRight(near_->yaw);
+					const float side = Dot(right, Flat(h.pos - near_->pos)) + 40.f * Dot(right, home);
+					return Go(h.pos + (right * (side >= 0.f ? 1.f : -1.f) + home * (useMechanic ? 0.45f : -0.45f)) * 300.f, true);
+				}
+				if (!useMechanic) { return true; }
+				if (Dist2D(boss.pos, h.pos) > 520.f) { return Go(boss.pos, true); }
+				in.mounted = false;
+			}
+			else if (e.stage != 1) { in.mounted = false; }
+		}
+		if (boss.boss == Boss::CaveListener)
+		{
+			const Prop* near_ = nullptr;
+			for (const Prop& p : d.props) { if (p.kind == PropKind::Rubble && p.life > 0.6f && (!near_ || Dist2D(p.pos, h.pos) < Dist2D(near_->pos, h.pos))) { near_ = &p; } }
+			if (near_ && useMechanic)
+			{
+				const bool close = Dist2D(h.pos, boss.pos) - boss.radius - h.radius < std::min(d.HeroMoveReach(), 400.f);
+				if (d.delta.masked && near_->open && close) { return false; }
+				const Vec3 off = Norm(Flat(boss.pos - near_->pos));
+				return Go(near_->pos + off * (near_->open ? 120.f : 270.f), true);
+			}
+			if (near_ && Dist2D(near_->pos, h.pos) < 700.f) { return Go(h.pos + Norm(Flat(h.pos - near_->pos)) * 300.f, true); }
+		}
+		return false;
 	}
 };
