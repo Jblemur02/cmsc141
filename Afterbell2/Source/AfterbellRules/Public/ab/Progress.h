@@ -10,7 +10,7 @@
 namespace ab
 {
 constexpr int kMaxLevel = 240;
-constexpr int kHiddenShrines = 58;
+constexpr int kHiddenShrines = 116; // 58 on each shore
 constexpr int kMasteryFoes = 5;
 
 /** Three challenges per trophy. Kept through death and unequipping. */

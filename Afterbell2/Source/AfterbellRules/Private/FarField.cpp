@@ -73,6 +73,16 @@ int FarField::Raise(Piece p, float x, float y, float yaw, float hx, float hy, fl
 	float top = 0.f;
 	Rough(x, y, yaw, hx, hy, &top);
 	built.push_back({x, y, yaw, hx, hy});
+	// On a hillside the floor is level with the highest corner, and the door may be left up in the air. Stone steps go down from it.
+	const Vec3 out = YawDir(yaw);
+	float run = 1.f, drop = 0.f;
+	for (int i = 0; i < 4; ++i) { drop = top - FarHeight(x + out.x * (hx + run), y + out.y * (hx + run)); run = std::max(1.f, drop * 1.3f); }
+	if (drop > 0.7f && p != Piece::ArchiveTower && p != Piece::StiltHouse)
+	{
+		const float s = run / 8.2f, far = hx - 0.1f + 4.f * s;
+		w.PutAt(Piece::Stairs, Vec3(x + out.x * far, y + out.y * far, top - 4.04f * drop / 4.f) * kM, Wrap180(yaw + 180.f), {s, p == Piece::Archive ? 0.75f : 0.45f, drop / 4.f});
+		built.push_back({x + out.x * far, y + out.y * far, yaw, run * 0.5f, 1.6f});
+	}
 	return Put(p, x, y, yaw, top - FarHeight(x, y), size);
 }
 int FarField::Row(const Vec2& a, const Vec2& b, float side, float from, float gap, const std::function<House(Rng&)>& pick)

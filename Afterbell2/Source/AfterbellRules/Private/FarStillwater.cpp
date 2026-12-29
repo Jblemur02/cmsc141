@@ -74,7 +74,7 @@ void ReturnFerry(FarField& f)
 		f.w.PutAt(Piece::LampLit, Vec3(back - 54.f, y + s * 13.f, kLake + 1.2f) * kM, 180.f);
 	}
 	f.w.PutAt(Piece::Ferry, Vec3(back - 36.f, y + 6.6f, kLake) * kM, 180.f);
-	f.Discovery("note-berth", "Berth four", Vec3(back - 26.f, y + 13.f, kLake + 1.25f) * kM, "Return. Departs when full. Under the board a row of tally strokes, one short.");
+	f.Discovery("note-berth", "Berth four", Vec3(back - 26.f, y + 13.f, kLake + 0.69f) * kM, "Return. Departs when full. Under the board a row of tally strokes, one short.");
 	// What the queue left. The benches are worn on one side only.
 	for (int i = 0; i < 26; ++i)
 	{
@@ -215,7 +215,7 @@ void Archives(FarField& f)
 	f.Trial("trial-roofs", "The clerk's short cut", way[0].x / kM + 3.f, way[0].y / kM + 4.f, "race");
 	f.Hidden(f.Above(first, 0.f, 0.f, 20.52f), "In the counting room on top of the first archive tower");
 	f.Discovery("note-count", "The count", way.back() + Vec3(120.f, 90.f, 4.f), "Boats, year by year. The number goes up by one on days when nobody left. In the margin: so somebody did.");
-	f.Discovery("note-lists", "A list without a heading", f.Above(a2, 11.f, 2.5f, 0.f), "Nine hundred names in one hand. Every name has a price except the last, which has a question mark.");
+	f.Discovery("note-lists", "A list without a heading", OnLand(On(82.f).x, On(82.f).y), "Nine hundred names in one hand. Every name has a price except the last, which has a question mark.");
 	for (const Vec3& p : {Vec3{38.f, -8.f, 0.f}, Vec3{52.f, -9.f, 0.f}, Vec3{56.f, -20.f, 0.f}, Vec3{40.f, -21.f, 0.f}}) { const Vec2 m = On(p.x); const Vec3 r = YawRight(129.f) * p.y; if (f.Wild(m.x + r.x, m.y + r.y, 2.6f)) { f.Put(Piece::PageLines, m.x + r.x, m.y + r.y, 129.f + p.x); f.Keep(m.x + r.x, m.y + r.y, 4.f); } }
 	for (const float s : {36.f, 66.f, 100.f, 139.f, 175.f, 210.f}) { const Vec2 m = On(s); const Vec3 r = YawRight(120.f) * 3.9f; f.Put(Piece::LanternPost, m.x + r.x, m.y + r.y, 30.f); }
 	for (const Vec3& p : {Vec3{64.f, 4.6f, 20.f}, Vec3{101.f, -4.8f, 200.f}, Vec3{176.f, 4.7f, 80.f}}) { const Vec2 m = On(p.x); const Vec3 r = YawRight(118.f) * p.y; f.Put(p.x > 170.f ? Piece::CoveredCart : Piece::Cart, m.x + r.x, m.y + r.y, 118.f + p.z); }
