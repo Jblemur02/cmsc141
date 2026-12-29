@@ -29,7 +29,8 @@ class AFTERBELLRULES_API Steed
 {
 public:
 	static constexpr float kReach = 270.f;       // how close Ren must stand to mount
-	static constexpr float kGirth = 62.f, kTall = 215.f;
+	static constexpr float kGirth = 62.f;
+	static constexpr float kTall = 215.f;
 
 	Mount who = Mount::Sable;
 	Ride state = Ride::Away;

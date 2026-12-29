@@ -65,7 +65,8 @@ public:
 	int wheel = 0;                       // 0 closed, 1 elements, 2 mounts
 	float wheelX = 0.f, wheelY = 0.f;    // pointer inside the wheel, -1 to 1
 	int wheelPick = -1;                  // sector under the pointer, clockwise from the top
-	static constexpr int kSectors = 8, kDismiss = 7;
+	static constexpr int kSectors = 8;
+	static constexpr int kDismiss = 7;
 	/** The host runs the whole world at this speed. */
 	float TimeScale() const { return wheel != 0 ? 0.18f : 1.f; }
 

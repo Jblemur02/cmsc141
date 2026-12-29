@@ -1,4 +1,5 @@
 // Bone frames of the horse in many moments, for the sculptor and for contact sheets. "rest" writes the skeleton the body is modelled around.
+#include "ab/Figure.h"
 #include "ab/Horse.h"
 #include <cstdio>
 #include <cstring>
@@ -13,6 +14,20 @@ int main(int argc, char** argv)
 	{
 		const auto& r = HorseRig::Standing(Mount::Sable);
 		for (int i = 0; i < kHorseBones; ++i) { std::fprintf(f, "%s", HorseBoneName(i)); Put(f, r[static_cast<size_t>(i)]); std::fprintf(f, "\n"); }
+		std::fclose(f); return 0;
+	}
+	if (!std::strcmp(argv[2], "ride"))
+	{
+		// The horse and Ren on her back, in the same moments: 41 frames of hers, then the 29 of the rider in game units.
+		const float rides[] = {0.f, 170.f, 400.f, 1300.f, 1950.f}; const char* what[] = {"halt", "walkride", "trotride", "gallopride", "raceride"}; const float ft = 1.f / 120.f;
+		for (int g = 0; g < 5; ++g)
+		{
+			HorseRig h; h.Reset(Mount::Sable); HorseInput in; in.pace = rides[g]; in.ridden = true; Animator a; a.Reset(Look::Ren); PoseInput p; p.gait = Gait::Ride; p.main = Gear::None; p.armed = false; p.horse = &h;
+			for (int i = 0; i < 700 + 7 * g; ++i) { in.pos.x += in.pace * ft; h.Tick(ft, in); p.pos = in.pos; p.vel = {in.pace, 0.f, 0.f}; p.gaitT += ft; a.Tick(ft, p); }
+			std::fprintf(f, "%s", what[g]); for (int i = 0; i < kHorseBones; ++i) { Frame3 x = h.World(static_cast<HB>(i)); x.pos = x.pos - in.pos; Put(f, x); }
+			std::array<Frame3, kBones> b; for (int j = 0; j < kMainBones; ++j) { b[static_cast<size_t>(j)] = a.World(static_cast<Joint>(j)); } HalfBones(b); for (Frame3 x : b) { x.pos = x.pos - in.pos; Put(f, x); }
+			std::fprintf(f, "\n");
+		}
 		std::fclose(f); return 0;
 	}
 	const auto Line = [&](const char* name, const HorseRig& h) { std::fprintf(f, "%s", name); for (const Frame3& b : h.bones) { Put(f, b); } std::fprintf(f, "\n"); };
