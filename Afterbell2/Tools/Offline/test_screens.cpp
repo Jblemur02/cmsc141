@@ -237,10 +237,51 @@ static void Show(Desk& d)
 	std::printf("  effects at most %d glow, %d streak, %d smoke. %d bodies. cue %d/%d\n", static_cast<int>(most[0]), static_cast<int>(most[1]), static_cast<int>(most[2]), static_cast<int>(crowd), cued, warned);
 }
 
+/** The elements on screen: the page about each, the line under the wheel, a mark close by, and a field trial. */
+static void Powers(Desk& d)
+{
+	Screens& s = d.s; Rig& r = d.r; Game& g = r.g;
+	g.NewGame(); r.Run(7.f); g.notes.clear();
+	g.prog.elements = 1u; g.TakeElement(Element::Lightning);
+	s.Open(Page::Arts); d.Idle();
+	for (int e = 0; e < kElements; ++e)
+	{
+		const ElementDef& k = GetElement(static_cast<Element>(e));
+		d.Click(780.f + 131.25f * (static_cast<float>(e) + 0.45f), 814.f); d.Idle();
+		CHECKM(d.Shows(k.cast) && d.Shows(k.other) && d.Shows("0 of 10 fights") && d.Shows("On the blade") && d.Shows("In the world"), "page about %s", k.name);
+		CHECKM(d.Shows("still sleeps") == (e != 0), "%s", k.name);
+	}
+	// Large text and other shapes keep the panel on the page, whatever stands in it.
+	g.prog.elements = 0xffu;
+	for (const float a : {16.f / 9.f, 16.f / 10.f, 21.f / 9.f}) { for (const float size : {1.f, 1.3f}) { d.aspect = a; d.prefs.Set(Opt::TextScale, size); for (int e = 0; e < kElements; ++e) { s.ShowElement(static_cast<Element>(e)); d.Idle(); CHECK(d.Outside(true) == 0); } } }
+	d.aspect = 16.f / 9.f; d.prefs.Reset();
+	s.ShowElement(Element::Fire); d.Idle(); s.Press("Take in hand"); d.Idle(); CHECK(g.prog.element == Element::Fire && d.Shows("in hand"));
+	s.Press("Show the field stone"); d.Idle(); CHECK(s.Now() == Page::Map && d.Shows("Trial of the three bowls"));
+	s.Home(Page::None); d.Idle();
+	// Under the wheel: what the second form still wants, and then how it is cast.
+	Pad hold; hold.wheel = 1;
+	const auto Dial = [&] { for (int i = 0; i < 20; ++i) { r.Tick(hold); d.Frame(); } };
+	Dial(); CHECK(d.Shows("Fire Trail sleeps: 0 of 10 fights and its field trial"));
+	g.prog.used[1] = 10; Dial(); CHECK(d.Shows("Fire Trail sleeps: its field trial"));
+	g.prog.trials.insert("field-fire"); Dial(); CHECK(d.Shows("Fire Trail: hold guard while casting (") && !d.Shows("LB and RT"));
+	d.pad = true; Dial(); CHECK(d.Shows("(LB and RT, then A)")); d.pad = false;
+	r.Run(0.3f); d.Idle(); CHECK(!d.Shows("Fire Trail:"));
+	// Near a bronze head: its name, the element, and how to choose it. Nothing of it once it has turned.
+	const auto Near = [&](const char* id) { for (const WorkMark& m : r.world.marks) { if (m.id == id) { const Vec3 at = m.pos + YawDir(m.yaw) * 420.f; r.Teleport({at.x, at.y, World::Height(at.x, at.y)}, m.yaw + 180.f); g.duel.ClearFoes(-1); g.notes.clear(); r.Run(0.5f); d.Idle(); return m.name; } } return std::string("?"); };
+	const std::string head = Near("switch-toll");
+	CHECK(d.Shows((head + ": Lightning. Hold ").c_str())); g.TakeElement(Element::Lightning); d.Idle(); CHECK(d.Shows((head + ": Lightning").c_str()) && !d.Shows("to choose it"));
+	g.prog.elements = 2u; d.Idle(); CHECK(d.Shows("still asleep")); g.prog.elements = 0xffu;
+	g.prog.marks.insert("switch-toll"); { std::string err; CHECK(g.LoadGame(g.SaveText(), "", err)); } r.Run(0.3f); d.Idle(); CHECK(!d.Shows((head + ":").c_str()));
+	// A field trial shows its clock and how many are awake.
+	CHECK(r.Touch("field-lightning", Verb::Trial)); r.Run(0.5f); d.Idle(); CHECKM(d.Shows("0:59") && d.Shows("Trial of the bronze heads"), "no clock");
+	CHECK(d.Outside(true) == 0);
+	r.Run(61.f); d.Idle(600); CHECK(!d.Shows("Trial of the bronze heads"));
+}
+
 int main()
 {
 	Desk d;
-	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d);
+	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d); Powers(d);
 	for (const std::string& id : d.sounds) { bool found = false; for (const SoundDef& s : Sounds()) { found = found || id == s.id; } CHECKM(found, "no sound called %s", id.c_str()); }
 	return Done("screens");
 }

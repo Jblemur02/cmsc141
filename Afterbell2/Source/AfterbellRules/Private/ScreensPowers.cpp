@@ -108,6 +108,6 @@ void Screens::ElementEntry(Game& g, int e)
 	canvas.Para(x + 230.f, y - 4.f, pw - 270.f, 21.f, FormLine(g, e), g.FormOpen(el) ? Tone(e) : kDim, Face::Bold);
 	if (has && Button(320, x + 40.f, 632.f, 230.f, 52.f, g.prog.element == el ? "In hand" : "Take in hand", {}, g.prog.element == el)) { g.TakeElement(el); }
 	const Thing* t = g.world->FindThing(FieldId(el));
-	if (t && Button(321, x + 290.f, 632.f, 330.f, 52.f, g.prog.trials.count(t->id) ? "Field trial, done" : "Show the field stone")) { const Vec3 p = t->pos; Open(Page::Map); mapX = p.x / kM; mapY = p.y / kM; mapZoom = 0.8f; }
+	if (t && Button(321, x + 290.f, 632.f, 330.f, 52.f, g.prog.trials.count(t->id) ? "Field trial, done" : "Show the field stone")) { const Vec3 p = t->pos; Open(Page::Map); mapPick = t->id; mapX = p.x / kM; mapY = p.y / kM; mapZoom = 0.8f; }
 }
 } // namespace ab

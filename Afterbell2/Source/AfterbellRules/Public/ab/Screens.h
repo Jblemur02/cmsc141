@@ -62,6 +62,8 @@ public:
 	std::string search;
 	int schoolMask = 63, nodeFilter = 0;
 	int nodesDrawn = 0;
+	/** The page about one element, on the Spirit tab. */
+	void ShowElement(Element e) { Open(Page::Arts); pick = 10 + static_cast<int>(e); focus = 300 + static_cast<int>(e); }
 	/** Presses a focusable item by its label, for tests. */
 	bool Press(std::string_view label) { force = std::string(label); return true; }
 	const std::vector<std::string>& Labels() const { return labels; }

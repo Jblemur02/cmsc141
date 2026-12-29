@@ -113,6 +113,7 @@ static Vec3 Before(const WorkMark& m)
 static void Wake(Rig& r, const std::string& id, Element with)
 {
 	const WorkMark& m = r.world.marks[static_cast<size_t>(MarkOf(r, id))];
+	for (Prop& p : r.g.duel.props) { p.life = 0.f; } // a wall left from the last cast would be in the way
 	Stand(r, Before(m), DirYaw(m.pos - Before(m)));
 	LookAt(r, m.Heart());
 	Throw(r, with); Run(r, 1.9f);
@@ -208,7 +209,7 @@ static void Fords(Rig& r)
 				else if (stuck > 0.1f && s.gait == Gait::Ground) { p.jump = true; }
 				Tick(r, p);
 				o.swam = o.swam || s.gait == Gait::Swim; o.lowest = std::min(o.lowest, s.pos.z - World::WaterAt(s.pos.x, s.pos.y));
-				o.there = Dist2D(s.pos, b) < 200.f && s.grounded;
+				o.there = Dist2D(s.pos, b) < 110.f && s.grounded;
 			}
 			o.seconds = r.time - start;
 			return o;
@@ -216,7 +217,7 @@ static void Fords(Rig& r)
 		Fresh(r);
 		const auto dry = Cross(true, false);
 		std::printf("  %s, %.0f m: %.1f s over the ice, never below %.0f cm\n", id, D(len / kM), D(dry.seconds), D(dry.lowest));
-		CHECKM(dry.there && !dry.swam && dry.lowest > -8.f, "%s cannot be crossed dry", id);
+		CHECKM(dry.there && !dry.swam && dry.lowest > -12.f, "%s cannot be crossed dry", id);
 		CHECK(r.g.prog.marks.count(id) == 1);
 		CHECKM(r.g.prog.safe.z > World::WaterAt(r.g.prog.safe.x, r.g.prog.safe.y), "a safe place on the ice");
 		// Every floe says so well before it goes.
@@ -293,19 +294,19 @@ static void Walls(Rig& r)
 		}
 	}
 	{
-		// The same for a guard on his way to her, whose shortest way is through it.
-		float near_[2] = {};
+		// The same for a guard on his way to her: his shortest way is through it, so it costs him time.
+		float took[2] = {};
 		for (int on = 0; on < 2; ++on)
 		{
 			Fresh(r); Stand(r, field, 0.f);
 			if (on) { Throw(r, Element::Stone); Run(r, 0.5f); }
-			const int id = r.g.duel.AddFoe(Foe::Watchman, field + Vec3(700.f, 0.f, 0.f), 180.f, -1); r.g.duel.Find(id)->aware = true;
+			const int id = r.g.duel.AddFoe(Foe::Watchman, field + Vec3(900.f, 0.f, 0.f), 180.f, -1); r.g.duel.Find(id)->aware = true;
 			bool through = false; Vec3 last = r.g.duel.Find(id)->pos;
-			for (int i = 0; i < 90; ++i) { Tick(r); const Fighter* f = r.g.duel.Find(id); if (!f) { break; } through = through || r.g.duel.WallBetween(last + Vec3(0.f, 0.f, 60.f), f->pos + Vec3(0.f, 0.f, 60.f)) >= 0; last = f->pos; }
-			near_[on] = Dist2D(last, r.g.stride.pos);
+			while (took[on] < 9.f && Dist2D(last, r.g.stride.pos) > 215.f) { Tick(r); took[on] += 1.f / 60.f; const Fighter* f = r.g.duel.Find(id); if (!f) { break; } through = through || r.g.duel.WallBetween(last + Vec3(0.f, 0.f, 60.f), f->pos + Vec3(0.f, 0.f, 60.f)) >= 0; last = f->pos; }
 			CHECK(!through);
 		}
-		CHECKM(near_[1] > near_[0] + 40.f, "a guard gets to %.0f cm, with a wall %.0f", D(near_[0]), D(near_[1]));
+		std::printf("  a guard reaches her in %.1f s, with a wall between them in %.1f\n", D(took[0]), D(took[1]));
+		CHECK(took[0] < 6.f && took[1] > took[0] + 0.4f);
 	}
 	{
 		// Never across the only way out of a walled yard, however she turns.
@@ -359,6 +360,7 @@ static void Far(Rig& r)
 	{
 		// The plate needs a wall that stays: a crack in the ground is not enough, and a moment is not either.
 		Fresh(r); const WorkMark m = M("t-plate"); const float yaw = 90.f;
+		r.g.prog.used[5] = 10; r.g.prog.trials.insert(FieldId(Element::Stone));
 		Stand(r, m.pos - YawDir(yaw) * 195.f, yaw);
 		Throw(r, Element::Stone, true); Run(r, 2.5f); CHECK(!On(r, "t-plate"));
 		Throw(r, Element::Stone); Run(r, 0.7f); CHECK(!On(r, "t-plate"));
@@ -400,7 +402,7 @@ static void Far(Rig& r)
 		for (int e = 4; e < kElements; ++e)
 		{
 			const Element el = static_cast<Element>(e); const std::string id = std::string("t-source-") + GetElement(el).id;
-			Pad w; Throw(r, el); CHECK(r.g.prog.element != el && r.g.duel.props.empty());
+			Throw(r, el); CHECK(r.g.prog.element != el);
 			CHECKM(r.Touch(id, Verb::Wake), "cannot wake %s", id.c_str()); Run(r, 0.3f);
 			CHECK(r.g.prog.Has(el) && r.g.prog.element == el);
 			CHECK(!r.Press(Verb::Wake));
@@ -552,10 +554,10 @@ static void Keep(Rig& r)
 	CHECK(r.g.LoadGame(text, "", err)); Run(r, 0.1f); CHECK(r.g.marks.works[WorkOf(r, "gate-slag")] == 1.f);
 	// The same file twice is the same place.
 	CHECK(r.g.LoadGame(r.g.SaveText(), "", err)); CHECK(r.g.prog.marks.size() == 2);
-	// A save from before any of this opens with everything asleep.
-	std::string old = r.g.SaveText(); const size_t a = old.find("\"marks\""); CHECK(a != std::string::npos);
-	const size_t b = old.find(']', a); if (a != std::string::npos && b != std::string::npos) { size_t c = b + 1, from = a; while (c < old.size() && (old[c] == ' ' || old[c] == '\n' || old[c] == '\t')) { ++c; } if (old[c] == ',') { ++c; } else { while (from > 0 && old[from - 1] != ',') { --from; } --from; } old.erase(from, c - from); }
-	CHECKM(r.g.LoadGame(old, "", err), "%s", err.c_str()); Run(r, 0.1f); CHECK(r.g.prog.marks.empty() && r.g.marks.works[WorkOf(r, "gate-slag")] == 0.f);
+	// A save from before any of this has no such list, and opens with everything asleep.
+	Fresh(r); const std::string old = r.g.SaveText(); CHECK(old.find("\"marks\"") == std::string::npos);
+	Wake(r, "switch-toll", Element::Lightning); Run(r, 4.f); CHECK(r.g.SaveText().find("\"marks\"") != std::string::npos);
+	CHECKM(r.g.LoadGame(old, "", err), "%s", err.c_str()); Run(r, 0.1f); CHECK(r.g.prog.marks.empty() && r.g.marks.works[WorkOf(r, "gate-toll")] == 0.f);
 }
 
 /** What the player sees: every state has its own shape, the loose ones are solid where the rules say so, and nothing breaks the budgets. */

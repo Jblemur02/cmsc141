@@ -86,6 +86,20 @@ int main(int argc, char** argv)
 	s.Open(Page::Travel); shot("travel"); s.Back(); s.Open(Page::Rematch); shot("rematch"); s.Home(Page::None); g.atShrine.clear();
 	g.choosing = true; s.Open(Page::Choice); shot("choice"); g.choosing = false;
 	s.Home(Page::Title); s.Open(Page::Credits); shot("credits"); s.Home(Page::None);
+	// The elements: the page about two of them, the wheel with a second form, a mark close by, and a field trial.
+	{
+		const uint32_t had = g.prog.elements; const Element was = g.prog.element;
+		g.prog.elements = 0x1fu; g.prog.used[0] = 10; g.prog.trials.insert("field-lightning"); g.prog.used[4] = 6; g.TakeElement(Element::Lightning);
+		s.ShowElement(Element::Lightning); shot("element"); s.ShowElement(Element::Water); shot("element-water"); s.ShowElement(Element::Light); shot("element-asleep"); s.Home(Page::None);
+		for (int i = 0; i < 300; ++i) { UiInput in; s.Frame(0.033f, g, prefs, in, aspect, &ruler); g.notes.clear(); }
+		Pad hold; hold.wheel = 1; for (int i = 0; i < 20; ++i) { r.Tick(hold); } g.notes.clear(); shot("dial-form");
+		g.wheelPick = 4; shot("dial-asleep"); r.Run(0.3f);
+		for (const WorkMark& m : r.world.marks) { if (m.id == "switch-toll") { const Vec3 at = m.pos + YawDir(m.yaw) * 420.f; r.Teleport({at.x, at.y, World::Height(at.x, at.y)}, m.yaw + 180.f); } }
+		g.TakeElement(Element::Water); g.duel.ClearFoes(-1); r.Run(0.5f); g.notes.clear(); shot("mark");
+		r.Touch("field-lightning", Verb::Trial); r.Run(4.f); for (size_t i = 0; i < r.world.marks.size(); ++i) { if (r.world.marks[i].field == "field-lightning") { g.marks.marks[i].on = true; break; } } g.notes.clear(); shot("field");
+		r.Run(60.f); g.notes.clear();
+		g.prog.elements = had; g.prog.element = was; g.prog.used[0] = g.prog.used[4] = 0; g.prog.trials.erase("field-lightning");
+	}
 	// A boss fight.
 	g.prog.bosses = 0; g.prog.slots[1] = Weapon::Count;
 	r.Teleport(r.world.arenas[0].gate); for (int i = 0; i < 900 && !g.duel.boss.Active(); ++i) { Pad p; p.move = Norm(Flat(r.world.arenas[0].pos - g.stride.pos)); r.Tick(p); }

@@ -45,7 +45,7 @@ struct MarkRun
 	std::vector<float> works;             // beside World::works, 0 shut to 1 open
 	std::vector<Ice> ice;
 	float footing = 0.f;                  // seconds since she last stood on ice, counted down from a little over half a second
-	int bank = -1;                        // the ford she was on
+	int bank = -1, side = 0;              // the ford she is on, and the bank she came from: 0 its foot, 1 its goal
 	int leg = 0;                          // of the frost trial: 0 on the near bank, 1 on the way back
 };
 constexpr float kIceTime = 8.f, kIceCrack = 5.2f;

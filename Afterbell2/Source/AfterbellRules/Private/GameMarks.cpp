@@ -52,6 +52,9 @@ Vec3 Game::RaftPos(size_t i) const
 void Game::MarksReset()
 {
 	marks = MarkRun();
+	// Nor does a power left over from the last game come along.
+	for (float& c : duel.hero.elementCool) { c = 0.f; }
+	duel.hero.infuse = duel.hero.glow = 0.f;
 	marks.marks.assign(world->marks.size(), {});
 	marks.works.assign(world->works.size(), 0.f);
 	lamps.resize(lampBase);
@@ -145,7 +148,8 @@ void Game::Freeze(size_t i)
 		if (s > len) { break; }
 		Vec3 p = m.pos + Norm(Flat(m.goal - m.pos)) * s;
 		p.z = WaterLevel(p) + 5.f;
-		if (World::Height(p.x, p.y) > p.z - 6.f) { continue; }
+		// It runs a little way up the bank, so nobody has to wade to it.
+		if (World::Height(p.x, p.y) > p.z + 26.f) { continue; }
 		const bool had = std::any_of(old.begin(), old.end(), [&p](const MarkRun::Ice& e) { return e.t >= 0.f && Dist2D(e.pos, p) < 1.f; });
 		marks.ice.push_back({p, m.yaw, had ? 0.f : -Dot(p - a, dir) / kFreeze, 0.f, mark_, false});
 	}
@@ -289,7 +293,13 @@ void Game::Ice(float dt)
 {
 	const int under = stride.grounded && !marks.ice.empty() ? world->LooseUnder(stride.pos) : -1;
 	marks.footing = std::max(0.f, marks.footing - dt);
-	if (under >= kIceKey && under < kWallKey) { marks.footing = 0.8f; marks.bank = (under - kIceKey) / kFloes; }
+	if (under >= kIceKey && under < kWallKey)
+	{
+		const int on = (under - kIceKey) / kFloes;
+		const WorkMark& f = world->marks[static_cast<size_t>(on)];
+		if (marks.bank != on) { marks.side = Dist2D(stride.pos, f.goal) < Dist2D(stride.pos, f.pos) ? 1 : 0; }
+		marks.footing = 0.8f; marks.bank = on;
+	}
 	for (size_t i = 0; i < marks.ice.size();)
 	{
 		MarkRun::Ice& e = marks.ice[i];
@@ -302,10 +312,10 @@ void Game::Ice(float dt)
 		if (e.t >= 0.f) { world->SetLoose(key, Piece::IceSlab, e.pos, e.yaw); }
 		++i;
 	}
-	if (marks.bank < 0 || marks.footing <= 0.f) { return; }
+	if (marks.bank < 0) { return; }
 	const WorkMark& m = world->marks[static_cast<size_t>(marks.bank)];
 	const float water = WaterLevel(stride.pos);
-	if (under < 0 && stride.pos.z < water - 8.f && World::Height(stride.pos.x, stride.pos.y) < water - 60.f)
+	if (marks.footing > 0.f && under < 0 && stride.pos.z < water - 8.f && World::Height(stride.pos.x, stride.pos.y) < water - 60.f)
 	{
 		const bool far_ = Dist2D(stride.pos, m.goal) < Dist2D(stride.pos, m.pos);
 		Vec3 p = far_ ? m.goal : m.pos;
@@ -313,14 +323,16 @@ void Game::Ice(float dt)
 		if (z > -1e8f) { p.z = z; }
 		events.push_back({Ev::Thaw, stride.pos, {}, -1, 1, 0.f, "ashore"});
 		Place(p, far_ ? m.yaw : m.yaw + 180.f);
-		marks.footing = 0.f; marks.leg = -1;
+		marks.footing = 0.f; marks.leg = -1; marks.bank = -1;
 		Say(NoteKind::Toast, "The ice gave way", "The river sets Ren down on the bank.");
 	}
-	else if (marks.leg >= 0 && stride.grounded && under < 0)
+	else if (stride.gait == Gait::Swim) { marks.bank = -1; }
+	else if (stride.grounded && under < 0)
 	{
 		// Over the water with dry feet, for the first time.
-		const Vec3& other = Dist2D(m.goal, stride.pos) < 420.f ? m.goal : m.pos;
-		if (Dist2D(other, stride.pos) < 420.f && Dist2D(other, prog.safe) > Dist2D(m.pos, m.goal) * 0.6f && prog.marks.insert(m.id).second) { GiveXp(60, m.name.c_str()); wantSave = true; }
+		const Vec3& other = marks.side ? m.pos : m.goal;
+		if (Dist2D(other, stride.pos) < 420.f && prog.marks.insert(m.id).second) { GiveXp(60, m.name.c_str()); wantSave = true; }
+		marks.bank = -1;
 	}
 }
 

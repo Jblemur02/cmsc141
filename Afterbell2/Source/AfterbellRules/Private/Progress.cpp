@@ -68,7 +68,8 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	Json j = Json::Object();
 	j.Set("level", p.level).Set("xp", p.xp).Set("bosses", static_cast<int>(p.bosses)).Set("bells", static_cast<int>(p.bells));
 	j.Set("shrines", Names(p.shrines)).Set("hidden", Names(p.hidden)).Set("lookouts", Names(p.lookouts)).Set("notes", Names(p.notes));
-	j.Set("rescued", Names(p.rescued)).Set("trials", Names(p.trials)).Set("marks", Names(p.marks)).Set("stops", Names(p.stops)).Set("cleared", Names(p.cleared));
+	j.Set("rescued", Names(p.rescued)).Set("trials", Names(p.trials)).Set("stops", Names(p.stops)).Set("cleared", Names(p.cleared));
+	if (!p.marks.empty()) { j.Set("marks", Names(p.marks)); }
 	Json arms = Json::Array();
 	for (int i = 0; i < kWeapons; ++i) { if (p.arms.test(static_cast<size_t>(i))) { arms.Push(GetWeapon(static_cast<Weapon>(i)).id); } }
 	j.Set("arms", arms);
