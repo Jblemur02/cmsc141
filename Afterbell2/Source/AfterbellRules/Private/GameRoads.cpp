@@ -18,6 +18,7 @@ constexpr float kAnswer = 700.f * kM;    // a camp sends men this far
 constexpr float kKeeps = 300.f;          // seconds a print lasts in dry mud
 constexpr float kLeash = 110.f * kM;
 constexpr uint32_t kThanks = 1u << 20;   // they owe her something
+constexpr float kLag = 540.f, kLed = 215.f; // a cart rolls this far behind the first man, because its horse walks between them. A pack animal needs less
 
 struct Named { const char* name; const char* note; const char* marks; const char* tracks; };
 /** One for each region, in the order of the regions. */
@@ -36,8 +37,12 @@ const Named kNamed[] = {
 	{"The Ferrier's Hound", "It waited for its master for nine years. Now it waits for anyone.", "A collar, chewed through.", "Paws, going round and round the same place."}};
 constexpr size_t kNames = sizeof(kNamed) / sizeof(kNamed[0]);
 
+bool Wheeled(const Party& p) { return p.band == Band::Escort || p.band == Band::Caravan || p.band == Band::Merchant; }
+/** How far to the side people walk. Beside a cart, and not between its shafts. */
+float Berth(const Party& p) { return Wheeled(p) ? 170.f : 70.f; }
+
 const char* kSellers[] = {"Salt carter", "Rope seller", "Tea carrier", "Lamp-oil seller", "Herb woman", "Tinker"};
-const char* kOmens[] = {"Hoofbeats", "Birds lift off", "A hand bell", "Fresh tracks", "A lantern", "Howling", "Low singing", "A horn", "Thunder", "A gunshot"};
+const char* kOmens[] = {"Hoofbeats", "Birds lift off", "A hand bell", "Fresh tracks", "A light", "Howling", "Low singing", "A horn", "Thunder", "A gunshot"};
 static_assert(sizeof(kOmens) / sizeof(kOmens[0]) == static_cast<size_t>(Omen::Count));
 
 std::string TravellerId(Region r, int k) { return "road-" + std::string(GetRegion(r).id) + "-" + std::to_string(k); }
@@ -47,6 +52,8 @@ const char* Heading(const Vec3& d)
 	return names[(static_cast<int>(std::floor((Wrap180(DirYaw(d)) + 360.f + 22.5f) / 45.f))) % 8];
 }
 } // namespace
+
+const char* OmenText(Omen o) { return o < Omen::Count ? kOmens[static_cast<int>(o)] : ""; }
 
 const char* Game::HunterName(Region r) const { return kNamed[static_cast<size_t>(r) % kNames].name; }
 bool Game::HunterAlive(Region r) const { return !prog.hunted.count(std::string(GetRegion(r).id) + "-hunter"); }
@@ -255,7 +262,7 @@ void Game::Show(size_t i)
 		++k;
 		Vec3 at = mid;
 		float yaw = DirYaw(dir);
-		if (!still) { at = roads.Spot(p, p.at - static_cast<float>(p.way) * s * 190.f) + side * (hand * 70.f); }
+		if (!still) { at = roads.Spot(p, p.at - static_cast<float>(p.way) * s * 190.f) + side * (s > 0.f ? hand * Berth(p) : 0.f); }
 		else if (m.foe == Foe::Count) { at = mid + side * (130.f + 60.f * s) - dir * (90.f * s); }
 		else if (p.band == Band::Ambush) { at = mid + side * (hand * (620.f + 80.f * s)) + dir * (130.f * s - 220.f); yaw = DirYaw(mid - at); }
 		else { at = mid + YawDir(120.f * s + 30.f) * 380.f; yaw = DirYaw(mid - at); }
@@ -276,9 +283,9 @@ void Game::Show(size_t i)
 		if (p.band == Band::Hunter && n == 0) { f.elite = true; f.light = false; f.keep = true; f.maxHp *= 2.3f; f.hp = f.maxHp; f.maxGuard *= 1.6f; f.guard = f.maxGuard; f.title = HunterName(p.region); }
 	}
 	const auto Set = [&](Cart::Kind kind, const Vec3& at) { Cart c; c.kind = kind; c.id = cartId++; c.party = static_cast<int>(i); c.pos = at; c.yaw = DirYaw(dir) + (kind == Cart::Kind::Broken ? 34.f : 0.f); const float z = probe->Ground(at + Vec3(0.f, 0.f, 130.f), 500.f); if (z > -1e8f) { c.pos.z = z; } carts.push_back(c); };
-	if (p.band == Band::Escort || p.band == Band::Caravan) { Set(Cart::Kind::Cart, still ? mid : roads.Spot(p, p.at - static_cast<float>(p.way) * 430.f)); }
+	if (p.band == Band::Escort || p.band == Band::Caravan) { Set(Cart::Kind::Cart, still ? mid : roads.Spot(p, p.at - static_cast<float>(p.way) * kLag)); }
 	if (p.band == Band::Ambush) { Set(Cart::Kind::Broken, mid); }
-	if (p.band == Band::Merchant) { Set(Hash2(static_cast<int>(i), p.turn, 5u) < 0.5f ? Cart::Kind::Pack : Cart::Kind::Cart, roads.Spot(p, p.at - static_cast<float>(p.way) * 380.f)); }
+	if (p.band == Band::Merchant) { const bool pack = Hash2(static_cast<int>(i), p.turn, 5u) < 0.5f; Set(pack ? Cart::Kind::Pack : Cart::Kind::Cart, roads.Spot(p, p.at - static_cast<float>(p.way) * (pack ? kLed : kLag))); }
 	p.out = true; p.led = false; p.alarm = 0.f; p.spent = 0.f;
 }
 
@@ -428,7 +435,7 @@ void Game::March(size_t i, float dt)
 		if (resting) { if (p.duty != Duty::Halt && s > 0.f && Dist2D(f->goal, f->pos) > 600.f) { f->goal = spot + YawDir(90.f * s) * 160.f; } continue; }
 		Vec3 dir;
 		const Vec3 at = roads.Spot(p, p.at - static_cast<float>(p.way) * s * (m.rider ? 330.f : 190.f), &dir);
-		f->goal = at + Vec3(-dir.y, dir.x, 0.f) * (s > 0.f ? (n % 2 ? 70.f : -70.f) : 0.f);
+		f->goal = at + Vec3(-dir.y, dir.x, 0.f) * (s > 0.f ? (n % 2 ? Berth(p) : -Berth(p)) : 0.f);
 		f->faces = DirYaw(dir * static_cast<float>(p.way));
 		f->pace = d.pace * Clamp(Dist2D(f->goal, f->pos) / 190.f, 0.45f, 1.7f);
 	}
@@ -635,7 +642,7 @@ void Game::Passing(size_t i, float dt)
 		case Passer::Mood::Go:
 		{
 			Vec3 dir;
-			Vec3 goal = roads.Spot(p, p.at - static_cast<float>(p.way) * s * 170.f, &dir) + Vec3(-dir.y, dir.x, 0.f) * (s > 0.f ? 60.f : 0.f);
+			Vec3 goal = roads.Spot(p, p.at - static_cast<float>(p.way) * s * 170.f, &dir) + Vec3(-dir.y, dir.x, 0.f) * (s > 0.f ? (n % 2 ? Berth(p) : -Berth(p)) : 0.f);
 			// Out of the way of a horse, but not off the road for a walker.
 			const Vec3 off = Flat(q.pos - me);
 			if (Riding() && near < 900.f && Dot(off, Flat(stride.vel)) > 0.f && Len2D(stride.vel) > 150.f) { const Vec3 r = YawRight(DirYaw(stride.vel)); goal = q.pos + r * (Dot(off, r) >= 0.f ? 220.f : -220.f); }
@@ -674,7 +681,13 @@ void Game::Wheels(float dt)
 		if (calm && c.kind != Cart::Kind::Broken)
 		{
 			Vec3 dir;
-			Vec3 to = roads.Spot(p, p.at - static_cast<float>(p.way) * 430.f, &dir);
+			// The first man is a little behind the point that leads him, now more and now less.
+			Vec3 first = roads.Spot(p, p.at);
+			const Vec3 point = first;
+			bool found = false;
+			for (const Member& m : p.men) { const Fighter* f = m.away ? nullptr : duel.Find(m.fighter); if (f && f->Alive() && !found) { found = true; first = f->pos; } }
+			for (const Passer& w : passers) { if (w.party == c.party && !found) { found = true; first = w.pos; } }
+			Vec3 to = roads.Spot(p, p.at - static_cast<float>(p.way) * ((c.kind == Cart::Kind::Pack ? kLed : kLag) + std::min(Dist2D(first, point), 500.f)), &dir);
 			const Vec3 step = Flat(to - c.pos);
 			const float go = std::min(Len2D(step), 210.f * dt);
 			Vec3 q = c.pos + Norm(step) * go;
@@ -683,7 +696,8 @@ void Game::Wheels(float dt)
 		}
 		// Solid enough to walk round.
 		const Vec3 o = Flat(stride.pos - c.pos), a = YawDir(c.yaw), r = YawRight(c.yaw);
-		const float x = Dot(o, a), y = Dot(o, r), dx = std::max(std::fabs(x) - 130.f, 0.f), gap = std::sqrt(dx * dx + y * y);
+		const float x = Dot(o, a), y = Dot(o, r), nose = c.kind == Cart::Kind::Broken ? 130.f : c.kind == Cart::Kind::Pack ? 90.f : 360.f, tail = c.kind == Cart::Kind::Pack ? 60.f : 130.f;
+		const float dx = std::max({x - nose, -tail - x, 0.f}), gap = std::sqrt(dx * dx + y * y);
 		if (gap < 95.f && std::fabs(stride.pos.z - c.pos.z) < 170.f && !duel.hero.warping) { brush += Norm(r * y + a * (x > 0.f ? dx : -dx), r) * std::min((95.f - gap) * 14.f, 560.f); }
 		++k;
 	}

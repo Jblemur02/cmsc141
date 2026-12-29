@@ -1,5 +1,7 @@
 // The living roads: who walks them, how he comes into the world and leaves it, whom he tells, and what he leaves behind.
 #include "rig.h"
+#include "ab/Fx.h"
+#include "ab/Sound.h"
 #include <chrono>
 #include <cstring>
 #include <map>
@@ -752,12 +754,114 @@ static void Rides(int part)
 	CHECKM(static_cast<float>(groups) * 60.f < d.time, "%d hostile groups in %.0f s is too many", groups, D(d.time));
 }
 
+// ---- What is seen and heard of it ----
+
+/** Puts her nearer to them without a journey, which would send everybody home. */
+static void Closer(Rig& r, const Vec3& to, float gap)
+{
+	const float yaw = DirYaw(to - r.g.stride.pos);
+	Vec3 at = to - YawDir(yaw) * gap;
+	at.z = r.world.MeshHeight(at.x, at.y) + 5.f;
+	r.g.stride.pos = at; r.g.stride.vel = {}; r.g.lens.yaw = yaw;
+}
+static void Looks()
+{
+	const auto Pieces = [](const Cast& c, Piece p) { int n = 0; for (const Model& m : c.models) { n += !m.gear && m.mesh == static_cast<int>(p) ? 1 : 0; } return n; };
+	const auto Horses = [](const Cast& c) { int n = 0; for (const std::unique_ptr<Body>& b : c.bodies) { n += b->steed ? 1 : 0; } return n; };
+	// A courier sits on a horse, holds its reins and rides at its height.
+	{
+		Rig r; Begin(r);
+		const int i = Bring(r, Band::Courier); CHECK(i >= 0 && Wait(r, i, 40.f));
+		Cast cast; Effects fx;
+		size_t beats = 0;
+		const Vec3 on = Lead(r, i);
+		Closer(r, on, 6500.f);
+		for (int k = 0; k < 90; ++k) { r.Tick(); cast.Tick(1.f / 60.f, r.g); fx.Tick(1.f / 60.f, r.g, cast); beats += cast.hooves.size(); }
+		const Body* rider = nullptr;
+		for (const Fighter& f : r.d.foes) { if (f.mounted) { rider = cast.Find(Cast::kFoeKey + f.id); } }
+		int riders = 0;
+		for (const Fighter& f : r.d.foes) { riders += f.mounted ? 1 : 0; }
+		CHECK(rider && rider->pose.horse && rider->pose.gait == Gait::Ride && Horses(cast) == riders);
+		if (rider) { const float up = rider->anim.World(Joint::Pelvis).pos.z - rider->pose.pos.z; CHECKM(up > 120.f && up < 230.f, "the rider sits at %.0f cm", D(up)); }
+		CHECKM(beats >= 4, "%d hoofbeats", static_cast<int>(beats));
+		for (const std::unique_ptr<Body>& b : cast.bodies) { if (b->steed) { CHECK(b->rider > 0 && b->rein[0].p.size() > 4); } }
+	}
+	// By night somebody of a patrol carries a light, and far away only that is seen.
+	{
+		Rig r; Begin(r); r.g.prog.hour = 23.f; r.Tick();
+		const int i = Bring(r, Band::Patrol); CHECK(i >= 0);
+		r.Run(0.5f); CHECK(r.g.sky.Dark() && !r.g.glims.empty());
+		CHECK(Wait(r, i, 40.f));
+		const Vec3 on = Lead(r, i);
+		Closer(r, on, 7000.f);
+		Cast cast; for (int k = 0; k < 30; ++k) { r.Tick(); cast.Tick(1.f / 60.f, r.g); }
+		CHECKM(cast.lights.size() == 1 && Pieces(cast, Piece::Torch) == 1, "%d lights", static_cast<int>(cast.lights.size()));
+		if (!cast.lights.empty()) { const float up = cast.lights[0].z - Lead(r, i).z; CHECKM(up > 80.f && up < 230.f, "held at %.0f cm", D(up)); }
+		r.g.prog.hour = 12.f; r.Tick(); cast.Tick(1.f / 60.f, r.g); CHECK(cast.lights.empty() && r.g.glims.empty());
+	}
+	// Carts have a horse in front, and a broken one has none.
+	for (const Band b : {Band::Escort, Band::Merchant, Band::Ambush})
+	{
+		Rig r; Begin(r);
+		if (b == Band::Merchant) { for (const Outpost& o : r.world.outposts) { r.g.prog.freed.insert(o.id); } r.g.roads.Deal(1, r.g.prog.freed, {}, {}); }
+		int i = -1;
+		for (int n = 1; n < 9 && i < 0; ++n) { r.g.prog.night = n; r.g.roads.Deal(n, r.g.prog.freed, {}, {}); i = Bring(r, b, b == Band::Ambush ? 12200.f : 15500.f); }
+		CHECKM(i >= 0 && Wait(r, i, 60.f), "%s", GetBand(b).id);
+		if (r.g.carts.empty()) { CHECKM(false, "%s has no cart", GetBand(b).id); continue; }
+		const Vec3 on = r.g.carts[0].pos;
+		Closer(r, on, 6500.f);
+		Cast cast; for (int k = 0; k < 30; ++k) { r.Tick(); cast.Tick(1.f / 60.f, r.g); }
+		if (r.g.carts.empty()) { CHECKM(false, "%s lost its cart", GetBand(b).id); continue; }
+		const bool pack = r.g.carts[0].kind == Cart::Kind::Pack;
+		CHECKM(Horses(cast) == (b == Band::Ambush ? 0 : 1), "%s: %d horses", GetBand(b).id, Horses(cast));
+		// Nobody walks between the shafts or under the wheels.
+		r.Run(3.f);
+		const Cart& c = r.g.carts[0];
+		const auto Clear_ = [&c](const Vec3& p) { const Vec3 o = p - c.pos; const float x = Dot(o, YawDir(c.yaw)); return x < -150.f || x > 430.f || std::fabs(Dot(o, YawRight(c.yaw))) > 105.f; };
+		if (c.kind == Cart::Kind::Cart) { for (const Fighter& f : r.d.foes) { CHECKM(Clear_(f.pos), "%s: a guard walks in the cart", GetBand(b).id); } for (const Passer& q : r.g.passers) { CHECKM(Clear_(q.pos), "%s: somebody walks in the cart", GetBand(b).id); } }
+		CHECKM(pack ? Pieces(cast, Piece::Sacks) >= 3 : Pieces(cast, Piece::Cart) + Pieces(cast, Piece::CoveredCart) == 1, "%s", GetBand(b).id);
+	}
+	// Signs of a hunter, tracks on the ground, and birds in the air.
+	{
+		Rig r; Begin(r);
+		Effects fx; Cast cast;
+		for (const Traffic::Clue& c : r.g.roads.clues)
+		{
+			if (c.region != Region::CedarVale) { continue; }
+			r.Teleport(c.pos + Vec3(300.f, 0.f, 0.f), 180.f); r.Run(0.1f); cast.Tick(1.f / 60.f, r.g); fx.Build(r.g.stride.pos + Vec3(0.f, 0.f, 170.f), {0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}, r.g);
+			if (c.kind < 2) { CHECKM(Pieces(cast, c.kind == 0 ? Piece::BeamPole : Piece::Rock) == 1, "%s cannot be seen", c.id.c_str()); }
+			else { CHECKM(fx.quads[2].size() >= 9 * 4, "%d quads of tracks", static_cast<int>(fx.quads[2].size())); }
+		}
+		r.g.events.clear(); r.g.events.push_back({Ev::Omen, r.g.stride.pos + Vec3(5000.f, 0.f, 0.f), {1.f, 0.f, 0.f}, static_cast<int>(Omen::Birds), 0, 50.f, ""});
+		Effects air; air.density = 0.f; air.Tick(1.f / 60.f, r.g, cast); r.g.events.clear();
+		air.Build(r.g.stride.pos, {0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}, r.g); const size_t still = air.quads[2].size();
+		CHECKM(still >= 11 * 4, "%d", static_cast<int>(still));
+		float high = 0.f; for (int k = 0; k < 120; ++k) { air.Tick(1.f / 60.f, r.g, cast); }
+		air.Build(r.g.stride.pos, {0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}, r.g); for (const FxVertex& v : air.quads[2]) { high = std::max(high, v.p.z - r.g.stride.pos.z); }
+		CHECKM(high > 700.f, "the birds are only %.0f cm up", D(high));
+	}
+	// Every sign that has a voice has a sound, and a far one is softer than a near one.
+	{
+		Rig r; Begin(r);
+		for (int k = 0; k < static_cast<int>(Omen::Count); ++k)
+		{
+			const Omen o = static_cast<Omen>(k);
+			CHECK(OmenText(o)[0]);
+			if (o == Omen::Tracks || o == Omen::Lantern || o == Omen::Thunder) { continue; }
+			Event e{Ev::Omen, {}, {}, k, 0, 30.f, ""};
+			const Heard near = Hear(e, r.d); e.v = 180.f; const Heard far = Hear(e, r.d);
+			CHECKM(near.sound >= 0 && far.volume < near.volume, "%s", OmenText(o));
+		}
+		CHECK(Hear(Event{Ev::Thunder, {}, {}, 0, 0, 900.f, ""}, r.d).sound < 0 && Hear(Event{Ev::Thunder, {}, {}, 1, 0, 900.f, ""}, r.d).flat && Hear(Event{Ev::Bang, {}, {}, 0, 0, 1.f, ""}, r.d).sound >= 0);
+	}
+}
+
 int main(int argc, char** argv)
 {
 	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const char* what = argc > 1 ? argv[1] : "all";
 	const auto Want = [what](const char* n) { return !std::strcmp(what, "all") || !std::strcmp(what, n); };
-	const struct { const char* name; void (*go)(); } all[] = {{"plan", Plans}, {"cost", Price}, {"meet", Meeting}, {"losses", Losses}, {"courier", Couriers}, {"straggler", Stragglers}, {"pursuit", Pursuit}, {"signs", Signs}, {"peace", Peace}, {"beasts", Beasts}, {"trade", Trade}, {"events", Events}, {"hunters", Hunters}};
+	const struct { const char* name; void (*go)(); } all[] = {{"plan", Plans}, {"cost", Price}, {"meet", Meeting}, {"losses", Losses}, {"courier", Couriers}, {"straggler", Stragglers}, {"pursuit", Pursuit}, {"signs", Signs}, {"peace", Peace}, {"beasts", Beasts}, {"trade", Trade}, {"events", Events}, {"looks", Looks}, {"hunters", Hunters}};
 	for (const auto& [name, go] : all) { if (Want(name)) { std::printf("%s\n", name); go(); } }
 	for (int k = 0; k < 2; ++k) { const std::string name = "ride" + std::to_string(k); if (Want(name.c_str())) { std::printf("%s\n", name.c_str()); Rides(k); } }
 	return Done("roads");

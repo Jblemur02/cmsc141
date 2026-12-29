@@ -52,7 +52,7 @@ void Cast::Ghost(const Game& g, const Event& e)
 void Cast::Tick(float dt, const Game& g)
 {
 	for (const std::unique_ptr<Body>& b : bodies) { b->seen = false; }
-	models.clear(); hooves.clear();
+	models.clear(); hooves.clear(); lights.clear();
 	const Vec3 me = g.stride.pos;
 
 	// The horse first, because the rider sits on her back as it is this frame.
@@ -107,6 +107,8 @@ void Cast::Tick(float dt, const Game& g)
 		b.fade = Approach(b.fresh ? want : b.fade, want, dt * 5.f);
 	}
 
+	Strangers(dt, g);
+
 	// What changes in an outpost: the strongbox, the flag, the spare key and the stall.
 	for (size_t i = 0; i < g.world->outposts.size(); ++i)
 	{
@@ -153,7 +155,7 @@ void Cast::Tick(float dt, const Game& g)
 		b.pose.pos = p; b.pose.armed = false;
 		b.pose.vel = Len2D(v) > 700.f ? Vec3() : DampV(b.pose.vel, Flat(v), 8.f, dt);
 		const bool moves = Len2D(b.pose.vel) > 25.f;
-		b.pose.yaw = moves ? DirYaw(b.pose.vel) : t.yaw;
+		b.pose.yaw = moves ? DirYaw(b.pose.vel) : i < g.folk.size() && g.folk[i].mood != Folk::Mood::Stroll ? g.folk[i].yaw : t.yaw;
 		const float turn = Wrap180(DirYaw(me - p) - b.pose.yaw);
 		b.pose.talking = g.prompt.thing == c.second && g.prompt.verb == Verb::Talk;
 		if (b.pose.talking && !moves) { b.pose.yaw += Clamp(turn, -60.f, 60.f); }
@@ -224,7 +226,7 @@ void Cast::Tick(float dt, const Game& g)
 		if (!p->steed) { continue; }
 		const HorseRig& h = *p->steed;
 		const HorseShape& s = GetShape(h.Who());
-		const Body* rider = under == &h ? Find(kHeroKey) : nullptr;
+		const Body* rider = under == &h ? Find(kHeroKey) : p->rider ? Find(p->rider) : nullptr;
 		for (int i = 0; i < 2; ++i)
 		{
 			const float side = i ? 1.f : -1.f;

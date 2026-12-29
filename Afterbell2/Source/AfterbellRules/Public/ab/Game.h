@@ -62,6 +62,7 @@ struct Cart
 };
 /** What tells of somebody before he is seen. */
 enum class Omen : uint8_t { Hooves, Birds, Bell, Tracks, Lantern, Howl, Voices, Horn, Thunder, Gun, Count };
+AFTERBELLRULES_API const char* OmenText(Omen o);
 struct Sign { Omen what = Omen::Bell; Vec3 at; float far = 0.f, t = 0.f; };
 struct Print { Vec3 pos; float yaw = 0.f, wear = 0.f; int kind = 0; };   // kind 0 foot, 1 hoof, 2 paw, 3 wheel. wear 0 fresh, 1 gone
 struct Hearsay { Vec3 pos; float left = 0.f; std::string what; };
