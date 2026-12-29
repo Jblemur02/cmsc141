@@ -1,4 +1,5 @@
 #include "ab/Game.h"
+#include "ab/FarPlan.h"
 #include <cstdio>
 
 namespace ab
@@ -25,10 +26,11 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 	duel.gear = &prog.wardrobe;
 	live.assign(w->encounters.size(), {});
 	posts.assign(w->outposts.size(), {});
-	lamps.clear(); reeds.clear();
+	lamps.clear(); reeds.clear(); masts.clear();
 	for (const Placement& i : w->items)
 	{
 		if (i.piece == Piece::Reeds) { reeds.push_back(i.pos); }
+		if (i.piece == Piece::WindMast) { masts.push_back(i); masts.back().pos.z += 1452.f * i.scale.z; }
 		else if (i.piece == Piece::LanternPost) { lamps.push_back(i.pos + YawDir(i.yaw) * 62.f + Vec3(0.f, 0.f, 262.f)); }
 		else if (i.piece == Piece::Torch || i.piece == Piece::LampLit || i.piece == Piece::BrazierLit) { lamps.push_back(i.pos + Vec3(0.f, 0.f, 290.f)); }
 	}
@@ -331,6 +333,7 @@ void Game::Drain()
 				GiveXp(500, GetBoss(b).name);
 				// A quiet place to try it at once: the arena, two practice posts and a full set of charges.
 				postBoss = true; postPos = world->arenas[e.a].pos;
+				if (b == kCrossingOpens) { Say(NoteKind::Hint, "The crossing is open", "North of the yard his gate has come unlocked. The old aqueduct leads over the strait to the second shore."); }
 				duel.ClearFoes(kDummies);
 				for (const float s : {-1.f, 1.f}) { Vec3 p = postPos + YawRight(world->arenas[e.a].yaw) * (s * 260.f); p.z = probe->Ground(p + Vec3(0.f, 0.f, 150.f), 500.f); if (p.z > -1e8f) { duel.AddFoe(Foe::Dummy, p, world->arenas[e.a].yaw, kDummies); } }
 				duel.Rest();
@@ -634,7 +637,7 @@ void Game::FindPrompt()
 	if (choosing) { prompt = {Verb::Choose, -1, "Answer the Ferryman"}; return; }
 	if (duel.InFight() || duel.boss.Active() || trial.On()) { return; }
 	if (load >= 0) { prompt = {Verb::Drop, -1, InReeds(stride.pos) ? "Hide the body" : "Set the body down"}; return; }
-	if (CampPrompt()) { return; }
+	if (CampPrompt() || CarPrompt()) { return; }
 	float best = 1e9f;
 	for (const Fighter& f : duel.foes)
 	{
@@ -692,6 +695,7 @@ void Game::Interact()
 	if (prompt.verb == Verb::Drop) { PutDown(); return; }
 	if (prompt.verb == Verb::Cut || prompt.verb == Verb::Key || prompt.verb == Verb::Open) { CampUse(); return; }
 	if (prompt.verb == Verb::Asleep && CampPrompt()) { Say(NoteKind::Denied, prompt.text); return; }
+	if (prompt.verb == Verb::Use && prompt.thing < -1) { Release(-2 - prompt.thing); return; }
 	const Thing& t = world->things[static_cast<size_t>(prompt.thing)];
 	// Talking, reading and gathering work from the saddle. Kneeling does not.
 	if (Riding() && (prompt.verb == Verb::Rest || prompt.verb == Verb::Pray || prompt.verb == Verb::Trial || prompt.verb == Verb::Ring)) { StepDown(); if (Riding()) { return; } }
@@ -722,7 +726,7 @@ void Game::Interact()
 	case Verb::Survey: prog.lookouts.insert(t.id); GiveXp(100, t.name.c_str()); Say(NoteKind::Toast, "Map updated", "The land around this lookout is drawn."); wantSave = true; break;
 	case Verb::Ring:
 		prog.bells |= 1u << static_cast<int>(t.region);
-		Say(NoteKind::Title, t.name, prog.OuterBells() < 5 ? std::to_string(prog.OuterBells()) + " of 5 bells answer." : "It can be heard across the river.");
+		Say(NoteKind::Title, t.name, FarShore(t.region) ? (prog.FarBells() < 5 ? std::to_string(prog.FarBells()) + " of 5 bells answer on this shore." : "It can be heard across the strait.") : prog.OuterBells() < 5 ? std::to_string(prog.OuterBells()) + " of 5 bells answer." : "It can be heard across the river.");
 		GiveXp(200, "Bell restored");
 		quests.BellRung();
 		ApplyWorld();
@@ -762,6 +766,13 @@ void Game::StartTrial(const Thing& t)
 	if (trial.race)
 	{
 		if (t.id == "trial-crags") { trial.course = {OnLand(222.f, 960.f), OnLand(205.f, 1000.f), OnLand(196.f, 1050.f), OnLand(222.f, 1020.f), OnLand(250.f, 985.f), OnLand(237.f, 940.f)}; trial.limit = 60.f; }
+		else if (const auto own = std::find_if(world->routes.begin(), world->routes.end(), [&t](const Route& r) { return r.id == t.id; }); own != world->routes.end())
+		{
+			// A way of its own: every mark of the route is a flag. Time to run it, to climb what rises, and to look about once, unless the route knows better.
+			trial.course.assign(own->way.begin() + 1, own->way.end()); trial.limit = 30.f;
+			for (size_t i = 0; i + 1 < own->way.size(); ++i) { trial.limit += Dist2D(own->way[i], own->way[i + 1]) / 320.f + std::max(0.f, own->way[i + 1].z - own->way[i].z) / 90.f; }
+			if (own->limit > 0.f) { trial.limit = own->limit; }
+		}
 		else { const Route& r = world->routes[2]; trial.course = {r.way[2], r.way[3], r.way[4], r.way[5]}; trial.limit = 120.f; }
 	}
 	else { trial.limit = 240.f; }
@@ -1062,6 +1073,16 @@ void Game::Weather(float dt)
 	const float a = static_cast<float>(static_cast<int>(clock / 11.0)) * 77.f;
 	if (gustT < 0.f && high) { const float k = std::sin(Clamp01(-gustT / 2.2f) * 3.14159f); wind = YawDir(a) * (620.f * k); }
 	else { wind = {}; }
+	vane = a;
+	if (here == Region::OchreExpanse)
+	{
+		// The desert wind keeps hours: five and a half seconds of calm, three and a half of storm, and it comes from three quarters in turn.
+		const double turn = clock / 9.0;
+		const float t = static_cast<float>(turn - std::floor(turn)) * 9.f;
+		vane = kDesertWinds[static_cast<int>(std::floor(turn)) % 3];
+		if (t >= 5.5f && t - dt < 5.5f) { duel.events.push_back({Ev::PropHit, stride.pos, {}, 0, 0, stride.pos.z > kDesertHigh ? 1.f : 0.35f, "gust"}); }
+		if (t > 5.5f && stride.pos.z > kDesertHigh) { wind = YawDir(vane) * (kDesertGale * std::min(1.f, 2.4f * std::sin((t - 5.5f) / 3.5f * 3.14159f))); }
+	}
 	if (gustT < -2.2f) { gustT = 8.8f; }
 	if (stride.braced) { wind = {}; }
 }
@@ -1165,6 +1186,8 @@ void Game::Tick(float dt, const Pad& pad)
 	si.water = WaterLevel(stride.pos);
 	if (World::Height(stride.pos.x, stride.pos.y) > si.water) { si.water = -1e9f; }
 	si.wind = wind;
+	// A gale carries nobody faster than it blows itself.
+	if (Len(wind) > 700.f) { si.wind = wind * Clamp01((kDesertSpeed - Dot(stride.vel, Norm(wind))) / 200.f); }
 	si.stand = hero.act != Act::Free && hero.act != Act::Guard && hero.act != Act::Slay && hero.act != Act::Heal;
 	if (load >= 0) { si.sprint = si.jump = si.drop = false; }
 	si.runScale = load >= 0 ? 0.42f : duel.InFight() && lockIn ? 0.92f : 1.f;
@@ -1182,7 +1205,7 @@ void Game::Tick(float dt, const Pad& pad)
 		if (stride.gait != Gait::Roll) { stride.vel = {}; }
 		placed = true;
 	}
-	else { stride.Tick(dt, si); }
+	else { Haul(dt); stride.Tick(dt, si); }
 	for (const StepEvent& e : stride.events)
 	{
 		steps.push_back(e);
@@ -1234,6 +1257,7 @@ void Game::Tick(float dt, const Pad& pad)
 	duel.Step(dt, hi);
 	if (stride.braced) { duel.hero.push = duel.hero.push * 0.2f; }
 	if (hero.act != Act::Free && !owned && !stride.Riding()) { stride.yaw = hero.yaw; }
+	Stand(dt);
 	MoveFoes(dt);
 	Bodies();
 	Steeds(dt);

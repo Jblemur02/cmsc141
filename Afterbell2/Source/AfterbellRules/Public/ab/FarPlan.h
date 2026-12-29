@@ -36,6 +36,10 @@ constexpr float kCrossingWidth = 600.f;
 constexpr Boss kCrossingOpens = Boss::GateSculptor; // whose defeat opens the way
 AFTERBELLRULES_API const CrossingPoint& Crossing(int i);
 
+/** Headings of the desert wind, one after the other. The flags on the high ground turn to the next one before it blows. */
+constexpr float kDesertWinds[3] = {30.f, 330.f, 180.f};
+constexpr float kDesertHigh = 8000.f, kDesertGale = 2600.f, kDesertSpeed = 1950.f; // above this height it can carry a jump
+
 /** The footpaths up to the lookouts. Too steep for a horse, so they are not among the roads. */
 AFTERBELLRULES_API void FarTrails(std::vector<std::vector<Vec3>>& out);
 } // namespace ab

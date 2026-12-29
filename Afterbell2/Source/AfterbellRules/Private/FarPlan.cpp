@@ -167,15 +167,15 @@ constexpr ArchRow kArchRows[] = {
 	{"mesa-arch", -1135.f, 3778.8f, 58.16f, 82.2f, 24.f, 34.f}};
 static_assert(std::size(kArchRows) == static_cast<size_t>(kFarArches));
 
-/** The deck of the aqueduct at every pier, from the edge of the Sculptor's yard to the first levee. */
+/** The deck of the aqueduct at every pier, from the edge of the Sculptor's yard to the first levee. Ten spans fall 0.8 m each, the rest 8.82 m, so two pieces make the whole road. */
 constexpr RoadPoint kDeck[] = {
 	{921.f, 907.f, 302.f}, {929.4f, 946.4f, 301.2f}, {928.9f, 986.5f, 300.4f}, {921.8f, 1026.2f, 299.6f}, {915.f, 1065.9f, 298.8f}, {908.f, 1105.7f, 298.f}, {900.9f, 1145.4f, 297.2f},
-	{893.9f, 1185.1f, 296.4f}, {887.3f, 1224.9f, 295.4f}, {881.5f, 1264.8f, 293.9f}, {876.9f, 1304.9f, 290.8f}, {873.8f, 1345.1f, 285.3f}, {872.6f, 1385.4f, 277.8f}, {873.3f, 1425.7f, 269.2f},
-	{876.f, 1465.9f, 260.3f}, {880.4f, 1506.f, 251.5f}, {886.f, 1546.f, 242.6f}, {892.5f, 1585.8f, 233.7f}, {899.5f, 1625.5f, 224.8f}, {906.7f, 1665.2f, 216.f}, {913.7f, 1704.9f, 207.1f},
-	{920.1f, 1744.7f, 198.2f}, {925.6f, 1784.7f, 189.4f}, {929.8f, 1824.8f, 180.5f}, {932.4f, 1865.f, 171.6f}, {933.1f, 1905.4f, 162.7f}, {931.5f, 1945.6f, 153.9f}, {927.2f, 1985.7f, 145.f},
-	{920.1f, 2025.4f, 136.1f}, {910.f, 2064.4f, 127.2f}, {897.2f, 2102.7f, 118.4f}, {882.2f, 2140.1f, 109.5f}, {865.7f, 2176.9f, 100.6f}, {848.1f, 2213.2f, 91.7f}, {829.8f, 2249.1f, 82.9f},
-	{811.1f, 2284.9f, 74.f}, {792.3f, 2320.6f, 65.1f}, {773.4f, 2356.2f, 56.2f}, {754.5f, 2391.9f, 47.4f}, {735.6f, 2427.5f, 38.5f}, {716.7f, 2463.1f, 29.6f}, {697.8f, 2498.7f, 20.7f},
-	{678.9f, 2534.4f, 11.9f}, {660.f, 2570.f, 3.f}};
+	{893.9f, 1185.1f, 296.4f}, {887.3f, 1224.9f, 295.6f}, {881.5f, 1264.8f, 294.8f}, {876.9f, 1304.9f, 294.f}, {873.8f, 1345.1f, 285.18f}, {872.6f, 1385.4f, 276.36f}, {873.3f, 1425.7f, 267.55f},
+	{876.f, 1465.9f, 258.73f}, {880.4f, 1506.f, 249.91f}, {886.f, 1546.f, 241.09f}, {892.5f, 1585.8f, 232.27f}, {899.5f, 1625.5f, 223.45f}, {906.7f, 1665.2f, 214.64f}, {913.7f, 1704.9f, 205.82f},
+	{920.1f, 1744.7f, 197.f}, {925.6f, 1784.7f, 188.18f}, {929.8f, 1824.8f, 179.36f}, {932.4f, 1865.f, 170.55f}, {933.1f, 1905.4f, 161.73f}, {931.5f, 1945.6f, 152.91f}, {927.2f, 1985.7f, 144.09f},
+	{920.1f, 2025.4f, 135.27f}, {910.f, 2064.4f, 126.45f}, {897.2f, 2102.7f, 117.64f}, {882.2f, 2140.1f, 108.82f}, {865.7f, 2176.9f, 100.f}, {848.1f, 2213.2f, 91.18f}, {829.8f, 2249.1f, 82.36f},
+	{811.1f, 2284.9f, 73.55f}, {792.3f, 2320.6f, 64.73f}, {773.4f, 2356.2f, 55.91f}, {754.5f, 2391.9f, 47.09f}, {735.6f, 2427.5f, 38.27f}, {716.7f, 2463.1f, 29.45f}, {697.8f, 2498.7f, 20.64f},
+	{678.9f, 2534.4f, 11.82f}, {660.f, 2570.f, 3.f}};
 static_assert(std::size(kDeck) == static_cast<size_t>(kCrossing));
 /** Three spans have fallen into the strait. */
 constexpr int kBreak = 34, kBroken = 3;
@@ -329,6 +329,8 @@ void FarWorks(float x, float y, Lie& l)
 		}
 	});
 	if (!roads) { Pave(); }
+	// The Long Drop: two shafts cut through the benches of the quarry, sheer at their heads, for the counterweight lifts.
+	if (std::fabs(x - kDropX) < 8.f && y > kDropTop && y < kDropEnd) { l.h = std::min(l.h, y < kDropMid ? 67.65f : 30.5f); }
 	// Works that cross a flooded field are kept dry by a low bank.
 	if (l.water > 0.f && made > 0.f && bare > l.water - 0.6f)
 	{

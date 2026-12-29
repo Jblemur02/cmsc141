@@ -478,7 +478,7 @@ Thing& World::AddThing(ThingKind k, const std::string& id, const std::string& na
 const char* LayerName(Layer l)
 {
 	static const char* names[kLayers] = {"Always", "RoofShut", "RoofOpen", "DocksDark", "DocksLit", "TideHigh", "FurnaceBlocked", "FurnaceClear", "ChoirLost", "ChoirFound",
-		"BridgeFallen", "BridgeRaised", "CourtSealed", "CourtOpen", "CityBefore", "CityForgets", "FerryGone", "Mill", "MillFixed", "BrazierCold", "BrazierLit"};
+		"BridgeFallen", "BridgeRaised", "CourtSealed", "CourtOpen", "CityBefore", "CityForgets", "FerryGone", "Mill", "MillFixed", "BrazierCold", "BrazierLit", "CrossingShut", "CrossingOpen"};
 	return names[static_cast<int>(l)];
 }
 } // namespace ab

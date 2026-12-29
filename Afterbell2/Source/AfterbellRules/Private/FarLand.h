@@ -13,6 +13,9 @@ void FarWorks(float x, float y, Lie& l);
 /** What people have laid or trodden there, or Mat::Count for wild ground. `n` is a slow noise that frays the edges. */
 Mat FarTread(float x, float y, float n);
 
+/** The two shafts of the quarry lifts, 16 m wide: where they lie north of the middle, and where each begins east of it. */
+constexpr float kDropX = -968.f, kDropTop = 4445.f, kDropMid = 4523.f, kDropEnd = 4588.f;
+
 float FarHeight(float x, float y);
 /** Level of standing water there. The sea is zero. */
 float FarWater(float x, float y);
@@ -25,6 +28,8 @@ Vec3 FarCentre(Region r);
 void FarRoads(std::vector<std::vector<Vec3>>& out);
 /** The reed beds of the delta and the lake. They hide a crouching man like those of the first shore. */
 void FarWild(World& w);
+/** What people built between the Hanging Court and the quarry: the crossing, then one region each, then their twelve garrisons. */
+void FarCrossing(World& w); void FarDelta(World& w); void FarOchre(World& w); void FarBasalt(World& w); void FarForts(World& w);
 /** The rim of the first shore is cleft where the aqueduct leaves it. This is the highest the ground may stand there. */
 float FarCleft(float x, float y);
 } // namespace ab

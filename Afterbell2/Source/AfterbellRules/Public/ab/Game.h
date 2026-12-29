@@ -93,6 +93,18 @@ public:
 	Vec3 travelTo;
 	float travelYaw = 0.f;
 	Vec3 wind;                           // current gust
+	/** Where the next gust in this region will blow, or the one that is blowing. Flags show it. */
+	float WindYaw() const { return vane; }
+	/** How hard it blows, 0..1. */
+	float WindForce() const { return Clamp01(Len(wind) / 900.f); }
+	/** A car of World::carriers: where its deck is and how fast it goes. */
+	struct Car { int carrier = 0; Vec3 pos, vel; float yaw = 0.f; };
+	std::vector<Car> cars;
+	std::vector<Placement> masts;        // where a flag flies, and how big it is
+	/** The car she stands on, or -1. While it is set, the rules own her position. */
+	int Aboard() const { return aboard; }
+	/** Lets off the brake of a waiting carrier. False while it is on its way. */
+	bool Release(int carrier);
 	bool tideHigh = false;
 	float tideLeft = 100.f;
 	std::vector<Vec3> prints;            // visible tracks to a bounty
@@ -192,6 +204,9 @@ private:
 	void Bodies();
 	void PutDown();
 	void Garrison(float dt);
+	void Haul(float dt);
+	void Stand(float dt);
+	bool CarPrompt();
 	float hush = 0.f;                    // seconds in which her steps make no sound
 	void Man(size_t i);
 	void Liberate(size_t i);
@@ -208,6 +223,11 @@ private:
 	int rematch = -1, lastBoss = -1, spoke = 0;
 	Region here = Region::Count;
 	Vec3 brush;                          // gentle push away from bodies
+	std::vector<float> run;              // how far along its line each carrier is
+	std::vector<int> bound;              // which way it goes: 1, -1, or 0 while it waits
+	int aboard = -1;
+	Vec3 foot;                           // where she stands on it, in its own axes
+	float vane = 0.f;
 	bool postBoss = false;
 	Vec3 postPos;
 	Vec3 dry;                            // the last place a ridden horse stood with dry feet

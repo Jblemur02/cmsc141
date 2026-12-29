@@ -24,7 +24,8 @@ constexpr float kTideEdge = -1000.f * kM, kTideFade = 100.f * kM; // north of th
 enum class Layer : uint8_t
 {
 	Always, RoofShut, RoofOpen, DocksDark, DocksLit, TideHigh, FurnaceBlocked, FurnaceClear, ChoirLost, ChoirFound,
-	BridgeFallen, BridgeRaised, CourtSealed, CourtOpen, CityBefore, CityForgets, FerryGone, Mill, MillFixed, BrazierCold, BrazierLit, Count
+	BridgeFallen, BridgeRaised, CourtSealed, CourtOpen, CityBefore, CityForgets, FerryGone, Mill, MillFixed, BrazierCold, BrazierLit,
+	CrossingShut, CrossingOpen, Count
 };
 constexpr int kLayers = static_cast<int>(Layer::Count);
 AFTERBELLRULES_API const char* LayerName(Layer l);
@@ -91,7 +92,22 @@ struct Arena
 	Vec3 gate;                            // where the player respawns nearby
 };
 struct Sway { Vec3 a, b; };               // cable end points
-struct Route { const char* id; const char* name; std::vector<Vec3> way; };
+/** Something that carries people. A round goes on for ever, like the lantern rafts of the delta. Anything else waits at one end until its brake is let off. */
+struct Carrier
+{
+	std::string id, name;
+	Region region = Region::Crownreach;
+	Piece car = Piece::LiftCar;
+	std::vector<Vec3> path;               // where the middle of its deck goes
+	bool round = false;                   // a closed line, and the first point follows the last
+	int cars = 1;                         // on a round, evenly spaced. Otherwise two at most, and they change places
+	Vec3 beside;                          // from the first car's line to the second's
+	float yaw = 0.f;                      // how a waiting car stands. Rafts look where they go
+	float speed = 160.f;
+	Vec3 half;                            // half of the deck, along and across the car
+	float rope = 0.f;                     // height where its rope ends, or zero
+};
+struct Route { const char* id; const char* name; std::vector<Vec3> way; float limit = 0.f; }; // seconds for a race over it, or zero for the usual pace
 
 /** The whole map: terrain function, building placement, points of interest and an exact collision model. */
 class AFTERBELLRULES_API World : public IWorldProbe
@@ -106,6 +122,7 @@ public:
 	std::vector<Vec3> bars;               // swing bar tips, for hints
 	std::vector<Vec3> anchors;            // lit bell anchors for Sky Hook
 	std::vector<Route> routes;
+	std::vector<Carrier> carriers;
 	std::vector<std::vector<Vec3>> roads; // the ground network, in world space
 	Vec3 start;
 	float startYaw = 90.f;
