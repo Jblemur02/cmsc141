@@ -32,6 +32,7 @@ struct HorseShape
 	// Hip, stifle, hock, fetlock, coffin joint, toe.
 	Vec3 hind[6] = {{-58.f, 16.f, 121.f}, {-44.f, 21.f, 90.f}, {-73.f, 15.f, 58.f}, {-70.f, 14.f, 22.5f}, {-60.f, 14.f, 8.5f}, {-50.f, 14.f, 0.f}};
 	Vec3 seat{2.f, 0.f, 163.f}, stirrup{14.f, 34.f, 92.f}, bit{126.f, 6.f, 156.f}, horn{26.f, 0.f, 172.f};
+	Vec3 hold{17.f, 7.f, 17.f};    // the right fist, counted from the horn: over the withers, or down in a ruff
 	bool collar = false;           // no bridle: the reins are tied to a collar, and `bit` is its ring
 };
 AFTERBELLRULES_API const HorseShape& GetShape(Mount m);

@@ -1,4 +1,5 @@
 // Every mount holds together at every pace, keeps its feet where it puts them, and beats the right rhythm.
+#include "ab/Cast.h"
 #include "ab/Horse.h"
 #include "check.h"
 #include <cmath>
@@ -137,8 +138,46 @@ static void Test(Mount who)
 		CHECKM(falls > 200, "%s: %d beats", id, falls);
 	}
 }
+/** Ren stays with the saddle: her fists over the withers or in the ruff, her boots in the irons, the reins in her hands. */
+static void Sat(Mount who)
+{
+	const HorseShape& S = GetShape(who);
+	const float paces[] = {0.f, 170.f, 400.f, 750.f, 1300.f, 1950.f}, dt = 1.f / 60.f;
+	float hand = 0.f, foot = 0.f, low = 1e9f, high = -1e9f, slack = 0.f, tight = 1e9f;
+	for (const float pace : paces)
+	{
+		HorseRig h; h.Reset(who);
+		HorseInput in; in.pace = pace; in.ridden = true;
+		Animator a; a.Reset(Look::Ren);
+		PoseInput p; p.gait = Gait::Ride; p.main = Gear::None; p.armed = false; p.horse = &h; p.vel = {pace, 0.f, 0.f};
+		for (int i = 0; i < 480; ++i)
+		{
+			in.pos.x += pace * dt; h.Tick(dt, in); p.pos = in.pos; p.gaitT += dt; a.Tick(dt, p);
+			if (i < 120) { continue; }
+			for (int k = 0; k < 2; ++k)
+			{
+				const float side = k ? 1.f : -1.f;
+				hand = std::max(hand, Dist(a.World(k ? Joint::HandR : Joint::HandL).pos, h.On(HB::Neck1, S.horn + Vec3(S.hold.x, S.hold.y * side, S.hold.z))));
+				foot = std::max(foot, Dist(a.World(k ? Joint::FootR : Joint::FootL).pos, h.On(HB::Loin, {S.stirrup.x, S.stirrup.y * side, S.stirrup.z})));
+				Ribbon r; Cast::Rein(h, k, &a, false, r);
+				float run = 0.f; for (size_t j = 1; j < r.p.size(); ++j) { run += Dist(r.p[j - 1], r.p[j]); }
+				const float straight = Dist(r.p.front(), r.p.back());
+				slack = std::max(slack, run / std::max(straight, 1.f)); tight = std::min(tight, straight);
+				CHECK(Dist(r.p.back(), a.World(k ? Joint::HandR : Joint::HandL).pos) < 9.f);
+			}
+			const float sit = a.World(Joint::Pelvis).pos.z - h.On(HB::Loin, S.seat).z; low = std::min(low, sit); high = std::max(high, sit);
+		}
+	}
+	std::printf("  %-8s rider    fists %.1f cm off the hold, boots %.1f cm off the irons, hips %.1f to %.1f cm over the seat, reins from %.0f cm, %.2f of the straight way\n", GetMount(who).id, static_cast<double>(hand), static_cast<double>(foot), static_cast<double>(low), static_cast<double>(high), static_cast<double>(tight), static_cast<double>(slack));
+	CHECKM(hand < 8.f, "%s: her hands leave the hold by %.1f cm", GetMount(who).id, static_cast<double>(hand));
+	CHECKM(foot < 14.f, "%s: her boots leave the irons by %.1f cm", GetMount(who).id, static_cast<double>(foot));
+	CHECKM(low > 0.f && high < 34.f, "%s: her hips run from %.1f to %.1f cm over the seat", GetMount(who).id, static_cast<double>(low), static_cast<double>(high));
+	CHECKM(slack < 1.45f, "%s: a rein sags to %.2f of the straight way", GetMount(who).id, static_cast<double>(slack));
+}
+
 int main()
 {
 	for (int i = 0; i < kMounts; ++i) { Test(static_cast<Mount>(i)); }
+	for (int i = 0; i < kMounts; ++i) { Sat(static_cast<Mount>(i)); }
 	return Done("horse");
 }

@@ -229,22 +229,20 @@ void Cast::Tick(float dt, const Game& g)
 	for (const std::unique_ptr<Body>& p : bodies)
 	{
 		if (!p->steed) { continue; }
-		const HorseRig& h = *p->steed;
-		const HorseShape& s = GetShape(h.Who());
-		const Body* rider = under == &h ? Find(kHeroKey) : nullptr;
-		for (int i = 0; i < 2; ++i)
-		{
-			const float side = i ? 1.f : -1.f;
-			const Vec3 bit = h.On(s.collar ? HB::Neck1 : HB::Head, {s.bit.x, side * s.bit.y, s.bit.z});
-			const bool held = rider && (i == 0 || !rider->pose.armed);
-			const Vec3 end = held ? rider->anim.World(i ? Joint::HandR : Joint::HandL).Apply({0.f, 0.f, -7.f}) : rider ? rider->anim.World(Joint::HandL).Apply({0.f, 0.f, -7.f}) : h.On(HB::Chest, s.horn + Vec3(-3.f, side * 1.5f, 2.f));
-			// From a collar they run straight back, from a bit they go round the neck.
-			const Vec3 past = s.collar ? (bit + end) * 0.5f - Vec3(0.f, 0.f, rider ? 3.f : 7.f) : h.On(HB::Neck2, Mix(s.neck[1], s.neck[2], 0.4f) + Vec3(0.f, side * 15.f, rider ? 2.f : -7.f)), pull = past * 2.f - (bit + end) * 0.5f;
-			Ribbon& r = p->rein[i];
-			r.width = 2.2f; r.p.resize(13);
-			for (size_t k = 0; k < r.p.size(); ++k) { const float t = static_cast<float>(k) / 12.f, u = 1.f - t; r.p[k] = bit * (u * u) + pull * (2.f * u * t) + end * (t * t); }
-		}
+		const Body* rider = under == p->steed.get() ? Find(kHeroKey) : nullptr;
+		for (int i = 0; i < 2; ++i) { Rein(*p->steed, i, rider ? &rider->anim : nullptr, rider && rider->pose.armed, p->rein[i]); }
 	}
+}
+void Cast::Rein(const HorseRig& h, int i, const Animator* rider, bool armed, Ribbon& r)
+{
+	const HorseShape& s = GetShape(h.Who());
+	const float side = i ? 1.f : -1.f;
+	const Vec3 bit = h.On(s.collar ? HB::Neck1 : HB::Head, {s.bit.x, side * s.bit.y, s.bit.z});
+	const Vec3 end = rider ? rider->World(i && !armed ? Joint::HandR : Joint::HandL).Apply({0.f, 0.f, -7.f}) : h.On(HB::Chest, s.horn + Vec3(-3.f, side * 1.5f, 2.f));
+	// From a collar they run straight back, from a bit they go round the neck.
+	const Vec3 past = s.collar ? (bit + end) * 0.5f - Vec3(0.f, 0.f, rider ? 3.f : 7.f) : h.On(HB::Neck2, Mix(s.neck[1], s.neck[2], 0.4f) + Vec3(0.f, side * 15.f, rider ? 2.f : -7.f)), pull = past * 2.f - (bit + end) * 0.5f;
+	r.width = 2.2f; r.p.resize(13);
+	for (size_t k = 0; k < r.p.size(); ++k) { const float t = static_cast<float>(k) / 12.f, u = 1.f - t; r.p[k] = bit * (u * u) + pull * (2.f * u * t) + end * (t * t); }
 }
 
 void Cast::Cloth(const Ribbon& r, MeshPart& out)

@@ -67,6 +67,8 @@ public:
 	/** Call after Game::Tick with that frame's events still in place. */
 	void Tick(float dt, const Game& g);
 	const Body* Find(int key) const;
+	/** One rein, from the bit or the collar to the hands of the rider, or over the withers when nobody rides. `side` 0 left, 1 right. */
+	static void Rein(const HorseRig& h, int side, const Animator* rider, bool armed, Ribbon& out);
 	/** Two-sided cloth triangles for a scarf, in world space. */
 	static void Cloth(const Ribbon& r, MeshPart& out);
 

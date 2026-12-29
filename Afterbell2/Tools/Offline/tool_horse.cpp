@@ -1,5 +1,6 @@
 // Bone frames of a mount in many moments, for the sculptor and for contact sheets. "rest" writes the skeleton the body is modelled around.
 // tool_horse OUT rest|ride|poses [sable|bracken|rill|flint|slate|veil]
+#include "ab/Cast.h"
 #include "ab/Figure.h"
 #include "ab/Horse.h"
 #include <cstdio>
@@ -24,7 +25,7 @@ int main(int argc, char** argv)
 	}
 	if (!std::strcmp(argv[2], "ride"))
 	{
-		// The horse and Ren on her back, in the same moments: 41 frames of hers, then the 29 of the rider in game units.
+		// The horse and Ren on her back, in the same moments: 41 frames of hers, then the 29 of the rider in game units, then 13 points of each rein.
 		const float rides[] = {0.f, 170.f, 400.f, 1300.f, 1950.f, 750.f, 1300.f, 1300.f}; const char* what[] = {"halt", "walkride", "trotride", "gallopride", "raceride", "canterride", "jumpride", "landride"}; const float ft = 1.f / 120.f;
 		for (int g = 0; g < 8; ++g)
 		{
@@ -39,6 +40,7 @@ int main(int argc, char** argv)
 			}
 			std::fprintf(f, "%s", what[g]); for (int i = 0; i < kHorseBones; ++i) { Frame3 x = h.World(static_cast<HB>(i)); x.pos = x.pos - in.pos; Put(f, x); }
 			std::array<Frame3, kBones> b; for (int j = 0; j < kMainBones; ++j) { b[static_cast<size_t>(j)] = a.World(static_cast<Joint>(j)); } HalfBones(b); for (Frame3 x : b) { x.pos = x.pos - in.pos; Put(f, x); }
+			for (int i = 0; i < 2; ++i) { Ribbon r; Cast::Rein(h, i, &a, false, r); for (const Vec3& q : r.p) { std::fprintf(f, " %.4f %.4f %.4f", static_cast<double>(q.x - in.pos.x), static_cast<double>(q.y - in.pos.y), static_cast<double>(q.z - in.pos.z)); } }
 			std::fprintf(f, "\n");
 		}
 		std::fclose(f); return 0;
