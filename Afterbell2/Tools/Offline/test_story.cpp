@@ -139,7 +139,8 @@ int main(int argc, char** argv)
 		CHECK(g.choosing && g.prog.quests["last-ferry"].step == 6);
 		const int points = g.prog.Points();
 		std::printf("  ending reached at level %d with %d points earned, %.0f min of play, %d deaths\n", g.prog.level + 1, points, g.prog.seconds / 60.0, g.prog.deaths);
-		// 200 for the shore as it was (197 measured). What lies behind the marks adds 200 experience and the wolf's far bank 270: at most two levels, of two points each.
+		// 200 for the shore as it was (197 measured). Since then there are eight more notes to read (165 experience), the three at the snare (120),
+		// and a few guards more on the way to them (185): 470 in all, which is at most two levels of two points each.
 		CHECKM(points >= 150 && points <= 204, "%d points at the ending", points);
 		g.Choose(Ending::TakeSister);
 		r.Run(1.f);
