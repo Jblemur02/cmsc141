@@ -37,7 +37,7 @@ int main()
 	{
 		const Look l = static_cast<Look>(i);
 		const FigureDef& d = GetFigure(l);
-		bool fine = d.Triangles() > 200 && d.Triangles() < 20000;
+		bool fine = d.modelled || (d.Triangles() > 200 && d.Triangles() < 20000);
 		for (const KitMesh& k : d.parts) { for (const MeshPart& p : k.parts) { fine &= p.pos.size() == p.nrm.size() && p.pos.size() == p.uv.size() && p.idx.size() % 3 == 0; for (const Vec3& v : p.pos) { fine &= std::isfinite(v.x + v.y + v.z) && Len(v) < 260.f; } for (const uint32_t q : p.idx) { fine &= q < p.pos.size(); } } }
 		CHECKM(fine, "%s mesh is sound", d.id);
 		// Every act and gait for everyone.
@@ -48,6 +48,20 @@ int main()
 		for (int g = 0; g <= static_cast<int>(Gait::Swim); ++g) { Animator a; a.Reset(l); in.gait = static_cast<Gait>(g); in.gaitHold = 0.7f; in.vel = {600.f, 0.f, 0.f}; for (int f = 0; f < 60 && !broken; ++f) { in.pos.x += 10.f; in.gaitT = static_cast<float>(f) / 60.f; a.Tick(1.f / 60.f, in); broken = Whole(a); } }
 		CHECKM(!broken, "%s holds together in every act and gait (%s)", d.id, broken ? broken : "");
 		CHECKM(low > -9.f * d.scale, "%s keeps its feet out of the floor (%.1f)", d.id, static_cast<double>(low));
+	}
+	// The bones between the joints: whole, seated in their joints, and exactly half way round.
+	{
+		float worst = 0.f, bent = 0.f, seat = 0.f; Animator a; a.Reset(Look::Ren); PoseInput in; in.main = Gear::Refrain;
+		for (int f = 0; f < 900; ++f)
+		{
+			const int act = f / 30 % (static_cast<int>(Act::Dormant) + 1); in.act = static_cast<Act>(act); in.t = static_cast<float>(f % 30) / 30.f; in.hold = 1.f; in.vel = {f % 200 > 100 ? 600.f : 0.f, 0.f, 0.f}; a.Tick(1.f / 60.f, in);
+			std::array<Frame3, kBones> b; for (int j = 0; j < kMainBones; ++j) { b[static_cast<size_t>(j)] = a.joints[static_cast<size_t>(j)]; }
+			HalfBones(b);
+			for (int j = kMainBones; j < kBones; ++j) { const Mat3& m = b[static_cast<size_t>(j)].m; worst = std::max({worst, std::fabs(Len(m.x) - 1.f), std::fabs(Len(m.y) - 1.f), std::fabs(Dot(m.x, m.y)), Len(Cross(m.x, m.y) - m.z)}); }
+			const Frame3 &arm = At(a, Joint::ArmR), &fore = At(a, Joint::ForeR), &elbow = b[20];
+			bent = std::max(bent, std::fabs(Dot(elbow.m.z, arm.m.z) - Dot(elbow.m.z, fore.m.z))); seat = std::max(seat, Dist(elbow.pos, fore.pos));
+		}
+		CHECKM(worst < 0.002f && bent < 0.002f && seat < 0.001f, "half bones are sound (%.4f, %.4f, %.4f)", static_cast<double>(worst), static_cast<double>(bent), static_cast<double>(seat));
 	}
 	// Ren's weapons: every move of all thirteen.
 	int aimed = 0, checked = 0;
@@ -79,7 +93,7 @@ int main()
 		if (d.hands == 2)
 		{
 			Animator a; a.Reset(Look::Ren); in.act = Act::Guard; in.move = nullptr; Settle(a, in);
-			const Frame3& g = At(a, Joint::Grip); const Vec3 h = At(a, Joint::HandL).Apply({3.f, 0.f, -7.f}) - g.pos; const float off = Len(h - g.m.x * Dot(h, g.m.x));
+			const Frame3& g = At(a, Joint::Grip); const Vec3 h = At(a, Joint::HandL).Apply({-4.f, 0.f, -8.f}) - g.pos; const float off = Len(h - g.m.x * Dot(h, g.m.x));
 			CHECKM(off < 14.f, "%s is held in both hands on guard (%.1f cm off the shaft)", d.name, static_cast<double>(off));
 		}
 	}
@@ -114,6 +128,6 @@ int main()
 		for (int f = 0; f < 300; ++f) { if (f == 150) { in.pos = {50000.f, -20000.f, 900.f}; } in.vel = {600.f, 0.f, 0.f}; in.pos.x += 10.f; a.Tick(1.f / 60.f, in); for (const Ribbon& r : a.scarf) { for (const Vec3& p : r.p) { worst = std::max(worst, Dist(p, in.pos)); low = std::min(low, p.z - in.pos.z); } } }
 		CHECKM(worst < 330.f && low > -1.f, "scarf stays attached (%.0f cm, %.1f)", static_cast<double>(worst), static_cast<double>(low));
 	}
-	for (int f = 0; f <= static_cast<int>(Foe::Copy); ++f) { CHECKM(GetFigure(LookOf(static_cast<Foe>(f))).Triangles() > 200, "foe %d has a figure", f); }
+	for (int f = 0; f <= static_cast<int>(Foe::Copy); ++f) { const FigureDef& d = GetFigure(LookOf(static_cast<Foe>(f))); CHECKM(d.modelled || d.Triangles() > 200, "foe %d has a figure", f); }
 	return Done("figure");
 }

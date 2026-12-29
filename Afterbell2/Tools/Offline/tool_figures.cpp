@@ -35,6 +35,30 @@ static Baked Bake(const Animator& a, const PoseInput& in)
 int main(int argc, char** argv)
 {
 	const std::string mode = argc > 2 ? argv[2] : "all";
+	if (mode == "bones")
+	{
+		// Bone frames of one look in many poses, for Tools/Art/people/pose.py.
+		const std::string who = argc > 3 ? argv[3] : "Ren"; int look = 0;
+		for (int i = 0; i < kLooks; ++i) { if (who == GetFigure(static_cast<Look>(i)).id) { look = i; } }
+		const FigureDef& d = GetFigure(static_cast<Look>(look)); std::FILE* f = std::fopen(argv[1], "w"); if (!f) { return 1; }
+		const WeaponDef& w = GetWeapon(Weapon::Refrain);
+		const auto Line = [&](const char* name, PoseInput in)
+		{
+			Animator a; a.Reset(static_cast<Look>(look)); in.off = d.off; in.hands = d.hands; const float t = in.t, g = in.gaitT;
+			for (float s = 0.f; s < 1.f; s += 1.f / 60.f) { in.t = std::max(0.f, t - 1.f + s); in.gaitT = std::max(0.f, g - 1.f + s); a.Tick(1.f / 60.f, in); }
+			std::array<Frame3, kBones> b; for (int j = 0; j < kMainBones; ++j) { b[static_cast<size_t>(j)] = a.joints[static_cast<size_t>(j)]; } HalfBones(b);
+			std::fprintf(f, "%s", name);
+			const auto Put = [f, &d](const Frame3& x) { const Vec3 p = x.pos * (1.f / d.scale); for (const Vec3& v : {p, x.m.x, x.m.y, x.m.z}) { std::fprintf(f, " %.4f %.4f %.4f", static_cast<double>(v.x), static_cast<double>(v.y), static_cast<double>(v.z)); } };
+			for (const Frame3& x : b) { Put(x); } Put(a.joints[static_cast<size_t>(Joint::Grip)]); std::fprintf(f, "\n");
+		};
+		PoseInput in; in.main = d.main; in.armed = true; Line("idle", in);
+		in.main = Gear::None; Line("empty", in); in.main = d.main;
+		in.vel = {170.f, 0.f, 0.f}; Line("walk", in); in.vel = {620.f, 0.f, 0.f}; Line("run", in); in.vel = {};
+		in.act = Act::Guard; in.t = 0.6f; Line("guard", in);
+		in.act = Act::Attack; in.move = &w.light[0]; in.t = w.light[0].FirstHit() * 0.7f; Line("raise", in); in.t = w.light[0].FirstHit() + 0.03f; Line("cut", in); in.act = Act::Free; in.move = nullptr;
+		in.gait = Gait::Climb; in.gaitT = 0.4f; in.grounded = false; in.wall = {-1.f, 0.f, 0.f}; Line("climb", in); in.gait = Gait::Slide; in.vel = {600.f, 0.f, 0.f}; in.grounded = true; Line("slide", in);
+		std::fclose(f); return 0;
+	}
 	std::vector<Baked> sheet;
 	std::vector<Vec3> spot;
 	std::vector<float> yaws;

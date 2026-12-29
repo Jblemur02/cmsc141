@@ -121,6 +121,7 @@ void Head(Builder& b, const Wear& w)
 
 void Body(FigureDef& d, const Wear& w)
 {
+	if (d.modelled) { return; }
 	const float k = w.bulk;
 	const auto Set = [&d](Joint j, Builder& b) { KitMesh& m = d.parts[static_cast<size_t>(j)]; m.parts = std::move(b.parts); b.parts.clear(); };
 	const Proportions& p = d.p;
@@ -184,6 +185,8 @@ void Body(FigureDef& d, const Wear& w)
 		b.Ball(h, {0.6f, 0.f, -4.6f}, {2.f, 3.7f, 4.6f}, 10, 8);
 		for (int i = 0; i < 4; ++i) { const float y = -2.7f + 1.8f * static_cast<float>(i); Rod(b, h, {1.f, y, -8.2f}, {4.2f, y, -9.4f}, 1.05f, 1.f, 6); Rod(b, h, {4.2f, y, -9.4f}, {5.6f, y, -6.4f}, 1.f, 0.8f, 6); }
 		Rod(b, h, {1.f, -s * 3.4f, -4.f}, {4.8f, -s * 3.f, -6.6f}, 1.15f, 0.9f, 6);
+		// The palm faces back along X.
+		for (MeshPart& m : b.parts) { for (Vec3& v : m.pos) { v.x = -v.x; } for (Vec3& v : m.nrm) { v.x = -v.x; } for (size_t i = 0; i + 2 < m.idx.size(); i += 3) { std::swap(m.idx[i], m.idx[i + 1]); } }
 		Set(left ? Joint::HandL : Joint::HandR, b);
 		// Legs.
 		if (w.hakama)
@@ -230,7 +233,14 @@ void Add(FigureDef& d, Joint j, const Builder& b)
 		for (const uint32_t i : p.idx) { into->idx.push_back(i + at); }
 	}
 }
-template <class F> void With(FigureDef& d, Joint j, F&& f) { Builder b; f(b); Add(d, j, b); }
+/** Added to every figure, a modelled one too. */
+template <class F> void Extra(FigureDef& d, Joint j, F&& f) { Builder b; f(b); Add(d, j, b); }
+/** Part of a figure's own body, which a modelled one already has. */
+template <class F> void With(FigureDef& d, Joint j, F&& f) { if (!d.modelled) { Extra(d, j, f); } }
+struct Measured { Look look; Proportions p; };
+const Measured kPeople[] = {
+#include "People.inc"
+};
 
 /** Brushed ink on the back of the tunic: an open ring that thins toward its tail. */
 void InkRing(Builder& b, float k)
@@ -384,7 +394,7 @@ void Animal(FigureDef& d, Mat hide, float len, float girth, float leg, float nec
 std::vector<FigureDef> MakeFigures()
 {
 	std::vector<FigureDef> all(static_cast<size_t>(kLooks));
-	const auto Def = [&all](Look l, const char* id, float scale) -> FigureDef& { FigureDef& d = all[static_cast<size_t>(l)]; d.id = id; d.scale = scale; return d; };
+	const auto Def = [&all](Look l, const char* id, float scale) -> FigureDef& { FigureDef& d = all[static_cast<size_t>(l)]; d.id = id; d.scale = scale; for (const Measured& m : kPeople) { if (m.look == l) { d.modelled = true; } } return d; };
 	{ // Ren: woven ivory tunic, open ink ring, teal scarf, wide ink-black hakama.
 		FigureDef& d = Def(Look::Ren, "Ren", 0.985f);
 		Wear w; w.skin = Mat::Skin; w.top = w.sleeve = Mat::Ivory; w.trouser = Mat::Hakama; w.belt = Mat::Ink; w.boot = Mat::Leather; w.hakama = w.scarf = w.collar = true; w.bulk = 1.04f; w.cut = 0;
@@ -489,6 +499,7 @@ std::vector<FigureDef> MakeFigures()
 		With(d, Joint::Head, [](Builder& b) { b.Ball(Mat::Ink, {0.f, 0.f, 16.f}, {9.f, 7.8f, 11.f}, 12, 9); for (const float s : {-1.f, 1.f}) { b.Ball(Mat::SpiritViolet, {8.4f, s * 3.2f, 16.6f}, {0.8f, 1.2f, 0.6f}, 7, 5); } });
 		With(d, Joint::Pelvis, [](Builder& b) { b.Lantern({10.f, 21.f, 2.f}, 0.34f); });
 	}
+	for (const Measured& m : kPeople) { all[static_cast<size_t>(m.look)].p = m.p; }
 	for (FigureDef& d : all) { for (KitMesh& m : d.parts) { m.id = d.id; Bound(m); } }
 	return all;
 }

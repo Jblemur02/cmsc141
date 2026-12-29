@@ -7,6 +7,8 @@
 #include "AbStage.generated.h"
 
 class AAbStage;
+class UAbBodyMesh;
+class USkeletalMesh;
 class UAbCatalogue;
 class UAbHost;
 class UAudioComponent;
@@ -63,6 +65,7 @@ private:
 		uint8 Veil = 255;
 		float Fade = -1.f;
 		bool bHalo = false, bShadow = true, bSeen = false;
+		UAbBodyMesh* Skin = nullptr;              // the modelled body, if this look has one
 		TArray<UStaticMeshComponent*> Parts;      // one per joint, then main hand, off hand, halo
 	};
 	struct FProp { int32 Key = 0, Mesh = -1; bool bGear = false, bSeen = false; uint8 Veil = 255; UStaticMeshComponent* Shape = nullptr; };
@@ -70,6 +73,8 @@ private:
 
 	UStaticMeshComponent* Take(UStaticMesh* Mesh, uint8 Veil, bool bShadow);
 	void Give(UStaticMeshComponent* Shape);
+	UAbBodyMesh* TakeBody(USkeletalMesh* Mesh, uint8 Veil, bool bShadow);
+	void GiveBody(UAbBodyMesh* Shape);
 	void Dolls();
 	void Props();
 	void Cloth();
@@ -93,6 +98,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Voices;
 	UPROPERTY() TObjectPtr<USoundAttenuation> Falloff;
 	TArray<UStaticMeshComponent*> Spare;
+	UPROPERTY() TArray<TObjectPtr<UAbBodyMesh>> Skins;
+	TArray<UAbBodyMesh*> SpareSkins;
 	TArray<FDoll> Cast_;
 	TArray<FProp> Loose;
 	FLoop Ambience, Music, Rush;

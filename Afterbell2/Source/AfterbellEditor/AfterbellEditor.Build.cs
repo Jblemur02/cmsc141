@@ -9,7 +9,7 @@ public class AfterbellEditor : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
 			"Core", "CoreUObject", "Engine", "UnrealEd", "AssetRegistry", "MeshDescription", "StaticMeshDescription",
-			"PhysicsCore", "Afterbell", "AfterbellRules"
+			"SkeletalMeshDescription", "SkeletalMeshUtilitiesCommon", "AnimationCore", "PhysicsCore", "Afterbell", "AfterbellRules"
 		});
 	}
 }

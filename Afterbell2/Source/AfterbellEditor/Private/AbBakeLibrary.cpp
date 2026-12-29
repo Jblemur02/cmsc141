@@ -4,15 +4,20 @@
 #include "AbTile.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Editor.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/SkinnedAssetCommon.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Sound/SoundWave.h"
+#include "SkeletalMeshAttributes.h"
 #include "StaticMeshAttributes.h"
+#include "StaticToSkeletalMeshConverter.h"
 #include "UObject/Package.h"
 #include "WorldPartition/DataLayer/DataLayerAsset.h"
 #include "ab/Cast.h"
@@ -392,6 +397,163 @@ bool UAbBakeLibrary::BakeSky()
 	return Book->SkyDome && Book->Falling[0] && Book->Falling[1];
 }
 
+namespace
+{
+/** Reads the figure files that Tools/Art/people writes. Every read is checked, so a cut-off file is refused. */
+struct FFigureFile
+{
+	TArray<uint8> Data;
+	int64 At = 4;
+	bool bGood = true;
+	template <class T> TArray<T> Take(int64 Count)
+	{
+		TArray<T> Out;
+		const int64 Size = Count * static_cast<int64>(sizeof(T));
+		if (!bGood || Count < 0 || Count > 100000000 || At + Size > Data.Num()) { bGood = false; return Out; }
+		Out.SetNumUninitialized(static_cast<int32>(Count));
+		if (Size > 0) { FMemory::Memcpy(Out.GetData(), Data.GetData() + At, static_cast<SIZE_T>(Size)); }
+		At += Size;
+		return Out;
+	}
+	uint32 One() { const TArray<uint32> V = Take<uint32>(1); return V.Num() > 0 ? V[0] : 0u; }
+};
+
+/** One skinned body from its file, or null when there is none or it is damaged. */
+USkeletalMesh* MakeBody(const FString& Id)
+{
+	const FString File = FPaths::ProjectContentDir() / TEXT("Afterbell/Import/People") / (Id + TEXT(".abm"));
+	FFigureFile In;
+	if (!FFileHelper::LoadFileToArray(In.Data, *File, FILEREAD_Silent) || In.Data.Num() < 12 || FMemory::Memcmp(In.Data.GetData(), "ABM1", 4) != 0) { UE_LOG(LogAfterbell, Error, TEXT("%s cannot be read"), *File); return nullptr; }
+	const FString Name = TEXT("SK_") + Id;
+	bool bNew = false;
+	USkeletalMesh* Mesh = Asset<USkeletalMesh>(FString(kBaked) / TEXT("People"), Name, bNew);
+	UAbCatalogue* Book = UAbBakeLibrary::Catalogue();
+	const uint32 Now = FCrc::MemCrc32(In.Data.GetData(), In.Data.Num(), 11u);
+	const uint32* Then = Book->Stamps.Find(FName(*Name));
+	if (!bNew && Then && *Then == Now) { return Mesh; }
+
+	const int32 Main = static_cast<int32>(In.One()), Lods = static_cast<int32>(In.One());
+	const TArray<float> Frames = In.Take<float>(static_cast<int64>(Main) * 12);
+	if (Main != ab::kMainBones || Lods < 1 || Lods > 6 || !In.bGood) { UE_LOG(LogAfterbell, Error, TEXT("%s has another layout"), *File); return nullptr; }
+	std::array<ab::Frame3, ab::kBones> Bind;
+	for (int32 I = 0; I < Main; ++I)
+	{
+		const float* F = Frames.GetData() + I * 12;
+		Bind[static_cast<size_t>(I)] = {{{F[3], F[4], F[5]}, {F[6], F[7], F[8]}, {F[9], F[10], F[11]}}, {F[0], F[1], F[2]}};
+	}
+	ab::HalfBones(Bind);
+	// Every bone hangs directly from the root, because the rules place each one by itself.
+	FReferenceSkeleton Bones;
+	{
+		FReferenceSkeletonModifier Change(Bones, nullptr);
+		Change.Add(FMeshBoneInfo(TEXT("Root"), TEXT("Root"), INDEX_NONE), FTransform::Identity);
+		for (int32 I = 0; I < ab::kBones; ++I)
+		{
+			const FString Bone = AbTo::Str(ab::BoneName(I));
+			const ab::Frame3& F = Bind[static_cast<size_t>(I)];
+			Change.Add(FMeshBoneInfo(FName(*Bone), Bone, 0), FTransform(AbTo::Quat(F.m), AbTo::Vec(F.pos)));
+		}
+	}
+	TArray<FMeshDescription> Shapes;
+	Shapes.SetNum(Lods);
+	TArray<FSkeletalMaterial> Slots;
+	for (FMeshDescription& Desc : Shapes)
+	{
+		FSkeletalMeshAttributes Attributes(Desc);
+		Attributes.Register();
+		TVertexAttributesRef<FVector3f> Positions = Attributes.GetVertexPositions();
+		TVertexInstanceAttributesRef<FVector3f> Normals = Attributes.GetVertexInstanceNormals();
+		TVertexInstanceAttributesRef<FVector2f> UVs = Attributes.GetVertexInstanceUVs();
+		TVertexInstanceAttributesRef<FVector4f> Colours = Attributes.GetVertexInstanceColors();
+		TPolygonGroupAttributesRef<FName> Names = Attributes.GetPolygonGroupMaterialSlotNames();
+		FSkinWeightsVertexAttributesRef Skin = Attributes.GetVertexSkinWeights();
+		UVs.SetNumChannels(1);
+		const uint32 Sections = In.One();
+		for (uint32 S = 0; S < Sections && In.bGood; ++S)
+		{
+			TArray<uint8> Letters = In.Take<uint8>(In.One());
+			Letters.Add(0);
+			const FString Slot = UTF8_TO_TCHAR(reinterpret_cast<const char*>(Letters.GetData()));
+			const int64 Points = In.One(), Corners = In.One();
+			const TArray<FVector3f> Pos = In.Take<FVector3f>(Points), Nrm = In.Take<FVector3f>(Points);
+			const TArray<FVector2f> UV = In.Take<FVector2f>(Points);
+			const TArray<uint8> Shade = In.Take<uint8>(Points), Which = In.Take<uint8>(Points * 4), Much = In.Take<uint8>(Points * 4);
+			const TArray<uint32> Faces = In.Take<uint32>(Corners);
+			if (!In.bGood) { break; }
+			const FName SlotName(*Slot);
+			if (!Slots.ContainsByPredicate([SlotName](const FSkeletalMaterial& M) { return M.MaterialSlotName == SlotName; }))
+			{
+				const FString Path = FString::Printf(TEXT("/Game/Afterbell/Materials/People/MI_%s.MI_%s"), *Slot, *Slot);
+				UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+				if (!Look) { UE_LOG(LogAfterbell, Error, TEXT("%s has no surface called %s"), *Id, *Slot); }
+				Slots.Add(FSkeletalMaterial(Look, SlotName, SlotName));
+			}
+			const FPolygonGroupID Group = Desc.CreatePolygonGroup();
+			Names[Group] = SlotName;
+			TArray<FVertexInstanceID> Made;
+			Made.Reserve(Pos.Num());
+			for (int32 I = 0; I < Pos.Num(); ++I)
+			{
+				const FVertexID Vertex = Desc.CreateVertex();
+				Positions[Vertex] = Pos[I];
+				UE::AnimationCore::FBoneWeight Pull[4];
+				int32 Count = 0;
+				for (int32 K = 0; K < 4; ++K) { if (Much[I * 4 + K] > 0) { Pull[Count++] = UE::AnimationCore::FBoneWeight(static_cast<FBoneIndexType>(Which[I * 4 + K] + 1), static_cast<uint8>(Much[I * 4 + K])); } }
+				Skin.Set(Vertex, UE::AnimationCore::FBoneWeights::Create(MakeArrayView(Pull, Count)));
+				const FVertexInstanceID Corner = Desc.CreateVertexInstance(Vertex);
+				const float Dark = static_cast<float>(Shade[I]) / 255.f;
+				Normals[Corner] = Nrm[I]; UVs.Set(Corner, 0, UV[I]); Colours[Corner] = FVector4f(Dark, Dark, Dark, 1.f);
+				Made.Add(Corner);
+			}
+			for (int32 I = 0; I + 2 < Faces.Num(); I += 3)
+			{
+				const uint32 A = Faces[I], B = Faces[I + 1], C = Faces[I + 2], Limit = static_cast<uint32>(Made.Num());
+				if (A < Limit && B < Limit && C < Limit && A != B && B != C && A != C) { const FVertexInstanceID Three[3] = {Made[A], Made[B], Made[C]}; Desc.CreateTriangle(Group, MakeArrayView(Three, 3)); }
+			}
+		}
+	}
+	if (!In.bGood) { UE_LOG(LogAfterbell, Error, TEXT("%s ends too early"), *File); return nullptr; }
+
+	// The converter only fills an empty mesh.
+	if (!bNew)
+	{
+		Mesh->ReleaseResources();
+		Mesh->ReleaseResourcesFence.Wait();
+		Mesh->GetImportedModel()->LODModels.Empty();
+		Mesh->ResetLODInfo();
+	}
+	TArray<const FMeshDescription*> Ask;
+	for (const FMeshDescription& Desc : Shapes) { Ask.Add(&Desc); }
+	FStaticToSkeletalMeshConverter::FInitializationParams How;
+	How.Materials = Slots;
+	if (!FStaticToSkeletalMeshConverter::InitializeSkeletalMeshFromMeshDescriptions(Mesh, Ask, Bones, How)) { UE_LOG(LogAfterbell, Error, TEXT("%s could not be built"), *Id); return nullptr; }
+	Mesh->SetHasVertexColors(true);
+	static const float Sizes[6] = {1.f, 0.36f, 0.13f, 0.06f, 0.03f, 0.015f};
+	for (int32 L = 0; L < Mesh->GetLODNum(); ++L) { if (FSkeletalMeshLODInfo* Info = Mesh->GetLODInfo(L)) { Info->ScreenSize = FPerPlatformFloat(Sizes[FMath::Min(L, 5)]); } }
+	Book->Stamps.Add(FName(*Name), Now);
+	Touch(Book);
+	Touch(Mesh);
+	return Mesh;
+}
+} // namespace
+
+int32 UAbBakeLibrary::BakePeople()
+{
+	UAbCatalogue* Book = Catalogue();
+	Book->Bodies.SetNum(ab::kLooks);
+	int32 Count = 0;
+	for (int32 L = 0; L < ab::kLooks; ++L)
+	{
+		const ab::FigureDef& D = ab::GetFigure(static_cast<ab::Look>(L));
+		if (!D.modelled) { Book->Bodies[L] = nullptr; continue; }
+		Book->Bodies[L] = MakeBody(AbTo::Str(D.id));
+		if (!Book->Bodies[L]) { return -1; }
+		++Count;
+	}
+	Touch(Book);
+	return Count;
+}
+
 int32 UAbBakeLibrary::BakeFigures()
 {
 	UAbCatalogue* Book = Catalogue();
@@ -635,6 +797,7 @@ TArray<FString> UAbBakeLibrary::Check()
 	Need(B->Joints.Num() == ab::kLooks * ab::kJoints, TEXT("figures"));
 	for (int32 I = 0; I < B->Joints.Num(); ++I) { if (!ab::GetFigure(static_cast<ab::Look>(I / ab::kJoints)).parts[static_cast<size_t>(I % ab::kJoints)].parts.empty() && !B->Joints[I]) { Out.Add(FString::Printf(TEXT("figure part %d"), I)); } }
 	Need(Full(B->Gear, ab::kGears), TEXT("gear"));
+	for (int32 I = 0; I < ab::kLooks; ++I) { const ab::FigureDef& D = ab::GetFigure(static_cast<ab::Look>(I)); Need(!D.modelled || (B->Bodies.IsValidIndex(I) && B->Bodies[I]), TEXT("body of ") + AbTo::Str(D.id)); }
 	Need(B->Land.Num() == ab::kTiles * ab::kTiles && !B->Land.ContainsByPredicate([](const TSoftObjectPtr<UStaticMesh>& P) { return P.IsNull(); }), TEXT("land squares"));
 	Need(B->FarLand != nullptr, TEXT("distant land"));
 	Need(Full(B->KitMaterials, ab::kMats), TEXT("kit materials"));

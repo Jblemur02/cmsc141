@@ -31,6 +31,28 @@ Mat3 Hold(const Vec3& blade, const Vec3& edge)
 	m.y = Cross(m.z, m.x);
 	return m;
 }
+/** The turn half way between two directions. */
+Mat3 Half(const Mat3& a, const Mat3& b)
+{
+	// The turn from a to b as a quaternion. Adding "no turn" to it and scaling back halves the angle.
+	const Mat3 r{a.Inv(b.x), a.Inv(b.y), a.Inv(b.z)};
+	float w = 1.f + r.x.x + r.y.y + r.z.z, x = r.y.z - r.z.y, y = r.z.x - r.x.z, z = r.x.y - r.y.x;
+	if (w < 0.02f)
+	{
+		// Nearly a half turn: the axis comes from the diagonal instead.
+		const float s = r.x.x + r.y.y + r.z.z;
+		x = std::sqrt(std::max(0.f, 1.f + 2.f * r.x.x - s)); y = std::sqrt(std::max(0.f, 1.f + 2.f * r.y.y - s)); z = std::sqrt(std::max(0.f, 1.f + 2.f * r.z.z - s)); w = 0.f;
+		if (x >= y && x >= z) { y = std::copysign(y, r.x.y + r.y.x); z = std::copysign(z, r.x.z + r.z.x); }
+		else if (y >= z) { x = std::copysign(x, r.x.y + r.y.x); z = std::copysign(z, r.y.z + r.z.y); }
+		else { x = std::copysign(x, r.x.z + r.z.x); y = std::copysign(y, r.y.z + r.z.y); }
+	}
+	const float n = std::sqrt(w * w + x * x + y * y + z * z);
+	w = w / n + 1.f; x /= n; y /= n; z /= n;
+	const float k = 1.f / std::sqrt(w * w + x * x + y * y + z * z);
+	w *= k; x *= k; y *= k; z *= k;
+	const Mat3 h{{1.f - 2.f * (y * y + z * z), 2.f * (x * y + w * z), 2.f * (x * z - w * y)}, {2.f * (x * y - w * z), 1.f - 2.f * (x * x + z * z), 2.f * (y * z + w * x)}, {2.f * (x * z + w * y), 2.f * (y * z - w * x), 1.f - 2.f * (x * x + y * y)}};
+	return a * h;
+}
 /** Ground covered by one full cycle of both legs. */
 float StrideLength(float speed) { return Lerp(Lerp(70.f, 122.f, Smooth(30.f, 180.f, speed)), 262.f, Smooth(180.f, 620.f, speed)); }
 Vec3 Dir(float yaw, float pitch) { return {std::cos(pitch * kDeg) * std::cos(yaw * kDeg), std::cos(pitch * kDeg) * std::sin(yaw * kDeg), std::sin(pitch * kDeg)}; }
@@ -424,7 +446,7 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 	Frame3& pelvis = J(Joint::Pelvis);
 	pelvis.pos = Vec3(0.f, 0.f, p.hip) + s.hip; pelvis.m = Mat3::From(R(s.pelvis));
 	Frame3& chest = J(Joint::Chest);
-	chest.pos = pelvis.Apply({0.f, 0.f, p.waist}); chest.m = pelvis.m * Mat3::From(R(s.chest));
+	chest.pos = pelvis.Apply({p.lean, 0.f, p.waist}); chest.m = pelvis.m * Mat3::From(R(s.chest));
 	Frame3& head = J(Joint::Head);
 	head.pos = chest.Apply({0.f, 0.f, p.neck}); head.m = chest.m * Mat3::From(R(s.head));
 	J(Joint::Back) = {chest.m, chest.Apply({-26.f, 0.f, 46.f})};
@@ -461,7 +483,10 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 	const Vec3 shoulderR = chest.Apply({0.f, p.shoulderW, p.shoulderZ}), shoulderL = chest.Apply({0.f, -p.shoulderW, p.shoulderZ});
 	Limb(shoulderR, chest.pos + s.hand[1], p.upper, p.fore, Pole(1.f, s.elbow), Joint::ArmR, Joint::ForeR, Joint::HandR, {}, false);
 	const Mat3 grip = Hold(s.blade, s.edge);
-	const Vec3 palm{3.f, 0.f, -7.f};
+	const Vec3 palm{-4.f, 0.f, -8.f};
+	// An open hand hangs with its thumb to the front and its palm to the body.
+	const auto Open = [&](Joint hand, bool left) { Frame3& h = J(hand); h.m.y = left ? h.m.x : h.m.x * -1.f; h.m.x = Cross(h.m.y, h.m.z); };
+	Open(Joint::HandR, false);
 	if (!bow)
 	{
 		if (held != Gear::None && !Shieldy(held)) { Fist(Joint::HandR, grip.x, false); }
@@ -475,6 +500,7 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 		left = Mix(left, on + Norm(shoulderL - on) * 7.f, w);
 	}
 	Limb(shoulderL, left, p.upper, p.fore, Pole(-1.f, s.elbowL), Joint::ArmL, Joint::ForeL, Joint::HandL, {}, false);
+	Open(Joint::HandL, true);
 	if (std::fabs(s.join) > 12.f) { Fist(Joint::HandL, grip.x, true); }
 	if (bow) { Fist(Joint::HandL, grip.y, true); J(Joint::Grip) = {grip, J(Joint::HandL).Apply(palm)}; J(Joint::GripL) = {Hold(J(Joint::Grip).pos - J(Joint::HandR).Apply(palm), {0.f, 1.f, 0.f}), J(Joint::HandR).Apply(palm)}; }
 	else
@@ -607,6 +633,29 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	fresh = false;
 }
 
+void HalfBones(std::array<Frame3, kBones>& b)
+{
+	const auto Of = [&b](Joint j) -> const Frame3& { return b[static_cast<size_t>(j)]; };
+	const auto Put = [&b](int i, const Mat3& from, const Frame3& to) { b[static_cast<size_t>(kMainBones + i)] = {Half(from, to.m), to.pos}; };
+	const Frame3 &pelvis = Of(Joint::Pelvis), &chest = Of(Joint::Chest);
+	Put(0, pelvis.m, chest); Put(1, chest.m, Of(Joint::Head));
+	for (int i = 0; i < 2; ++i)
+	{
+		const bool r = i == 1;
+		const Frame3 &arm = Of(r ? Joint::ArmR : Joint::ArmL), &fore = Of(r ? Joint::ForeR : Joint::ForeL), &hand = Of(r ? Joint::HandR : Joint::HandL);
+		const Frame3 &leg = Of(r ? Joint::LegR : Joint::LegL), &shin = Of(r ? Joint::ShinR : Joint::ShinL), &foot = Of(r ? Joint::FootR : Joint::FootL);
+		Put(2 + i, chest.m, arm); Put(4 + i, arm.m, fore);
+		// A hand at rest is already a quarter turn from its forearm.
+		Mat3 rest = fore.m; rest.y = r ? fore.m.x * -1.f : fore.m.x; rest.x = Cross(rest.y, rest.z);
+		Put(6 + i, rest, hand);
+		Put(8 + i, pelvis.m, leg); Put(10 + i, leg.m, shin); Put(12 + i, shin.m, foot);
+	}
+}
+const char* BoneName(int i)
+{
+	static const char* halves[kBones - kMainBones] = {"Waist", "Neck", "ShoulderL", "ShoulderR", "ElbowL", "ElbowR", "WristL", "WristR", "HipL", "HipR", "KneeL", "KneeR", "AnkleL", "AnkleR"};
+	return i < kMainBones ? JointName(static_cast<Joint>(i)) : halves[i - kMainBones];
+}
 Frame3 Animator::World(Joint j) const
 {
 	const Mat3 turn = Mat3::From({0.f, facing, 0.f});

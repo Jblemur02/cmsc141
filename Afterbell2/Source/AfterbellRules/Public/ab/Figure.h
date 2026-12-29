@@ -37,6 +37,7 @@ struct Proportions
 {
 	float hip = 96.f, hipW = 9.f, waist = 16.f, shoulderZ = 33.f, shoulderW = 18.f, neck = 43.f;
 	float upper = 29.f, fore = 27.f, thigh = 45.f, shin = 43.f, ankle = 8.f;
+	float lean = 0.f;              // how far the chest sits in front of the hips
 };
 struct FigureDef
 {
@@ -49,6 +50,7 @@ struct FigureDef
 	int hands = 1;                 // 1, 2 or 3 as in WeaponDef
 	Gear main = Gear::None, off = Gear::None;
 	bool scarf = false, halo = false;
+	bool modelled = false;         // drawn as one skinned body. `parts` then only holds what is added to it.
 	std::array<KitMesh, kJoints> parts;
 	size_t Triangles() const { size_t n = 0; for (const KitMesh& k : parts) { n += k.Triangles(); } return n; }
 };
@@ -88,6 +90,12 @@ struct Frame3
 	Vec3 pos;
 	Vec3 Apply(const Vec3& v) const { return m.Apply(v) + pos; }
 };
+
+/** Bones of a modelled body: the first fifteen joints, then one between each pair of neighbours that takes half of the turn, so that elbows and shoulders keep their shape. */
+constexpr int kMainBones = 15, kBones = 29;
+AFTERBELLRULES_API const char* BoneName(int i);
+/** Fills the bones after the first fifteen from the fifteen. Used for the pose a body was modelled in and for every pose after it. */
+AFTERBELLRULES_API void HalfBones(std::array<Frame3, kBones>& bones);
 
 /** A strip of cloth that trails behind its anchor. World space. */
 struct AFTERBELLRULES_API Ribbon

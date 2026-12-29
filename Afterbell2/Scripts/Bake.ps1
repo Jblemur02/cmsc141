@@ -2,7 +2,7 @@
 .SYNOPSIS
   Remakes only some of the assets, for quick changes. Setup.ps1 has to have run once.
 .PARAMETER Steps
-  Any of: tables looks textures materials kit figures sky land far sounds map. Add rebuild-map to place every world square again.
+  Any of: tables looks textures materials kit figures people sky land far sounds map. Add rebuild-map to place every world square again.
 #>
 param([Parameter(Mandatory = $true)][string]$Steps, [string]$EngineRoot)
 . (Join-Path $PSScriptRoot 'Common.ps1')

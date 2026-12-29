@@ -1,4 +1,5 @@
 #include "AbStage.h"
+#include "AbBodyMesh.h"
 #include "AbConvert.h"
 #include "AbData.h"
 #include "AbHero.h"
@@ -185,6 +186,36 @@ UStaticMeshComponent* AAbStage::Take(UStaticMesh* Mesh, uint8 Veil, bool bShadow
 }
 void AAbStage::Give(UStaticMeshComponent* Shape) { if (Shape) { Shape->SetVisibility(false); Spare.Add(Shape); } }
 
+UAbBodyMesh* AAbStage::TakeBody(USkeletalMesh* Mesh, uint8 Veil, bool bShadow)
+{
+	// One that already wears this mesh costs nothing to put on again.
+	int32 Pick = SpareSkins.IndexOfByPredicate([Mesh](const UAbBodyMesh* Each) { return Each->GetSkinnedAsset() == Mesh; });
+	if (Pick == INDEX_NONE && SpareSkins.Num() > 12) { Pick = 0; }
+	UAbBodyMesh* C = nullptr;
+	if (Pick != INDEX_NONE) { C = SpareSkins[Pick]; SpareSkins.RemoveAt(Pick); }
+	else
+	{
+		C = NewObject<UAbBodyMesh>(this);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetupAttachment(RootComponent);
+		C->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+		C->SetCanEverAffectNavigation(false);
+		C->bPerBoneMotionBlur = true;
+		C->SetBoundsScale(1.6f);
+		C->SetSkinnedAssetAndUpdate(Mesh);
+		C->RegisterComponent();
+		Skins.Add(C);
+	}
+	if (C->GetSkinnedAsset() != Mesh) { C->SetSkinnedAssetAndUpdate(Mesh); }
+	C->EmptyOverrideMaterials();
+	if (Veil > 0 && Book->VeilMaterials.IsValidIndex(Veil - 1)) { for (int32 I = 0; I < C->GetNumMaterials(); ++I) { C->SetMaterial(I, Book->VeilMaterials[Veil - 1]); } }
+	C->SetCustomPrimitiveDataFloat(0, 1.f);
+	C->SetCastShadow(bShadow);
+	C->SetVisibility(true);
+	return C;
+}
+void AAbStage::GiveBody(UAbBodyMesh* Shape) { if (Shape) { Shape->SetVisibility(false); SpareSkins.Add(Shape); } }
+
 void AAbStage::Dolls()
 {
 	const ab::Cast& Troupe = Host->Core().Troupe;
@@ -208,12 +239,27 @@ void AAbStage::Dolls()
 		if (D->Look != Look || D->Veil != Veil || D->bShadow != B.shadow || D->Main != Main || D->Off != Off || D->bHalo != bHalo)
 		{
 			for (UStaticMeshComponent*& C : D->Parts) { Give(C); C = nullptr; }
+			GiveBody(D->Skin); D->Skin = nullptr;
+			if (Book->Bodies.IsValidIndex(Look) && Book->Bodies[Look]) { D->Skin = TakeBody(Book->Bodies[Look], Veil, B.shadow); }
 			const auto Put = [&](int32 Slot, UStaticMesh* M) { if (M) { D->Parts[Slot] = Take(M, Veil, B.shadow); } };
 			for (int32 J = 0; J < ab::kJoints; ++J) { Put(J, Mesh(Book->Joints, Look * ab::kJoints + J)); }
 			Put(ab::kJoints, Mesh(Book->Gear, Main));
 			Put(ab::kJoints + 1, Mesh(Book->Gear, Off));
 			if (bHalo) { Put(ab::kJoints + 2, Mesh(Book->Gear, static_cast<int32>(ab::Gear::Halo))); }
 			D->Look = Look; D->Veil = Veil; D->bShadow = B.shadow; D->Main = Main; D->Off = Off; D->bHalo = bHalo; D->Fade = -1.f;
+		}
+		if (D->Skin)
+		{
+			std::array<ab::Frame3, ab::kBones> Bones;
+			for (int32 I = 0; I < ab::kMainBones; ++I) { Bones[static_cast<size_t>(I)] = B.anim.World(static_cast<ab::Joint>(I)); }
+			ab::HalfBones(Bones);
+			// The component stands at the feet without a turn of its own, and every bone is measured from there.
+			const FVector Feet = AbTo::Vec(B.pose.pos);
+			FTransform Pose[ab::kBones + 1];
+			for (int32 I = 0; I < ab::kBones; ++I) { const ab::Frame3& F = Bones[static_cast<size_t>(I)]; Pose[I + 1] = FTransform(AbTo::Quat(F.m), (AbTo::Vec(F.pos) - Feet) / Def.scale); }
+			D->Skin->SetWorldTransform(FTransform(FQuat::Identity, Feet, FVector(Def.scale)));
+			D->Skin->Pose(MakeArrayView(Pose, ab::kBones + 1));
+			if (!FMath::IsNearlyEqual(D->Fade, B.fade, 0.004f)) { D->Skin->SetCustomPrimitiveDataFloat(0, B.fade); }
 		}
 		static constexpr ab::Joint Hands[3] = {ab::Joint::Grip, ab::Joint::GripL, ab::Joint::Back};
 		for (int32 I = 0; I < Slots; ++I)
@@ -246,6 +292,7 @@ void AAbStage::Dolls()
 	{
 		if (Cast_[I].bSeen) { continue; }
 		for (UStaticMeshComponent* C : Cast_[I].Parts) { Give(C); }
+		GiveBody(Cast_[I].Skin);
 		Cast_.RemoveAtSwap(I);
 	}
 }

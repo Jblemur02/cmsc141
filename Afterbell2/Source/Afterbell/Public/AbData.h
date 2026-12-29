@@ -253,6 +253,8 @@ public:
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TObjectPtr<UStaticMesh>> Falling;
 	/** Figure parts, one row of joints per look. Empty where a figure has no such part. */
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TObjectPtr<UStaticMesh>> Joints;
+	/** Modelled bodies, one per look. Empty for a look that is built from its joints. */
+	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TObjectPtr<USkeletalMesh>> Bodies;
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TObjectPtr<UStaticMesh>> Gear;
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TSoftObjectPtr<UStaticMesh>> Land;
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TSoftObjectPtr<UStaticMesh>> Water;

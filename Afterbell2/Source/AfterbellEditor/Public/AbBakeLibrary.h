@@ -30,6 +30,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 BakeKit(int32 First, int32 Last);
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 PieceCount();
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 BakeFigures();
+	/** Skinned bodies from Content/Afterbell/Import/People. Their surfaces must exist first. Returns how many there are, or -1 after an error. */
+	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 BakePeople();
 	/** The sky dome, and the rain and snow that wrap round the camera. */
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static bool BakeSky();
 	/** Ground and water for rows First to Last of the 32 by 32 squares. */

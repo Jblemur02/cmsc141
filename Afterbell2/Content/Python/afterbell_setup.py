@@ -4,6 +4,7 @@ Run through Scripts/Setup.ps1, or in the editor's Python console:
     import afterbell_setup; afterbell_setup.main()
     afterbell_setup.main(True)      places every world square again, hand-placed actors stay
 """
+import json
 import os
 import traceback
 
@@ -205,7 +206,7 @@ U = unreal.MaterialUsage
 SOAK = """float Up = saturate(N.z * 1.2 + 0.35);
 float W = saturate(Wet * Up * Soak);
 float Pool = Puddle * saturate((N.z - 0.93) * 30.0) * saturate((Patch.r * 1.9 - 0.70 - M.b) * 9.0) * Soak;
-float3 Base = C * Tint.rgb * lerp(0.88, 1.12, Luck) * lerp(0.55, 1.0, M.r);
+float3 Base = C * Tint.rgb * lerp(0.88, 1.12, Luck) * lerp(0.55, 1.0, M.r) * lerp(0.30, 1.0, Shade);
 Rough = saturate(lerp(M.g * RoughBy, M.g * RoughBy * 0.42, W));
 Rough = lerp(Rough, 0.04, Pool);
 Bump = normalize(lerp(T, float3(0, 0, 1), Pool * 0.97));
@@ -224,6 +225,7 @@ def master(name, two_sided, body):
     out = g.code(SOAK, {
         "C": g.texture("Colour", "T_Plain_C"), "T": g.texture("Normal", "T_Plain_N"), "M": g.texture("Masks", "T_Plain_M"), "Tint": g.colour("Tint", (1.0, 1.0, 1.0, 1.0)),
         "RoughBy": g.scalar("Roughness", 1.0), "Soak": g.scalar("Soak", 0.6 if body else 1.0), "N": g.node(unreal.MaterialExpressionVertexNormalWS), "Patch": patch, "Luck": luck,
+        "Shade": (g.node(unreal.MaterialExpressionVertexColor), "R") if body else g.node(unreal.MaterialExpressionConstant, r=1.0),
         "Wet": g.weather("Wet"), "Puddle": g.weather("Puddle")}, 3, {"Rough": 1, "Bump": 3})
     g.out(out, P.MP_BASE_COLOR)
     g.out((out, "Rough"), P.MP_ROUGHNESS)
@@ -475,7 +477,60 @@ def veil():
     tint = g.colour("Colour", (0.16, 0.9, 1.0, 1.0))
     g.out(g.code("return Tint * Glow * (0.18 + Rim * 1.4);", {"Tint": tint, "Glow": g.scalar("Glow", 2.0), "Rim": rim}, 3), P.MP_EMISSIVE_COLOR)
     g.out(g.code("return saturate(Fade) * saturate(0.22 + Rim * 0.75);", {"Fade": g.scalar("Fade", 1.0, 0), "Rim": rim}), P.MP_OPACITY)
-    return g.done(U.MATUSAGE_STATIC_MESH)
+    return g.done(U.MATUSAGE_STATIC_MESH, U.MATUSAGE_SKELETAL_MESH)
+
+
+def flesh():
+    """Skin: light passes through it a little, most of all where it curves. Rain makes it glossy, not dark."""
+    g = Graph("M_Skin", unreal.BlendMode.BLEND_MASKED, True, False)
+    g.material.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_PREINTEGRATED_SKIN)
+    g.material.set_editor_property("opacity_mask_clip_value", 0.5)
+    picture, masks = g.texture("Colour", "T_Plain_C"), g.texture("Masks", "T_Plain_M")
+    base = g.code("return saturate(C * Tint.rgb * lerp(0.35, 1.0, Shade) * lerp(1.0, 0.86, Wet));", {"C": picture, "Tint": g.colour("Tint", (1.0, 1.0, 1.0, 1.0)), "Shade": (g.node(unreal.MaterialExpressionVertexColor), "R"), "Wet": g.weather("Wet")}, 3)
+    g.out(base, P.MP_BASE_COLOR)
+    g.out(g.code("return Base * float3(1.0, 0.42, 0.28) * 0.6;", {"Base": base}, 3), P.MP_SUBSURFACE_COLOR)
+    g.out(g.scalar("Thin", 0.55), P.MP_OPACITY)
+    g.out(g.code("return saturate(M.g * RoughBy * lerp(1.0, 0.72, Wet));", {"M": masks, "RoughBy": g.scalar("Roughness", 1.0), "Wet": g.weather("Wet")}), P.MP_ROUGHNESS)
+    g.out(g.scalar("Specular", 0.42), P.MP_SPECULAR)
+    g.out(g.texture("Normal", "T_Plain_N"), P.MP_NORMAL)
+    g.out(g.code(DITHER, {"Fade": g.scalar("Fade", 1.0, 0)}), P.MP_OPACITY_MASK)
+    return g.done(U.MATUSAGE_SKELETAL_MESH)
+
+
+def people():
+    """Skin pictures and the surfaces of every modelled body, as listed in Import/People/people.json."""
+    with open(content("Afterbell", "Import", "People", "people.json")) as note:
+        book = json.load(note)
+    files = {}
+    for name, row in book["looks"].items():
+        files.update({"T_Skin_%s_%s" % (name, kind): "" for kind in "CNM"} if row["skin"] else {})
+        files.update({"T_Eye_%s_C" % name: ""} if row["eye"] else {})
+    folder = TEXTURES + "/People"
+    fetch({name: content("Afterbell", "Import", "People", name + ".jpg") for name in files}, folder)
+    for name in files:
+        texture, kind = load(folder + "/" + name), name[-1]
+        texture.set_editor_property("srgb", kind == "C")
+        texture.set_editor_property("compression_settings", {"C": unreal.TextureCompressionSettings.TC_DEFAULT, "N": unreal.TextureCompressionSettings.TC_NORMALMAP}.get(kind, unreal.TextureCompressionSettings.TC_MASKS))
+        texture.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_CHARACTER_NORMAL_MAP if kind == "N" else unreal.TextureGroup.TEXTUREGROUP_CHARACTER)
+    skin = flesh()
+    cloth, thin = load(MATERIALS + "/M_Body"), load(MATERIALS + "/M_BodyThin")
+
+    def surface(name, parent, pictures, scalars, tint=(1.0, 1.0, 1.0)):
+        made = instance("%s/People/MI_%s" % (MATERIALS, name), parent)
+        for key, path in pictures.items():
+            lib.set_material_instance_texture_parameter_value(made, key, load(path))
+        for key, value in scalars.items():
+            lib.set_material_instance_scalar_parameter_value(made, key, float(value))
+        lib.set_material_instance_vector_parameter_value(made, "Tint", unreal.LinearColor(tint[0], tint[1], tint[2], 1.0))
+        lib.update_material_instance(made)
+
+    for name, (kind, tint, rough, metal, soak) in book["fabric"].items():
+        surface(name, thin, {"Colour": "%s/T_%s_C" % (TEXTURES, kind), "Normal": "%s/T_%s_N" % (TEXTURES, kind), "Masks": "%s/T_%s_M" % (TEXTURES, kind)}, {"Roughness": rough, "Metal": metal, "Soak": soak, "Luck": 0.5}, tint)
+    for name, row in book["looks"].items():
+        if row["skin"]:
+            surface("Skin_" + name, skin, {"Colour": "%s/T_Skin_%s_C" % (folder, name), "Normal": "%s/T_Skin_%s_N" % (folder, name), "Masks": "%s/T_Skin_%s_M" % (folder, name)}, {"Roughness": 1.0})
+        if row["eye"]:
+            surface("Eye_" + name, cloth, {"Colour": "%s/T_Eye_%s_C" % (folder, name)}, {"Roughness": 0.16, "Soak": 0.0})
 
 
 def effects():
@@ -671,7 +726,7 @@ def save():
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
 
 
-STEPS = ("tables", "looks", "textures", "materials", "kit", "figures", "sky", "land", "far", "sounds", "map")
+STEPS = ("tables", "looks", "textures", "materials", "kit", "figures", "people", "sky", "land", "far", "sounds", "map")
 
 
 def main(rebuild_map=False, only=()):
@@ -707,6 +762,13 @@ def main(rebuild_map=False, only=()):
             save()
     if want("figures"):
         say("%d figure and gear meshes" % bake.bake_figures())
+    if want("people"):
+        people()
+        save()
+        made = bake.bake_people()
+        if made < 0:
+            raise RuntimeError("A modelled body failed, see the lines above")
+        say("%d modelled bodies" % made)
     if want("sky") and not bake.bake_sky():
         raise RuntimeError("The sky and rain shapes failed")
     save()
