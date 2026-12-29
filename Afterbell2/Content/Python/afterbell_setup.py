@@ -326,10 +326,10 @@ def water():
     g.out(g.code("return Base.rgb;", {"Base": base}, 3), P.MP_BASE_COLOR)
     g.out(g.scalar("Roughness", 0.06), P.MP_ROUGHNESS)
     g.out(g.scalar("Specular", 0.6), P.MP_SPECULAR)
-    # The harbor tide. Keep this in step with World::TideShare: full height 100 m south of x = -1000 m.
+    # The tide. Keep this in step with World::TideShare: the harbor south of x = -1000 m, the salt pans east of y = 5000 m and north of x = 850 m.
     where = g.node(unreal.MaterialExpressionTruncateLWC)
     g.join(g.node(unreal.MaterialExpressionWorldPosition), where, "")
-    g.out(g.code("return float3(0, 0, Tide * saturate((-100000.0 - Here.x) / 10000.0));",
+    g.out(g.code("return float3(0, 0, Tide * max(saturate((-100000.0 - Here.x) / 10000.0), saturate((Here.y - 500000.0) / 10000.0) * saturate((Here.x - 85000.0) / 10000.0)));",
                  {"Tide": g.scalar("Tide", 0.0, 0), "Here": where}, 3), P.MP_WORLD_POSITION_OFFSET)
     return g.done(U.MATUSAGE_INSTANCED_STATIC_MESHES, U.MATUSAGE_STATIC_MESH)
 

@@ -19,6 +19,7 @@ constexpr int kTileVerts = 65;
 constexpr float kDress = 16.f * kM;         // a square of dressing
 constexpr float kTideRise = 170.f;           // how far the harbor rises
 constexpr float kTideEdge = -1000.f * kM, kTideFade = 100.f * kM; // north of the edge the rivers stay level
+constexpr float kCoveEast = 5000.f * kM, kCoveNorth = 850.f * kM;  // the salt pans of the Mirror Coast lie beyond both of these
 
 /** Parts of the world that quests switch on and off. Each becomes a Data Layer in Unreal. */
 enum class Layer : uint8_t
@@ -127,8 +128,8 @@ public:
 	float MeshHeight(float x, float y) const;
 	static Mat GroundMat(float x, float y, float z, float up);
 	static float WaterAt(float x, float y);
-	/** How much of the tide reaches this far up the river mouth, 0..1. The water material uses the same formula. */
-	static float TideShare(float x) { return Clamp01((kTideEdge - x) / kTideFade); }
+	/** How much of the tide reaches a place, 0..1: the harbor on the first shore and the salt pans on the second. The water material uses the same formula. */
+	static float TideShare(float x, float y) { return std::max(Clamp01((kTideEdge - x) / kTideFade), Clamp01((y - kCoveEast) / kTideFade) * Clamp01((x - kCoveNorth) / kTideFade)); }
 	static Region RegionAt(const Vec3& p);
 	static Vec3 Centre(Region r);
 	const Thing* FindThing(const std::string& id) const;

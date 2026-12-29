@@ -1054,12 +1054,16 @@ void Game::Steeds(float dt)
 void Game::Weather(float dt)
 {
 	tideLeft -= dt;
+	// The Low-Water Ring keeps its name: for a duel in the cove the sea turns back, and stays back.
+	const bool pans = here == Region::MirrorCoast && World::TideShare(stride.pos.x, stride.pos.y) > 0.5f;
+	if (pans && duel.boss.Active()) { tideLeft = tideHigh ? 0.f : std::max(tideLeft, 20.f); }
 	if (tideLeft <= 0.f)
 	{
 		tideHigh = !tideHigh;
 		tideLeft = tideHigh ? kHighTide : kLowTide;
 		if (tideHigh) { quests.TideRose(); }
 		if (Dist2D(stride.pos, World::Centre(Region::DrownedHarbor)) < 40000.f) { Say(NoteKind::Toast, tideHigh ? "The tide is in" : "The tide is out", tideHigh ? "The docks are awash for a minute." : "The dock lamps can be lit."); }
+		else if (pans) { Say(NoteKind::Toast, tideHigh ? "The tide is in" : "The tide is out", tideHigh ? "The pans are under water for a minute." : "The sand can be walked for a minute and a half."); }
 		world->SetLayer(Layer::TideHigh, tideHigh);
 	}
 	// Gusts sweep the high places. Grounded or braced, Ren keeps their feet.
@@ -1075,7 +1079,7 @@ void Game::Weather(float dt)
 float Game::WaterLevel(const Vec3& p) const
 {
 	const float base = World::WaterAt(p.x, p.y);
-	return tideHigh && base < 1.f ? base + kTideRise * World::TideShare(p.x) : base;
+	return tideHigh && base < 1.f ? base + kTideRise * World::TideShare(p.x, p.y) : base;
 }
 
 bool Game::MapSeen(const Vec3& p) const

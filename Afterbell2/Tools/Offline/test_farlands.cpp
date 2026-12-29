@@ -28,25 +28,75 @@ void Roots()
 	n.Print("way of roots");
 }
 
-/** From somewhere on the ground beside it, with nothing but hands, feet and a jump. */
-bool Reach(const Vec3& goal, const Vec3& from, std::string& how)
+void Cliffs()
 {
+	const Route* r = RouteOf("trial-cliffs");
+	CHECKM(r && r->way.size() > 10, "%s", "the cliff path has its marks");
+	if (!r) { return; }
+	// Every gallery is a point on the way, then the flags beyond the last one.
+	std::vector<Vec3> line = {r->way[0]};
+	for (const Placement& p : W->items) { if (p.piece == Piece::CliffWalk) { line.push_back(p.pos); } }
+	const size_t decks = line.size();
+	for (const Placement& p : W->items) { if (p.piece == Piece::Quay && p.region == Region::MirrorCoast && Dist2D(p.pos, line.back()) < 1100.f) { line.push_back(p.pos - YawDir(p.yaw) * (50.f * p.scale.x)); } }
+	const size_t stones = line.size() - decks;
+	size_t flags = 0;
+	for (size_t i = 1; i < r->way.size(); ++i) { bool hung = false; for (const Vec3& q : line) { hung = hung || Dist(q, r->way[i]) < 60.f; } if (!hung) { line.push_back(r->way[i]); } else { ++flags; } }
+	CHECKM(flags >= 6 && stones > 15, "%zu flags on the way, %zu stones", flags, stones);
+	// The same body on the same path, with the water out and with the water in.
+	float took[2] = {0.f, 0.f}, swum[2] = {0.f, 0.f};
+	for (const int high : {0, 1})
+	{
+		Runner n(line[0] + Vec3(0.f, 0.f, 20.f), DirYaw(line[1] - line[0])); n.log = talk; n.tide = high ? kTideRise : 0.f;
+		bool ok = true;
+		for (size_t i = 1; i < line.size() && ok; ++i)
+		{
+			if (high && i >= decks && i < decks + stones)
+			{
+				// The stones are a trap for a swimmer. She keeps to the open water beside them.
+				const Vec3 aside = YawDir(DirYaw(line[decks + stones - 1] - line[decks]) + 90.f) * 1100.f;
+				if (i % 8 == decks % 8) { ok = n.Go(line[i] + aside, 30.f, 200.f, true, false, false, 400.f); }
+				continue;
+			}
+			// Before a drop nobody runs.
+			const bool calm = line[i].z < n.walk.s.pos.z - 250.f;
+			// Beyond the sand the ground is open, and she looks for the way up to the door. Inside, the old stair winds up along the wall, with two steps gone.
+			if (i + 1 == line.size())
+			{
+				const Placement* ruin = nullptr;
+				for (const Placement& p : W->items) { if (p.piece == Piece::LighthouseRuin && Dist2D(p.pos, line[i]) < 900.f) { ruin = &p; } }
+				for (int k = 0; ruin && ok && k < 21; ++k) { if (k == 13 || k == 14) { continue; } const float z = 66.f + 42.f * static_cast<float>(k), a = ruin->yaw + 70.f + 13.f * static_cast<float>(k); ok = n.Go(ruin->pos + YawDir(a) * (Lerp(520.f, 400.f, z / 2200.f) - 150.f) + Vec3(0.f, 0.f, z), 12.f, 45.f, false, k == 12 || k == 15, true, 60.f); if (talk && !ok) { std::printf("step %d\n", k); } }
+			}
+			ok = ok && i + 2 == line.size() ? n.Follow(line[i], 90.f) : ok && n.Go(line[i], 40.f, i + 1 < line.size() ? 170.f : 130.f, !calm, !calm, true);
+			if (talk) { std::printf("mark %zu %d at %.1f %.1f %.1f of %.1f %.1f %.1f, %.0f s\n", i, ok, n.walk.s.pos.x / 100, n.walk.s.pos.y / 100, n.walk.s.pos.z / 100, line[i].x / 100, line[i].y / 100, line[i].z / 100, n.time); }
+		}
+		CHECKM(ok, "the cliff path with the water %s ends at (%.0f, %.0f, %.0f)", high ? "in" : "out", n.walk.s.pos.x / 100, n.walk.s.pos.y / 100, n.walk.s.pos.z / 100);
+		CHECKM(n.damage < 60.f, "the drops cost %.0f health", n.damage);
+		took[high] = n.time; swum[high] = static_cast<float>(n.used[static_cast<int>(Gait::Swim)]) / 60.f;
+		n.Print(high ? "cliff path, high" : "cliff path, low");
+	}
+	CHECKM(swum[0] < 0.1f && swum[1] > 3.f && took[1] > took[0] + 3.f, "low water %.0f s with %.1f swimming, high water %.0f s with %.1f", took[0], swum[0], took[1], swum[1]);
+}
+/** From somewhere on the ground beside it, with nothing but hands, feet and a jump. */
+bool Reach(const Vec3& goal, std::string& how)
+{
+	// Every road can be walked from every other, which test_far proves. So the way begins at the nearest one.
+	const auto Road = [](const Vec3& p) { Vec3 at; float best = 1e12f; for (const std::vector<Vec3>& r : W->roads) { for (size_t i = 0; i + 1 < r.size(); ++i) { Vec3 a, b; const float d = SegSeg(Flat(p), Flat(p), Flat(r[i]), Flat(r[i + 1]), a, b); if (d < best) { best = d; at = b; } } } return OnLand(at.x / 100.f, at.y / 100.f); };
 	const auto Near = [&goal](const Vec3& p) { return Dist2D(p, goal) < 170.f && std::fabs(p.z - goal.z) < 90.f; };
 	Nav nav{*W};
 	std::vector<Vec3> way;
-	if (nav.Path(from, goal, way, 150.f, 400000) && !way.empty() && Near(way.back())) { how = "on foot"; return true; }
-	for (const float r : {500.f, 900.f, 1400.f, 2000.f})
+	if (nav.Path(Road(goal), goal, way, 150.f, 90000) && !way.empty() && Near(way.back())) { how = "on foot"; return true; }
+	for (const float r : {500.f, 900.f, 1400.f, 2000.f, 6000.f, 9000.f})
 	{
 		for (int i = 0; i < 12; ++i)
 		{
 			Vec3 p = goal + YawDir(30.f * static_cast<float>(i)) * r;
 			p.z = W->Ground({p.x, p.y, World::Height(p.x, p.y) + 120.f}, 400.f);
-			if (p.z < -1e8f || p.z > goal.z + 200.f || !W->Free(p + Vec3(0.f, 0.f, 24.f), 34.f, 140.f)) { continue; }
+			if (p.z < -1e8f || p.z > goal.z + 200.f || p.z < World::WaterAt(p.x, p.y) - 60.f || (r > 5000.f && p.z > 600.f) || !W->Free(p + Vec3(0.f, 0.f, 24.f), 34.f, 140.f)) { continue; }
 			Nav there{*W};
 			std::vector<Vec3> road;
-			if (!there.Path(from, p, road, 150.f, 400000)) { continue; }
+			if (!there.Path(Road(p), p, road, 150.f, 90000)) { continue; }
 			Runner n(p + Vec3(0.f, 0.f, 10.f), DirYaw(goal - p));
-			if (n.Go(goal, 60.f, 170.f, r > 1000.f, true, true, 90.f) && Near(n.walk.s.pos)) { how = "by hand from " + std::to_string(static_cast<int>(r)) + " cm, yaw " + std::to_string(30 * i) + ", " + std::to_string(static_cast<int>(n.time)) + " s"; return true; }
+			if (n.Go(goal, r > 5000.f ? 120.f : 60.f, 170.f, r > 1000.f, true, true, 90.f) && Near(n.walk.s.pos)) { how = "by hand from " + std::to_string(static_cast<int>(r)) + " cm, yaw " + std::to_string(30 * i) + ", " + std::to_string(static_cast<int>(n.time)) + " s"; return true; }
 		}
 	}
 	return false;
@@ -57,8 +107,7 @@ void Hidden()
 	const size_t want[] = {10, 7, 6};
 	for (int k = 0; k < 3; ++k)
 	{
-		Vec3 home; size_t n = 0;
-		for (const Thing& t : W->things) { if (t.kind == ThingKind::Shrine && t.region == mine[k]) { home = t.pos; } }
+		size_t n = 0;
 		for (const Thing& t : W->things)
 		{
 			if (t.kind != ThingKind::HiddenShrine || t.region != mine[k]) { continue; }
@@ -69,7 +118,7 @@ void Hidden()
 			for (const Route& r : W->routes) { if (Dist2D(r.way.back(), t.pos) < 3000.f && std::fabs(r.way.back().z - t.pos.z) < 900.f) { top = &r.way.back(); } }
 			bool ok = false;
 			if (top) { Nav nav{*W}; nav.cell = 40.f; std::vector<Vec3> way; ok = nav.Path(*top, t.pos, way, 120.f, 200000) && std::fabs(way.back().z - t.pos.z) < 90.f; how = "from the end of the way"; }
-			ok = ok || Reach(t.pos, home, how);
+			ok = ok || Reach(t.pos, how);
 			CHECKM(ok, "%s at (%.0f, %.0f, %.0f): %s", t.id.c_str(), t.pos.x / 100, t.pos.y / 100, t.pos.z / 100, t.text.c_str());
 			if (talk && ok) { std::printf("%-18s %s\n", t.id.c_str(), how.c_str()); }
 		}
@@ -86,6 +135,7 @@ int main(int argc, char** argv)
 	World world; world.Build(); world.BuildSolids(); W = &world;
 	const auto On = [](const char* n) { return !*only || !std::strcmp(only, n); };
 	if (On("roots")) { Roots(); }
+	if (On("cliffs")) { Cliffs(); }
 	if (On("hidden")) { Hidden(); }
 	return Done("farlands");
 }

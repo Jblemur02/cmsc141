@@ -26,6 +26,12 @@ float FarField::Rough(float x, float y, float yaw, float hx, float hy, float* to
 	if (top) { *top = hi; }
 	return hi - lo;
 }
+Vec2 FarField::Even(float x, float y, float r, float lo, float hi)
+{
+	Vec2 best{x, y}; float least = 1e9f;
+	for (float a = -r; a <= r; a += 1.f) { for (float b = -r; b <= r; b += 1.f) { const float h = FarHeight(x + a, y + b); if (h < lo || h > hi) { continue; } const float k = Rough(x + a, y + b, 0.f, 1.3f, 1.3f); if (k < least) { least = k; best = {x + a, y + b}; } } }
+	return best;
+}
 bool FarField::Fits(float x, float y, float yaw, float hx, float hy, float gap) const
 {
 	const Vec3 u = YawDir(yaw), v = YawRight(yaw);

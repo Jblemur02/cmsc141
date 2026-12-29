@@ -28,6 +28,8 @@ struct FarField
 	bool Laid(float x, float y) const;
 	/** How uneven the ground is under a rectangle, in metres. `top` receives the highest corner. */
 	static float Rough(float x, float y, float yaw, float hx, float hy, float* top = nullptr);
+	/** The evenest spot for a small thing within `r` metres, between two heights. */
+	static Vec2 Even(float x, float y, float r, float lo, float hi);
 	/** Whether a rectangle is free of streets, water, kept ground and everything that stands. */
 	bool Fits(float x, float y, float yaw, float hx, float hy, float gap = 0.6f) const;
 	/** Clear of kept ground and buildings by `gap`, dry, and not on a road. For trees and stones. */

@@ -14,6 +14,7 @@ struct Runner
 	SkillBook book;
 	StrideInput in;
 	float time = 0.f, damage = 0.f, top = -1e9f;
+	float tide = 0.f;                // how high the sea stands over its low mark
 	int used[static_cast<int>(Gait::Count)] = {};
 	int steps[static_cast<int>(Step::Count)] = {};
 	bool log = false;
@@ -24,6 +25,7 @@ struct Runner
 	void Tick(float dt = 1.f / 60.f)
 	{
 		in.water = World::WaterAt(walk.s.pos.x, walk.s.pos.y);
+		if (tide > 0.f && in.water < 1.f) { in.water += tide * World::TideShare(walk.s.pos.x, walk.s.pos.y); }
 		if (World::Height(walk.s.pos.x, walk.s.pos.y) > in.water) { in.water = -1e9f; }
 		walk.s.Tick(dt, in);
 		walk.Move(dt);
@@ -41,7 +43,8 @@ struct Runner
 	bool Go(const Vec3& goal, float seconds, float reach, bool sprint = true, bool jumpy = false, bool climb = false, float zReach = 320.f)
 	{
 		const float end = time + seconds;
-		float stuck = 0.f;
+		float stuck = 0.f, hung = 0.f, back = 0.f;
+		Vec3 was;
 		while (time < end)
 		{
 			const Vec3 p = walk.s.pos;
@@ -49,6 +52,10 @@ struct Runner
 			const Vec3 d = Norm(Flat(goal - p));
 			in.move = d; in.sprint = sprint; in.jumpHeld = true; in.aimYaw = DirYaw(d); in.aimPitch = 0.f;
 			stuck = Len2D(walk.s.vel) < 90.f && !walk.s.Busy() ? stuck + 1.f / 60.f : 0.f;
+			// Pressed against a corner in mid air: let go of it for a moment.
+			hung = walk.s.gait == Gait::Air && Dist(p, was) < 1.f ? hung + 1.f / 60.f : 0.f; was = p;
+			if (hung > 0.4f) { back = 0.3f; }
+			if ((back -= 1.f / 60.f) > 0.f) { in.move = -d; }
 			if (walk.s.gait == Gait::Ground)
 			{
 				if (jumpy)
@@ -75,11 +82,16 @@ struct Runner
 		if (!nav.Path(walk.s.pos, goal, path, 200.f, 200000)) { return false; }
 		const float end = time + seconds;
 		size_t i = 0;
+		float held = 0.f, aside = 0.f, hand = 1.f;
+		Vec3 was;
 		while (time < end)
 		{
 			while (i < path.size() && Dist2D(path[i], walk.s.pos) < 130.f) { ++i; }
 			if (i >= path.size()) { return true; }
 			in.move = Norm(Flat(path[i] - walk.s.pos)); in.sprint = true; in.jumpHeld = false;
+			// Something the path did not know of, a stone under water perhaps: a step to the side, then to the other.
+			if (Dist2D(walk.s.pos, was) > 25.f) { was = walk.s.pos; held = 0.f; } else if ((held += 1.f / 60.f) > 0.5f) { held = 0.f; aside = 0.6f; hand = -hand; }
+			if ((aside -= 1.f / 60.f) > 0.f) { in.move = YawDir(DirYaw(in.move) + 85.f * hand); }
 			Tick();
 		}
 		return false;
