@@ -92,10 +92,12 @@ void Screens::SkillsPage(float dt, Game& g)
 	const auto sx = [&](float x) { return cx + (x - viewX) * viewZoom; };
 	const auto sy = [&](float y) { return cy + (y - viewY) * viewZoom; };
 
-	if (node != routeFor || g.book.Count() != routeOwned || bosses != routeBosses || costs.size() != nodes.size())
+	// Another save can hold as many skills and still not the same ones.
+	const bool other = g.book.Set() != routeOwned || bosses != routeBosses;
+	if (node != routeFor || other)
 	{
-		if (g.book.Count() != routeOwned || bosses != routeBosses || costs.size() != nodes.size()) { costs = g.book.Costs(bosses); }
-		routeFor = node; routeOwned = g.book.Count(); routeBosses = bosses; route = {}; refund.clear();
+		if (other) { costs = g.book.Costs(bosses); routeOwned = g.book.Set(); }
+		routeFor = node; routeBosses = bosses; route = {}; refund.clear();
 		if (node >= 0) { if (g.book.Owns(node)) { refund = g.book.RefundPreview(node, bosses); } else { route = g.book.CheapestRoute(node, bosses); } }
 	}
 	std::vector<uint8_t> mark(nodes.size(), 0), show(nodes.size(), 0);
@@ -206,22 +208,35 @@ void Screens::SkillsPage(float dt, Game& g)
 	std::stable_sort(tags.begin(), tags.end(), [](const Tag& a, const Tag& b) { return a.rank < b.rank; });
 	std::vector<Tag> put;
 	const float ts = canvas.textScale;
-	// From afar the schools carry the names.
-	if (viewZoom < 1.9f)
+	// The strip with the charts above and the keys below, two lines of them where the window is narrow.
+	const char* keys = in->gamepad ? "Left stick picks, right stick pans, triggers zoom, A learns, X refunds, right stick click: filters" : "Drag to pan, wheel or + and - to zoom, arrows pick, Enter learns or refunds, F filters";
+	const float foot = 1066.f - 21.f * 1.32f * ts * static_cast<float>(canvas.Wrap(keys, mw - side - 48.f, 21.f).size());
+	const auto Open_ = [&](const Tag& t) { return t.node >= 0 && t.x + t.w > side && t.x < mw && t.y + t.h > 164.f && t.y < foot - 10.f; };
+	const auto Taken = [&put](float x0, float y0, float x1, float y1) { return std::any_of(put.begin(), put.end(), [&](const Tag& o) { return x0 < o.x + o.w + 4.f && x1 > o.x - 4.f && y0 < o.y + o.h && y1 > o.y; }); };
+	// From afar the schools carry the names. One moves to the other side of its path, or along it, when the picked skill needs its place.
+	const auto Schools = [&]
 	{
 		for (int i = 0; i < kChartSchools; ++i)
 		{
+			static constexpr float kAt[6][2] = {{196.f, 74.f}, {196.f, -74.f}, {262.f, 74.f}, {262.f, -74.f}, {130.f, 74.f}, {130.f, -74.f}};
 			const int s = chart * kChartSchools + i;
-			const float a = static_cast<float>(i) * 60.f * kDeg, x = sx(std::sin(a) * 196.f + std::cos(a) * 74.f), y = sy(-std::cos(a) * 196.f + std::sin(a) * 74.f);
 			const std::string& name = g.graph.Info(static_cast<School>(s)).name;
-			const float tw = canvas.Measure(name, 30.f, Face::Title), th = 38.f * ts;
-			canvas.Box(x - tw * 0.5f - 10.f, y - th * 0.5f, tw + 20.f, th, kNight.Dim(0.55f));
-			canvas.Text(x, y - th * 0.5f, 30.f, name, kSchool[s].Dim((schoolMask >> s) & 1 ? 1.f : 0.35f), Align::Centre, Face::Title);
-			put.push_back({x - tw * 0.5f, y - th * 0.5f, tw, th, "", "", "", -1, 9, false});
+			const float a = static_cast<float>(i) * 60.f * kDeg, tw = canvas.Measure(name, 30.f, Face::Title), th = 38.f * ts;
+			for (const auto& at : kAt)
+			{
+				const float x = sx(std::sin(a) * at[0] + std::cos(a) * at[1]), y = sy(-std::cos(a) * at[0] + std::sin(a) * at[1]);
+				if (Taken(x - tw * 0.5f - 10.f, y - th * 0.5f, x + tw * 0.5f + 10.f, y + th * 0.5f)) { continue; }
+				canvas.Box(x - tw * 0.5f - 10.f, y - th * 0.5f, tw + 20.f, th, kNight.Dim(0.55f));
+				canvas.Text(x, y - th * 0.5f, 30.f, name, kSchool[s].Dim((schoolMask >> s) & 1 ? 1.f : 0.35f), Align::Centre, Face::Title);
+				put.push_back({x - tw * 0.5f, y - th * 0.5f, tw, th, "", "", "", -1, 9, false});
+				break;
+			}
 		}
-	}
+	};
+	bool afar = viewZoom < 1.9f;
 	for (Tag& t : tags)
 	{
+		if (afar && t.rank > 1) { Schools(); afar = false; }
 		const float r = unit * (At(t.node).isAbility ? 1.9f : 1.f) + (t.rank < 3 ? 12.f : 4.f), s = At(t.node).isAbility ? 18.f : 16.f;
 		t.w = canvas.Measure(t.name, s, Face::Bold); t.h = s * 1.22f * ts;
 		if (!t.cost.empty()) { t.w = std::max(t.w, canvas.Measure(t.cost, 15.f)); t.h += 18.f * ts; }
@@ -236,8 +251,7 @@ void Screens::SkillsPage(float dt, Game& g)
 		for (int k = 0; k < places; ++k)
 		{
 			const float x0 = at[k][0] - 4.f, y0 = at[k][1] - 1.f, x1 = x0 + t.w + 8.f, y1 = y0 + t.h + 2.f;
-			bool free = true;
-			for (const Tag& o : put) { if (x0 < o.x + o.w + 4.f && x1 > o.x - 4.f && y0 < o.y + o.h && y1 > o.y) { free = false; break; } }
+			bool free = !Taken(x0, y0, x1, y1);
 			if (free && t.rank != 1) { for (const auto& [i, nr] : near_) { const float nx = sx(At(i).x), ny = sy(At(i).y); if (i != t.node && nx > x0 - nr && nx < x1 + nr && ny > y0 - nr && ny < y1 + nr) { free = false; break; } } }
 			if (!free && !(t.rank == 0 && k == places - 1)) { continue; }
 			t.x = at[free ? k : 0][0]; t.y = at[free ? k : 0][1]; t.apart = free && k > 3;
@@ -245,16 +259,17 @@ void Screens::SkillsPage(float dt, Game& g)
 			break;
 		}
 	}
+	if (afar) { Schools(); }
 	for (const Tag& t : put)
 	{
-		if (t.node < 0 || !seen(t.x + t.w * 0.5f, t.y, t.w * 0.5f)) { continue; }
+		if (!Open_(t)) { continue; }
 		// A name that stands apart is tied to its node by a thread.
 		if (t.apart) { const float nx = sx(At(t.node).x), ny = sy(At(t.node).y); canvas.Line(nx, ny, Clamp(nx, t.x - 6.f, t.x + t.w + 6.f), Clamp(ny, t.y, t.y + t.h), 1.2f, kPaper.Dim(0.35f)); }
 		canvas.Box(t.x - 5.f, t.y, t.w + 10.f, t.h, kNight.Dim(t.rank < 2 ? 0.94f : 0.72f));
 	}
 	for (const Tag& t : put)
 	{
-		if (t.node < 0 || !seen(t.x + t.w * 0.5f, t.y, t.w * 0.5f)) { continue; }
+		if (!Open_(t)) { continue; }
 		++tagsDrawn;
 		const bool ability = At(t.node).isAbility;
 		const float s = ability ? 18.f : 16.f, mid = t.x + t.w * 0.5f;
@@ -284,7 +299,7 @@ void Screens::SkillsPage(float dt, Game& g)
 	};
 
 	// The two charts.
-	canvas.Fade(side, top, mw - side, 84.f, kNight.Dim(0.95f), kNight.Dim(0.f));
+	canvas.Box(side, top, mw - side, 72.f, kNight.Dim(0.96f)); canvas.Fade(side, 164.f, mw - side, 24.f, kNight.Dim(0.96f), kNight.Dim(0.f));
 	for (int c = 0; c < kCharts; ++c)
 	{
 		const float bw = std::min(260.f, (mw - side - 60.f) * 0.5f), x = cx + (c == 0 ? -bw - 6.f : 6.f);
@@ -302,7 +317,10 @@ void Screens::SkillsPage(float dt, Game& g)
 		const bool find = Item_(2, x, 108.f, bw, 50.f, lit);
 		labels.push_back("Search");
 		canvas.Box(x, 108.f, bw, 50.f, typing || lit ? Ink{0.15f, 0.30f, 0.31f, 0.95f} : kSlate);
-		canvas.Text(x + 16.f, 119.f, 24.f, typing || !search.empty() ? search + (typing && std::fmod(clock, 1.f) < 0.5f ? "|" : "") : std::string(in->gamepad ? "Search (Y)" : "Search (/)"), search.empty() && !typing ? kDim : kPaper);
+		// A long search shows its end, where the next letter goes.
+		std::string shown = typing || !search.empty() ? search : std::string(in->gamepad ? "Search (Y)" : "Search (/)");
+		while (!shown.empty() && canvas.Measure(shown + "|", 24.f) > bw - 30.f) { shown.erase(0, 1); }
+		canvas.Text(x + 16.f, 119.f, 24.f, shown + (typing && std::fmod(clock, 1.f) < 0.5f ? "|" : ""), search.empty() && !typing ? kDim : kPaper);
 		if (typing)
 		{
 			Type(*in, search);
@@ -339,7 +357,7 @@ void Screens::SkillsPage(float dt, Game& g)
 		{
 			const bool on = i < 5 ? (stateMask >> i) & 1 : onlyAbilities;
 			if (Button(21 + i, x, y, bw, 38.f, std::string("      ") + (i < 5 ? kStateNames[i] : "Abilities"), Num(i < 5 ? tally[i] : abilitiesHere), on)) { if (i < 5) { stateMask ^= 1 << i; } else { onlyAbilities = !onlyAbilities; } }
-			Sign(canvas, i < 5 ? static_cast<NodeState>(i) : NodeState::NeedsPoints, i == 5, x + 28.f, y + 19.f, i == 5 ? 10.f : 9.f, kTeal, 1.f);
+			Sign(canvas, i < 5 ? static_cast<NodeState>(i) : NodeState::NeedsPoints, i == 5, x + 23.f, y + 19.f, i == 5 ? 10.f : 9.f, kTeal, 1.f);
 		}
 		y += 6.f;
 		if (narrowed && Button(27, x, y, bw, 40.f, "Show everything")) { schoolMask |= schoolBits; stateMask = 0; onlyAbilities = false; }
@@ -351,7 +369,7 @@ void Screens::SkillsPage(float dt, Game& g)
 	canvas.Text(tx, 108.f, 54.f, Num(points), points > 0 ? kSky : kPaper, Align::Left, Face::Title);
 	canvas.Text(tx + 24.f + canvas.Measure(Num(points), 54.f, Face::Title), 132.f, 24.f, points == 1 ? "point to spend" : "points to spend", kDim);
 	canvas.Text(tx, 176.f, 23.f, Num(g.book.Count()) + " of 1200 learned", kDim);
-	float y = 220.f;
+	float y = 184.f + 36.f * ts;
 	const bool safe = g.SafeGround();
 	if (node >= 0)
 	{
@@ -423,7 +441,7 @@ void Screens::SkillsPage(float dt, Game& g)
 		ask = {"Refund everything?", "All " + Num(g.book.Count()) + " points come back, from both charts. Weapons, elements, mounts and gear stay.", "Refund all", [&g] { g.RefundEverything(); }};
 		settle = 1; return;
 	}
-	canvas.Fade(side, 990.f, mw - side, 90.f, kNight.Dim(0.f), kNight.Dim(0.95f));
-	canvas.Text(side + 24.f, 1036.f, 21.f, in->gamepad ? "Left stick picks, right stick pans, triggers zoom, A learns, X refunds, right stick click: filters" : "Drag to pan, wheel or + and - to zoom, arrows pick, Enter learns or refunds, F filters", kDim);
+	canvas.Fade(side, foot - 34.f, mw - side, 24.f, kNight.Dim(0.f), kNight.Dim(0.96f)); canvas.Box(side, foot - 10.f, mw - side, 1090.f - foot, kNight.Dim(0.96f));
+	canvas.Para(side + 24.f, foot, mw - side - 48.f, 21.f, keys, kDim);
 }
 } // namespace ab

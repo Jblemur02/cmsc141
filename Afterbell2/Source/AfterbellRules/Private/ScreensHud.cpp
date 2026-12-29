@@ -37,7 +37,7 @@ void Screens::Feed(float dt, Game&)
 	{
 		const float a = Clamp01(t.t * 5.f) * Clamp01((6.f - t.t) * 2.f), tw = 480.f, x = w - 60.f - tw + (1.f - Clamp01(t.t * 5.f)) * 40.f;
 		const float th = t.b.empty() ? 0.f : 22.f * canvas.textScale * 1.32f * static_cast<float>(canvas.Wrap(t.b, tw - 40.f, 22.f).size());
-		canvas.Box(x, y, tw, 52.f * canvas.textScale + th, kNight.Dim(0.78f * a)); canvas.Box(x, y, 4.f, 52.f * canvas.textScale + th, t.c.Dim(a));
+		canvas.Box(x, y, tw, 52.f * canvas.textScale + th, kNight.Dim((Menu() ? 0.97f : 0.78f) * a)); canvas.Box(x, y, 4.f, 52.f * canvas.textScale + th, t.c.Dim(a));
 		canvas.Text(x + 22.f, y + 11.f, 25.f, t.a, kPaper.Dim(a), Align::Left, Face::Bold);
 		if (!t.b.empty()) { canvas.Para(x + 22.f, y + 11.f + 32.f * canvas.textScale, tw - 40.f, 22.f, t.b, kDim.Dim(a)); }
 		y += 62.f * canvas.textScale + th;

@@ -104,7 +104,10 @@ bool Screens::Button(int id, float x, float y, float bw, float h, std::string_vi
 	canvas.Box(x, y, bw, h, lit ? Ink{0.20f, 0.42f, 0.42f, 0.95f} : (on ? Ink{0.16f, 0.24f, 0.25f, 0.95f} : kSlate.Dim(0.78f)));
 	if (lit) { canvas.Box(x, y, 5.f, h, kTeal); }
 	else if (on) { canvas.Box(x, y, 5.f, h, kBronze); }
-	const float s = std::min(25.f, h * 0.52f), ty = y + (h - s * canvas.textScale * 1.2f) * 0.5f;
+	float s = std::min(25.f, h * 0.52f);
+	// A long label and a long note share the row. With large text both give way until they fit beside each other.
+	if (!side.empty()) { s *= std::min(1.f, (bw - 54.f) / std::max(1.f, canvas.Measure(label, s, Face::Bold) + canvas.Measure(side, s * 0.86f))); }
+	const float ty = y + (h - s * canvas.textScale * 1.2f) * 0.5f;
 	canvas.Text(x + 22.f, ty, s, label, dead ? kFaint : kPaper, Align::Left, on || lit ? Face::Bold : Face::Body);
 	if (!side.empty()) { canvas.Text(x + bw - 18.f, ty + s * 0.08f, s * 0.86f, side, dead ? kFaint : kDim, Align::Right); }
 	if (go) { Sound(dead ? "ui_back" : "ui_ok"); }

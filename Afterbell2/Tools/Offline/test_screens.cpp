@@ -128,6 +128,31 @@ static int Overlaps(const Desk& d)
 	return n;
 }
 
+/** The whole skill page: words on words, and words that leave their column. The map is drawn first, then the tabs and the panels. */
+static int Crowded(const Desk& d)
+{
+	struct Box { float x0, y0, x1, y1; std::string t; bool map; };
+	std::vector<Box> b;
+	const float w = 1080.f * d.aspect, mw = w - 470.f, side = 292.f;
+	bool map_ = true;
+	int n = 0;
+	const auto Tell = [&](const char* what, const Box& x, const std::string& more) { if (n++ < 3) { std::printf("  %s: '%s' %s at %.0f..%.0f, %.0f\n", what, x.t.c_str(), more.c_str(), static_cast<double>(x.x0), static_cast<double>(x.x1), static_cast<double>(x.y0)); } };
+	for (const Canvas::Cmd& c : d.s.canvas.cmds)
+	{
+		if (c.kind != Canvas::Kind::Text || c.ink.a < 0.02f) { continue; }
+		map_ = map_ && c.text != "Q" && c.text != "LB";
+		const float tw = d.ruler.Width(c.text, c.size, c.face), x0 = c.align == Align::Left ? c.x : (c.align == Align::Right ? c.x - tw : c.x - tw * 0.5f);
+		const Box x{x0, c.y + 0.12f * c.size, x0 + tw, c.y + c.size * 0.98f, c.text, map_};
+		// Of the map only what the strips and the panels leave open.
+		if (map_) { if (x.y0 > 190.f && x.y1 < 980.f && x.x1 > side && x.x0 < mw) { b.push_back(x); } continue; }
+		b.push_back(x);
+		const bool tab = x.y0 < 92.f, panel = !tab && x.x0 >= mw, filter = !tab && x.x0 < side;
+		if (x.x1 > (panel || tab ? w - 2.f : filter ? side - 14.f : mw - 2.f) || x.y1 > 1080.f || x.x0 < 0.f) { Tell("out of its column", x, ""); }
+	}
+	for (size_t i = 0; i < b.size(); ++i) { for (size_t k = i + 1; k < b.size(); ++k) { if (b[i].map == b[k].map && b[i].x0 < b[k].x1 - 1.f && b[i].x1 > b[k].x0 + 1.f && b[i].y0 < b[k].y1 - 1.f && b[i].y1 > b[k].y0 + 1.f) { Tell("words on words", b[i], "and '" + b[k].t + "'"); } } }
+	return n;
+}
+
 static void SkillMap(Desk& d)
 {
 	Screens& s = d.s; Game& g = d.r.g;
@@ -152,6 +177,19 @@ static void SkillMap(Desk& d)
 	Look(g.graph.NodeOf(Ability::Lantern), 9.f); d.Idle(); CHECK(Named("+1% spirit art damage"));
 	// Names never cover one another, at any distance, on either chart.
 	for (const Ability a : {Ability::Lantern, Ability::CloudWalk, Ability::SaltCircle, Ability::Spur, Ability::Crossdraft, Ability::OldMaps, Ability::ClearLane, Ability::Rally}) { for (const float z : {1.12f, 1.9f, 2.4f, 3.3f, 4.4f, 5.f, 7.f, 9.f, 14.f}) { s.node = g.graph.NodeOf(a); Look(s.node, z); d.Idle(3); const int n = Overlaps(d); CHECKM(n == 0, "%d names overlap at zoom %.1f by %s", n, static_cast<double>(z), g.graph.At(s.node).name.c_str()); } }
+	// Neither do they at the largest text, in a narrow window, with a gamepad, in a fight, or with a long search. From afar the picked skill's own name comes first.
+	{
+		const int level = g.prog.level; g.prog.level = 400;
+		CHECK(g.BuyRoute(g.graph.NodeOf(Ability::Lantern)) && g.BuyRoute(g.graph.NodeOf(Ability::Rime)) && g.BuyRoute(g.graph.NodeOf(Ability::CornerTurn)));
+		for (int i = 0; i < 400; ++i) { d.Frame(); }
+		for (const float a : {16.f / 9.f, 4.f / 3.f}) { for (const float size : {0.9f, 1.f, 1.3f}) { for (int i = 0; i < kAbilityCount; ++i)
+		{
+			d.aspect = a; d.prefs.Set(Opt::TextScale, size); d.pad = i % 2 == 1; g.stride.grounded = i % 4 < 2; s.search = i % 9 == 8 ? "mounted archery damage w" : "";
+			s.node = g.graph.NodeOf(static_cast<Ability>(i));
+			for (const float z : {1.12f, 5.f}) { Look(s.node, z); if (z < 2.f && i % 3 == 0) { s.viewX = s.viewY = 0.f; } d.Idle(2); const int n = Crowded(d); CHECKM(n == 0, "%d words out of place at %.2f, text %.1f, zoom %.1f by %s", n, static_cast<double>(a), static_cast<double>(size), static_cast<double>(z), g.graph.At(s.node).name.c_str()); }
+		} } }
+		d.aspect = 16.f / 9.f; d.prefs.Reset(); d.pad = false; g.stride.grounded = true; s.search.clear(); g.book.RefundAll(); g.prog.level = level;
+	}
 	Whole(); s.Press("Origins"); d.Idle();
 	// Wheel, keys, drag, and a click on a node.
 	UiInput in; in.px = 700.f; in.py = 580.f; in.wheel = 1.f; const float z = s.viewZoom; d.Frame({}, in); CHECK(s.viewZoom > z);
@@ -328,10 +366,24 @@ static void Show(Desk& d)
 	std::printf("  effects at most %d glow, %d streak, %d smoke. %d bodies. cue %d/%d\n", static_cast<int>(most[0]), static_cast<int>(most[1]), static_cast<int>(most[2]), static_cast<int>(crowd), cued, warned);
 }
 
+/** Another save can hold as many skills and still not the same ones. The page must not go on with what it knew. */
+static void OtherSave(Desk& d)
+{
+	Screens& s = d.s; Game& g = d.r.g;
+	std::string err;
+	g.NewGame(); g.SkipIntro(); d.r.Run(1.f); g.prog.level = 20;
+	const int cut = g.graph.NodeOf(Ability::DrawCut);
+	CHECK(g.BuyRoute(cut)); const std::string one = g.SaveText(); const int many = g.book.Count();
+	g.book.RefundAll(); CHECK(g.BuyRoute(g.graph.NodeOf(Ability::ReturnStroke)) && g.book.Count() == many); const std::string two = g.SaveText();
+	CHECK(g.LoadGame(one, "", err)); s.Home(Page::None); s.Open(Page::Skills); s.node = cut; d.Idle(); CHECK(d.Shows("A refund gives back 1 point"));
+	CHECK(g.LoadGame(two, "", err)); s.Home(Page::None); s.Open(Page::Skills); s.node = cut; d.Idle(); CHECKM(d.Shows("Cheapest route: 2 points") && !d.Shows("No route yet"), "the page still shows the other save");
+	s.Home(Page::None);
+}
+
 int main()
 {
 	Desk d;
-	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d);
+	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d); OtherSave(d);
 	for (const std::string& id : d.sounds) { bool found = false; for (const SoundDef& s : Sounds()) { found = found || id == s.id; } CHECKM(found, "no sound called %s", id.c_str()); }
 	return Done("screens");
 }

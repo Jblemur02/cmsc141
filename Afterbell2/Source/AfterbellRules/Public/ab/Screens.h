@@ -134,7 +134,8 @@ private:
 	bool ok = false, click = false, held = false, dragging = false, back = false, typing = false;
 	float dragX = 0.f, dragY = 0.f, dragged = 0.f;
 	// Cached route for the selected node, and what every node costs from here.
-	int routeFor = -2, routeOwned = -1, routeBosses = -1, turnedFor = -1;
+	int routeFor = -2, routeBosses = -1, turnedFor = -1;
+	std::vector<uint8_t> routeOwned;
 	SkillRoute route;
 	std::vector<int> refund, costs;
 	// World map view, in metres.

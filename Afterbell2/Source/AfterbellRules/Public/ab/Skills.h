@@ -139,6 +139,8 @@ public:
 	bool Owns(int i) const { return i == kOrigin || (i >= 0 && static_cast<size_t>(i) < owned.size() && owned[static_cast<size_t>(i)]); }
 	bool Has(Ability a) const { return abilities[static_cast<int>(a)]; }
 	int Count() const { return ownedCount; }
+	/** One flag for every node. Two books with as many skills can still differ here. */
+	const std::vector<uint8_t>& Set() const { return owned; }
 	/** Bonus fraction against the base value: 0.09 means +9%. */
 	float Bonus(Stat s) const { return static_cast<float>(percent[static_cast<int>(s)]) * 0.01f; }
 	float Mul(Stat s) const { return 1.f + Bonus(s); }
