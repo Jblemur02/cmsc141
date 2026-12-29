@@ -1,5 +1,6 @@
 #pragma once
 #include "ab/Gear.h"
+#include "ab/Ranged.h"
 #include "ab/Steed.h"
 #include "ab/Tables.h"
 #include <bitset>
@@ -36,6 +37,8 @@ struct AFTERBELLRULES_API Progress
 	uint32_t bosses = 0, bells = 0;             // bit per boss and per region
 	std::set<std::string> shrines, hidden, lookouts, notes, rescued, trials, stops, cleared;
 	Weapon slots[2] = {Weapon::Refrain, Weapon::Count};
+	Weapon ranged = Weapon::Count;              // the third slot, for whatever is drawn, loaded or thrown
+	Quiver quiver;                              // arrows, bolts, shot, and what is loaded
 	std::bitset<kWeapons> arms;                 // everything in hand that is neither Refrain nor a trophy
 	int arts[4] = {-1, -1, -1, -1};
 	Mastery mastery[kWeapons];
@@ -76,7 +79,9 @@ struct AFTERBELLRULES_API Progress
 	bool Has(Element e) const { return (elements >> static_cast<int>(e)) & 1u; }
 	bool Has(Mount m) const { return (mounts >> static_cast<int>(m)) & 1u; }
 	int Points() const { return 2 + 2 * level + 5 * BossCount() + static_cast<int>(hidden.size()); }
+	/** Slot 2 is the ranged one. A weapon that is already in another slot changes places. */
 	bool Equip(int slot, Weapon w);
+	Weapon& Slot(int s) { return s == 2 ? ranged : slots[s]; }
 	static int Bits(uint32_t v) { int n = 0; for (; v; v &= v - 1u) { ++n; } return n; }
 };
 
