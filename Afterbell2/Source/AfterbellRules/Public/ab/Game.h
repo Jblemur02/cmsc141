@@ -160,7 +160,8 @@ public:
 	Game(const Game&) = delete;
 	Game& operator=(const Game&) = delete;
 	bool Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std::string& error);
-	void NewGame();
+	/** The seed decides which perks, finds and goods this game rolls. 0 is the same one every time, for tests and pictures. */
+	void NewGame(uint32_t seed = 0);
 	bool LoadGame(std::string_view main, std::string_view backup, std::string& error);
 	std::string SaveText();
 	void Tick(float dt, const Pad& pad);
@@ -250,7 +251,7 @@ private:
 	void PatrolTracks();
 	std::vector<Vec3> trail;             // where a fleeing foe has run
 	float trailT = 0.f, trailStep = 0.f, ridden = 0.f;
-	int blocks = 0;
+	int blocks = 0, castHits = 0;        // what has been counted of Duel's own
 
 	struct Live { bool out = false, beaten = false; float walk = 0.f; int many = 0; bool fled = false; };
 	std::vector<Live> live;

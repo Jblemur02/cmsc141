@@ -100,6 +100,8 @@ bool Wardrobe::HangUp(uint32_t id, Peg where)
 {
 	Find* f = FindById(id);
 	if (!f || f->stashed || f->Def().kind != KindOf(where)) { return false; }
+	uint32_t was[kPegs];
+	std::copy(hung, hung + kPegs, was);
 	// Two of the same charm do not add up. One find cannot hang in two places either.
 	for (int h = 0; h < kPegs; ++h) { if (hung[h] == id) { hung[h] = 0; } }
 	if (f->Def().kind == FindKind::Charm)
@@ -109,6 +111,15 @@ bool Wardrobe::HangUp(uint32_t id, Peg where)
 		if (o && o->def == f->def) { hung[other] = 0; }
 	}
 	hung[static_cast<int>(where)] = id;
+	if (!Fits()) { std::copy(was, was + kPegs, hung); return false; }
+	Overflow();
+	return true;
+}
+bool Wardrobe::TakeDown(Peg h)
+{
+	const uint32_t was = hung[static_cast<int>(h)];
+	hung[static_cast<int>(h)] = 0;
+	if (!Fits()) { hung[static_cast<int>(h)] = was; return false; }
 	Overflow();
 	return true;
 }
@@ -199,7 +210,7 @@ void Wardrobe::Settle(const bool mine[kWeapons])
 	std::vector<Find> kept;
 	for (Find& f : finds)
 	{
-		if (f.id == 0 || f.def >= FindCount() || kept.size() >= static_cast<size_t>(kBag + kStash) || !known.insert(f.id).second) { continue; }
+		if (f.id == 0 || f.def >= FindCount() || !known.insert(f.id).second) { continue; }
 		f.rank = static_cast<int8_t>(std::clamp<int>(f.rank, 0, kTopRank));
 		Mend(f.traits, HomeOf(f.Def().kind), KeyOf(f), Rarity::Common);
 		nextFind = std::max(nextFind, f.id + 1u);
@@ -213,6 +224,9 @@ void Wardrobe::Settle(const bool mine[kWeapons])
 		for (int k = 0; k < h; ++k) { ok = ok && hung[k] != hung[h]; }
 		if (!ok) { hung[h] = 0; }
 	}
+	// How much there is room for depends on the saddle, so this waits until it hangs. Only a damaged file has more.
+	for (size_t i = finds.size(); i-- > 0 && !Fits();) { if (!Hanging(finds[i].id)) { finds.erase(finds.begin() + static_cast<std::ptrdiff_t>(i)); } }
+	for (size_t i = 0; i < finds.size() && Stashed() > kStash; ++i) { finds[i].stashed = false; }
 	for (int g = 0; g < kGearSlots; ++g) { if (look[g] >= kSets || (look[g] >= 0 && !Owns(static_cast<ArmorSet>(look[g]), static_cast<GearSlot>(g)))) { look[g] = -1; } }
 	Overflow();
 }

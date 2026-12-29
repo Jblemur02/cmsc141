@@ -1003,10 +1003,11 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 		hero.control = hero.rate > 0.f ? 0.65f : Perk(PerkKind::WalkingDose);
 		if (t0 < 0.70f && hero.t >= 0.70f)
 		{
+			const float had = hero.hp;
 			--hero.heals;
 			HealUp(Tune().healAmount * Mul(Stat::Healing) * (1.f + Perk(PerkKind::StrongHerb)));
 			if (Can(PerkKind::CleanWater)) { hero.burn = hero.chill = hero.snare = 0.f; hero.fear = 0; GuardUp(hero.MaxGuard(*book)); }
-			Emit(Ev::HealDone, hero.pos, {}, hero.heals);
+			Emit(Ev::HealDone, hero.pos, {}, hero.heals, 0, hero.hp - had);
 		}
 		if (hero.t >= hero.hold) { HeroEnter(Act::Free, 0.f); }
 		break;

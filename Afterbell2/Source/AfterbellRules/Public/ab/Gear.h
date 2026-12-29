@@ -78,7 +78,7 @@ struct AFTERBELLRULES_API Wardrobe
 	int8_t edge[kWeapons];                      // rank of each weapon
 	int silver = 0, salvage = 0, ingots = 0;
 	int seals = 0;                              // each lets a smith raise one item by one tier
-	uint32_t seed = 0x5EEDu;                    // set once for a game, so that its items always roll the same perks
+	uint32_t seed = 0x5EEDu;                    // set once for a game, so that its items always roll the same perks. Below 2^30, which a save keeps exactly
 	Traits armor[kSets][kGearSlots];            // of owned pieces. The rest are rolled when asked for
 	Traits arms[kWeapons];
 	int8_t look[kGearSlots];                    // the set each slot is made to look like, or -1 for its own
@@ -153,7 +153,8 @@ struct AFTERBELLRULES_API Wardrobe
 	/** Adds a new find. Where it went: 1 the bag, 2 the shrines, 0 nowhere, and then it was broken up. */
 	int Gain(int def, Rarity r, uint32_t* id = nullptr, const Traits* as = nullptr);
 	bool HangUp(uint32_t id, Peg where);
-	void TakeDown(Peg h) { hung[static_cast<int>(h)] = 0; Overflow(); }
+	/** False while a smaller bag and the shrines together could not hold everything. */
+	bool TakeDown(Peg h);
 	bool Lock(uint32_t id, bool on);
 	/** False for anything locked or worn. Named armor and weapons cannot be broken up at all. */
 	bool Salvage(uint32_t id);
@@ -163,6 +164,7 @@ struct AFTERBELLRULES_API Wardrobe
 	bool Raise(uint32_t find);
 	/** Whatever no longer fits in the bag goes to the shrines. */
 	void Overflow();
+	bool Fits() const { return static_cast<int>(finds.size()) <= BagRoom() + kStash; }
 
 	/** How a slot should look: the set worn there or the one chosen to be seen, or -1 for none. */
 	int Shown(GearSlot g) const;

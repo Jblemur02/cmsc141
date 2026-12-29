@@ -140,6 +140,7 @@ void Duel::CastElement(const HeroInput& in)
 		}
 		const bool soaked = Soaked(*aim);
 		const int id = aim->id;
+		if (aim->kind != Foe::Dummy) { ++castHits; }
 		Emit(Ev::Bolt, hand, Middle(*aim) - hand, 0, id);
 		HurtFoe(*aim, Spirit(Shape::Disc, 0.f, 100.f, 22.f * (1.f + Perk(PerkKind::StormHeat)), 18.f, SF_None, 90.f), hero.pos, serial, 0, false, 1.f, 1.f);
 		Shock(*aim, 0.60f, 12.f);
@@ -150,15 +151,18 @@ void Duel::CastElement(const HeroInput& in)
 	{
 		const Strike s = e == Element::Fire ? Spirit(Shape::Arc, 70.f, deep ? 500.f : 420.f, 18.f * (1.f + Perk(PerkKind::FireHeat)), 14.f, SF_Fire, 160.f)
 			: e == Element::Frost ? Spirit(Shape::Arc, 42.f, deep ? 640.f : 560.f, 12.f, 16.f, SF_Frost, 40.f) : Spirit(Shape::Arc, 58.f, deep ? 760.f : 650.f, 8.f, 18.f, SF_Gale, 520.f * (1.f + Perk(PerkKind::WindPush)));
+		bool felt = false;
 		for (Fighter& f : foes)
 		{
 			if (!f.Alive() || f.act == Act::Dormant || !Touch(s, hero.pos, yaw, 0.f, 1.f, 1.f, f.pos, f.radius, f.height) || !Clear(chest, Middle(f))) { continue; }
+			felt = felt || f.kind != Foe::Dummy;
 			HurtFoe(f, s, hero.pos, serial, 0, false, 1.f, 1.f);
 			if (!f.Alive()) { continue; }
 			if (e == Element::Fire) { f.burn = std::max(f.burn, f.wet > 0.f ? 2.f : 5.f); }
 			else if (e == Element::Frost) { f.chill = std::max(f.chill, (f.IsBoss() ? 3.f : 5.f) * (1.f + Perk(PerkKind::FrostHold))); f.burn = 0.f; }
 			else { Shock(f, 0.55f, 14.f); }
 		}
+		if (felt) { ++castHits; }
 		if (e == Element::Wind)
 		{
 			// Ordinary arrows and stones go back where they came from.

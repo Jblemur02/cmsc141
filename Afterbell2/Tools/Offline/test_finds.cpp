@@ -453,7 +453,7 @@ void Loops()
 	CHECK(GetRarity(Rarity::Legendary).price == 0);
 	// Raised and broken up: less comes back than went in.
 	{ Wardrobe w; uint32_t id = 0; w.Gain(0, Rarity::Common, &id); w.silver = 99999; w.salvage = 9999; w.ingots = 999; const int was = w.salvage + 0; while (w.Raise(id)) {} const int spent = was - w.salvage; const int back = Wardrobe::Worth(*w.FindById(id)); CHECKM(back < spent && w.FindById(id)->rank == kTopRank, "%d spent, %d back", spent, back); w.Salvage(id); CHECK(w.salvage < was); }
-	// Every action there is, a few thousand times in any order, without a single fight: silver and seals only go down.
+	// Every action there is, a few thousand times in any order, without a single fight: silver and seals only go down, and salvage only comes out of things.
 	Play r;
 	const Outpost& o = r.world.outposts[0];
 	r.g.prog.freed.insert(o.id); CHECK(r.Reload()); r.d.invincible = true;
@@ -469,7 +469,8 @@ void Loops()
 		const uint32_t id = w.finds.empty() ? 0u : w.finds[static_cast<size_t>(dice.I(static_cast<int>(w.finds.size())))].id;
 		PerkKind offer[2] = {PerkKind::None, PerkKind::None}; if (id) { w.Offers(*w.FindById(id), offer); }
 		bool did = false;
-		switch (dice.I(14))
+		const int deed = dice.I(14), had = w.salvage, worth = id ? Wardrobe::Worth(*w.FindById(id)) : 0;
+		switch (deed)
 		{
 		case 0: did = r.g.Buy(o, dice.I(4)); break;
 		case 1: did = r.g.Salvage(id); break;
@@ -488,6 +489,7 @@ void Loops()
 		}
 		moves += did ? 1 : 0;
 		rises += w.silver > silver || w.seals > seals || w.ingots > ingots ? 1 : 0;
+		rises += w.salvage > had && !(deed == 1 && did && w.salvage == had + worth) ? 1 : 0; // only a thing broken up leaves salvage
 		silver = w.silver; seals = w.seals; ingots = w.ingots;
 	}
 	CHECKM(rises == 0 && moves > 300 && w.seals == 4, "%d gains out of nothing in %d deeds", rises, moves);
@@ -503,6 +505,107 @@ void Loops()
 	const int post = u.Weak(Foe::Dummy, 300.f); (void)post; for (int i = 0; i < 3; ++i) { u.d.hero.elementCool[0] = 0.f; Pad p; p.cast = true; u.Tick(p); u.Run(0.3f); }
 	CHECKM(u.W().FindById(charm)->traits.deed == 0, "a post counted %d times", u.W().FindById(charm)->traits.deed);
 }
+/** What only goes wrong at an edge: two new games, everything full, a blow after death, and trials nobody passed. */
+void Edges()
+{
+	// Every new game rolls for itself, the same seed always rolls the same, and no seed is bent by a save.
+	{
+		Rig a, b; a.g.NewGame(11u); b.g.NewGame(12u);
+		int other = 0;
+		for (int s = 0; s < kSets; ++s) { for (int g = 0; g < kGearSlots; ++g) { other += Same(a.g.prog.wardrobe.Of(static_cast<ArmorSet>(s), static_cast<GearSlot>(g)), b.g.prog.wardrobe.Of(static_cast<ArmorSet>(s), static_cast<GearSlot>(g))) ? 0 : 1; } }
+		CHECKM(other > 10, "only %d of 48 pieces differ between two new games", other);
+		b.g.NewGame(11u); CHECK(Same(a.g.prog.wardrobe, b.g.prog.wardrobe));
+		b.g.NewGame(); CHECK(b.g.prog.wardrobe.seed == Wardrobe().seed);
+		std::string err;
+		for (const uint32_t seed : {1u, 0x3FFFFFFEu, 0x3FFFFFFFu, 0x40000000u, 0x7FFFFFFFu, 0x80000001u, 0xFFFFFFFFu}) { a.g.NewGame(seed); const uint32_t was = a.g.prog.wardrobe.seed; CHECKM(was != 0 && a.g.LoadGame(a.g.SaveText(), "", err) && a.g.prog.wardrobe.seed == was, "%u became %u", was, a.g.prog.wardrobe.seed); }
+	}
+	// A pack saddle, and not one place left anywhere. A save keeps all of it, and the saddle stays until there is room.
+	{
+		Play r; Wardrobe& w = r.W();
+		uint32_t pack = 0, plain = 0;
+		for (int i = 0; i < FindCount(); ++i) { if (GetFind(i).base == PerkKind::DeepBags) { w.Gain(i, Rarity::Common, &pack); } else if (GetFind(i).kind == FindKind::Saddle && !plain) { w.Gain(i, Rarity::Common, &plain); } }
+		w.FindById(pack)->rank = kTopRank; CHECK(w.HangUp(pack, Peg::Saddle));
+		while (w.Carried() < w.BagRoom() || w.Stashed() < kStash) { w.Gain(1, Rarity::Common); }
+		const size_t all = w.finds.size();
+		CHECK(all == static_cast<size_t>(w.BagRoom() + kStash) && w.BagRoom() > kBag + kTopRank);
+		CHECKM(r.Reload() && w.finds.size() == all && w.Hanging(pack), "%zu of %zu are left after a load", w.finds.size(), all);
+		CHECK(!r.g.HangUp(pack, Peg::Saddle, false) && !r.g.HangUp(plain, Peg::Saddle, true) && w.hung[2] == pack && w.finds.size() == all && w.Stashed() == kStash);
+		r.Tick(); CHECKM(r.Said(NoteKind::Denied, "No room") == 2, "she is told %d times", r.Said(NoteKind::Denied, "No room"));
+		while (w.finds.size() > static_cast<size_t>(kBag + kStash)) { size_t i = 0; while (w.finds[i].id == pack || w.finds[i].id == plain) { ++i; } CHECK(w.Salvage(w.finds[i].id)); }
+		CHECK(r.g.HangUp(plain, Peg::Saddle, true) && w.hung[2] == plain && w.Carried() == kBag && w.Stashed() == kStash && r.Reload() && w.finds.size() == static_cast<size_t>(kBag + kStash));
+	}
+	// She falls, and then something she set going kills. That gives back nothing.
+	{
+		Play r; r.Put(OnLand(300.f, 100.f), 90.f); r.d.ClearFoes();
+		Traits t; t.rarity = Rarity::Epic; t.perk[2] = PerkKind::KillHeal; r.W().arms[0] = t;
+		const int n = r.Weak(); r.d.Find(n)->hp = 1.f;
+		r.d.hero.hp = 0.f; r.d.hero.act = Act::Dead;
+		Later l; l.t = 0.05f; l.hero = true; l.target = n; l.pos = r.d.hero.pos; l.serial = 99999; l.strike.shape = Shape::Disc; l.strike.reach = 400.f; l.strike.damage = 50.f;
+		r.d.later.push_back(l); r.Run(0.3f);
+		CHECKM(!(r.d.Find(n) && r.d.Find(n)->Alive()) && r.d.hero.hp <= 0.f, "dead with %.0f health", r.d.hero.hp);
+	}
+	// A burst of fire that falls short has touched nobody.
+	{
+		uint32_t bead = 0;
+		Play r; r.Put(OnLand(300.f, 100.f), 0.f); r.d.ClearFoes(); r.W().Gain(0, Rarity::Common, &bead); r.W().HangUp(bead, Peg::CharmLeft);
+		r.W().contract = {Job::Elements, 12, 0, "x"}; r.g.prog.element = r.d.hero.element = Element::Fire;
+		for (const float ahead : {560.f, 250.f})
+		{
+			r.d.ClearFoes(); r.Run(0.5f); r.d.hero.elementCool[static_cast<int>(Element::Fire)] = 0.f;
+			const int n = r.d.AddFoe(Foe::Watchman, r.d.hero.pos + YawDir(r.g.lens.yaw) * ahead, r.g.lens.yaw + 180.f, -1); Fighter& f = *r.d.Find(n); f.cool = 99.f; f.hp = f.maxHp = 5000.f;
+			Pad p; p.cast = true; r.Tick(p); r.Run(0.1f);
+			const bool hurt = r.d.Find(n)->hp < 5000.f; const int want = hurt ? 1 : 0;
+			CHECKM(hurt == (ahead < 400.f) && r.W().FindById(bead)->traits.deed == want && r.W().contract.have == want, "at %.0f cm: hurt %d, the charm counts %d, the work %d", ahead, hurt, r.W().FindById(bead)->traits.deed, r.W().contract.have);
+		}
+	}
+	// A dose that heals nothing is only a sip. A pouch on the shelf gives no dose when a smith improves it, and one that is worn gives one.
+	{
+		Play r; Wardrobe& w = r.W(); uint32_t pouch = 0;
+		for (int i = 0; i < FindCount() && !pouch; ++i) { if (GetFind(i).kind == FindKind::Pouch) { w.Gain(i, Rarity::Rare, &pouch); } }
+		CHECK(r.g.HangUp(pouch, Peg::Pouch, true));
+		const auto Sip = [&r](float hp) { r.d.hero.act = Act::Free; r.d.hero.heals = 2; r.d.hero.hp = hp; Pad p; p.heal = true; r.Tick(p); r.Run(1.4f); };
+		Sip(r.d.hero.MaxHp(r.g.book)); CHECKM(w.FindById(pouch)->traits.deed == 0 && r.d.hero.heals == 1, "a sip at full health counts %d", w.FindById(pouch)->traits.deed);
+		Sip(40.f); CHECK(w.FindById(pouch)->traits.deed == 1);
+		r.Shrine();
+		for (const bool worn : {false, true})
+		{
+			// The offer depends on the pouch, so a new one until a fifth dose is on the table.
+			uint32_t id = 0; PerkKind o[2] = {};
+			for (int k = 0; k < 60; ++k) { if (id) { w.Salvage(id); } w.Gain(w.FindById(pouch)->def, Rarity::Rare, &id); w.Offers(*w.FindById(id), o); if (o[0] == PerkKind::FifthDose || o[1] == PerkKind::FifthDose) { break; } }
+			w.seals = 1; w.FindById(id)->traits.deed = static_cast<uint16_t>(DeedGoal(Home::Pouch, w.FindById(id)->traits));
+			if (worn) { CHECK(r.g.HangUp(id, Peg::Pouch, true)); }
+			r.d.hero.heals = 1; r.g.atShrine = "test"; CHECK(r.g.Promote(id, PerkKind::FifthDose));
+			CHECKM(r.d.hero.heals == (worn ? 2 : 1), "%s: %d doses", worn ? "worn" : "in the bag", r.d.hero.heals);
+		}
+	}
+	// Four weapons of a kind are proven by one blow. One note says so.
+	{
+		Play r; for (int b = 0; b < kBosses; ++b) { r.g.prog.AwardBoss(static_cast<Boss>(b)); }
+		r.Put(OnLand(300.f, 100.f), 90.f); r.d.ClearFoes();
+		const Home h = HomeOf(Weapon::TollGlaive); int many = 0;
+		for (int i = 0; i < kWeapons; ++i) { const Weapon a = static_cast<Weapon>(i); if (HomeOf(a) != h) { continue; } ++many; r.W().arms[i] = r.W().Of(a); r.W().arms[i].deed = static_cast<uint16_t>(DeedGoal(h, r.W().arms[i]) - 1); }
+		const int n = r.Weak(); r.d.hero.slots[0] = Weapon::TollGlaive; r.d.hero.active = 0; r.said.clear();
+		r.d.events.push_back({Ev::Kill, r.g.stride.pos, {}, n, 0, 40.f, ""}); r.Tick();
+		int said = 0; for (const Note& q : r.said) { said += q.b.find("smith") != std::string::npos ? 1 : 0; }
+		bool done = true; for (int i = 0; i < kWeapons; ++i) { const Weapon a = static_cast<Weapon>(i); if (HomeOf(a) == h) { done = done && r.W().Of(a).deed == DeedGoal(h, r.W().Of(a)); } }
+		CHECKM(many > 2 && done && said == 1, "%d weapons, %d notes", many, said);
+	}
+	// The hood reads the flight of a patrol, not the way of a sentry to his bell, and nothing of it outlives a load.
+	{
+		Play r; r.d.invincible = true; r.Put(OnLand(300.f, 100.f), 90.f); r.d.ClearFoes();
+		Wardrobe& w = r.W(); w.Grant(ArmorSet::NightHeron, GearSlot::Head); w.Wear(ArmorSet::NightHeron, GearSlot::Head);
+		Traits t; t.rarity = Rarity::Legendary; t.legend = PerkKind::LastTrail; w.armor[0][0] = t;
+		const auto Marks = [&r](int encounter, Role role) { r.d.ClearFoes(); Fighter& f = *r.d.Find(r.Weak(Foe::Watchman, 600.f, encounter)); f.errand = true; f.role = role; f.goal = f.pos + Vec3(3000.f, 0.f, 0.f); r.Run(1.5f); return r.g.prints.size(); };
+		const size_t sentry = Marks(kCamps + 900, Role::Watch), man = Marks(0, Role::None);
+		CHECKM(sentry == 0 && man > 0, "%zu marks behind a sentry, %zu behind a runaway", sentry, man);
+		CHECK(r.Reload()); r.Run(0.6f); CHECKM(r.g.prints.empty(), "%zu marks from before the load", r.g.prints.size());
+	}
+	// Blows taken in a ring of flags prove no coat.
+	{
+		Play r; Wardrobe& w = r.W(); w.Grant(ArmorSet::Kilnplate, GearSlot::Chest); w.Wear(ArmorSet::Kilnplate, GearSlot::Chest);
+		for (const bool ring : {true, false}) { r.g.trial = Trial(); if (ring) { r.g.trial.id = "ring"; r.g.trial.limit = 99.f; } ++r.d.blocks; ++r.d.castHits; r.Tick(); CHECKM(w.Of(ArmorSet::Kilnplate, GearSlot::Chest).deed == (ring ? 0 : 1), "%s: %d", ring ? "in the ring" : "outside", w.Of(ArmorSet::Kilnplate, GearSlot::Chest).deed); }
+	}
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -516,5 +619,6 @@ int main(int argc, char** argv)
 	if (On("traders")) { Traders(); }
 	if (On("patrols")) { Patrols(); }
 	if (On("loops")) { Loops(); }
+	if (On("edges")) { Edges(); }
 	return Done("finds");
 }

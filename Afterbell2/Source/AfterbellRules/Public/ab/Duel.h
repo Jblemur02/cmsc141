@@ -255,6 +255,7 @@ public:
 	bool invincible = false;         // practice and debug only
 	bool raining = false;            // open ground is wet
 	int blocks = 0;                  // blows taken on the guard so far
+	int castHits = 0;                // casts that have reached a foe so far
 	bool freezing = false, scorching = false;   // blows struck in the snow chill, spells in the ash burn
 	const Wardrobe* gear = nullptr;  // what she wears
 	bool Two(ArmorSet s) const { return gear && gear->Two(s); }
@@ -356,7 +357,7 @@ private:
 	float ModValue(ModEffect e, float none) const;
 	void GainCharge(int n);
 	void GuardUp(float v) { hero.guard = std::min(hero.guard + v, book ? hero.MaxGuard(*book) : 100.f); }
-	void HealUp(float v) { hero.hp = std::min(hero.hp + v, book ? hero.MaxHp(*book) : 100.f); }
+	void HealUp(float v) { if (hero.act == Act::Dead) { return; } hero.hp = std::min(hero.hp + v, book ? hero.MaxHp(*book) : 100.f); }
 	void TrialMark(Weapon w, int value);
 	// What perks and sets do beyond changing a number. DuelGear.cpp.
 	void GearTick(float dt, const HeroInput& in);

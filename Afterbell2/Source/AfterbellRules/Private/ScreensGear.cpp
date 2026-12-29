@@ -541,7 +541,7 @@ void Screens::TradePage(Game& g)
 		if (with.Gain(x.def, x.rarity, &id, &x.traits) != 1) { continue; }
 		const Peg peg = kind == FindKind::Saddle ? Peg::Saddle : kind == FindKind::Pouch ? Peg::Pouch : k.hung[static_cast<int>(Peg::CharmLeft)] && !k.hung[static_cast<int>(Peg::CharmRight)] ? Peg::CharmRight : Peg::CharmLeft;
 		const Find* now = k.FindById(k.hung[static_cast<int>(peg)]);
-		if (!with.HangUp(id, peg)) { canvas.Text(cx, cy, 19.f, "You wear one like it", kDim); continue; }
+		if (!with.HangUp(id, peg)) { canvas.Text(cx, cy, 19.f, "No room to change it", kDim); continue; }
 		canvas.Text(cx, cy, 19.f, Fit(now ? "Instead of " + (now->Def().name + Rank(now->rank)) : std::string("In an empty place"), bw, 19.f), kBronze, Align::Left, Face::Bold); cy += 25.f * canvas.textScale;
 		Lines(cx, cy, bw, y + ch - 2.f, k, with, g.duel.hero.Current(), g.duel.hero.Current());
 	}

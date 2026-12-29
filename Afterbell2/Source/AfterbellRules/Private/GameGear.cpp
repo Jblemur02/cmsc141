@@ -94,13 +94,19 @@ bool Game::Raised(const char* name, Rarity r, PerkKind pick)
 {
 	Say(NoteKind::Reward, std::string(name) + " is " + GetRarity(r).name, std::string(GetPerk(pick).name) + ". " + PerkLine(pick) + ".");
 	events.push_back({Ev::Reveal, stride.pos + Vec3(0.f, 0.f, 110.f), {}, 0, 0, 0.f, ""});
-	duel.hero.heals = std::max(duel.hero.heals, std::min(duel.hero.heals + (pick == PerkKind::FifthDose ? 1 : 0), Doses()));
 	wantSave = true;
 	return true;
 }
 bool Game::Promote(ArmorSet s, GearSlot g, PerkKind pick) { return AtSmith() && prog.wardrobe.Promote(s, g, pick) && Raised(GetSet(s).piece[static_cast<int>(g)], prog.wardrobe.Of(s, g).rarity, pick); }
 bool Game::Promote(Weapon w, PerkKind pick) { return AtSmith() && prog.Owns(w) && prog.wardrobe.Promote(w, pick) && Raised(GetWeapon(w).name, prog.wardrobe.Of(w).rarity, pick); }
-bool Game::Promote(uint32_t id, PerkKind pick) { return AtSmith() && prog.wardrobe.Promote(id, pick) && Raised(prog.wardrobe.FindById(id)->Def().name, prog.wardrobe.FindById(id)->traits.rarity, pick); }
+bool Game::Promote(uint32_t id, PerkKind pick)
+{
+	const int had = Doses();
+	if (!AtSmith() || !prog.wardrobe.Promote(id, pick)) { return false; }
+	// One more dose comes full, if the pouch it is for is worn.
+	duel.hero.heals += std::max(0, Doses() - had);
+	return Raised(prog.wardrobe.FindById(id)->Def().name, prog.wardrobe.FindById(id)->traits.rarity, pick);
+}
 bool Game::Raise(uint32_t id) { if (!AtSmith() || !prog.wardrobe.Raise(id)) { return false; } wantSave = true; return true; }
 bool Game::Salvage(uint32_t id) { if (!AtSmith() || !prog.wardrobe.Salvage(id)) { return false; } wantSave = true; return true; }
 bool Game::Lock(uint32_t id, bool on) { if (!prog.wardrobe.Lock(id, on)) { return false; } wantSave = true; return true; }
@@ -109,8 +115,11 @@ bool Game::Stash(uint32_t id, bool away) { if (!AtStash() || !prog.wardrobe.Stas
 bool Game::HangUp(uint32_t id, Peg where, bool on)
 {
 	if (duel.InFight()) { Say(NoteKind::Denied, "Not in a fight"); return false; }
-	if (on) { if (!prog.wardrobe.HangUp(id, where)) { return false; } }
-	else { prog.wardrobe.TakeDown(where); }
+	if (!(on ? prog.wardrobe.HangUp(id, where) : prog.wardrobe.TakeDown(where)))
+	{
+		if (where == Peg::Saddle) { Say(NoteKind::Denied, "No room", "The bag would hold less, and the shrines are full. Break something up at a smith first."); }
+		return false;
+	}
 	// A saddle on a ridden horse counts from the next time she mounts, and a smaller pouch holds less.
 	duel.hero.heals = std::min(duel.hero.heals, std::max(Doses(), Tune().healCharges));
 	lures = std::min(lures, LureRoom());
@@ -122,12 +131,18 @@ bool Game::HangUp(uint32_t id, Peg where, bool on)
 void Game::Credit(Home h, int n)
 {
 	Wardrobe& w = prog.wardrobe;
+	int proven = 0;
+	std::string first;
 	const auto Add = [&](Traits& t, Home at, const char* name)
 	{
 		const int goal = DeedGoal(at, t), was = t.deed;
 		if (goal <= 0 || was >= goal) { return; }
 		t.deed = static_cast<uint16_t>(std::min(was + n, goal));
-		if (t.deed >= goal) { Say(NoteKind::Toast, name, std::string("Its trial is done. A smith with a seal can make it ") + GetRarity(static_cast<Rarity>(static_cast<int>(t.rarity) + 1)).name + "."); wantSave = true; }
+		if (t.deed < goal) { return; }
+		wantSave = true;
+		// Weapons of a kind are proven together, often on the same blow. One word is enough for all of them.
+		if (++proven == 1) { first = name; Say(NoteKind::Toast, name, std::string("Its trial is done. A smith with a seal can make it ") + GetRarity(static_cast<Rarity>(static_cast<int>(t.rarity) + 1)).name + "."); }
+		else { notes.back() = {NoteKind::Toast, std::to_string(proven) + " trials done", first + (proven == 2 ? " and another like it" : " and others like it") + " are ready. A smith raises each by a tier, for a seal."}; }
 	};
 	if (h <= Home::Chest)
 	{
@@ -171,11 +186,11 @@ void Game::GearEvent(const Event& e)
 	case Ev::Slay: Work(Job::Takedowns, 1); break;
 	case Ev::Parry: Credit(Home::Bracers, 1); Work(Job::Parries, 1); break;
 	case Ev::Dodged: Credit(Home::Boots, 1); break;
-	case Ev::Cast: case Ev::Burst:
-		// Practice posts feel nothing.
+	case Ev::Burst:
+		// Practice posts feel nothing. A cast counts where it lands, in GearTick.
 		if (const Fighter* f = duel.Find(e.b); f && f->kind != Foe::Dummy) { Credit(Home::Charm, 1); Work(Job::Elements, 1); }
 		break;
-	case Ev::HealDone: if (e.b == 0) { Credit(Home::Pouch, 1); } break;
+	case Ev::HealDone: if (e.b == 0 && e.v > 0.f) { Credit(Home::Pouch, 1); } break;
 	case Ev::Clack: for (const Fighter& f : duel.foes) { if (f.Alive() && !f.aware && !f.IsBoss() && f.kind != Foe::Dummy && f.act != Act::Dormant && Dist(f.pos, e.pos) < 1250.f) { Credit(Home::Pouch, 1); break; } } break;
 	default: break;
 	}
@@ -183,7 +198,8 @@ void Game::GearEvent(const Event& e)
 
 void Game::GearTick(float dt)
 {
-	if (duel.blocks != blocks) { if (duel.blocks > blocks) { Credit(Home::Chest, duel.blocks - blocks); } blocks = duel.blocks; }
+	if (duel.blocks != blocks) { if (duel.blocks > blocks && !trial.On()) { Credit(Home::Chest, duel.blocks - blocks); } blocks = duel.blocks; }
+	if (duel.castHits != castHits) { if (duel.castHits > castHits && !trial.On()) { Credit(Home::Charm, duel.castHits - castHits); Work(Job::Elements, duel.castHits - castHits); } castHits = duel.castHits; }
 	if (Riding() && stride.Riding())
 	{
 		ridden += stride.Pace() * dt / 100.f;
@@ -197,7 +213,8 @@ void Game::GearTick(float dt)
 		trailStep = 0.3f;
 		for (const Fighter& f : duel.foes)
 		{
-			if (!f.errand || !f.Alive()) { continue; }
+			// Somebody of a camp who runs for the bell is not running away.
+			if (!f.errand || !f.Alive() || f.role != Role::None || f.encounter < 0 || f.encounter >= kCamps) { continue; }
 			if (trail.empty()) { trailT = Perk(PerkKind::LastTrail) + 0.5f; }
 			if (trail.size() < 120) { trail.push_back({f.pos.x, f.pos.y, f.pos.z + 2.f}); }
 		}

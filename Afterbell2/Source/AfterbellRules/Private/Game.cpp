@@ -68,9 +68,11 @@ void Game::ApplyLoadout()
 	for (int i = 0; i < kElements; ++i) { h.elementDepth[i] = prog.used[i] >= kElementMastery ? 1 : 0; }
 }
 
-void Game::NewGame()
+void Game::NewGame(uint32_t seed)
 {
 	prog = Progress();
+	if (seed != 0) { prog.wardrobe.seed = 1u + seed % 0x3FFFFFFFu; }
+	trail.clear(); trailT = trailStep = ridden = 0.f;
 	book.Bind(&graph);
 	quests.Bind(world, &prog, probe);
 	quests.notes.clear(); quests.timed.clear(); quests.spiritOut = false;
@@ -106,6 +108,7 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	if (from < 0) { return false; }
 	prog = std::move(p);
 	book = b;
+	trail.clear(); trailT = trailStep = ridden = 0.f;
 	quests.Bind(world, &prog, probe);
 	quests.notes.clear(); quests.timed.clear(); quests.course.clear(); quests.spiritOut = false;
 	duel.Reset(0xA57E2u);
