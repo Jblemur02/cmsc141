@@ -1,4 +1,4 @@
-// The far-shore sets at two and four pieces, the look of armor, and sums on the page against what happens in play.
+// The sets of both shores at two and four pieces, the look of armor, and sums on the page against what happens in play.
 #include "rig.h"
 #include <cmath>
 using namespace ab;
@@ -262,5 +262,91 @@ void Looks()
 	int marks[4] = {}; for (int r = 0; r <= kTopRank; ++r) { ++marks[Wardrobe::Fittings(r)]; }
 	CHECKM(marks[0] == 3 && marks[1] == 3 && marks[2] == 4 && marks[3] == 1, "%s", "fittings change at 3, 6 and 10");
 }
+
+/** The bonuses of the first shore that nothing else measures: a takedown from a roof, walls, landings and shattered ice. */
+void Homeland()
+{
+	const ArmorSet heron = ArmorSet::NightHeron, moss = ArmorSet::Mossweave, snow = ArmorSet::Snowmantle, silk = ArmorSet::HighSilk;
+	const auto Fall = [](Fit& f, float high) { f.g.stride.pos.z += high; f.g.stride.vel = {}; f.g.stride.grounded = false; f.walk.s = f.g.stride; for (int i = 0; i < 400; ++i) { f.Tick(); if (f.g.stride.grounded && i > 5) { break; } } };
+	// Night Heron: down on a guard from above, and a lure is back in the bag.
+	const auto Drop = [&heron](int n)
+	{
+		Fit f(heron, n); f.Put(Road(), 0.f);
+		Fighter& g = f.Foe_(150.f, 0.f); g.aware = false; g.hp = g.maxHp = 40.f; const int id = g.id;
+		f.g.lures = 1;
+		f.g.stride.pos.z += 420.f; f.g.stride.vel = {}; f.g.stride.grounded = false; f.walk.s = f.g.stride; f.d.hero.pos = f.g.stride.pos;
+		for (int i = 0; i < 90; ++i) { Pad p; p.takedown = f.g.mark.way == Way::Above; f.Tick(p); }
+		CHECKM(!f.d.Find(id) || !f.d.Find(id)->Alive(), "%s", "she came down on him");
+		return f.g.lures;
+	};
+	{ const int three = Drop(3), four = Drop(4); CHECKM(three == 1 && four == 2, "lures after a takedown from above: %d with three pieces, %d with four", three, four); }
+
+	// Mossweave and High Silk at a wall. The first one near the start that can be climbed will do.
+	Vec3 at; float side = 0.f; bool known = false;
+	const auto Hold = [](Fit& r, const Vec3& p, float y) { r.Put(p, y); Pad q; q.move = YawDir(y); q.jump = true; r.Tick(q); q.jump = false; q.jumpHeld = true; for (int i = 0; i < 70 && r.g.stride.gait != Gait::Climb; ++i) { r.Tick(q); } return r.g.stride.gait == Gait::Climb; };
+	{
+		Fit r(moss, 0);
+		for (int k = 0; k < 160 && !known; ++k)
+		{
+			const Vec3 from = OnLand(-40.f + 9.f * static_cast<float>(k % 14), -90.f + 14.f * static_cast<float>(k / 14)) + Vec3(0.f, 0.f, 120.f);
+			if (!r.world.Free(from, 34.f, 170.f)) { continue; }
+			for (float y = 0.f; y < 360.f && !known; y += 90.f)
+			{
+				const RayHit h = r.world.Ray(from, from + YawDir(y) * 700.f);
+				if (!h.hit || std::fabs(h.normal.z) > 0.1f || Dot(h.normal, YawDir(y)) > -0.95f || !r.world.Ray(from + Vec3(0.f, 0.f, 260.f), from + Vec3(0.f, 0.f, 260.f) + YawDir(y) * 760.f).hit) { continue; }
+				const Vec3 p = h.pos + h.normal * 60.f - Vec3(0.f, 0.f, 110.f);
+				if (Hold(r, p, y)) { at = p; side = y; known = true; }
+			}
+		}
+	}
+	CHECKM(known, "%s", "there is a wall to climb near the start");
+	const auto Spent = [&](int n) { Fit r(moss, n); if (!Hold(r, at, side)) { return -1.f; } const float was = r.g.stride.grip; r.Run(3.f); return r.g.stride.gait == Gait::Climb ? was - r.g.stride.grip : -1.f; };
+	{ const float one = Spent(1), two = Spent(2); CHECKM(one > 0.f && std::fabs(two / one - 1.f / 1.35f) < 0.03f, "grip spent in three seconds: %.3f, and %.3f in two pieces", one, two); }
+	const auto Kick = [&](int n) { Fit r(silk, n); if (!Hold(r, at, side)) { return -1.f; } r.Run(0.3f); Pad p; p.jump = true; r.Tick(p); r.Tick(); return r.d.hero.dive; };
+	{ const float three = Kick(3), four = Kick(4); CHECKM(three == 0.f && four > 2.f, "the diving cut is ready for %.1f s after a kick with three pieces, %.1f s with four", three, four); }
+
+	// High Silk: a long fall costs less, and a short one is not heard as far.
+	const auto Hurt = [&](int n) { Fit r(silk, n); r.Put(Road(), 0.f); Fall(r, 1200.f); r.Tick(); return r.d.hero.MaxHp(r.g.book) - r.d.hero.hp; };
+	{ const float one = Hurt(1), two = Hurt(2); CHECKM(one > 5.f && std::fabs(two / one - 0.6f) < 0.04f, "twelve metres down: %.1f, and %.1f in two pieces", one, two); }
+	const auto Doubt = [&](int n)
+	{
+		Fit r(silk, n); r.Put(Road(), 0.f);
+		Vec3 p = r.g.stride.pos + Vec3(400.f, 0.f, 0.f); p.z = r.world.Ground(p + Vec3(0.f, 0.f, 200.f), 900.f);
+		const int id = r.d.AddFoe(Foe::Watchman, p, 0.f, 0); r.d.Find(id)->beat = {p}; r.d.Find(id)->faces = 0.f;
+		Fall(r, 260.f); r.Tick(); r.Tick();
+		return r.d.Find(id)->doubt;
+	};
+	{ const float one = Doubt(1), two = Doubt(2); CHECKM(one > 0.3f && two < 0.3f, "a guard with his back turned: doubt %.2f, and %.2f in two pieces", one, two); }
+
+	// Mossweave: after a landing on a pole or a bough her next steps make no sound.
+	const auto Steps = [&](int n)
+	{
+		Fit r(moss, n);
+		for (const Placement& q : r.world.items)
+		{
+			if (q.piece != Piece::BeamPole) { continue; }
+			const Vec3 dir = YawDir(q.yaw), spot = q.pos + dir * 150.f + Vec3(0.f, 0.f, 12.f);
+			if (!r.world.Free(spot, 30.f, 320.f)) { continue; }
+			r.Put(spot, q.yaw); r.d.ClearFoes();
+			Fall(r, 120.f);
+			if (!r.g.stride.grounded || !(r.g.stride.floorTags & ST_Beam)) { continue; }
+			float most = 0.f; Pad p; p.move = dir * -1.f;
+			for (int i = 0; i < 20; ++i) { r.Tick(p); if (r.g.stride.grounded) { most = std::max(most, r.d.noise); } }
+			return most;
+		}
+		return -1.f;
+	};
+	{ const float three = Steps(3), four = Steps(4); CHECKM(three > 50.f && four == 0.f, "steps along a pole carry %.0f cm with three pieces, %.0f with four", three, four); }
+
+	// Snowmantle: ice that shatters under a heavy cut gives guard back.
+	const auto Shatter = [&](int n)
+	{
+		Fit r(snow, n); r.Put(Road(), 0.f); Fighter& f = r.Foe_(150.f, 0.f); f.chill = 9.f; const int id = f.id;
+		float low = 1e9f, best = 0.f;
+		for (int i = 0; i < 90; ++i) { r.d.hero.guardDelay = 9.f; Pad p; p.heavy = i == 0; if (r.d.Find(id)->chill > 0.f) { r.d.hero.guard = 10.f; } r.Tick(p); low = std::min(low, r.d.hero.guard); if (r.d.Find(id)->chill <= 0.f) { best = std::max(best, r.d.hero.guard); break; } }
+		return best;
+	};
+	{ const float three = Shatter(3), four = Shatter(4); CHECKM(three < 14.f && four > three + 25.f, "guard after shattered ice: %.0f with three pieces, %.0f with four", three, four); }
+}
 } // namespace
-int main() { Riverglass(); Dunehide(); FaultIron(); Thorncoat(); Prism(); Crossing(); Sums(); Looks(); return Done("sets"); }
+int main() { Homeland(); Riverglass(); Dunehide(); FaultIron(); Thorncoat(); Prism(); Crossing(); Sums(); Looks(); return Done("sets"); }
