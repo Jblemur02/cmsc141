@@ -1,0 +1,5 @@
+street 0 -100 90 2
+street-low 2 -60 90 6
+gate 0 -205 -90 4
+market 0 46 90 0 fight
+square 0 130 90 6
