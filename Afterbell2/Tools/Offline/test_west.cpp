@@ -342,6 +342,102 @@ void Drop()
 	CHECKM(fool.lost > 40.f || fool.d.hero.act == Act::Dead, "jumping instead costs %.0f: %.1f %.1f %.1f", fool.lost, fool.Pos().x / 100, fool.Pos().y / 100, fool.Pos().z / 100);
 }
 
+/** The fights of the road: all of them turn out on dry ground, stay near their post, and leave open country between them. */
+void Fights()
+{
+	Hiker r;
+	Game& g = r.g;
+	int met = 0;
+	std::vector<Vec3> posts;
+	for (size_t i = 0; i < r.world.encounters.size(); ++i)
+	{
+		const Encounter& e = r.world.encounters[i];
+		if (e.region < Region::ReedDelta || e.region > Region::BasaltMarch) { continue; }
+		++met;
+		for (const Vec3& p : posts) { CHECKM(Dist2D(p, e.pos) > 9000.f, "%s is %.0f m from the next fight", e.id.c_str(), Dist2D(p, e.pos) / 100.f); }
+		posts.push_back(e.pos);
+		r.d.ClearFoes(-1);
+		// She comes along the road, or stands where the ground allows it, 45 m off.
+		Vec3 at; bool ok = false;
+		for (int k = 0; k < 24 && !ok; ++k) { const Vec3 q = e.pos + YawDir(15.f * static_cast<float>(k)) * 4500.f; at = OnLand(q.x / kM, q.y / kM, 0.1f); ok = World::WaterAt(q.x, q.y) < at.z && std::fabs(at.z - e.pos.z) < 2500.f; }
+		if (e.pos.z > World::Height(e.pos.x, e.pos.y) + 300.f) { ok = false; for (int k = 0; k < kCrossing && !ok; ++k) { at = Crossing(k).pos + Vec3(0.f, 0.f, 10.f); ok = Dist2D(at, e.pos) > 3000.f && Dist2D(at, e.pos) < 7000.f; } } // up on the aqueduct she can only come along the deck
+		CHECKM(ok, "nobody can come near %s", e.id.c_str()); if (!ok) { continue; }
+		r.Teleport(at, DirYaw(e.pos - at)); r.Run(0.2f);
+		size_t out = 0;
+		for (const Fighter& f : g.duel.foes)
+		{
+			if (f.encounter != static_cast<int>(i)) { continue; }
+			++out;
+			CHECKM(Dist2D(f.pos, e.pos) < 900.f && f.pos.z > World::WaterAt(f.pos.x, f.pos.y) - 30.f, "%s: a foe stands at %.0f %.0f %.1f", e.id.c_str(), f.pos.x / 100, f.pos.y / 100, f.pos.z / 100);
+		}
+		CHECKM(out == e.foes.size(), "%s sends %zu of %zu", e.id.c_str(), out, e.foes.size());
+		if (talk) { std::printf("  %-18s %zu foes at %.0f %.0f\n", e.id.c_str(), out, e.pos.x / 100, e.pos.y / 100); }
+	}
+	CHECKM(met >= 18, "%d fights on the roads", met);
+}
+
+/** Every stone, shrine, lookout, note and bell is used by the controls, and a save brings all of it back. */
+void Used()
+{
+	Hiker r;
+	Game& g = r.g;
+	const auto Mine = [](const Thing& t) { return t.region >= Region::ReedDelta && t.region <= Region::BasaltMarch && t.camp < 0; };
+	// Two races along the ways of their regions. The time is short, but the raft makes it.
+	for (const char* id : {"trial-delta-weirs", "trial-ochre-flags"})
+	{
+		const Route* way = nullptr; for (const Route& q : r.world.routes) { if (std::strcmp(q.id, id) == 0) { way = &q; } }
+		CHECKM(way != nullptr, "%s", id); if (!way) { continue; }
+		CHECKM(r.Touch(id, Verb::Trial) && g.trial.On(), "%s does not begin", id);
+		CHECKM(g.trial.race && g.trial.course.size() == way->way.size() - 1, "%s has %zu flags", id, g.trial.course.size());
+		float ride = 0.f; for (size_t i = 0; i + 1 < way->way.size(); ++i) { ride += Dist2D(way->way[i], way->way[i + 1]) / 330.f; }
+		CHECKM(std::strcmp(id, "trial-delta-weirs") != 0 || g.trial.limit > ride + 15.f, "%.0f s for a ride of %.0f s", g.trial.limit, ride);
+		for (size_t i = 1; i < way->way.size() && g.trial.On(); ++i) { CHECKM(g.trial.mark >= i - 1, "%s stops at flag %zu of %zu", id, g.trial.mark, i); r.Teleport(way->way[i] + Vec3(0.f, 0.f, 10.f)); r.Run(0.05f); }
+		CHECKM(!g.trial.On() && g.prog.trials.count(id) == 1, "%s is won", id);
+	}
+	// Three rings where the watch comes in waves.
+	for (const char* id : {"trial-delta", "trial-ochre", "trial-basalt"})
+	{
+		const Thing* t = r.world.FindThing(id);
+		CHECKM(t && r.Touch(id, Verb::Trial) && g.trial.On(), "%s does not begin", id); if (!t) { continue; }
+		int waves = 0; size_t most = 0;
+		for (int i = 0; i < 60 * 40 && g.trial.On(); ++i)
+		{
+			size_t alive = 0; for (const Fighter& f : g.duel.foes) { alive += f.Alive() && f.kind != Foe::Dummy ? 1u : 0u; }
+			if (alive > 0) { most = std::max(most, alive); waves = std::max(waves, g.trial.wave); for (const Fighter& f : g.duel.foes) { if (f.kind != Foe::Dummy) { CHECKM(Dist2D(f.pos, t->pos) < 1500.f, "%s sends a foe %.0f m away", id, Dist2D(f.pos, t->pos) / 100.f); } } g.duel.ClearFoes(-1); }
+			r.Tick();
+		}
+		CHECKM(waves == 3 && most == 3 && g.prog.trials.count(id) == 1, "%s: %d waves of %zu", id, waves, most);
+	}
+	int prayed = 0, seen = 0, notes = 0, rung = 0, rested = 0;
+	for (const Thing& t : r.world.things)
+	{
+		if (!Mine(t)) { continue; }
+		r.d.ClearFoes(-1);
+		const char* id = t.id.c_str();
+		if (t.kind == ThingKind::HiddenShrine) { const int before = g.prog.Points(); CHECKM(r.Touch(t.id, Verb::Pray) && g.prog.hidden.count(t.id) && g.prog.Points() > before, "%s gives nothing", id); ++prayed; }
+		if (t.kind == ThingKind::Lookout) { CHECKM(r.Touch(t.id, Verb::Survey) && g.prog.lookouts.count(t.id) && g.MapSeen(t.pos + Vec3(20000.f, 0.f, 0.f)), "%s shows nothing", id); ++seen; }
+		if (t.kind == ThingKind::Discovery) { CHECKM(r.Touch(t.id, Verb::Read), "%s cannot be read", id); ++notes; }
+		if (t.kind == ThingKind::Shrine) { CHECKM(r.Touch(t.id, Verb::Rest), "nobody rests at %s", id); ++rested; }
+		if (t.kind == ThingKind::RegionBell)
+		{
+			CHECKM(r.Touch(t.id, Verb::Asleep) && !g.prog.Rung(t.region), "%s rings too early", id);
+			g.prog.AwardBoss(GetRegion(t.region).bosses[0]); r.Run(0.2f);
+			CHECKM(r.Touch(t.id, Verb::Ring) && g.prog.Rung(t.region), "%s does not ring", id); ++rung;
+		}
+	}
+	CHECKM(prayed == 35 && seen == 6 && notes >= 12 && rung == 3 && rested == 3, "%d shrines, %d lookouts, %d notes, %d bells, %d fires", prayed, seen, notes, rung, rested);
+	r.d.ClearFoes(-1); CHECK(r.Touch("shrine-basalt", Verb::Rest)); r.Run(0.5f);
+	const std::string text = g.SaveText(); std::string error;
+	CHECKM(g.LoadGame(text, "", error) && g.SaveText() == text, "%s", error.c_str()); r.Run(0.3f);
+	CHECK(static_cast<int>(g.prog.hidden.size()) == prayed && static_cast<int>(g.prog.lookouts.size()) == seen && g.prog.Rung(Region::BasaltMarch) && g.prog.trials.size() == 5);
+	CHECKM(World::RegionAt(g.stride.pos) == Region::BasaltMarch, "loaded at %.0f %.0f", g.stride.pos.x / 100, g.stride.pos.y / 100);
+	for (const char* id : {"shrine-delta", "shrine-ochre", "shrine-basalt"})
+	{
+		CHECKM(g.Travel(id), "cannot travel to %s", id); r.Tick(); r.Run(0.5f);
+		CHECKM(g.stride.grounded && Dist2D(g.stride.pos, r.world.FindThing(id)->pos) < 700.f, "%s drops her at %.0f %.0f", id, g.stride.pos.x / 100, g.stride.pos.y / 100);
+	}
+}
+
 /** Every hidden shrine is reached on her own feet and hands: walked to, or climbed, jumped or swum to from ground that can be walked to. */
 void Shrines(int shard, int shards)
 {
@@ -429,6 +525,7 @@ int main(int argc, char** argv)
 	if (Is("flags")) { Flags(); }
 	if (Is("drop")) { Drop(); }
 	if (Is("music")) { Music(); }
+	if (Is("used")) { Used(); Fights(); }
 	for (int i = 0; i < 4; ++i) { const char part[] = {'s', 'h', 'r', 'i', 'n', 'e', 's', static_cast<char>('0' + i), 0}; if (Is(part)) { Shrines(i, 4); } }
 	return Done("west");
 }

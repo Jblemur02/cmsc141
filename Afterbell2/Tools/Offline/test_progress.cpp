@@ -18,7 +18,8 @@ int main()
 	CHECK(p.level == 240);
 	for (int b = 0; b < kShoreBosses; ++b) { CHECK(p.AwardBoss(static_cast<Boss>(b))); CHECK(!p.AwardBoss(static_cast<Boss>(b))); }
 	for (int i = 0; i < kHiddenShrines; ++i) { p.hidden.insert("hidden-" + std::to_string(i)); }
-	CHECKM(p.Points() == 600, "%d points", p.Points());
+	const int most = p.Points();
+	CHECKM(most == 542 + kHiddenShrines, "%d points", most);   // the first shore alone, and the shrines of both
 
 	// A finished save with every node comes back intact.
 	SkillBook book;
@@ -36,7 +37,7 @@ int main()
 	b2.Bind(&graph);
 	int dropped = -1;
 	CHECKM(DecodeSave(text, q, b2, err, &dropped), "%s", err.c_str());
-	CHECK(dropped == 0 && b2.Count() == 600 && q.Points() == 600 && EncodeSave(q, b2) == text);
+	CHECK(dropped == 0 && b2.Count() == 600 && q.Points() == most && EncodeSave(q, b2) == text);
 	CHECK(q.mastery[1].Done(Weapon::TollGlaive) && q.mastery[1].modifier == 2 && q.arts[2] == 7 && q.quests["three-cats"].got.count("cat-1") == 1);
 
 	// Damage, truncation, foreign text and newer versions are refused, and nothing already loaded changes.
@@ -45,7 +46,7 @@ int main()
 	Refuse(flip, "one flipped bit"); Refuse(text.substr(0, text.size() / 2), "cut short"); Refuse("", "empty"); Refuse("hello\nworld", "foreign"); Refuse("AFTERBELL-SAVE 99 00000000\n{}", "newer version");
 	{ const std::string body = "[[[["; char h[64]; std::snprintf(h, sizeof(h), "AFTERBELL-SAVE 1 %08x\n", Checksum(body)); Refuse(h + body, "valid sum, broken payload"); }
 	Progress r1; SkillBook b3; b3.Bind(&graph);
-	CHECK(DecodeBest(flip, text, r1, b3, err) == 1 && r1.Points() == 600);
+	CHECK(DecodeBest(flip, text, r1, b3, err) == 1 && r1.Points() == most);
 	CHECK(DecodeBest(text, flip, r1, b3, err) == 0);
 	CHECK(DecodeBest(flip, "", r1, b3, err) == -1);
 
