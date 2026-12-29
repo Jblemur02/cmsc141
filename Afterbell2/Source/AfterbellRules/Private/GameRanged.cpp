@@ -1,5 +1,6 @@
 // Ranged weapons outside the fight itself: what her buttons mean, where the camera stands, supplies and what is sold.
 #include "ab/Game.h"
+#include "RangedWorld.h"
 
 namespace ab
 {
@@ -26,6 +27,8 @@ std::string Counted(Ammo a, int n)
 	if (!s.empty() && s[0] >= 'A' && s[0] <= 'Z') { s[0] = static_cast<char>(s[0] - 'A' + 'a'); }
 	return std::to_string(n) + " " + s;
 }
+/** The matchlock that hangs in the armory of two fortresses. */
+Weapon Hung(const std::string& post) { return post == "black-crucible" ? Weapon::RoadCarbine : post == "lion-gate" ? Weapon::GateMusket : Weapon::Count; }
 } // namespace
 
 /** With a ranged weapon in her hands, guard looks along it, light looses, heavy changes sides and interact loads. */
@@ -64,6 +67,7 @@ bool Game::Uses(Ammo a) const
 void Game::Provision(const Thing& shrine)
 {
 	if (shrine.id == "shrine-crownreach" && !prog.Owns(Weapon::StreetShortbow)) { Hand(Weapon::StreetShortbow, 0, "It leans beside the bell with a dozen practice arrows. Nobody has come back for it."); }
+	Claims();
 	std::string got;
 	for (int i = 1; i < kAmmos; ++i)
 	{
@@ -72,6 +76,23 @@ void Game::Provision(const Thing& shrine)
 		if (n > 0) { got += (got.empty() ? "" : ", ") + Counted(a, n); }
 	}
 	if (!got.empty()) { Say(NoteKind::Toast, "Training supplies", got); }
+}
+
+/** What she earned and never got waits at a shrine: an errand that was over before it paid with a weapon, a strongbox emptied before a gun hung beside it. */
+void Game::Claims()
+{
+	const auto Owed = [this](Weapon w, int rounds) { if (w != Weapon::Count && !prog.Owns(w)) { Hand(w, rounds, "Somebody left it at the shrine with your name on it."); } };
+	for (const QuestDef& d : quests.defs) { if (quests.Done(d.id)) { Owed(d.gift, d.rounds); } }
+	for (const Outpost& o : world->outposts) { if (prog.freed.count(o.id) || prog.looted.count(o.id)) { Owed(Hung(o.id), 10); } }
+	for (const Thing& t : world->things) { if (t.kind == ThingKind::TrialStone && t.text == kPowderRule && prog.trials.count(t.id)) { Owed(Weapon::RainBell, 10); } }
+}
+
+/** The ring lends rounds for its trial. What is left of them stays there. */
+void Game::TakeBack()
+{
+	if (trial.lent == Ammo::None) { return; }
+	int& n = prog.quiver.Of(trial.lent);
+	n = std::min(n, trial.had);
 }
 
 /** What lies beside a strongbox: something for everything she can fire, shot included. Two lots in the larger places. */
@@ -115,7 +136,7 @@ void Game::Gifts()
 /** Two fortresses keep a matchlock that works. It is there for whoever opens the strongbox or takes the place, but only once. */
 void Game::Armory(const Outpost& o)
 {
-	const Weapon w = o.id == "black-crucible" ? Weapon::RoadCarbine : o.id == "lion-gate" ? Weapon::GateMusket : Weapon::Count;
+	const Weapon w = Hung(o.id);
 	if (w == Weapon::Count || (prog.freed.count(o.id) && prog.looted.count(o.id))) { return; }
 	Hand(w, 10, "It hung in the armory, oiled and never fired in anger. Ten rounds lay with it.");
 }

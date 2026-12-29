@@ -129,7 +129,15 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	return true;
 }
 
-std::string Game::SaveText() { return EncodeSave(prog, book); }
+std::string Game::SaveText()
+{
+	// What a trial lent is not hers, and nobody comes back into the middle of one.
+	const Quiver all = prog.quiver;
+	TakeBack();
+	const std::string s = EncodeSave(prog, book);
+	prog.quiver = all;
+	return s;
+}
 
 bool Game::SafeGround() const
 {
@@ -765,11 +773,12 @@ void Game::Interact()
 
 void Game::StartTrial(const Thing& t)
 {
-	if (t.text == kPowderRule && prog.ranged == Weapon::Count) { Say(NoteKind::Denied, t.name, "Come back with something that fires or flies."); return; }
+	const Weapon fires = prog.ranged != Weapon::Count ? prog.ranged : IsRanged(prog.slots[0]) ? prog.slots[0] : IsRanged(prog.slots[1]) ? prog.slots[1] : Weapon::Count;
+	if (t.text == kPowderRule && fires == Weapon::Count) { Say(NoteKind::Denied, t.name, "Come back with something that fires or flies."); return; }
 	trial = Trial();
 	trial.id = t.id;
 	trial.race = t.text == "race"; trial.powder = t.text == kPowderRule;
-	if (trial.powder) { const Ammo a = GetRanged(prog.ranged).ammo; duel.Fill(a, 99, std::min(duel.Room(a), 10)); }
+	if (trial.powder) { const Ammo a = GetRanged(fires).ammo; trial.had = prog.quiver.Of(a); if (duel.Fill(a, 99, std::min(duel.Room(a), 10)) > 0) { trial.lent = a; } }
 	trial.gap = 1.2f;
 	if (trial.race)
 	{
@@ -790,6 +799,7 @@ void Game::Trials(float dt)
 	{
 		const std::string name = t ? t->name : trial.id;
 		duel.ClearFoes(kTrialFoes);
+		TakeBack();
 		if (won)
 		{
 			const bool first = prog.trials.insert(trial.id).second;
@@ -1113,6 +1123,7 @@ void Game::Respawn()
 	duel.ClearFoes();
 	duel.shots.clear(); duel.lodged.clear(); duel.later.clear(); duel.allies.clear();
 	for (Live& l : live) { l = Live(); }
+	TakeBack();
 	taken.clear(); trial = Trial(); postBoss = false; quests.timed.clear(); quests.course.clear();
 	duel.Rest();
 	duel.hero.heals += quests.ExtraHeals();

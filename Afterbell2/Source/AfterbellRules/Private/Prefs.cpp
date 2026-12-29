@@ -198,9 +198,12 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 			if (out.lock) { out.lock = false; out.shoulder = true; }
 			if (out.interact) { out.interact = false; out.reload = true; }
 		}
-		else if (armed && out.interact && g.prompt.verb == Verb::None && g.duel.WantsLoading()) { out.interact = false; out.reload = true; }
 		if (chord && out.lock && !g.duel.InFight()) { out.lock = false; out.lure = true; }
 		if (out.interact && g.mark.way != Way::None && g.prompt.verb == Verb::None) { out.interact = false; out.takedown = true; }
+		// With nothing in reach the button heals. It loads an empty gun once there is nothing left to heal.
+		const Hero& hero = g.duel.hero;
+		const bool well = hero.heals <= 0 || hero.hp >= hero.MaxHp(g.book) - 0.5f;
+		if (armed && out.interact && g.prompt.verb == Verb::None && well && g.prog.quiver.undone[static_cast<int>(hero.Current())] > 0) { out.interact = false; out.reload = true; }
 		out.takedownHeld = out.takedownHeld || (on(Bind::Interact) && g.duel.hero.act == Act::Slay);
 		if (on(Bind::Dodge) && (wall || g.stride.gait == Gait::Slide)) { out.slideHeld = true; }
 		if (out.guard && out.echo && !(aiming && Sign(g.duel.hero.Current()).echo)) { out.awaken = true; out.echo = false; }

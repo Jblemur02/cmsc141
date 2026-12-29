@@ -456,7 +456,66 @@ void Powder()
 		int alive = 0; for (Fighter& f : r.d.foes) { if (f.Alive() && f.encounter == -10) { ++alive; guns += f.kind == Foe::Musketeer ? 1 : 0; f.hp = 0.f; f.act = Act::Dead; f.t = 0.f; } }
 		waves += alive > 0 ? 1 : 0;
 	}
+	CHECK(r.Of(Ammo::Arrow) == 0);
 	CHECKM(waves == 3 && guns == 2 && g.prog.Owns(Weapon::RainBell) && r.Of(Ammo::Shot) == 10 && !r.d.shotsOnly, "%d waves with %d muskets", waves, guns);
+}
+
+/** The ring lends rounds and takes back what is left, however the trial ends, and also in the save. */
+void Lent()
+{
+	for (int way = 0; way < 3; ++way)
+	{
+		Street r; Game& g = r.g;
+		r.Own(Weapon::RoadCarbine, 3); r.d.invincible = true;
+		r.For(1.f); r.Clear(60.f);
+		CHECK(r.Touch("trial-powder", Verb::Trial) && g.trial.On() && r.Of(Ammo::Shot) == 10);
+		{ Progress p; SkillGraph graph; SkillBook book; std::string err; CHECK(graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)); book.Bind(&graph); CHECK(DecodeSave(g.SaveText(), p, book, err) && p.quiver.Of(Ammo::Shot) == 3 && r.Of(Ammo::Shot) == 10); }
+		r.d.quiver->Of(Ammo::Shot) = way == 2 ? 2 : 6;
+		if (way == 1) { r.d.invincible = false; g.duel.hero.hp = 1.f; Strike s; s.damage = 90.f; s.reach = 300.f; g.duel.Hit(s, g.stride.pos + Vec3(100.f, 0.f, 0.f), nullptr); r.For(6.f); }
+		else { r.Teleport(OnLand(300.f, 100.f), 90.f); r.For(1.f); }
+		CHECKM(!g.trial.On() && r.Of(Ammo::Shot) == (way == 2 ? 2 : 3), "way %d: %d rounds afterwards", way, r.Of(Ammo::Shot));
+	}
+	// A bow in one of the first two slots is as good as one in the third.
+	Street r; r.g.prog.AwardBoss(Boss::MuteChoir); r.g.atShrine = "here"; CHECK(r.g.Equip(1, Weapon::HushBow)); r.g.atShrine.clear(); r.d.invincible = true;
+	r.For(1.f); r.Clear(60.f); CHECK(r.g.prog.ranged == Weapon::Count && r.Touch("trial-powder", Verb::Trial) && r.g.trial.On());
+}
+
+/** What was earned before there was anything to earn waits at the next shrine, once. */
+void Owed()
+{
+	Street r; Game& g = r.g;
+	g.prog.quests["roof-key"].step = 1; g.prog.quests["roof-key"].done = true;
+	g.prog.freed.insert("black-crucible"); g.prog.looted.insert("lion-gate"); g.prog.trials.insert("trial-powder");
+	std::string err; CHECK(g.LoadGame(g.SaveText(), "", err)); r.For(1.f);
+	CHECK(!g.prog.Owns(Weapon::CourierKnives) && !g.prog.Owns(Weapon::RoadCarbine));
+	for (int i = 0; i < 2; ++i) { r.Clear(60.f); CHECK(r.Touch("shrine-crownreach", Verb::Rest)); r.For(0.5f); g.atShrine.clear(); }
+	for (const Weapon w : {Weapon::CourierKnives, Weapon::RoadCarbine, Weapon::GateMusket, Weapon::RainBell}) { CHECKM(g.prog.Owns(w) && r.Said(NoteKind::Title, GetWeapon(w).name) == 1, "%s was announced %d times", GetWeapon(w).name, r.Said(NoteKind::Title, GetWeapon(w).name)); }
+	for (const Weapon w : {Weapon::WatchCrossbow, Weapon::YewLongbow, Weapon::ShepherdsSling, Weapon::Minnow}) { CHECKM(!g.prog.Owns(w), "%s came for nothing", GetWeapon(w).name); }
+}
+
+/** One button on the pad does four things. What she needs most comes first. */
+void Mercy()
+{
+	Street r; Game& g = r.g; r.Range_();
+	r.Own(Weapon::ShepherdsSling, 20); r.hands.gamepad = true;
+	r.Key(Bind::Guard) = true; r.For(0.2f); r.Tap(Bind::Sprint, 0.4f); r.Key(Bind::Guard) = false; r.For(0.6f);
+	CHECK(g.duel.hero.drawn && !r.d.quiver->lure && g.prompt.verb == Verb::None);
+	g.duel.hero.hp = 30.f; g.duel.hero.heals = 2;
+	r.Tap(Bind::Interact, 2.f);
+	CHECKM(g.duel.hero.heals == 1 && g.duel.hero.hp > 40.f && !r.d.quiver->lure, "%.0f health with a sling in her hand", static_cast<double>(g.duel.hero.hp));
+	// The stone changes while she aims.
+	r.Key(Bind::Guard) = true; r.For(0.5f); r.Tap(Bind::Interact, 0.2f); r.Key(Bind::Guard) = false; r.For(0.6f); CHECK(r.d.quiver->lure);
+	// A back that has not turned round goes before everything else.
+	const int id = r.Put(Foe::Watchman, g.stride.pos + YawDir(g.stride.yaw) * 150.f, g.stride.yaw);
+	Fighter* f = r.d.Find(id); f->beat = {f->pos}; f->faces = f->yaw; f->encounter = 900;
+	r.For(0.1f); CHECK(g.mark.way != Way::None);
+	r.Tap(Bind::Interact, 3.f); CHECKM(r.count[Ev::Slay] == 1, "%d takedowns", r.count[Ev::Slay]);
+	// An empty gun is loaded once there is nothing left to heal.
+	r.d.ClearFoes(); r.Own(Weapon::GateMusket, 5); r.d.quiver->undone[static_cast<int>(Weapon::GateMusket)] = 4;
+	r.Key(Bind::Guard) = true; r.For(0.2f); r.Tap(Bind::Sprint, 0.4f); r.Key(Bind::Guard) = false; r.For(0.6f);
+	g.duel.hero.hp = 30.f; g.duel.hero.heals = 1; r.Tap(Bind::Interact, 2.f);
+	CHECK(g.duel.hero.heals == 0 && r.d.quiver->undone[static_cast<int>(Weapon::GateMusket)] == 4);
+	r.Tap(Bind::Interact, 4.f); CHECKM(r.d.quiver->undone[static_cast<int>(Weapon::GateMusket)] == 0, "%d stages left", static_cast<int>(r.d.quiver->undone[static_cast<int>(Weapon::GateMusket)]));
 }
 
 // --- Soldiers with muskets -------------------------------------------------------------------------------------------
@@ -625,8 +684,8 @@ int main(int argc, char** argv)
 {
 	const char* part = argc > 1 ? argv[1] : "";
 	const auto On = [part](const char* n) { return !*part || !std::strcmp(part, n); };
-	if (On("hands")) { Keys(); Hit(); Load(); Loading(); Won(); Buttons(); Saddle(); }
-	if (On("ways")) { Errands(); Wager(); Powder(); }
+	if (On("hands")) { Keys(); Hit(); Load(); Loading(); Won(); Buttons(); Mercy(); Saddle(); }
+	if (On("ways")) { Errands(); Wager(); Powder(); Lent(); Owed(); }
 	if (On("posts")) { Garrisons(); Alarm(); Volley(); Armories(); }
 	return Done("marks");
 }

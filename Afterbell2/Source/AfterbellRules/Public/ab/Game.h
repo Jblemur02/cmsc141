@@ -48,6 +48,8 @@ struct Trial
 	float t = 0.f, limit = 0.f, gap = 0.f;
 	size_t mark = 0;
 	std::vector<Vec3> course;
+	Ammo lent = Ammo::None;              // rounds for whoever came without, and how many she had
+	int had = 0;
 	bool On() const { return !id.empty(); }
 };
 
@@ -215,6 +217,8 @@ private:
 	void Provision(const Thing& shrine);
 	void Hand(Weapon w, int rounds, const char* from);
 	void Gifts();
+	void Claims();
+	void TakeBack();
 	void Armory(const Outpost& o);
 	void Rounds(int lots);
 	void HearShot(const Event& e);
