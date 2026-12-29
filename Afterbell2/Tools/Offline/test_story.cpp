@@ -116,7 +116,8 @@ int main(int argc, char** argv)
 		r.d.invincible = false;
 		for (const char* s : shrines) { CHECK(r.Touch(s, Verb::Rest)); g.atShrine.clear(); r.Run(0.5f); r.Clear(60.f); }
 		int hidden = 0;
-		for (const Thing& t : r.world.things) { if (t.kind == ThingKind::HiddenShrine && hidden < 22) { r.Clear(60.f); if (r.Touch(t.id, Verb::Pray)) { ++hidden; } } if (t.kind == ThingKind::Lookout || t.kind == ThingKind::Discovery) { r.Clear(60.f); r.Touch(t.id, t.kind == ThingKind::Lookout ? Verb::Survey : Verb::Read); } }
+		// Lookouts and notes of the first shore only: the second shore comes after this ending.
+		for (const Thing& t : r.world.things) { if (t.pos.y > kFarShore) { continue; } if (t.kind == ThingKind::HiddenShrine && hidden < 22) { r.Clear(60.f); if (r.Touch(t.id, Verb::Pray)) { ++hidden; } } if (t.kind == ThingKind::Lookout || t.kind == ThingKind::Discovery) { r.Clear(60.f); r.Touch(t.id, t.kind == ThingKind::Lookout ? Verb::Survey : Verb::Read); } }
 		CHECKM(hidden == 22, "%d hidden shrines", hidden);
 		for (const Boss b : path)
 		{

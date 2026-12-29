@@ -244,11 +244,11 @@ void Country(FarField& f)
 	{ const Vec2 p = FarField::Even(-352.f, 4996.f, 9.f, 90.f, 140.f); f.Hidden(OnLand(p.x, p.y), "Behind the wall road, where it comes over the fell and the lake is not yet to be seen"); for (int i = 0; i < 3; ++i) { const Vec3 d = YawDir(120.f * static_cast<float>(i) + 70.f) * 5.8f; f.Put(Piece::Boulder, p.x + d.x, p.y + d.y, 80.f * static_cast<float>(i)); f.Keep(p.x + d.x, p.y + d.y, 3.6f); } f.Keep(p.x, p.y, 5.f); }
 	{ const Vec2 p = FarField::Even(66.f, 5772.f, 9.f, 28.6f, 34.f); f.Hidden(OnLand(p.x, p.y), "On the east strand, between three boats that nobody came back for"); for (int i = 0; i < 3; ++i) { const Vec3 d = YawDir(120.f * static_cast<float>(i) + 20.f) * 5.f; f.Put(Piece::Skiff, p.x + d.x, p.y + d.y, 120.f * static_cast<float>(i) + 105.f); f.Keep(p.x + d.x, p.y + d.y, 3.f); } f.Keep(p.x, p.y, 5.f); }
 	const auto Steep = [](float x, float y, float h) { return std::max(std::fabs(FarHeight(x + 1.5f, y) - h), std::fabs(FarHeight(x, y + 1.5f) - h)); };
-	// Reeds in the shallows, all the way round.
+	// Reeds in the shallows, all the way round. Where the bank was dug away for boats it is too deep for them.
 	for (float at = 0.f; at < 360.f; at += 1.7f)
 	{
-		const float luck = f.rng.F(), r = Shore(at, f.rng.R(-0.9f, 0.5f)); const Vec2 p = OnLake(at, r);
-		if (luck > 0.62f || std::fabs(Wrap180(at - 1.f)) < 3.f) { continue; }
+		const float luck = f.rng.F(), r = Shore(at, f.rng.R(-0.5f, 0.5f)); const Vec2 p = OnLake(at, r);
+		if (luck > 0.62f || std::fabs(Wrap180(at - 1.f)) < 3.f || FarHeight(p.x, p.y) < kLake - 0.55f) { continue; }
 		bool clear = true; for (const FarField::Plan& b2 : f.built) { clear = clear && (b2.x - p.x) * (b2.x - p.x) + (b2.y - p.y) * (b2.y - p.y) > 60.f; }
 		if (clear) { f.w.PutAt(Piece::Reeds, OnLand(p.x, p.y), 1440.f * luck, {1.f, 1.f, 1.f}); }
 	}
