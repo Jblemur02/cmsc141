@@ -38,7 +38,7 @@ const BindDef& GetBind(Bind b)
 	static const BindDef t[kBinds] = {
 		{"forward", "Move forward", "W", "", "Left stick"}, {"back", "Move back", "S", "", "Left stick"}, {"left", "Move left", "A", "", "Left stick"}, {"right", "Move right", "D", "", "Left stick"},
 		{"sprint", "Sprint, wall run", "LeftShift", "Gamepad_LeftThumbstick", ""}, {"jump", "Jump, climb, fly", "SpaceBar", "Gamepad_FaceButton_Bottom", ""},
-		{"slide", "Crouch, slide, drop", "LeftControl", "", "Dodge while sprinting, guard and dodge to crouch"}, {"dodge", "Dodge, air dash", "C", "Gamepad_FaceButton_Right", ""},
+		{"slide", "Crouch, slide, drop", "LeftControl", "", "Dodge at a sprint, or with guard"}, {"dodge", "Dodge, air dash", "C", "Gamepad_FaceButton_Right", ""},
 		{"light", "Light attack, loose", "LeftMouseButton", "Gamepad_RightShoulder", ""}, {"guard", "Guard, parry, aim", "RightMouseButton", "Gamepad_LeftShoulder", ""},
 		{"lock", "Lock on", "MiddleMouseButton", "Gamepad_RightThumbstick", ""}, {"heavy", "Heavy attack, other shoulder", "F", "Gamepad_RightTrigger", ""},
 		{"echo", "Spend a charge", "E", "Gamepad_LeftTrigger", ""}, {"awaken", "Awaken", "Q", "", "Guard and charge together"},
@@ -48,7 +48,7 @@ const BindDef& GetBind(Bind b)
 		{"skills", "Skill map", "K", "", "From the pause menu"}, {"map", "Map", "M", "Gamepad_Special_Left", ""}, {"pause", "Pause", "Escape", "Gamepad_Special_Right", ""},
 		{"sheathe", "Sheathe", "Y", "", "Guard and swap together"}, {"next", "Next target", "MouseScrollUp", "", "Flick the right stick"}, {"prev", "Previous target", "MouseScrollDown", "", "Flick the right stick"},
 		{"mount", "Horse. Hold to choose", "V", "", "Guard and interact together"}, {"element", "Element. Hold to choose", "T", "", "Guard and heavy together"},
-		{"takedown", "Takedown. Hold to spare", "G", "", "Interact behind a guard, heavy attack while riding"}, {"lure", "Throw a stone", "B", "", "Guard and lock on together"},
+		{"takedown", "Takedown. Hold to spare", "G", "", "Interact at his back, heavy when riding"}, {"lure", "Throw a stone", "B", "", "Guard and lock on together"},
 		{"gear", "Gear", "I", "", "From the pause menu"}, {"ranged", "Ranged weapon", "Z", "", "Guard, then sprint"},
 		{"reload", "Reload, whatever stands near", "N", "", "Interact while aiming"}};
 	return t[static_cast<int>(b)];

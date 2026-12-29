@@ -176,7 +176,8 @@ void Screens::Pouch(const Game& g)
 	const Weapon wp = out ? h.Current() : h.ranged;
 	if (wp == Weapon::Count) { return; }
 	const RangedDef& d = GetRanged(wp);
-	const float bw = 288.f, bx = w - 60.f - bw, by = 842.f, dim = out ? 1.f : 0.62f;
+	const std::string key = !prefs->On(Opt::HoldPrompts) ? "" : in->gamepad ? "LB and LS" : KeyOf(Bind::Ranged);
+	const float bw = std::max(288.f, 92.f + canvas.Measure(GetWeapon(wp).name, 20.f, Face::Bold) + canvas.Measure(key, 18.f, Face::Bold)), bx = w - 60.f - bw, by = 842.f, dim = out ? 1.f : 0.62f;
 	canvas.Box(bx, by, bw, 68.f, kNight.Dim(0.68f)); canvas.Box(bx, by, 4.f, 68.f, (out ? kBronze : kFaint).Dim(0.95f));
 	const int have = g.prog.quiver.Of(d.ammo), most = g.duel.Room(d.ammo), left = g.prog.quiver.undone[static_cast<int>(wp)];
 	const bool disc = d.ammo == Ammo::None;
@@ -192,7 +193,7 @@ void Screens::Pouch(const Game& g)
 		// One light per stage. All of them lit means loaded.
 		for (int i = 0; i < d.stages; ++i) { const float px = bx + bw - 20.f - 15.f * static_cast<float>(d.stages - 1 - i); if (i < d.stages - left) { canvas.Disc(px, by + 50.f, 5.5f, kBronze.Dim(dim)); } else { canvas.Ring(px, by + 50.f, 5.5f, 1.8f, kFaint.Dim(dim)); } }
 	}
-	if (prefs->On(Opt::HoldPrompts)) { canvas.Text(bx + bw - 12.f, by + 10.f, 18.f, in->gamepad ? "LB and LS" : KeyOf(Bind::Ranged), kDim, Align::Right, Face::Bold); }
+	if (!key.empty()) { canvas.Text(bx + bw - 12.f, by + 10.f, 18.f, key, kDim, Align::Right, Face::Bold); }
 }
 
 /** Family, ammunition and signature for the weapon page. Returns the height it used. */

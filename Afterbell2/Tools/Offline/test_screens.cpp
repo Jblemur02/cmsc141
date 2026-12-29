@@ -42,6 +42,29 @@ struct Desk
 		}
 		return n;
 	}
+	/** Two different texts must not lie on top of each other. */
+	int Crossed(const char* where) const
+	{
+		struct Span { float x0, x1, y0, y1; const std::string* text; };
+		std::vector<Span> all;
+		for (const Canvas::Cmd& c : s.canvas.cmds)
+		{
+			if (c.kind != Canvas::Kind::Text || c.ink.a < 0.15f || c.text.empty()) { continue; }
+			const float tw = ruler.Width(c.text, c.size, c.face), x0 = c.align == Align::Left ? c.x : (c.align == Align::Right ? c.x - tw : c.x - tw * 0.5f);
+			all.push_back({x0, x0 + tw, c.y + c.size * 0.18f, c.y + c.size * 0.95f, &c.text});
+		}
+		int n = 0;
+		for (size_t i = 0; i < all.size(); ++i)
+		{
+			for (size_t j = i + 1; j < all.size(); ++j)
+			{
+				const Span &a = all[i], &b = all[j];
+				if (*a.text == *b.text || std::min(a.x1, b.x1) - std::max(a.x0, b.x0) < 3.f || std::min(a.y1, b.y1) - std::max(a.y0, b.y0) < 4.f) { continue; }
+				if (n++ < 2) { std::printf("  %s: '%s' over '%s'\n", where, a.text->c_str(), b.text->c_str()); }
+			}
+		}
+		return n;
+	}
 };
 
 static void Menus(Desk& d)
@@ -302,6 +325,23 @@ static void Shooting(Desk& d)
 	p.reload = true; r.Tick(p); p.reload = false; for (int i = 0; i < 10; ++i) { r.Tick(p); }
 	d.Idle(4); CHECKM(d.Shows(GetRanged(Weapon::WatchCrossbow).part[0]), "%s", GetRanged(Weapon::WatchCrossbow).part[0]);
 	r.Run(3.f);
+
+	// Names, numbers and keys stay apart at every text size, with either set of hints.
+	for (const float size : {0.9f, 1.f, 1.3f})
+	{
+		for (int pad = 0; pad < 2; ++pad)
+		{
+			d.prefs.Set(Opt::TextScale, size); d.pad = pad == 1;
+			for (const Weapon w : {Weapon::StreetShortbow, Weapon::HushBow, Weapon::WatchCrossbow, Weapon::RainBell, Weapon::ShepherdsSling, Weapon::CourierKnives})
+			{
+				if (w == Weapon::HushBow) { g.prog.AwardBoss(Boss::MuteChoir); }
+				Aim(w, 0.5f); g.notes.clear(); d.Idle(3);
+				CHECKM(d.Crossed(GetWeapon(w).name) == 0 && d.Outside(true) == 0, "%s, text %.1f, %s", GetWeapon(w).name, static_cast<double>(size), pad ? "gamepad" : "keyboard");
+			}
+			for (const Page p : {Page::Keys, Page::Supply}) { g.atStall = p == Page::Supply ? "gunsmith" : ""; s.Home(p); d.Idle(3); CHECKM(d.Crossed("page") == 0, "page %d, text %.1f, %s", static_cast<int>(p), static_cast<double>(size), pad ? "gamepad" : "keyboard"); g.atStall.clear(); s.Home(Page::None); }
+		}
+	}
+	d.prefs.Reset(); d.pad = false; d.wants.clear();
 
 	// The stall: a bundle costs what it says, and a full pouch or an empty purse buys nothing.
 	g.duel.ClearFoes(); Own(Weapon::GateMusket); g.prog.quiver.Of(Ammo::Shot) = 0; g.prog.wardrobe.silver = 40;
