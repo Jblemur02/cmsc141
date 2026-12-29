@@ -130,7 +130,7 @@ float FarB::Ward(Duel& d, Fighter& f, const Vec3& from, float& guard, bool& defl
 	{
 		if (z.mode != 2) { guard *= 0.5f; why = "The scales are even"; return 0.4f; }
 		const float side = Wrap180(DirYaw(from - f.pos) - f.yaw);
-		if (std::fabs(side) < 28.f) { guard *= 0.2f; deflect = true; why = "Both hands are shut"; return 0.12f; }
+		if (std::fabs(side) < 28.f) { guard *= 0.2f; deflect = true; why = "Choose a hand and go round to it"; return 0.12f; }
 		const bool coin = (side > 0.f) == (z.hand == 1);
 		z.mode = 0; z.t = 0.f;
 		if (!coin) { z.wait = d.boss.phase > 0 ? 9.f : 11.f; d.ExposeBoss(f, 5.4f, "That hand was empty"); return 1.2f; }
@@ -544,7 +544,7 @@ BossSign Duel::Sign() const
 		for (const Prop& p : props) { if (p.kind == PropKind::Root && p.open) { most = std::max(most, p.t); } }
 		return delta.lit > 0 ? BossSign{delta.lit > 1 ? "Two roots are lit" : "A root is lit", 1.f - most, delta.passes, delta.cut} : BossSign{};
 	}
-	case Boss::WaxNotary: { static const char* clause[3] = {"The cutting clause", "The pressing clause", "The reading clause"}; return f->Open() ? BossSign{"The deed is void", 0.f, 0, 0} : BossSign{clause[std::clamp(delta.mode, 0, 2)], 0.f, 0, 0}; }
+	case Boss::WaxNotary: { static const char* clause[3] = {"The cutting clause", "The pressing clause", "The reading clause"}; return f->Open() ? BossSign{} : BossSign{clause[std::clamp(delta.mode, 0, 2)], 0.f, 0, 0}; }
 	case Boss::Lensmaker: if (acts && DeltaIs(f->mv, "lens_noon")) { return f->t < kNoonWarn ? BossSign{"Noon is coming", 1.f - f->t / kNoonWarn, 0, 0} : BossSign{Shaded(hero.pos) ? "In the shadow" : "Noon", Clamp01((kNoonEnd - f->t) / (kNoonEnd - kNoonWarn)), 0, 0}; } return {};
 	case Boss::ReefKnight: { static const char* water[4] = {"High water", "The water draws back", "Low water", "The water comes back"}; return {water[std::clamp(delta.mode, 0, 3)], delta.tide, 0, 0}; }
 	case Boss::Archivist: if (acts && DeltaIs(f->mv, "arch_read")) { return {"Catch the pages", Clamp01(1.f - f->t / kReadTime), delta.pages, delta.caught}; } return delta.mode == 2 ? BossSign{"In your hand", 0.f, 0, 0} : BossSign{};

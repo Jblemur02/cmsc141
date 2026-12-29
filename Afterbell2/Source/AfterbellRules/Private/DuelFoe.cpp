@@ -564,9 +564,9 @@ void Duel::FoeTick(Fighter& f, float dt)
 			FoeEnter(f, Act::Free, 0.f);
 			++boss.since;
 			if (f.boss == Boss::SnowMarshal && wasCharge && missed) { ExposeBoss(f, 3.0f, "His flank is open"); }
-			else if (stuck) { FoeEnter(f, Act::Reel, 3.0f); Emit(Ev::Expose, f.pos, {}, f.id, 0, 3.0f, "The hammer sticks"); }
+			else if (stuck) { FoeEnter(f, Act::Reel, 3.0f); boss.line = "The hammer sticks"; boss.lineT = 2.6f; Emit(Ev::Expose, f.pos, {}, f.id, 0, 3.0f, boss.line); }
 			else if (FarB::Finish(*this, f, m)) {}
-			else if (f.boss == Boss::KeelEater && boss.since % 3 == 0) { FoeEnter(f, Act::Reel, 3.6f); Emit(Ev::Expose, f.pos, {}, f.id, 0, 3.6f, "It rests on the chain"); }
+			else if (f.boss == Boss::KeelEater && boss.since % 3 == 0) { FoeEnter(f, Act::Reel, 3.6f); boss.line = "It rests on the chain"; boss.lineT = 2.6f; Emit(Ev::Expose, f.pos, {}, f.id, 0, 3.6f, boss.line); }
 			else { ReedAfter(f, m); }
 			if (!f.IsBoss()) { tokens = std::max(0, tokens - 1); }
 		}
