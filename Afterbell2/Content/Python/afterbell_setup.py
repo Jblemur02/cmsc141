@@ -636,42 +636,61 @@ def save():
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
 
 
-def main(rebuild_map=False):
+STEPS = ("tables", "textures", "materials", "kit", "figures", "sky", "land", "far", "sounds", "map")
+
+
+def main(rebuild_map=False, only=()):
+    """Every step in order, or only the ones named, for quick changes."""
     say("engine " + unreal.SystemLibrary.get_engine_version())
     # Right after the start the editor may still be listing its files, and would call existing assets missing.
     unreal.AssetRegistryHelpers.get_asset_registry().wait_for_completion()
     book = bake.catalogue()
     if not book:
         raise RuntimeError("The AfterbellEditor module did not load")
-    refused = bake.bake_skills(content("Afterbell", "Data", "Afterbell-Skills.json"))
-    if refused:
-        raise RuntimeError("The skill map was refused: " + str(refused))
-    say("%d data assets created" % bake.bake_tables())
-    textures()
-    materials(book)
-    say("materials ready")
-    save()
-    say("%d kit meshes" % bake.bake_kit())
-    say("%d figure and gear meshes" % bake.bake_figures())
-    if not bake.bake_sky():
+    for name in only:
+        if name not in STEPS:
+            raise RuntimeError("There is no step called " + name)
+    want = lambda name: not only or name in only
+    if want("tables"):
+        refused = bake.bake_skills(content("Afterbell", "Data", "Afterbell-Skills.json"))
+        if refused:
+            raise RuntimeError("The skill map was refused: " + str(refused))
+        say("%d data assets created" % bake.bake_tables())
+    if want("textures"):
+        textures()
+        say("textures ready")
+        save()
+    if want("materials"):
+        materials(book)
+        say("materials ready")
+        save()
+    if want("kit"):
+        say("%d kit meshes" % bake.bake_kit())
+        save()
+    if want("figures"):
+        say("%d figure and gear meshes" % bake.bake_figures())
+    if want("sky") and not bake.bake_sky():
         raise RuntimeError("The sky and rain shapes failed")
     save()
-    for first in range(0, 32, 4):
-        say("land rows %d to %d: %d squares" % (first, first + 3, bake.bake_land(first, first + 3)))
-        save()
-        unreal.SystemLibrary.collect_garbage()
+    if want("land"):
+        for first in range(0, 32, 4):
+            say("land rows %d to %d: %d squares" % (first, first + 3, bake.bake_land(first, first + 3)))
+            save()
+            unreal.SystemLibrary.collect_garbage()
     book = bake.catalogue()
-    if not bake.bake_far_land() or not bake.bake_map_picture(1024):
+    if want("far") and (not bake.bake_far_land() or not bake.bake_map_picture(1024)):
         raise RuntimeError("The distant land or the map picture failed")
-    sounds(book)
-    layers(book)
+    if want("sounds"):
+        sounds(book)
+        layers(book)
     save()
-    missing = bake.check()
-    if missing:
-        raise RuntimeError("Still missing: " + ", ".join(str(m) for m in missing))
-    world(book, rebuild_map)
-    save()
-    say("finished, nothing missing")
+    if want("map"):
+        missing = bake.check()
+        if missing:
+            raise RuntimeError("Still missing: " + ", ".join(str(m) for m in missing))
+        world(book, rebuild_map)
+        save()
+    say("finished " + (" ".join(only) if only else "with nothing missing"))
 
 
 if __name__ == "__main__":
@@ -679,7 +698,7 @@ if __name__ == "__main__":
     WANTED = os.environ.get("AFTERBELL_SETUP", "").split()
     code = 0
     try:
-        main("rebuild-map" in WANTED)
+        main("rebuild-map" in WANTED, [w for w in WANTED if w not in ("quit", "rebuild-map")])
     except Exception:
         code = 1
         unreal.log_error("Afterbell setup failed\n" + traceback.format_exc())
