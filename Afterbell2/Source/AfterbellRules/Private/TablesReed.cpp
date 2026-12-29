@@ -154,7 +154,7 @@ void AddReedBosses(std::vector<BossDef>& b)
 {
 	const int U = SF_Unblockable, H = SF_Heavy, L = SF_Low;
 	b.push_back({"lock_warden", "The Lock Warden", "Who sells the river by the hour", Region::ReedDelta,
-		"He raises water gates between you and closes them. Slip through the gap before it shuts, and he has nothing left to stand behind. A gate that shuts comes at you as a wave: jump it.",
+		"He shuts water gates between you. Run through the gap before it closes and he stands there open. A gate that shuts comes back as a wave: jump it.",
 		1500.f, 260.f, 65.f, 275.f, 340.f, false, 330.f, 1.05f,
 		{{Bm("lock_tines", Clip::Thrust, Cue::TwoTaps, 1.90f, 380.f, 200.f, {Thr(0.72f, 0.82f, 430.f, 52.f, 13.f, 22.f), Thr(1.14f, 1.26f, 470.f, 56.f, 17.f, 28.f)}), 0.f, 760.f, 3.f, 0},
 			{Bm("lock_sweep", Clip::HeavySweep, Cue::RaisedElbow, 1.90f, 80.f, 170.f, {Arc(0.92f, 1.12f, 150.f, -130.f, 440.f, 23.f, 42.f, H, 380.f)}), 0.f, 480.f, 2.4f, 0},
@@ -165,7 +165,7 @@ void AddReedBosses(std::vector<BossDef>& b)
 			{Bm("lock_turn", Clip::Raise, Cue::RaisedArms, 1.45f, 0.f, 200.f, {DiscS(1.12f, 1.22f, 0.f, 150.f, 6.f, 10.f, 0)}), 0.f, 0.f, 0.f, 0},
 			{Bm("lock_wheel", Clip::Raise, Cue::Scrape, 6.00f, 0.f, 90.f, {}), 0.f, 0.f, 0.f, 0}}});
 	b.push_back({"basket_maker", "The Basket Maker", "Who weaves whatever is missing", Region::ReedDelta,
-		"She hides among baskets woven in her own shape. Only one of them leaves a wake on the ground. Strike that one. You get one try: the others are packed with thorns, and she leaps out at you.",
+		"She hides among baskets of her own shape. Only one leaves a wake: strike it. You get one try. The others are full of thorns, and she leaps out at you.",
 		1450.f, 270.f, 55.f, 225.f, 430.f, false, 380.f, 0.95f,
 		{{Bm("basket_lash", Clip::SlashR, Cue::DrawBack, 1.70f, 120.f, 260.f, {Arc(0.64f, 0.78f, 95.f, -70.f, 500.f, 14.f, 18.f), Arc(1.06f, 1.20f, -95.f, 70.f, 500.f, 15.f, 20.f)}), 0.f, 560.f, 3.f, 0},
 			{Bm("basket_snap", Clip::Thrust, Cue::TwoTaps, 1.50f, 60.f, 240.f, {Thr(0.76f, 0.86f, 680.f, 40.f, 19.f, 30.f)}), 240.f, 820.f, 2.4f, 0},
@@ -176,7 +176,7 @@ void AddReedBosses(std::vector<BossDef>& b)
 			{Bm("basket_weave", Clip::Raise, Cue::Inhale, 1.25f, 0.f, 200.f, {DiscS(1.10f, 1.18f, 0.f, 170.f, 5.f, 10.f, 0)}), 0.f, 0.f, 0.f, 0},
 			{Bm("basket_spring", Clip::Plunge, Cue::Dive, 1.80f, 760.f, 260.f, {DiscS(1.04f, 1.18f, 60.f, 240.f, 25.f, 44.f, U | H)}), 0.f, 0.f, 0.f, 0}}});
 	b.push_back({"sand_auditor", "The Sand Auditor", "Every grain accounted for", Region::OchreExpanse,
-		"His hand tells you how the volley will fall. Crouched: low, so jump. Raised: from above, so keep moving. Spread: a fan, so guard. Two taps: one after another, so guard. A flash: one bolt, so step aside. Come through three volleys unhurt and his sum no longer closes.",
+		"His hand names the volley. Crouched: jump. Raised: keep moving. Spread or two taps: guard. A flash: step aside. Three in a row unhurt, later four, open him.",
 		1450.f, 230.f, 55.f, 240.f, 400.f, false, 760.f, 0.95f,
 		{{Bm("audit_low", Clip::Bow, Cue::Crouch, 1.80f, 0.f, 220.f, {ShotS(0.96f, 7, 9.f, 1500.f, 14.f, 20.f, L | U)}), 200.f, 5200.f, 2.4f, 0},
 			{Bm("audit_rain", Clip::Bow, Cue::RaisedArms, 2.40f, 0.f, 220.f, {ShotS(0.90f, 1, 0.f, 1500.f, 15.f, 24.f, U), ShotS(1.30f, 1, 0.f, 1500.f, 15.f, 24.f, U), ShotS(1.70f, 1, 0.f, 1500.f, 15.f, 24.f, U)}), 200.f, 5200.f, 2.4f, 0},
@@ -186,7 +186,7 @@ void AddReedBosses(std::vector<BossDef>& b)
 			{Bm("audit_stave", Clip::SlashR, Cue::DrawBack, 1.45f, 120.f, 220.f, {Arc(0.66f, 0.80f, 100.f, -80.f, 330.f, 15.f, 24.f, 0, 360.f)}), 0.f, 330.f, 2.4f, 0},
 			{Bm("audit_dune", Clip::HeavyDown, Cue::Stomp, 1.80f, -760.f, 100.f, {RingS(0.86f, 1.26f, 60.f, 560.f, 74.f, 13.f, 22.f, L)}), 0.f, 420.f, 2.6f, 0}}});
 	b.push_back({"copper_herdsman", "The Copper Herdsman", "Who lost only one", Region::OchreExpanse,
-		"His herd takes every blow meant for him. When he calls the stampede it leaves him bare. Ride wide round it, come at him from behind, then get down: a cut from the saddle only glances off the crook.",
+		"His herd takes every blow meant for him. When he sends it out, ride wide round it, come up behind him and get down: a cut from the saddle only glances off.",
 		1950.f, 250.f, 70.f, 265.f, 320.f, false, 360.f, 1.05f,
 		{{Bm("herd_hook", Clip::SlashR, Cue::DrawBack, 1.50f, 160.f, 220.f, {Arc(0.68f, 0.82f, 110.f, -80.f, 420.f, 22.f, 30.f)}), 0.f, 500.f, 3.f, 0},
 			{Bm("herd_prod", Clip::Thrust, Cue::TwoTaps, 1.60f, 460.f, 200.f, {Thr(0.80f, 0.92f, 460.f, 50.f, 19.f, 30.f)}), 200.f, 1000.f, 2.2f, 0},
@@ -197,7 +197,7 @@ void AddReedBosses(std::vector<BossDef>& b)
 			{Bm("herd_call", Clip::Raise, Cue::Chant, 1.70f, 0.f, 200.f, {DiscS(1.34f, 1.44f, 0.f, 160.f, 6.f, 10.f, 0)}), 0.f, 0.f, 0.f, 0},
 			{Bm("herd_lean", Clip::Raise, Cue::None, 9.00f, 0.f, 60.f, {}), 0.f, 0.f, 0.f, 0}}});
 	b.push_back({"pillar_bearer", "The Pillar Bearer", "Who will not put it down", Region::BasaltMarch,
-		"When he drags the pillar, the floor is about to crack. The cracks widen before they burst. Stand close, between two of them, and the pillar sinks with him still holding it.",
+		"When he drags the pillar the floor will crack. The cracks widen before they burst. Stand close between two of them and it sinks with him still holding it.",
 		1950.f, 340.f, 140.f, 440.f, 250.f, true, 430.f, 1.15f,
 		{{Bm("bearer_drop", Clip::HeavyDown, Cue::RaisedArms, 2.00f, 160.f, 140.f, {DiscS(1.02f, 1.16f, 320.f, 240.f, 26.f, 48.f)}), 0.f, 700.f, 3.f, 0},
 			{Bm("bearer_swing", Clip::HeavySweep, Cue::RaisedElbow, 1.90f, 60.f, 130.f, {Arc(0.94f, 1.14f, 140.f, -120.f, 540.f, 21.f, 40.f, H, 460.f)}), 0.f, 600.f, 2.4f, 0},
@@ -207,7 +207,7 @@ void AddReedBosses(std::vector<BossDef>& b)
 			{Bm("bearer_mill", Clip::Spin, Cue::LowBell, 2.60f, 200.f, 110.f, {Arc(0.90f, 1.12f, 170.f, -170.f, 520.f, 18.f, 32.f), Arc(1.55f, 1.80f, -170.f, 170.f, 540.f, 21.f, 40.f, H)}), 0.f, 620.f, 2.0f, 1},
 			{Bm("bearer_crack", Clip::HeavyDown, Cue::Scrape, 5.20f, 0.f, 120.f, {DiscS(1.20f, 1.32f, 190.f, 180.f, 22.f, 44.f, U | H)}), 0.f, 0.f, 0.f, 0}}});
 	b.push_back({"cave_listener", "The Cave Listener", "Who has never seen you", Region::BasaltMarch,
-		"It strikes at what it hears. When the roof comes down, step clear of the stones and then in among them: nothing you do there can be heard. It will come to the noise. Hit it from inside.",
+		"It hunts what it hears, so crouch and it loses you. When it roars, the roof comes down. A cut struck in the noise of falling stones is one it never hears.",
 		1700.f, 340.f, 120.f, 340.f, 430.f, true, 380.f, 1.0f,
 		{{Bm("listener_rake", Clip::SlashR, Cue::DrawBack, 1.70f, 220.f, 220.f, {Arc(0.64f, 0.78f, 100.f, -70.f, 400.f, 15.f, 22.f), Arc(1.02f, 1.16f, -100.f, 70.f, 400.f, 16.f, 24.f)}), 0.f, 480.f, 3.f, 0},
 			{Bm("listener_pick", Clip::HeavyDown, Cue::RaisedArms, 1.75f, 60.f, 190.f, {DiscS(0.96f, 1.08f, 260.f, 190.f, 24.f, 42.f, U | H)}), 0.f, 560.f, 2.0f, 0},

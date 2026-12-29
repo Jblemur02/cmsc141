@@ -3,6 +3,7 @@
 #include "rig.h"
 #include "ab/Cast.h"
 #include "ab/Fx.h"
+#include <array>
 #include <cstring>
 #include <functional>
 #include <set>
@@ -73,28 +74,30 @@ static void Fair()
 		}
 		CHECKM(real >= 5 && cues.size() >= 5, "%s has %d attacks with %zu warnings", b.name, real, cues.size());
 		CHECKM(clips.size() >= 3 || who == Boss::SandAuditor, "%s does not repeat one swing", b.name);
-		CHECK(std::strlen(b.lesson) > 60);
+		CHECKM(std::strlen(b.lesson) > 60 && std::strlen(b.lesson) < 165, "%s: the lesson fits its two lines (%zu)", b.name, std::strlen(b.lesson));
 	}
 	// Wherever she waits without answering, they find her. There is no corner to stand in.
 	for (const Boss who : kReed)
 	{
 		for (const float radius : kWide)
 		{
-			int safe = 0;
+			int safe = 0; float worst = 0.f;
 			for (int k = 0; k < 5; ++k)
 			{
 				Scene s(static_cast<uint32_t>(k + 1)); s.Begin(who, radius);
 				const Vec3 at = k ? YawDir(90.f * static_cast<float>(k) + 20.f) * (radius * 0.96f) : Vec3();
 				float longest = 0.f, since = 0.f;
+				s.in.crouched = who == Boss::CaveListener && k % 2 == 1;    // not even by being quiet
 				for (float t = 0.f; t < 75.f; t += 1.f / 60.f)
 				{
 					s.d.hero.pos = {at.x, at.y, s.d.hero.pos.z}; s.d.hero.hp = 100.f; s.d.hero.heals = 4;
 					const int before = s.seen[Ev::HeroHit]; s.Tick();
 					since = s.seen[Ev::HeroHit] > before ? 0.f : since + 1.f / 60.f; longest = std::max(longest, since);
 				}
-				safe += longest > 32.f;
+				safe += longest > 25.f; worst = std::max(worst, longest);
 			}
-			CHECKM(safe == 0, "%s leaves no quiet corner in a circle of %.0f m (%d of 5)", GetBoss(who).name, D(radius / 100.f), safe);
+			CHECKM(safe == 0, "%s leaves no quiet corner in a circle of %.0f m (%d of 5, %.0f s)", GetBoss(who).name, D(radius / 100.f), safe, D(worst));
+			std::printf("%-16s finds whoever only waits within %.0f s\n", GetBoss(who).id, D(worst));
 		}
 	}
 }
@@ -719,13 +722,82 @@ static void Saddle()
 	}
 }
 
+// ---- What can be read off a body
+
+/** Heights of the drawn figure, and where both hands are, at the height of every warning. */
+static void Bodies()
+{
+	std::set<Look> looks; std::set<Gear> hands; std::vector<std::array<float, 6>> shapes;
+	for (const Boss who : kReed)
+	{
+		const BossDef& b = GetBoss(who); const Look l = LookOf(who); const FigureDef& d = GetFigure(l);
+		CHECKM(looks.insert(l).second, "%s has a body of its own (%s)", b.name, d.id);
+		CHECKM(d.main != Gear::None && hands.insert(d.main).second, "%s carries something nobody else carries", b.name);
+		// Standing: as tall and as wide as the rules say it is, near enough that no blow passes through thin air.
+		Animator a; a.Reset(l); PoseInput in; in.main = d.main; in.off = d.off; in.hands = d.hands; for (int i = 0; i < 60; ++i) { a.Tick(1.f / 60.f, in); }
+		float top = 0.f, low = 1e9f, wide = 0.f, deep = 0.f, mass = 0.f, high = 0.f; size_t points = 0;
+		for (int j = 0; j < kJoints; ++j)
+		{
+			if (j == static_cast<int>(Joint::Grip) || j == static_cast<int>(Joint::GripL)) { continue; }
+			const Frame3& f = a.joints[static_cast<size_t>(j)];
+			for (const MeshPart& m : d.parts[static_cast<size_t>(j)].parts) { for (const Vec3& v : m.pos) { const Vec3 q = f.Apply(v * d.scale); top = std::max(top, q.z); low = std::min(low, q.z); wide = std::max(wide, std::fabs(q.y)); deep = std::max(deep, std::fabs(q.x)); mass += std::fabs(q.y); high += q.z; ++points; } }
+		}
+		CHECKM(points > 200 && top > b.height * 0.8f && top < b.height * 1.35f && low > -30.f, "%s stands %.0f cm for %.0f in the rules, lowest %.0f", b.name, D(top), D(b.height), D(low));
+		CHECKM(wide > b.radius * 0.6f && wide < b.radius * 3.2f, "%s is %.0f cm wide for a radius of %.0f", b.name, D(wide * 2.f), D(b.radius));
+		const float n = static_cast<float>(std::max<size_t>(points, 1)); shapes.push_back({top / 100.f, wide / top * 2.f, deep / top * 2.f, mass / n / top * 6.f, high / n / top * 3.f, d.scale});
+		// Two warnings that mean two answers must not look the same: by then the hands are somewhere else.
+		std::vector<std::pair<const char*, std::array<Vec3, 3>>> poses; std::vector<Cue> cues;
+		for (const BossMove& m : b.moves)
+		{
+			if (m.move.strikes.empty() || m.weight <= 0.f) { continue; }
+			Animator p; p.Reset(l); PoseInput at = in; at.act = Act::Attack; at.move = &m.move;
+			for (int i = 0; i <= 60; ++i) { at.t = m.move.FirstHit() * 0.7f * static_cast<float>(i) / 60.f; p.Tick(1.f / 60.f, at); }
+			poses.push_back({m.move.id, {p.joints[static_cast<size_t>(Joint::Grip)].pos, p.joints[static_cast<size_t>(Joint::GripL)].pos, p.joints[static_cast<size_t>(Joint::Head)].pos}}); cues.push_back(m.move.cue);
+		}
+		for (size_t i = 0; i < poses.size(); ++i)
+		{
+			for (size_t k = i + 1; k < poses.size(); ++k)
+			{
+				if (cues[i] == cues[k]) { continue; }
+				float off = 0.f; for (size_t h = 0; h < 3; ++h) { off = std::max(off, Dist(poses[i].second[h], poses[k].second[h])); }
+				CHECKM(off > 18.f, "%s and %s cannot be told apart (%.0f cm)", poses[i].first, poses[k].first, D(off));
+			}
+		}
+	}
+	for (size_t i = 0; i < shapes.size(); ++i) { for (size_t k = i + 1; k < shapes.size(); ++k) { float off = 0.f; for (size_t h = 0; h < 6; ++h) { off += std::fabs(shapes[i][h] - shapes[k][h]); } CHECKM(off > 0.5f, "%s and %s have the same outline (%.2f)", GetBoss(kReed[i]).name, GetBoss(kReed[k]).name, D(off)); } }
+	// The six weapons in the hand: each a thing of its own, and none longer than the arc it cuts.
+	for (int w = static_cast<int>(Weapon::SluiceFork); w <= static_cast<int>(Weapon::HollowPicks); ++w)
+	{
+		const WeaponDef& d = GetWeapon(static_cast<Weapon>(w)); const KitMesh& g = GetGear(static_cast<Gear>(w)); float far_ = 0.f; for (const MeshPart& m : g.parts) { for (const Vec3& v : m.pos) { far_ = std::max(far_, Len(v)); } }
+		CHECKM(g.Triangles() > 400 && g.Triangles() < 5000 && far_ > 40.f && far_ < std::max(d.heavy.strikes[0].reach, 200.f), "%s: %zu triangles, %.0f cm long", d.name, g.Triangles(), D(far_));
+	}
+}
+
+/** Won, carried, awake, counted and saved: the way one of these weapons goes through the whole game. */
+static void Trophy()
+{
+	Rig r; r.g.NewGame(); r.g.SkipIntro(); r.g.view = {};
+	r.g.atShrine = "shrine-crownreach"; CHECK(!r.g.Equip(1, Weapon::SluiceFork));
+	r.g.prog.AwardBoss(Boss::LockWarden); CHECK(r.g.prog.Owns(Weapon::SluiceFork) && r.g.Equip(1, Weapon::SluiceFork)); r.g.atShrine.clear();
+	r.Teleport(OnLand(300.f, 100.f), 0.f); r.Run(0.5f); r.Clear(60.f);
+	{ Pad p; p.swap = true; r.Tick(p); r.Run(0.6f); } CHECK(r.g.duel.hero.Current() == Weapon::SluiceFork);
+	std::vector<int> ids; for (int i = 0; i < 3; ++i) { const Vec3 at = r.g.stride.pos + Vec3(560.f + 170.f * static_cast<float>(i), 30.f * static_cast<float>(i - 1), 0.f); ids.push_back(r.g.duel.AddFoe(Foe::Watchman, {at.x, at.y, World::Height(at.x, at.y)}, 90.f, 1)); Fighter* f = r.g.duel.Find(ids.back()); f->hp = f->maxHp = 900.f; f->cool = 99.f; }
+	r.g.duel.hero.charges = 3; { Pad p; p.awaken = true; r.Tick(p); r.Run(0.6f); } CHECK(r.g.duel.hero.Awake(Weapon::SluiceFork));
+	int up = 0;
+	for (int go = 0; go < 3 && up < 3; ++go) { r.g.stride.yaw = 0.f; { Pad p; p.heavy = true; r.Tick(p); } for (int i = 0; i < 110; ++i) { r.Tick(); int now = 0; for (const int id : ids) { const Fighter* f = r.g.duel.Find(id); now += f && f->act == Act::Lifted; } up = std::max(up, now); } }
+	const int w = static_cast<int>(Weapon::SluiceFork); CHECKM(up == 3 && r.g.prog.mastery[w].best >= 3, "%d afloat through the keys, the trial stands at %d", up, r.g.prog.mastery[w].best);
+	r.g.prog.mastery[w].foes = 5; r.g.prog.mastery[w].counter = true; r.g.prog.mastery[w].modifier = 1; for (const int id : ids) { if (Fighter* f = r.g.duel.Find(id)) { f->hp = 0.f; } } r.g.duel.ClearFoes(0); r.Run(6.f);
+	std::string err; const std::string text = r.g.SaveText(); CHECK(r.g.LoadGame(text, "", err));
+	CHECK(r.g.prog.Has(Boss::LockWarden) && r.g.prog.slots[1] == Weapon::SluiceFork && r.g.prog.mastery[w].best >= 3 && r.g.prog.mastery[w].modifier == 1);
+}
+
 int main(int argc, char** argv)
 {
 	gJson = ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Data/Afterbell-Skills.json");
 	const std::string only = argc > 1 ? argv[1] : "";
 	struct Part { const char* name; void (*run)(); };
-	const Part parts[] = {{"fair", Fair}, {"rough", Rough}, {"locks", Locks}, {"baskets", Baskets}, {"volleys", Volleys}, {"herd", Herd}, {"cracks", Cracks}, {"stones", Stones}, {"contest", Contest},
-		{"fork", Fork}, {"whip", Whip}, {"ledger", Ledger}, {"crook", Crook}, {"ram", Ram}, {"picks", Picks}, {"extras", Extras}, {"place", Place}, {"saddle", Saddle}};
+	const Part parts[] = {{"bodies", Bodies}, {"fair", Fair}, {"rough", Rough}, {"locks", Locks}, {"baskets", Baskets}, {"volleys", Volleys}, {"herd", Herd}, {"cracks", Cracks}, {"stones", Stones}, {"contest", Contest},
+		{"fork", Fork}, {"whip", Whip}, {"ledger", Ledger}, {"crook", Crook}, {"ram", Ram}, {"picks", Picks}, {"extras", Extras}, {"place", Place}, {"saddle", Saddle}, {"trophy", Trophy}};
 	for (const Part& p : parts) { if (only.empty() || only == p.name) { p.run(); } }
 	return Done("reed");
 }
