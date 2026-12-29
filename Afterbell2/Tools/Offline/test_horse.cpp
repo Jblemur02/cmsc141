@@ -76,7 +76,7 @@ static void Test(Mount who)
 		const float want = 4.f * g.pace / HorseRig::Reach(g.pace, who) * 8.f;
 		bow[gait] = up - dn; once[gait] = static_cast<float>(gaps) / (g.pace / HorseRig::Reach(g.pace, who) * 8.f); ++gait;
 		std::printf("  %-8s %-7s slip %.2f cm a frame, %d beats, %d%% in the air, back bends %.0f degrees\n", id, g.name, static_cast<double>(slid), beats, floats * 100 / frames, static_cast<double>(up - dn));
-		CHECKM(slid < 4.f, "%s %s: feet hold the ground (%.2f cm in a frame)", id, g.name, static_cast<double>(slid));
+		CHECKM(slid < (g.pace < 200.f ? 0.45f : 1.8f), "%s %s: feet hold the ground (%.2f cm in a frame)", id, g.name, static_cast<double>(slid));       // at a walk the ground passes at 2.5 cm a frame, so a slip shows sooner
 		CHECKM(stretch < 0.05f, "%s %s: bones keep their length (%.3f)", id, g.name, static_cast<double>(stretch));
 		CHECKM(off < 0.002f, "%s %s: bones are sound (%.4f)", id, g.name, static_cast<double>(off));
 		CHECKM(low > -3.f, "%s %s: feet stay out of the ground (%.1f)", id, g.name, static_cast<double>(low));
