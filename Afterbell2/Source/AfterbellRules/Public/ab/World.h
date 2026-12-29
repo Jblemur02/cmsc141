@@ -27,7 +27,7 @@ constexpr float kTideEdge = -1000.f * kM, kTideFade = 100.f * kM; // north of th
 enum class Layer : uint8_t
 {
 	Always, RoofShut, RoofOpen, DocksDark, DocksLit, TideHigh, FurnaceBlocked, FurnaceClear, ChoirLost, ChoirFound,
-	BridgeFallen, BridgeRaised, CourtSealed, CourtOpen, CityBefore, CityForgets, FerryGone, Mill, MillFixed, BrazierCold, BrazierLit, Count
+	BridgeFallen, BridgeRaised, CourtSealed, CourtOpen, CityBefore, CityForgets, FerryGone, Mill, MillFixed, BrazierCold, BrazierLit, SnareSet, SnareCut, BeaconDark, BeaconLit, Count
 };
 constexpr int kLayers = static_cast<int>(Layer::Count);
 AFTERBELLRULES_API const char* LayerName(Layer l);
@@ -181,6 +181,8 @@ public:
 	Region building = Region::Crownreach;
 	void BuildOutposts();
 	void BuildMarks();
+	/** Fallen trees, shoals and the rest of the ground that asks for the right mount. */
+	void BuildByways();
 };
 /** Vec3 in metres with height taken from the terrain plus a lift. */
 AFTERBELLRULES_API Vec3 OnLand(float mx, float my, float lift = 0.f);

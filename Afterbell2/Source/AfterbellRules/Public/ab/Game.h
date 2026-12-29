@@ -1,5 +1,6 @@
 #pragma once
 #include "ab/Duel.h"
+#include "ab/Going.h"
 #include "ab/Lens.h"
 #include "ab/Progress.h"
 #include "ab/Quests.h"
@@ -24,7 +25,7 @@ struct Pad
 	float pointX = 0.f, pointY = 0.f; // pointer movement inside a wheel, right and up
 };
 
-enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open };
+enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open, Greet };
 struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
 
 enum class Phase : uint8_t { Title, Intro, Play, Dead };
@@ -36,6 +37,27 @@ struct Post
 	bool out = false, rang = false, cut = false, helped = false, captain = true;
 	float toll = 0.f, relief = 0.f, wait = 0.f;
 	int runner = -1, alive = 0, aware = 0;
+};
+
+/** The first time with an animal that belongs to nobody yet. Game::guest is its body. */
+struct Meeting
+{
+	Mount who = Mount::Count;
+	std::string quest;                   // the quest that it waits for, if any
+	Vec3 at;                             // where it was found
+	float faces = 0.f;
+	float trust = 0.f;                   // 0 to 1, grows while she is still
+	float wait = 0.f, look = 0.f;
+	bool free = false;                   // it can come closer: nothing holds it any more
+	bool told = false;
+	bool On() const { return who != Mount::Count; }
+};
+/** Where Introduce put an animal. It stays there through journeys, rests and deaths until it is won. */
+struct Haunt
+{
+	bool on = false;
+	Vec3 at;
+	float faces = 0.f;
 };
 
 /** A running trial or practice bout. */
@@ -74,6 +96,10 @@ public:
 	float phaseT = 0.f;
 
 	Steed steed;
+	Steed guest;                         // the one that leaves when another is called, or that waits to be met
+	Meeting meet;
+	Haunt waits[kMounts];
+	Footing footing;                     // what the ground is to whoever walks on it, and the mount's wind
 	int wheel = 0;                       // 0 closed, 1 elements, 2 mounts
 	float wheelX = 0.f, wheelY = 0.f;    // pointer inside the wheel, -1 to 1
 	int wheelPick = -1;                  // sector under the pointer, clockwise from the top
@@ -151,6 +177,14 @@ public:
 	Vec3 HeroVelocity() const;
 	Vec3 HeroExtra() const { return stride.Riding() ? Vec3() : (duel.hero.vel + duel.hero.push) * duel.MotionScale() + brush; }
 	bool Riding() const { return steed.state == Ride::Ridden; }
+	/**
+	 * Puts an animal in the world for its first meeting: it stands there, comes closer when Ren keeps still, and is hers
+	 * once she holds out a hand. Saves do not hold it. A quest whose last step is Goal::Befriend needs no call, and its animal
+	 * is there again after loading.
+	 */
+	void Introduce(Mount m, const Vec3& at, float facing);
+	/** The reward itself: the mount answers from now on, its quest is finished and the game is saved. */
+	void Grant(Mount m);
 	/** No threats, both feet down. Refunds, travel and loadouts ask for this. */
 	bool SafeGround() const;
 
@@ -207,6 +241,12 @@ private:
 	void Unseat(const Vec3& horse, float facing);
 	bool SaddleStrike();
 	void Steeds(float dt);
+	void SendOff();
+	void Meetings(float dt);
+	/** Gives the nearest animal that waits to be met a body. There is only one at a time. */
+	void Appear();
+	bool MeetPrompt();
+	bool Clear(const Vec3& a, const Vec3& b) const;
 	void Shade(float dt, const Pad& pad);
 	void Bodies();
 	void PutDown();

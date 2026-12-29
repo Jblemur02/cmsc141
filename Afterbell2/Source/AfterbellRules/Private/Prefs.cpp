@@ -43,7 +43,7 @@ const BindDef& GetBind(Bind b)
 		{"art1", "Spirit art 1", "One", "Gamepad_DPad_Up", ""}, {"art2", "Spirit art 2", "Two", "Gamepad_DPad_Right", ""}, {"art3", "Spirit art 3", "Three", "Gamepad_DPad_Down", ""}, {"art4", "Spirit art 4", "Four", "Gamepad_DPad_Left", ""},
 		{"skills", "Skill map", "K", "", "From the pause menu"}, {"map", "Map", "M", "Gamepad_Special_Left", ""}, {"pause", "Pause", "Escape", "Gamepad_Special_Right", ""},
 		{"sheathe", "Sheathe", "Y", "", "Guard and swap together"}, {"next", "Next target", "MouseScrollUp", "", "Flick the right stick"}, {"prev", "Previous target", "MouseScrollDown", "", "Flick the right stick"},
-		{"mount", "Horse. Hold to choose", "V", "", "Guard and interact together"}, {"element", "Element. Hold to choose", "T", "", "Guard and heavy together"},
+		{"mount", "Mount. Hold to choose", "V", "", "Guard and interact together"}, {"element", "Element. Hold to choose", "T", "", "Guard and heavy together"},
 		{"takedown", "Takedown. Hold to spare", "G", "", "Interact behind a guard, heavy attack while riding"}, {"lure", "Throw a stone", "B", "", "Guard and lock on together"},
 		{"gear", "Gear", "I", "", "From the pause menu"}};
 	return t[static_cast<int>(b)];

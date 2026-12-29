@@ -77,4 +77,19 @@ void ThornHedgePiece(Builder& b);
 void OilJarPiece(Builder& b);
 void RootPiece(Builder& b, bool down);
 void RampartPiece(Builder& b, bool ice);
+
+// Trails.cpp
+void FallenTreePiece(Builder& b);
+void LongCedarPiece(Builder& b);
+void ShoalPiece(Builder& b);
+void MudBankPiece(Builder& b);
+void ScreePiece(Builder& b);
+void WithyPiece(Builder& b);
+void WithyLitPiece(Builder& b);
+void BeaconPiece(Builder& b);
+void BeaconLitPiece(Builder& b);
+void SkerryPiece(Builder& b);
+void SnarePiece(Builder& b);
+void SnareCutPiece(Builder& b);
+void TrailMarkPiece(Builder& b);
 } // namespace ab

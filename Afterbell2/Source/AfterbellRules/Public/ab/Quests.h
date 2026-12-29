@@ -4,7 +4,7 @@
 
 namespace ab
 {
-enum class Goal : uint8_t { Reach, Talk, Use, Clear, Slay, SlayAny, Bells, Race, Guide, Deliver, Choose };
+enum class Goal : uint8_t { Reach, Talk, Use, Clear, Slay, SlayAny, Bells, Race, Guide, Deliver, Choose, Befriend };   // Befriend: the target is a mount's id
 enum class QuestKind : uint8_t { Main, Deed, Side };
 
 struct QuestStep
@@ -34,6 +34,10 @@ struct QuestDef
 	std::vector<std::string> quiet;      // encounters that no longer appear
 	std::string stop;                    // unlocked travel stop
 	int heals = 0;                       // extra healing charges
+	int mount = -1;                      // the Mount this quest is about. End such a quest with a Befriend step
+	Vec3 stands;                         // where that animal waits to be met, and which way it looks
+	float faces = 0.f;
+	bool early = false;                  // it can be seen there before the quest has come that far
 };
 
 enum class NoteKind : uint8_t { Toast, Title, Quest, QuestDone, Reward, Talk, Denied, Save, Hint, Choice, Ending };
@@ -74,6 +78,7 @@ public:
 	/** Uses a lamp, winch, vent, relic or chorister. Returns false when nothing needed it. */
 	bool Use(const Thing& t, bool tideHigh);
 	void Cleared(const std::string& encounter);
+	void Befriended(const std::string& mount);
 	void Beaten(Boss b);
 	void BellRung();
 	void Choose(Ending e);

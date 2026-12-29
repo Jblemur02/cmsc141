@@ -1382,6 +1382,9 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::StonePlate, "StonePlate", StonePlatePiece); Put(Piece::CrackedSlab, "CrackedSlab", CrackedSlabPiece); Put(Piece::RootBank, "RootBank", RootBankPiece); Put(Piece::LensStand, "LensStand", LensStandPiece); Put(Piece::StoneStep, "StoneStep", StoneStepPiece); Put(Piece::Loft, "Loft", LoftPiece);
 		Put(Piece::FieldStone, "FieldStone", FieldStonePiece); Put(Piece::MillWheel, "MillWheel", MillWheelPiece); Put(Piece::LiftStone, "LiftStone", LiftStonePiece); Put(Piece::OrchardWell, "OrchardWell", OrchardWellPiece); Put(Piece::LampTower, "LampTower", LampTowerPiece);
 		Put(Piece::ThornHedge, "ThornHedge", ThornHedgePiece); Put(Piece::OilJar, "OilJar", OilJarPiece); Put(Piece::RootUp, "RootUp", [](B& b) { RootPiece(b, false); }); Put(Piece::RootDown, "RootDown", [](B& b) { RootPiece(b, true); }); Put(Piece::Rampart, "Rampart", [](B& b) { RampartPiece(b, false); }); Put(Piece::IceWall, "IceWall", [](B& b) { RampartPiece(b, true); });
+		Put(Piece::FallenTree, "FallenTree", FallenTreePiece); Put(Piece::LongCedar, "LongCedar", LongCedarPiece); Put(Piece::Shoal, "Shoal", ShoalPiece); Put(Piece::MudBank, "MudBank", MudBankPiece); Put(Piece::Scree, "Scree", ScreePiece);
+		Put(Piece::Withy, "Withy", WithyPiece); Put(Piece::WithyLit, "WithyLit", WithyLitPiece); Put(Piece::Beacon, "Beacon", BeaconPiece); Put(Piece::BeaconLit, "BeaconLit", BeaconLitPiece); Put(Piece::Skerry, "Skerry", SkerryPiece);
+		Put(Piece::Snare, "Snare", SnarePiece); Put(Piece::SnareCut, "SnareCut", SnareCutPiece); Put(Piece::TrailMark, "TrailMark", TrailMarkPiece);
 		Put(Piece::Lamp, "Lamp", [](B& b) { LampOf(b, false); }); Put(Piece::LampLit, "LampLit", [](B& b) { LampOf(b, true); });
 	}
 	return list[static_cast<int>(p)];

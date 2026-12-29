@@ -385,9 +385,9 @@ void Game::Ice(float dt)
 		const float z = probe->Ground(p + Vec3(0.f, 0.f, 150.f), 500.f);
 		if (z > -1e8f) { p.z = z; }
 		events.push_back({Ev::Thaw, stride.pos, {}, -1, 1, 0.f, "ashore"});
-		const Steed waits = steed;
+		const Steed left = steed;
 		Place(p, far_ ? m.yaw : m.yaw + 180.f);
-		if (waits.state == Ride::Waiting) { steed = waits; }
+		if (left.state == Ride::Waiting) { steed = left; }
 		marks.footing = 0.f; marks.leg = -1; marks.bank = -1;
 		Say(NoteKind::Toast, "The ice gave way", "The river sets Ren down on the bank.");
 	}

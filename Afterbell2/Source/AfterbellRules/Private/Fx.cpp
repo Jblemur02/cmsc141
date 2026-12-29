@@ -105,6 +105,9 @@ void Effects::Hoop(const Vec3& at, float r0, float r1, float life, float width, 
 	if (loops.size() < 64) { loops.push_back(l); }
 }
 
+/** Step::Breath carries who breathes in its whole part and how hard in the rest. */
+static float Effort(float v) { return v - std::floor(v); }
+
 void Effects::Tick(float dt, const Game& g, const Cast& cast)
 {
 	clock += dt;
@@ -114,7 +117,23 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		// Water jumps up round a hoof, ahead of it most of all. Dry ground gives dust.
 		const float k = Clamp01(h.speed / 1500.f) * Clamp(h.force, 0.4f, 1.3f);
 		if (k < 0.12f) { continue; }
-		if (!h.wet) { Puff(h.pos + up * 8.f, 1 + static_cast<int>(3.f * k), 16.f + 22.f * k, {kDust.r, kDust.g, kDust.b, kDust.a * 0.55f}, 90.f + 130.f * k); continue; }
+		if (h.on == Stuff::Mud || h.on == Stuff::Snow || (h.on == Stuff::Sand && !h.wet))
+		{
+			// Soft ground is thrown, not raised: clods, powder or a spray of sand behind the foot.
+			const Tint c = h.on == Stuff::Mud ? Tint{0.060f, 0.045f, 0.034f, 0.9f} : h.on == Stuff::Snow ? Tint{0.72f, 0.77f, 0.82f, 0.8f} : Tint{0.40f, 0.33f, 0.24f, 0.7f};
+			const Vec3 back = Norm(Flat(g.stride.vel), {1.f, 0.f, 0.f}) * -1.f;
+			for (int i = 0; i < static_cast<int>(3.f + 11.f * k) && motes.size() < 900; ++i)
+			{
+				Mote m;
+				const Vec3 out = YawDir(Rand(0.f, 360.f));
+				m.p = h.pos + out * Rand(2.f, 9.f) + up * 3.f; m.v = out * Rand(30.f, 120.f) + back * (h.speed * Rand(0.02f, 0.16f)) + up * Rand(80.f, 150.f + 170.f * k);
+				m.life = Rand(0.25f, 0.55f); m.size = h.on == Stuff::Mud ? Rand(1.2f, 3.4f) : Rand(0.8f, 2.f); m.fall = 980.f; m.drag = 0.6f; m.c = c;
+				motes.push_back(m);
+			}
+			if (h.on != Stuff::Mud) { Puff(h.pos + up * 9.f, 1 + static_cast<int>(3.f * k), 18.f + 24.f * k, {c.r, c.g, c.b, 0.20f}, 90.f + 120.f * k); }
+			continue;
+		}
+		if (!h.wet) { if (h.on != Stuff::Wood || h.force > 0.9f) { Puff(h.pos + up * 8.f, 1 + static_cast<int>(3.f * k), 16.f + 22.f * k, {kDust.r, kDust.g, kDust.b, kDust.a * 0.55f}, 90.f + 130.f * k); } continue; }
 		const Vec3 way = Norm(Flat(g.stride.vel), {1.f, 0.f, 0.f});
 		for (int i = 0; i < static_cast<int>(6.f + 22.f * k) && motes.size() < 900; ++i)
 		{
@@ -215,6 +234,11 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		case Step::Mount: Puff(s.pos, 5, 22.f, kDust, 120.f); break;
 		case Step::Dismount: Puff(s.pos, 5, 24.f, kDust, 150.f); break;
 		case Step::Rear: Puff(s.pos + YawDir(g.steed.yaw) * 150.f + up * 150.f, 5, 12.f, {0.80f, 0.86f, 0.88f, 0.35f}, 70.f); break;
+		case Step::Shy: Puff(s.pos + up * 6.f, 6, 24.f, kDust, 150.f); break;
+		case Step::Breath:
+			// Seen in the cold, and anywhere once the animal is working hard.
+			if (World::RegionAt(s.pos) == Region::WhiteCrown || Effort(s.v) > 0.42f) { Puff(s.pos, 2 + static_cast<int>(3.f * Effort(s.v)), 9.f + 9.f * Effort(s.v), {0.80f, 0.86f, 0.88f, 0.10f + 0.16f * Effort(s.v)}, 40.f); }
+			break;
 		case Step::Splash: Puff(s.pos, 12, 34.f, {0.55f, 0.66f, 0.70f, 0.5f}, 320.f); Hoop(s.pos + up * 2.f, 20.f, 160.f, 0.7f, 8.f, {0.8f, 1.1f, 1.2f, 0.7f}); break;
 		default: break;
 		}
@@ -430,7 +454,7 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 		if (std::fabs(t.pos.x - eye.x) > 5000.f || std::fabs(t.pos.y - eye.y) > 5000.f || !g.ThingShown(i)) { continue; }
 		const float pulse = 0.7f + 0.3f * std::sin(clock * 2.4f + static_cast<float>(i));
 		if (t.kind == ThingKind::HiddenShrine && !g.prog.hidden.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 70.f), 34.f * pulse, {0.8f, 2.6f, 2.8f, 0.7f}, right, up); }
-		if (t.kind == ThingKind::Discovery && !g.prog.notes.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 60.f), 20.f * pulse, {2.8f, 2.2f, 1.1f, 0.8f}, right, up); }
+		if (t.kind == ThingKind::Discovery && t.reach > 0.f && !g.prog.notes.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 60.f), 20.f * pulse, {2.8f, 2.2f, 1.1f, 0.8f}, right, up); }
 		if (t.kind == ThingKind::Source)
 		{
 			// An element that still sleeps breathes in its own colour.

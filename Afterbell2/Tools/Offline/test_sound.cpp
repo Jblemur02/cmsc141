@@ -54,6 +54,46 @@ int main(int argc, char** argv)
 		for (int v = 0; v < static_cast<int>(Step::Count); ++v) { CHECKM(Hear(StepEvent{static_cast<Step>(v), {}, 0.f}).sound >= 0, "step %d is silent", v); }
 		for (int r = 0; r < static_cast<int>(Region::Count); ++r) { for (const bool boss : {false, true}) { for (const bool danger : {false, true}) { const Score s = ScoreFor(static_cast<Region>(r), false, boss, danger, 0.f); CHECK(s.ambience >= 0 && s.music >= 0 && Sounds()[static_cast<size_t>(s.music)].loop); } } for (int k = 0; k < 6; ++k) { CHECK(Footfall(static_cast<Region>(r), 0, 400.f, k > 3).sound >= 0); } }
 		CHECK(ScoreFor(Region::Crownreach, true, false, false, 0.f).music == FindSound("title"));
+		// Mounts: every ground answers in its own voice, paws are not hooves, and each animal has a call of its own.
+		std::set<int> calls;
+		for (int m = 0; m < kMounts; ++m)
+		{
+			const Mount who = static_cast<Mount>(m);
+			const bool paw = who == Mount::Rill || who == Mount::Veil;
+			std::set<std::string> grounds;
+			for (int on = 0; on < static_cast<int>(Stuff::Count); ++on)
+			{
+				const Heard h = Hoofbeat(who, static_cast<Stuff>(on), 900.f);
+				CHECKM(h.sound >= 0, "%s is silent on ground %d", GetMount(who).name, on);
+				if (h.sound < 0) { continue; }
+				std::string id = Sounds()[static_cast<size_t>(h.sound)].id;
+				id = id.substr(0, id.size() - 1);                   // without the letter of the take
+				grounds.insert(id);
+				if (on <= static_cast<int>(Stuff::Soft)) { CHECKM((id.compare(0, 4, "paw_") == 0) == paw, "%s walks on %s", GetMount(who).name, id.c_str()); }
+			}
+			CHECKM(grounds.size() >= (paw ? 6u : 7u), "%s has %zu grounds", GetMount(who).name, grounds.size());
+			const Heard call = Hear(StepEvent{Step::Rear, {}, static_cast<float>(m)});
+			CHECKM(call.sound >= 0 && calls.insert(call.sound).second, "%s has no call of its own", GetMount(who).name);
+			// Breath tells how hard: the whole part is the animal, the rest the effort.
+			const Heard calm = Hear(StepEvent{Step::Breath, {}, static_cast<float>(m) + 0.1f}), blown = Hear(StepEvent{Step::Breath, {}, static_cast<float>(m) + 0.9f});
+			CHECKM(calm.sound >= 0 && blown.volume > calm.volume * 2.f, "%s breathes alike at rest and blown", GetMount(who).name);
+		}
+		CHECK(Hoofbeat(Mount::Veil, Stuff::Soft, 900.f).volume < Hoofbeat(Mount::Sable, Stuff::Soft, 900.f).volume * 0.7f);
+		// Heard side by side, the six calls and a hoof and a paw on the same stone differ.
+		{
+			std::vector<std::string> pairs = {"hoof_a", "paw_hard_a", "hoof_soft_a", "paw_a"};
+			for (int m = 0; m < kMounts; ++m) { pairs.push_back(std::string("call_") + GetMount(static_cast<Mount>(m)).id); }
+			for (size_t i = 0; i < pairs.size(); ++i)
+			{
+				for (size_t j = i + 1; j < pairs.size(); ++j)
+				{
+					const std::vector<float> x = RenderSound(FindSound(pairs[i]), rate), y = RenderSound(FindSound(pairs[j]), rate);
+					double xy = 0, xx = 0, yy = 0;
+					for (size_t k = 0; k < std::min(x.size(), y.size()); ++k) { xy += static_cast<double>(x[k]) * y[k]; xx += static_cast<double>(x[k]) * x[k]; yy += static_cast<double>(y[k]) * y[k]; }
+					CHECKM(xx > 0 && yy > 0 && std::fabs(xy) / std::sqrt(xx * yy) < 0.9, "%s and %s sound alike", pairs[i].c_str(), pairs[j].c_str());
+				}
+			}
+		}
 	}
 	return Done("sound");
 }

@@ -131,7 +131,9 @@ enum class Piece : uint8_t
 	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Reeds,
 	// What the elements work on, the far shore's sources, and what the powers put up. Fieldworks.cpp.
 	MillTower, MillSails, BronzeSwitch, GateFrame, Portcullis, VineCurtain, FordPost, IceSlab, IceCracked, Raft, StonePlate, CrackedSlab, RootBank, RootUp, RootDown, LensStand, StoneStep, FieldStone,
-	MillWheel, LiftStone, OrchardWell, LampTower, Rampart, IceWall, ThornHedge, OilJar, Loft, Count
+	MillWheel, LiftStone, OrchardWell, LampTower, Rampart, IceWall, ThornHedge, OilJar, Loft,
+	// Ground for the right mount, and its marks. Trails.cpp says what each asks for.
+	FallenTree, LongCedar, Shoal, MudBank, Scree, Withy, WithyLit, Beacon, BeaconLit, Skerry, Snare, SnareCut, TrailMark, Count
 };
 constexpr int kPieces = static_cast<int>(Piece::Count);
 struct KitMesh

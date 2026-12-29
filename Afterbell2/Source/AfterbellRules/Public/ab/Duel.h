@@ -13,7 +13,8 @@ struct RayHit
 	float dist = 0.f;
 	uint32_t tags = 0;
 };
-enum SurfaceTag : uint32_t { ST_Rough = 1, ST_NoClimb = 2, ST_Beam = 4, ST_Wire = 8, ST_Mirror = 16, ST_Water = 32, ST_Hot = 64 };
+enum SurfaceTag : uint32_t { ST_Rough = 1, ST_NoClimb = 2, ST_Beam = 4, ST_Wire = 8, ST_Mirror = 16, ST_Water = 32, ST_Hot = 64,
+	ST_Mud = 128, ST_Sand = 256, ST_Scree = 512, ST_Shallow = 1024, ST_Trail = 2048 };   // footing that not every mount takes
 
 /** Everything the rules need to know about solid geometry. Unreal and the offline tests each supply one. */
 struct IWorldProbe

@@ -40,7 +40,7 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 void Game::Place(const Vec3& p, float yaw)
 {
 	stride.Reset(p, yaw);
-	steed.Reset(); wheel = 0;
+	steed.Reset(); guest.Reset(); meet = Meeting(); footing.Fresh(); wheel = 0;
 	duel.hero.pos = p; duel.hero.yaw = yaw; duel.hero.vel = duel.hero.push = {};
 	lens.Snap(p, yaw);
 	lock.Release();
@@ -80,6 +80,7 @@ void Game::NewGame()
 	duel.Reset(0xA57E2u);
 	live.assign(world->encounters.size(), {});
 	taken.clear(); trial = Trial(); notes.clear();
+	for (Haunt& w : waits) { w = Haunt(); }
 	tideHigh = false; tideLeft = kLowTide; rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); travelling = false;
 	ApplyLoadout();
 	duel.Rest();
@@ -115,6 +116,7 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	duel.Reset(0xA57E2u);
 	live.assign(world->encounters.size(), {});
 	taken.clear(); trial = Trial(); notes.clear();
+	for (Haunt& w : waits) { w = Haunt(); }
 	rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); travelling = false;
 	ApplyWorld();
 	ApplyLoadout();
@@ -639,7 +641,7 @@ void Game::FindPrompt()
 	if (choosing) { prompt = {Verb::Choose, -1, "Answer the Ferryman"}; return; }
 	if (duel.InFight() || duel.boss.Active() || trial.On()) { return; }
 	if (load >= 0) { prompt = {Verb::Drop, -1, InReeds(stride.pos) ? "Hide the body" : "Set the body down"}; return; }
-	if (CampPrompt()) { return; }
+	if (CampPrompt() || MeetPrompt()) { return; }
 	float best = 1e9f;
 	for (const Fighter& f : duel.foes)
 	{
@@ -695,6 +697,7 @@ void Game::Interact()
 	if (prompt.verb == Verb::Whistle) { quests.Whistle(stride.pos); steps.push_back({Step::Count, stride.pos, 1.f}); return; }
 	if (prompt.verb == Verb::Carry) { if (Fighter* f = duel.Find(prompt.thing)) { f->carried = true; load = f->id; steps.push_back({Step::Mount, stride.pos}); } return; }
 	if (prompt.verb == Verb::Drop) { PutDown(); return; }
+	if (prompt.verb == Verb::Greet) { Grant(meet.who); return; }
 	if (prompt.verb == Verb::Cut || prompt.verb == Verb::Key || prompt.verb == Verb::Open) { CampUse(); return; }
 	if (prompt.verb == Verb::Asleep && CampPrompt()) { Say(NoteKind::Denied, prompt.text); return; }
 	const Thing& t = world->things[static_cast<size_t>(prompt.thing)];
@@ -898,10 +901,14 @@ void Game::Wheel(float dt, const Pad& pad)
 	if (pick >= kMounts) { return; }
 	const Mount m = static_cast<Mount>(pick);
 	if (!prog.Has(m)) { Say(NoteKind::Denied, std::string(GetMount(m).name) + " does not know you yet", GetMount(m).where); return; }
+	if (Riding() && steed.who != m)
+	{
+		if (stride.Pace() > 700.f) { prog.mount = m; Say(NoteKind::Toast, std::string(GetMount(m).name) + " is next", "Slow down to change mounts."); return; }
+		StepDown();
+	}
 	prog.mount = m;
 	if (Riding()) { return; }
-	if (steed.Out() && steed.who != m) { steed.Reset(); }
-	Whistle();
+	Whistle();                       // which sends the other one off, once it is sure that this one can come
 }
 
 void Game::RideKey()
@@ -925,16 +932,18 @@ void Game::Whistle()
 	const MountDef& m = GetMount(prog.mount);
 	const std::string name = m.name;
 	const auto No = [&](const char* why) { Say(NoteKind::Denied, name + " cannot come", why); };
-	if (duel.boss.Active()) { No("She will not cross into a bell's arena. She waits outside."); return; }
+	if (duel.boss.Active()) { No("No animal crosses into a bell's arena. It waits outside."); return; }
 	if (trial.On()) { No("This trial is run on foot."); return; }
 	if (stride.gait == Gait::Swim) { No("Find dry ground first."); return; }
-	if (steed.state == Ride::Coming && steed.t < 2.f) { return; }
+	if (steed.state == Ride::Coming && steed.who == prog.mount && steed.t < 2.f) { return; }
 	steps.push_back({Step::Call, stride.pos, 1.f});
 	noise = std::max(noise, 2000.f);
 	Vec3 spot;
 	bool reach = false;
 	const float water = World::Height(stride.pos.x, stride.pos.y) > WaterLevel(stride.pos) ? -1e9f : WaterLevel(stride.pos);
-	if (!Steed::FindSpot(*world, *probe, stride.pos, lens.yaw, water, spot, reach)) { No("There is no open ground near enough."); return; }
+	if (!Steed::FindSpot(*world, *probe, stride.pos, lens.yaw, water, spot, reach, ShyOf(prog.mount))) { No("There is no open ground near enough."); return; }
+	if (steed.Out() && steed.who != prog.mount) { SendOff(); }
+	if (guest.who == prog.mount && guest.Out() && !meet.On()) { steed = guest; steed.Wait(guest.pos, guest.yaw); guest.Reset(); }   // called back on its way out
 	steed.who = prog.mount;
 	steed.Come(*world, *probe, spot, lens.yaw, water, !reach);
 	if (!prog.called) { prog.called = true; wantSave = true; }
@@ -1023,7 +1032,7 @@ void Game::Steeds(float dt)
 	const Hero& h = duel.hero;
 	if (Riding())
 	{
-		if (!stride.Riding()) { const Vec3 p = dry; steed.Wait(p, steed.yaw); Say(NoteKind::Toast, std::string(GetMount(steed.who).name) + " will not swim", "She waits where the ground is dry."); }
+		if (!stride.Riding()) { const Vec3 p = dry; steed.Wait(p, steed.yaw); Say(NoteKind::Toast, std::string(GetMount(steed.who).name) + " will not swim", "Waiting where the ground is dry."); }
 		else if (h.act == Act::Dead) { Unseat(stride.pos, stride.yaw); steed.Leave(); }
 		else if (h.act == Act::GuardBroken || h.act == Act::Reel || h.act == Act::Lifted || h.act == Act::Suspended || h.act == Act::Exposed) { const Vec3 p = stride.pos; const float y = stride.yaw; Unseat(p, y); steed.Leave(); }
 		else
@@ -1050,18 +1059,22 @@ void Game::Steeds(float dt)
 	else { crowd = 1e9f; }
 	const Ride before = steed.state;
 	steed.Tick(dt, *world, *probe, stride.pos);
-	if (before == Ride::Coming && steed.state == Ride::Waiting) { steps.push_back({Step::Rear, steed.pos, 0.f}); }
-	// A standing horse is solid enough to walk round.
-	if (steed.state == Ride::Waiting && !h.warping)
+	guest.Tick(dt, *world, *probe, stride.pos);
+	if (phase == Phase::Play) { Meetings(dt); }
+	if (before == Ride::Coming && steed.state == Ride::Waiting) { steps.push_back({Step::Rear, steed.pos, static_cast<float>(steed.who)}); }
+	// A standing horse is solid enough to walk round, whoever it belongs to.
+	for (const Steed* s : {&steed, &guest})
 	{
-		const Vec3 o = Flat(stride.pos - steed.pos), a = YawDir(steed.yaw), r = YawRight(steed.yaw);
+		if (s->state != Ride::Waiting || h.warping) { continue; }
+		const Vec3 o = Flat(stride.pos - s->pos), a = YawDir(s->yaw), r = YawRight(s->yaw);
 		const float x = Dot(o, a), y = Dot(o, r), dx = std::max(std::fabs(x) - 70.f, 0.f), d = std::sqrt(dx * dx + y * y);
-		if (d < 78.f && std::fabs(stride.pos.z - steed.pos.z) < 150.f) { const Vec3 out = Norm(r * y + a * (x > 0.f ? dx : -dx), r); brush += out * std::min((78.f - d) * 14.f, 560.f); }
+		if (d < 78.f && std::fabs(stride.pos.z - s->pos.z) < 150.f) { const Vec3 out = Norm(r * y + a * (x > 0.f ? dx : -dx), r); brush += out * std::min((78.f - d) * 14.f, 560.f); }
 	}
 }
 
 void Game::Weather(float dt)
 {
+	if (!tideHigh && tideLeft > 20.f && tideLeft - dt <= 20.f && here == Region::DrownedHarbor && (footing.on == Going::Shallow || footing.on == Going::Mud)) { Say(NoteKind::Hint, "The tide is turning", "The shallows drown in twenty seconds."); }
 	tideLeft -= dt;
 	if (tideLeft <= 0.f)
 	{
@@ -1184,6 +1197,8 @@ void Game::Tick(float dt, const Pad& pad)
 	if (load >= 0) { si.sprint = si.jump = si.drop = false; }
 	si.runScale = load >= 0 ? 0.42f : duel.InFight() && lockIn ? 0.92f : 1.f;
 	if (hero.chill > 0.f) { si.runScale *= 0.8f; }
+	footing.Tick(dt, steed.who, riding, stride, si);
+	const float puff = riding ? footing.Breathe(dt, stride.Pace(), GetMount(steed.who).gallop) : -1.f;
 	const Wardrobe& worn = prog.wardrobe;
 	si.gripScale = worn.Two(ArmorSet::Mossweave) ? 1.35f : 1.f;
 	si.wade = worn.Two(ArmorSet::ReefGuard) ? 0.85f : 0.5f;
@@ -1203,13 +1218,15 @@ void Game::Tick(float dt, const Pad& pad)
 		steps.push_back(e);
 		if (e.type == Step::PerfectRoll && book.Has(Ability::SecondWind)) { duel.RefreshDodge(); }
 		if (e.type == Step::HardLand) { lens.Shake(0.35f); }
+		if (e.type == Step::Balk) { Say(NoteKind::Denied, std::string(GetMount(steed.who).name) + " will not go on", Refusal(static_cast<uint32_t>(e.v) & ST_Scree ? Going::Scree : Going::Trail)); }
 		if (e.type == Step::WallKick && worn.Four(ArmorSet::HighSilk)) { duel.hero.dive = 2.5f; }
 		if (e.type == Step::Land && worn.Four(ArmorSet::Mossweave) && (stride.floorTags & ST_Beam)) { hush = 1.2f; }
 		float loud = e.type == Step::HardLand ? 1000.f : e.type == Step::Roll || e.type == Step::Land ? 480.f : e.type == Step::Slide ? 420.f : 0.f;
-		loud *= worn.Loudness() * (worn.Two(ArmorSet::HighSilk) ? 0.6f : 1.f);
+		loud *= riding ? HabitOf(steed.who).loud * 1.6f : worn.Loudness() * (worn.Two(ArmorSet::HighSilk) ? 0.6f : 1.f);
 		if (loud > 0.f && hush <= 0.f) { duel.noises.push_back({stride.pos, loud}); }
 	}
 	stride.events.clear();
+	if (puff >= 0.f && stride.Riding()) { steps.push_back({Step::Breath, stride.pos + YawDir(stride.yaw) * 125.f + Vec3(0.f, 0.f, GetMount(steed.who).seat + 14.f), static_cast<float>(steed.who) + puff}); }
 	if (stride.Scripted()) { placed = true; }
 
 	// Combat.
@@ -1227,7 +1244,7 @@ void Game::Tick(float dt, const Pad& pad)
 	hi.lock = lock.id;
 	hi.airborne = !stride.grounded && !owned && !riding;
 	hi.mounted = riding; hi.pace = riding ? stride.Pace() : 0.f;
-	if (riding) { noise = std::max(noise, stride.Pace() > 1300.f ? 1700.f : stride.Pace() > 500.f ? 1000.f : 0.f); }
+	if (riding) { noise = std::max(noise, (stride.Pace() > 1300.f ? 1700.f : stride.Pace() > 500.f ? 1000.f : 0.f) * HabitOf(steed.who).loud); }
 	else if (stride.grounded && !dead) { const float s = Len2D(stride.vel); noise = std::max(noise, s > 640.f ? 950.f : s > 300.f ? 460.f : s > 60.f ? (stride.crouched ? 70.f : 210.f) : 0.f) * (hush > 0.f ? 0.f : worn.Loudness() * (stride.crouched && worn.Two(ArmorSet::NightHeron) ? 0.55f : 1.f)); }
 	hi.crouched = stride.crouched; hi.covered = covered; hi.hanging = stride.gait == Gait::Ledge;
 	hi.seen = covered ? 0.1f : lit * (stride.crouched ? 0.55f : 1.f) * (riding ? 1.3f : Len2D(stride.vel) > 640.f ? 1.15f : Len2D(stride.vel) < 40.f ? 0.85f : 1.f);

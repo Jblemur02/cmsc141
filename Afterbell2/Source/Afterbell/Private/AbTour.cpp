@@ -78,12 +78,14 @@ void UAbTour::Plan()
 			// ride (and is ridden), bolt (lightning at the nearest enemy just before the picture), dial (the element wheel is open), watch (the camera
 			// follows the nearest enemy), crouch, slay (takes the takedown that is on offer near the end). up= looks for ground that many metres
 			// higher, on roofs and towers. turn=, for= and fov= set how far the hero faces away from the camera, how long to wait and how wide to look.
+			// mount=1 to 5 takes Bracken, Rill, Flint, Slate or Veil instead of Sable, won or not.
 			const auto Says = [&W](const TCHAR* Word) { for (int32 I = 5; I < W.Num(); ++I) { if (W[I] == Word) { return true; } } return false; };
 			const auto Reads = [&W](const TCHAR* Word, float Else) { for (int32 I = 5; I < W.Num(); ++I) { if (W[I].StartsWith(Word)) { return static_cast<float>(FCString::Atof(*W[I].Mid(FCString::Strlen(Word)))); } } return Else; };
 			const bool bFight = Says(TEXT("fight")), bRun = Says(TEXT("run")), bRide = Says(TEXT("ride")), bHorse = bRide || Says(TEXT("horse")), bBolt = Says(TEXT("bolt")), bDial = Says(TEXT("dial")), bWatch = Says(TEXT("watch")), bCrouch = Says(TEXT("crouch")), bSlay = Says(TEXT("slay"));
 			const float Up = Reads(TEXT("up="), 0.f) * 100.f;
 			const float Fov = Reads(TEXT("fov="), Says(TEXT("close")) ? 17.f : 0.f), Faces = Yaw + Reads(TEXT("turn="), Says(TEXT("front")) ? 180.f : 0.f);
 			const float Wait = Reads(TEXT("for="), bRide ? 9.f : bHorse ? 6.f : bFight ? 5.f : 3.f);
+			const int32 Animal = FMath::Clamp(FMath::RoundToInt32(Reads(TEXT("mount="), 0.f)), 0, ab::kMounts - 1);
 			Add(*W[0], Wait, [Go, X, Y, Faces, Fov, Up](FAbCore& C)
 				{
 					Go(C, ab::Vec3(X, Y, C.Map.Ground(ab::Vec3(X, Y, ab::World::Height(X, Y) + 300.f + Up), 600.f) + 20.f), Faces);
@@ -94,6 +96,7 @@ void UAbTour::Plan()
 					ab::Game& G = C.Game;
 					if (bHorse && !G.stride.Riding())
 					{
+						if (!G.steed.Out()) { G.prog.mounts |= 1u << Animal; G.prog.mount = static_cast<ab::Mount>(Animal); }
 						const bool bNear = bRide && G.steed.state == ab::Ride::Waiting;
 						C.Pad.mount = (T > 0.4f && !G.steed.Out()) || (bNear && FMath::Fmod(T, 0.4f) < 0.03f);
 						if (bNear && ab::Dist2D(G.steed.pos, G.stride.pos) > 180.f) { C.Pad.move = ab::Norm(ab::Flat(G.steed.pos - G.stride.pos)); }

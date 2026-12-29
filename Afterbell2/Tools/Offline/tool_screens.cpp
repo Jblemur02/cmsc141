@@ -105,6 +105,19 @@ int main(int argc, char** argv)
 	r.Teleport(r.world.arenas[0].gate); for (int i = 0; i < 900 && !g.duel.boss.Active(); ++i) { Pad p; p.move = Norm(Flat(r.world.arenas[0].pos - g.stride.pos)); r.Tick(p); }
 	g.duel.hero.charges = 3; { Pad p; p.lock = true; r.Tick(p); } g.notes.clear(); if (Fighter* b = g.duel.Find(g.duel.boss.fighter)) { b->hp *= 0.62f; b->guard *= 0.4f; }
 	shot("boss");
+	// The wheel of mounts, with three of them won, and the ring of breath beside a tired one.
+	g.NewGame(); r.Run(7.f); r.said.clear(); g.duel.ClearFoes(); r.Teleport(OnLand(-1.f, -108.f, 0.1f), 180.f); r.Run(1.f); g.notes.clear();
+	g.prog.mounts |= 1u << static_cast<int>(Mount::Bracken) | 1u << static_cast<int>(Mount::Rill); g.prog.mount = Mount::Bracken;
+	for (int n = 0; n < 4 && !g.Riding(); ++n)
+	{
+		Pad p; p.mount = true; r.Tick(p);
+		for (int i = 0; i < 260 && !g.Riding() && g.steed.state != Ride::Waiting; ++i) { r.Tick(); }
+		for (int i = 0; i < 300 && !g.Riding() && !g.steed.Near(g.stride.pos); ++i) { Pad q; q.move = Norm(Flat(g.steed.pos - g.stride.pos)); r.Tick(q); }
+	}
+	if (!g.Riding()) { std::puts("nobody rides"); for (const auto& n : r.said) { std::printf("  %s\n", n.a.c_str()); } }
+	r.Run(3.f); g.notes.clear();
+	g.wheel = 2; g.wheelPick = static_cast<int>(Mount::Rill); shot("wheel-mounts"); g.wheelPick = static_cast<int>(Mount::Slate); shot("wheel-mounts-far"); g.wheel = 0; g.wheelPick = -1;
+	g.footing.wind = 0.4f; shot("wind"); g.footing.wind = 0.f; g.footing.spent = true; shot("winded");
 	std::fprintf(f, "}}\n");
 	std::fclose(f);
 	const std::vector<uint8_t> px = Screens::MapPicture(1024);

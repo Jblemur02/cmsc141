@@ -6,18 +6,18 @@ const MountDef& GetMount(Mount m)
 {
 	static const MountDef t[kMounts] = {
 		{"sable", "Sable", "A black horse with ink in her mane. Fast on any road.", "She has always been yours", 1080.f, 1950.f, 1.f, 730.f, 150.f},
-		{"bracken", "Bracken", "A stag that clears what a horse would refuse.", "Cedar Vale", 980.f, 1800.f, 1.15f, 880.f, 148.f},
-		{"rill", "Rill", "A silver wolf. Quiet, and quick through the shallows.", "Drowned Harbor", 1000.f, 1820.f, 1.35f, 700.f, 112.f},
-		{"flint", "Flint", "A caravan horse that never tires.", "Beyond the river", 1060.f, 1880.f, 0.95f, 700.f, 150.f},
-		{"slate", "Slate", "A cliff ram. No slope is too steep.", "Beyond the river", 900.f, 1650.f, 1.2f, 860.f, 128.f},
-		{"veil", "Veil", "A dusk lynx that few ever hear.", "Beyond the river", 1040.f, 1900.f, 1.4f, 800.f, 108.f}};
+		{"bracken", "Bracken", "A stag that clears what a horse would refuse.", "Cut the snare in Cedar Vale", 980.f, 1800.f, 1.15f, 930.f, 148.f},
+		{"rill", "Rill", "A silver wolf. Shallows and mud do not slow her.", "Relight the beacon in Drowned Harbor", 1000.f, 1820.f, 1.35f, 700.f, 112.f},
+		{"flint", "Flint", "A dun caravan horse that never tires, least of all on sand.", "Bring the herd home in the Ochre Expanse", 1060.f, 1880.f, 0.95f, 700.f, 150.f},
+		{"slate", "Slate", "A cliff ram. He climbs scree that others refuse.", "Mend the quarry lifts in the Basalt March", 900.f, 1650.f, 1.2f, 745.f, 128.f},
+		{"veil", "Veil", "A dusk lynx. Guards hear her late, if at all.", "Heal the grove in the Orchard of Names", 1040.f, 1900.f, 1.4f, 745.f, 108.f}};
 	return t[static_cast<int>(m)];
 }
 
-bool Steed::Stands(const World& w, const IWorldProbe& p, const Vec3& at, float water, float& z)
+bool Steed::Stands(const World& w, const IWorldProbe& p, const Vec3& at, float water, float& z, uint32_t shun)
 {
 	const RayHit h = p.Ray(at + Vec3(0.f, 0.f, 150.f), at - Vec3(0.f, 0.f, 420.f));
-	if (!h.hit || h.normal.z < 0.80f || (h.tags & (ST_Beam | ST_Wire | ST_Hot | ST_Water))) { return false; }
+	if (!h.hit || h.normal.z < 0.80f || (h.tags & (ST_Beam | ST_Wire | ST_Hot | ST_Water | shun))) { return false; }
 	z = h.pos.z;
 	const float land = World::Height(at.x, at.y);
 	// A roof is no place for a horse. Decks over water and the floating court are.
@@ -37,7 +37,7 @@ bool Steed::Stands(const World& w, const IWorldProbe& p, const Vec3& at, float w
 	(void)w;
 }
 
-bool Steed::FindSpot(const World& w, const IWorldProbe& p, const Vec3& at, float facing, float water, Vec3& out, bool& reach)
+bool Steed::FindSpot(const World& w, const IWorldProbe& p, const Vec3& at, float facing, float water, Vec3& out, bool& reach, uint32_t shun)
 {
 	static const float rings[] = {250.f, 340.f, 460.f, 620.f, 820.f, 1100.f, 1500.f, 2100.f, 2900.f, 3900.f, 5200.f};
 	const float land = World::Height(at.x, at.y);
@@ -54,11 +54,11 @@ bool Steed::FindSpot(const World& w, const IWorldProbe& p, const Vec3& at, float
 			Vec3 q = at + YawDir(facing + 70.f + side) * r;
 			float z = 0.f;
 			q.z = high ? World::Height(q.x, q.y) + 60.f : at.z;
-			if (!Stands(w, p, q, water, z))
+			if (!Stands(w, p, q, water, z, shun))
 			{
 				if (high || r < 800.f) { continue; }
 				q.z = World::Height(q.x, q.y) + 60.f;       // the street may lie below or above this one
-				if (!Stands(w, p, q, water, z)) { continue; }
+				if (!Stands(w, p, q, water, z, shun)) { continue; }
 			}
 			q.z = z;
 			const bool open = std::fabs(z - at.z) < 170.f + r * 0.12f && !p.Ray(at + Vec3(0.f, 0.f, 130.f), q + Vec3(0.f, 0.f, 120.f)).hit;

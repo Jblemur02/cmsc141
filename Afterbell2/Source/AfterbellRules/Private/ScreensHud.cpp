@@ -29,7 +29,7 @@ void Screens::Take(Game& g)
 	g.notes.clear();
 }
 
-void Screens::Feed(float dt, Game&)
+void Screens::Feed(float dt, Game& g)
 {
 	for (size_t i = 0; i < toasts.size();) { toasts[i].t += dt; if (toasts[i].t > 6.f) { toasts.erase(toasts.begin() + static_cast<ptrdiff_t>(i)); } else { ++i; } }
 	float y = 190.f;
@@ -42,7 +42,7 @@ void Screens::Feed(float dt, Game&)
 		if (!t.b.empty()) { canvas.Para(x + 22.f, y + 11.f + 32.f * canvas.textScale, tw - 40.f, 22.f, t.b, kDim.Dim(a)); }
 		y += 62.f * canvas.textScale + th;
 	}
-	if (Menu()) { return; }
+	if (Menu() || g.wheel != 0) { return; }          // titles and talk wait until the wheel is closed
 	if (!cards.empty())
 	{
 		Card& c = cards.front();
@@ -136,6 +136,68 @@ void Screens::Horse(float x, float y, float r, const Ink& c)
 	canvas.Disc(x + r * 0.22f, y - r * 0.24f, std::max(r * 0.07f, 1.5f), kNight.Dim(c.a));
 }
 
+/** Six silhouettes that can be told apart at 30 pixels: ears, horns and the line of the nose do the work. */
+void Screens::Beast(Mount m, float x, float y, float r, const Ink& c)
+{
+	const auto P = [&](float a, float b) { return Vec2{x + a * r, y + b * r}; };
+	const auto Bone = [&](std::initializer_list<Vec2> p, float t) { const Vec2* was = nullptr; for (const Vec2& q : p) { const Vec2 now = P(q.x, q.y); if (was) { canvas.Line(P(was->x, was->y).x, P(was->x, was->y).y, now.x, now.y, std::max(t * r, 1.5f), c); } was = &q; } };
+	const float eye = std::max(r * 0.07f, 1.5f);
+	const Ink dark = kNight.Dim(c.a);
+	switch (m)
+	{
+	case Mount::Bracken:
+		canvas.Poly({P(-0.10f, -0.20f), P(0.24f, -0.12f), P(0.86f, 0.32f), P(0.82f, 0.50f), P(0.52f, 0.52f), P(-0.02f, 0.30f)}, c);
+		canvas.Poly({P(-0.14f, -0.14f), P(0.20f, 0.30f), P(0.10f, 1.00f), P(-0.66f, 1.00f), P(-0.40f, 0.20f)}, c);
+		canvas.Poly({P(-0.12f, -0.12f), P(-0.62f, -0.10f), P(-0.36f, 0.08f)}, c);
+		Bone({{0.02f, -0.18f}, {-0.16f, -0.56f}, {-0.02f, -1.02f}}, 0.09f); Bone({{0.10f, -0.18f}, {0.22f, -0.56f}, {0.62f, -0.90f}}, 0.09f);
+		Bone({{-0.14f, -0.52f}, {-0.46f, -0.86f}}, 0.07f); Bone({{0.20f, -0.52f}, {0.56f, -0.50f}}, 0.07f); Bone({{0.06f, -0.34f}, {0.40f, -0.26f}}, 0.06f);
+		canvas.Disc(x + r * 0.20f, y + r * 0.08f, eye, dark);
+		break;
+	case Mount::Rill:
+		canvas.Poly({P(-0.34f, -0.36f), P(0.16f, -0.38f), P(0.34f, -0.08f), P(0.24f, 0.44f), P(-0.40f, 0.34f)}, c);
+		canvas.Poly({P(0.10f, -0.22f), P(0.34f, -0.10f), P(1.00f, 0.10f), P(0.96f, 0.28f), P(0.30f, 0.46f)}, c);
+		canvas.Poly({P(-0.32f, -0.30f), P(-0.22f, -0.98f), P(0.08f, -0.36f)}, c); canvas.Poly({P(-0.02f, -0.36f), P(0.14f, -0.86f), P(0.22f, -0.30f)}, c.Dim(0.75f));
+		canvas.Poly({P(-0.36f, -0.28f), P(0.16f, 0.40f), P(0.04f, 1.00f), P(-0.92f, 0.94f), P(-0.62f, 0.20f)}, c);
+		canvas.Poly({P(-0.60f, 0.20f), P(-1.00f, 0.44f), P(-0.60f, 0.62f)}, c); canvas.Line(P(0.46f, 0.30f).x, P(0.46f, 0.30f).y, P(0.94f, 0.22f).x, P(0.94f, 0.22f).y, std::max(r * 0.05f, 1.2f), dark);
+		canvas.Disc(x + r * 0.24f, y - r * 0.06f, eye, dark);
+		break;
+	case Mount::Flint:
+		Horse(x + r * 0.06f, y + r * 0.08f, r * 0.94f, c);
+		// The mane is cropped and stands.
+		for (int i = 0; i < 6; ++i) { const float t = static_cast<float>(i) / 5.f, a = -0.02f - 0.66f * t, b = -0.84f + 0.98f * t; canvas.Poly({P(a - 0.02f, b + 0.10f), P(a - 0.20f + 0.06f * t, b - 0.18f + 0.04f * t), P(a + 0.10f, b - 0.04f)}, c); }
+		canvas.Line(P(-0.70f, 0.56f).x, P(-0.70f, 0.56f).y, P(0.24f, 0.70f).x, P(0.24f, 0.70f).y, std::max(r * 0.10f, 2.f), dark);
+		break;
+	case Mount::Slate:
+		canvas.Poly({P(-0.10f, -0.52f), P(0.34f, -0.36f), P(0.88f, 0.34f), P(0.80f, 0.60f), P(0.48f, 0.62f), P(-0.06f, 0.24f)}, c);
+		canvas.Poly({P(-0.20f, -0.40f), P(0.10f, 0.10f), P(0.14f, 1.00f), P(-0.98f, 1.00f), P(-0.80f, 0.10f)}, c);
+		canvas.Disc(x - r * 0.18f, y + r * 0.02f, r * 0.50f, dark); canvas.Ring(x - r * 0.18f, y + r * 0.02f, r * 0.44f, r * 0.22f, c, -10.f, 330.f); canvas.Ring(x - r * 0.10f, y + r * 0.10f, r * 0.16f, r * 0.12f, c, 60.f, 250.f, 8);
+		canvas.Disc(x + r * 0.44f, y - r * 0.02f, eye, dark);
+		break;
+	case Mount::Veil:
+		canvas.Poly({P(-0.36f, -0.30f), P(0.24f, -0.34f), P(0.54f, -0.04f), P(0.50f, 0.36f), P(0.02f, 0.52f), P(-0.40f, 0.30f)}, c);
+		canvas.Poly({P(0.36f, -0.10f), P(0.74f, 0.08f), P(0.72f, 0.32f), P(0.40f, 0.42f)}, c);
+		canvas.Poly({P(-0.38f, -0.22f), P(-0.30f, -0.80f), P(0.02f, -0.30f)}, c); canvas.Poly({P(0.00f, -0.30f), P(0.20f, -0.72f), P(0.26f, -0.26f)}, c.Dim(0.75f));
+		Bone({{-0.30f, -0.78f}, {-0.36f, -1.10f}}, 0.07f); Bone({{0.20f, -0.70f}, {0.24f, -1.00f}}, 0.06f);
+		canvas.Poly({P(-0.34f, 0.10f), P(0.10f, 0.40f), P(-0.06f, 1.02f), P(-0.40f, 0.70f)}, c); canvas.Poly({P(-0.38f, -0.10f), P(-0.20f, 0.60f), P(-0.96f, 0.98f), P(-0.74f, 0.30f)}, c);
+		canvas.Disc(x + r * 0.30f, y + r * 0.02f, eye * 1.2f, dark);
+		break;
+	default: Horse(x, y, r, c); break;
+	}
+}
+
+/** The breath left for a gallop, beside the rider. It hides while there is plenty. */
+void Screens::Wind(const Game& g, float dt)
+{
+	const bool show = g.Riding() && HabitOf(g.steed.who).tire > 0.f && (g.footing.wind < 0.72f || g.footing.spent);
+	windT = Approach(windT, show ? 1.f : 0.f, dt * 3.f);
+	float sx = 0.f, sy = 0.f;
+	if (windT <= 0.f || !Project(g, g.stride.pos + Vec3(0.f, 0.f, 150.f), sx, sy)) { return; }
+	const Ink c = g.footing.spent ? kRed : g.footing.wind < 0.3f ? kBronze : kPaper;
+	canvas.Ring(sx + 128.f, sy, 22.f, 7.f, kNight.Dim(0.7f * windT)); canvas.Ring(sx + 128.f, sy, 22.f, 5.f, c.Dim(windT), 0.f, 360.f * Clamp01(g.footing.wind));
+	Beast(g.steed.who, sx + 128.f, sy, 11.f, c.Dim(windT));
+	if (g.footing.spent) { canvas.Text(sx + 128.f, sy + 30.f, 18.f, "Winded", kDim.Dim(windT), Align::Centre, Face::Bold, true); }
+}
+
 /** Eight sectors, the same for elements and mounts. The world slows while it is open. */
 void Screens::Dial(const Game& g)
 {
@@ -159,16 +221,26 @@ void Screens::Dial(const Game& g)
 		const float s = on ? 40.f : 32.f;
 		if (el) { Emblem(i, sx, sy - 10.f, s, has ? c : kFaint.Dim(0.6f)); }
 		else if (dismiss) { canvas.Line(sx - s * 0.6f, sy - 10.f - s * 0.6f, sx + s * 0.6f, sy - 10.f + s * 0.6f, 6.f, has ? c : kFaint); canvas.Line(sx - s * 0.6f, sy - 10.f + s * 0.6f, sx + s * 0.6f, sy - 10.f - s * 0.6f, 6.f, has ? c : kFaint); }
-		else { Horse(sx, sy - 10.f, s, has ? c : kFaint.Dim(0.6f)); }
+		else { Beast(static_cast<Mount>(i), sx, sy - 10.f, s, has ? c : kFaint.Dim(0.6f)); }
 		const float cool = el ? g.duel.hero.elementCool[i] : 0.f;
 		const std::string under = cool > 0.05f ? Num(static_cast<int>(std::ceil(cool))) + " s" : std::string(el ? GetElement(static_cast<Element>(i)).name : dismiss ? "Dismiss" : GetMount(static_cast<Mount>(i)).name);
 		canvas.Text(sx, sy + 32.f, 20.f, under, !has ? kFaint : cool > 0.05f ? kBronze : kPaper, Align::Centre, Face::Bold);
 		if (i != show) { continue; }
 		if (el) { const ElementDef& d = GetElement(static_cast<Element>(i)); name = d.cast; line = has ? d.text : ""; hint = has ? "" : d.where; if (has) { DialForm(g, i); } }
 		else if (dismiss) { name = "Dismiss"; line = "Send your mount away."; }
-		else { const MountDef& d = GetMount(static_cast<Mount>(i)); name = d.name; line = has ? d.text : ""; hint = has ? "" : d.where; }
+		else { const MountDef& d = GetMount(static_cast<Mount>(i)); name = d.name; line = d.text; hint = d.where; }
 	}
 	canvas.Text(x, y - 30.f, 30.f, name, kPaper, Align::Centre, Face::Title);
+	if (!el && !hint.empty())
+	{
+		// What it is good for, and how it is won or was won.
+		const bool has = g.prog.Has(static_cast<Mount>(show));
+		canvas.Text(x, y + 12.f, 19.f, !has ? "Not yet" : g.steed.Out() && g.steed.who == static_cast<Mount>(show) ? "With you" : "Mount", has ? kDim : kBronze, Align::Centre, Face::Bold);
+		canvas.Box(x - 460.f, 850.f, 920.f, 84.f * canvas.textScale, kNight.Dim(0.72f));
+		canvas.Text(x, 860.f, 24.f, line, kPaper, Align::Centre);
+		canvas.Text(x, 860.f + 36.f * canvas.textScale, 21.f, hint, has ? kDim : kBronze, Align::Centre, Face::Bold);
+		return;
+	}
 	canvas.Text(x, y + 12.f, 19.f, !hint.empty() ? "Not yet" : el ? "Element" : "Mount", kDim, Align::Centre, Face::Bold);
 	if (!line.empty() || !hint.empty()) { const float half = std::max(440.f, canvas.Measure(hint.empty() ? line : hint, 24.f) * 0.5f + 26.f); canvas.Box(x - half, 858.f, half * 2.f, 52.f * canvas.textScale, kNight.Dim(0.72f)); canvas.Text(x, 870.f, 24.f, hint.empty() ? line : hint, hint.empty() ? kPaper : kBronze, Align::Centre); }
 }
@@ -188,7 +260,7 @@ void Screens::Sneak(const Game& g)
 		float sx = 0.f, sy = 0.f;
 		if (f.mind != Mind::Calm && Project(g, f.pos + Vec3(0.f, 0.f, f.height + 46.f), sx, sy)) { canvas.Text(sx, sy - 22.f, 38.f, f.mind == Mind::Curious ? "?" : "...", c, Align::Centre, Face::Title, true); }
 	}
-	if (g.mark.way != Way::None && talk.b.empty())
+	if (g.mark.way != Way::None && talk.b.empty() && g.wheel == 0)
 	{
 		const std::string say = g.mark.way == Way::Above ? "Drop on them" : g.mark.way == Way::Ledge ? "Pull them over" : !g.mark.fatal ? "Ambush. This one will survive it" : "Take down. Hold to spare";
 		const float tw = canvas.Measure(say, 27.f, Face::Bold), kw = 58.f, bx = x - (tw + kw + 34.f) * 0.5f, by = 702.f;
@@ -214,7 +286,7 @@ void Screens::Stirrup(const Game& g)
 	if (g.Riding() || !g.steed.Out()) { return; }
 	if (calm && g.stride.grounded && g.steed.Near(g.stride.pos)) { Say("Ride " + name, 706.f, 1.f); return; }
 	float sx = 0.f, sy = 0.f;
-	if (g.steed.marked && Project(g, g.steed.goal + Vec3(0.f, 0.f, 260.f), sx, sy) && sx > 0.f && sx < w && sy > 90.f && sy < 900.f) { Horse(sx, sy, 17.f, kPaper); canvas.Text(sx, sy + 22.f, 20.f, Num(static_cast<int>(Dist(g.steed.goal, g.stride.pos) / 100.f)) + " m", kPaper, Align::Centre, Face::Bold, true); }
+	if (g.steed.marked && Project(g, g.steed.goal + Vec3(0.f, 0.f, 260.f), sx, sy) && sx > 0.f && sx < w && sy > 90.f && sy < 900.f) { Beast(g.steed.who, sx, sy, 17.f, kPaper); canvas.Text(sx, sy + 22.f, 20.f, Num(static_cast<int>(Dist(g.steed.goal, g.stride.pos) / 100.f)) + " m", kPaper, Align::Centre, Face::Bold, true); }
 }
 
 void Screens::Bars(const Game& g)
@@ -363,7 +435,7 @@ void Screens::Hud(float dt, Game& g)
 	}
 	if (g.stride.gait == Gait::Cloud) { canvas.Box(w * 0.5f - 90.f, 700.f, 180.f, 6.f, kNight.Dim(0.7f)); canvas.Box(w * 0.5f - 90.f, 700.f, 180.f * Clamp01(g.stride.CloudLeft() / Tune().cloudWalkTime), 6.f, kSky); }
 
-	if (g.prompt.verb != Verb::None && !g.duel.InFight() && talk.b.empty())
+	if (g.prompt.verb != Verb::None && !g.duel.InFight() && talk.b.empty() && g.wheel == 0)
 	{
 		const float tw = canvas.Measure(g.prompt.text, 27.f, Face::Bold), kw = 58.f, x = w * 0.5f - (tw + kw + 34.f) * 0.5f, y = 770.f;
 		canvas.Box(x - 16.f, y - 10.f, tw + kw + 66.f, 56.f, kNight.Dim(0.72f));
@@ -372,6 +444,7 @@ void Screens::Hud(float dt, Game& g)
 	}
 	Sneak(g);
 	Stirrup(g);
+	Wind(g, dt);
 	Dial(g);
 	if (g.phase == Phase::Dead)
 	{

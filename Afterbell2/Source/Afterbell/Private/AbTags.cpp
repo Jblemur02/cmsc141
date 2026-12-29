@@ -96,7 +96,8 @@ namespace AbTags
 		struct FKnown { const TCHAR* Name; uint32 Bit; };
 		static const FKnown Known[] = {
 			{TEXT("Rough"), ab::ST_Rough}, {TEXT("NoClimb"), ab::ST_NoClimb}, {TEXT("Beam"), ab::ST_Beam}, {TEXT("Wire"), ab::ST_Wire},
-			{TEXT("Mirror"), ab::ST_Mirror}, {TEXT("Water"), ab::ST_Water}, {TEXT("Hot"), ab::ST_Hot}};
+			{TEXT("Mirror"), ab::ST_Mirror}, {TEXT("Water"), ab::ST_Water}, {TEXT("Hot"), ab::ST_Hot},
+			{TEXT("Mud"), ab::ST_Mud}, {TEXT("Sand"), ab::ST_Sand}, {TEXT("Scree"), ab::ST_Scree}, {TEXT("Shallow"), ab::ST_Shallow}, {TEXT("Trail"), ab::ST_Trail}};
 		uint32 Bits = 0;
 		for (const FName& Tag : Tags) { for (const FKnown& K : Known) { if (Tag == FName(K.Name)) { Bits |= K.Bit; } } }
 		return Bits;

@@ -49,6 +49,7 @@ public:
 	static constexpr int kHeroKey = 1;
 	static constexpr int kSisterKey = 2;
 	static constexpr int kSteedKey = 3;
+	static constexpr int kGuestKey = 4;
 	static constexpr int kFoeKey = 1000;
 	static constexpr int kThingKey = 100000;
 	static constexpr int kGhostKey = 1000000;
@@ -58,7 +59,7 @@ public:
 	std::vector<std::unique_ptr<Body>> bodies;
 	std::vector<Model> models;
 	/** Hooves that came down in the last Tick. */
-	struct Hoof { Vec3 pos; float force; float speed; bool wet; };
+	struct Hoof { Vec3 pos; float force; float speed; bool wet; Stuff on; Mount who; };
 	std::vector<Hoof> hooves;
 
 	Cast() = default;
@@ -68,6 +69,8 @@ public:
 	/** Call after Game::Tick with that frame's events still in place. */
 	void Tick(float dt, const Game& g);
 	const Body* Find(int key) const;
+	/** One rein, from the bit or the collar to the hands of the rider, or over the withers when nobody rides. `side` 0 left, 1 right. */
+	static void Rein(const HorseRig& h, int side, const Animator* rider, bool armed, Ribbon& out);
 	/** Two-sided cloth triangles for a scarf, in world space. */
 	static void Cloth(const Ribbon& r, MeshPart& out);
 
@@ -75,6 +78,7 @@ private:
 	Body& Take(int key, Look look);
 	void Ghost(const Game& g, const Event& e);
 	void Fieldworks(const Game& g);
+	const HorseRig* Animal(float dt, const Game& g, const Steed& s, int key);
 	int ghosts = 0;
 };
 } // namespace ab
