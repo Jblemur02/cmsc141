@@ -25,7 +25,7 @@ float Duel::Sees(const Fighter& f) const
 	if (cone <= 0.f) { return 0.f; }
 	const Vec3 eye = f.pos + Vec3(0.f, 0.f, f.height * 0.86f);
 	if (!Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 55.f : 120.f)) && (ducked || !Clear(eye, hero.pos + Vec3(0.f, 0.f, 165.f)))) { return 0.f; }
-	return cone * Lerp(3.6f, 0.42f, dist / reach) * (f.mind == Mind::Calm ? 1.f : 1.5f);
+	return cone * Lerp(3.6f, 0.42f, dist / reach) * (f.mind == Mind::Calm ? 1.f : 1.5f) / (1.f + Perk(PerkKind::Overlooked));
 }
 
 void Duel::Rouse(Fighter& f)
@@ -72,7 +72,8 @@ void Duel::Watch(Fighter& f, float dt)
 {
 	bool stir = false;
 	f.mindT += dt;
-	const float see = Sees(f);
+	f.away = std::max(0.f, f.away - dt);
+	const float see = f.away > 0.f ? 0.f : Sees(f);
 	if (see > 0.f) { f.doubt += see * dt; f.lead = hero.pos; stir = true; }
 
 	// Hooves, whistles, running feet. Walls swallow almost half of it.
@@ -102,6 +103,7 @@ void Duel::Watch(Fighter& f, float dt)
 		f.doubt = std::max(f.doubt, 0.8f); f.lead = g.pos; f.mind = Mind::Curious; f.mindT = 0.4f; stir = true;
 		Emit(Ev::Found, g.pos, {}, f.id, g.id);
 	}
+	if (f.doubt >= 1.f && !f.spared && Can(PerkKind::SecondLook)) { f.spared = true; f.away = 1.6f; f.doubt = 0.5f; f.mind = Mind::Curious; f.mindT = 0.f; f.idle = 0.f; f.lead = f.pos * 2.f - hero.pos; Emit(Ev::Doubt, f.pos + Vec3(0.f, 0.f, f.height), {}, f.id); }
 	if (f.doubt >= 1.f) { Rouse(f); return; }
 	if (!stir) { f.doubt = std::max(0.f, f.doubt - dt * (f.mind == Mind::Calm ? 0.30f : 0.08f)); }
 

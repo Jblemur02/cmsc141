@@ -111,6 +111,9 @@ struct Fighter
 	bool IsBoss() const { return boss != Boss::Count; }
 	bool Open() const { return act == Act::Exposed || act == Act::GuardBroken; }
 	const char* title = nullptr;     // a rank that replaces the plain name
+	bool spared = false;             // has looked away once already
+	float away = 0.f;                // seconds it still looks elsewhere
+	float trod = 0.f;                // seconds until a horse can knock it down again
 	const char* Name() const { return title ? title : IsBoss() ? GetBoss(boss).name : GetFoe(kind).name; }
 };
 
@@ -124,6 +127,8 @@ struct Shot
 	uint32_t serial = 0;
 	uint16_t flags = 0;
 	bool lure = false;               // a stone thrown to be heard
+	bool tether = false;             // a cord that snares whoever it hits
+	int skips = 0;                   // times it has already flown on to another foe
 };
 /** Something that can be heard for one moment. */
 struct Noise { Vec3 pos; float reach = 900.f; };
@@ -163,7 +168,7 @@ struct HeroInput
 	bool slay = false, knock = false; // a takedown, and the button still held, which only puts to sleep
 };
 
-struct Ally { int id = 0; Vec3 pos; float hp = 60.f; };
+struct Ally { int id = 0; Vec3 pos; float hp = 60.f; float raise = 0.f; }; // `raise` fills while Ren kneels by a fallen one
 
 struct Hero
 {
@@ -185,6 +190,13 @@ struct Hero
 	float dive = 0.f;                // a wall kick has primed the next plunge
 	bool wading = false;
 	float infuse = 0.f;              // seconds the last cast stays on the blade
+	float snare = 0.f;               // seconds a net, root or cord still holds her
+	float shield = 0.f;              // seconds in which blocking costs nothing
+	float damp = 0.f;                // seconds in which wet armor will put out one burn
+	float flow = 0.f;                // seconds in which the next heavy is a finisher
+	float twice = 0.f;               // seconds in which the next light lands twice
+	bool furrow = false;             // the heavy under way will send a wave along the ground
+	uint32_t weighed = 0;            // the last swing that gave guard back
 
 	Act act = Act::Free;
 	float t = 0.f, hold = 0.f;
@@ -242,10 +254,20 @@ public:
 	BossFight boss;
 	bool invincible = false;         // practice and debug only
 	bool raining = false;            // open ground is wet
+	int blocks = 0;                  // blows taken on the guard so far
 	bool freezing = false, scorching = false;   // blows struck in the snow chill, spells in the ash burn
 	const Wardrobe* gear = nullptr;  // what she wears
 	bool Two(ArmorSet s) const { return gear && gear->Two(s); }
 	bool Four(ArmorSet s) const { return gear && gear->Four(s); }
+	/** What her gear adds with the weapon in hand. 0 without it. */
+	float Perk(PerkKind k) const { return gear ? gear->Perk(k, hero.Current()) : 0.f; }
+	bool Can(PerkKind k) const { return Perk(k) > 0.f; }
+	/** A crossbow or musket has just been made ready, on the beat or off it. */
+	void Reloaded(Weapon w, bool onBeat) { if (gear) { GuardUp(gear->ReloadGuard(w, onBeat)); } }
+	/** A long drop ends here, and the ground passes it on. */
+	void Quake(const Vec3& at, float radius);
+	/** A spirit has been raised or set free. */
+	void Thanks();
 	float noise = 0.f;
 	std::vector<Noise> noises;       // heard once, then forgotten
 
@@ -277,7 +299,7 @@ public:
 	bool Soaked(const Fighter& f) const;
 	/** A leap from the saddle that ends in a heavy cut. False when the foe cannot be reached. */
 	bool SaddleStrike(int id);
-	float ElementCooldown(Element e) const { return GetElement(e).cooldown - (hero.elementDepth[static_cast<int>(e)] > 0 ? 1.f : 0.f); }
+	float ElementCooldown(Element e) const { return (GetElement(e).cooldown - (hero.elementDepth[static_cast<int>(e)] > 0 ? 1.f : 0.f)) * (1.f - Perk(PerkKind::QuickBreath)); }
 	static Move AltFinisher(Weapon w);
 	/** The unaware foe a takedown would take now, if any. */
 	SlayMark SlayTarget(bool crouched, bool covered, bool airborne, bool hanging) const;
@@ -336,6 +358,14 @@ private:
 	void GuardUp(float v) { hero.guard = std::min(hero.guard + v, book ? hero.MaxGuard(*book) : 100.f); }
 	void HealUp(float v) { hero.hp = std::min(hero.hp + v, book ? hero.MaxHp(*book) : 100.f); }
 	void TrialMark(Weapon w, int value);
+	// What perks and sets do beyond changing a number. DuelGear.cpp.
+	void GearTick(float dt, const HeroInput& in);
+	void GearCut(Fighter& f, const Strike& s, bool open);
+	void GearParry(const Strike& s, Fighter* by, const Shot* shot);
+	bool FliesOn(Shot& s, Fighter& f, bool hit);
+	void Wave(const Vec3& at, const Vec3& dir, float damage, float guard, float radius, bool now);
+	void Snare(float seconds);
+	void Root(Fighter& f, float seconds, float bossGuard);
 	Vec3 HeroTarget() const;
 
 	const SkillBook* book = nullptr;
@@ -375,6 +405,7 @@ private:
 	std::vector<Shot> newShots;         // projectiles made while the list is being walked
 	int tokens = 0;
 	float seen = 1.f;                   // from the last input
+	bool riding = false;
 	bool ducked = false, covered = false;
 	std::vector<Noise> heard;           // this slice's noises
 	float in_pitch = 0.f, guardWant = 0.f, dodgeCool = 0.f, fearT = 7.f;

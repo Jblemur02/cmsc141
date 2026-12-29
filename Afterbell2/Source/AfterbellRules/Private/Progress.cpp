@@ -53,6 +53,97 @@ Vec3 ReadPoint(const Json& a)
 	const auto f = [&a](size_t i) { const float v = a.Items()[i].F(); return v > -4e5f && v < 4e5f ? v : 0.f; };
 	return {f(0), f(1), f(2)};
 }
+bool Plain(const std::string& s)
+{
+	if (s.empty() || s.size() > 48) { return false; }
+	for (const char c : s) { if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_')) { return false; } }
+	return true;
+}
+Json TraitsOut(const Traits& t)
+{
+	Json o = Json::Object(), perks = Json::Array();
+	for (const PerkKind k : t.perk) { if (k != PerkKind::None) { perks.Push(GetPerk(k).id); } }
+	o.Set("rarity", GetRarity(t.rarity).id).Set("perks", perks);
+	if (t.deed > 0) { o.Set("deed", static_cast<int>(t.deed)); }
+	return o;
+}
+/** Anything unknown is left out here and made good by Wardrobe::Settle. */
+Traits TraitsIn(const Json& o)
+{
+	Traits t;
+	if (!o.IsObject()) { return t; }
+	for (int r = 0; r < kRarities; ++r) { if (o["rarity"].S() == GetRarity(static_cast<Rarity>(r)).id) { t.rarity = static_cast<Rarity>(r); } }
+	const std::vector<Json>& p = o["perks"].Items();
+	for (size_t i = 0; i < 3 && i < p.size(); ++i) { for (int k = 1; k < kPerks; ++k) { if (p[i].S() == GetPerk(static_cast<PerkKind>(k)).id) { t.perk[i] = static_cast<PerkKind>(k); } } }
+	t.deed = static_cast<uint16_t>(std::clamp(o["deed"].I(), 0, 60000));
+	return t;
+}
+const char* const kJobs[static_cast<int>(Job::Count)] = {"patrols", "elites", "parries", "elements", "takedowns"};
+
+void GearOut(Json& j, const Wardrobe& w, const Progress& p)
+{
+	Json armor = Json::Object(), arms = Json::Object(), look = Json::Array(), finds = Json::Array(), hung = Json::Array();
+	for (int s = 0; s < kSets; ++s)
+	{
+		Json r = Json::Array();
+		bool any = false;
+		for (int g = 0; g < kGearSlots; ++g) { const bool own = w.rank[s][g] >= 0; r.Push(own ? TraitsOut(w.Of(static_cast<ArmorSet>(s), static_cast<GearSlot>(g))) : Json()); any = any || own; }
+		if (any) { armor.Set(GetSet(static_cast<ArmorSet>(s)).id, r); }
+	}
+	for (int i = 0; i < kWeapons; ++i) { const Weapon a = static_cast<Weapon>(i); if (p.Owns(a)) { arms.Set(GetWeapon(a).id, TraitsOut(w.Of(a))); } }
+	for (const int8_t v : w.look) { look.Push(v < 0 ? "" : GetSet(static_cast<ArmorSet>(v)).id); }
+	for (const Find& f : w.finds)
+	{
+		Json o = TraitsOut(f.traits);
+		o.Set("id", static_cast<int>(f.id)).Set("kind", f.Def().id).Set("rank", static_cast<int>(f.rank)).Set("locked", f.locked).Set("stashed", f.stashed);
+		finds.Push(o);
+	}
+	for (const uint32_t id : w.hung) { hung.Push(static_cast<int>(id)); }
+	j.Set("armorTraits", armor).Set("weaponTraits", arms).Set("look", look).Set("finds", finds).Set("hung", hung).Set("nextFind", static_cast<int>(w.nextFind));
+	j.Set("seals", w.seals).Set("gearSeed", static_cast<int>(w.seed)).Set("claims", Names(w.claims)).Set("bought", Names(w.bought));
+	j.Set("hunts", w.hunts).Set("rematches", w.rematches).Set("contracts", w.contracts).Set("turns", w.turns);
+	if (w.contract.On()) { Json c = Json::Object(); c.Set("job", kJobs[static_cast<int>(w.contract.job)]).Set("need", w.contract.need).Set("have", w.contract.have).Set("from", w.contract.from); j.Set("contract", c); }
+}
+void GearIn(const Json& j, Progress& p)
+{
+	Wardrobe& w = p.wardrobe;
+	if (j["gearSeed"].IsNumber()) { w.seed = static_cast<uint32_t>(j["gearSeed"].I()); }
+	for (int s = 0; s < kSets; ++s)
+	{
+		const std::vector<Json>& r = j["armorTraits"][GetSet(static_cast<ArmorSet>(s)).id].Items();
+		for (size_t g = 0; g < static_cast<size_t>(kGearSlots) && g < r.size(); ++g) { w.armor[s][g] = TraitsIn(r[g]); }
+		for (size_t g = 0; g < static_cast<size_t>(kGearSlots) && g < j["look"].Items().size(); ++g) { if (j["look"].Items()[g].S() == GetSet(static_cast<ArmorSet>(s)).id) { w.look[g] = static_cast<int8_t>(s); } }
+	}
+	bool mine[kWeapons];
+	for (int i = 0; i < kWeapons; ++i) { const Weapon a = static_cast<Weapon>(i); mine[i] = p.Owns(a); w.arms[i] = TraitsIn(j["weaponTraits"][GetWeapon(a).id]); }
+	for (const Json& o : j["finds"].Items())
+	{
+		Find f;
+		f.id = static_cast<uint32_t>(std::max(0, o["id"].I()));
+		int def = -1;
+		for (int d = 0; d < FindCount(); ++d) { if (o["kind"].S() == GetFind(d).id) { def = d; } }
+		if (def < 0 || f.id == 0 || f.id > 0x3FFFFFFFu || w.finds.size() >= 512) { continue; }
+		f.def = static_cast<uint8_t>(def);
+		f.rank = static_cast<int8_t>(std::clamp(o["rank"].I(), 0, kTopRank));
+		f.locked = o["locked"].B(); f.stashed = o["stashed"].B();
+		f.traits = TraitsIn(o);
+		w.finds.push_back(f);
+	}
+	for (size_t h = 0; h < static_cast<size_t>(kPegs) && h < j["hung"].Items().size(); ++h) { w.hung[h] = static_cast<uint32_t>(std::max(0, j["hung"].Items()[h].I())); }
+	w.nextFind = static_cast<uint32_t>(std::clamp(j["nextFind"].I(1), 1, 0x3FFFFFFF));
+	w.seals = std::clamp(j["seals"].I(), 0, 999);
+	ReadNames(j["claims"], w.claims); ReadNames(j["bought"], w.bought);
+	w.hunts = std::clamp(j["hunts"].I(), 0, 1000000); w.rematches = std::clamp(j["rematches"].I(), 0, 1000000);
+	w.contracts = std::clamp(j["contracts"].I(), 0, 1000000); w.turns = std::clamp(j["turns"].I(), 0, 1000000);
+	const Json& c = j["contract"];
+	for (int k = 0; k < static_cast<int>(Job::Count); ++k)
+	{
+		if (c["job"].S() != kJobs[k] || !Plain(c["from"].S())) { continue; }
+		w.contract.job = static_cast<Job>(k); w.contract.from = c["from"].S();
+		w.contract.need = std::clamp(c["need"].I(), 1, 1000); w.contract.have = std::clamp(c["have"].I(), 0, w.contract.need);
+	}
+	w.Settle(mine);
+}
 const char* kHeader = "AFTERBELL-SAVE";
 } // namespace
 
@@ -89,6 +180,7 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	for (int i = 0; i < kWeapons; ++i) { if (p.wardrobe.edge[i] > 0) { edges.Set(GetWeapon(static_cast<Weapon>(i)).id, static_cast<int>(p.wardrobe.edge[i])); } }
 	j.Set("edges", edges);
 	j.Set("silver", p.wardrobe.silver).Set("salvage", p.wardrobe.salvage).Set("ingots", p.wardrobe.ingots);
+	GearOut(j, p.wardrobe, p);
 	const std::string body = j.Dump();
 	char head[64];
 	std::snprintf(head, sizeof(head), "%s %d %08x\n", kHeader, kSaveVersion, Checksum(body));
@@ -167,6 +259,10 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	for (size_t g = 0; g < static_cast<size_t>(kGearSlots) && g < j["worn"].Items().size(); ++g) { for (int s = 0; s < kSets; ++s) { if (j["worn"].Items()[g].S() == GetSet(static_cast<ArmorSet>(s)).id) { p.wardrobe.Wear(static_cast<ArmorSet>(s), static_cast<GearSlot>(g)); } } }
 	for (int i = 0; i < kWeapons; ++i) { p.wardrobe.edge[i] = static_cast<int8_t>(std::clamp(j["edges"][GetWeapon(static_cast<Weapon>(i)).id].I(), 0, kTopRank)); }
 	p.wardrobe.silver = std::clamp(j["silver"].I(), 0, 9999999); p.wardrobe.salvage = std::clamp(j["salvage"].I(), 0, 99999); p.wardrobe.ingots = std::clamp(j["ingots"].I(), 0, 9999);
+
+	// 3 to 4: rarity, perks, finds and contracts. Everything owned in an older save gets the perks its kind starts with,
+	// and Game::LoadGame hands out the seals and finds that its bosses and strongboxes would have given.
+	GearIn(j, p);
 
 	std::vector<std::string> ids;
 	for (const Json& s : j["skills"].Items()) { ids.push_back(s.S()); }

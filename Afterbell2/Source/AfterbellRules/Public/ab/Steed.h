@@ -39,6 +39,7 @@ public:
 	Vec3 goal;                                   // where it is heading or standing
 	bool marked = false;                         // the goal is out of reach from here, so the interface points at it
 	float turn = 0.f;                            // degrees per second, for the lean
+	float haste = 1.f;                           // how much faster it answers than its own pace
 
 	void Reset() { state = Ride::Away; vel = {}; t = 0.f; marked = false; turn = 0.f; }
 	/** Finds standing room near `at`. `reach` is false when Ren has to climb down or walk round to it. */

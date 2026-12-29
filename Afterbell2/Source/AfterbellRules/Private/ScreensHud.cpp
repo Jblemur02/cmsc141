@@ -198,7 +198,7 @@ void Screens::Sneak(const Game& g)
 	{
 		const std::string say = g.covered ? "Hidden" : g.lit < 0.72f ? "In shadow" : g.lit > 0.95f ? "In the light" : "Crouching";
 		canvas.Text(x, 1000.f, 22.f, say, g.covered || g.lit < 0.72f ? kTeal : g.lit > 0.95f ? kBronze : kDim, Align::Centre, Face::Bold, true);
-		for (int i = 0; i < Game::kLures; ++i) { canvas.Disc(x - 22.f + 22.f * static_cast<float>(i), 1042.f, 5.f, i < g.lures ? kPaper : kFaint.Dim(0.5f)); }
+		for (int i = 0; i < g.LureRoom(); ++i) { canvas.Disc(x - 22.f + 22.f * static_cast<float>(i), 1042.f, 5.f, i < g.lures ? kPaper : kFaint.Dim(0.5f)); }
 	}
 }
 

@@ -216,6 +216,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	if (!f.Alive() || std::find(f.hitBy.begin(), f.hitBy.end(), key) != f.hitBy.end()) { return false; }
 	f.hitBy.push_back(key);
 	if (f.hitBy.size() > 48) { f.hitBy.erase(f.hitBy.begin(), f.hitBy.begin() + 16); }
+	const bool cold = !f.aware && !f.IsBoss() && f.kind != Foe::Dummy;
 	Rouse(f);
 	f.lost = 0.f; f.lead = hero.pos; f.errand = false;
 	noises.push_back({f.pos, 1000.f});
@@ -312,7 +313,14 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 		default: break;
 		}
 	}
-	if (gear && !art) { dmg *= gear->Bite(hero.Current()); }
+	if (gear && !art)
+	{
+		dmg *= gear->Bite(hero.Current()) * (1.f + Perk(heavy ? PerkKind::HeavyHand : PerkKind::KeenLight));
+		if (f.Open()) { dmg *= 1.f + Perk(PerkKind::Openings); }
+		if (side > 110.f) { dmg *= 1.f + Perk(PerkKind::Unseen); }
+		if (cold) { dmg *= 1.f + Perk(PerkKind::Opener); }
+		if (!echo) { g *= 1.f + Perk(PerkKind::Sunder); }
+	}
 	if (hero.dive > 0.f && plunging) { dmg *= 1.5f; }
 	const float before = f.hp;
 	f.hp -= dmg;
@@ -328,7 +336,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	if (!echo && !art) { React(f, heavy); }
 	hitStop = std::max(hitStop, echo ? 0.02f : (heavy ? Tune().hitStopHeavy : Tune().hitStopLight));
 	Emit(deflect ? Ev::Block : Ev::Hit, Mix(from, f.pos, 0.75f) + Vec3(0.f, 0.f, std::min(120.f, f.height * 0.5f)), dir, f.id, (heavy ? 1 : 0) | (echo ? 2 : 0) | (clean ? 4 : 0), before - f.hp, why);
-	if (!f.giant && !f.IsBoss()) { f.push = dir * s.push * (f.light ? 2.4f : 1.0f); }
+	if (!f.giant && !f.IsBoss()) { f.push = dir * s.push * (f.light ? 2.4f : 1.0f) * (art ? 1.f : 1.f + Perk(PerkKind::Shove)); }
 
 	if (f.hp <= 0.f) { Kill(f, (s.flags & SF_Finisher) != 0 && heavy); return true; }
 	if (f.guard <= 0.f && !f.Open())
@@ -359,6 +367,8 @@ void Duel::Kill(Fighter& f, bool finisher)
 	f.errand = false;
 	f.keep = f.keep || f.role != Role::None;
 	if (f.kind == Foe::Copy) { return; }
+	HealUp(Perk(PerkKind::KillHeal));
+	if (finisher && Can(PerkKind::Flow)) { hero.flow = Perk(PerkKind::Flow); }
 	if (marked && hero.Awake(Weapon::Refrain) && Has(Ability::LongRest) && !longRest) { longRest = true; hero.awake += 2.f; }
 	if (finisher)
 	{
@@ -407,6 +417,14 @@ void Duel::Fire(const Strike& s, const Vec3& from, float yaw, float pitch, bool 
 		p.life = std::min(s.reach > 1.f ? s.reach / std::max(s.speed, 1.f) : 2.5f, 3.f);
 		p.damage = s.damage * mul; p.guard = s.guard; p.push = s.push; p.from = id; p.serial = heroSide ? nextSerial++ : serial; p.flags = s.flags;
 		p.radius = p.spirit ? 26.f : 16.f;
+		if (heroSide && !p.spirit)
+		{
+			p.vel *= 1.f + Perk(PerkKind::FastShot);
+			p.damage *= 1.f + Perk(PerkKind::KeenShot); p.guard *= 1.f + Perk(PerkKind::ShotGuard);
+			p.pierce += static_cast<int>(Perk(PerkKind::Pierce));
+		}
+		// A cord with a stone at each end, for the legs of a horse.
+		if (!heroSide && riding && !p.spirit && Find(id) && Find(id)->kind == Foe::Slinger) { p.tether = true; p.damage *= 0.6f; }
 		shots.push_back(p);
 	}
 }
@@ -865,7 +883,9 @@ void Duel::ShotTick(float dt)
 				Strike k;
 				k.damage = s.damage; k.guard = s.guard; k.push = s.push;
 				k.flags = static_cast<uint16_t>(s.flags | (s.heavy ? SF_Heavy : 0) | (s.finisher ? SF_Finisher : 0));
-				if (HurtFoe(f, k, a, s.serial, 0, s.echo, 1.f, 1.f) && s.pierce-- <= 0) { s.life = 0.f; }
+				const bool hit = HurtFoe(f, k, a, s.serial, 0, s.echo, 1.f, 1.f);
+				if (!s.wave && !s.spirit && FliesOn(s, f, hit)) { break; }
+				if (hit && s.pierce-- <= 0) { s.life = 0.f; }
 				else if (s.pierce <= 0 && !s.wave) { s.life = 0.f; }
 			}
 			for (Prop& p : props)
@@ -880,7 +900,7 @@ void Duel::ShotTick(float dt)
 		{
 			Strike k;
 			k.damage = s.damage; k.guard = s.guard; k.push = s.push; k.flags = s.flags;
-			if (hero.invuln > 0.f) { s.life = 0.f; Emit(Ev::Dodged, hero.pos); continue; }
+			if (hero.invuln > 0.f) { s.life = 0.f; Emit(Ev::Dodged, hero.pos); if (Can(PerkKind::DoubleCut)) { hero.twice = 3.f; } continue; }
 			HurtHero(k, a, Find(s.from), &s);
 		}
 	}
@@ -946,7 +966,7 @@ void Duel::Sub(float dt, const HeroInput& in)
 		dt *= 0.06f; // the world holds its breath, but the input buffer keeps the press
 	}
 	lockId = in.lock;
-	noise = in.noise; seen = in.seen; ducked = in.crouched; covered = in.covered;
+	noise = in.noise; seen = in.seen; ducked = in.crouched; covered = in.covered; riding = in.mounted;
 	heard.swap(noises); noises.clear();
 	input_move = in.move;
 	hidingHero = hero.act == Act::Dead;
