@@ -109,6 +109,21 @@ static void Takedowns()
 			Look l; l.first = search(); l.second = search(); return l;
 		};
 		const auto r = Two<Look>(Ability::VanishingAct, P(7.f, -16.f), 180.f, hunt); std::printf("  Vanishing Act: they look for %.1f s against %.1f s, and %.1f s the next time\n", D(r.second.first), D(r.first.first), D(r.second.second)); CHECKM(r.first.first > 15.f && r.second.first < 8.f && r.second.second > 15.f, "one short search"); }
+	{ // Vanishing Act when a friend up there has noticed: she drops out of his sight, hides, and he gives up sooner.
+		const auto lose = [](Meadow& m)
+		{
+			const Vec3 edge(P(4.f, -16.f).x, P(4.f, -16.f).y, P(0.f, -16.f).z + 300.f);
+			const int prey = m.Guard(edge + Vec3(-60.f, 0.f, 0.f), 180.f), mate = m.Guard(edge + Vec3(-430.f, 60.f, 0.f), 0.f);
+			m.To(P(6.f, -16.f), 3.f, 40.f); for (float t = 0.f; t < 3.f && m.g.stride.gait != Gait::Ledge; t += 1.f / 60.f) { Pad p; p.move = {-1.f, 0.f, 0.f}; p.jump = t <= 0.f; p.jumpHeld = true; m.Step(p); }
+			Pad p; p.takedown = true; m.Step(p); m.Wait(1.f); CHECK(!m.F(prey).Alive());
+			Fighter& f = m.F(mate); f.aware = true; f.lead = m.g.stride.pos;
+			for (int i = 0; i < 60; ++i) { Pad q; q.slide = i == 0; q.slideHeld = i < 36; m.Step(q); }
+			CHECKM(f.aware && f.lost > 0.f, "he should have lost sight of her, %.1f s", D(f.lost));
+			m.Shift(P(0.f, 0.f)); m.Crouch();
+			float looked = 0.f; for (float t = 0.f; t < 40.f; t += 1.f / 60.f) { m.Step(); looked += !f.aware && f.mind == Mind::Search ? 1.f / 60.f : 0.f; }
+			return looked;
+		};
+		const auto r = Two<float>(Ability::VanishingAct, P(7.f, -16.f), 180.f, lose); std::printf("  Vanishing Act, noticed: he looks for %.1f s against %.1f s\n", D(r.second), D(r.first)); CHECKM(r.first > 15.f && r.second > 3.f && r.second < 8.f, "%.1f s and %.1f s", D(r.first), D(r.second)); }
 	{ // Silent Fall: off a block of three metres, a guard round the corner.
 		const auto drop = [](Meadow& m, float block, float y, float high) { const Vec3 on(P(block, y).x, P(block, y).y, P(block, y).z + high); m.Shift(on); m.Wait(0.2f); m.Crouch(); CHECKM(m.g.stride.pos.z > on.z - 30.f, "she stands at %.0f", D(m.g.stride.pos.z - on.z)); const int id = m.Guard(P(block + 7.5f, y + 4.2f), 70.f); float worst = 0.f; Pad p; p.move = {1.f, 0.f, 0.f}; bool fell = false; for (float t = 0.f; t < 3.f; t += 1.f / 60.f) { if (!m.g.stride.grounded) { fell = true; p.move = {}; } else if (fell) { p.move = {}; } m.Step(p); if (fell) { worst = std::max(worst, m.F(id).aware ? 2.f : m.F(id).doubt); } } CHECK(fell); return worst; };
 		const auto r = Two<float>(Ability::SilentFall, P(0.f, -16.f), 0.f, [&](Meadow& m) { return drop(m, 0.f, -16.f, 300.f); }); std::printf("  Silent Fall: doubt %.2f against %.2f\n", D(r.second), D(r.first)); CHECKM(r.first >= 0.45f && r.second < 0.2f, "the landing should not be heard");
@@ -127,6 +142,8 @@ static void Ears()
 	{ // Lookout: five metres up, the first of a patrol in the middle of the view.
 		const auto look = [](Meadow& m, float high) { const Vec3 on(P(-14.f, 0.f).x, P(-14.f, 0.f).y, P(-14.f, 0.f).z + high); if (high > 0.f) { m.Shift(on); } const int a = m.Guard(P(12.f, 0.f), 90.f), b = m.Guard(P(12.f, 3.f), 90.f); for (float t = 0.f; t < 1.5f; t += 1.f / 60.f) { const Vec3 to = m.F(a).pos + Vec3(0.f, 0.f, 145.f) - m.g.lens.eye; m.g.lens.yaw = DirYaw(to); m.g.lens.pitch = std::atan2(to.z, Len2D(to)) / kDeg; m.Step(); } CHECKM(m.F(b).tagged <= 0.f, "only the leader is marked"); return m.F(a).tagged; };
 		const auto r = Two<float>(Ability::Lookout, P(-4.f, 0.f), 0.f, [&](Meadow& m) { return look(m, 500.f); }); std::printf("  Lookout: marked for %.0f s against %.0f\n", D(r.second), D(r.first)); CHECK(r.first <= 0.f && r.second > 55.f);
+		// Whoever keeps looking at him keeps him marked, and is told once.
+		{ Meadow& k = M(); const int id = k.d.foes[0].id; k.said.clear(); for (float t = 0.f; t < 30.f; t += 1.f / 60.f) { const Vec3 to = k.F(id).pos + Vec3(0.f, 0.f, 145.f) - k.g.lens.eye; k.g.lens.yaw = DirYaw(to); k.g.lens.pitch = std::atan2(to.z, Len2D(to)) / kDeg; k.Step(); } CHECKM(k.F(id).tagged > 45.f && !k.Said("Leader marked"), "%.0f s left, told again %d", D(k.F(id).tagged), k.Said("Leader marked")); }
 		// It stays while he walks, and the overlay shows it through a wall.
 		Meadow& m = M(); const size_t with = Drawn(m); m.d.foes[0].tagged = 0.f; const size_t less = Drawn(m); CHECKM(with > less, "%zu commands with the mark and %zu without", with, less);
 		m.g.scout.ears.push_back({1, m.F(m.d.foes[0].id).pos, true, 1.f}); const size_t ear = Drawn(m); CHECKM(ear > less, "a step behind a wall is not drawn"); m.g.scout.ears.clear();

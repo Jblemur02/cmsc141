@@ -10,18 +10,18 @@ struct Field
 	explicit Field(std::initializer_list<Ability> have = {}) : c(have) { s.Bind(&c.book, &c.world); s.Reset({}, 0.f); s.Saddle({}, 0.f, 1080.f, 1950.f, 1.f, 730.f); in.move = {1.f, 0.f, 0.f}; in.loose = true; }
 	void Tick()
 	{
-		s.Tick(1.f / 60.f, in);
+		s.Tick(dt, in);
 		in.jump = in.drop = false;
-		s.pos += s.vel * (1.f / 60.f);
+		s.pos += s.vel * dt;
 		if (s.pos.z <= 0.f && s.vel.z <= 0.f) { s.pos.z = 0.f; if (!s.grounded) { s.grounded = true; } }
-		top = std::max(top, s.Pace()); t += 1.f / 60.f;
+		top = std::max(top, s.Pace()); t += dt;
 	}
-	void Run(float seconds) { for (float k = 0.f; k < seconds; k += 1.f / 60.f) { Tick(); } }
+	void Run(float seconds) { for (float k = 0.f; k < seconds; k += dt) { Tick(); } }
 	int Did(Step e) const { int n = 0; for (const StepEvent& x : s.events) { n += x.type == e ? 1 : 0; } return n; }
 	Case c;
 	Stride s;
 	StrideInput in;
-	float top = 0.f, t = 0.f;
+	float top = 0.f, t = 0.f, dt = 1.f / 60.f;
 };
 template <class R> static std::pair<R, R> Two(Ability a, const std::function<R(Field&)>& scene) { Field off, on({a}); CHECK(!off.c.book.Has(a) && on.c.book.Has(a)); const R x = scene(off), y = scene(on); return {x, y}; }
 static double D(float v) { return static_cast<double>(v); }
@@ -37,8 +37,9 @@ static void Gaits()
 		const auto p = Two<Bend>(Ability::SoftHand, [&](Field& f) { f.in.loose = false; return bend(f); }); CHECK(std::fabs(p.first.t - p.second.t) < 0.001f);
 		const auto k = Two<float>(Ability::SoftHand, [](Field& f) { f.in.sprint = true; f.Run(3.f); f.in.move = {0.f, 1.f, 0.f}; f.Run(0.5f); return f.s.yaw; }); CHECK(std::fabs(k.first - k.second) < 0.001f); }
 	{ // Heel Turn: from a stop under the brake to full about, moving off.
-		const auto about = [](Field& f) { f.Run(2.f); f.in.move = {}; f.in.dropHeld = f.in.drop = true; for (int i = 0; i < 120 && f.s.Pace() >= 60.f; ++i) { f.Tick(); } CHECK(f.s.Pace() < 90.f); f.in.dropHeld = false; f.in.move = {-1.f, 0.f, 0.f}; float t = 0.f; while ((f.s.Pace() < 450.f || std::fabs(Wrap180(180.f - f.s.yaw)) > 30.f) && t < 5.f) { f.Tick(); t += 1.f / 60.f; } return t; };
+		const auto about = [](Field& f) { f.Run(2.f); f.in.move = {}; f.in.dropHeld = f.in.drop = true; for (int i = 0; i < 240 && f.s.Pace() >= 60.f; ++i) { f.Tick(); } CHECK(f.s.Pace() < 90.f); f.in.dropHeld = false; f.in.move = {-1.f, 0.f, 0.f}; float t = 0.f; while ((f.s.Pace() < 450.f || std::fabs(Wrap180(180.f - f.s.yaw)) > 30.f) && t < 5.f) { f.Tick(); t += f.dt; } return t; };
 		const auto r = Two<float>(Ability::HeelTurn, about); std::printf("  Heel Turn: about and off in %.2f s against %.2f s\n", D(r.second), D(r.first)); CHECKM(r.second < r.first * 0.55f && r.second < 0.75f, "no sharper turn");
+		for (const float rate : {30.f, 50.f, 144.f}) { const auto x = Two<float>(Ability::HeelTurn, [&](Field& f) { f.dt = 1.f / rate; return about(f); }); CHECKM(x.second < x.first * 0.55f && x.second < 0.75f, "%.2f s against %.2f s at %.0f frames per second", D(x.second), D(x.first), D(rate)); }
 		// Between two walls there is no room for it.
 		const auto n = Two<float>(Ability::HeelTurn, [&](Field& f) { for (int i = 0; i < 40; ++i) { f.c.world.walls.push_back({{static_cast<float>(i) * 100.f, 170.f, 0.f}, 40.f}); f.c.world.walls.push_back({{static_cast<float>(i) * 100.f, -170.f, 0.f}, 40.f}); } return about(f); }); CHECKM(std::fabs(n.first - n.second) < 0.02f, "in an alley %.2f and %.2f", D(n.first), D(n.second)); }
 	{ // Spur: over a jump, down, and the key tapped once.
@@ -147,6 +148,21 @@ static void Outside()
 		const float a = run(false, 1.f), b = run(true, 1.f), w = run(true, 0.3f);
 		std::printf("  Running Start: slowest pace after mounting %.0f against %.0f, from a walk %.0f\n", D(b), D(a), D(w));
 		CHECKM(a < 250.f && b > 900.f && w < 250.f, "no running start"); }
+	{ // A save loaded while she still swings into the saddle, burning, with an element on the blade: she stands where the save says, and nothing of the old game clings to her.
+		Rig r; Begin(r); Give(r, Ability::RunningStart);
+		Vec3 a, b; Straight(r.world, a, b); const Vec3 dir = Norm(Flat(b - a)), at = Mix(a, b, 0.3f);
+		r.g.prog.introSeen = true; const std::string save = r.g.SaveText(); const float faces = r.g.prog.safeYaw;
+		r.Teleport(OnLand(at.x / kM, at.y / kM), DirYaw(dir)); Settle(r); r.Clear(30.f);
+		Vec3 horse = r.g.stride.pos + dir * 700.f; horse.z = r.world.Ground(horse + Vec3(0.f, 0.f, 200.f), 600.f);
+		r.g.steed.who = Mount::Sable; r.g.steed.Wait(horse, DirYaw(dir) + 90.f);
+		Pad p; p.move = dir; p.sprint = true;
+		for (int i = 0; i < 300 && !r.g.steed.Near(r.g.stride.pos); ++i) { r.Tick(p); }
+		p.mount = true; r.Tick(p); r.Tick(); CHECK(r.g.Riding() && r.g.duel.hero.warping);
+		Hero& h = r.g.duel.hero; h.burn = 3.f; h.infuse = 6.f; h.charges = 2; h.awake = 8.f; h.awakeWeapon = h.Current();
+		std::string err; CHECK(r.g.LoadGame(save, "", err)); r.walk.s = r.g.stride;
+		CHECKM(h.burn <= 0.f && h.infuse <= 0.f && h.charges == 0 && h.awake <= 0.f, "burning %.1f, element %.1f, %d charges, awake %.1f", D(h.burn), D(h.infuse), h.charges, D(h.awake));
+		for (int i = 0; i < 30; ++i) { r.Tick(); CHECKM(Dist2D(r.g.stride.pos, r.g.prog.safe) < 200.f, "she is %.0f m from the save point", D(Dist2D(r.g.stride.pos, r.g.prog.safe)) / 100.0); }
+		CHECKM(std::fabs(Wrap180(faces - DirYaw(dir))) > 20.f && std::fabs(Wrap180(r.g.stride.yaw - faces)) < 2.f, "she faces %.0f and the save says %.0f", D(r.g.stride.yaw), D(faces)); }
 	{ // Rein Check: down the last road to the fallen bridge, brake, and see which way and how fast she goes.
 		const auto run = [](bool have, bool& road)
 		{

@@ -124,8 +124,9 @@ StrideInput Stride::Rein(float dt, const StrideInput& given)
 
 	// Heel Turn. A stop she was brought to, not a wall she met, and room on every side.
 	if (in.dropHeld && pace > 400.f) { r.fast = true; }
-	else if (!in.dropHeld) { r.fast = false; }
+	// The stop counts even if the brake is let go in the very moment she stands.
 	if (r.fast && pace < 90.f) { r.fast = false; r.stop = 1.f; }
+	else if (!in.dropHeld) { r.fast = false; }
 	if (r.stop > 0.f && push > 0.1f && std::fabs(Wrap180(DirYaw(in.move) - yaw)) > 80.f && Has(Ability::HeelTurn))
 	{
 		bool wide = true;

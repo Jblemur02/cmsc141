@@ -191,11 +191,11 @@ void Game::Scout(float dt)
 		}
 	}
 
-	// Vanishing Act. She has to be gone from the ledge before anyone saw her there.
-	if (s.leftT > 0.f && stride.pos.z < s.leftZ - 90.f)
+	// Vanishing Act. She has to be gone from the ledge, and out of the sight of anyone up there who noticed.
+	if (s.leftT > 0.f && stride.pos.z < s.leftZ - 90.f && std::none_of(duel.foes.begin(), duel.foes.end(), [&s](const Fighter& f) { return f.encounter == s.left && f.Alive() && f.aware && f.lost <= 0.f; }))
 	{
 		s.leftT = 0.f;
-		if (std::none_of(duel.foes.begin(), duel.foes.end(), [&s](const Fighter& f) { return f.encounter == s.left && f.Alive() && f.aware; })) { duel.CutShort(s.left, 6.f); }
+		duel.CutShort(s.left, 6.f);
 	}
 
 	// Roofline.
@@ -282,8 +282,10 @@ void Game::Spy(float dt)
 	if (best < 0 || best != scout.gaze) { scout.gaze = best; scout.gazeT = 0.f; return; }
 	if ((scout.gazeT += 0.1f) < 0.5f) { return; }
 	Fighter& f = *duel.Find(best);
+	const bool again = f.tagged > 0.f;
 	f.tagged = 60.f;
 	scout.gaze = -1;
+	if (again) { return; }
 	events.push_back({Ev::Mark, f.pos + Vec3(0.f, 0.f, f.height), {}, f.id, 0, 0.f, "Lookout"});
 	Say(NoteKind::Toast, "Leader marked", "You can follow " + std::string(f.title ? f.title : GetFoe(f.kind).name) + " through walls for a minute.");
 }

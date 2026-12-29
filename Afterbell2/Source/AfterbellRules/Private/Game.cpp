@@ -39,7 +39,7 @@ void Game::Place(const Vec3& p, float yaw)
 {
 	stride.Reset(p, yaw);
 	steed.Reset(); wheel = 0;
-	duel.hero.pos = p; duel.hero.yaw = yaw; duel.hero.vel = duel.hero.push = {};
+	duel.hero.pos = p; duel.hero.yaw = yaw; duel.hero.vel = duel.hero.push = {}; duel.hero.warping = false;
 	lens.Snap(p, yaw);
 	lock.Release();
 	placed = true;
@@ -77,8 +77,9 @@ void Game::NewGame()
 	quests.Bind(world, &prog, probe);
 	quests.notes.clear(); quests.timed.clear(); quests.spiritOut = false;
 	duel.Reset(0xA57E2u);
+	duel.hero = Hero();   // no fire, no awakening and no half finished step out of the game before
 	live.assign(world->encounters.size(), {});
-	taken.clear(); trial = Trial(); notes.clear(); scout = Scouting(); riders.clear();
+	taken.clear(); trial = Trial(); notes.clear(); scout = Scouting(); riders.clear(); homeT = swing = 0.f;
 	tideHigh = false; tideLeft = kLowTide; rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); travelling = false;
 	ApplyLoadout();
 	duel.Rest();
@@ -112,8 +113,9 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	quests.Bind(world, &prog, probe);
 	quests.notes.clear(); quests.timed.clear(); quests.course.clear(); quests.spiritOut = false;
 	duel.Reset(0xA57E2u);
+	duel.hero = Hero();   // no fire, no awakening and no half finished step out of the game before
 	live.assign(world->encounters.size(), {});
-	taken.clear(); trial = Trial(); notes.clear(); scout = Scouting(); riders.clear();
+	taken.clear(); trial = Trial(); notes.clear(); scout = Scouting(); riders.clear(); homeT = swing = 0.f;
 	rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); travelling = false;
 	ApplyWorld();
 	ApplyLoadout();
