@@ -19,6 +19,7 @@ struct Pad
 	int art = -1, cycle = 0;
 	bool mount = false, cast = false, takedown = false, lure = false;   // taps
 	bool takedownHeld = false;
+	bool ranged = false, reload = false, shoulder = false;              // draw or lower the ranged weapon, load it, change sides
 	int wheel = 0;                   // 1 while the element key is held, 2 for the mount key
 	float pointX = 0.f, pointY = 0.f; // pointer movement inside a wheel, right and up
 };
@@ -34,6 +35,7 @@ struct Post
 {
 	bool out = false, rang = false, cut = false, helped = false, captain = true;
 	float toll = 0.f, relief = 0.f, wait = 0.f;
+	float scare = 0.f;                   // seconds in which a shot nearby is reason enough to ring
 	int runner = -1, alive = 0, aware = 0;
 };
 
@@ -41,11 +43,13 @@ struct Post
 struct Trial
 {
 	std::string id;
-	bool race = false;
+	bool race = false, powder = false;   // powder: only shots count
 	int wave = 0;
 	float t = 0.f, limit = 0.f, gap = 0.f;
 	size_t mark = 0;
 	std::vector<Vec3> course;
+	Ammo lent = Ammo::None;              // rounds for whoever came without, and how many she had
+	int had = 0;
 	bool On() const { return !id.empty(); }
 };
 
@@ -85,6 +89,7 @@ public:
 	std::vector<StepEvent> steps;        // traversal events of this frame
 	Prompt prompt;
 	std::string atShrine;                // set when a rest opens the shrine menu, cleared by the interface
+	std::string atStall;                 // the same for somebody who sells arrows and shot
 	bool choosing = false;               // the Ferryman's question is open
 	bool placed = false;                 // the rules moved the hero, so the host must follow stride.pos
 	bool wantSave = false;
@@ -117,6 +122,22 @@ public:
 	bool Raise(ArmorSet s, GearSlot g);
 	bool Hone(Weapon w);
 	bool Wear(ArmorSet s, GearSlot g, bool on);
+
+	/** Somebody who sells what flies. */
+	bool Sells(const Thing& t) const;
+	/** One bundle, or as much of it as still fits. The price shrinks with it. */
+	int Bundle(Ammo a) const { return std::min(GetAmmo(a).lot, duel.Room(a) - prog.quiver.Of(a)); }
+	int Price(Ammo a) const { const AmmoDef& d = GetAmmo(a); return (d.price * std::max(Bundle(a), 0) + d.lot - 1) / d.lot; }
+	bool Buy(Ammo a);
+	static constexpr int kMusketPrice = 260;
+	/** The gunsmith has one more Gate Musket on the wall. */
+	bool MusketForSale() const { return atStall == "gunsmith" && !prog.Owns(Weapon::GateMusket); }
+	bool BuyMusket();
+	/** She owns something that uses it. */
+	bool Uses(Ammo a) const;
+
+	/** A ranged weapon is up, or she is loading one. */
+	bool Aiming() const { return (duel.hero.act == Act::Aim || duel.hero.act == Act::Reload) && IsRanged(duel.hero.Current()); }
 
 	Game() = default;
 	Game(const Game&) = delete;
@@ -192,6 +213,17 @@ private:
 	void Bodies();
 	void PutDown();
 	void Garrison(float dt);
+	void Grip(const Pad& pad, HeroInput& hi);
+	void Provision(const Thing& shrine);
+	void Hand(Weapon w, int rounds, const char* from);
+	void Gifts();
+	void Claims();
+	void TakeBack();
+	void Armory(const Outpost& o);
+	void Rounds(int lots);
+	void HearShot(const Event& e);
+	void Frame(const Pad& pad, LensInput& li);
+	Vec3 Rein(const Vec3& move) const;
 	float hush = 0.f;                    // seconds in which her steps make no sound
 	void Man(size_t i);
 	void Liberate(size_t i);
@@ -215,6 +247,7 @@ private:
 	float mountT = 0.f;                  // a mount key pressed a little early
 	std::vector<Vec3> lamps, reeds;      // from the placed pieces
 	float litT = 0.f, litWant = 0.85f;
+	bool wasDrawn = false;
 	uint32_t castMask = 0u;              // powers that touched someone in this fight
 };
 } // namespace ab

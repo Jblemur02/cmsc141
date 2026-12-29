@@ -6,10 +6,30 @@
 struct FlatWorld : ab::IWorldProbe
 {
 	std::vector<std::pair<ab::Vec3, float>> walls; // vertical cylinders
+	std::vector<std::pair<ab::Vec3, ab::Vec3>> boxes; // lowest and highest corner: screens, parapets
 	ab::RayHit Ray(const ab::Vec3& a, const ab::Vec3& b) const override
 	{
 		ab::RayHit h;
 		if (b.z < 0.f && a.z >= 0.f) { h.hit = true; h.pos = ab::Mix(a, b, a.z / std::max(a.z - b.z, 0.001f)); return h; }
+		for (const auto& x : boxes)
+		{
+			const float o[3] = {a.x, a.y, a.z}, to[3] = {b.x - a.x, b.y - a.y, b.z - a.z}, lo[3] = {x.first.x, x.first.y, x.first.z}, hi[3] = {x.second.x, x.second.y, x.second.z};
+			float in = 0.f, out = 1.f;
+			int face = -1;
+			for (int i = 0; i < 3; ++i)
+			{
+				if (std::fabs(to[i]) < 1e-6f) { if (o[i] < lo[i] || o[i] > hi[i]) { out = -1.f; } continue; }
+				float t0 = (lo[i] - o[i]) / to[i], t1 = (hi[i] - o[i]) / to[i];
+				if (t0 > t1) { std::swap(t0, t1); }
+				if (t0 > in) { in = t0; face = i; }
+				out = std::min(out, t1);
+			}
+			const float far = ab::Dist(a, b);
+			if (face < 0 || in > out || (h.hit && h.dist < in * far)) { continue; }
+			h.hit = true; h.pos = ab::Mix(a, b, in); h.dist = in * far;
+			h.normal = {face == 0 ? (to[0] > 0 ? -1.f : 1.f) : 0.f, face == 1 ? (to[1] > 0 ? -1.f : 1.f) : 0.f, face == 2 ? (to[2] > 0 ? -1.f : 1.f) : 0.f};
+		}
+		if (h.hit) { return h; }
 		for (const auto& w : walls)
 		{
 			ab::Vec3 c1, c2;
@@ -73,7 +93,7 @@ struct Bench
 		d.Step(dt, in);
 		for (const ab::Event& e : d.events) { ++seen[e.type]; log.push_back(e); }
 		d.events.clear();
-		in.light = in.heavy = in.guard = in.dodge = in.echo = in.awaken = in.swap = in.sheathe = in.heal = false;
+		in.light = in.heavy = in.guard = in.dodge = in.echo = in.awaken = in.swap = in.sheathe = in.heal = in.ranged = in.reload = in.shoulder = in.cast = false;
 		in.art = -1;
 		Move(dt);
 	}

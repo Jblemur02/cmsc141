@@ -34,7 +34,7 @@ enum class Gear : uint8_t
 #define AB_ARM(Code, ...) Code,
 #include "ab/Arms.inc"
 #undef AB_ARM
-	WatchSword, Halberd, Sling, Censer, TowerShield, Hook, Halo, Arrow, Count, None = Count
+	WatchSword, Halberd, Sling, Censer, TowerShield, Hook, Halo, Arrow, Bolt, Dart, Pebble, Ramrod, Quiver, BoltCase, ShotPouch, Count, None = Count
 };
 constexpr int kGears = static_cast<int>(Gear::Count);
 
@@ -70,7 +70,22 @@ AFTERBELLRULES_API Look LookOf(Mount m);
 AFTERBELLRULES_API Gear OffHandOf(Weapon w);
 /** The one of the first thirteen, or of the soldiers' arms, that is held, swung and put away the same way. */
 AFTERBELLRULES_API Gear GripOf(Gear g);
+/** The family of a weapon that is fired or thrown. */
+AFTERBELLRULES_API Style StyleOf(Gear g);
+/** The ends of the limbs of a bow or crossbow, and the middle of its string at rest. False for everything else. */
+AFTERBELLRULES_API bool BowTips(Gear g, Vec3& top, Vec3& low, Vec3& rest);
+/** The model of a projectile in flight or in a wall. */
+AFTERBELLRULES_API Gear FlightOf(Ammo a, Weapon w);
 
+/** A ranged weapon in the hands, as far as it can be seen. */
+struct Aiming
+{
+	Style style = Style::None;
+	float up = 0.f, pull = 0.f, pitch = 0.f;   // 0..1 on its way to the shoulder, 0..1 of the string, degrees above level
+	float since = 9.f;                         // seconds since the last shot
+	int stage = 0;                             // of the reload
+	float load = 0.f;                          // 0..1 through that stage
+};
 /** Everything the body needs to know about the frame. Built from the rules by the helpers below. */
 struct PoseInput
 {
@@ -93,6 +108,7 @@ struct PoseInput
 	float twist = 0.f;             // how far a rider turns to strike
 	bool low = false, gentle = false, carried = false, loaded = false; // crouched, a knockout, across a shoulder, and the one who carries
 	Way way = Way::None;           // of a takedown
+	Aiming aim;
 };
 AFTERBELLRULES_API PoseInput PoseOf(const Hero& h, const Stride& s);
 AFTERBELLRULES_API PoseInput PoseOf(const Fighter& f, const BossFight* boss = nullptr);
@@ -126,6 +142,7 @@ struct Stance
 	float knees = 0.f;                      // 1 round the ribs of a horse
 	float join = 0.f;                       // left hand sits on the shaft
 	float pivot = 90.f, lift = 0.f;
+	float lefty = 0.f, slide = 0.f;         // 1 hangs the weapon from the left hand, held this far along it
 };
 
 /** Turns rules state into joint frames. One per visible character. Frames are relative to the feet, X forward. */

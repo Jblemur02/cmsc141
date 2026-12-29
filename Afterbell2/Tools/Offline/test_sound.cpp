@@ -39,10 +39,26 @@ int main(int argc, char** argv)
 		Duel d; std::set<int> heard;
 		for (int c = 1; c <= static_cast<int>(Cue::Stomp); ++c) { Event e{Ev::Telegraph, {}, {}, -1, c, 0.5f, ""}; const Heard h = Hear(e, d); CHECKM(h.sound >= 0 && heard.insert(h.sound).second, "cue %d", c); }
 		{ const Heard h = Hear(Event{Ev::Unblockable, {}, {}, -1, 1, 0.5f, ""}, d); CHECK(h.sound >= 0 && heard.insert(h.sound).second); }
-		for (int v = 0; v <= static_cast<int>(Ev::Alarm); ++v) { const Ev type = static_cast<Ev>(v); if (type == Ev::FightEnd) { continue; } CHECKM(Hear(Event{type, {}, {}, type == Ev::Bolt ? 1 : -1, 1, 1.f, ""}, d).sound >= 0, "event %d is silent", v); } // a first bolt is covered by the thunder, so its jumps are checked
+		for (int v = 0; v <= static_cast<int>(Ev::Infuse); ++v) { const Ev type = static_cast<Ev>(v); if (type == Ev::FightEnd) { continue; } CHECKM(Hear(Event{type, {}, {}, type == Ev::Bolt ? 1 : -1, 1, 1.f, ""}, d).sound >= 0, "event %d is silent", v); } // a first bolt is covered by the thunder, so its jumps are checked
 		for (int v = 0; v < static_cast<int>(Step::Count); ++v) { CHECKM(Hear(StepEvent{static_cast<Step>(v), {}, 0.f}).sound >= 0, "step %d is silent", v); }
 		for (int r = 0; r < static_cast<int>(Region::Count); ++r) { for (const bool boss : {false, true}) { for (const bool danger : {false, true}) { const Score s = ScoreFor(static_cast<Region>(r), false, boss, danger, 0.f); CHECK(s.ambience >= 0 && s.music >= 0 && Sounds()[static_cast<size_t>(s.music)].loop); } } for (int k = 0; k < 6; ++k) { CHECK(Footfall(static_cast<Region>(r), 0, 400.f, k > 3).sound >= 0); } }
 		CHECK(ScoreFor(Region::Crownreach, true, false, false, 0.f).music == FindSound("title"));
+		// Bows and guns: each family lets go with its own voice, each stage of loading is heard, and a shot is the loudest thing on the street.
+		std::set<std::pair<int, int>> loosed;
+		for (int k = 1; k < kStyles; ++k)
+		{
+			const Heard h = Hear(Event{Ev::Loose, {}, {}, 0, k, 1.f, ""}, d);
+			if (static_cast<Style>(k) == Style::Musket) { CHECKM(h.sound < 0, "%s", "the report and the shot are one sound"); continue; }
+			CHECKM(h.sound >= 0 && loosed.insert({h.sound, static_cast<int>(h.pitch * 100.f)}).second, "%s sounds like another family", StyleName(static_cast<Style>(k)));
+		}
+		std::set<int> stages;
+		for (const Weapon w : {Weapon::WatchCrossbow, Weapon::GateMusket}) { for (int i = 0; i < (w == Weapon::GateMusket ? 3 : 2); ++i) { stages.insert(Hear(Event{Ev::Load, {}, {}, static_cast<int>(w), i, 1.f, ""}, d).sound); } }
+		CHECKM(stages.size() == 5 && Hear(Event{Ev::Load, {}, {}, static_cast<int>(Weapon::GateMusket), 9, 0.f, "Ready"}, d).sound == FindSound("ready"), "%zu stages", stages.size());
+		CHECK(Hear(Event{Ev::Stick, {}, {}, 1, 0, 0.f, ""}, d).sound == FindSound("stick") && Hear(Event{Ev::Stick, {}, {}, 1, 3, 0.f, ""}, d).sound == FindSound("clatter"));
+		const auto Loud = [&](const Event& e) { const Heard h = Hear(e, d); std::vector<float> v = RenderSound(h.sound, rate); v.resize(static_cast<size_t>(rate) / 2); return Rms(v) * h.volume; };
+		const float shot = Loud({Ev::Report, {}, {}, static_cast<int>(Weapon::GateMusket), 1, 1.f, ""}), bow = Loud({Ev::Loose, {}, {}, 0, static_cast<int>(Style::Bow), 1.f, ""}), blow = Loud({Ev::Hit, {}, {}, 0, 0, 1.f, ""});
+		std::printf("  half a second of a musket %.3f, of a bow %.3f, of steel on steel %.3f\n", static_cast<double>(shot), static_cast<double>(bow), static_cast<double>(blow));
+		CHECK(shot > bow * 3.f && shot > blow);
 	}
 	return Done("sound");
 }

@@ -1,4 +1,5 @@
 #include "ab/Quests.h"
+#include "RangedWorld.h"
 #include <cstdio>
 
 namespace ab
@@ -85,6 +86,7 @@ void QuestLog::Bind(const World* w, Progress* p, const IWorldProbe* pr)
 	defs[i].stop = "pass-cairn";
 	i = Side("three-names", "Names in the Stone", "scribe", Region::HangingCourt, Step(Goal::Use, "Find three carved names", {"name-1", "name-2", "name-3"}), "Read them aloud when you pass. That is all they want.", "The names are back in the wall. They will carry you to the bridge head.");
 	defs[i].stop = "bridge-head";
+	RangedQuests(defs);
 
 	stopDefs = {{"ferry-gate", "Ferry Gate", OnLand(0.f, 138.f, 0.1f), 90.f}, {"upper-step", "The Upper Step", OnLand(436.f, -1150.f, 0.1f), 180.f},
 		{"pass-cairn", "Path-keeper's Cairn", OnLand(1124.f, -140.f, 0.1f), 0.f}, {"bridge-head", "The Bridge Head", OnLand(1070.f, 896.f, 0.1f), 180.f}};
@@ -120,6 +122,7 @@ void QuestLog::Advance(const QuestDef& d)
 	if (s.step < static_cast<int>(d.steps.size())) { notes.push_back({NoteKind::Quest, d.name, d.steps[static_cast<size_t>(s.step)].text}); return; }
 	s.done = true;
 	xpEarned += d.xp;
+	finished.push_back(d.id);
 	if (!d.stop.empty()) { prog->stops.insert(d.stop); }
 	if (prog->tracked == d.id) { prog->tracked = Active("last-ferry") ? "last-ferry" : ""; }
 	notes.push_back({NoteKind::QuestDone, d.name, d.change});

@@ -21,7 +21,7 @@ struct Body
 	Animator anim;
 	PoseInput pose;
 	std::unique_ptr<HorseRig> steed; // a mount's own skeleton
-	Ribbon rein[2];                  // left and right, from the bit to the rider's hands
+	Ribbon rein[2];                  // left and right, from the bit to the rider's hands. Of an archer, the two halves of the string
 	// Bookkeeping.
 	bool seen = false, fresh = true;
 	float left = 1e9f;               // seconds a ghost still lives
@@ -72,6 +72,10 @@ public:
 private:
 	Body& Take(int key, Look look);
 	void Ghost(const Game& g, const Event& e);
+	/** Everything about bows, pouches and flying things. After the bodies have moved. */
+	void Ranged(const Game& g);
+	/** The string of a bow in somebody's hands, to `fingers` or to its rest. */
+	void Strung(Body& b, const Vec3* fingers);
 	int ghosts = 0;
 };
 } // namespace ab

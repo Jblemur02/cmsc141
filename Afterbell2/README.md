@@ -36,6 +36,9 @@ Every action can be changed under **Pause > Controls**.
 | Lock on, change target | Middle mouse, wheel | R3, flick the right stick |
 | Swap weapon, sheathe | X, V | Y, LB + Y |
 | Interact, heal | R, H | X, X with nothing in reach |
+| Draw or put away the ranged weapon | Z | LB + L3 |
+| Aim, loose, other shoulder | Right mouse, left mouse, F | LB, RB, R3 |
+| Reload | R while aiming or with nothing in reach, N anywhere | X while aiming, or with nothing in reach once she is healed |
 | Spirit arts | 1 to 4 | D-pad |
 | Skill map, map, pause | K, M, Esc | Pause menu, View, Menu |
 

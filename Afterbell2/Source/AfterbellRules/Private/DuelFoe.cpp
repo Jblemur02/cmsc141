@@ -13,7 +13,8 @@ int ArmFor(const Move& m, int strike) { return m.strikes.size() >= 3 ? strike % 
 
 void Duel::Reset(uint32_t seed)
 {
-	foes.clear(); shots.clear(); later.clear(); props.clear(); allies.clear(); events.clear();
+	foes.clear(); shots.clear(); later.clear(); props.clear(); allies.clear(); events.clear(); lodged.clear();
+	hero.aim = AimState(); foresight = Foresight(); fullRow = 0;
 	boss = BossFight();
 	rng = Rng(seed);
 	clock = hitStop = fightT = carry = 0.f;
@@ -229,6 +230,8 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	dmg *= 1.f - 0.04f * static_cast<float>(hero.fear);
 	if (f.split > 0.f) { dmg *= 1.2f; }
 	if (f.Open()) { dmg *= 1.4f; }
+	if (f.act == Act::Reload) { dmg *= kReloadHurt; }
+	if (shotsOnly && striking == Weapon::Count) { dmg *= 0.05f; g *= 0.05f; }
 	const Vec3 dir = Norm(Flat(f.pos - from));
 	const float side = std::fabs(Wrap180(DirYaw(from - f.pos) - f.yaw));
 	const bool front = side < 70.f;
@@ -300,7 +303,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 		default: break;
 		}
 	}
-	if (!echo && !art && hero.infuse > 0.f)
+	if (!echo && !art && hero.infuse > 0.f && striking == Weapon::Count)
 	{
 		// The last cast stays on the blade for a few seconds.
 		switch (hero.infused)
@@ -312,7 +315,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 		default: break;
 		}
 	}
-	if (gear && !art) { dmg *= gear->Bite(hero.Current()); }
+	if (gear && !art) { dmg *= gear->Bite(striking == Weapon::Count ? hero.Current() : striking); }
 	if (hero.dive > 0.f && plunging) { dmg *= 1.5f; }
 	const float before = f.hp;
 	f.hp -= dmg;
@@ -425,9 +428,17 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 		if (s.shape == Shape::Shot)
 		{
 			if (t0 > s.t0) { continue; }
-			const Vec3 muzzle = f.pos + Vec3(0.f, 0.f, f.height * 0.62f) + YawDir(f.yaw) * (f.radius + 20.f);
+			// A musket is fired from the shoulder and ends well in front of him.
+			const bool gun = f.kind == Foe::Musketeer;
+			const Vec3 muzzle = f.pos + Vec3(0.f, 0.f, f.height * (gun ? 0.80f : 0.62f)) + YawDir(f.yaw) * (f.radius + (gun ? 58.f : 20.f));
 			const Vec3 aim = hero.pos + Vec3(0.f, 0.f, 95.f) + hero.vel * (Dist(hero.pos, f.pos) / std::max(s.speed, 1.f) * 0.35f) - muzzle;
 			Fire(s, muzzle, DirYaw(aim), std::atan2(aim.z, Len2D(aim)) / kDeg, false, f.id, f.serial);
+			if (gun)
+			{
+				f.spent = true;
+				noises.push_back({f.pos, 4200.f, true});
+				Emit(Ev::Report, muzzle, Norm(aim), -1, 0, 4200.f);
+			}
 			continue;
 		}
 		const float span = std::max(s.t1 - s.t0, 0.001f);
@@ -502,6 +513,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 		const bool charge = m.clip == Clip::Charge && m.total > 2.f;
 		const float first = m.FirstHit();
 		if (f.t < first - 0.10f) { f.yaw += Clamp(Wrap180(DirYaw(want3) - f.yaw), -m.turn * dt, m.turn * dt); f.chargeYaw = f.yaw; }
+		if (f.t < first && f.kind == Foe::Musketeer) { const Vec3 up = hero.pos - f.pos; f.lift = std::atan2(up.z - 40.f, std::max(Len2D(up), 60.f)) / kDeg; }
 		if (charge && f.t >= first && f.t <= m.strikes[0].t1)
 		{
 			f.vel = YawDir(f.chargeYaw) * (f.IsBoss() ? 1250.f : 800.f);
@@ -558,6 +570,11 @@ void Duel::FoeTick(Fighter& f, float dt)
 	}
 	case Act::Free: break;
 	case Act::Suspended: if (f.t >= f.hold) { FoeEnter(f, Act::Stagger, 0.5f); } return;
+	case Act::Reload:
+		for (const float at : {1.1f, 2.1f, 2.9f}) { if (t0 < at && f.t >= at) { Emit(Ev::Load, f.pos + Vec3(0.f, 0.f, 120.f), YawDir(f.yaw), -1, at < 2.f ? 1 : at < 2.5f ? 2 : 3, 0.f, "soldier"); } }
+		if (f.aware && dist < 230.f && f.t > 0.45f) { FoeEnter(f, Act::Free, 0.f); f.cool = 0.f; }     // no time for that
+		else if (f.t >= f.hold) { f.spent = false; FoeEnter(f, Act::Free, 0.f); f.cool = rng.R(0.2f, 0.6f); }
+		return;
 	default:
 		if (f.t >= f.hold)
 		{
@@ -578,7 +595,8 @@ void Duel::FoeTick(Fighter& f, float dt)
 		if (Dist2D(f.goal, f.pos) > 130.f) { Stroll(f, f.goal, d->speed * 1.35f, dt); } else { f.yaw += Clamp(Wrap180(f.faces - f.yaw), -360.f * dt, 360.f * dt); }
 		return;
 	}
-	if (!f.aware) { Watch(f, dt); return; }
+	if (!f.aware && !(f.kind == Foe::Musketeer && f.spent)) { Watch(f, dt); return; }
+	if (!f.aware) { Marksman(f, dt, dist); return; }
 	if (f.encounter >= 0)
 	{
 		// Hunters go to where they last saw her. When she is not there they search, and then they give up.
@@ -610,6 +628,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 		const float r = Len2D(away);
 		if (r < 150.f && r > 1.f) { f.vel += away * (220.f / r); }
 	}
+	if (f.kind == Foe::Musketeer) { Marksman(f, dt, wantDist); return; }
 	const bool ranged = ideal > 500.f;
 	if (f.cool <= 0.f && !d->moves.empty() && (ranged ? wantDist < 2400.f : gap < ideal + 110.f) && std::fabs(hero.pos.z - f.pos.z) < (ranged ? 1500.f : 180.f) && (tokens < 2 || ranged) && !hidingHero)
 	{
@@ -829,6 +848,7 @@ void Duel::ShotTick(float dt)
 	{
 		if (s.life <= 0.f) { continue; }
 		s.life -= dt;
+		if (s.arm != Weapon::Count && s.hero) { FlyShot(s, dt); continue; }
 		float slow = 1.f;
 		if (!s.hero && !s.spirit)
 		{
@@ -916,17 +936,29 @@ void Duel::LaterTick(float dt)
 		}
 		if (l.strike.shape == Shape::Shot) { Fire(l.strike, at + Vec3(0.f, 0.f, 110.f), yaw, 0.f, true, 0, l.serial, true); continue; }
 		Emit(l.echo ? Ev::EchoHit : (l.tag[0] == 'e' ? Ev::Eruption : Ev::Swing), at, YawDir(yaw), static_cast<int>(l.clip), 1, l.strike.reach, l.tag);
+		striking = l.arm;
+		int lit = -1;
+		float near_ = 1e9f;
 		for (Fighter& f : foes)
 		{
 			if (!f.Alive() || f.act == Act::Dormant || !Touch(l.strike, at, yaw, 0.f, 1.f, 1.f, f.pos, f.radius, f.height)) { continue; }
+			if (l.infused && Dist2D(f.pos, at) < near_) { near_ = Dist2D(f.pos, at); lit = f.id; }
 			if (!HurtFoe(f, l.strike, l.pos, l.serial, l.window, l.echo, 1.f, 1.f, l.clean)) { continue; }
 			if (l.tag[0] == 's' && l.tag[1] == 'i') { TrialMark(Weapon::RegentSwords, ++trialCount); }
+			if (l.tag[0] == 't' && l.tag[1] == 'o' && !f.Alive()) { TrialMark(Weapon::RainBell, ++hero.aim.tally); }
 			if (l.tag[0] == 'r')
 			{
 				if (std::find(volleyFoes.begin(), volleyFoes.end(), f.id) == volleyFoes.end()) { volleyFoes.push_back(f.id); }
 				TrialMark(Weapon::HushBow, static_cast<int>(volleyFoes.size()));
 			}
 		}
+		if (l.infused)
+		{
+			// One impact, one effect: on whoever stands nearest to the mark, or on the ground there.
+			Shot s; s.hero = true; s.arm = l.arm; s.element = l.element; s.vel = Norm(Flat(at - hero.pos)) * 0.4f - Vec3(0.f, 0.f, 1.f);
+			Kindle(s, Find(lit), at + Vec3(0.f, 0.f, 20.f));
+		}
+		striking = Weapon::Count;
 		for (Prop& p : props) { if (p.alive) { StrikeProp(p, l.strike, at, yaw, l.serial, 0.f, 1.f, 1.f); } }
 	}
 }
@@ -950,9 +982,11 @@ void Duel::Sub(float dt, const HeroInput& in)
 	heard.swap(noises); noises.clear();
 	input_move = in.move;
 	hidingHero = hero.act == Act::Dead;
-	HeroTick(dt, in);
+	HeroInput mine = in;
+	RangedPress(dt, mine);
+	HeroTick(dt, mine);
 	tokens = 0;
-	for (const Fighter& f : foes) { tokens += f.act == Act::Attack && !f.IsBoss() && f.kind != Foe::Slinger && f.kind != Foe::Chanter ? 1 : 0; }
+	for (const Fighter& f : foes) { tokens += f.act == Act::Attack && !f.IsBoss() && f.kind != Foe::Slinger && f.kind != Foe::Chanter && f.kind != Foe::Musketeer ? 1 : 0; }
 	for (size_t i = 0; i < foes.size(); ++i)
 	{
 		FoeTick(foes[i], dt);
@@ -963,6 +997,7 @@ void Duel::Sub(float dt, const HeroInput& in)
 	ShotTick(dt);
 	LaterTick(dt);
 	PropTick(dt);
+	StuckTick(dt);
 
 	const bool was = fightT > 0.f;
 	fightT -= dt;
@@ -970,7 +1005,7 @@ void Duel::Sub(float dt, const HeroInput& in)
 	{
 		fightT = 0.f;
 		secondBreath = lastThread = false;
-		parryRow = 0; pincerRun = 0; lastParried = -1;
+		parryRow = 0; pincerRun = 0; lastParried = -1; fullRow = 0; hero.aim.tally = 0;
 		Emit(Ev::FightEnd, hero.pos);
 	}
 	foes.erase(std::remove_if(foes.begin(), foes.end(), [](const Fighter& f) { return f.act == Act::Dead && f.t > 6.f && !f.keep; }), foes.end());
@@ -987,17 +1022,18 @@ void Duel::Step(float dt, const HeroInput& in)
 		if (!first)
 		{
 			// Presses belong to the first slice only. Held buttons stay held.
-			now.slay = now.light = now.heavy = now.guard = now.dodge = now.echo = now.awaken = now.swap = now.sheathe = now.heal = now.cast = false;
+			now.slay = now.light = now.heavy = now.guard = now.dodge = now.echo = now.awaken = now.swap = now.sheathe = now.heal = now.cast = now.ranged = now.reload = now.shoulder = false;
 			now.art = -1;
 		}
 		first = false;
 		Sub(kStep, now);
 	}
-	if (first && (in.slay || in.light || in.heavy || in.dodge || in.echo || in.awaken || in.swap || in.sheathe || in.heal || in.cast || in.art >= 0))
+	if (first && (in.slay || in.light || in.heavy || in.dodge || in.echo || in.awaken || in.swap || in.sheathe || in.heal || in.cast || in.ranged || in.reload || in.shoulder || in.art >= 0))
 	{
 		// A very fast frame that did not reach a full slice must still not swallow a press.
 		Sub(kStep, now);
 		carry -= kStep;
 	}
+	Foresee(in);
 }
 } // namespace ab

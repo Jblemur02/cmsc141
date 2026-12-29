@@ -329,6 +329,8 @@ std::vector<FoeDef> MakeFoes()
 	f.push_back({"moth_copy", "Dust Copy", 1.f, 1.f, 60.f, 240.f, 300.f, false, false, false, 600.f, 2.6f, 0, {}});
 	f.push_back({"dummy", "Practice Post", 100000.f, 100000.f, 40.f, 190.f, 0.f, false, false, false, 0.f, 99.f, 0, {}});
 	f.push_back({"boss", "Boss", 1000.f, 100.f, 60.f, 250.f, 300.f, false, true, false, 300.f, 1.f, 0, {}});
+	f.push_back({"musketeer", "Gate Musketeer", 90.f, 40.f, 38.f, 182.f, 300.f, true, false, false, 1500.f, 0.4f, 70,
+		{Mv("musket_volley", Clip::Musket, 1.90f, 0.f, 0.f, 0.f, {ShotS(1.35f, 1, 0.f, 9000.f, 26.f, 34.f, H)}, Cue::Flash, 200.f), Mv("musket_stock", Clip::Punch, 1.10f, 0.f, 0.f, 90.f, {Thr(0.52f, 0.66f, 180.f, 46.f, 11.f, 22.f)}, Cue::RaisedElbow)}});
 	return f;
 }
 } // namespace
@@ -344,7 +346,7 @@ std::vector<Move*> AllMoves()
 	std::vector<Move*> all;
 	for (int i = 0; i < kWeapons; ++i) { WeaponDef& w = EditWeapon(static_cast<Weapon>(i)); for (Move& m : w.light) { all.push_back(&m); } all.push_back(&w.heavy); all.push_back(&w.finisher); all.push_back(&w.plunge); }
 	for (int i = 0; i < kBosses; ++i) { for (BossMove& m : EditBoss(static_cast<Boss>(i)).moves) { all.push_back(&m.move); } }
-	for (int i = 0; i <= static_cast<int>(Foe::Copy); ++i) { for (Move& m : EditFoe(static_cast<Foe>(i)).moves) { all.push_back(&m); } }
+	for (int i = 0; i < static_cast<int>(Foe::Count); ++i) { for (Move& m : EditFoe(static_cast<Foe>(i)).moves) { all.push_back(&m); } }
 	return all;
 }
 Tuning& Tune() { static Tuning t; return t; }

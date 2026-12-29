@@ -1,6 +1,6 @@
 #pragma once
 #include "ab/Gear.h"
-#include "ab/Arsenal.h"
+#include "ab/Ranged.h"
 #include "ab/Tables.h"
 #include <vector>
 
@@ -32,7 +32,8 @@ enum class Act : uint8_t
 {
 	Free, Attack, Charge, Guard, Dodge, Stagger, GuardBroken, Heal, Cast, Pincer, Awaken, Sheathe, Rush, Reel,
 	Lifted, Suspended, Exposed, Dead, Dormant,
-	Slay, Held                       // a hero's takedown, and the foe in her hands
+	Slay, Held,                      // a hero's takedown, and the foe in her hands
+	Aim, Reload                      // a ranged weapon at the shoulder, and one being loaded
 };
 
 /** What an unaware foe is thinking. Once `aware` is set it hunts, and this rests at Calm. */
@@ -49,7 +50,8 @@ enum class Ev : uint8_t
 	PropHit, PropBroken, Expose, Floor, Footstep, CopyBurst, HymnBreak, HymnFail, Wave, Eruption, Volley, Chain, DecoySwap,
 	Rewind, Deflect, LastCrossing, HeroDown, FightStart, FightEnd, MasteryKill, EliteCounter, Trial, Fear, Deny,
 	Cast, Bolt, Burst, Burn,
-	Doubt, Spotted, Lost, Found, Slay, Toss, Clack, Alarm
+	Doubt, Spotted, Lost, Found, Slay, Toss, Clack, Alarm,
+	Nock, Loose, Report, Stick, Load, Dry, Pick, Infuse
 };
 struct Event
 {
@@ -107,6 +109,8 @@ struct Fighter
 	float stuck = 0.f, detour = 0.f;
 	bool asleep = false, keep = false, found = false, carried = false, stowed = false; // a body: knocked out, stays, seen by a friend, on her shoulder, out of sight
 	bool warped = false;             // the rules moved this fighter, so the host must follow
+	bool spent = false;              // a musketeer who has fired and not loaded again
+	float lift = 0.f;                // degrees above level that he aims
 	std::vector<uint64_t> hitBy;
 	bool Alive() const { return act != Act::Dead; }
 	bool IsBoss() const { return boss != Boss::Count; }
@@ -125,9 +129,35 @@ struct Shot
 	uint32_t serial = 0;
 	uint16_t flags = 0;
 	bool lure = false;               // a stone thrown to be heard
+	// Loosed by hand: everything below is only read when `arm` names a weapon.
+	Weapon arm = Weapon::Count;
+	Ammo ammo = Ammo::None;
+	float fall = 0.f, pull = 1.f, flown = 0.f, wait = 0.f;
+	bool prime = false;              // a full pull, held still
+	bool planted = false;            // with both feet on the ground and no step taken
+	bool infused = false, home = false, ring = false;   // carries an element, flies back, rings twice
+	Element element = Element::Lightning;
+	int through = 0;                 // thin things it can pass
+	int last = -1;                   // the body it left
+	float mend = 0.f;                // guard given back by a prime hit
+	int gain = 0;                    // charges given by a prime kill
+	uint32_t mark = 0;               // free for the signature
+};
+/** An arrow in a wall or a body, waiting to be pulled out. */
+struct Stuck
+{
+	int id = 0;
+	Ammo ammo = Ammo::Arrow;
+	Weapon arm = Weapon::Count;
+	Vec3 pos, dir{1.f, 0.f, 0.f};
+	int foe = -1;                    // the body it is in, or -1
+	Vec3 off;                        // from its feet, while it faces north
+	float yaw = 0.f;                 // its bearing, against the body's
+	float reach = 130.f, t = 0.f;
+	bool quiet = false;              // from a hit that nobody heard
 };
 /** Something that can be heard for one moment. */
-struct Noise { Vec3 pos; float reach = 900.f; };
+struct Noise { Vec3 pos; float reach = 900.f; bool shot = false; };
 struct SlayMark { int id = -1; Way way = Way::None; bool fatal = true; };
 
 /** A cut that lands later: echoes, repeated bells, falling volleys and eruptions. */
@@ -143,6 +173,9 @@ struct Later
 	uint32_t serial = 0;
 	int window = 0;
 	const char* tag = "";
+	Weapon arm = Weapon::Count;      // the ranged weapon it came from
+	bool infused = false;
+	Element element = Element::Lightning;
 };
 
 struct HeroInput
@@ -162,6 +195,10 @@ struct HeroInput
 	float seen = 1.f;                // how far she can be seen, against standing in plain light
 	bool crouched = false, covered = false, hanging = false; // low, behind reeds or a screen, and from a ledge
 	bool slay = false, knock = false; // a takedown, and the button still held, which only puts to sleep
+	bool ranged = false, reload = false, shoulder = false;  // draw or lower the ranged weapon, load it, look over the other shoulder
+	bool aim = false, loose = false; // both held: look along it, and pull or press the trigger
+	Vec3 eye;                        // where the look begins. Zero looks from her own shoulder
+	bool braking = false;            // the horse is being reined in
 };
 
 struct Ally { int id = 0; Vec3 pos; float hp = 60.f; };
@@ -204,7 +241,11 @@ struct Hero
 	float warpT = 0.f, warpSpan = 0.f, warpArc = 0.f;
 	float control = 1.f;             // share of locomotion input the host should allow
 	bool lastCrossingUsed = false;
-	Weapon Current() const { return slots[active]; }
+	Weapon ranged = Weapon::Count;   // the third slot
+	bool drawn = false;              // and whether it is in her hands
+	AimState aim;
+	RangedMods mods;                 // gear and skills write these
+	Weapon Current() const { return drawn && ranged != Weapon::Count ? ranged : slots[active]; }
 	/** Every weapon that is neither Refrain nor a trophy shares the stance that echoes light finishers. */
 	bool Awake(Weapon w) const { return awake > 0.f && (awakeWeapon == w || (w == Weapon::Refrain && awakeWeapon != Weapon::Count && static_cast<int>(awakeWeapon) > kBosses)); }
 	float MaxHp(const SkillBook& b) const { return Tune().heroHealth * b.Mul(Stat::MaxHealth); }
@@ -241,6 +282,7 @@ public:
 	std::vector<Prop> props;
 	std::vector<Ally> allies;
 	std::vector<Event> events;
+	std::vector<Stuck> lodged;       // arrows, bolts and blades that can be pulled out again
 	BossFight boss;
 	bool invincible = false;         // practice and debug only
 	bool raining = false;            // open ground is wet
@@ -250,6 +292,11 @@ public:
 	bool Four(ArmorSet s) const { return gear && gear->Four(s); }
 	float noise = 0.f;
 	std::vector<Noise> noises;       // heard once, then forgotten
+	Quiver bag;                      // used until the host points `quiver` at the one that is saved
+	Quiver* quiver = &bag;
+	Foresight foresight;                // what a shot would do now, while she aims
+	float assist = 0.f;              // 0..1, from the options
+	bool shotsOnly = false;          // a trial in which blades pass through
 
 	Duel() = default;
 	Duel(const Duel&) = delete;      // moves in progress point into the object
@@ -291,8 +338,43 @@ public:
 	float Sees(const Fighter& f) const;
 	/** Someone was seen or heard at `at`: everyone in the encounter goes to look. */
 	void Warn(int encounter, const Vec3& at, float doubt);
+	/** How many of a kind her pouches hold. */
+	int Room(Ammo a) const { return static_cast<int>(std::lround(static_cast<float>(GetAmmo(a).capacity) * hero.mods.capacity)); }
+	/** Fills the pouch up to `upTo`. Returns how many went in. */
+	int Fill(Ammo a, int n, int upTo = 9999);
+	/** Ready to fire, with something to fire. */
+	bool Loaded(Weapon w) const { return quiver->undone[static_cast<int>(w)] == 0 && (GetRanged(w).ammo == Ammo::None || quiver->Of(GetRanged(w).ammo) > 0); }
+	/** The weapon in her hands could be loaded now. */
+	bool WantsLoading() const { const Weapon w = hero.Current(); return IsRanged(w) && (GetRanged(w).style == Style::Sling || quiver->undone[static_cast<int>(w)] > 0); }
+	/** What this shot does to this foe if it lands now. The reticle and the hit both ask here. */
+	struct Verdict { Fate fate = Fate::Hit; float damage = 0.f, share = 0.f, scale = 1.f; const char* why = ""; };
+	Verdict Judge(const Shot& s, const Fighter& f) const;
+	/** An unaware guard, as a quiet hit or a takedown needs him. */
+	bool Unaware(const Fighter& f) const;
 
 private:
+	friend struct RangedCall;
+	struct Contact { int foe = -1; bool wall = false, passed = false; Vec3 pos, normal{0.f, 0.f, 1.f}; };
+	void RangedPress(float dt, HeroInput& in);
+	void AimTick(float dt, const HeroInput& in);
+	void DrawRanged(bool on);
+	void StartReload(const HeroInput& in);
+	void RangedDodge(const HeroInput& in, bool side, bool aiming);
+	Vec3 Muzzle(const HeroInput& in) const;
+	Vec3 SightPoint(const HeroInput& in, const Vec3& muzzle, bool assisted, int* found) const;
+	Shot Make(const HeroInput& in, float pull, bool real);
+	void Loose(const HeroInput& in, float pull);
+	void Foresee(const HeroInput& in);
+	bool Advance(Shot& s, float dt, Contact& c, bool seenOnly) const;
+	void FlyShot(Shot& s, float dt);
+	void ShotLands(Shot& s, Fighter& f, const Contact& c);
+	void Kindle(const Shot& s, Fighter* f, const Vec3& at);
+	void Besides(const Shot& s, const Fighter& f, bool plate, float& damage, float& guard) const;
+	void Leave(const Shot& s, const Vec3& at, const Vec3& dir, Fighter* f, bool quiet, float reach);
+	void StuckTick(float dt);
+	void RangedRest();
+	bool Marksman(Fighter& f, float dt, float dist);
+	void SilentRain(const Vec3& at, const Shot* from = nullptr);
 	void Sub(float dt, const HeroInput& in);
 	void HeroTick(float dt, const HeroInput& in);
 	void HeroStart(const HeroInput& in);
@@ -385,6 +467,9 @@ private:
 	int parryArm = 0;
 	uint64_t heroHitBy = 0, heroHitBy2 = 0;
 	bool hidingHero = false;
+	Weapon striking = Weapon::Count;    // the weapon of the shot that is landing
+	float rangedWant = 0.f, reloadWant = 0.f;
+	int fullRow = 0;                    // full shots landed since she was last hurt
 	float stepT = 0.f;
 	void BossRules(float dt);
 	void RegentArm(int arm, float amount, Fighter& f);
