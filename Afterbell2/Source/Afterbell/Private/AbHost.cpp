@@ -141,6 +141,9 @@ const TCHAR* UAbHost::EventName(ab::Ev E)
 	case ab::Ev::Toss: return TEXT("Toss");
 	case ab::Ev::Clack: return TEXT("Clack");
 	case ab::Ev::Alarm: return TEXT("Alarm");
+	case ab::Ev::Omen: return TEXT("Omen");
+	case ab::Ev::Thunder: return TEXT("Thunder");
+	case ab::Ev::Bang: return TEXT("Bang");
 	case ab::Ev::Burst: return TEXT("Burst");
 	case ab::Ev::Burn: return TEXT("Burn");
 	}

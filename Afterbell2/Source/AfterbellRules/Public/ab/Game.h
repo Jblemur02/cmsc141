@@ -3,6 +3,8 @@
 #include "ab/Lens.h"
 #include "ab/Progress.h"
 #include "ab/Quests.h"
+#include "ab/Roads.h"
+#include "ab/Sky.h"
 #include "ab/Stride.h"
 #include "ab/World.h"
 
@@ -23,7 +25,7 @@ struct Pad
 	float pointX = 0.f, pointY = 0.f; // pointer movement inside a wheel, right and up
 };
 
-enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open };
+enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open, Hail, Loot, Study };
 struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
 
 enum class Phase : uint8_t { Title, Intro, Play, Dead };
@@ -58,6 +60,45 @@ struct Crossing { Vec3 pos; std::vector<Vec3> arms; };
 struct Buried { std::string id; Region region = Region::Crownreach; std::vector<Vec3> way; int thing = -1; };
 /** One thing on a trader's cloth. */
 struct Ware { int def = 0; Rarity rarity = Rarity::Common; int price = 0; bool sold = false; std::string id; Traits traits; };
+constexpr int kParties = 2000;           // encounter ids of groups on the roads start here
+/** Somebody peaceful who travels, while Ren is near. */
+struct Passer
+{
+	enum class Mood : uint8_t { Go, Stand, Cower, Flee };
+	int party = -1, man = 0, look = 0;
+	Vec3 pos, vel, goal;
+	float yaw = 0.f, t = 0.f;
+	Mood mood = Mood::Go;
+	bool light = false;                  // carries a lantern
+	bool sought = false, dry = false;    // has looked for a roof in the rain, and found one
+	Vec3 roof;
+};
+/** A cart with its horse, a pack animal, a horse that lost its rider, or a cart that will never move again. */
+struct Cart
+{
+	enum class Kind : uint8_t { Cart, Pack, Loose, Broken };
+	Kind kind = Kind::Cart;
+	int id = 0, party = -1;
+	Vec3 pos, vel;
+	float yaw = 0.f, t = 0.f;
+	bool empty = false;
+};
+/** What tells of somebody before he is seen. */
+enum class Omen : uint8_t { Hooves, Birds, Bell, Tracks, Lantern, Howl, Voices, Horn, Thunder, Gun, Count };
+AFTERBELLRULES_API const char* OmenText(Omen o);
+struct Sign { Omen what = Omen::Bell; Vec3 at; float metres = 0.f, t = 0.f; };
+struct Print { Vec3 pos; float yaw = 0.f, wear = 0.f; int kind = 0; };   // kind 0 foot, 1 hoof, 2 paw, 3 wheel. wear 0 fresh, 1 gone
+struct Hearsay { Vec3 pos; float left = 0.f; std::string what; int party = -1; };
+struct Bargain { std::string text; int price = 0; bool can = true; };
+/** Where a resident is while he is not on his usual walk. */
+struct Folk
+{
+	enum class Mood : uint8_t { Stroll, Shelter, Flee, Part, Back };
+	Mood mood = Mood::Stroll;
+	Vec3 pos, goal, roof;
+	float yaw = 0.f, t = 0.f;
+	bool looked = false, roofed = false; // a dry place was looked for, and found
+};
 
 /** A running trial or practice bout. */
 struct Trial
@@ -241,6 +282,42 @@ public:
 	int SalvageYield(int base) const { return static_cast<int>(static_cast<float>(base) * book.Mul(Stat::SalvageYield) + 0.5f); }
 	float ToolTime(float seconds) const { return seconds * book.Mul(Stat::ToolTime); }
 
+	// The living roads, in GameRoads.cpp.
+	Traffic roads;
+	bool roaming = true;                 // practice and tests can empty the roads
+	std::vector<Passer> passers;
+	std::vector<Cart> carts;
+	std::vector<Sign> signs;             // heard or seen lately, newest last
+	std::vector<Print> marks;            // tracks in soft ground near her
+	std::vector<Vec3> glims;             // lanterns carried in the dark
+	std::vector<Hearsay> hearsay;        // what people said, for the map
+	float quiet = 0.f;                   // seconds before anybody hostile may turn up again
+	int barter = -1;                     // the group she is dealing with
+	std::vector<Bargain> Offers() const;
+	bool Deal(int offer);
+	/** Two in every six minutes and a half, the road stays empty of enemies whatever happens. */
+	bool CalmRide() const;
+	/** A gun, or anything as loud. Animals bolt, people run, and everyone hostile in reach turns his head. */
+	void Loud(const Vec3& at, float reach);
+	const char* HunterName(Region r) const;
+	bool HunterAlive(Region r) const;
+	/** The three signs of a hunter that are still to be read in the world. */
+	bool ClueShown(const Traffic::Clue& c) const;
+	std::string PasserName(int party) const;
+
+	// The sky and the people under it, in GamePeople.cpp.
+	Sky sky;
+	std::vector<Folk> folk;              // one for each thing in the world
+	std::vector<Passer> keepers;         // lantern keepers at dusk
+	/** How brightly a street lantern burns: 1 once it was lit, a dull glow by day. */
+	float LampGlow(size_t lamp) const;
+	const std::vector<Vec3>& Lamps() const { return lamps; }
+	/** Share of her noise that is left under thunder, in snow and in heavy rain. */
+	float Muffle() const;
+	bool Soft(const Vec3& p) const;      // ground that keeps a footprint
+	void NewNight();
+	void NewWatch();
+
 private:
 	void Place(const Vec3& p, float yaw);
 	void ApplyLoadout();
@@ -283,7 +360,7 @@ private:
 	void Listen(float dt);
 	void Spy(float dt);
 	void Exits();
-	void Prints();
+	void Waymarks();
 	struct Rider { Vec3 at, dir; double when; };
 	std::vector<Rider> riders;
 	void Bodies();
@@ -312,6 +389,51 @@ private:
 	std::vector<Vec3> trail;             // where a fleeing foe has run
 	float trailT = 0.f, trailStep = 0.f, ridden = 0.f;
 	int blocks = 0, castHits = 0;        // what has been counted of Duel's own
+
+	void Travellers(float dt, const Pad& pad);
+	void DealRoads(bool fresh);
+	void FoldRoads(bool bodies);
+	void KeepRoads();
+	void FetchRoads();
+	bool InSight(const Vec3& p) const;
+	bool MayShow(const Party& p, const Vec3& at, bool foes) const;
+	Vec3 Station(const Party& p, const Member& m, int k, const Vec3& mid, const Vec3& dir) const;
+	bool Footing(Vec3& p, float width) const;
+	void Show(size_t i);
+	void Fold(size_t i);
+	void March(size_t i, float dt);
+	void Settle(size_t i);
+	void Send(size_t i, int man, bool help);
+	void Carry(size_t e, float dt);
+	void Warned(const Errand& e);
+	void Unhorse(Fighter& f, bool thrown);
+	void Passing(size_t i, float dt);
+	void Wheels(float dt);
+	void Omens(float dt);
+	void Tell(Omen what, const Vec3& at);
+	void Prints(float dt);
+	float RoadPrompt();
+	bool RoadUse();
+	/** The nearest place with a roof over it that somebody can walk straight to. */
+	bool DryPlace(const Vec3& from, Vec3& out) const;
+	bool Tread(Vec3& pos, float& yaw, Vec3& vel, const Vec3& goal, float speed, float turn, float width, float dt) const;
+	void News(int party);
+	void Mark(const Vec3& at, float seconds, const std::string& what, int party = -1);
+	void Skies(float dt);
+	void People(float dt);
+	void PlanKeepers();
+	void Keepers(float dt);
+	struct Trace { Vec3 pos; float yaw = 0.f; double wash = 0.0; bool hoof = false; };
+	std::vector<Trace> trace;            // where she walked on soft ground
+	std::vector<double> washed;          // the ground's age every few seconds, newest last
+	std::vector<std::pair<Vec3, float>> cleared;   // places where she won a fight, and when
+	float washT = 0.f, omenT = 0.f, printT = 0.f, folkT = 0.f, wadeT = 0.f, showT = 0.f;
+	int lastShot = 0, haggled = -1, haggle = 0;
+	int cartId = 1, felled = 0;          // felled: how many fell in this fight
+	std::vector<std::vector<Vec3>> rounds;   // the ways of the lantern keepers
+	std::vector<std::vector<float>> roundAt;
+	std::vector<std::pair<int, float>> lampOn;   // for each lamp its keeper, or -1, and how far along his way it hangs
+	std::vector<bool> lampPost;          // hangs from a street post, so somebody lights it
 
 	struct Live { bool out = false, beaten = false; float walk = 0.f; int many = 0; bool fled = false; };
 	std::vector<Live> live;

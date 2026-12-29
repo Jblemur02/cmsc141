@@ -42,7 +42,7 @@ std::string Sum(const SkillGraph& graph, const std::vector<int>& set, size_t mos
 }
 const char* kStateNames[5] = {"Learned", "Can learn", "Needs points", "Has a condition", "Not connected"};
 /** Each state has its own shape: full disc, ring with a plus, hollow ring, square, small dot. Abilities are diamonds. */
-void Sign(Canvas& canvas, NodeState st, bool diamond, float x, float y, float r, const Ink& c, float dim)
+void Badge(Canvas& canvas, NodeState st, bool diamond, float x, float y, float r, const Ink& c, float dim)
 {
 	const int sides = diamond ? 4 : 0;
 	if (st == NodeState::Owned) { canvas.Disc(x, y, r, c.Dim(dim), sides); if (diamond) { canvas.Disc(x, y, r * 0.45f, kPaper.Dim(dim), 4); } }
@@ -196,7 +196,7 @@ void Screens::SkillsPage(float dt, Game& g)
 		}
 		if (!seen(x, y, 40.f)) { continue; }
 		++nodesDrawn;
-		Sign(canvas, state[i], n.isAbility, x, y, r, kSchool[static_cast<int>(n.school)], show[i] ? 1.f : 0.16f);
+		Badge(canvas, state[i], n.isAbility, x, y, r, kSchool[static_cast<int>(n.school)], show[i] ? 1.f : 0.16f);
 		if (show[i] && !want.empty()) { canvas.Ring(x, y, r + 3.f, 1.6f, kPaper.Dim(0.8f)); }
 		if (mark[i] == 1) { canvas.Ring(x, y, r + 5.f, 2.2f, kSky); }
 		if (mark[i] == 2) { canvas.Ring(x, y, r + 5.f, 2.2f, kRed); }
@@ -357,7 +357,7 @@ void Screens::SkillsPage(float dt, Game& g)
 		{
 			const bool on = i < 5 ? (stateMask >> i) & 1 : onlyAbilities;
 			if (Button(21 + i, x, y, bw, 38.f, std::string("      ") + (i < 5 ? kStateNames[i] : "Abilities"), Num(i < 5 ? tally[i] : abilitiesHere), on)) { if (i < 5) { stateMask ^= 1 << i; } else { onlyAbilities = !onlyAbilities; } }
-			Sign(canvas, i < 5 ? static_cast<NodeState>(i) : NodeState::NeedsPoints, i == 5, x + 23.f, y + 19.f, i == 5 ? 10.f : 9.f, kTeal, 1.f);
+			Badge(canvas, i < 5 ? static_cast<NodeState>(i) : NodeState::NeedsPoints, i == 5, x + 23.f, y + 19.f, i == 5 ? 10.f : 9.f, kTeal, 1.f);
 		}
 		y += 6.f;
 		if (narrowed && Button(27, x, y, bw, 40.f, "Show everything")) { schoolMask |= schoolBits; stateMask = 0; onlyAbilities = false; }

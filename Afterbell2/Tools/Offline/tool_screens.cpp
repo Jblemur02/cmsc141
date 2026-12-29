@@ -56,6 +56,22 @@ int main(int argc, char** argv)
 	g.notes.push_back({NoteKind::Reward, "Hidden shrine", "One skill point. 1 of 116."}); g.notes.push_back({NoteKind::Quest, "The Last Ferry", "Follow the ferry to the gate."}); g.notes.push_back({NoteKind::Title, "Crownreach", "Follow the ferry, or go anywhere."});
 	shot("hud");
 	g.duel.hero.burn = 2.1f; g.duel.hero.chill = 1.2f; g.duel.hero.snare = 1.8f; g.duel.hero.shield = 5.f; shot("hud-held"); g.duel.hero.burn = g.duel.hero.chill = g.duel.hero.snare = g.duel.hero.shield = 0.f;
+	// On the road: what is heard, and dealing with a merchant.
+	{
+		Prefs quiet = prefs;
+		prefs.Set(Opt::Captions, 1.f); prefs.Set(Opt::Bearings, 1.f);
+		g.notes.clear();
+		const Vec3 me = g.stride.pos;
+		const auto Heard_ = [&](Omen o, float turn, float metres) { g.signs.push_back({o, me + YawDir(g.lens.yaw + turn) * (metres * kM), metres, 0.5f}); };
+		g.signs.clear(); Heard_(Omen::Birds, 150.f, 92.f); Heard_(Omen::Bell, -64.f, 38.f); Heard_(Omen::Hooves, 38.f, 170.f);
+		g.hearsay.push_back({me + YawDir(g.lens.yaw + 20.f) * 21000.f, 100.f, "a patrol"});
+		shot("road-heard");
+		g.signs.clear(); prefs = quiet;
+		for (size_t i = 0; i < g.roads.parties.size(); ++i) { if (g.roads.parties[i].band == Band::Merchant && g.roads.parties[i].on) { g.barter = static_cast<int>(i); break; } }
+		g.prog.wardrobe.silver = 118; g.prompt = {Verb::Hail, g.barter, "Walk on"};
+		shot("barter");
+		g.barter = -1; g.prompt = {};
+	}
 	// A stocked save for the menus.
 	for (int i = 0; i < 7; ++i) { g.prog.AwardBoss(static_cast<Boss>(i)); }
 	g.prog.level = 40; g.prog.xp = 90; g.prog.seconds = 40210.0; g.prog.deaths = 14;

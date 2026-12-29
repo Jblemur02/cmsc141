@@ -136,6 +136,7 @@ void Game::Liberate(size_t i)
 		else if (f.asleep) { ++spared; }
 	}
 	prog.freed.insert(o.id);
+	roads.Free(static_cast<int>(i), prog.freed, prog.hunted, prog.rescued);
 	prog.wardrobe.silver += 80 + 50 * tier; prog.wardrobe.salvage += SalvageYield(3 + 2 * tier);
 	GiveXp(260 + 140 * tier, "");
 	Say(NoteKind::Title, o.name, spared > 0 ? "The garrison lays down its arms." : "The garrison is gone.");

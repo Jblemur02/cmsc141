@@ -53,9 +53,11 @@ void Duel::ClearFoes(int encounter)
 {
 	for (size_t i = foes.size(); i-- > 0;)
 	{
-		if (encounter < 0 || foes[i].encounter == encounter) { foes.erase(foes.begin() + static_cast<std::ptrdiff_t>(i)); }
+		if (encounter == -1 || foes[i].encounter == encounter) { foes.erase(foes.begin() + static_cast<std::ptrdiff_t>(i)); }
 	}
 }
+
+void Duel::Remove(int id) { foes.erase(std::remove_if(foes.begin(), foes.end(), [id](const Fighter& f) { return f.id == id; }), foes.end()); }
 
 void Duel::Rest()
 {
@@ -591,7 +593,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 	if (f.errand)
 	{
 		// Straight to the bell, whatever is behind him.
-		if (Dist2D(f.goal, f.pos) > 130.f) { Stroll(f, f.goal, d->speed * 1.35f, dt); } else { f.yaw += Clamp(Wrap180(f.faces - f.yaw), -360.f * dt, 360.f * dt); }
+		if (Dist2D(f.goal, f.pos) > 130.f) { Stroll(f, f.goal, f.pace > 0.f ? f.pace : d->speed * 1.35f, dt); } else { f.yaw += Clamp(Wrap180(f.faces - f.yaw), -360.f * dt, 360.f * dt); }
 		return;
 	}
 	if (!f.aware) { Watch(f, dt); return; }

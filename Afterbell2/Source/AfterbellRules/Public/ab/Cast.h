@@ -24,6 +24,7 @@ struct Body
 	PoseInput pose;
 	std::unique_ptr<HorseRig> steed; // a mount's own skeleton
 	Ribbon rein[2];                  // left and right, from the bit to the rider's hands
+	int rider = 0;                   // the key of a stranger in the saddle
 	// Bookkeeping.
 	bool seen = false, fresh = true;
 	float left = 1e9f;               // seconds a ghost still lives
@@ -52,6 +53,7 @@ public:
 	static constexpr int kSteedKey = 3;
 	static constexpr int kFoeKey = 1000;
 	static constexpr int kThingKey = 100000;
+	static constexpr int kRoadKey = 300000;     // travellers, their horses and carts
 	static constexpr int kGhostKey = 1000000;
 	static constexpr float kFar = 9000.f;
 	static constexpr int kMostThings = 40;
@@ -60,11 +62,13 @@ public:
 	/** Hooves that came down in the last Tick. */
 	struct Hoof { Vec3 pos; float force; float speed; bool wet; };
 	std::vector<Hoof> hooves;
+	/** Lights that somebody carries. */
+	std::vector<Vec3> lights;
 
 	Cast() = default;
 	Cast(const Cast&) = delete;
 	Cast& operator=(const Cast&) = delete;
-	void Clear() { bodies.clear(); models.clear(); hooves.clear(); ghosts = 0; }
+	void Clear() { bodies.clear(); models.clear(); hooves.clear(); lights.clear(); ghosts = 0; }
 	/** Call after Game::Tick with that frame's events still in place. */
 	void Tick(float dt, const Game& g);
 	const Body* Find(int key) const;
@@ -74,6 +78,9 @@ public:
 private:
 	Body& Take(int key, Look look);
 	void Ghost(const Game& g, const Event& e);
+	void Strangers(float dt, const Game& g);     // in CastRoads.cpp
+	const HorseRig& Horse(int key, int rider, const Vec3& pos, float yaw, const Vec3& vel, float dt, const Game& g);
+	void Torch(const Body& b);
 	int ghosts = 0;
 };
 } // namespace ab

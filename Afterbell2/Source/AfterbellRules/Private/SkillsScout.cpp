@@ -124,7 +124,7 @@ void Game::Rode(const Vec3& at, const Vec3& dir)
 }
 
 /** Hoofprint and Old Maps: what the ground still shows. Runs with the other tracks, twice a second. */
-void Game::Prints()
+void Game::Waymarks()
 {
 	const Vec3& me = stride.pos;
 	int now = -1;

@@ -1,5 +1,6 @@
 // Bells, blades, wind and drums from sines and noise.
 #include "ab/Sound.h"
+#include "ab/Game.h"
 #include <cstring>
 
 namespace ab
@@ -354,6 +355,15 @@ std::vector<Item> MakeItems()
 	One("toss", 0.35f, 0.35f, [](Mix1& m, int) { Hiss(m, 0.f, 0.26f, 900.f, 2400.f, 2.f, 0.8f, 1); });
 	One("clack", 0.6f, 0.75f, [](Mix1& m, int) { float t = 0.f, gap = 0.15f, gain = 1.f; for (int i = 0; i < 5; ++i) { Modes(m, t, 1450.f * (1.f + 0.09f * static_cast<float>(i % 3)), kStone, gain, 0.28f); Hiss(m, t, 0.02f, 3200.f, 2200.f, 1.f, 0.6f * gain, 0); t += gap; gap *= 0.62f; gain *= 0.6f; } });
 	One("alarm", 1.1f, 0.9f, [](Mix1& m, int) { for (int i = 0; i < 4; ++i) { Modes(m, 0.24f * static_cast<float>(i), 587.f, kBell, 0.8f, 0.7f); Hiss(m, 0.24f * static_cast<float>(i), 0.02f, 3000.f, 2000.f, 1.f, 0.4f, 0); } });
+	// What comes along a road before it is seen. Far sounds have lost their edge, near ones have not.
+	One("gallop", 2.6f, 0.75f, [](Mix1& m, int) { for (int i = 0; i < 6; ++i) { for (int k = 0; k < 3; ++k) { const float t = 0.40f * static_cast<float>(i) + 0.095f * static_cast<float>(k), a = (k == 2 ? 1.f : 0.7f) * (0.55f + 0.09f * static_cast<float>(i)); Tone(m, t, 0.12f, 112.f * m.rng.R(0.9f, 1.1f), 52.f, a, 0.035f); Hiss(m, t, 0.07f, 780.f, 300.f, 0.9f, 0.5f * a, 0, 0.02f); } } Room(m, 0.35f, 1.f); });
+	One("birds", 2.f, 0.5f, [](Mix1& m, int) { for (int b = 0; b < 5; ++b) { const float at = 0.09f * static_cast<float>(b) * m.rng.R(0.6f, 1.4f), gap = m.rng.R(0.075f, 0.105f); for (int i = 0; i < 13; ++i) { Hiss(m, at + gap * static_cast<float>(i), 0.05f, 1500.f * m.rng.R(0.8f, 1.2f), 800.f, 1.1f, 0.7f / (1.f + 0.16f * static_cast<float>(i)), 1); } } for (int i = 0; i < 4; ++i) { Tone(m, 0.2f + 0.31f * static_cast<float>(i), 0.13f, m.rng.R(1100.f, 1500.f), 860.f, 0.28f, 0.05f, 0.01f, 0.05f, 28.f); } Room(m, 0.4f, 1.2f); });
+	One("harness", 2.4f, 0.5f, [](Mix1& m, int) { for (int i = 0; i < 5; ++i) { const float t = 0.46f * static_cast<float>(i); Modes(m, t, 1568.f, kBell, 0.4f, 0.10f); Modes(m, t + 0.19f, 1760.f * m.rng.R(0.99f, 1.01f), kBell, 0.25f, 0.08f); Tone(m, t + 0.03f, 0.08f, 96.f, 60.f, 0.3f, 0.03f); } Room(m, 0.4f, 1.3f); });
+	One("howl", 3.4f, 0.6f, [](Mix1& m, int) { Tone(m, 0.f, 0.7f, 290.f, 520.f, 0.7f, 0.f, 0.12f, 0.004f, 5.f); Tone(m, 0.68f, 1.3f, 520.f, 505.f, 0.7f, 0.f, 0.02f, 0.012f, 5.5f); Tone(m, 1.95f, 0.8f, 500.f, 330.f, 0.6f, 0.35f, 0.02f, 0.01f, 5.f); Tone(m, 1.1f, 1.5f, 392.f, 610.f, 0.3f, 0.6f, 0.2f, 0.01f, 6.f); Voices(m, 0.1f, 2.2f, 262.f, 0.25f, 700.f, 1100.f); Room(m, 0.9f, 2.6f); });
+	One("humming", 3.6f, 0.45f, [](Mix1& m, int) { const float tune[5] = {294.f, 349.f, 330.f, 262.f, 294.f}; for (int i = 0; i < 5; ++i) { Voices(m, 0.6f * static_cast<float>(i), 0.75f, tune[i], 0.5f, 380.f, 820.f); Tone(m, 0.6f * static_cast<float>(i), 0.7f, tune[i] * 2.f, tune[i] * 2.f, 0.08f, 0.f, 0.15f, 0.01f, 4.5f); } Room(m, 0.8f, 2.4f); });
+	One("horn", 2.8f, 0.7f, [](Mix1& m, int) { for (int k = 1; k < 7; ++k) { const float f = 147.f * static_cast<float>(k), a = 0.6f / static_cast<float>(k); Tone(m, 0.f, 0.5f, f * 0.96f, f, a, 0.f, 0.06f); Tone(m, 0.48f, 1.7f, f * 1.335f, f * 1.33f, a, 0.9f, 0.05f, 0.004f, 5.f); } Room(m, 0.7f, 2.2f); });
+	One("storm", 5.5f, 0.85f, [](Mix1& m, int) { Hiss(m, 0.f, 5.f, 260.f, 60.f, 0.6f, 1.f, 0, 1.3f); for (int i = 0; i < 9; ++i) { const float t = 0.38f * static_cast<float>(i) * m.rng.R(0.5f, 1.3f); Hiss(m, t, 1.2f, m.rng.R(170.f, 420.f), 70.f, 0.7f, m.rng.R(0.4f, 1.f), 1); Tone(m, t, 0.9f, m.rng.R(44.f, 66.f), 30.f, 0.5f, 0.4f, 0.04f); } Room(m, 0.5f, 3.f); });
+	One("musket", 1.9f, 0.97f, [](Mix1& m, int) { Hiss(m, 0.f, 0.05f, 6000.f, 1800.f, 0.7f, 1.6f, 0, 0.006f); Tone(m, 0.f, 0.35f, 150.f, 38.f, 1.4f, 0.07f); Hiss(m, 0.f, 0.9f, 1300.f, 240.f, 0.7f, 1.f, 0, 0.11f); Hiss(m, 0.24f, 0.8f, 700.f, 200.f, 0.7f, 0.35f, 0, 0.2f); Room(m, 0.7f, 2.4f); });
 	return v;
 }
 const std::vector<Item>& Items() { static const std::vector<Item> v = MakeItems(); return v; }
@@ -446,6 +456,18 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::Toss: return H("toss", 0.6f);
 	case Ev::Clack: return H("clack", 0.9f);
 	case Ev::Alarm: return H("alarm", 1.f);
+	case Ev::Omen:
+	{
+		// The host hears it a few steps away. How far it really is, is in the voice, and so is a wall between.
+		const float wall = e.b ? 0.55f : 1.f, near = Clamp(1.12f - e.v / 260.f, 0.35f, 1.f) * wall;
+		switch (static_cast<Omen>(e.a))
+		{
+		case Omen::Hooves: return H("gallop", near); case Omen::Birds: return H("birds", 0.4f * wall + 0.6f * near); case Omen::Bell: return H("harness", 0.9f * near); case Omen::Howl: return H("howl", near);
+		case Omen::Voices: return H("humming", near); case Omen::Horn: return H("horn", near); case Omen::Gun: return H("musket", near, 0.8f); default: return {};
+		}
+	}
+	case Ev::Thunder: return e.a > 0 ? H("storm", Clamp(1.15f - e.v / 2600.f, 0.45f, 1.f), Clamp(1.12f - e.v / 6000.f, 0.8f, 1.1f), true) : Heard{};
+	case Ev::Bang: return H("musket", 1.f);
 	default: return {};
 	}
 }
@@ -461,7 +483,7 @@ Heard Hear(const StepEvent& e)
 	{
 	case Step::Jump: return H("jump", 0.8f); case Step::Land: return H("land", Clamp(0.35f + e.v * 0.0006f, 0.35f, 0.9f)); case Step::HardLand: return H("land_hard"); case Step::Roll: return H("roll"); case Step::PerfectRoll: return H("roll_perfect");
 	case Step::Vault: return H("vault"); case Step::Grab: return H("grab"); case Step::PullUp: return H("vault", 0.7f, 0.85f); case Step::Drop: return H("jump", 0.5f, 0.8f); case Step::WallKick: return H("kick"); case Step::WallRun: return H("kick", 0.7f, 1.15f);
-	case Step::Dash: return H("dash"); case Step::Cloud: return H("cloud"); case Step::Hook: return H("hook"); case Step::Swing: return H("swing_heavy", 0.6f, 0.9f); case Step::Slide: return H("slide"); case Step::Splash: return H("splash"); case Step::GripLow: return H("grip_low"); case Step::Slip: return H("slip");
+	case Step::Dash: return H("dash"); case Step::Cloud: return H("cloud"); case Step::Hook: return H("hook"); case Step::Swing: return H("swing_heavy", 0.6f, 0.9f); case Step::Slide: return H("slide"); case Step::Splash: return e.v < 1.f ? H("splash", 0.4f, 1.25f) : H("splash"); case Step::GripLow: return H("grip_low"); case Step::Slip: return H("slip");
 	case Step::Call: return H("whistle", 0.9f, 1.f, true); case Step::Mount: return H("mount", 0.8f); case Step::Dismount: return H("mount", 0.6f, 0.9f); case Step::Rear: return H("snort", 0.8f);
 	case Step::Hoof: return Hoofbeat(0u, false, 900.f);
 	default: return {};
