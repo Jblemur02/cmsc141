@@ -1,4 +1,5 @@
 #include "ab/Game.h"
+#include "RangedWorld.h"
 #include <cstdio>
 
 namespace ab
@@ -22,7 +23,7 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 	duel.Bind(&book, p);
 	duel.Reset(0xA57E2u);
 	stride.Bind(&book, p);
-	duel.gear = &prog.wardrobe;
+	duel.gear = &prog.wardrobe; duel.quiver = &prog.quiver;
 	live.assign(w->encounters.size(), {});
 	posts.assign(w->outposts.size(), {});
 	lamps.clear(); reeds.clear();
@@ -52,6 +53,7 @@ void Game::ApplyLoadout()
 	Hero& h = duel.hero;
 	h.slots[0] = prog.slots[0];
 	h.slots[1] = prog.slots[1] == Weapon::Count ? prog.slots[0] : prog.slots[1];
+	if (h.ranged != prog.ranged) { h.ranged = prog.ranged; h.drawn = false; h.aim = AimState(); if (Aiming()) { h.act = Act::Free; } }
 	for (int i = 0; i < kWeapons; ++i)
 	{
 		const Mastery& m = prog.mastery[i];
@@ -74,11 +76,11 @@ void Game::NewGame()
 	prog = Progress();
 	book.Bind(&graph);
 	quests.Bind(world, &prog, probe);
-	quests.notes.clear(); quests.timed.clear(); quests.spiritOut = false;
+	quests.notes.clear(); quests.finished.clear(); quests.timed.clear(); quests.spiritOut = false;
 	duel.Reset(0xA57E2u);
 	live.assign(world->encounters.size(), {});
 	taken.clear(); trial = Trial(); notes.clear();
-	tideHigh = false; tideLeft = kLowTide; rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); travelling = false;
+	tideHigh = false; tideLeft = kLowTide; rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); atStall.clear(); travelling = false;
 	ApplyLoadout();
 	duel.Rest();
 	duel.hero.act = Act::Free;
@@ -108,11 +110,11 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	prog = std::move(p);
 	book = b;
 	quests.Bind(world, &prog, probe);
-	quests.notes.clear(); quests.timed.clear(); quests.course.clear(); quests.spiritOut = false;
+	quests.notes.clear(); quests.finished.clear(); quests.timed.clear(); quests.course.clear(); quests.spiritOut = false;
 	duel.Reset(0xA57E2u);
 	live.assign(world->encounters.size(), {});
 	taken.clear(); trial = Trial(); notes.clear();
-	rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); travelling = false;
+	rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); atStall.clear(); travelling = false;
 	ApplyWorld();
 	ApplyLoadout();
 	duel.Rest();
@@ -362,6 +364,8 @@ void Game::Drain()
 			}
 			castMask = 0u;
 			break;
+		case Ev::Report: if (e.b == 1) { lens.Shake(0.34f); } HearShot(e); break;
+		case Ev::Loose: if (static_cast<Style>(e.b) == Style::Greatbow) { lens.Shake(0.08f); } break;
 		case Ev::HeroHit: lens.Shake(Clamp(e.v / 60.f, 0.2f, 0.6f)); break;
 		case Ev::Hit: lens.Shake(0.10f); break;
 		case Ev::Parry: lens.Shake(0.22f); break;
@@ -388,7 +392,7 @@ void Game::Spawn(float dt)
 		{
 			if (d > 7500.f || dz > 4000.f || quests.Quiet(e.id) || trial.On() || duel.boss.Active()) { continue; }
 			// The bounty and the thieves wait for their quest.
-			if ((e.id == "nine-bells" && !quests.Active("nine-bells")) || (e.id == "tool-thieves" && !quests.Active("stolen-tools"))) { continue; }
+			if ((e.id == "nine-bells" && !quests.Active("nine-bells")) || (e.id == "tool-thieves" && !quests.Active("stolen-tools")) || (!e.quest.empty() && !quests.Active(e.quest))) { continue; }
 			// Fewer patrols dare to come out near an outpost that has changed hands.
 			size_t many = e.foes.size();
 			for (const Outpost& o : world->outposts) { if (many > 1 && !e.rescue && prog.freed.count(o.id) && o.region == e.region && Dist2D(o.pos, e.pos) < 30000.f) { many = (e.foes.size() + 1) / 2; } }
@@ -432,6 +436,7 @@ void Game::Spawn(float dt)
 				{
 					if (e.id == "north-lane" || e.id == "nine-bells" || e.id == "tool-thieves") { prog.cleared.insert(e.id); }
 				}
+				if (!e.quest.empty()) { prog.cleared.insert(e.id); }
 				quests.Cleared(e.id);
 			}
 		}
@@ -679,6 +684,7 @@ void Game::Rest(const Thing& t)
 	duel.hero.heals += quests.ExtraHeals();
 	taken.clear();
 	lures = kLures; lureT = 0.f;
+	Provision(t);
 	for (size_t i = 0; i < live.size(); ++i) { if (!live[i].out || Dist2D(world->encounters[i].pos, stride.pos) > 4000.f) { duel.ClearFoes(static_cast<int>(i)); live[i] = Live(); } }
 	atShrine = t.id;
 	wantSave = true;
@@ -733,6 +739,7 @@ void Game::Interact()
 	{
 		const std::string text = quests.ByGiver(t.id) || quests.Wants(t) || t.id == "path-keeper" ? quests.Talk(t) : Voice(t);
 		Say(NoteKind::Talk, t.name, prog.ending == Ending::TakeSister && t.region == Region::Crownreach ? Voice(t) : text);
+		if (Sells(t)) { atStall = t.id; }
 		break;
 	}
 	case Verb::Use:
@@ -755,9 +762,11 @@ void Game::Interact()
 
 void Game::StartTrial(const Thing& t)
 {
+	if (t.text == kPowderRule && prog.ranged == Weapon::Count) { Say(NoteKind::Denied, t.name, "Come back with something that fires or flies."); return; }
 	trial = Trial();
 	trial.id = t.id;
-	trial.race = t.text == "race";
+	trial.race = t.text == "race"; trial.powder = t.text == kPowderRule;
+	if (trial.powder) { const Ammo a = GetRanged(prog.ranged).ammo; duel.Fill(a, 99, std::min(duel.Room(a), 10)); }
 	trial.gap = 1.2f;
 	if (trial.race)
 	{
@@ -765,11 +774,12 @@ void Game::StartTrial(const Thing& t)
 		else { const Route& r = world->routes[2]; trial.course = {r.way[2], r.way[3], r.way[4], r.way[5]}; trial.limit = 120.f; }
 	}
 	else { trial.limit = 240.f; }
-	Say(NoteKind::Title, t.name, trial.race ? "Reach every flag before the time runs out." : "Three waves.");
+	Say(NoteKind::Title, t.name, trial.race ? "Reach every flag before the time runs out." : trial.powder ? "Three waves of spirits. Only what flies can touch them." : "Three waves.");
 }
 
 void Game::Trials(float dt)
 {
+	duel.shotsOnly = trial.powder;
 	if (!trial.On()) { return; }
 	trial.t += dt;
 	const Thing* t = world->FindThing(trial.id);
@@ -784,6 +794,7 @@ void Game::Trials(float dt)
 			char b[64];
 			std::snprintf(b, sizeof(b), "%.1f seconds", static_cast<double>(trial.t));
 			Say(NoteKind::Title, name + " complete", b);
+			if (trial.powder && first) { Hand(Weapon::RainBell, 10, "A gun that rings, from someone who is no longer there to fire it."); }
 			wantSave = true;
 		}
 		else { Say(NoteKind::Denied, name, why); }
@@ -810,8 +821,9 @@ void Game::Trials(float dt)
 		{{Foe::Chanter, Foe::Husk, Foe::Count}, {Foe::Halberdier, Foe::Halberdier, Foe::Count}, {Foe::Bulwark, Foe::Chanter, Foe::Count}},
 		{{Foe::Watchman, Foe::Chanter, Foe::Count}, {Foe::Veiled, Foe::Veiled, Foe::Count}, {Foe::Bulwark, Foe::Slinger, Foe::Veiled}},
 		{{Foe::Veiled, Foe::Halberdier, Foe::Count}, {Foe::Bulwark, Foe::Chanter, Foe::Count}, {Foe::Bulwark, Foe::Bulwark, Foe::Count}}};
+	static const Foe powder[3][3] = {{Foe::Husk, Foe::Husk, Foe::Count}, {Foe::Watchman, Foe::Musketeer, Foe::Count}, {Foe::Musketeer, Foe::Bulwark, Foe::Husk}};
 	int k = 0;
-	for (const Foe kind : waves[static_cast<int>(t->region)][trial.wave])
+	for (const Foe kind : trial.powder ? powder[trial.wave] : waves[static_cast<int>(t->region)][trial.wave])
 	{
 		if (kind == Foe::Count) { continue; }
 		Vec3 p = stride.pos;
@@ -897,7 +909,7 @@ void Game::RideKey()
 	if (steed.Near(stride.pos) && steed.state != Ride::Leaving)
 	{
 		// Beside her the key means one thing. A press in mid-step is kept for a moment.
-		if (stride.grounded && !stride.Busy() && (h.act == Act::Free || h.act == Act::Guard || h.act == Act::Attack)) { mountT = 0.f; MountUp(); }
+		if (stride.grounded && !stride.Busy() && (h.act == Act::Free || h.act == Act::Guard || h.act == Act::Attack || Aiming())) { mountT = 0.f; MountUp(); }
 		else if (mountT <= 0.f) { mountT = 0.5f; }
 		return;
 	}
@@ -937,7 +949,7 @@ void Game::MountUp()
 	if (!probe->Free(at + Vec3(0.f, 0.f, 30.f), 34.f, 195.f)) { Say(NoteKind::Denied, "There is no room to mount here", ""); return; }
 	const MountDef& m = GetMount(steed.who);
 	Hero& h = duel.hero;
-	if (h.act == Act::Guard || h.act == Act::Attack) { h.act = Act::Free; h.t = 0.f; h.mv = nullptr; }
+	if (h.act == Act::Guard || h.act == Act::Attack || Aiming()) { h.act = Act::Free; h.t = 0.f; h.mv = nullptr; }
 	h.vel = h.push = {};
 	h.warping = true; h.warpFrom = stride.pos; h.warpTo = at; h.warpT = 0.f; h.warpSpan = 0.38f; h.warpArc = 0.f;
 	const float facing = steed.yaw;
@@ -1096,7 +1108,7 @@ void Game::Respawn()
 	const int fell = lastBoss;
 	duel.EndBoss();
 	duel.ClearFoes();
-	duel.shots.clear(); duel.later.clear(); duel.allies.clear();
+	duel.shots.clear(); duel.lodged.clear(); duel.later.clear(); duel.allies.clear();
 	for (Live& l : live) { l = Live(); }
 	taken.clear(); trial = Trial(); postBoss = false; quests.timed.clear(); quests.course.clear();
 	duel.Rest();
@@ -1161,11 +1173,13 @@ void Game::Tick(float dt, const Pad& pad)
 	si.hook = pad.echo && air && !lockIn && book.Has(Ability::SkyHook);
 	si.control = dead ? 0.f : riding ? 1.f : hero.control;
 	si.crowd = crowd * (pad.sprint ? 1.75f : 1.f);
-	si.canTraverse = !dead && (hero.act == Act::Free || hero.act == Act::Guard);
+	// A leap puts an end to loading, but nobody climbs with a drawn bow.
+	si.canTraverse = !dead && (hero.act == Act::Free || hero.act == Act::Guard || (hero.act == Act::Reload && (pad.jump || pad.slide)));
 	si.water = WaterLevel(stride.pos);
 	if (World::Height(stride.pos.x, stride.pos.y) > si.water) { si.water = -1e9f; }
 	si.wind = wind;
-	si.stand = hero.act != Act::Free && hero.act != Act::Guard && hero.act != Act::Slay && hero.act != Act::Heal;
+	si.stand = hero.act != Act::Free && hero.act != Act::Guard && hero.act != Act::Slay && hero.act != Act::Heal && !Aiming();
+	if (riding && Aiming()) { si.move = Rein(si.move); }
 	if (load >= 0) { si.sprint = si.jump = si.drop = false; }
 	si.runScale = load >= 0 ? 0.42f : duel.InFight() && lockIn ? 0.92f : 1.f;
 	if (hero.chill > 0.f) { si.runScale *= 0.8f; }
@@ -1218,6 +1232,7 @@ void Game::Tick(float dt, const Pad& pad)
 	hi.seen = covered ? 0.1f : lit * (stride.crouched ? 0.55f : 1.f) * (riding ? 1.3f : Len2D(stride.vel) > 640.f ? 1.15f : Len2D(stride.vel) < 40.f ? 0.85f : 1.f);
 	if (!dead && !choosing && load < 0) { hi.slay = pad.takedown && !riding; hi.knock = pad.takedownHeld; }
 	hi.noise = noise;
+	if (!dead && !owned && !choosing && load < 0) { Grip(pad, hi); }
 	hi.sprinting = pad.sprint && Len2D(stride.vel) > 600.f && stride.gait == Gait::Ground;
 	hi.traversing = owned || stride.gait == Gait::Slide || stride.gait == Gait::Roll;
 	hi.fallSpeed = std::min(stride.vel.z, 0.f);
@@ -1247,10 +1262,11 @@ void Game::Tick(float dt, const Pad& pad)
 		Trials(dt);
 		quests.Tick(dt, stride.pos, duel.InFight(), tideHigh);
 		if (quests.changed) { quests.changed = false; ApplyWorld(); wantSave = true; }
+		if (!quests.finished.empty()) { Gifts(); }
 		if (quests.xpEarned > 0) { const int x = quests.xpEarned; quests.xpEarned = 0; GiveXp(x, "Quest complete"); }
 		Tracks(dt);
 		FindPrompt();
-		if (pad.interact) { Interact(); }
+		if (pad.interact && !hi.reload) { Interact(); }
 		const Region now = World::RegionAt(stride.pos);
 		if (now != here) { if (here != Region::Count && !duel.InFight()) { Say(NoteKind::Title, GetRegion(now).name, GetRegion(now).tagline); } here = now; }
 		if ((safeT -= dt) <= 0.f) { safeT = 2.f; if (SafeGround() && (stride.gait == Gait::Ground || (stride.Riding() && steed.state == Ride::Ridden)) && World::RegionAt(stride.pos) == here) { prog.safe = stride.pos; prog.safeYaw = stride.yaw; } }
@@ -1268,6 +1284,7 @@ void Game::Tick(float dt, const Pad& pad)
 	li.pace = stride.Riding() ? Clamp01(stride.Pace() / 1900.f) : 0.f;
 	li.crouched = stride.crouched;
 	li.hasHold = stride.hasHold; li.hold = stride.ledge; li.target = duel.Find(lock.id);
+	Frame(pad, li);
 	lens.Tick(dt, li, *probe, view);
 }
 } // namespace ab

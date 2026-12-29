@@ -69,8 +69,10 @@ void Game::Garrison(float dt)
 		p.alive = alive; p.aware = aware; p.captain = captain != nullptr;
 		if (d > o.radius + 9000.f && aware == 0) { duel.ClearFoes(id); p = Post(); continue; }
 
-		// The alarm. Somebody has to reach the rope, and has to stay there.
-		if (aware > 0 && !p.rang && !p.cut)
+		// The alarm. Somebody has to reach the rope, and has to stay there. A shot in the hills is reason enough.
+		p.scare = std::max(0.f, p.scare - dt);
+		const bool scared = p.scare > 0.f || (runner && runner->errand);
+		if ((aware > 0 || scared) && !p.rang && !p.cut)
 		{
 			if (!runner)
 			{
@@ -78,7 +80,7 @@ void Game::Garrison(float dt)
 				float best = 1e9f;
 				for (Fighter& f : duel.foes)
 				{
-					if (f.encounter != id || !f.Alive() || !f.aware || f.role == Role::Archer || f.role == Role::Captain || f.role == Role::None) { continue; }
+					if (f.encounter != id || !f.Alive() || (!f.aware && !scared) || f.role == Role::Archer || f.role == Role::Musket || f.role == Role::Captain || f.role == Role::None) { continue; }
 					const float s = Dist2D(f.pos, o.rope) - (f.role == Role::Runner ? 1e6f : 0.f);
 					if ((f.role == Role::Runner || p.wait > 7.f) && s < best) { best = s; runner = &f; }
 				}
@@ -100,7 +102,7 @@ void Game::Garrison(float dt)
 			}
 		}
 		else if (runner) { runner->errand = false; p.runner = -1; }
-		if (aware == 0 || p.cut) { p.toll = std::max(0.f, p.toll - dt); }
+		if ((aware == 0 && !scared) || p.cut) { p.toll = std::max(0.f, p.toll - dt); }
 
 		// One party answers, once.
 		if (p.relief > 0.f && (p.relief -= dt) <= 0.f && !o.road.empty())
@@ -136,6 +138,7 @@ void Game::Liberate(size_t i)
 		else if (f.asleep) { ++spared; }
 	}
 	prog.freed.insert(o.id);
+	Armory(o);
 	prog.wardrobe.silver += 80 + 50 * tier; prog.wardrobe.salvage += 3 + 2 * tier;
 	GiveXp(260 + 140 * tier, "");
 	Say(NoteKind::Title, o.name, spared > 0 ? "The garrison lays down its arms." : "The garrison is gone.");
@@ -221,6 +224,7 @@ void Game::CampUse()
 		if (!o.story.empty()) { Say(NoteKind::Talk, "", o.story); }
 		events.push_back({Ev::Reveal, o.chest + Vec3(0.f, 0.f, 60.f), {}, 0, 0, 0.f, ""});
 		GiveXp(120 + 60 * tier, "");
+		Armory(o);
 		wantSave = true;
 		break;
 	}

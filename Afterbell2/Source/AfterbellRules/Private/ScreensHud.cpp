@@ -231,7 +231,7 @@ void Screens::Bars(const Game& g)
 		canvas.Disc(cx, cy, 17.f, kNight.Dim(0.8f), 4);
 		if (i < h.charges) { canvas.Disc(cx, cy, 13.f, kSky, 4); } else { canvas.Ring(cx, cy, 13.f, 2.f, kSky.Dim(0.5f), 0.f, 360.f, 4); }
 	}
-	const Weapon now = h.Current(), other = h.slots[1 - h.active];
+	const Weapon now = h.Current(), other = h.drawn ? h.slots[h.active] : h.slots[1 - h.active];
 	canvas.Text(x + 152.f, y - 48.f, 27.f, GetWeapon(now).name, kPaper, Align::Left, Face::Bold, true);
 	if (other != Weapon::Count && other != now) { const float tw = canvas.Measure(GetWeapon(now).name, 27.f, Face::Bold); canvas.Text(x + 172.f + tw, y - 44.f, 21.f, GetWeapon(other).name, kDim, Align::Left, Face::Body, true); }
 	if (h.awake > 0.f)
@@ -289,6 +289,7 @@ void Screens::Hud(float dt, Game& g)
 
 	Compass(g);
 	Bars(g);
+	Pouch(g);
 
 	// What to do next.
 	if (!g.prog.tracked.empty() && !g.duel.boss.Active())
@@ -365,6 +366,7 @@ void Screens::Hud(float dt, Game& g)
 		canvas.Box(x, y, kw, 36.f, kPaper); canvas.Text(x + kw * 0.5f, y + 4.f, 24.f, KeyOf(Bind::Interact), kNight, Align::Centre, Face::Bold);
 		canvas.Text(x + kw + 18.f, y + 1.f, 27.f, g.prompt.text, g.prompt.verb == Verb::Asleep ? kDim : kPaper, Align::Left, Face::Bold);
 	}
+	Reticle(g);
 	Sneak(g);
 	Stirrup(g);
 	Dial(g);

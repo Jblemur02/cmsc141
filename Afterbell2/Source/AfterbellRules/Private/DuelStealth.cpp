@@ -125,7 +125,7 @@ void Duel::Watch(Fighter& f, float dt)
 	{
 		const Vec3 to = Flat(f.lead - f.pos);
 		if (f.mindT < 0.9f) { f.yaw += Clamp(Wrap180(DirYaw(to) - f.yaw), -240.f * dt, 240.f * dt); return; }
-		const bool stays = f.role == Role::Archer || f.kind == Foe::Slinger;
+		const bool stays = f.role == Role::Archer || f.role == Role::Musket || f.kind == Foe::Slinger;
 		if (!stays && Len2D(to) > 120.f && f.mindT < 12.f) { Stroll(f, f.lead, 185.f, dt); f.idle = 0.f; return; }
 		// Nobody here. A friend who only sleeps is shaken awake.
 		for (Fighter& g : foes)
@@ -149,7 +149,7 @@ void Duel::Watch(Fighter& f, float dt)
 	if (f.mind == Mind::Search)
 	{
 		if (f.mindT > 17.f) { f.mind = Mind::Calm; f.doubt = std::min(f.doubt, 0.22f); f.idle = 0.f; return; }
-		if (f.role == Role::Archer) { f.yaw += Clamp(Wrap180(DirYaw(f.lead - f.pos) + 40.f * std::sin(clock * 1.3f) - f.yaw), -200.f * dt, 200.f * dt); return; }
+		if (f.role == Role::Archer || f.role == Role::Musket) { f.yaw += Clamp(Wrap180(DirYaw(f.lead - f.pos) + 40.f * std::sin(clock * 1.3f) - f.yaw), -200.f * dt, 200.f * dt); return; }
 		if (Dist2D(f.goal, f.pos) < 110.f || (f.idle += dt) > 4.f) { f.goal = f.lead + YawDir(rng.R(0.f, 360.f)) * rng.R(180.f, 620.f); f.idle = 0.f; }
 		Stroll(f, f.goal, 215.f, dt);
 		return;

@@ -134,6 +134,8 @@ void Cast::Tick(float dt, const Game& g)
 		case ThingKind::Relic:
 			if (t.text == "cat") { if (d < kFar) { close.push_back({d, static_cast<int>(i)}); } }
 			else if (t.text == "hook") { models.push_back({kThingKey + static_cast<int>(i), true, static_cast<int>(Gear::Hook), t.pos + Vec3(0.f, 0.f, 24.f), {-70.f, t.yaw, 0.f}, {1.f, 1.f, 1.f}, Veil::None}); }
+			else if (t.text == "case") { models.push_back({kThingKey + static_cast<int>(i), false, static_cast<int>(Piece::Chest), t.pos, {0.f, t.yaw, 0.f}, {0.62f, 0.62f, 0.62f}, Veil::None}); }
+			else if (t.text == "stave") { models.push_back({kThingKey + static_cast<int>(i), false, static_cast<int>(Piece::DeadTree), t.pos + Vec3(0.f, 0.f, 14.f), {-78.f, t.yaw, 0.f}, {0.24f, 0.24f, 0.24f}, Veil::None}); }
 			else if (t.text != "dummy") { models.push_back({kThingKey + static_cast<int>(i), false, static_cast<int>(Piece::Slab), t.pos + Vec3(0.f, 0.f, 46.f), {76.f, t.yaw, 0.f}, {0.16f, 0.32f, 0.20f}, Veil::None}); }
 			break;
 		case ThingKind::Supply: models.push_back({kThingKey + static_cast<int>(i), false, static_cast<int>(Piece::CedarSmall), t.pos, {0.f, static_cast<float>(i * 67 % 360), 0.f}, {0.16f, 0.16f, 0.09f}, Veil::None}); break;

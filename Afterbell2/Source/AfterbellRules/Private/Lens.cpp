@@ -4,7 +4,7 @@ namespace ab
 {
 void Lens::Snap(const Vec3& feet, float facing)
 {
-	yaw = facing; pitch = -8.f; height = Tune().camPivot; back = distance = Tune().camDistance; lead = {}; saddle = 0.f; ahead = wide = trauma = 0.f; manual = 9.f;
+	yaw = facing; pitch = -8.f; height = Tune().camPivot; back = distance = Tune().camDistance; lead = {}; saddle = 0.f; aim = 0.f; ahead = wide = trauma = 0.f; manual = 9.f;
 	pivot = feet + Vec3(0.f, 0.f, height);
 	eye = pivot - Forward() * distance;
 	fov = Tune().camVerticalFov;
@@ -60,7 +60,13 @@ void Lens::Tick(float dt, const LensInput& in, const IWorldProbe& probe, const V
 	saddle = Damp(saddle, riding ? 1.f : 0.f, 4.f, dt);
 	const Vec3 goal = in.feet + Vec3(0.f, 0.f, T.camPivot);
 	const float dz = goal.z - pivot.z + lead.z, rate = std::fabs(dz) > 160.f ? 16.f : (in.grounded ? Lerp(7.f, 4.5f, saddle) : 11.f);
-	pivot = {goal.x + lead.x, goal.y + lead.y, Damp(pivot.z, goal.z + lead.z, rate, dt)};
+	// Over the shoulder: near, to one side of her head, and a little above it, so that she never hides what she aims at.
+	aim = Damp(aim, in.aim, in.aim > aim ? 11.f : 7.f, dt);
+	if (aim < 0.002f) { aim = 0.f; }
+	shoulder = Damp(shoulder, in.left ? -1.f : 1.f, 9.f, dt);
+	const Vec3 beside = YawRight(yaw) * (shoulder * aim * (riding ? 74.f : 58.f));
+	const float stand = pivot.z;
+	pivot = {goal.x + lead.x * (1.f - 0.8f * aim) + beside.x, goal.y + lead.y * (1.f - 0.8f * aim) + beside.y, Damp(stand, goal.z + lead.z + aim * (riding ? 24.f : 14.f), rate, dt)};
 	// The pivot itself may not leave the room the hero is in.
 	const Vec3 chest = in.feet + Vec3(0.f, 0.f, 120.f);
 	const float room = probe.Reach(chest, pivot, 14.f);
@@ -68,8 +74,9 @@ void Lens::Tick(float dt, const LensInput& in, const IWorldProbe& probe, const V
 
 	back = Damp(back, want, 3.f, dt);
 	const Vec3 dir = Forward();
-	const float open = probe.Reach(base, base - dir * back, 16.f) * back;
-	distance = open < distance ? Damp(distance, open, 26.f, dt) : Damp(distance, open, 3.2f, dt);
+	const float far = Lerp(back, riding ? 235.f : 165.f, aim);
+	const float open = probe.Reach(base, base - dir * far, 16.f) * far;
+	distance = open < distance ? Damp(distance, open, 26.f, dt) : Damp(distance, open, Lerp(3.2f, 14.f, aim), dt);
 	if (distance > open) { distance = std::max(open, distance - 2400.f * dt); }
 	distance = std::max(distance, 40.f);
 	eye = base - dir * distance;
@@ -77,7 +84,7 @@ void Lens::Tick(float dt, const LensInput& in, const IWorldProbe& probe, const V
 
 	const float speed = Smooth(620.f, 900.f, Len2D(in.vel)) * (in.sprinting || aerial ? 1.f : 0.5f);
 	wide = Damp(wide, riding ? 9.f * in.pace * in.pace : speed * T.camSpeedFov, riding ? 2.f : 3.f, dt);
-	fov = opt.fov + wide;
+	fov = (opt.fov + wide * (1.f - aim)) * Lerp(1.f, in.zoom, aim);
 }
 
 bool LockOn::Visible(const Fighter& f, const Vec3& eye, const IWorldProbe& probe)

@@ -231,6 +231,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	if (f.split > 0.f) { dmg *= 1.2f; }
 	if (f.Open()) { dmg *= 1.4f; }
 	if (f.act == Act::Reload) { dmg *= kReloadHurt; }
+	if (shotsOnly && striking == Weapon::Count) { dmg *= 0.05f; g *= 0.05f; }
 	const Vec3 dir = Norm(Flat(f.pos - from));
 	const float side = std::fabs(Wrap180(DirYaw(from - f.pos) - f.yaw));
 	const bool front = side < 70.f;

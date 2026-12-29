@@ -286,7 +286,7 @@ void Duel::Loose(const HeroInput& in, float pull)
 		const bool full = pull >= kFull;
 		const auto Again = [&](float wait, float share, bool echo) { Shot e = s; e.id = nextId++; e.serial = nextSerial++; e.wait = wait; e.damage *= share; e.guard *= share; e.echo = echo; e.ammo = Ammo::None; e.infused = e.ring = false; e.gain = 0; e.mend = 0.f; newShots.push_back(e); };
 		if (full && !s.lure && hero.Awake(Weapon::Refrain)) { Again(0.24f, 0.5f, true); Emit(Ev::EchoSpawn, hero.pos, dir, -1, 0, 0.24f); }
-		if (s.prime && !IsTrophy(w) && hero.masteryDone[static_cast<int>(w)] && hero.altFinisher[static_cast<int>(w)]) { Again(0.10f, 0.45f, false); }
+		if (s.prime && hero.masteryDone[static_cast<int>(w)] && hero.altFinisher[static_cast<int>(w)]) { Again(0.10f, 0.45f, false); }
 		shots.push_back(s);
 	}
 	a.recover = d.recover;
@@ -568,7 +568,7 @@ void Duel::ShotLands(Shot& s, Fighter& f, const Contact& c)
 	if (infused) { Kindle(s, &f, c.pos); s.infused = false; }
 	if (!s.echo && !post)
 	{
-		if (killed && (s.prime || quiet)) { Emit(Ev::MasteryKill, f.pos, {}, static_cast<int>(s.arm)); GainCharge(s.gain); }
+		if (killed && (s.prime || quiet)) { Emit(Ev::MasteryKill, f.pos, {}, static_cast<int>(s.arm)); GainCharge(s.gain); HealUp(ModValue(ModEffect::HealOnKill, 0.f)); }
 		if (strong && windup) { Emit(Ev::EliteCounter, f.pos, {}, static_cast<int>(s.arm), f.id); }
 		if (landed && s.prime && s.mend > 0.f) { GuardUp(s.mend); }
 		if (landed && s.pull >= kFull && s.arm != Weapon::HushBow && CoreIndex(s.arm) < 0) { TrialMark(s.arm, ++fullRow); }

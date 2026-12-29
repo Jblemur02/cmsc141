@@ -292,6 +292,7 @@ public:
 	Quiver* quiver = &bag;
 	Foresight foresight;                // what a shot would do now, while she aims
 	float assist = 0.f;              // 0..1, from the options
+	bool shotsOnly = false;          // a trial in which blades pass through
 
 	Duel() = default;
 	Duel(const Duel&) = delete;      // moves in progress point into the object
@@ -339,6 +340,8 @@ public:
 	int Fill(Ammo a, int n, int upTo = 9999);
 	/** Ready to fire, with something to fire. */
 	bool Loaded(Weapon w) const { return quiver->undone[static_cast<int>(w)] == 0 && (GetRanged(w).ammo == Ammo::None || quiver->Of(GetRanged(w).ammo) > 0); }
+	/** The weapon in her hands could be loaded now. */
+	bool WantsLoading() const { const Weapon w = hero.Current(); return IsRanged(w) && (GetRanged(w).style == Style::Sling || quiver->undone[static_cast<int>(w)] > 0); }
 	/** What this shot does to this foe if it lands now. The reticle and the hit both ask here. */
 	struct Verdict { Fate fate = Fate::Hit; float damage = 0.f, scale = 1.f; const char* why = ""; };
 	Verdict Judge(const Shot& s, const Fighter& f) const;

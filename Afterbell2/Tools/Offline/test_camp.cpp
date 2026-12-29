@@ -107,7 +107,8 @@ void Layout()
 			captains += g.role == Role::Captain ? 1 : 0;
 			const float z = r.world.Ground(g.post + Vec3(0.f, 0.f, 160.f), 900.f);
 			CHECKM(z > -1e8f && r.world.Free({g.post.x, g.post.y, z + 24.f}, 34.f, 140.f), "%s: a guard of role %d cannot stand at %.0f %.0f", n, static_cast<int>(g.role), g.post.x, g.post.y);
-			if (g.role == Role::Archer) { continue; }
+			// Whoever stands on a tower stays up there, with a bow or with a musket.
+			if (g.role == Role::Archer || (g.role == Role::Musket && g.post.z > OnLand(g.post.x / kM, g.post.y / kM).z + 300.f)) { continue; }
 			for (const Vec3& b : g.beat.empty() ? std::vector<Vec3>{g.post} : g.beat) { std::vector<Vec3> way; Nav nav{r.world}; CHECKM(nav.Path(o.road[0], b, way, 130.f), "%s: nobody can walk to %.0f %.0f", n, b.x, b.y); }
 		}
 		CHECKM(captains == 1, "%s has %d captains", n, captains);

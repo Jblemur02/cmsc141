@@ -765,6 +765,7 @@ void World::Build()
 	m.Wilds();
 	BuildOutposts();
 	m.Giants();
+	BuildRanged();
 	for (const Layer l : {Layer::Always, Layer::RoofShut, Layer::DocksDark, Layer::FurnaceBlocked, Layer::ChoirLost, Layer::BridgeFallen, Layer::CourtSealed, Layer::CityBefore, Layer::Mill}) { SetLayer(l, true); }
 }
 } // namespace ab
