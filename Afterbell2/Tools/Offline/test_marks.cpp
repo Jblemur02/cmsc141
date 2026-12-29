@@ -183,6 +183,24 @@ static void Shortcuts(Rig& r)
 	}
 }
 
+/** Whoever stands where a step comes up is lifted by it, and nothing that opens shuts her in. */
+static void Rising(Rig& r)
+{
+	for (size_t i = 0; i < r.world.works.size(); ++i)
+	{
+		const Gatework& w = r.world.works[i];
+		Fresh(r);
+		Stand(r, {w.open.x, w.open.y, World::Height(w.open.x, w.open.y)}, w.yaw);
+		const float z = r.g.stride.pos.z;
+		for (size_t m = 0; m < r.world.marks.size(); ++m) { if (r.world.marks[m].works == w.id) { r.g.marks.marks[m].on = true; } }
+		Run(r, 4.f);
+		const Vec3 at = r.g.stride.pos;
+		CHECK(r.g.marks.works[i] >= 1.f && r.world.Free(at + Vec3(0.f, 0.f, 8.f), 30.f, 165.f));
+		if (w.piece == Piece::StoneStep) { CHECKM(at.z > z + 60.f && r.g.stride.grounded, "%s lifts her %.0f cm", w.id.c_str(), D(at.z - z)); }
+		CHECK(Push(r, YawDir(w.yaw), 1.5f) > 400.f);
+	}
+}
+
 // --- Ice --------------------------------------------------------------------------------------------------------------
 static int Floes(const Rig& r) { int n = 0; for (const MarkRun::Ice& e : r.g.marks.ice) { n += e.t >= 0.f ? 1 : 0; } return n; }
 static void Fords(Rig& r)
@@ -599,6 +617,6 @@ int main(int argc, char** argv)
 	Rig r(Extra);
 	const std::string only = argc > 1 ? argv[1] : "";
 	const auto Part = [&](const char* name, void (*f)(Rig&)) { if (only.empty() || only == name) { std::printf("%s\n", name); std::fflush(stdout); f(r); } };
-	Part("shore", Shore); Part("shortcuts", Shortcuts); Part("fords", Fords); Part("walls", Walls); Part("far", Far); Part("fields", Fields); Part("hands", Hands_); Part("keep", Keep); Part("sights", Sights);
+	Part("shore", Shore); Part("shortcuts", Shortcuts); Part("rising", Rising); Part("fords", Fords); Part("walls", Walls); Part("far", Far); Part("fields", Fields); Part("hands", Hands_); Part("keep", Keep); Part("sights", Sights);
 	return Done("marks");
 }

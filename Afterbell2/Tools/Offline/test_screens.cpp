@@ -261,11 +261,11 @@ static void Powers(Desk& d)
 	// Under the wheel: what the second form still wants, and then how it is cast.
 	Pad hold; hold.wheel = 1;
 	const auto Dial = [&] { for (int i = 0; i < 20; ++i) { r.Tick(hold); d.Frame(); } };
-	Dial(); CHECK(d.Shows("Fire Trail sleeps: 0 of 10 fights and its field trial"));
-	g.prog.used[1] = 10; Dial(); CHECK(d.Shows("Fire Trail sleeps: its field trial"));
-	g.prog.trials.insert("field-fire"); Dial(); CHECK(d.Shows("Fire Trail: hold guard while casting (") && !d.Shows("LB and RT"));
+	Dial(); CHECK(d.Shows("Ember Road sleeps: 0 of 10 fights and its field trial"));
+	g.prog.used[1] = 10; Dial(); CHECK(d.Shows("Ember Road sleeps: its field trial"));
+	g.prog.trials.insert("field-fire"); Dial(); CHECK(d.Shows("Ember Road: hold guard while casting (") && !d.Shows("LB and RT"));
 	d.pad = true; Dial(); CHECK(d.Shows("(LB and RT, then A)")); d.pad = false;
-	r.Run(0.3f); d.Idle(); CHECK(!d.Shows("Fire Trail:"));
+	r.Run(0.3f); d.Idle(); CHECK(!d.Shows("Ember Road:"));
 	// Near a bronze head: its name, the element, and how to choose it. Nothing of it once it has turned.
 	const auto Near = [&](const char* id) { for (const WorkMark& m : r.world.marks) { if (m.id == id) { const Vec3 at = m.pos + YawDir(m.yaw) * 420.f; r.Teleport({at.x, at.y, World::Height(at.x, at.y)}, m.yaw + 180.f); g.duel.ClearFoes(-1); g.notes.clear(); r.Run(0.5f); d.Idle(); return m.name; } } return std::string("?"); };
 	const std::string head = Near("switch-toll");
@@ -275,7 +275,7 @@ static void Powers(Desk& d)
 	// A field trial shows its clock and how many are awake.
 	CHECK(r.Touch("field-lightning", Verb::Trial)); r.Run(0.5f); d.Idle(); CHECKM(d.Shows("0:59") && d.Shows("Trial of the bronze heads"), "no clock");
 	CHECK(d.Outside(true) == 0);
-	r.Run(61.f); d.Idle(600); CHECK(!d.Shows("Trial of the bronze heads"));
+	r.Run(61.f); d.Idle(); CHECK(!g.trial.On() && !d.Shows("0:")); // only the stone's own prompt is left
 }
 
 int main()

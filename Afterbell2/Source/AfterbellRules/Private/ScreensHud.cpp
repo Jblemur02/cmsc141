@@ -170,7 +170,7 @@ void Screens::Dial(const Game& g)
 	}
 	canvas.Text(x, y - 30.f, 30.f, name, kPaper, Align::Centre, Face::Title);
 	canvas.Text(x, y + 12.f, 19.f, !hint.empty() ? "Not yet" : el ? "Element" : "Mount", kDim, Align::Centre, Face::Bold);
-	if (!line.empty() || !hint.empty()) { canvas.Box(x - 440.f, 858.f, 880.f, 52.f * canvas.textScale, kNight.Dim(0.72f)); canvas.Text(x, 870.f, 24.f, hint.empty() ? line : hint, hint.empty() ? kPaper : kBronze, Align::Centre); }
+	if (!line.empty() || !hint.empty()) { const float half = std::max(440.f, canvas.Measure(hint.empty() ? line : hint, 24.f) * 0.5f + 26.f); canvas.Box(x - half, 858.f, half * 2.f, 52.f * canvas.textScale, kNight.Dim(0.72f)); canvas.Text(x, 870.f, 24.f, hint.empty() ? line : hint, hint.empty() ? kPaper : kBronze, Align::Centre); }
 }
 
 /** Who is looking, and what a quiet hand can do about it. */

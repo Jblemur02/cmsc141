@@ -11,7 +11,7 @@ std::string Num(int n) { return std::to_string(n); }
 struct Lore { const char *blade, *cut, *deep, *world; };
 /** In the order of Element. */
 const Lore kLore[kElements] = {
-	{"Six seconds of extra bite on wet foes.", "On a wet foe the current leaps once more.", "One more foe in every leap.", "Bronze heads drink it: gates, lifts and hoists hang on them."},
+	{"Six seconds of cuts that bite deeper.", "On a wet foe the current leaps once more.", "One more foe in every leap.", "Bronze heads drink it: gates, lifts and hoists hang on them."},
 	{"Six seconds of cuts that burn.", "A burning foe bursts and throws the others back.", "A wider crescent and a longer burn.", "Lights a cold bowl. Clears creepers tied in red."},
 	{"Six seconds of cuts that slow.", "A chilled guard shatters.", "A longer cone and a longer chill.", "Freezes the water between two wave stones for eight seconds. It cracks before it goes."},
 	{"Six seconds of cuts that push harder.", "No answer of its own.", "Reaches further, for foes and arrows alike.", "Turns old mill sails, and what is chained to them."},
