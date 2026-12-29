@@ -83,13 +83,20 @@ void Saltglass(FarField& f)
 {
 	const Vec2 cross{1290.f, 4870.f};
 	const Vec2 out[] = {{1394.f, 4842.f}, {1278.f, 4775.f}, {1243.f, 4951.f}, {1200.f, 4902.f}};
+	f.steep = 2.4f; f.settle = 0.6f;
+	// The one lamp on the coast that is lit. It stands no higher than it must.
+	{ const FarPlot& s = FarField::PlotAt("mirror-shrine"); const Vec3 p = s.pos + YawDir(s.yaw + 180.f) * 1500.f; f.w.Put(Piece::Lighthouse, p.x / kM, p.y / kM, s.yaw, -0.4f, {0.5f, 0.5f, 0.5f}); f.Keep(p.x / kM, p.y / kM, 7.f); }
+	// Four houses hold the corners of the crossing, and the salt flags between them are swept every morning.
+	for (const Vec3& h : {Vec3{1306.f, 4885.f, 215.f}, Vec3{1279.f, 4850.f, 40.f}, Vec3{1272.f, 4884.f, 330.f}}) { if (!f.Laid(h.x, h.y) && f.Fits(h.x, h.y, h.z, 5.4f, 4.8f, 0.6f)) { f.Raise(Piece::LimeHouse, h.x, h.y, h.z, 5.4f, 4.8f); } }
+	for (int i = -4; i <= 4; ++i) { for (int k = -4; k <= 4; ++k) { if (i * i + k * k < 15) { const float x = cross.x + 4.f * static_cast<float>(i), y = cross.y + 4.f * static_cast<float>(k); if (FarField::Rough(x, y, 0.f, 2.f, 2.f) < 0.5f) { f.w.PutAt(Piece::Slab, Vec3(x, y, std::ceil(FarHeight(x, y) * 5.f) * 0.2f) * kM, 0.f); } } } }
 	for (const Vec2& o : out) { for (const float side : {1.f, -1.f}) { f.Row(cross, o, side, 3.6f, 3.f, LimeStreet); } }
 	f.Row({1243.f, 4951.f}, {1210.f, 5040.f}, 1.f, 4.f, 8.f, LimeStreet); f.Row({1278.f, 4775.f}, {1262.f, 4660.f}, -1.f, 4.f, 9.f, LimeStreet);
 	f.Row({1322.f, 4846.f}, {1330.f, 4768.f}, 1.f, 2.5f, 4.f, LimeStreet); f.Row({1322.f, 4846.f}, {1330.f, 4768.f}, -1.f, 2.5f, 4.f, LimeStreet);
 	f.Row({1356.f, 4834.f}, {1362.f, 4774.f}, 1.f, 2.5f, 4.f, LimeStreet); f.Row({1262.f, 4908.f}, {1300.f, 4970.f}, 1.f, 4.f, 5.f, LimeStreet); f.Row({1300.f, 4916.f}, {1330.f, 4968.f}, -1.f, 2.5f, 4.f, LimeStreet);
+	// Back lanes, for whoever came later.
+	f.Row({1286.f, 4872.f}, {1262.f, 4908.f}, 1.f, 17.f, 4.f, LimeStreet); f.Row({1312.f, 4866.f}, {1350.f, 4926.f}, 1.f, 3.f, 5.f, LimeStreet); f.Row({1312.f, 4866.f}, {1350.f, 4926.f}, -1.f, 3.f, 5.f, LimeStreet);
+	f.Row({1284.f, 4838.f}, {1236.f, 4800.f}, 1.f, 3.f, 4.f, LimeStreet); f.Row({1284.f, 4838.f}, {1236.f, 4800.f}, -1.f, 3.f, 4.f, LimeStreet); f.Row({1262.f, 4880.f}, {1222.f, 4846.f}, 1.f, 3.f, 4.f, LimeStreet); f.Row({1262.f, 4880.f}, {1222.f, 4846.f}, -1.f, 3.f, 4.f, LimeStreet);
 	const size_t homes = f.built.size();
-	// The one lamp on the coast that is lit. It stands no higher than it must.
-	{ const FarPlot& s = FarField::PlotAt("mirror-shrine"); const Vec3 p = s.pos + YawDir(s.yaw + 180.f) * 1500.f; f.w.Put(Piece::Lighthouse, p.x / kM, p.y / kM, s.yaw, -0.4f, {0.5f, 0.5f, 0.5f}); f.Keep(p.x / kM, p.y / kM, 7.f); }
 	for (size_t i = 0; i < homes; ++i)
 	{
 		// Every yard has something set out to dry or to be looked into.
@@ -103,6 +110,7 @@ void Saltglass(FarField& f)
 	for (const Vec2& p : {Vec2{1297.f, 4874.f}, Vec2{1283.f, 4866.f}, Vec2{1331.f, 4852.f}, Vec2{1358.f, 4846.f}, Vec2{1291.f, 4836.f}, Vec2{1286.f, 4806.f}, Vec2{1272.f, 4893.f}, Vec2{1258.f, 4917.f}}) { f.Put(Piece::LanternPost, p.x, p.y, f.ToRoad(p.x, p.y)); }
 	f.Discovery("note-saltglass", "A mirror returned", OnLand(1306.f, 4884.f), "Returned by the buyer. The likeness is good. It is also asleep, and the buyer was not.");
 	f.Trial("trial-mirror", "Trial of the Mirror Coast", 1340.f, 4914.f, "waves");
+	f.steep = 1.3f; f.settle = 0.22f;
 }
 /** The hamlet under the Cliff Bell, and the salt lift above the pans. */
 void Hamlets(FarField& f)
