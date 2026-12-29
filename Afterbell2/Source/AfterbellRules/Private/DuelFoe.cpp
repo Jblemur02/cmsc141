@@ -312,6 +312,8 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 		default: break;
 		}
 	}
+	if (gear && !art) { dmg *= gear->Bite(hero.Current()); }
+	if (hero.dive > 0.f && plunging) { dmg *= 1.5f; }
 	const float before = f.hp;
 	f.hp -= dmg;
 	f.guard = f.Open() ? f.guard : f.guard - g;
@@ -756,7 +758,7 @@ void Duel::BossRules(float dt)
 			if (boss.floor < 4.f && hero.pos.z < boss.centre.z + 60.f && Dist2D(hero.pos, boss.centre) < boss.radius && !invincible)
 			{
 				const float before = hero.hp;
-				hero.hp -= 6.5f * dt;
+				hero.hp -= (Two(ArmorSet::Kilnplate) ? 3.9f : 6.5f) * dt;
 				if (static_cast<int>(before / 5.f) != static_cast<int>(hero.hp / 5.f)) { Emit(Ev::HeroHit, hero.pos, {}, -1, 1, 5.f, "burn"); }
 				if (hero.hp <= 0.f)
 				{

@@ -1,4 +1,5 @@
 #pragma once
+#include "ab/Gear.h"
 #include "ab/Tables.h"
 #include <vector>
 
@@ -179,6 +180,9 @@ struct Hero
 	Element element = Element::Lightning, infused = Element::Lightning;
 	float elementCool[kElements] = {};
 	int elementDepth[kElements] = {}; // 1 once mastered
+	float burn = 0.f, chill = 0.f;   // seconds left of each
+	float dive = 0.f;                // a wall kick has primed the next plunge
+	bool wading = false;
 	float infuse = 0.f;              // seconds the last cast stays on the blade
 
 	Act act = Act::Free;
@@ -237,6 +241,10 @@ public:
 	BossFight boss;
 	bool invincible = false;         // practice and debug only
 	bool raining = false;            // open ground is wet
+	bool freezing = false, scorching = false;   // blows struck in the snow chill, spells in the ash burn
+	const Wardrobe* gear = nullptr;  // what she wears
+	bool Two(ArmorSet s) const { return gear && gear->Two(s); }
+	bool Four(ArmorSet s) const { return gear && gear->Four(s); }
 	float noise = 0.f;
 	std::vector<Noise> noises;       // heard once, then forgotten
 
@@ -254,6 +262,8 @@ public:
 	Fighter* Find(int id);
 	const Fighter* Find(int id) const { return const_cast<Duel*>(this)->Find(id); }
 	bool InFight() const { return fightT > 0.f; }
+	/** A blow from anywhere, guarded and parried like any other. */
+	void Hit(const Strike& s, const Vec3& from, Fighter* by) { HurtHero(s, from, by, nullptr); }
 	/** Advances the whole fight. Positions are owned by the host and must be written before the call. */
 	void Step(float dt, const HeroInput& in);
 	/** Multiplier for host motion during hit stop. */

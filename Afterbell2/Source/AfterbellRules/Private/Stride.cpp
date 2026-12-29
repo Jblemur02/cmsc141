@@ -206,6 +206,7 @@ void Stride::Land(const StrideInput& in)
 		hurt *= Has(Ability::SafeDescent) ? 0.25f : 0.6f;
 		Emit(rollT < 0.11f ? Step::PerfectRoll : Step::Roll, fall);
 	}
+	hurt *= in.landScale;
 	if (hurt > 1.f) { landDamage += hurt; }
 	vel.z = 0.f;
 	if (roll && fall > 420.f)
@@ -239,7 +240,9 @@ void Stride::GroundTick(float dt, const StrideInput& in)
 	}
 	if (sprintT < 0.f) { top *= 0.45f; }
 	if (crouched) { top = std::min(top, 255.f); }
-	if (wire && !sure) { top = std::min(top, 240.f); grip = std::max(0.f, grip - dt / (GripSeconds() * 0.8f)); if (grip <= 0.f) { noGrab = 0.4f; pos += YawRight(yaw) * 30.f; grounded = false; Enter(Gait::Air); Emit(Step::Slip); return; } }
+	// Water drags at her from the knee up.
+	if (in.water > -1e8f) { top *= Lerp(1.f, in.wade, Smooth(35.f, 105.f, in.water - pos.z)); }
+	if (wire && !sure) { top = std::min(top, 240.f); grip = std::max(0.f, grip - dt / (GripSeconds() * 0.8f * in.gripScale)); if (grip <= 0.f) { noGrab = 0.4f; pos += YawRight(yaw) * 30.f; grounded = false; Enter(Gait::Air); Emit(Step::Slip); return; } }
 	else { grip = std::min(1.f, grip + dt / 2.2f); }
 
 	if (gait == Gait::Slide || gait == Gait::Roll)
@@ -473,7 +476,7 @@ void Stride::ClimbTick(float dt, const StrideInput& in)
 	const Vec3 right(wall.y, -wall.x, 0.f);          // to Ren's right while facing the wall
 	const float side = Dot(in.move, right), up = Dot(in.move, -wall);
 	const bool moving = Len2D(in.move) > 0.2f;
-	grip = std::max(0.f, grip - dt / GripSeconds() * (moving ? 1.f : 0.45f));
+	grip = std::max(0.f, grip - dt / (GripSeconds() * in.gripScale) * (moving ? 1.f : 0.45f));
 	if (grip < 0.2f && std::fmod(t, 0.6f) < dt) { Emit(Step::GripLow, grip); }
 	yaw = DirYaw(-wall);
 	vel = {};

@@ -5,7 +5,7 @@
 
 namespace ab
 {
-enum class Page : uint8_t { None, Title, Slots, System, Skills, Map, Trophies, Arts, Journal, Options, Keys, Shrine, Travel, Rematch, Choice, Credits, Count };
+enum class Page : uint8_t { None, Title, Slots, System, Skills, Map, Trophies, Arts, Journal, Options, Keys, Shrine, Travel, Rematch, Choice, Credits, Gear, Count };
 
 /** What the host saw this frame. Keys use Unreal's FKey names. Positions are in page units, 1080 tall. */
 struct UiInput
@@ -101,6 +101,8 @@ private:
 	void SkillsPage(float dt, Game& g);
 	void MapPage(float dt, Game& g);
 	void TrophyPage(Game& g);
+	void GearPage(Game& g);
+	int gearSet = 0;
 	void ArtsPage(Game& g);
 	void JournalPage(Game& g);
 	void OptionsPage();

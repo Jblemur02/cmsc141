@@ -68,8 +68,8 @@ static void Menus(Desk& d)
 		d.pad = pad == 1;
 		s.Open(Page::System); d.Idle();
 		std::set<int> seen;
-		for (int i = 0; i < 6; ++i) { seen.insert(static_cast<int>(s.Now())); d.Key(d.pad ? "Gamepad_RightShoulder" : "E"); }
-		CHECKM(seen.size() == 6 && s.Now() == Page::System, "%d tabs", static_cast<int>(seen.size()));
+		for (int i = 0; i < 7; ++i) { seen.insert(static_cast<int>(s.Now())); d.Key(d.pad ? "Gamepad_RightShoulder" : "E"); }
+		CHECKM(seen.size() == 7 && s.Now() == Page::System, "%d tabs", static_cast<int>(seen.size()));
 		d.Key(d.pad ? "Gamepad_LeftShoulder" : "Q"); CHECK(s.Now() != Page::System);
 		d.Key(d.pad ? "Gamepad_FaceButton_Right" : "Escape"); CHECKM(!s.Menu(), "page %d still open", static_cast<int>(s.Now()));
 		CHECK(d.Wanted(Want::Unpause));

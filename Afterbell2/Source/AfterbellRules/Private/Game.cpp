@@ -21,6 +21,7 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 	duel.Bind(&book, p);
 	duel.Reset(0xA57E2u);
 	stride.Bind(&book, p);
+	duel.gear = &prog.wardrobe;
 	live.assign(w->encounters.size(), {});
 	posts.assign(w->outposts.size(), {});
 	lamps.clear(); reeds.clear();
@@ -292,7 +293,8 @@ void Game::Drain()
 	{
 		switch (e.type)
 		{
-		case Ev::Kill: GiveXp(static_cast<int>(e.v), ""); break;
+		case Ev::Kill: GiveXp(static_cast<int>(e.v), ""); prog.wardrobe.silver += 4 + static_cast<int>(e.v) / 12; break;
+		case Ev::Slay: if (static_cast<Way>(e.b) >= Way::Above && prog.wardrobe.Four(ArmorSet::NightHeron)) { lures = std::min(lures + 1, kLures); } break;
 		case Ev::MasteryKill:
 		case Ev::EliteCounter:
 		case Ev::Trial:
@@ -1159,6 +1161,13 @@ void Game::Tick(float dt, const Pad& pad)
 	si.stand = hero.act != Act::Free && hero.act != Act::Guard && hero.act != Act::Slay && hero.act != Act::Heal;
 	if (load >= 0) { si.sprint = si.jump = si.drop = false; }
 	si.runScale = load >= 0 ? 0.42f : duel.InFight() && lockIn ? 0.92f : 1.f;
+	if (hero.chill > 0.f) { si.runScale *= 0.8f; }
+	const Wardrobe& worn = prog.wardrobe;
+	si.gripScale = worn.Two(ArmorSet::Mossweave) ? 1.35f : 1.f;
+	si.wade = worn.Two(ArmorSet::ReefGuard) ? 0.85f : 0.5f;
+	si.landScale = worn.Two(ArmorSet::HighSilk) ? 0.6f : 1.f;
+	hush = std::max(0.f, hush - dt);
+	duel.hero.wading = !stride.Riding() && si.water - stride.pos.z > 25.f;
 	if (hero.warping)
 	{
 		const float k = Clamp01(hero.warpT / std::max(hero.warpSpan, 0.01f));
@@ -1172,8 +1181,11 @@ void Game::Tick(float dt, const Pad& pad)
 		steps.push_back(e);
 		if (e.type == Step::PerfectRoll && book.Has(Ability::SecondWind)) { duel.RefreshDodge(); }
 		if (e.type == Step::HardLand) { lens.Shake(0.35f); }
-		const float loud = e.type == Step::HardLand ? 1000.f : e.type == Step::Roll || e.type == Step::Land ? 480.f : e.type == Step::Slide ? 420.f : 0.f;
-		if (loud > 0.f) { duel.noises.push_back({stride.pos, loud}); }
+		if (e.type == Step::WallKick && worn.Four(ArmorSet::HighSilk)) { duel.hero.dive = 2.5f; }
+		if (e.type == Step::Land && worn.Four(ArmorSet::Mossweave) && (stride.floorTags & ST_Beam)) { hush = 1.2f; }
+		float loud = e.type == Step::HardLand ? 1000.f : e.type == Step::Roll || e.type == Step::Land ? 480.f : e.type == Step::Slide ? 420.f : 0.f;
+		loud *= worn.Loudness() * (worn.Two(ArmorSet::HighSilk) ? 0.6f : 1.f);
+		if (loud > 0.f && hush <= 0.f) { duel.noises.push_back({stride.pos, loud}); }
 	}
 	stride.events.clear();
 	if (stride.Scripted()) { placed = true; }
@@ -1194,7 +1206,7 @@ void Game::Tick(float dt, const Pad& pad)
 	hi.airborne = !stride.grounded && !owned && !riding;
 	hi.mounted = riding; hi.pace = riding ? stride.Pace() : 0.f;
 	if (riding) { noise = std::max(noise, stride.Pace() > 1300.f ? 1700.f : stride.Pace() > 500.f ? 1000.f : 0.f); }
-	else if (stride.grounded && !dead) { const float s = Len2D(stride.vel); noise = std::max(noise, s > 640.f ? 950.f : s > 300.f ? 460.f : s > 60.f ? (stride.crouched ? 70.f : 210.f) : 0.f); }
+	else if (stride.grounded && !dead) { const float s = Len2D(stride.vel); noise = std::max(noise, s > 640.f ? 950.f : s > 300.f ? 460.f : s > 60.f ? (stride.crouched ? 70.f : 210.f) : 0.f) * (hush > 0.f ? 0.f : worn.Loudness() * (stride.crouched && worn.Two(ArmorSet::NightHeron) ? 0.55f : 1.f)); }
 	hi.crouched = stride.crouched; hi.covered = covered; hi.hanging = stride.gait == Gait::Ledge;
 	hi.seen = covered ? 0.1f : lit * (stride.crouched ? 0.55f : 1.f) * (riding ? 1.3f : Len2D(stride.vel) > 640.f ? 1.15f : Len2D(stride.vel) < 40.f ? 0.85f : 1.f);
 	if (!dead && !choosing && load < 0) { hi.slay = pad.takedown && !riding; hi.knock = pad.takedownHeld; }
@@ -1211,6 +1223,7 @@ void Game::Tick(float dt, const Pad& pad)
 	}
 	stride.landDamage = 0.f;
 	duel.raining = here == Region::Crownreach || here == Region::DrownedHarbor;
+	duel.freezing = here == Region::WhiteCrown; duel.scorching = here == Region::AshSteps;
 	duel.Step(dt, hi);
 	if (stride.braced) { duel.hero.push = duel.hero.push * 0.2f; }
 	if (hero.act != Act::Free && !owned && !stride.Riding()) { stride.yaw = hero.yaw; }

@@ -15,9 +15,9 @@ std::string Num(int n) { return std::to_string(n); }
 void Screens::Open(Page p)
 {
 	if (Now() == p) { return; }
-	const bool tab = p == Page::Skills || p == Page::Map || p == Page::Trophies || p == Page::Arts || p == Page::Journal || p == Page::System;
+	const auto Tab = [](Page q) { return q == Page::Skills || q == Page::Map || q == Page::Gear || q == Page::Trophies || q == Page::Arts || q == Page::Journal || q == Page::System; };
 	const Page n = Now();
-	if (tab && (n == Page::Skills || n == Page::Map || n == Page::Trophies || n == Page::Arts || n == Page::Journal || n == Page::System)) { stack.back() = p; }
+	if (Tab(p) && Tab(n)) { stack.back() = p; }
 	else { stack.push_back(p); }
 	Fresh();
 	pick = 0; fade = 0.f;
@@ -121,13 +121,14 @@ void Screens::Head(std::string_view title, std::string_view hint)
 void Screens::Hint(std::string_view text) { canvas.Text(90.f, 1030.f, 22.f, text, kDim); }
 bool Screens::Tabs()
 {
-	static const struct { Page p; const char* name; } t[6] = {{Page::Map, "Map"}, {Page::Skills, "Skills"}, {Page::Trophies, "Trophies"}, {Page::Arts, "Arts"}, {Page::Journal, "Journal"}, {Page::System, "System"}};
+	constexpr int kTabs = 7;
+	static const struct { Page p; const char* name; } t[kTabs] = {{Page::Map, "Map"}, {Page::Skills, "Skills"}, {Page::Gear, "Gear"}, {Page::Trophies, "Trophies"}, {Page::Arts, "Arts"}, {Page::Journal, "Journal"}, {Page::System, "System"}};
 	canvas.Box(0.f, 0.f, w, 92.f, Ink{0.02f, 0.035f, 0.04f, 1.f});
 	int at = 0;
-	for (int i = 0; i < 6; ++i) { if (t[i].p == Now()) { at = i; } }
-	const float step = 178.f, x0 = w * 0.5f - step * 3.f;
+	for (int i = 0; i < kTabs; ++i) { if (t[i].p == Now()) { at = i; } }
+	const float step = std::min(178.f, (w - 260.f) / static_cast<float>(kTabs)), x0 = w * 0.5f - step * 0.5f * static_cast<float>(kTabs);
 	int go = -1;
-	for (int i = 0; i < 6; ++i)
+	for (int i = 0; i < kTabs; ++i)
 	{
 		const float x = x0 + step * static_cast<float>(i);
 		const bool hot = Hot(x, 12.f, step, 72.f);
@@ -138,11 +139,11 @@ bool Screens::Tabs()
 	}
 	if (!typing && !ask.act)
 	{
-		if (in->Has("Q") || in->Has("Gamepad_LeftShoulder")) { go = (at + 5) % 6; }
-		if (in->Has("E") || in->Has("Gamepad_RightShoulder")) { go = (at + 1) % 6; }
+		if (in->Has("Q") || in->Has("Gamepad_LeftShoulder")) { go = (at + kTabs - 1) % kTabs; }
+		if (in->Has("E") || in->Has("Gamepad_RightShoulder")) { go = (at + 1) % kTabs; }
 	}
 	canvas.Text(x0 - 40.f, 30.f, 24.f, in->gamepad ? "LB" : "Q", kFaint, Align::Centre, Face::Bold);
-	canvas.Text(x0 + step * 6.f + 40.f, 30.f, 24.f, in->gamepad ? "RB" : "E", kFaint, Align::Centre, Face::Bold);
+	canvas.Text(x0 + step * static_cast<float>(kTabs) + 40.f, 30.f, 24.f, in->gamepad ? "RB" : "E", kFaint, Align::Centre, Face::Bold);
 	if (go >= 0 && go != at) { Sound("ui_move"); Open(t[go].p); return true; }
 	return false;
 }
@@ -193,6 +194,7 @@ void Screens::Frame(float dt, Game& g, Prefs& p, const UiInput& input, float asp
 			else if (key(Bind::Pause) || (streamed && input.Has("P") && std::find(std::begin(p.key), std::end(p.key), "P") == std::end(p.key))) { Open(Page::System); Sound("ui_ok"); }
 			else if (key(Bind::Skills)) { Open(Page::Skills); Sound("ui_ok"); }
 			else if (key(Bind::Map)) { Open(Page::Map); Sound("ui_ok"); }
+			else if (key(Bind::Gear)) { Open(Page::Gear); Sound("ui_ok"); }
 		}
 	}
 	else
@@ -209,6 +211,7 @@ void Screens::Frame(float dt, Game& g, Prefs& p, const UiInput& input, float asp
 			case Page::Skills: SkillsPage(dt, g); break;
 			case Page::Map: MapPage(dt, g); break;
 			case Page::Trophies: TrophyPage(g); break;
+			case Page::Gear: GearPage(g); break;
 			case Page::Arts: ArtsPage(g); break;
 			case Page::Journal: JournalPage(g); break;
 			case Page::Options: OptionsPage(); break;
@@ -224,6 +227,7 @@ void Screens::Frame(float dt, Game& g, Prefs& p, const UiInput& input, float asp
 			else if (Now() == now && !typing && capture < 0 && now != Page::Title && now != Page::Choice && now != Page::Slots && g.phase != Phase::Title)
 			{
 				if (input.Has(p.key[static_cast<int>(Bind::Skills)]) && now == Page::Skills) { Back(); }
+				else if (input.Has(p.key[static_cast<int>(Bind::Gear)]) && now == Page::Gear) { Back(); }
 				else if ((input.Has(p.key[static_cast<int>(Bind::Map)]) || input.Has("Gamepad_Special_Left")) && now == Page::Map) { Back(); }
 				else if (input.Has("Gamepad_Special_Right")) { Home(Page::None); wants.push_back({Want::Unpause, 0}); }
 			}
@@ -572,6 +576,109 @@ void Screens::TrophyPage(Game& g)
 	for (int k = 0; k < 2; ++k) { if (Button(210 + k, tx, y, tw, 54.f, d.mods[k].name, d.mods[k].text, done && m.modifier == k + 1, !done)) { g.SetModifier(wp, m.modifier == k + 1 ? 0 : k + 1); } y += 62.f; }
 	if (Button(220, tx, y, tw, 54.f, std::string("Alternate finisher: ") + d.altFinisher, done ? (m.alternate ? "On" : "Off") : "", done && m.alternate, !done)) { g.SetAlternate(wp, !m.alternate); }
 	Hint("Loadouts change at shrines, or where you have just won a trophy.");
+}
+void Screens::GearPage(Game& g)
+{
+	Back0();
+	if (Tabs()) { return; }
+	Wardrobe& k = g.prog.wardrobe;
+	const auto Rank = [](int r) { return r > 0 ? " +" + Num(r) : std::string(); };
+	const auto Whole = [](float v) { return Num(static_cast<int>(std::lround(v * 100.f))) + "%"; };
+	canvas.Text(90.f, 116.f, 24.f, Num(k.silver) + " silver     " + Num(k.salvage) + " salvage     " + Num(k.ingots) + " ingots", kBronze, Align::Left, Face::Bold);
+	canvas.Text(w - 90.f, 116.f, 24.f, "Worn protection " + Whole(k.Protection()), kDim, Align::Right);
+
+	// What is worn, slot by slot, and the two weapons in hand.
+	for (int i = 0; i < kGearSlots; ++i)
+	{
+		const int s = k.worn[i];
+		if (Button(100 + i, 90.f, 170.f + 74.f * static_cast<float>(i), 480.f, 64.f, SlotName(static_cast<GearSlot>(i)), s < 0 ? "Bare" : GetSet(static_cast<ArmorSet>(s)).piece[i] + Rank(k.rank[s][i]), pick == i)) { pick = i; }
+		if (focus == 100 + i && pick != i) { pick = i; if (s >= 0) { gearSet = s; } }
+	}
+	canvas.Text(90.f, 486.f, 26.f, "Weapons", kPaper, Align::Left, Face::Title);
+	for (int i = 0; i < 2; ++i)
+	{
+		const Weapon wp = g.prog.slots[i];
+		const bool any = wp != Weapon::Count;
+		if (Button(110 + i, 90.f, 526.f + 74.f * static_cast<float>(i), 480.f, 64.f, any ? GetWeapon(wp).name + Rank(k.edge[static_cast<int>(wp)]) : "Empty", i ? "Slot 2" : "Slot 1", pick == 4 + i, !any)) { pick = 4 + i; }
+		if (focus == 110 + i && any) { pick = 4 + i; }
+	}
+	const float x = 1010.f, pw = w - x - 90.f, tx = x + 36.f, tw = pw - 72.f;
+	Panel(x, 170.f, pw, 800.f, 0.75f);
+	float y = 196.f;
+	const bool smith = g.AtSmith();
+	const auto Improve = [&](int rank, const std::string& now, const std::string& then, bool can) -> bool
+	{
+		for (int i = 0; i < kTopRank; ++i) { canvas.Box(tx + static_cast<float>(i) * (tw / 10.f), y, tw / 10.f - 6.f, i == 2 || i == 5 || i == 9 ? 14.f : 8.f, i < rank ? kBronze : kSlate); }
+		y += 34.f;
+		if (rank >= kTopRank) { canvas.Text(tx, y, 25.f, "It cannot be made better.", kDim); y += 50.f; return false; }
+		const Cost c = RankCost(rank + 1);
+		canvas.Text(tx, y, 25.f, now + "  to  " + then, kSky, Align::Left, Face::Bold); y += 38.f;
+		canvas.Text(tx, y, 24.f, Num(c.silver) + " silver", k.silver >= c.silver ? kPaper : kRed); canvas.Text(tx + 190.f, y, 24.f, Num(c.salvage) + " salvage", k.salvage >= c.salvage ? kPaper : kRed);
+		if (c.ingots) { canvas.Text(tx + 380.f, y, 24.f, Num(c.ingots) + (c.ingots > 1 ? " ingots" : " ingot"), k.ingots >= c.ingots ? kPaper : kRed); }
+		y += 44.f;
+		const bool go = Button(300, tx, y, tw, 56.f, "Improve to +" + Num(rank + 1), smith ? "" : "Find a smith", false, !smith || !can);
+		y += 76.f;
+		return go;
+	};
+	if (pick >= 4)
+	{
+		const Weapon wp = g.prog.slots[std::clamp(pick - 4, 0, 1)];
+		if (wp == Weapon::Count) { canvas.Para(tx, y, tw, 25.f, "Each guardian leaves a weapon behind.", kDim); return; }
+		const int rank = k.edge[static_cast<int>(wp)];
+		canvas.Text(tx, y, 42.f, GetWeapon(wp).name + Rank(rank), kPaper, Align::Left, Face::Title); y += 62.f;
+		y += canvas.Para(tx, y, tw, 25.f, GetWeapon(wp).text, kDim) + 20.f;
+		if (Improve(rank, Whole(k.Bite(wp)) + " damage", Whole(k.Bite(wp) + 0.03f), k.CanHone(wp))) { g.Hone(wp); }
+		Hint("Smiths and shrines improve what you carry. Garrison strongboxes hold silver, salvage and ingots.");
+		return;
+	}
+	const GearSlot part = static_cast<GearSlot>(std::clamp(pick, 0, kGearSlots - 1));
+	const int si = static_cast<int>(part);
+	int row = 0;
+	bool found = false;
+	for (int s = 0; s < kSets; ++s)
+	{
+		if (!k.Owns(static_cast<ArmorSet>(s), part)) { continue; }
+		found = found || s == gearSet;
+		if (Button(200 + s, 600.f, 170.f + 66.f * static_cast<float>(row), 380.f, 58.f, GetSet(static_cast<ArmorSet>(s)).piece[si] + Rank(k.rank[s][si]), k.worn[si] == s ? "Worn" : "", gearSet == s)) { gearSet = s; }
+		if (focus == 200 + s) { gearSet = s; found = true; }
+		++row;
+	}
+	if (!row)
+	{
+		canvas.Text(tx, y, 42.f, SlotName(part), kPaper, Align::Left, Face::Title); y += 62.f;
+		static const char* where[kGearSlots] = {"Lookouts keep headgear", "Supply camps keep bracers", "Checkpoints keep boots", "Fortresses keep chest armor"};
+		canvas.Para(tx, y, tw, 25.f, std::string(where[si]) + " in their strongboxes. The captain carries the key, and there is always a second one.", kDim);
+		return;
+	}
+	if (!found) { for (int s = 0; s < kSets; ++s) { if (k.Owns(static_cast<ArmorSet>(s), part)) { gearSet = s; break; } } }
+	const ArmorSet set = static_cast<ArmorSet>(gearSet);
+	const SetDef& d = GetSet(set);
+	const int rank = k.rank[gearSet][si];
+	const bool on = k.worn[si] == gearSet;
+	canvas.Text(tx, y, 42.f, d.piece[si] + Rank(rank), kPaper, Align::Left, Face::Title); y += 58.f;
+	canvas.Text(tx, y, 25.f, std::string(WeightName(d.weight)) + (d.weight == Weight::Light ? ". Quiet" : d.weight == Weight::Medium ? ". Balanced" : ". Steady, and loud"), kBronze); y += 38.f;
+	const float mine = Wardrobe::Guard(set, part, rank);
+	std::string side = "Takes " + Num(static_cast<int>(std::lround(mine * 1000.f)) / 10) + "." + Num(static_cast<int>(std::lround(mine * 1000.f)) % 10) + "% off every blow";
+	canvas.Text(tx, y, 25.f, side, kPaper); y += 36.f;
+	if (!on)
+	{
+		const int other = k.worn[si];
+		const float theirs = other >= 0 ? Wardrobe::Guard(static_cast<ArmorSet>(other), part, k.rank[other][si]) : 0.f, gap = (mine - theirs) * 100.f;
+		char b[64];
+		std::snprintf(b, sizeof(b), "%+.1f%% against what you wear", static_cast<double>(gap));
+		canvas.Text(tx, y, 25.f, b, gap >= 0.f ? kGreen : kRed); y += 36.f;
+	}
+	y += 14.f;
+	if (Button(301, tx, y, tw, 56.f, on ? "Take it off" : "Wear it")) { g.Wear(set, part, !on); }
+	y += 82.f;
+	char now[32], then[32];
+	std::snprintf(now, sizeof(now), "%.1f%%", static_cast<double>(mine * 100.f)); std::snprintf(then, sizeof(then), "%.1f%%", static_cast<double>(Wardrobe::Guard(set, part, rank + 1) * 100.f));
+	if (Improve(rank, now, then, k.CanRaise(set, part))) { g.Raise(set, part); }
+	const int n = k.Count(set);
+	canvas.Text(tx, y, 30.f, d.name, kPaper, Align::Left, Face::Title); canvas.Text(tx + tw, y + 4.f, 24.f, Num(n) + " of 4 worn", kDim, Align::Right); y += 46.f;
+	canvas.Text(tx, y, 25.f, "2", n >= 2 ? kTeal : kFaint, Align::Left, Face::Bold); y += canvas.Para(tx + 36.f, y, tw - 36.f, 25.f, d.two, n >= 2 ? kPaper : kDim) + 10.f;
+	canvas.Text(tx, y, 25.f, "4", n >= 4 ? kTeal : kFaint, Align::Left, Face::Bold); canvas.Para(tx + 36.f, y, tw - 36.f, 25.f, d.four, n >= 4 ? kPaper : kDim);
+	Hint("Smiths and shrines improve what you carry. Garrison strongboxes hold silver, salvage and ingots.");
 }
 void Screens::ArtsPage(Game& g)
 {

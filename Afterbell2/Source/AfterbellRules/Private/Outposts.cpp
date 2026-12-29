@@ -35,6 +35,8 @@ struct Site
 void World::BuildOutposts()
 {
 	outposts.clear();
+	// One smith never left, so nobody has to win a quay before the first repair.
+	AddThing(ThingKind::Resident, "smith-oru", "Smith Oru", Region::Crownreach, OnLand(-9.f, -112.f), 40.f, "Silver, salvage, and tell me who is after you. The last part changes how I set the rivets.").look = 3;
 	{
 		// Lantern Quay. North is forward and the river lies to the right.
 		Site s{*this, {}, -150.f, 160.f, 0.f};

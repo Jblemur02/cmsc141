@@ -77,6 +77,7 @@ void Duel::React(Fighter& f, bool heavy)
 	{
 		f.react = kReactGap; f.chill = 0.f;
 		f.guard -= f.IsBoss() ? 24.f : 35.f;
+		if (Four(ArmorSet::Snowmantle)) { GuardUp(hero.MaxGuard(*book) * 0.35f); }
 		Emit(Ev::Burst, Middle(f), {}, static_cast<int>(Element::Frost), f.id, 160.f);
 	}
 	else if (hero.infuse > 0.f && hero.infused == Element::Lightning && Soaked(f))

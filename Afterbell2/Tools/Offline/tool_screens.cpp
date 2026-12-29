@@ -71,6 +71,13 @@ int main(int argc, char** argv)
 	s.Open(Page::Map); shot("map");
 	s.Press("Show everything"); shot("map-all");
 	s.Open(Page::Trophies); s.Press("Toll Glaive"); shot("trophies");
+	{
+		Wardrobe& k = g.prog.wardrobe;
+		s.Open(Page::Gear); shot("gear-bare");
+		k.Grant(ArmorSet::NightHeron, GearSlot::Head); k.Grant(ArmorSet::NightHeron, GearSlot::Bracers); k.Grant(ArmorSet::Kilnplate, GearSlot::Chest); k.Grant(ArmorSet::Mossweave, GearSlot::Head); k.Grant(ArmorSet::ReefGuard, GearSlot::Head);
+		k.silver = 640; k.salvage = 31; k.ingots = 2; k.rank[0][0] = 2; k.edge[0] = 4;
+		s.Back(); s.Home(Page::None); g.atShrine = "shrine-crownreach"; s.Open(Page::System); s.Open(Page::Gear); shot("gear"); s.Press("Refrain +4"); shot("gear-weapon"); g.atShrine.clear();
+	}
 	s.Open(Page::Arts); shot("arts");
 	s.Open(Page::Journal); shot("journal");
 	s.Open(Page::System); s.Open(Page::Options); shot("options"); s.Press("Graphics"); shot("graphics");

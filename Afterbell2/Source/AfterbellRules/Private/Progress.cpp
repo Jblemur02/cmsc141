@@ -82,9 +82,12 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	for (const int n : p.used) { used.Push(n); }
 	j.Set("elements", static_cast<int>(p.elements)).Set("element", GetElement(p.element).id).Set("used", used).Set("mounts", static_cast<int>(p.mounts)).Set("mount", GetMount(p.mount).id).Set("called", p.called);
 	Json gear = Json::Object(), worn = Json::Array();
-	for (int s = 0; s < kSets; ++s) { Json r = Json::Array(); bool any = false; for (int g = 0; g < kSlots; ++g) { r.Push(static_cast<int>(p.wardrobe.rank[s][g])); any = any || p.wardrobe.rank[s][g] >= 0; } if (any) { gear.Set(GetSet(static_cast<ArmorSet>(s)).id, r); } }
+	for (int s = 0; s < kSets; ++s) { Json r = Json::Array(); bool any = false; for (int g = 0; g < kGearSlots; ++g) { r.Push(static_cast<int>(p.wardrobe.rank[s][g])); any = any || p.wardrobe.rank[s][g] >= 0; } if (any) { gear.Set(GetSet(static_cast<ArmorSet>(s)).id, r); } }
 	for (const int8_t v : p.wardrobe.worn) { worn.Push(v < 0 ? "" : GetSet(static_cast<ArmorSet>(v)).id); }
 	j.Set("looted", Names(p.looted)).Set("freed", Names(p.freed)).Set("keys", Names(p.keys)).Set("gear", gear).Set("worn", worn);
+	Json edges = Json::Object();
+	for (int i = 0; i < kWeapons; ++i) { if (p.wardrobe.edge[i] > 0) { edges.Set(GetWeapon(static_cast<Weapon>(i)).id, static_cast<int>(p.wardrobe.edge[i])); } }
+	j.Set("edges", edges);
 	j.Set("silver", p.wardrobe.silver).Set("salvage", p.wardrobe.salvage).Set("ingots", p.wardrobe.ingots);
 	const std::string body = j.Dump();
 	char head[64];
@@ -159,9 +162,10 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	for (int s = 0; s < kSets; ++s)
 	{
 		const std::vector<Json>& r = j["gear"][GetSet(static_cast<ArmorSet>(s)).id].Items();
-		for (size_t g = 0; g < static_cast<size_t>(kSlots) && g < r.size(); ++g) { p.wardrobe.rank[s][g] = static_cast<int8_t>(std::clamp(r[g].I(-1), -1, kTopRank)); }
+		for (size_t g = 0; g < static_cast<size_t>(kGearSlots) && g < r.size(); ++g) { p.wardrobe.rank[s][g] = static_cast<int8_t>(std::clamp(r[g].I(-1), -1, kTopRank)); }
 	}
-	for (size_t g = 0; g < static_cast<size_t>(kSlots) && g < j["worn"].Items().size(); ++g) { for (int s = 0; s < kSets; ++s) { if (j["worn"].Items()[g].S() == GetSet(static_cast<ArmorSet>(s)).id) { p.wardrobe.Wear(static_cast<ArmorSet>(s), static_cast<GearSlot>(g)); } } }
+	for (size_t g = 0; g < static_cast<size_t>(kGearSlots) && g < j["worn"].Items().size(); ++g) { for (int s = 0; s < kSets; ++s) { if (j["worn"].Items()[g].S() == GetSet(static_cast<ArmorSet>(s)).id) { p.wardrobe.Wear(static_cast<ArmorSet>(s), static_cast<GearSlot>(g)); } } }
+	for (int i = 0; i < kWeapons; ++i) { p.wardrobe.edge[i] = static_cast<int8_t>(std::clamp(j["edges"][GetWeapon(static_cast<Weapon>(i)).id].I(), 0, kTopRank)); }
 	p.wardrobe.silver = std::clamp(j["silver"].I(), 0, 9999999); p.wardrobe.salvage = std::clamp(j["salvage"].I(), 0, 99999); p.wardrobe.ingots = std::clamp(j["ingots"].I(), 0, 9999);
 
 	std::vector<std::string> ids;

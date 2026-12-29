@@ -144,6 +144,27 @@ void Game::Liberate(size_t i)
 	wantSave = true;
 }
 
+bool Game::AtSmith() const
+{
+	if (!atShrine.empty()) { return true; }
+	for (size_t i = 0; i < world->things.size(); ++i)
+	{
+		const Thing& t = world->things[i];
+		if (t.kind == ThingKind::Resident && t.id.find("smith") != std::string::npos && Dist(t.pos, stride.pos) < 700.f && ThingShown(i)) { return true; }
+	}
+	return false;
+}
+bool Game::Raise(ArmorSet s, GearSlot g) { if (!AtSmith() || !prog.wardrobe.Raise(s, g)) { return false; } wantSave = true; return true; }
+bool Game::Hone(Weapon w) { if (!AtSmith() || !prog.Owns(w) || !prog.wardrobe.Hone(w)) { return false; } wantSave = true; return true; }
+bool Game::Wear(ArmorSet s, GearSlot g, bool on)
+{
+	if (duel.InFight()) { Say(NoteKind::Denied, "Not in a fight"); return false; }
+	if (on) { if (!prog.wardrobe.Wear(s, g)) { return false; } }
+	else { prog.wardrobe.Doff(g); }
+	wantSave = true;
+	return true;
+}
+
 /** What a hand can do in a guarded place. */
 bool Game::CampPrompt()
 {

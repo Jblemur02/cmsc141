@@ -738,6 +738,13 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	for (float& c : hero.artCool) { c = std::max(0.f, c - dt * artRate); }
 	for (float& c : hero.elementCool) { c = std::max(0.f, c - dt); }
 	hero.infuse = std::max(0.f, hero.infuse - dt);
+	hero.dive = std::max(0.f, hero.dive - dt); hero.chill = std::max(0.f, hero.chill - dt);
+	if (hero.burn > 0.f)
+	{
+		// Fire wears her down but does not finish her. Water puts it out at once.
+		hero.burn = hero.wading ? 0.f : std::max(0.f, hero.burn - dt);
+		if (hero.act != Act::Dead && !invincible) { hero.hp = std::max(1.f, hero.hp - 3.f * dt); }
+	}
 	if (hero.fear > 0 && (fearT -= dt * Mul(Stat::StatusRecovery)) <= 0.f) { --hero.fear; fearT = 7.f; }
 	if (hero.act == Act::Dead) { hero.vel = {}; hero.control = 0.f; return; }
 
@@ -1088,6 +1095,8 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 		if (Has(Ability::SecondBreath) && !secondBreath && hero.hp < hero.MaxHp(*book) * 0.3f) { secondBreath = true; HealUp(16.f * Mul(Stat::Healing)); Emit(Ev::HealDone, hero.pos, {}, hero.heals, 1); }
 		if ((s.flags & SF_Heavy) && Has(Ability::BorrowedForce)) { borrowed = 3.f; }
 		if (hero.Awake(Weapon::CinderMaul)) { hero.stored = std::min(hero.stored + s.damage * 1.5f, 160.f); }
+		if ((s.flags & SF_Heavy) && Four(ArmorSet::Kilnplate)) { hero.infuse = std::max(hero.infuse, 4.f); hero.infused = Element::Fire; Emit(Ev::Burn, hero.pos + Vec3(0.f, 0.f, 130.f), {}, -1); }
+		if (by && !shot && Four(ArmorSet::ReefGuard) && (raining || hero.wading)) { by->chill = std::max(by->chill, by->IsBoss() ? 2.f : 4.f); }
 		if (shot)
 		{
 			if (Has(Ability::Interception) && !shot->spirit)
@@ -1168,6 +1177,10 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 	}
 
 	float dmg = s.damage;
+	if (gear) { dmg *= 1.f - gear->Protection(); }
+	if ((s.flags & SF_Fire) && Two(ArmorSet::Kilnplate)) { dmg *= 0.6f; }
+	if (scorching && (s.flags & (SF_Fire | SF_Chant))) { hero.burn = std::max(hero.burn, Two(ArmorSet::Kilnplate) ? 1.5f : 3.f); }
+	if (freezing && by && !(s.flags & SF_Fire)) { hero.chill = std::max(hero.chill, Two(ArmorSet::Snowmantle) ? 1.f : 2.6f); }
 	if (hero.act == Act::GuardBroken) { dmg *= 1.2f; }
 	if (hero.awake > 0.f) { dmg *= 0.85f; }
 	hero.hp -= dmg;
@@ -1175,7 +1188,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 	brokeT = 0.f;
 	if (shot) { shot->life = 0.f; }
 	if (s.flags & SF_Fear) { hero.fear = std::min(hero.fear + 1, 5); fearT = 7.f; Emit(Ev::Fear, hero.pos, {}, hero.fear); }
-	hero.push = dir * s.push * 2.2f;
+	hero.push = dir * s.push * 2.2f * (gear ? gear->Poise() : 1.f);
 	hitStop = std::max(hitStop, Tune().hitStopLight);
 	if (hero.hp <= 0.f && Has(Ability::LastCrossing) && !hero.lastCrossingUsed)
 	{

@@ -112,6 +112,11 @@ public:
 	/** The occupied outpost she is in, if any. */
 	const Outpost* CampHere() const;
 	const Post* PostOf(const Outpost& o) const;
+	/** A smith within reach, or a shrine she rests at. Ranks can only be raised there. */
+	bool AtSmith() const;
+	bool Raise(ArmorSet s, GearSlot g);
+	bool Hone(Weapon w);
+	bool Wear(ArmorSet s, GearSlot g, bool on);
 
 	Game() = default;
 	Game(const Game&) = delete;
@@ -185,6 +190,7 @@ private:
 	void Bodies();
 	void PutDown();
 	void Garrison(float dt);
+	float hush = 0.f;                    // seconds in which her steps make no sound
 	void Man(size_t i);
 	void Liberate(size_t i);
 	bool CampPrompt();

@@ -19,7 +19,7 @@ const SetDef& GetSet(ArmorSet s)
 		{"crossing-robes", "Crossing Robes", Weight::Light, "Faster revives", "A rescued ally grants a brief guard shield", {"Crossing hood", "Crossing sleeves", "Crossing sandals", "Crossing robe"}}};
 	return t[static_cast<int>(s)];
 }
-const char* SlotName(GearSlot s) { static const char* t[kSlots] = {"Head", "Bracers", "Boots", "Chest"}; return t[static_cast<int>(s)]; }
+const char* SlotName(GearSlot s) { static const char* t[kGearSlots] = {"Head", "Bracers", "Boots", "Chest"}; return t[static_cast<int>(s)]; }
 const char* WeightName(Weight w) { static const char* t[3] = {"Light", "Medium", "Heavy"}; return t[static_cast<int>(w)]; }
 
 Cost RankCost(int rank)
@@ -32,6 +32,7 @@ Wardrobe::Wardrobe()
 {
 	for (auto& r : rank) { for (int8_t& v : r) { v = -1; } }
 	for (int8_t& v : worn) { v = -1; }
+	for (int8_t& v : edge) { v = 0; }
 }
 bool Wardrobe::Grant(ArmorSet s, GearSlot g)
 {
@@ -61,6 +62,26 @@ bool Wardrobe::Raise(ArmorSet s, GearSlot g)
 	silver -= c.silver; salvage -= c.salvage; ingots -= c.ingots;
 	return true;
 }
+bool Wardrobe::CanHone(Weapon w) const
+{
+	const int r = edge[static_cast<int>(w)];
+	if (r >= kTopRank) { return false; }
+	const Cost c = RankCost(r + 1);
+	return silver >= c.silver && salvage >= c.salvage && ingots >= c.ingots;
+}
+bool Wardrobe::Hone(Weapon w)
+{
+	if (!CanHone(w)) { return false; }
+	const Cost c = RankCost(++edge[static_cast<int>(w)]);
+	silver -= c.silver; salvage -= c.salvage; ingots -= c.ingots;
+	return true;
+}
+float Wardrobe::Poise() const
+{
+	float k = 1.f;
+	for (const int8_t v : worn) { if (v >= 0) { const Weight w = GetSet(static_cast<ArmorSet>(v)).weight; k -= w == Weight::Heavy ? 0.12f : w == Weight::Medium ? 0.05f : 0.f; } }
+	return k;
+}
 float Wardrobe::Guard(ArmorSet s, GearSlot g, int r)
 {
 	static const float base[3] = {0.020f, 0.032f, 0.046f};
@@ -69,7 +90,7 @@ float Wardrobe::Guard(ArmorSet s, GearSlot g, int r)
 float Wardrobe::Protection() const
 {
 	float p = 0.f;
-	for (int g = 0; g < kSlots; ++g) { if (worn[g] >= 0) { p += Guard(static_cast<ArmorSet>(worn[g]), static_cast<GearSlot>(g), rank[worn[g]][g]); } }
+	for (int g = 0; g < kGearSlots; ++g) { if (worn[g] >= 0) { p += Guard(static_cast<ArmorSet>(worn[g]), static_cast<GearSlot>(g), rank[worn[g]][g]); } }
 	return std::min(p, 0.45f);
 }
 float Wardrobe::Loudness() const
