@@ -1,6 +1,8 @@
 // Bows, crossbows, muskets and thrown weapons: the pull, the flight, the reload, the quiet hit, the eight signatures and the soldiers who shoot back.
 #include "check.h"
 #include "sim.h"
+#include "ab/Json.h"
+#include "ab/Progress.h"
 #include "ab/RangedSign.h"
 using namespace ab;
 
@@ -44,6 +46,14 @@ struct Range : Bench
 		in.aim = true;
 		if (Pulls(r.style)) { in.loose = true; Run(r.raise + r.draw + 0.05f + settle); in.loose = false; Run(0.04f); }
 		else { Run(r.raise + 0.05f + settle); in.loose = true; Run(0.04f); in.loose = false; Run(r.draw + 0.02f); }
+	}
+	/** The same, following a man who walks. */
+	void Follow(int id, float settle)
+	{
+		const RangedDef& r = GetRanged(d.hero.Current());
+		in.aim = true; in.loose = Pulls(r.style);
+		for (float t = 0.f; t < r.raise + r.draw + settle; t += 1.f / 60.f) { const Fighter* f = d.Find(id); if (f) { Look(f->pos + f->vel * (Dist(f->pos, d.hero.pos) / r.speed) + Vec3(0.f, 0.f, f->height * 0.55f)); } Tick(); }
+		in.loose = !in.loose; Run(0.04f); in.loose = false;
 	}
 	int Ammunition() const { return d.quiver->Of(GetRanged(d.hero.Current()).ammo); }
 	int Undone() const { return d.quiver->undone[static_cast<int>(d.hero.Current())]; }
@@ -436,6 +446,293 @@ void Signatures()
 		CHECK(Ring(0, true, &left) == 0.f && left == 0);
 	}
 }
+
+void Thrown()
+{
+	// Knives: a second and a third follow faster than the first. A disc hits on both ways and cannot be thrown again before it is back.
+	Range k(Weapon::CourierKnives, 6);
+	k.Look(Vec3(1500.f, 0.f, 60.f)); k.in.aim = true; k.Run(0.3f);
+	std::vector<float> at;
+	float t = 0.f;
+	for (int i = 0; i < 1200 && at.size() < 4; ++i)
+	{
+		const int n = k.Saw(Ev::Loose);
+		k.in.loose = i % 8 < 4;
+		k.Tick(1.f / 120.f); t += 1.f / 120.f;
+		if (k.Saw(Ev::Loose) > n) { at.push_back(t); }
+	}
+	CHECK(at.size() == 4);
+	if (at.size() == 4) { std::printf("  knives follow after %.2f, %.2f and %.2f s\n", at[1] - at[0], at[2] - at[1], at[3] - at[2]); CHECK(at[2] - at[1] < at[1] - at[0] && at[1] - at[0] < 0.6f); }
+	CHECK(k.Ammunition() == 2);
+
+	Range c(Weapon::PottersWheel);
+	const int id = c.Put(Foe::Halberdier, 800.f, 0.f, 180.f, 7, true);
+	Fighter* f = c.d.Find(id); f->act = Act::Reel; f->hold = 60.f; f->maxHp = f->hp = 500.f;
+	c.Look(id); c.Shoot(0.4f);
+	CHECK(c.Saw(Ev::Loose) == 1);
+	c.in.loose = true; c.Run(0.1f); c.in.loose = false; c.Run(0.2f);
+	CHECK(c.Saw(Ev::Loose) == 1 && c.Saw(Ev::Dry) == 1);
+	const float one = c.Hp(id);
+	c.Run(1.9f);
+	CHECKM(one < 500.f && c.Hp(id) < one && c.d.shots.empty() && c.Saw(Ev::Pick) == 1, "%.0f %.0f %d %d", one, c.Hp(id), static_cast<int>(c.d.shots.size()), c.Saw(Ev::Pick));
+	c.Shoot(); CHECK(c.Saw(Ev::Loose) == 2);
+}
+
+void Elements()
+{
+	// One flight carries one effect. Lightning jumps, once to each, and further in the rain. The next arrow is plain again.
+	const auto Storm = [](bool rain, int* bolts) {
+		Range r(Weapon::StreetShortbow);
+		r.d.raining = rain; r.d.hero.element = Element::Lightning;
+		int ids[5];
+		for (int i = 0; i < 5; ++i) { ids[i] = r.Put(Foe::Halberdier, 1200.f + 120.f * static_cast<float>(i), i % 2 ? 260.f : -20.f, 180.f, 7, true); Fighter* f = r.d.Find(ids[i]); f->act = Act::Reel; f->hold = 60.f; f->maxHp = f->hp = 500.f; f->maxGuard = f->guard = 900.f; }
+		r.Look(ids[0]); r.in.aim = true; r.Run(0.2f); r.in.cast = true; r.Shoot(0.3f); r.Run(0.5f);
+		int hurt = 0;
+		for (const int id : ids) { hurt += r.Hp(id) < 500.f ? 1 : 0; }
+		*bolts = r.Saw(Ev::Bolt, ids[1]) + r.Saw(Ev::Bolt, ids[2]) + r.Saw(Ev::Bolt, ids[3]) + r.Saw(Ev::Bolt, ids[4]);
+		CHECK(*bolts == hurt - 1);
+		const float before = r.Hp(ids[1]) + r.Hp(ids[2]) + r.Hp(ids[3]);
+		const int cast = r.Saw(Ev::Infuse);
+		r.in.cast = true; r.Tick();     // still cooling
+		CHECK(r.Saw(Ev::Infuse) == cast && r.Saw(Ev::Deny) == 1);
+		r.Look(ids[0]); r.Shoot(0.3f); r.Run(0.4f);
+		CHECK(r.Hp(ids[1]) + r.Hp(ids[2]) + r.Hp(ids[3]) == before);
+		return hurt;
+	};
+	int dry = 0, wet = 0;
+	CHECK(Storm(false, &dry) == 2 && Storm(true, &wet) == 4);
+
+	// Each of the others leaves its mark on the one it hits, and only there.
+	for (int e = 1; e < kElements; ++e)
+	{
+		Range r(Weapon::WatchCrossbow);
+		r.d.hero.element = static_cast<Element>(e);
+		const int id = r.Put(Foe::Halberdier, 1200.f, 0.f, 180.f, 7, true), by = r.Put(Foe::Halberdier, 1200.f, 150.f, 180.f, 7, true);
+		for (const int i : {id, by}) { Fighter* f = r.d.Find(i); f->act = Act::Reload; f->hold = 60.f; f->maxHp = f->hp = 500.f; f->maxGuard = f->guard = 900.f; }
+		r.Look(id); r.in.aim = true; r.Run(0.2f); r.in.cast = true; r.Shoot(); r.Run(0.25f);
+		const Fighter* f = r.d.Find(id);
+		const Fighter* g = r.d.Find(by);
+		bool mark = false;
+		switch (static_cast<Element>(e))
+		{
+		case Element::Fire: mark = f->burn > 3.f; break;
+		case Element::Frost: mark = f->chill > 3.f; break;
+		case Element::Wind: mark = f->pos.x > 1240.f; break;
+		case Element::Water: mark = f->wet > 5.f; break;
+		case Element::Stone: mark = f->guard < 850.f; break;
+		case Element::Wood: mark = f->act == Act::Reel; break;
+		case Element::Light: mark = f->reveal > 5.f && f->mark > 4.f; break;
+		default: break;
+		}
+		CHECKM(mark && f->hp < 500.f && g->hp == 500.f, "%s", GetElement(static_cast<Element>(e)).name);
+	}
+}
+
+void Stances()
+{
+	// Q with the Hush Bow: a full pull falls as a volley where she looked. With any other bow every full shot has an echo that costs nothing.
+	Range h(Weapon::HushBow, 9);
+	h.d.hero.charges = 3; h.in.awaken = true; h.Run(0.6f);
+	CHECK(h.d.hero.Awake(Weapon::HushBow));
+	int ids[3];
+	for (int i = 0; i < 3; ++i) { ids[i] = h.Put(Foe::Husk, 1500.f + 60.f * static_cast<float>(i), 90.f * static_cast<float>(i - 1), 180.f, 7, true); h.d.Find(ids[i])->act = Act::Reel; h.d.Find(ids[i])->hold = 60.f; }
+	h.Look(ids[1]); h.Shoot(); h.Run(1.5f);
+	int hurt = 0;
+	for (const int id : ids) { const Fighter* f = h.d.Find(id); hurt += !f || f->hp < 45.f ? 1 : 0; }
+	CHECK(h.Saw(Ev::Volley) == 1 && hurt == 3 && h.Ammunition() == 8);
+
+	const auto Pair = [](bool awake) {
+		Range r(Weapon::StreetShortbow, 9);
+		if (awake) { r.d.hero.charges = 3; r.in.awaken = true; r.Run(0.6f); }
+		const int id = r.Put(Foe::Halberdier, 1000.f, 0.f, 180.f, 7, true);
+		Fighter* f = r.d.Find(id); f->act = Act::Reel; f->hold = 60.f; f->maxHp = f->hp = 500.f;
+		r.Look(id); r.Shoot(); r.Run(0.8f);
+		CHECK(r.Ammunition() == 8 && r.d.lodged.size() == 1);
+		return 500.f - r.Hp(id);
+	};
+	const float one = Pair(false), two = Pair(true);
+	std::printf("  shortbow %.0f, in the echo stance %.0f\n", one, two);
+	CHECK(two > one * 1.3f && two < one * 1.8f);
+}
+
+void Soldiers()
+{
+	// He raises it where she can see it, fires, is heard far away, and then needs time.
+	const auto Fight = [](bool dodge, bool strike) {
+		struct Out { float raise = 0.f, lost = 0.f, load = 0.f; int shots = 0, evaded = 0; } o;
+		Range r(Weapon::StreetShortbow);
+		r.d.hero.drawn = false;
+		const int id = r.Put(Foe::Musketeer, 1400.f, 0.f, 180.f, 7, true);
+		r.d.Find(id)->cool = 0.1f;
+		const int away = r.Put(Foe::Watchman, 1400.f, 3500.f, 90.f, 8);
+		r.d.Find(away)->beat = {r.d.Find(away)->pos}; r.d.Find(away)->faces = 90.f;
+		float t = 0.f, up = -1.f, shot = -1.f;
+		bool jumped = false;
+		for (; t < 9.f; t += 1.f / 120.f)
+		{
+			const int before = r.Saw(Ev::Report, 0);
+			const Fighter* f = r.d.Find(id);
+			if (up < 0.f && f->act == Act::Attack) { up = t; }
+			if (dodge && !jumped && f->act == Act::Attack && f->t > 1.30f) { r.in.dodge = true; r.in.move = {0.f, 1.f, 0.f}; jumped = true; }
+			r.Tick(1.f / 120.f);
+			r.in.move = {};
+			if (r.Saw(Ev::Report, 0) > before && shot < 0.f) { shot = t; o.raise = t - up; }
+			f = r.d.Find(id);
+			if (strike && f->act == Act::Reload && f->t > 1.5f) { Strike s; s.damage = 5.f; s.reach = 300.f; Shot x; x.hero = true; x.id = 999; x.serial = 77777u; x.pos = f->pos + Vec3(-200.f, 0.f, 90.f); x.vel = {4000.f, 0.f, 0.f}; x.damage = 5.f; r.d.shots.push_back(x); strike = false; }
+			if (shot >= 0.f && f->act == Act::Reload && f->t > o.load) { o.load = f->t; }
+			if (r.Saw(Ev::Report, 0) == 2) { break; }
+			if (o.shots == 0 && shot >= 0.f && t > shot + 0.4f) { o.lost = 100.f - r.d.hero.hp; o.evaded = r.Saw(Ev::Dodged); o.shots = 1; }
+		}
+		CHECK(r.d.Find(away)->mind == Mind::Search || r.d.Find(away)->aware);
+		o.shots = r.Saw(Ev::Report, 0);
+		const float gap = t - shot;
+		std::printf("  musketeer: %.2f s of warning, %.0f lost, %.2f s to the next shot\n", o.raise, o.lost, gap);
+		o.load = gap;
+		return o;
+	};
+	const auto plain = Fight(false, false), quick = Fight(true, false), hurt = Fight(false, true);
+	CHECK(plain.raise > 1.2f && plain.lost > 15.f && plain.shots == 2 && plain.load > kFoeReload + 1.f);
+	CHECK(quick.lost == 0.f && hurt.load > plain.load + 0.8f);
+
+	// Rushed, he stops loading and swings the stock. A blow hurts him more while his hands are full.
+	Range r(Weapon::StreetShortbow);
+	r.d.hero.drawn = false;
+	const int id = r.Put(Foe::Musketeer, 1000.f, 0.f, 180.f, 7, true);
+	r.d.Find(id)->spent = true; r.d.Find(id)->cool = 0.f; r.Run(0.6f);
+	CHECK(r.d.Find(id)->act == Act::Reload);
+	r.d.hero.pos = r.d.Find(id)->pos + Vec3(-150.f, 0.f, 0.f); r.Run(0.5f);
+	const Fighter* f = r.d.Find(id);
+	CHECK(f->act == Act::Attack && f->mv && f->mv->clip == Clip::Punch && f->spent);
+	const auto Cut = [](Act act) {
+		Range x(Weapon::StreetShortbow);
+		const int foe = x.Put(Foe::Musketeer, 900.f, 0.f, 180.f, 7, true);
+		x.d.Find(foe)->act = act; x.d.Find(foe)->hold = 60.f; x.d.Find(foe)->hp = x.d.Find(foe)->maxHp = 500.f;
+		x.Look(foe); x.in.aim = x.in.loose = true; x.Run(0.6f); x.in.loose = false; x.Run(0.4f);
+		return 500.f - x.Hp(foe);
+	};
+	CHECK(std::fabs(Cut(Act::Reload) - Cut(Act::Reel) * kReloadHurt) < 0.5f);
+}
+
+void Heard()
+{
+	// Her own musket is heard through walls and by other camps. A bow is not. What she wears makes no difference to powder.
+	const auto Fire = [](Weapon w, float away, bool wall, bool quietGear) {
+		Range r(w);
+		Wardrobe wear;
+		if (quietGear) { for (int g = 0; g < kGearSlots; ++g) { wear.Grant(ArmorSet::NightHeron, static_cast<GearSlot>(g)); wear.Wear(ArmorSet::NightHeron, static_cast<GearSlot>(g)); } r.d.gear = &wear; }
+		r.in.seen = 0.f;
+		const int id = r.Put(Foe::Watchman, -away, 0.f, 180.f, 9);
+		r.d.Find(id)->beat = {r.d.Find(id)->pos}; r.d.Find(id)->faces = 180.f;
+		if (wall) { r.world.boxes.push_back({{-away + 500.f, -900.f, 0.f}, {-away + 600.f, 900.f, 900.f}}); }
+		r.Look(Vec3(9000.f, 0.f, 900.f)); r.Shoot(); r.Run(1.f);
+		r.d.gear = nullptr;
+		return r.d.Find(id)->mind == Mind::Search;
+	};
+	CHECK(Fire(Weapon::GateMusket, 4500.f, false, false) && Fire(Weapon::GateMusket, 4500.f, false, true) && Fire(Weapon::GateMusket, 3500.f, true, true));
+	CHECK(!Fire(Weapon::GateMusket, 6500.f, false, false) && !Fire(Weapon::YewLongbow, 1200.f, false, false) && Fire(Weapon::RoadCarbine, 3000.f, false, true));
+}
+
+void Modifiers()
+{
+	// Everything that gear and skills may change later does what its name says.
+	const auto Draw = [](float draw, float sway, float speed, float capacity, float* spread, float* flight) {
+		Range r(Weapon::StreetShortbow, 5);
+		r.d.hero.mods.draw = draw; r.d.hero.mods.sway = sway; r.d.hero.mods.speed = speed; r.d.hero.mods.capacity = capacity;
+		const int id = r.Put(Foe::Bulwark, 2500.f, 0.f, 180.f, 7, true);
+		r.d.Find(id)->act = Act::Reel; r.d.Find(id)->hold = 60.f;
+		r.Look(id); r.in.aim = r.in.loose = true;
+		float t = 0.f;
+		while (r.d.hero.aim.pull < 1.f && t < 3.f) { r.Tick(1.f / 120.f); t += 1.f / 120.f; if (r.d.hero.aim.pull < 0.5f) { *spread = r.d.hero.aim.spread; } }
+		r.Run(1.f); r.in.loose = false;
+		*flight = Until(r, id, 3.f);
+		CHECK(r.d.Room(Ammo::Arrow) == static_cast<int>(std::lround(24.f * capacity)) && r.d.Fill(Ammo::Arrow, 99) == r.d.Room(Ammo::Arrow) - 4);
+		return t;
+	};
+	float s1 = 0.f, s2 = 0.f, f1 = 0.f, f2 = 0.f;
+	const float a = Draw(1.f, 1.f, 1.f, 1.f, &s1, &f1), b = Draw(0.5f, 0.5f, 1.5f, 1.5f, &s2, &f2);
+	CHECK(b < a - 0.18f && std::fabs(s2 * 2.f - s1) < 0.1f && f2 < f1 * 0.75f && f2 > 0.f);
+
+	// Assistance draws a near miss onto the man, and only while it is switched on.
+	const auto Near = [](float assist) {
+		Range r(Weapon::HushBow);
+		r.d.assist = assist;
+		const int id = r.Put(Foe::Watchman, 2500.f, 0.f, 180.f, 7, true);
+		r.d.Find(id)->act = Act::Reel; r.d.Find(id)->hold = 60.f;
+		r.Look(Vec3(2500.f, 100.f, 100.f)); r.Shoot(1.6f); r.Run(0.7f);
+		return r.Hp(id) < 95.f;
+	};
+	CHECK(!Near(0.f) && Near(1.f));
+}
+
+void Pouch()
+{
+	// Everything she carries, and every stage that is missing, comes back from a save exactly as it was.
+	SkillGraph graph;
+	std::string err;
+	SkillBook b, c;
+	CHECK(graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)); b.Bind(&graph); c.Bind(&graph);
+	Progress p, q;
+	CHECK(p.ranged == Weapon::Count && p.Grant(Weapon::GateMusket) && p.ranged == Weapon::GateMusket && p.Grant(Weapon::StreetShortbow) && p.ranged == Weapon::GateMusket);
+	p.quiver.Of(Ammo::Shot) = 3; p.quiver.Of(Ammo::Arrow) = 17; p.quiver.undone[static_cast<int>(Weapon::GateMusket)] = 2; p.quiver.left = true; p.quiver.lure = true;
+	const std::string text = EncodeSave(p, b);
+	CHECKM(DecodeSave(text, q, c, err), "%s", err.c_str());
+	CHECK(EncodeSave(q, c) == text && q.quiver.Of(Ammo::Shot) == 3 && q.quiver.undone[static_cast<int>(Weapon::GateMusket)] == 2 && q.quiver.left && q.quiver.lure && q.ranged == Weapon::GateMusket);
+
+	// A trophy bow fits everywhere, and is never in two places. Other bows only fit the third slot.
+	p.bosses = (1u << static_cast<int>(Boss::MuteChoir)) | 1u;
+	CHECK(p.Equip(1, Weapon::HushBow) && p.slots[1] == Weapon::HushBow && p.ranged == Weapon::GateMusket);
+	CHECK(p.Equip(2, Weapon::HushBow) && p.ranged == Weapon::HushBow && p.slots[1] == Weapon::Count && p.slots[0] == Weapon::Refrain);
+	CHECK(p.Equip(0, Weapon::HushBow) && p.slots[0] == Weapon::HushBow && p.ranged == Weapon::Count);
+	CHECK(!p.Equip(0, Weapon::StreetShortbow) && !p.Equip(2, Weapon::TollGlaive) && p.Equip(2, Weapon::StreetShortbow));
+	CHECK(p.Equip(2, Weapon::HushBow) && p.ranged == Weapon::HushBow && p.slots[0] == Weapon::Refrain);
+
+	// Older saves could carry any bow in the second slot.
+	const std::string body = R"({"level":1,"arms":["yew_longbow"],"slots":["yew_longbow","refrain"]})";
+	char head[64];
+	std::snprintf(head, sizeof(head), "AFTERBELL-SAVE %d %08x\n", 4, Checksum(body));
+	Progress old;
+	CHECKM(DecodeSave(head + body, old, c, err), "%s", err.c_str());
+	CHECK(old.ranged == Weapon::YewLongbow && old.slots[0] == Weapon::Refrain && old.slots[1] == Weapon::Count);
+}
+
+void Trials()
+{
+	// The eight trials count what they say they count.
+	const auto Best = [](const Range& r) { int n = 0; for (const Event& e : r.log) { if (e.type == Ev::Trial && e.a == static_cast<int>(r.d.hero.ranged)) { n = std::max(n, e.b); } } return n; };
+	const auto Hold = [](Range& r, int id, float hp) { Fighter* f = r.d.Find(id); f->act = Act::Reel; f->hold = 600.f; f->hp = f->maxHp = hp; };
+	{ Range r(Weapon::StreetShortbow); r.in.mounted = true; r.in.pace = 1700.f; const int id = r.Put(Foe::Halberdier, 900.f, 0.f, 180.f, 7, true); Hold(r, id, 900.f); r.Look(Vec3(900.f, 0.f, 110.f)); for (int i = 0; i < 9; ++i) { r.Look(Vec3(900.f, 0.f, 110.f)); r.Shoot(); r.Run(0.3f); } CHECKM(Best(r) >= 4, "shortbow %d", Best(r)); }
+	{ Range r(Weapon::YewLongbow); const int id = r.Put(Foe::Husk, 4400.f, 0.f, 180.f, 7, true); Hold(r, id, 20.f); r.Look(id); r.Shoot(1.4f); r.Run(1.2f); CHECKM(Best(r) >= 40, "longbow %d", Best(r)); }
+	{
+		Range r(Weapon::WatchCrossbow); const int id = r.Put(Foe::Halberdier, 900.f, 0.f, 180.f, 7, true); Hold(r, id, 900.f);
+		for (int i = 0; i < 3; ++i) { r.Look(id); r.in.aim = true; r.Run(0.5f); r.in.dodge = true; r.in.move = {0.f, i % 2 ? 1.f : -1.f, 0.f}; r.Tick(); r.in.move = {}; r.Run(0.5f); r.Look(id); r.Shoot(0.4f); r.Run(0.4f); r.in.reload = true; r.Run(1.6f); }
+		CHECKM(Best(r) == 3, "crossbow %d", Best(r));
+	}
+	{
+		Range r(Weapon::CourierKnives, 4); r.in.seen = 0.f;
+		for (int i = 0; i < 3; ++i) { r.d.hero.pos = {}; const int id = r.Put(Foe::Watchman, 800.f, 400.f * static_cast<float>(i - 1), 0.f, 20 + i); r.d.Find(id)->beat = {r.d.Find(id)->pos}; r.Look(id); r.Shoot(0.2f); r.Run(1.f); r.in.aim = false; r.d.hero.pos = r.d.Find(id)->pos + Vec3(-100.f, 0.f, 0.f); r.Run(0.4f); }
+		CHECKM(Best(r) == 3, "knives %d", Best(r));
+	}
+	{
+		Range r(Weapon::ShepherdsSling); r.in.seen = 0.f;
+		for (int i = 0; i < 2; ++i) { const int id = r.Put(Foe::Halberdier, 1300.f, 600.f * static_cast<float>(i), 180.f, 30 + i); r.d.Find(id)->beat = {r.d.Find(id)->pos}; r.d.bag.lure = true; r.Look(r.d.Find(id)->pos + Vec3(0.f, 500.f, 0.f)); r.Shoot(0.4f); r.Run(0.6f); r.in.reload = true; r.Tick(); r.Follow(id, 0.6f); r.Run(0.8f); r.d.ClearFoes(30 + i); r.Run(6.f); }
+		CHECKM(Best(r) == 2, "sling %d", Best(r));
+	}
+	{
+		Range r(Weapon::RoadCarbine); r.in.mounted = true; const int id = r.Put(Foe::Halberdier, 1200.f, 0.f, 180.f, 7, true); Hold(r, id, 900.f);
+		for (int i = 0; i < 3; ++i) { r.in.pace = 1500.f; r.Look(id); r.in.aim = true; r.Run(0.6f); r.in.braking = true; r.in.pace = 700.f; r.Run(0.3f); r.in.braking = false; r.Look(id); r.Shoot(); r.Run(0.3f); r.in.reload = true; r.Run(3.6f); }
+		CHECKM(Best(r) == 3, "carbine %d", Best(r));
+	}
+	{ Range r(Weapon::GateMusket); for (int i = 0; i < 2; ++i) { const int id = r.Put(Foe::Bulwark, 1000.f, 500.f * static_cast<float>(i), 180.f, 7, true); Hold(r, id, 900.f); r.d.Find(id)->guard = 140.f; r.Look(id); r.Shoot(0.85f); r.Run(0.1f); r.in.reload = true; r.Run(2.98f); } CHECKM(Best(r) == 2, "gate musket %d", Best(r)); }
+	{ Range r(Weapon::RainBell); r.d.hero.charges = 3; for (int i = 0; i < 2; ++i) { const int id = r.Put(Foe::Halberdier, 1000.f, 400.f * static_cast<float>(i), 180.f, 7, true); Hold(r, id, 110.f); r.Look(id); r.in.aim = true; r.Run(0.4f); r.in.echo = true; r.Tick(); r.Shoot(0.5f); r.Run(0.9f); r.in.reload = true; r.Run(2.9f); } CHECKM(Best(r) == 2, "rain bell %d", Best(r)); }
+	// And for all the others: three full shots in one fight, until somebody hurts her.
+	{
+		Range r(Weapon::Kingfisher); const int id = r.Put(Foe::Halberdier, 900.f, 0.f, 180.f, 7, true); Hold(r, id, 900.f); r.Look(id);
+		r.Shoot(); r.Run(0.4f); r.Shoot(); r.Run(0.4f);
+		Strike s; s.damage = 5.f; s.reach = 300.f; r.d.Hit(s, {100.f, 0.f, 0.f}, nullptr); r.Run(0.8f);
+		r.Shoot(); r.Run(0.4f); CHECK(Best(r) == 2);
+		r.Shoot(); r.Run(0.4f); r.Shoot(); r.Run(0.4f); CHECK(Best(r) == 3);
+	}
+}
 } // namespace
 
 int main()
@@ -447,5 +744,13 @@ int main()
 	Reload();
 	Quiet();
 	Signatures();
+	Thrown();
+	Elements();
+	Stances();
+	Soldiers();
+	Heard();
+	Modifiers();
+	Pouch();
+	Trials();
 	return Done("ranged");
 }

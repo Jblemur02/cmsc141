@@ -610,8 +610,10 @@ void Duel::FlyShot(Shot& s, float dt)
 		// Back to the hand that threw it.
 		const Vec3 to = hero.pos + Vec3(0.f, 0.f, 125.f) - s.pos;
 		if (Len(to) < 60.f + d.speed * dt) { s.life = 0.f; hero.aim.away = std::min(hero.aim.away, 0.02f); Emit(Ev::Pick, s.pos, {}, static_cast<int>(Ammo::None), 0, 0.f, "caught"); return; }
-		s.vel = Norm(Mix(Norm(s.vel), Norm(to), std::min(1.f, dt * 14.f))) * d.speed;
+		const float yaw = DirYaw(s.vel), off = Wrap180(DirYaw(to) - yaw);
+		s.vel = Look(yaw + Clamp(off, -2000.f * dt, 2000.f * dt), std::fabs(off) > 60.f ? 0.f : std::atan2(to.z, Len2D(to)) / kDeg) * std::min(d.speed, Len(s.vel) + (std::fabs(off) < 40.f ? 5200.f : 0.f) * dt);
 	}
+	else if (disc) { s.vel = Norm(s.vel) * (d.speed * (1.f - 0.65f * Smooth(0.6f, 1.f, s.flown / d.reach))); }     // it hangs before it turns
 	Contact c;
 	const Vec3 from = s.pos;
 	if (Advance(s, dt, c, false))
