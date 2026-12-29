@@ -12,7 +12,7 @@ struct AFTERBELLRULES_API Sky
 	float rumble = 0.f;                  // seconds of thunder left, which cover other sounds
 	float next = 9.f;                    // until the next clap in heavy rain
 	Vec3 strike;                         // where the lightning came down, while its thunder is on the way
-	float far = 0.f;
+	float away = 0.f;                    // and how far off
 	bool snowy = false;                  // it falls as snow here
 
 	static constexpr float kHour = 120.f;   // seconds in an hour of the day

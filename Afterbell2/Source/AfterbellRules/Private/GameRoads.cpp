@@ -66,8 +66,10 @@ void Game::Tell(Omen what, const Vec3& at)
 	const float far = Len2D(to);
 	// The sound itself is placed near her on the right side, because the real source is out of earshot for any host.
 	const Vec3 dir = Norm(Flat(to), YawDir(lens.yaw)), near = stride.pos + dir * std::min(far, 3200.f) + Vec3(0.f, 0.f, 160.f);
-	events.push_back({Ev::Omen, what == Omen::Birds && far < 14000.f ? at : near, dir, static_cast<int>(what), 0, far / kM, kOmens[static_cast<int>(what)]});
-	for (Sign& s : signs) { if (s.what == what && s.t < 4.f) { s.at = at; s.far = far / kM; return; } }
+	// Behind a wall or a hill it is softer.
+	const bool wall = probe->Ray(stride.pos + Vec3(0.f, 0.f, 160.f), near).hit;
+	events.push_back({Ev::Omen, what == Omen::Birds && far < 14000.f ? at : near, dir, static_cast<int>(what), wall ? 1 : 0, far / kM, kOmens[static_cast<int>(what)]});
+	for (Sign& s : signs) { if (s.what == what && s.t < 4.f) { s.at = at; s.metres = far / kM; return; } }
 	signs.push_back({what, at, far / kM, 0.f});
 	if (signs.size() > 5) { signs.erase(signs.begin()); }
 }
@@ -129,7 +131,7 @@ void Game::FoldRoads(bool bodies)
 		Party& p = roads.parties[i];
 		if (p.out) { Fold(i); }
 		p.shy = Dist2D(p.pos, stride.pos) < kBack;
-		p.far = 1e9f; p.told &= kThanks;
+		p.gap = 1e9f; p.told &= kThanks;
 	}
 	for (Errand& e : roads.errands) { e.fighter = -1; }
 	if (bodies) { duel.foes.erase(std::remove_if(duel.foes.begin(), duel.foes.end(), [](const Fighter& f) { return f.encounter >= kParties; }), duel.foes.end()); }
@@ -302,7 +304,7 @@ void Game::Fold(size_t i)
 	}
 	if (lead && p.duty != Duty::Halt) { p.at = roads.Nearest(p, lead->pos); }
 	for (Member& m : p.men) { if (!m.away) { m.fighter = -1; } }
-	p.near = 0; p.pos = roads.Spot(p, p.at);
+	p.hint = 0; p.pos = roads.Spot(p, p.at);
 	p.out = p.led = false; p.alarm = 0.f; p.shy = false;
 	if (p.extra && p.camp >= 0 && prog.freed.count(world->outposts[static_cast<size_t>(p.camp)].id)) { p.on = false; p.duty = Duty::Gone; }
 	if (p.Alive(false) == 0) { p.duty = Duty::Gone; }
@@ -406,7 +408,7 @@ void Game::March(size_t i, float dt)
 
 	const bool calm = aware == 0 && stirred == 0;
 	if (!calm) { p.led = true; }
-	else if (p.led) { p.led = false; if (p.duty != Duty::Halt) { p.at = roads.Nearest(p, lead->pos); p.near = 0; } }
+	else if (p.led) { p.led = false; if (p.duty != Duty::Halt) { p.at = roads.Nearest(p, lead->pos); p.hint = 0; } }
 	const Vec3 spot = roads.Spot(p, p.at);
 	const float gap = Dist2D(lead->pos, spot), walk = lead->mounted ? 430.f : 260.f;
 	if (calm && gap < walk) { const Duty was = p.duty; roads.Step(p, dt); if (was == Duty::Seek && p.duty == Duty::Search) { duel.Warn(id, p.seen, 0.62f); } }
@@ -526,7 +528,7 @@ void Game::Carry(size_t n, float dt)
 		if (e.shy || d > kOut - 500.f || e.Left() < 500.f || trial.On() || duel.boss.Active() || (d < kPlain && InSight(e.pos))) { return; }
 		Vec3 at = e.pos;
 		if (!Footing(at, 32.f)) { return; }
-		Fighter& f = *duel.Find(duel.AddFoe(m.foe, at, DirYaw(Traffic::Along(e.way, e.at, e.s + 400.f, e.near) - at), kParties + e.party, Scale()));
+		Fighter& f = *duel.Find(duel.AddFoe(m.foe, at, DirYaw(Traffic::Along(e.way, e.at, e.s + 400.f, e.hint) - at), kParties + e.party, Scale()));
 		f.role = m.role; f.pace = e.pace; f.errand = true; f.goal = at; f.aware = true; f.lead = stride.pos;
 		if (m.rider) { f.mounted = true; f.height = 265.f; f.radius = 60.f; }
 		e.fighter = m.fighter = f.id;
@@ -544,7 +546,7 @@ void Game::Carry(size_t n, float dt)
 		return;
 	}
 	e.pos = f->pos; f->home = f->pos;
-	const float gap = Dist2D(f->pos, Traffic::Along(e.way, e.at, e.s, e.near));
+	const float gap = Dist2D(f->pos, Traffic::Along(e.way, e.at, e.s, e.hint));
 	if (gap < (f->mounted ? 700.f : 420.f)) { e.s = std::min(e.s + e.pace * 1.4f * dt, e.at.back()); }
 	else if (gap > 2500.f)
 	{
@@ -552,7 +554,7 @@ void Game::Carry(size_t n, float dt)
 		for (size_t k = 1; k < e.way.size(); ++k) { if (Dist2D(e.way[k], f->pos) < Dist2D(e.way[best], f->pos)) { best = k; } }
 		e.s = e.at[best];
 	}
-	f->goal = Traffic::Along(e.way, e.at, e.s, e.near);
+	f->goal = Traffic::Along(e.way, e.at, e.s, e.hint);
 	// A blow stops him. As soon as she gives him room he runs again.
 	if (!f->errand && f->act == Act::Free && d > 520.f) { f->errand = true; f->pace = e.pace; }
 	if (e.Left() < 250.f && Dist2D(f->pos, e.way.back()) < 400.f)
@@ -620,10 +622,10 @@ void Game::Passing(size_t i, float dt)
 	const BandDef& d = GetBand(p.band);
 	int foes = 0, n = 0;
 	for (const Member& m : p.men) { foes += m.foe != Foe::Count && m.alive && !m.away ? 1 : 0; }
-	const bool talks = barter == static_cast<int>(i);
+	const bool talks = barter == static_cast<int>(i), pour = sky.Heavy() && p.band == Band::Walkers;
 	const Vec3 me = stride.pos;
-	Vec3 front;
-	bool led = false;
+	Vec3 front, roof;
+	bool led = false, under = false;
 	for (Passer& q : passers)
 	{
 		if (q.party != static_cast<int>(i)) { continue; }
@@ -647,8 +649,13 @@ void Game::Passing(size_t i, float dt)
 			const Vec3 off = Flat(q.pos - me);
 			if (Riding() && near < 900.f && Dot(off, Flat(stride.vel)) > 0.f && Len2D(stride.vel) > 150.f) { const Vec3 r = YawRight(DirYaw(stride.vel)); goal = q.pos + r * (Dot(off, r) >= 0.f ? 220.f : -220.f); }
 			else if (near < 150.f) { goal = q.pos; }
-			Tread(q.pos, q.yaw, q.vel, goal, d.pace * Clamp(Dist2D(goal, q.pos) / 170.f, 0.f, 1.6f), 220.f, 30.f, dt);
-			if (s == 0.f) { front = q.pos; led = true; }
+			// Farmers wait out a downpour if there is a dry place beside the road, and hurry on if there is none.
+			if (!pour && sky.rain < Sky::kHeavy - 0.15f) { q.sought = q.dry = false; }
+			if (pour && !q.dry && !under && (!q.sought || Dist2D(q.pos, q.roof) > 900.f)) { q.sought = true; q.dry = DryPlace(q.pos, q.roof); if (!q.dry) { q.roof = q.pos; } }
+			if (q.dry) { goal = q.roof; if (!under) { under = true; roof = q.roof; } }
+			else if (under) { goal = roof + YawDir(90.f * s) * 75.f; }
+			Tread(q.pos, q.yaw, q.vel, goal, d.pace * (pour ? 1.45f : 1.f) * Clamp(Dist2D(goal, q.pos) / 170.f, 0.f, 1.6f), 220.f, 30.f, dt);
+			if (s == 0.f) { front = q.pos; led = !under; }
 			break;
 		}
 		case Passer::Mood::Stand: q.yaw = Wrap180(q.yaw + Clamp(Wrap180(DirYaw(me - q.pos) - q.yaw), -200.f * dt, 200.f * dt)); break;
@@ -725,8 +732,8 @@ void Game::Omens(float dt)
 		const float d = Dist2D(at, stride.pos);
 		if (dark && b.light && d < 30000.f && !p.shy) { glims.push_back(at + Vec3(0.f, 0.f, 120.f)); }
 		if (!look) { continue; }
-		const bool closing = d < p.far - 4.f;
-		p.far = d;
+		const bool closing = d < p.gap - 4.f;
+		p.gap = d;
 		if (d > 30000.f) { p.told &= kThanks; continue; }
 		// Nothing is announced that is not going to come.
 		if (!p.out && (p.shy || (b.foes && (quiet > 0.f || (CalmRide() && p.band != Band::Relief) || roads.InRest(at))))) { continue; }

@@ -458,11 +458,11 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::Alarm: return H("alarm", 1.f);
 	case Ev::Omen:
 	{
-		// The host hears it a few steps away. How far it really is, is in the voice.
-		const float near = Clamp(1.12f - e.v / 260.f, 0.35f, 1.f);
+		// The host hears it a few steps away. How far it really is, is in the voice, and so is a wall between.
+		const float wall = e.b ? 0.55f : 1.f, near = Clamp(1.12f - e.v / 260.f, 0.35f, 1.f) * wall;
 		switch (static_cast<Omen>(e.a))
 		{
-		case Omen::Hooves: return H("gallop", near); case Omen::Birds: return H("birds", 0.4f + 0.6f * near); case Omen::Bell: return H("harness", 0.9f * near); case Omen::Howl: return H("howl", near);
+		case Omen::Hooves: return H("gallop", near); case Omen::Birds: return H("birds", 0.4f * wall + 0.6f * near); case Omen::Bell: return H("harness", 0.9f * near); case Omen::Howl: return H("howl", near);
 		case Omen::Voices: return H("humming", near); case Omen::Horn: return H("horn", near); case Omen::Gun: return H("musket", near, 0.8f); default: return {};
 		}
 	}

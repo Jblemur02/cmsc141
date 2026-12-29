@@ -23,7 +23,7 @@ void Screens::Captions(const Game& g)
 		if (ways)
 		{
 			// Outside the ring that belongs to whoever looks for her, so that the two never cover each other.
-			const float x = w * 0.5f, r = 244.f, wide = s.far < 70.f ? 30.f : 18.f;
+			const float x = w * 0.5f, r = 244.f, wide = s.metres < 70.f ? 30.f : 18.f;
 			canvas.Ring(x, 540.f, r, 9.f, kNight.Dim(0.5f * a), turn - wide * 0.5f - 1.f, wide + 2.f, 10);
 			canvas.Ring(x, 540.f, r, 5.f, c.Dim(0.9f * a), turn - wide * 0.5f, wide, 10);
 			const float dx = std::sin(turn * kDeg), dy = -std::cos(turn * kDeg), px = x + dx * (r + 26.f), py = 540.f + dy * (r + 26.f);
@@ -31,7 +31,7 @@ void Screens::Captions(const Game& g)
 		}
 		if (!words) { continue; }
 		std::string text = OmenText(s.what);
-		text += s.far > 400.f ? "" : s.far > 110.f ? ", far off" : s.far > 45.f ? ", not far" : ", close by";
+		text += s.metres > 400.f ? "" : s.metres > 110.f ? ", far off" : s.metres > 45.f ? ", not far" : ", close by";
 		const float tw = canvas.Measure(text, 25.f, Face::Bold), left = w * 0.5f - (tw + 46.f) * 0.5f, box = 40.f * canvas.textScale;
 		canvas.Box(left - 14.f, y - 6.f, tw + 74.f, box, kNight.Dim(0.70f * a));
 		// The arrow turns with the camera, so the words need no compass. It is long and thin, or its three corners look alike.

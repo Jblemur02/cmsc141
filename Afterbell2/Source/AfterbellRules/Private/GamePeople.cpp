@@ -57,23 +57,40 @@ void Game::Skies(float dt)
 	sky.rain = Damp(sky.rain, Sky::RainOver(r, prog.seconds), 0.25f, dt);
 	sky.wash += dt * (1.f + 7.f * sky.rain);
 	sky.rumble = std::max(0.f, sky.rumble - dt);
-	if (!sky.Heavy()) { sky.next = std::max(sky.next, 6.f); sky.far = 0.f; return; }
+	if (!sky.Heavy()) { sky.next = std::max(sky.next, 6.f); sky.away = 0.f; return; }
 	sky.next -= dt;
 	const int n = static_cast<int>(prog.seconds);
-	if (sky.far <= 0.f && sky.next < 5.4f)
+	if (sky.away <= 0.f && sky.next < 5.4f)
 	{
 		// The light is there at once. Its voice needs three seconds for each kilometre.
 		const float far = 60000.f + 120000.f * Hash2(n, 72, 613u);
 		if (sky.next > far / 34000.f) { return; }
-		sky.far = far; sky.strike = stride.pos + YawDir(360.f * Hash2(n, 73, 613u)) * far;
+		sky.away = far; sky.strike = stride.pos + YawDir(360.f * Hash2(n, 73, 613u)) * far;
 		duel.events.push_back({Ev::Thunder, sky.strike, {}, 0, 0, far / kM, ""});
 	}
 	if (sky.next > 0.f) { return; }
-	duel.events.push_back({Ev::Thunder, sky.strike, {}, 1, 0, sky.far / kM, ""});
-	signs.push_back({Omen::Thunder, sky.strike, sky.far / kM, 0.f});
-	sky.next = 13.f + 17.f * Hash2(n, 71, 613u); sky.far = 0.f;
+	duel.events.push_back({Ev::Thunder, sky.strike, {}, 1, 0, sky.away / kM, ""});
+	signs.push_back({Omen::Thunder, sky.strike, sky.away / kM, 0.f});
+	sky.next = 13.f + 17.f * Hash2(n, 71, 613u); sky.away = 0.f;
 	sky.rumble = 2.8f;
 	for (size_t i = 0; i < folk.size(); ++i) { if (world->things[i].look >= 20 && world->things[i].look < 23) { folk[i].t = std::max(folk[i].t, 1.f); } }
+}
+
+bool Game::DryPlace(const Vec3& from, Vec3& out) const
+{
+	for (float r = 150.f; r <= 1500.f; r += 150.f)
+	{
+		for (int k = 0; k < 12; ++k)
+		{
+			Vec3 q = from + YawDir(30.f * static_cast<float>(k) + r) * r;
+			q.z = probe->Ground(q + Vec3(0.f, 0.f, 110.f), 320.f);
+			if (q.z < -1e8f || std::fabs(q.z - from.z) > 160.f || !probe->Free(q + Vec3(0.f, 0.f, 48.f), 32.f, 115.f) || !probe->Ray(q + Vec3(0.f, 0.f, 175.f), q + Vec3(0.f, 0.f, 1500.f)).hit) { continue; }
+			if (probe->Ray(from + Vec3(0.f, 0.f, 95.f), q + Vec3(0.f, 0.f, 95.f)).hit) { continue; }
+			out = q;
+			return true;
+		}
+	}
+	return false;
 }
 
 /** Residents go their rounds until something is more urgent. */
@@ -117,20 +134,7 @@ void Game::People(float dt)
 			{
 				if (!f.looked)
 				{
-					// The nearest dry place he can walk to.
-					f.looked = true; f.roofed = false;
-					const Vec3 from = f.pos;
-					for (float r = 150.f; r <= 1500.f && !f.roofed; r += 150.f)
-					{
-						for (int k = 0; k < 12 && !f.roofed; ++k)
-						{
-							Vec3 q = from + YawDir(30.f * static_cast<float>(k) + r) * r;
-							q.z = probe->Ground(q + Vec3(0.f, 0.f, 110.f), 320.f);
-							if (q.z < -1e8f || std::fabs(q.z - from.z) > 160.f || !probe->Free(q + Vec3(0.f, 0.f, 48.f), 32.f, 115.f) || !probe->Ray(q + Vec3(0.f, 0.f, 175.f), q + Vec3(0.f, 0.f, 1500.f)).hit) { continue; }
-							if (probe->Ray(from + Vec3(0.f, 0.f, 95.f), q + Vec3(0.f, 0.f, 95.f)).hit) { continue; }
-							f.roof = q; f.roofed = true;
-						}
-					}
+					f.looked = true; f.roofed = DryPlace(f.pos, f.roof);
 				}
 				if (f.roofed) { f.mood = Folk::Mood::Shelter; f.t = 0.f; f.goal = f.roof; }
 			}

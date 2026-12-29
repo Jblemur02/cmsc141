@@ -54,7 +54,7 @@ struct Party
 	Duty duty = Duty::Walk;
 	float at = 0.f, wait = 0.f;
 	int way = 1;
-	size_t near = 0;                     // last point of the way that was used
+	size_t hint = 0;                     // last point of the way that was used
 	std::vector<Vec3> trail;             // replaces the lane while they are sent somewhere
 	std::vector<float> trailAt;
 	Vec3 pos, seen;                      // where they are, and where they were told to look
@@ -63,7 +63,7 @@ struct Party
 	bool sent = false;                   // somebody already ran for help
 	uint32_t told = 0u;                  // the signs of their coming that were given
 	float held = 0.f, spent = 0.f;       // seconds they still wait out of sight, and seconds spent in the world
-	float alarm = 0.f, far = 1e9f;       // seconds since one of them saw her, and how far away she was a moment ago
+	float alarm = 0.f, gap = 1e9f;       // seconds since one of them saw her, and how far away she was a moment ago
 	bool led = false;                    // something drew them off their way
 	/** Those who can still fight, or everyone who still walks. */
 	int Alive(bool foes) const { int n = 0; for (const Member& m : men) { n += m.alive && !m.away && (!foes || m.foe != Foe::Count) ? 1 : 0; } return n; }
@@ -76,7 +76,7 @@ struct Errand
 	std::vector<Vec3> way;
 	std::vector<float> at;
 	float s = 0.f, pace = 400.f;
-	size_t near = 0;
+	size_t hint = 0;
 	Vec3 pos, seen;                      // where he is, and where he saw her
 	bool help = true;                    // asks for men. A straggler does not
 	int fighter = -1;
@@ -126,7 +126,7 @@ public:
 	/** The way along the roads from a place to an outpost, or back. False when there is none. */
 	bool WayTo(const Vec3& from, int camp, std::vector<Vec3>& out) const;
 	/** The nearest outpost by road that still has a garrison, or -1. */
-	int NearestCamp(const Vec3& from, const std::set<std::string>& freed, float* far = nullptr) const;
+	int NearestCamp(const Vec3& from, const std::set<std::string>& freed, float* gap = nullptr) const;
 	bool InRest(const Vec3& p, float more = 0.f) const;
 	/** Puts someone on a way, and measures it. */
 	static void Measure(const std::vector<Vec3>& way, std::vector<float>& at);

@@ -247,7 +247,7 @@ static void Road(Desk& d)
 	Hear_(); d.Frame(); const size_t plain = s.canvas.cmds.size();
 	CHECK(!d.Shows("Hoofbeats"));
 	d.prefs.Set(Opt::Captions, 1.f); d.Frame(); CHECK(d.Shows("Hoofbeats, far off"));
-	g.signs[0].far = 30.f; d.Frame(); CHECK(d.Shows("Hoofbeats, close by"));
+	g.signs[0].metres = 30.f; d.Frame(); CHECK(d.Shows("Hoofbeats, close by"));
 	g.signs[0].t = 5.5f; d.Frame(); CHECK(!d.Shows("Hoofbeats"));
 	d.prefs.Set(Opt::Captions, 0.f); d.prefs.Set(Opt::Bearings, 1.f); Hear_(); d.Frame();
 	CHECK(!d.Shows("Hoofbeats") && s.canvas.cmds.size() >= plain);

@@ -1,5 +1,6 @@
 // The sky and the people under it: hours, rain, lamps, crowds, flight, tracks and noise.
 #include "rig.h"
+#include <cstdio>
 #include <cstring>
 #include <map>
 using namespace ab;
@@ -53,6 +54,15 @@ static void Hours()
 	r.g.prog.safe = r.g.stride.pos;
 	std::string e; const std::string text = r.g.SaveText(); const float hour = r.g.prog.hour;
 	r.g.NewGame(); CHECK(r.g.LoadGame(text, "", e) && r.g.prog.night == 2 && std::fabs(r.g.prog.hour - hour) < 0.01f);
+	// A save from before there were roads finds them full, and one that was tampered with does no harm.
+	const auto Old = [&](int version, const std::string& body) { char h[64]; std::snprintf(h, sizeof(h), "AFTERBELL-SAVE %d %08x\n", version, Checksum(body)); r.g.NewGame(); return r.g.LoadGame(h + body, "", e); };
+	const auto Out = [&] { int n = 0; for (const Party& p : r.g.roads.parties) { n += p.on && p.duty != Duty::Gone ? 1 : 0; } return n; };
+	CHECKM(Old(3, R"({"level":3,"bosses":1})"), "%s", e.c_str());
+	CHECK(r.g.prog.level == 3 && r.g.prog.hour == 15.f && r.g.prog.night == 0); CHECKM(Out() > kRegions * 5, "%d groups", Out());
+	const int whole = Out(); r.Run(1.f);
+	CHECKM(Old(4, R"({"level":3,"hour":-7,"night":-4,"parties":{"nobody":["patrol","x",0,255,0,1,1,0,0],"crownreach-hunter":["merchant","no such way",-9,999999,-1,1e30,7,99,-5]},"errands":[{"party":"nobody","man":3},{"party":"crownreach-hunter","man":99,"camp":"moon","pos":[1e30,0,0]}],"alerts":{"moon":12,"":1e9},"hunted":["../x"]})"), "%s", e.c_str());
+	CHECK(r.g.prog.hour == 15.f && r.g.prog.night == 0); CHECKM(Out() + 2 >= whole, "%d groups", Out());
+	r.Run(5.f); const std::string again = r.g.SaveText(); CHECK(r.g.LoadGame(again, "", e));
 }
 
 static void Shelter()

@@ -57,7 +57,7 @@ static int Bring(Rig& r, Band b, float gap = 15000.f, bool facing = true, int sk
 					}
 					if (!Good(me, from) || skip-- > 0) { continue; }
 					Alone(r, static_cast<int>(i));
-					p.at = still ? p.at : s; p.way = way; p.wait = 0.f; p.near = 0; p.pos = from; p.told = 0u;
+					p.at = still ? p.at : s; p.way = way; p.wait = 0.f; p.hint = 0; p.pos = from; p.told = 0u;
 					Busy(r);
 					r.Teleport(me, DirYaw(from - me) + (facing ? 0.f : 180.f));
 					p.shy = false;
@@ -542,6 +542,43 @@ static void Trade()
 	r.d.Remove(foe); r.Run(14.f); CHECK(r.g.passers.empty() || r.g.passers[0].mood == Passer::Mood::Go);
 }
 
+/** Farmers in a downpour. */
+static void Farmers()
+{
+	Rig r; Begin(r);
+	int i = -1;
+	for (int n = 1; n < 9 && i < 0; ++n) { r.g.prog.night = n; r.g.roads.Deal(n, {}, {}, {}); i = Bring(r, Band::Walkers); }
+	CHECK(i >= 0 && Wait(r, i, 60.f) && !r.g.passers.empty());
+	if (r.g.passers.empty()) { return; }
+	const auto Weather_ = [&r](Region reg, bool wet)
+	{
+		for (double s = 400.0; s < 100000.0; s += 5.0)
+		{
+			bool ok = true;
+			for (double k = 0.0; k <= 40.0; k += 10.0) { const float v = Sky::RainOver(reg, s + k); ok = ok && (wet ? v > 0.8f : v < 0.05f); }
+			if (ok) { r.g.prog.seconds = s; r.g.sky.rain = Sky::RainOver(reg, s); return; }
+		}
+	};
+	const Region here = World::RegionAt(r.g.stride.pos);
+	const auto Pace_ = [&r, i] { r.Run(3.f); const Vec3 a = Lead(r, i); r.Run(5.f); return Dist2D(a, Lead(r, i)) / 5.f; };
+	Weather_(here, false); const float slow = Pace_();
+	Weather_(here, true); const float fast = Pace_();
+	CHECKM(slow > 60.f && fast > slow * 1.25f, "%.0f cm/s dry, %.0f in the rain", D(slow), D(fast));
+	// In a street with eaves they stand still under them until it is over.
+	const Vec3 street = OnLand(-2.6f, -40.f);
+	r.g.stride.pos = street + Vec3(0.f, -3500.f, 0.f);
+	for (Passer& q : r.g.passers) { q.pos = street + Vec3(0.f, 120.f * static_cast<float>(q.man), 0.f); q.sought = q.dry = false; }
+	r.Run(0.2f);
+	const auto Roof_ = [&r] { int n = 0; for (const Passer& q : r.g.passers) { n += r.world.Ray(q.pos + Vec3(0.f, 0.f, 175.f), q.pos + Vec3(0.f, 0.f, 1500.f)).hit ? 1 : 0; } return n; };
+	Weather_(Region::Crownreach, true); r.Run(14.f);
+	const Vec3 wait = Lead(r, i); const int under = Roof_(), all = static_cast<int>(r.g.passers.size());
+	r.Run(4.f);
+	CHECKM(all > 0 && under > 0 && under * 2 >= all, "%d of %d under a roof", under, all); CHECKM(Dist2D(wait, Lead(r, i)) < 60.f, "they do not wait");
+	Weather_(Region::Crownreach, false); r.Run(12.f);
+	CHECKM(Dist2D(wait, Lead(r, i)) > 200.f, "they never go on");
+	std::printf("  %.0f cm/s in dry weather, %.0f in a downpour. %d of %d under a roof in the street\n", D(slow), D(fast), under, all);
+}
+
 static void Events()
 {
 	Rig r;
@@ -639,7 +676,7 @@ struct Diary
 	std::map<std::string, int> met;
 	std::map<int, int> seen;             // hostile groups by region
 	float last = -1e9f, longest = 0.f, shortest = 1e9f, time = 0.f;
-	int near = 0, inQuiet = 0, twice = 0, inRest = 0, fights = 0, signs = 0, warned = 0;
+	int near = 0, inQuiet = 0, twice = 0, inRest = 0, fights = 0, signs = 0, warned = 0, walls = 0;
 	std::set<int> bodies, out;
 	std::map<int, float> told;
 	std::vector<float> gaps;
@@ -648,7 +685,7 @@ static void Watch(Rig& r, Diary& d, float dt)
 {
 	Game& g = r.g;
 	d.time += dt;
-	for (const Event& e : g.events) { if (e.type == Ev::Omen) { ++d.signs; } if (e.type == Ev::FightStart) { ++d.fights; } }
+	for (const Event& e : g.events) { if (e.type == Ev::Omen) { ++d.signs; d.walls += e.b; } if (e.type == Ev::FightStart) { ++d.fights; } }
 	int groups = 0;
 	for (size_t i = 0; i < g.roads.parties.size(); ++i)
 	{
@@ -746,6 +783,7 @@ static void Rides(int part)
 	std::sort(d.gaps.begin(), d.gaps.end());
 	std::printf("  %.0f min, %.0f in the saddle, %d gaps: %d groups, %d hostile, %.1f min between two, %d signs, %d fights\n", D(d.time / 60.f), D(saddle / 60.f), jumps, all, groups, D(d.time / 60.f / static_cast<float>(std::max(groups, 1))), d.signs, d.fights);
 	CHECKM(saddle > d.time * 0.6f, "only %.0f s in the saddle", D(saddle));
+	CHECKM(d.walls > 0 && d.walls < d.signs, "%d of %d signs came from behind something", d.walls, d.signs);
 	CHECKM(d.near == 0, "%d appeared within sixty metres", d.near);
 	CHECKM(d.inQuiet == 0, "%d came during a quiet time", d.inQuiet);
 	CHECKM(d.inRest == 0, "%d came into being in a place of rest", d.inRest);
@@ -851,6 +889,7 @@ static void Looks()
 			Event e{Ev::Omen, {}, {}, k, 0, 30.f, ""};
 			const Heard near = Hear(e, r.d); e.v = 180.f; const Heard far = Hear(e, r.d);
 			CHECKM(near.sound >= 0 && far.volume < near.volume, "%s", OmenText(o));
+			e.b = 1; CHECKM(Hear(e, r.d).volume < far.volume * 0.7f, "%s is as loud behind a wall", OmenText(o));
 		}
 		CHECK(Hear(Event{Ev::Thunder, {}, {}, 0, 0, 900.f, ""}, r.d).sound < 0 && Hear(Event{Ev::Thunder, {}, {}, 1, 0, 900.f, ""}, r.d).flat && Hear(Event{Ev::Bang, {}, {}, 0, 0, 1.f, ""}, r.d).sound >= 0);
 	}
@@ -861,7 +900,7 @@ int main(int argc, char** argv)
 	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const char* what = argc > 1 ? argv[1] : "all";
 	const auto Want = [what](const char* n) { return !std::strcmp(what, "all") || !std::strcmp(what, n); };
-	const struct { const char* name; void (*go)(); } all[] = {{"plan", Plans}, {"cost", Price}, {"meet", Meeting}, {"losses", Losses}, {"courier", Couriers}, {"straggler", Stragglers}, {"pursuit", Pursuit}, {"signs", Signs}, {"peace", Peace}, {"beasts", Beasts}, {"trade", Trade}, {"events", Events}, {"looks", Looks}, {"hunters", Hunters}};
+	const struct { const char* name; void (*go)(); } all[] = {{"plan", Plans}, {"cost", Price}, {"meet", Meeting}, {"losses", Losses}, {"courier", Couriers}, {"straggler", Stragglers}, {"pursuit", Pursuit}, {"signs", Signs}, {"peace", Peace}, {"beasts", Beasts}, {"trade", Trade}, {"events", Events}, {"looks", Looks}, {"farmers", Farmers}, {"hunters", Hunters}};
 	for (const auto& [name, go] : all) { if (Want(name)) { std::printf("%s\n", name); go(); } }
 	for (int k = 0; k < 2; ++k) { const std::string name = "ride" + std::to_string(k); if (Want(name.c_str())) { std::printf("%s\n", name.c_str()); Rides(k); } }
 	return Done("roads");

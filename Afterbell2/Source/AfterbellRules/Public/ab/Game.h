@@ -49,6 +49,8 @@ struct Passer
 	float yaw = 0.f, t = 0.f;
 	Mood mood = Mood::Go;
 	bool light = false;                  // carries a lantern
+	bool sought = false, dry = false;    // has looked for a roof in the rain, and found one
+	Vec3 roof;
 };
 /** A cart with its horse, a pack animal, a horse that lost its rider, or a cart that will never move again. */
 struct Cart
@@ -63,7 +65,7 @@ struct Cart
 /** What tells of somebody before he is seen. */
 enum class Omen : uint8_t { Hooves, Birds, Bell, Tracks, Lantern, Howl, Voices, Horn, Thunder, Gun, Count };
 AFTERBELLRULES_API const char* OmenText(Omen o);
-struct Sign { Omen what = Omen::Bell; Vec3 at; float far = 0.f, t = 0.f; };
+struct Sign { Omen what = Omen::Bell; Vec3 at; float metres = 0.f, t = 0.f; };
 struct Print { Vec3 pos; float yaw = 0.f, wear = 0.f; int kind = 0; };   // kind 0 foot, 1 hoof, 2 paw, 3 wheel. wear 0 fresh, 1 gone
 struct Hearsay { Vec3 pos; float left = 0.f; std::string what; };
 struct Offer { std::string text; int price = 0; bool can = true; };
@@ -296,6 +298,8 @@ private:
 	void Prints(float dt);
 	bool RoadPrompt();
 	bool RoadUse();
+	/** The nearest place with a roof over it that somebody can walk straight to. */
+	bool DryPlace(const Vec3& from, Vec3& out) const;
 	bool Tread(Vec3& pos, float& yaw, Vec3& vel, const Vec3& goal, float speed, float turn, float width, float dt) const;
 	void News(int party);
 	void Skies(float dt);

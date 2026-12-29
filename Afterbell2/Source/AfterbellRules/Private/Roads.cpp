@@ -55,7 +55,7 @@ Vec3 Traffic::Along(const std::vector<Vec3>& way, const std::vector<float>& at, 
 }
 Vec3 Traffic::Spot(const Party& p, float at, Vec3* dir) const
 {
-	size_t hint = p.near;
+	size_t hint = p.hint;
 	if (!p.trail.empty()) { return Along(p.trail, p.trailAt, at, hint, dir); }
 	if (p.lane < 0) { return p.pos; }
 	const Lane& l = lanes[static_cast<size_t>(p.lane)];
@@ -274,7 +274,7 @@ bool Traffic::WayTo(const Vec3& from, int camp, std::vector<Vec3>& out) const
 	return out.size() > 1;
 }
 
-int Traffic::NearestCamp(const Vec3& from, const std::set<std::string>& freed, float* far) const
+int Traffic::NearestCamp(const Vec3& from, const std::set<std::string>& freed, float* gap) const
 {
 	if (knots.empty()) { return -1; }
 	std::vector<float> cost(knots.size(), 1e18f);
@@ -288,7 +288,7 @@ int Traffic::NearestCamp(const Vec3& from, const std::set<std::string>& freed, f
 		const auto [c, i] = open.top();
 		open.pop();
 		if (c > cost[static_cast<size_t>(i)]) { continue; }
-		for (size_t g = 0; g < gates.size(); ++g) { if (gates[g] == i && !freed.count(world->outposts[g].id)) { if (far) { *far = c; } return static_cast<int>(g); } }
+		for (size_t g = 0; g < gates.size(); ++g) { if (gates[g] == i && !freed.count(world->outposts[g].id)) { if (gap) { *gap = c; } return static_cast<int>(g); } }
 		for (const Link& l : links[static_cast<size_t>(i)]) { const float n = c + l.len; if (n < cost[static_cast<size_t>(l.to)]) { cost[static_cast<size_t>(l.to)] = n; open.push({n, l.to}); } }
 	}
 	return -1;
@@ -680,7 +680,7 @@ void Traffic::Deal(int forNight, const std::set<std::string>& freed, const std::
 					}
 				}
 				Fill(p, b, dice);
-				p.on = on; p.turn = forNight; p.duty = Duty::Walk; p.wait = 0.f; p.trail.clear(); p.trailAt.clear(); p.told = 0u; p.near = 0; p.shy = p.sent = false; p.held = p.spent = 0.f; p.seen = {};
+				p.on = on; p.turn = forNight; p.duty = Duty::Walk; p.wait = 0.f; p.trail.clear(); p.trailAt.clear(); p.told = 0u; p.hint = 0; p.shy = p.sent = false; p.held = p.spent = 0.f; p.seen = {};
 				const bool event = b == Band::Ambush || b == Band::Traveller || b == Band::Caravan;
 				if (!GetBand(b).beasts && b != Band::Hunter)
 				{
@@ -742,7 +742,7 @@ void Traffic::Step(Party& p, float dt)
 		else { p.way = p.at <= 0.f ? 1 : -1; p.wait = 25.f + static_cast<float>((p.id.size() * 7u + static_cast<size_t>(night)) % 40u); }
 	}
 	Vec3 dir;
-	p.pos = Along(lane ? lane->way : p.trail, lane ? lane->at : p.trailAt, p.at, p.near, &dir);
+	p.pos = Along(lane ? lane->way : p.trail, lane ? lane->at : p.trailAt, p.at, p.hint, &dir);
 	p.yaw = DirYaw(dir * static_cast<float>(p.way));
 }
 
@@ -785,7 +785,7 @@ bool Traffic::Relieve(int camp, const Vec3& to)
 		Rng dice(Dice(night, static_cast<int>(i), 91));
 		Fill(p, Band::Relief, dice);
 		p.trail = way; Measure(p.trail, p.trailAt);
-		p.on = true; p.duty = Duty::Seek; p.at = 1.f; p.way = 1; p.wait = 0.f; p.seen = to; p.pos = way.front(); p.near = 0; p.shy = p.sent = false; p.told = 0u; p.turn = night;
+		p.on = true; p.duty = Duty::Seek; p.at = 1.f; p.way = 1; p.wait = 0.f; p.seen = to; p.pos = way.front(); p.hint = 0; p.shy = p.sent = false; p.told = 0u; p.turn = night;
 		return true;
 	}
 	return false;
@@ -799,7 +799,7 @@ void Traffic::Recall(size_t i, const std::string& band, const std::string& lane,
 	Rng dice(Dice(turn, static_cast<int>(i), 91));
 	Fill(p, b, dice);
 	for (size_t k = 0; k < lanes.size(); ++k) { if (lanes[k].id == lane) { p.lane = static_cast<int>(k); } }
-	p.on = true; p.turn = turn; p.duty = Duty::Walk; p.way = 1; p.wait = p.at = 0.f; p.trail.clear(); p.trailAt.clear(); p.told = 0u; p.near = 0; p.shy = p.sent = false; p.held = p.spent = 0.f; p.seen = {};
+	p.on = true; p.turn = turn; p.duty = Duty::Walk; p.way = 1; p.wait = p.at = 0.f; p.trail.clear(); p.trailAt.clear(); p.told = 0u; p.hint = 0; p.shy = p.sent = false; p.held = p.spent = 0.f; p.seen = {};
 }
 
 void Traffic::Free(int camp, const std::set<std::string>& freed, const std::set<std::string>& hunted, const std::set<std::string>& rescued)
@@ -827,7 +827,7 @@ void Traffic::Tick(float dt)
 	for (size_t i = 0; i < errands.size();)
 	{
 		Errand& e = errands[i];
-		if (e.fighter < 0) { e.s += e.pace * dt; e.pos = Along(e.way, e.at, e.s, e.near); }
+		if (e.fighter < 0) { e.s += e.pace * dt; e.pos = Along(e.way, e.at, e.s, e.hint); }
 		if (e.Left() <= 0.f && e.fighter < 0) { arrived.push_back(e); errands.erase(errands.begin() + static_cast<std::ptrdiff_t>(i)); continue; }
 		++i;
 	}
