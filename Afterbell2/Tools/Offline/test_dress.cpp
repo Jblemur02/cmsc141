@@ -41,5 +41,25 @@ int main()
 		}
 		CHECKM(in < out * 0.35f && tall < wild * 0.6f, "%s: %.0f in the ring against %.0f outside, %.2f and %.2f high", GetBoss(b).name, in, out, tall, wild);
 	}
+	// The lava stream lies on the mountain all the way down and stays out of the crucible.
+	int streams = 0;
+	for (const Placement& p : w.items)
+	{
+		if (p.piece != Piece::LavaSheet) { continue; }
+		++streams;
+		float over = -1e9f, under = 1e9f, top = -1e9f, foot = 1e9f, close = 1e9f;
+		for (const MeshPart& m : GetPiece(p.piece).parts)
+		{
+			for (const Vec3& v : m.pos)
+			{
+				const Vec3 q = p.pos + v; const float h = q.z - w.MeshHeight(q.x, q.y);
+				over = std::max(over, h); under = std::min(under, h); top = std::max(top, q.z); foot = std::min(foot, q.z);
+				close = std::min(close, Dist2D(q, w.arenas[static_cast<size_t>(Boss::KilnSaint)].pos));
+			}
+		}
+		CHECKM(over < 60.f && under > -30.f, "%.0f to %.0f cm above the ground", under, over);
+		CHECKM(top - foot > 150.f * kM && close > w.arenas[static_cast<size_t>(Boss::KilnSaint)].radius, "falls %.0f m, %.0f m from the arena's middle", (top - foot) / kM, close / kM);
+	}
+	CHECK(streams == 1);
 	return Done("dress");
 }

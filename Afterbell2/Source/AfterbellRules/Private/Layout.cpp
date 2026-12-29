@@ -541,7 +541,23 @@ void Maker::Ash()
 	const Piece homes[4] = {Piece::HouseTall, Piece::HouseLow, Piece::HouseTower, Piece::HouseLow};
 	for (int i = 0; i < 9; ++i) { w.Put(homes[i % 4], 296.f + 13.f * static_cast<float>(i % 5), i < 5 ? -1176.f : -1108.f, i < 5 ? 90.f : -90.f); }
 	for (int i = 0; i < 6; ++i) { w.Put(Piece::Rail, 340.f + 0.f * static_cast<float>(i), -1220.f + 10.f * static_cast<float>(i), 90.f); w.Put(Piece::Cart, 341.f, -1214.f + 19.f * static_cast<float>(i % 3), 90.f); }
-	for (int i = 0; i < 5; ++i) { w.Put(Piece::LavaSheet, 470.f + 14.f * static_cast<float>(i), -1330.f - 26.f * static_cast<float>(i), 20.f, 0.5f, {1.4f, 2.4f, 1.f}); }
+	const int lava = w.Put(Piece::LavaSheet, kLavaX, kLavaY);
+	Rng stones(5441u);
+	// Boulders it has pushed aside: every few steps one on each bank, bigger round the pool.
+	for (const MeshPart& m : GetPiece(Piece::LavaSheet).parts)
+	{
+		constexpr size_t cols = 9;
+		for (size_t row = 4; (row + 1) * cols <= m.pos.size(); row += 5)
+		{
+			for (size_t bank : {size_t(0), cols - 1})
+			{
+				const Vec3 edge = m.pos[row * cols + bank], mid = m.pos[row * cols + cols / 2], at = w.items[static_cast<size_t>(lava)].pos + edge + Norm(Flat(edge - mid)) * stones.R(40.f, 160.f);
+				const bool pool = row * cols > m.pos.size() * 9 / 10;
+				const float s = stones.R(0.30f, 0.62f) + (pool ? 0.25f : 0.f);
+				if (stones.P(0.75f)) { w.Put(stones.P(0.4f) ? Piece::Boulder : Piece::Rock, at.x / kM, at.y / kM, stones.R(0.f, 360.f), -0.25f, {s, s, s * 0.85f}); }
+			}
+		}
+	}
 	w.Put(Piece::Cart, 318.f, -1156.f, 10.f, 0.f, {1.6f, 1.6f, 1.6f}, Layer::FurnaceBlocked); w.Put(Piece::Crate, 318.f, -1160.f, 30.f, 0.f, {1.8f, 1.8f, 1.6f}, Layer::FurnaceBlocked);
 	w.Put(Piece::LampLit, 318.f, -1158.f, 0.f, 0.f, {1.f, 1.f, 1.f}, Layer::FurnaceClear); w.Put(Piece::Rope, 330.f, -1118.f, 90.f, 8.f, {1.f, 1.f, 1.f}, Layer::FurnaceClear);
 

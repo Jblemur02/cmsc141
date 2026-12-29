@@ -15,6 +15,8 @@ constexpr float kFarShore = 2048.f * kM;
 constexpr float kTile = 128.f * kM;
 constexpr int kLandRows = 32, kLandCols = 64;                        // squares along x and along y
 constexpr float kGrid = 2.f * kM;           // terrain vertex spacing
+constexpr float kLavaX = 520.f;             // metres: where the lava stream springs from the Ash mountain
+constexpr float kLavaY = -1420.f;
 constexpr int kTileVerts = 65;
 constexpr float kDress = 16.f * kM;         // a square of dressing
 constexpr float kTideRise = 170.f;           // how far the harbor rises
