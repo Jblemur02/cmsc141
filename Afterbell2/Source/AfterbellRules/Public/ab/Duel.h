@@ -101,6 +101,7 @@ struct Fighter
 	size_t leg = 0;
 	float faces = 0.f;               // where it looks from its post
 	bool errand = false;             // running to `goal`, whatever happens round it
+	bool march = false;                   // called by the bell: straight down his beat at a run, then the search begins
 	Vec3 goal, was;
 	float stuck = 0.f, detour = 0.f;
 	bool asleep = false, keep = false, found = false, carried = false, stowed = false; // a body: knocked out, stays, seen by a friend, on her shoulder, out of sight

@@ -1,0 +1,16 @@
+quay-sneak -196 141 40 4 crouch
+quay-yard -168 150 20 3
+lion-gate 4.7 -264.7 -165 2
+potters-yard -286.4 93.3 -95 3
+east-tollhouse 327.7 13.5 -4 3
+beech-blind 324.0 876.0 -90 3
+stag-crossing 148.2 801.9 162 3
+hollow-cedar 239.9 546.8 17 4
+salt-pier -1038.5 249.4 80 3
+north-arsenal -746.0 175.3 -103 3
+coal-ramp 175.4 -1125.8 -104 4
+black-crucible 943.3 -803.0 129 4
+avalanche-wall 1030.0 -123.0 90 4
+snow-shelf 1336.4 -365.1 132 3
+kite-perch 1130.9 864.4 -97 4
+crown-vault 1201.7 900.1 40 4

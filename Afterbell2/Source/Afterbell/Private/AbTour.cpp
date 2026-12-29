@@ -76,15 +76,17 @@ void UAbTour::Plan()
 			const float X = FCString::Atof(*W[1]) * 100.f, Y = FCString::Atof(*W[2]) * 100.f, Yaw = FCString::Atof(*W[3]), Pitch = FCString::Atof(*W[4]);
 			// Words after the numbers: run, fight, front (seen from the front), close (through a long lens), horse (Sable is called and waits),
 			// ride (and is ridden), bolt (lightning at the nearest enemy just before the picture), dial (the element wheel is open), watch (the camera
-			// follows the nearest enemy). turn=, for= and fov= set how far the hero faces away from the camera, how long to wait and how wide to look.
+			// follows the nearest enemy), crouch, slay (takes the takedown that is on offer near the end). up= looks for ground that many metres
+			// higher, on roofs and towers. turn=, for= and fov= set how far the hero faces away from the camera, how long to wait and how wide to look.
 			const auto Says = [&W](const TCHAR* Word) { for (int32 I = 5; I < W.Num(); ++I) { if (W[I] == Word) { return true; } } return false; };
 			const auto Reads = [&W](const TCHAR* Word, float Else) { for (int32 I = 5; I < W.Num(); ++I) { if (W[I].StartsWith(Word)) { return static_cast<float>(FCString::Atof(*W[I].Mid(FCString::Strlen(Word)))); } } return Else; };
-			const bool bFight = Says(TEXT("fight")), bRun = Says(TEXT("run")), bRide = Says(TEXT("ride")), bHorse = bRide || Says(TEXT("horse")), bBolt = Says(TEXT("bolt")), bDial = Says(TEXT("dial")), bWatch = Says(TEXT("watch"));
+			const bool bFight = Says(TEXT("fight")), bRun = Says(TEXT("run")), bRide = Says(TEXT("ride")), bHorse = bRide || Says(TEXT("horse")), bBolt = Says(TEXT("bolt")), bDial = Says(TEXT("dial")), bWatch = Says(TEXT("watch")), bCrouch = Says(TEXT("crouch")), bSlay = Says(TEXT("slay"));
+			const float Up = Reads(TEXT("up="), 0.f) * 100.f;
 			const float Fov = Reads(TEXT("fov="), Says(TEXT("close")) ? 17.f : 0.f), Faces = Yaw + Reads(TEXT("turn="), Says(TEXT("front")) ? 180.f : 0.f);
 			const float Wait = Reads(TEXT("for="), bRide ? 9.f : bHorse ? 6.f : bFight ? 5.f : 3.f);
-			Add(*W[0], Wait, [Go, X, Y, Faces, Fov](FAbCore& C)
+			Add(*W[0], Wait, [Go, X, Y, Faces, Fov, Up](FAbCore& C)
 				{
-					Go(C, ab::Vec3(X, Y, C.Map.Ground(ab::Vec3(X, Y, ab::World::Height(X, Y) + 300.f), 600.f) + 20.f), Faces);
+					Go(C, ab::Vec3(X, Y, C.Map.Ground(ab::Vec3(X, Y, ab::World::Height(X, Y) + 300.f + Up), 600.f) + 20.f), Faces);
 					if (IConsoleVariable* Lens = IConsoleManager::Get().FindConsoleVariable(TEXT("ab.Fov"))) { Lens->Set(Fov, ECVF_SetByCode); }
 				},
 				[=](FAbCore& C, float T)
@@ -98,6 +100,8 @@ void UAbTour::Plan()
 					}
 					if (bRun || (bRide && G.stride.Riding())) { C.Pad.move = ab::YawDir(Faces); C.Pad.sprint = true; }
 					if (bFight) { Fight(C, T); }
+					if (bCrouch) { C.Pad.slide = !G.stride.crouched && T > 0.6f && FMath::Fmod(T, 0.5f) < 0.03f; }
+					if (bSlay) { C.Pad.takedown = T > Wait - 0.75f && T < Wait - 0.70f; }
 					if (bBolt) { C.Pad.cast = T > Wait - 0.14f && T < Wait - 0.10f; }
 					if (bDial) { C.Pad.wheel = T > 0.5f ? 1 : 0; C.Pad.pointX = T < 1.f ? 0.03f : 0.f; }
 					if (bWatch)

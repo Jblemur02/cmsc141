@@ -127,6 +127,14 @@ void Duel::Watch(Fighter& f, float dt)
 		if (f.idle > (stays ? 4.5f : 3.4f)) { f.mind = Mind::Calm; f.idle = 0.f; f.doubt = std::min(f.doubt, 0.22f); }
 		return;
 	}
+	if (f.march)
+	{
+		if (Dist2D(f.beat[f.leg], f.pos) > 170.f) { Stroll(f, f.beat[f.leg], 390.f, dt); return; }
+		if (++f.leg < f.beat.size()) { return; }
+		f.march = false; f.leg = 0; f.mind = Mind::Search; f.mindT = f.idle = 0.f; f.goal = f.lead;
+		if (f.beat.size() > 2) { f.beat.erase(f.beat.begin(), f.beat.end() - 2); }
+		return;
+	}
 	if (f.mind == Mind::Search)
 	{
 		if (f.mindT > 17.f) { f.mind = Mind::Calm; f.doubt = std::min(f.doubt, 0.22f); f.idle = 0.f; return; }

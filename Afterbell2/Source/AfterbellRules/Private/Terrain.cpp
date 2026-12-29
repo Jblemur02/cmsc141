@@ -1,4 +1,6 @@
 #include "ab/World.h"
+#include "Sites.h"
+#include <array>
 #include <iterator>
 
 // The land. One analytic height function, so the same ground exists offline, in the editor bake and in tests.
@@ -73,12 +75,43 @@ int PoolAt(float x, float y)
 	for (int i = 0; i < kPools; ++i) { if (y < kPoolEnd[i]) { return i; } }
 	return kPools - 1;
 }
-float CoastLine(float y) { return -1395.f + 90.f * std::sin(y * 0.0042f + 0.6f) - 0.00006f * y * y; }
-} // namespace
-
-float World::Height(float cx, float cy)
+float Land(float x, float y, bool terraced);
+/** Every garrison keeps the height its middle had before anybody dug there, as far as its side road can climb to it. */
+float Terrace(int i);
+/** Nearest point of any road, at the road's own height, and the way from there to the yard. */
+struct Side { float x0, y0, z0, x1, y1, z1; };
+const Side& SideRoad(int i);
+Side NearRoad(int k);
+float Terrace(int i)
 {
-	const float x = cx / kM, y = cy / kM;
+	static const std::array<float, kSpots> t = [] { std::array<float, kSpots> v{}; for (int k = 0; k < kSpots; ++k) { const Side s = NearRoad(k); const float most = 0.42f * std::hypot(s.x1 - s.x0, s.y1 - s.y0); v[static_cast<size_t>(k)] = std::clamp(Land(Spot(k).x, Spot(k).y, false), s.z0 - most, s.z0 + most); } return v; }();
+	return t[static_cast<size_t>(i)];
+}
+float CoastLine(float y) { return -1395.f + 90.f * std::sin(y * 0.0042f + 0.6f) - 0.00006f * y * y; }
+Side NearRoad(int k)
+{
+	const SiteSpot& s = Spot(k);
+	float best = 1e9f, nx = 0.f, ny = 0.f, nz = 0.f, half = 5.f;
+	for (const Road& r : kRoads)
+	{
+		for (int n = 0; n + 1 < r.n; ++n)
+		{
+			float at;
+			const float d = SegDist(r.p[n], r.p[n + 1], s.x, s.y, at);
+			if (d < best) { best = d; nx = Lerp(r.p[n].x, r.p[n + 1].x, at); ny = Lerp(r.p[n].y, r.p[n + 1].y, at); nz = Lerp(r.p[n].z, r.p[n + 1].z, at); half = r.half; }
+		}
+	}
+	const float dx = (s.x - nx) / best, dy = (s.y - ny) / best, edge = SpotRadius(s.size) - 1.f;
+	return {nx + dx * half, ny + dy * half, nz, s.x - dx * edge, s.y - dy * edge, nz};
+}
+const Side& SideRoad(int i)
+{
+	static const std::array<Side, kSpots> t = [] { std::array<Side, kSpots> v{}; for (int k = 0; k < kSpots; ++k) { v[static_cast<size_t>(k)] = NearRoad(k); v[static_cast<size_t>(k)].z1 = Terrace(k); } return v; }();
+	return t[static_cast<size_t>(i)];
+}
+
+float Land(float x, float y, bool terraced)
+{
 	float sum = 0.f, h = 0.f, rough = 0.f;
 	for (const AnchorPoint& a : kAnchors)
 	{
@@ -112,8 +145,21 @@ float World::Height(float cx, float cy)
 	const float city = City(x, y);
 	if (city > 0.f && best > half - 14.f) { h = Lerp(h, CityHeight(y), city * Smooth(half - 12.f, half + 4.f, best)); }
 
+	float camp = 0.f;
+	if (terraced)
+	{
+		for (int i = 0; i < kSpots; ++i)
+		{
+			const SiteSpot& s = Spot(i);
+			const float r = SpotRadius(s.size), dx = std::fabs(x - s.x), dy = std::fabs(y - s.y);
+			if (dx > r + 24.f || dy > r + 24.f) { continue; }
+			const float k = 1.f - Smooth(r, r + 24.f, std::sqrt(dx * dx + dy * dy));
+			h = Lerp(h, Terrace(i), k); camp = std::max(camp, k);
+		}
+	}
+
 	// Roads win over the land, except where bridges carry them.
-	float wall = 0.f, rz = 0.f;
+	float wall = 0.f, rz = 0.f, beside = 1e9f;
 	for (const Road& r : kRoads)
 	{
 		for (int i = 0; i + 1 < r.n; ++i)
@@ -124,23 +170,45 @@ float World::Height(float cx, float cy)
 			const float d = SegDist(a, b, x, y, t), w = 1.f - Smooth(r.half + 1.f, r.half + 26.f, d);
 			// Soft maximum so that joins between segments and roads stay level.
 			const float ww = w * w * w + (w > 0.98f ? 4.f : 0.f);
-			rz += ww * Lerp(a.z, b.z, t); wall += ww;
+			rz += ww * Lerp(a.z, b.z, t); wall += ww; beside = std::min(beside, d - r.half);
 		}
 	}
 	if (wall > 0.f)
 	{
-		const float k = Clamp01(std::cbrt(std::min(wall, 1.f)));
+		// A garrison keeps its level yard right up to the edge of the road.
+		const float k = Clamp01(std::cbrt(std::min(wall, 1.f))) * (1.f - camp * Smooth(2.f, 14.f, beside));
 		h = Lerp(h, rz / wall, k * (city > 0.999f ? 0.f : 1.f));
+	}
+	if (terraced)
+	{
+		for (int i = 0; i < kSpots; ++i)
+		{
+			const Side& s = SideRoad(i);
+			if (x < std::min(s.x0, s.x1) - 18.f || x > std::max(s.x0, s.x1) + 18.f || y < std::min(s.y0, s.y1) - 18.f || y > std::max(s.y0, s.y1) + 18.f) { continue; }
+			struct P { float x, y; };
+			float t;
+			const float d = SegDist(P{s.x0, s.y0}, P{s.x1, s.y1}, x, y, t);
+			h = Lerp(Lerp(s.z0, s.z1, t), h, Smooth(3.4f, 18.f, d));
+		}
 	}
 	for (const Pad& p : kPads)
 	{
 		const float d = std::sqrt((x - p.x) * (x - p.x) + (y - p.y) * (y - p.y));
 		if (d < p.r + p.soft) { h = Lerp(p.z, h, Smooth(p.r, p.r + p.soft, d)); }
 	}
-	const int pool = PoolAt(x, y);
-	if (pool >= 0) { h = std::min(h, PoolLevel(pool) - 2.1f); }
-	return h * kM;
+	return h;
 }
+} // namespace
+
+float World::Height(float cx, float cy)
+{
+	const float x = cx / kM, y = cy / kM;
+	const float h = Land(x, y, true);
+	const int pool = PoolAt(x, y);
+	return (pool >= 0 ? std::min(h, PoolLevel(pool) - 2.1f) : h) * kM;
+}
+
+Lane SpotLane(int i) { const Side& s = SideRoad(i); return {Vec3(s.x0, s.y0, s.z0) * kM, Vec3(s.x1, s.y1, s.z1) * kM}; }
 
 void RoadLines(std::vector<std::vector<Vec3>>& out)
 {
@@ -192,6 +260,17 @@ Mat World::GroundMat(float cx, float cy, float cz, float up)
 			float t;
 			if (SegDist(a, b, x, y, t) < r.half - 1.2f + n) { return z > 236.f ? Mat::Snow : Mat::Earth; }
 		}
+	}
+	// Bare trodden ground inside a garrison.
+	for (int i = 0; i < kSpots; ++i)
+	{
+		const SiteSpot& s = Spot(i);
+		const float r = SpotRadius(s.size) - 5.f + n * 7.f;
+		if ((x - s.x) * (x - s.x) + (y - s.y) * (y - s.y) < r * r) { return Mat::Earth; }
+		const Side& l = SideRoad(i);
+		struct P { float x, y; };
+		float t;
+		if (SegDist(P{l.x0, l.y0}, P{l.x1, l.y1}, x, y, t) < 2.2f + n) { return z > 236.f ? Mat::Snow : Mat::Earth; }
 	}
 	const float dAsh = std::sqrt((x - 380.f) * (x - 380.f) + (y + 1260.f) * (y + 1260.f));
 	const bool ash = dAsh < 420.f + n * 160.f;

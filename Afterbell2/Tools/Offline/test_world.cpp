@@ -104,7 +104,7 @@ int main(int argc, char** argv)
 	{
 		const bool main = t.kind == ThingKind::RegionBell || t.kind == ThingKind::Lamp || t.kind == ThingKind::Winch || t.kind == ThingKind::Vent || t.kind == ThingKind::Chorister || t.kind == ThingKind::Evacuee
 			|| t.kind == ThingKind::LostSpirit || (t.kind == ThingKind::Resident && t.reach >= 200.f) || t.kind == ThingKind::TrialStone;
-		if (main && t.id != "path-keeper") { Walk(t.id, At(shrines[static_cast<int>(t.region)]), t.pos, t.reach + 60.f); }
+		if (main && t.id != "path-keeper" && t.camp < 0) { Walk(t.id, At(shrines[static_cast<int>(t.region)]), t.pos, t.reach + 60.f); }
 	}
 	return Done("world");
 }

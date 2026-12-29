@@ -13,7 +13,7 @@ struct Raid : Rig
 	bool seen = false;               // anybody ever knew
 	std::map<Ev, int> count;
 
-	Raid() : o(world.outposts.front())
+	explicit Raid(size_t which = 0) : o(world.outposts[which])
 	{
 		g.NewGame(); g.SkipIntro(); Run(0.2f);
 		for (size_t i = 0; i < world.outposts.size(); ++i) { if (&world.outposts[i] == &o) { id = kCamps + static_cast<int>(i); } }
@@ -111,6 +111,7 @@ void Layout()
 			for (const Vec3& b : g.beat.empty() ? std::vector<Vec3>{g.post} : g.beat) { std::vector<Vec3> way; Nav nav{r.world}; CHECKM(nav.Path(o.road[0], b, way, 130.f), "%s: nobody can walk to %.0f %.0f", n, b.x, b.y); }
 		}
 		CHECKM(captains == 1, "%s has %d captains", n, captains);
+		for (const Thing& t : r.world.things) { if (t.camp == static_cast<int>(&o - r.world.outposts.data())) { std::vector<Vec3> way; Nav nav{r.world}; CHECKM(nav.Path(o.road[0], t.pos, way, 200.f), "%s: nobody can visit %s, stopped at %.0f %.0f", n, t.name.c_str(), nav.best.x, nav.best.y); } }
 		for (const Vec3& v : {o.rope, o.chest, o.stand}) { std::vector<Vec3> way; Nav nav{r.world}; CHECKM(nav.Path(o.road[0], v, way, 175.f), "%s: %.0f %.0f is out of reach, best %.0f %.0f", n, v.x, v.y, nav.best.x, nav.best.y); }
 	}
 }
@@ -250,6 +251,65 @@ void Fall()
 	r.Warp({-222.f * kM, 141.f * kM, 600.f}, 0.f); r.Wait(1.f);
 	CHECKM(r.Alive() == 8 && p && p->out && !p->cut && !p->rang, "%d stand there again", r.Alive());
 }
+void Every(int shard, int shards)
+{
+	// The same life for every garrison: rounds, alarm, help from the road, victory, and what lies in the strongbox.
+	const size_t all = Raid().world.outposts.size();
+	CHECKM(all == 24, "%zu garrisons", all);
+	std::map<Region, int> sizes;
+	for (size_t i = 0; i < all; ++i)
+	{
+		if (static_cast<int>(i) % shards != shard) { continue; }
+		Raid r(i);
+		const Outpost& o = r.o;
+		const char* n = o.name.c_str();
+		r.d.invincible = true;
+		// Out of sight, a hundred metres up, she only keeps the place awake.
+		const auto Float = [&](float s) { for (float t = 0.f; t < s; t += 1.f / 60.f) { r.g.stride.pos = o.pos + Vec3(0.f, 0.f, 4600.f); r.g.stride.vel = {}; r.walk.s = r.g.stride; r.Step(); } };
+		Float(0.3f);
+		CHECKM(r.Alive() == static_cast<int>(o.guards.size()), "%s: %d of %zu are there", n, r.Alive(), o.guards.size());
+		std::map<int, Vec3> from; std::map<int, float> far;
+		for (const Fighter& f : r.d.foes) { if (f.encounter == r.id) { from[f.id] = f.pos; } }
+		for (int k = 0; k < 40; ++k) { Float(0.5f); for (const Fighter& f : r.d.foes) { if (f.encounter == r.id) { far[f.id] = std::max(far[f.id], Dist2D(f.pos, from[f.id])); CHECKM(std::fabs(f.pos.z - from[f.id].z) < 140.f, "%s: somebody of role %d fell from %.0f to %.0f", n, static_cast<int>(f.role), from[f.id].z, f.pos.z); } } }
+		CHECKM(!r.seen, "%s: they saw her in the clouds", n);
+		for (const Fighter& f : r.d.foes) { if (f.encounter == r.id) { if (f.beat.size() > 1) { CHECKM(far[f.id] > 500.f, "%s: a round of only %.0f cm", n, far[f.id]); } else { CHECKM(far[f.id] < 60.f, "%s: a post left by %.0f cm", n, far[f.id]); } } }
+
+		// In at the front, and standing there until the bell has rung and help has come.
+		r.Warp(OnLand(o.stand.x / kM, o.stand.y / kM), o.standYaw + 180.f);
+		float rang = -1.f, came = -1.f; int most = 0, close = 0;
+		for (float t = 0.f; t < 120.f; t += 1.f / 60.f)
+		{
+			r.Step();
+			const Post* p = r.g.PostOf(o);
+			if (p && p->rang && rang < 0.f) { rang = t; }
+			most = std::max(most, r.Alive());
+			close = 0; for (const Fighter& f : r.d.foes) { close += f.encounter == r.id && Dist2D(f.pos, r.g.stride.pos) < 1900.f ? 1 : 0; }
+			if (most > static_cast<int>(o.guards.size()) && came < 0.f) { came = t; }
+			if (came > 0.f && t > came + 40.f) { break; }
+		}
+		const int party = 3 + static_cast<int>(o.size), men = static_cast<int>(o.guards.size());
+		CHECKM(rang > 3.f && rang < 80.f, "%s: the bell rings after %.0f s", n, rang);
+		CHECKM(most == men + party, "%s: %d stand there with the relief, not %d", n, most, men + party);
+		int archers = 0; for (const Guard& g : o.guards) { archers += g.role == Role::Archer ? 1 : 0; }
+		CHECKM(close >= (men + party - archers) * 3 / 4, "%s: only %d of %d have reached her", n, close, men + party);
+
+		int help = 0; for (const Fighter& f : r.d.foes) { help += f.encounter == r.id && f.role == Role::None && Dist2D(f.pos, r.g.stride.pos) < 2600.f ? 1 : 0; }
+		CHECKM(help >= party - 1, "%s: only %d of %d came up the road to her", n, help, party);
+		if (talk) { for (const Fighter& f : r.d.foes) { if (f.encounter == r.id && f.role != Role::Archer && Dist2D(f.pos, r.g.stride.pos) >= 1900.f) { const Vec3 v = f.pos - o.pos; const float a = -o.standYaw * kDeg; std::printf("  %s: foe %d role %d at front %.1f right %.1f act %d aware %d errand %d\n", n, static_cast<int>(f.kind), static_cast<int>(f.role), (v.x * std::cos(a) - v.y * std::sin(a)) / kM, (v.x * std::sin(a) + v.y * std::cos(a)) / kM, static_cast<int>(f.act), f.aware, f.errand); } } const Vec3 me = r.g.stride.pos; std::printf("  she is at %.0f %.0f %.0f\n", me.x, me.y, me.z); }
+		// All of them down.
+		for (Fighter& f : r.d.foes) { if (f.encounter == r.id) { f.hp = 0.f; f.act = Act::Dead; f.t = 0.f; } }
+		r.Wait(9.f);
+		CHECKM(r.g.prog.freed.count(o.id) == 1, "%s is not free", n);
+		r.Warp(o.chest, o.chestYaw + 180.f); r.Wait(0.4f);
+		r.Press(Verb::Key); r.Wait(0.2f);
+		CHECKM(r.Press(Verb::Open), "%s: strongbox: %s", n, r.g.prompt.text.c_str());
+		r.Wait(0.2f);
+		CHECKM(r.g.prog.wardrobe.rank[static_cast<size_t>(o.region)][static_cast<size_t>(o.size)] >= 0, "%s: no armor in the strongbox", n);
+		bool stop = false; for (const auto& s : r.g.Stops()) { stop = stop || s.id == o.id; }
+		CHECKM(stop, "%s: no travel post", n);
+		++sizes[o.region];
+	}
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -263,5 +323,6 @@ int main(int argc, char** argv)
 	if (On("force")) { Force(); }
 	if (On("fall")) { Fall(); }
 	if (On("bell")) { Bell(false); Bell(true); }
+	if (!std::strncmp(part, "every", 5)) { Every(part[5] ? part[5] - '0' : 0, part[5] ? 4 : 1); }
 	return Done("camp");
 }

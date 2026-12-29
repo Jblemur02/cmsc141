@@ -109,13 +109,13 @@ void Game::Garrison(float dt)
 			const int n = 3 + static_cast<int>(o.size);
 			for (int k = 0; k < n; ++k)
 			{
-				Vec3 at = o.road[0] + YawDir(90.f * static_cast<float>(k)) * 130.f;
+				Vec3 at = o.road[0] + YawDir(90.f * static_cast<float>(k)) * (130.f + 120.f * static_cast<float>(k / 4));
 				const float z = probe->Ground(at + Vec3(0.f, 0.f, 200.f), 900.f);
 				if (z > -1e8f) { at.z = z; }
 				Fighter& f = *duel.Find(duel.AddFoe(k == 0 ? Foe::Halberdier : Foe::Watchman, at, DirYaw(o.pos - at), id, Scale()));
-				f.keep = true; f.beat = o.road; f.doubt = 0.9f; f.mind = Mind::Search; f.lead = f.goal = stride.pos;
+				f.keep = f.march = true; f.beat = o.road; f.doubt = 0.2f; f.mind = Mind::Search; f.lead = f.goal = stride.pos;
 			}
-			Say(NoteKind::Toast, o.name, "Relief has arrived.");
+			Say(NoteKind::Toast, o.name, "Relief is coming up the road.");
 		}
 
 		// The quay is won when the captain is down, the bell is silent and there is nothing left worth holding.
