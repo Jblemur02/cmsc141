@@ -762,6 +762,12 @@ void Game::StartTrial(const Thing& t)
 	if (trial.race)
 	{
 		if (t.id == "trial-crags") { trial.course = {OnLand(222.f, 960.f), OnLand(205.f, 1000.f), OnLand(196.f, 1050.f), OnLand(222.f, 1020.f), OnLand(250.f, 985.f), OnLand(237.f, 940.f)}; trial.limit = 60.f; }
+		else if (const auto own = std::find_if(world->routes.begin(), world->routes.end(), [&t](const Route& r) { return r.id == t.id; }); own != world->routes.end())
+		{
+			// A way of its own: every mark of the route is a flag. Time to run it, to climb what rises, and to look about once.
+			trial.course.assign(own->way.begin() + 1, own->way.end()); trial.limit = 30.f;
+			for (size_t i = 0; i + 1 < own->way.size(); ++i) { trial.limit += Dist2D(own->way[i], own->way[i + 1]) / 320.f + std::max(0.f, own->way[i + 1].z - own->way[i].z) / 90.f; }
+		}
 		else { const Route& r = world->routes[2]; trial.course = {r.way[2], r.way[3], r.way[4], r.way[5]}; trial.limit = 120.f; }
 	}
 	else { trial.limit = 240.f; }

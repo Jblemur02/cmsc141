@@ -25,6 +25,8 @@ Vec3 FarCentre(Region r);
 void FarRoads(std::vector<std::vector<Vec3>>& out);
 /** The reed beds of the delta and the lake. They hide a crouching man like those of the first shore. */
 void FarWild(World& w);
+/** What people built in the Orchard of Names, on the Mirror Coast and at Stillwater. Runs after everything on the first shore. */
+void FarOrchard(World& w); void FarMirror(World& w); void FarStillwater(World& w);
 /** The rim of the first shore is cleft where the aqueduct leaves it. This is the highest the ground may stand there. */
 float FarCleft(float x, float y);
 } // namespace ab
