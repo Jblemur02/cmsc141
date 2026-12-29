@@ -350,7 +350,7 @@ void Screens::Hud(float dt, Game& g)
 				const float half = 150.f, mid = x + bw * 0.5f;
 				canvas.Text(mid, y + 27.f, 21.f, sign.text, kPaper, Align::Centre, Face::Bold, true);
 				if (sign.part > 0.f) { canvas.Box(mid - half, y + 54.f, half * 2.f, 4.f, kNight.Dim(0.8f)); canvas.Box(mid - half * Clamp01(sign.part), y + 54.f, half * 2.f * Clamp01(sign.part), 4.f, kSky); }
-				for (int i = 0; i < sign.pips; ++i) { canvas.Disc(mid + half + 24.f + 20.f * static_cast<float>(i), y + 39.f, 6.f, i < sign.lit ? kSky : kFaint.Dim(0.6f)); }
+				for (int i = 0; i < sign.pips; ++i) { canvas.Disc(mid + half + 24.f + 20.f * static_cast<float>(i), y + 39.f, 6.f, i < sign.lit ? kSky : kDim.Dim(0.7f)); }
 			}
 		}
 	}

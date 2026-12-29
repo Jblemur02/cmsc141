@@ -428,7 +428,7 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 		s.damage *= f.hitScale;
 		if (s.shape == Shape::Shot)
 		{
-			if (t0 > s.t0) { continue; }
+			if (t0 > s.t0 || t1 <= s.t0) { continue; }   // once, also when a step ends exactly on it
 			const Vec3 muzzle = f.pos + Vec3(0.f, 0.f, f.height * 0.62f) + YawDir(f.yaw) * (f.radius + 20.f);
 			const Vec3 aim = hero.pos + Vec3(0.f, 0.f, 95.f) + hero.vel * (Dist(hero.pos, f.pos) / std::max(s.speed, 1.f) * 0.35f) - muzzle;
 			Fire(s, muzzle, DirYaw(aim), std::atan2(aim.z, Len2D(aim)) / kDeg, false, f.id, f.serial);

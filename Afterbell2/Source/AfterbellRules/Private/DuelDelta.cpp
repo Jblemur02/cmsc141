@@ -221,8 +221,7 @@ void FarB::Aim(Duel& d, const Vec3& move)
 bool FarB::Strikes(Duel& d, Fighter& f, const Strike& s, float t0, float t1)
 {
 	if (!Mine(f.boss) || s.damage > 0.f) { return false; }
-	(void)t1;
-	if (DeltaIs(f.mv, "graft_windfall") && t0 <= s.t0)
+	if (DeltaIs(f.mv, "graft_windfall") && t0 <= s.t0 && t1 > s.t0)
 	{
 		// Three windfalls: one where she stands and two beside her, never more than six on the ground.
 		const float turn = d.rng.R(0.f, 360.f);
@@ -357,7 +356,7 @@ void FarB::Lens(Duel& d, Fighter& f, float dt)
 	{
 		z.glare = 0.f;
 		if (f.act != Act::Free || z.wait > 0.f) { return; }
-		for (const Prop& p : d.props) { if (p.kind == PropKind::Reflector && Dist2D(p.pos, d.hero.pos) > 2300.f) { return; } } // never when the shadow cannot be reached in time
+		for (const Prop& p : d.props) { if (p.kind == PropKind::Reflector && Dist2D(p.pos, d.hero.pos) > 1700.f) { return; } } // never when the shadow cannot be reached in time
 		int at = 0;
 		const Move& m = DeltaMoveOf(f.boss, "lens_noon", at);
 		z.shade = 0.f;

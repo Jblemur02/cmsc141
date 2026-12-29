@@ -71,7 +71,7 @@ void AddDeltaBosses(std::vector<BossDef>& b)
 			{DeltaMv("graft_bough", Clip::Overhead, Cue::Flash, 2.10f, 200.f, 170.f, {DeltaDisc(1.16f, 1.30f, 320.f, 230.f, 29.f, 52.f, U | H)}), 60.f, 760.f, 1.3f, 0},
 			{DeltaMv("graft_windfall", Clip::Raise, Cue::Chant, 1.90f, 0.f, 120.f, {DeltaMoment(0.90f, 0.95f)}), 0.f, 2600.f, 1.7f, 1}});
 
-	DeltaGuardian(b, Boss::WaxNotary, "The seal on his chest matches his stance. Break the stand with the same mark and the deed is void. Any other mark burns you and binds him.",
+	DeltaGuardian(b, Boss::WaxNotary, "The mark above his hat is the clause he fights by. Break the stand that bears the same mark and the deed is void. Any other one burns you and binds him.",
 		1500.f, 230.f, 58.f, 250.f, 350.f, false, 330.f, 0.95f,
 		{{DeltaMv("notary_strike", Clip::SlashDown, Cue::RaisedElbow, 1.65f, 260.f, 230.f, {DeltaArc(0.60f, 0.74f, 100.f, -60.f, 340.f, 14.f, 22.f), DeltaArc(1.02f, 1.16f, -100.f, 60.f, 350.f, 15.f, 24.f)}), 0.f, 520.f, 3.f, 0},
 			{DeltaMv("notary_point", Clip::Thrust, Cue::TwoTaps, 1.50f, 400.f, 230.f, {DeltaThr(0.74f, 0.86f, 420.f, 46.f, 19.f, 30.f)}), 180.f, 1000.f, 2.4f, 0},

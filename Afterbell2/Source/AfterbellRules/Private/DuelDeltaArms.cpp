@@ -208,7 +208,7 @@ void FarB::Release(Duel& d, const HeroInput& in)
 	const float yaw = f ? DirYaw(f->pos - d.hero.pos) : in.aimYaw;
 	const int n = d.arms.shards;
 	Strike s = DeltaBlow(Shape::Shot, 2600.f, std::max(12.f, d.arms.shardForce / static_cast<float>(n) * 2.f) * d.ModValue(ModEffect::AwakenDamage, 1.f), 10.f, SF_None, 160.f);
-	s.shots = n; s.spread = n > 1 ? std::min(6.f, 40.f / static_cast<float>(n)) : 0.f; s.speed = 2600.f;
+	s.shots = n; s.spread = n > 1 ? std::min(4.f, 24.f / static_cast<float>(n)) : 0.f; s.speed = 2600.f;
 	const float pitch = f ? std::atan2(f->pos.z + f->height * 0.5f - (d.hero.pos.z + 115.f), std::max(Dist2D(f->pos, d.hero.pos), 1.f)) / kDeg : 0.f;
 	const size_t old = d.shots.size();
 	d.Fire(s, d.hero.pos + Vec3(0.f, 0.f, 115.f) + YawDir(yaw) * 45.f, yaw, pitch, true, 0, d.nextSerial++);

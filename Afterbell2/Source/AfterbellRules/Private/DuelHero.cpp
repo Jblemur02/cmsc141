@@ -269,7 +269,7 @@ void Duel::HeroStrikes(float t0, float t1)
 		const bool first = t0 <= s.t0;
 		if (s.shape == Shape::Shot)
 		{
-			if (!first) { continue; }
+			if (!first || t1 <= s.t0) { continue; }
 			const Fighter* f = Find(lockId);
 			float pitch = in_pitch;
 			if (f && f->Alive()) { pitch = std::atan2(f->pos.z + f->height * 0.55f - (hero.pos.z + 120.f), std::max(Dist2D(f->pos, hero.pos), 1.f)) / kDeg; }
