@@ -323,10 +323,12 @@ void Handle(Builder& b, Mat m, float x0, float x1, float r) { Rod(b, m, {x0, 0.f
 void Shaft(Builder& b, Mat m, float x0, float x1, float r) { Rod(b, m, {x0, 0.f, 0.f}, {x1, 0.f, 0.f}, r, r, 10); for (float x = x0 + 14.f; x < x1; x += 34.f) { Rod(b, Mat::Bronze, {x, 0.f, 0.f}, {x + 2.6f, 0.f, 0.f}, r + 0.7f, r + 0.7f, 10); } }
 void Tassel(Builder& b, float x) { Rod(b, Mat::ClothRed, {x, 0.f, -1.f}, {x, 0.6f, -13.f}, 0.5f, 0.5f, 5); b.Ball(Mat::ClothRed, {x, 0.6f, -14.f}, {1.6f, 1.6f, 1.8f}, 7, 5); Loft(b, Mat::ClothRed, {{-14.f, 1.f, 1.f, x, 0.6f}, {-19.f, 2.2f, 2.2f, x, 0.8f}, {-29.f, 2.8f, 2.8f, x, 1.f}}, 10, 5, 0.25f); }
 
+#include "FiguresDelta.inc"
+
 bool ReedGear(Gear g, Builder& b);
 void MakeGear(Gear g, Builder& b)
 {
-	if (ReedGear(g, b)) { return; }
+	if (ReedGear(g, b) || DeltaGear(g, b)) { return; }
 	switch (GripOf(g))
 	{
 	case Gear::Refrain:
@@ -529,12 +531,8 @@ std::vector<FigureDef> MakeFigures()
 		Extra(d, Joint::Pelvis, [](Builder& b) { b.Lantern({10.f, 21.f, 2.f}, 0.34f); });
 	}
 	ReedFigures(Def);
+	DeltaFigures(Def);
 	for (const Measured& m : kPeople) { all[static_cast<size_t>(m.look)].p = m.p; }
-	// Until each has a body of its own, the guardians of the far shore borrow one.
-	{
-		const std::pair<Look, Look> lent[] = {{Look::Graftmother, Look::AntlerKing}, {Look::WaxNotary, Look::Chanter}, {Look::Lensmaker, Look::GlassDancer}, {Look::ReefKnight, Look::Bellkeeper}, {Look::Archivist, Look::LastFerryman}, {Look::KeeperOfFares, Look::MuteChoir}};
-		for (const auto& [to, from] : lent) { all[static_cast<size_t>(to)] = all[static_cast<size_t>(from)]; }
-	}
 	for (FigureDef& d : all) { for (KitMesh& m : d.parts) { m.id = d.id; Bound(m); } }
 	return all;
 }
@@ -548,7 +546,7 @@ const KitMesh& GetGear(Gear g)
 #define AB_ARM(Code, ...) #Code,
 #include "ab/Arms.inc"
 #undef AB_ARM
-			"WatchSword", "Halberd", "Sling", "Censer", "TowerShield", "Hook", "Halo", "Arrow"};
+			"WatchSword", "Halberd", "Sling", "Censer", "TowerShield", "Hook", "Halo", "Arrow", "ReefPike", "Ledger"};
 		std::vector<KitMesh> v(static_cast<size_t>(kGears));
 		for (int i = 0; i < kGears; ++i) { Builder b; MakeGear(static_cast<Gear>(i), b); KitMesh& m = v[static_cast<size_t>(i)]; m.id = names[i]; m.parts = std::move(b.parts); Bound(m); }
 		return v;

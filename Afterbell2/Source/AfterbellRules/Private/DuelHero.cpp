@@ -1,5 +1,5 @@
 // The player's half of a fight: buffer, chains, defence, pincer, awakenings and spirit arts.
-#include "ab/Duel.h"
+#include "DuelDelta.h"
 #include "Reed.h"
 
 namespace ab
@@ -35,7 +35,7 @@ Move Duel::AltFinisher(Weapon w)
 	Move m = GetWeapon(w).finisher;
 	const float end = m.LastHit();
 	const float dmg = m.strikes.back().damage;
-	if (ReedAlt(w, m)) { return m; }
+	if (ReedAlt(w, m) || FarB::Finisher(w, m)) { return m; }
 	switch (KinOf(w))
 	{
 	case Weapon::Refrain: case Weapon::ShardRapier: case Weapon::BriarSpear:
@@ -113,6 +113,7 @@ bool Duel::HeroBegin(const Move& m, const HeroInput& in, bool heavy, bool finish
 	if (!f || !f->Alive()) { f = Find(PickTarget(hero.pos, Len2D(in.move) > 0.3f ? DirYaw(in.move) : hero.yaw, HeroMoveReach() + 260.f)); }
 	if (f && f->Alive()) { hero.yaw = DirYaw(f->pos - hero.pos); }
 	else if (Len2D(in.move) > 0.3f) { hero.yaw = DirYaw(in.move); }
+	FarB::Aim(*this, in.move);
 	const bool counter = hero.sinceParry < 0.6f;
 	HeroEnter(Act::Attack, m.total);
 	hero.custom = m;
@@ -224,6 +225,7 @@ void Duel::StartAwaken()
 	tide = hero.pos;
 	wireLast = -1;
 	prismDecoy = -1;
+	FarB::Wake(*this);
 	HeroEnter(Act::Awaken, 0.42f);
 	if (tideSet) { AddProp(PropKind::TideMark, hero.pos, 40.f, 180.f, 1.f, hero.awakeMax); }
 	if (hero.awakeWeapon == Weapon::FrostShield) { AddProp(PropKind::Barrier, hero.pos + YawDir(hero.yaw) * 160.f, 210.f, 260.f, 1.f, hero.awakeMax); }
@@ -239,6 +241,7 @@ void Duel::EndAwaken(bool chorus)
 	resonant = false;
 	ReedRest(w == Weapon::LedgerBow);
 	for (Prop& p : props) { if (p.kind == PropKind::Barrier || p.kind == PropKind::WireAnchor || p.kind == PropKind::TideMark || p.kind == PropKind::Pillar) { p.life = std::min(p.life, 0.05f); } }
+	FarB::Sleep(*this);
 	if (chorus)
 	{
 		float at = 0.12f;
@@ -269,7 +272,7 @@ void Duel::HeroStrikes(float t0, float t1)
 		const bool first = t0 <= s.t0;
 		if (s.shape == Shape::Shot)
 		{
-			if (!first) { continue; }
+			if (!first || t1 <= s.t0) { continue; }
 			const Fighter* f = Find(lockId);
 			float pitch = in_pitch;
 			if (f && f->Alive()) { pitch = std::atan2(f->pos.z + f->height * 0.55f - (hero.pos.z + 120.f), std::max(Dist2D(f->pos, hero.pos), 1.f)) / kDeg; }
@@ -308,6 +311,7 @@ void Duel::HeroStrikes(float t0, float t1)
 			if (hero.finisherMove) { dmg *= ModValue(ModEffect::FinisherDamage, 1.f); }
 			if (!HurtFoe(f, s, hero.pos, hero.serial, static_cast<int>(i), false, dmg, 1.f)) { continue; }
 			finisherLanded = finisherLanded || (s.flags & SF_Finisher) != 0;
+			FarB::Pierce(*this, f, s, hpBefore - f.hp);
 			lastHitFoe = f.id;
 			if (f.hp < hpBefore) { ++chainHits; }
 			if (s.flags & SF_Heavy)
@@ -342,6 +346,7 @@ void Duel::AwakenTick(float dt, const HeroInput& in)
 	if (hero.awake <= 0.f) { return; }
 	hero.awake -= dt;
 	if (hero.awake <= 0.f) { hero.awake = 0.001f; EndAwaken(false); return; }
+	FarB::Awake(*this, dt, in);
 	if (hero.awakeWeapon == Weapon::FrostShield)
 	{
 		for (Prop& p : props)
@@ -682,6 +687,7 @@ void Duel::HeroStart(const HeroInput& in)
 				rewindT = d >= 800.f ? 0.f : 9.f;
 				for (Prop& p : props) { if (p.kind == PropKind::TideMark) { p.life = 0.05f; } }
 			}
+			else { FarB::Again(*this); }
 			used = true;
 			break;
 		}
@@ -837,7 +843,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 			const Fighter* f = Find(lockId);
 			if (!f || !f->Alive()) { f = Find(PickTarget(hero.pos, hero.yaw, 500.f)); }
 			if (f && speed > 0.f && Dist2D(f->pos, hero.pos) < f->radius + hero.radius + 55.f) { speed = 0.f; }
-			if (f && hero.t < m.FirstHit()) { hero.yaw += Clamp(Wrap180(DirYaw(f->pos - hero.pos) - hero.yaw), -420.f * dt, 420.f * dt); }
+			if (f && hero.t < m.FirstHit() && delta.aim < 0) { hero.yaw += Clamp(Wrap180(DirYaw(f->pos - hero.pos) - hero.yaw), -420.f * dt, 420.f * dt); }
 			hero.vel = YawDir(hero.yaw) * speed;
 		}
 		HeroStrikes(t0, hero.t);
@@ -850,6 +856,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 			const int kind = hero.heavyMove ? (hero.finisherMove ? 4 : 3) : std::max(0, hero.combo - 1) % 3;
 			if (hero.awake > 0.f) { cuts.push_back({hero.Current(), kind}); if (cuts.size() > 3) { cuts.erase(cuts.begin()); } }
 			const Vec3 fwd = YawDir(hero.yaw);
+			FarB::Cut(*this, in);
 			if (hero.Awake(Weapon::Refrain) && !hero.heavyMove && hero.finisherMove)
 			{
 				Later l;
@@ -1100,6 +1107,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 		if (Has(Ability::SecondBreath) && !secondBreath && hero.hp < hero.MaxHp(*book) * 0.3f) { secondBreath = true; HealUp(16.f * Mul(Stat::Healing)); Emit(Ev::HealDone, hero.pos, {}, hero.heals, 1); }
 		if ((s.flags & SF_Heavy) && Has(Ability::BorrowedForce)) { borrowed = 3.f; }
 		if (hero.Awake(Weapon::CinderMaul)) { hero.stored = std::min(hero.stored + s.damage * 1.5f, 160.f); }
+		FarB::Parry(*this, by, from, shot);
 		if ((s.flags & SF_Heavy) && Four(ArmorSet::Kilnplate)) { hero.infuse = std::max(hero.infuse, 4.f); hero.infused = Element::Fire; Emit(Ev::Burn, hero.pos + Vec3(0.f, 0.f, 130.f), {}, -1); }
 		if (by && !shot && Four(ArmorSet::ReefGuard) && (raining || hero.wading)) { by->chill = std::max(by->chill, by->IsBoss() ? 2.f : 4.f); }
 		if (shot)
@@ -1157,6 +1165,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 	cleanChain = false;
 	if (guarding && !unblock)
 	{
+		if (FarB::Block(*this, s, shot)) { return; }
 		if (resonant && hero.awake > 0.f && !(s.flags & SF_Heavy))
 		{
 			resonant = false;

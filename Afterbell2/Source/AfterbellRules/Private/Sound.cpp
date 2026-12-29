@@ -143,13 +143,21 @@ const std::vector<Partial> kStone = {{1.f, 1.f, 0.035f}, {1.71f, 0.7f, 0.03f}, {
 const std::vector<Partial> kChina = {{1.f, 0.8f, 0.10f}, {2.31f, 0.7f, 0.12f}, {3.9f, 0.5f, 0.09f}, {6.1f, 0.35f, 0.06f}, {8.3f, 0.2f, 0.04f}};
 const std::vector<Partial> kGlass = {{1.f, 0.6f, 0.22f}, {2.76f, 0.7f, 0.26f}, {5.4f, 0.45f, 0.18f}, {8.9f, 0.25f, 0.1f}};
 const std::vector<Partial> kString = {{1.f, 1.f, 0.12f}, {2.f, 0.5f, 0.09f}, {3.f, 0.3f, 0.06f}};
+// Green wood that gives, warm wax, a branch of coral, a sheaf of paper, a purse.
+const std::vector<Partial> kSap = {{1.f, 1.f, 0.09f}, {1.42f, 0.6f, 0.07f}, {2.2f, 0.35f, 0.03f}, {3.7f, 0.15f, 0.015f}};
+const std::vector<Partial> kWax = {{1.f, 1.f, 0.05f}, {1.31f, 0.8f, 0.04f}, {1.9f, 0.25f, 0.02f}};
+const std::vector<Partial> kCoral = {{1.f, 0.7f, 0.03f}, {1.83f, 0.8f, 0.045f}, {3.3f, 0.6f, 0.03f}, {5.6f, 0.4f, 0.02f}, {7.1f, 0.3f, 0.015f}};
+const std::vector<Partial> kPaper = {{1.f, 0.5f, 0.02f}, {2.2f, 0.4f, 0.015f}, {4.7f, 0.3f, 0.012f}};
+const std::vector<Partial> kCoin = {{1.f, 0.5f, 0.30f}, {1.47f, 0.7f, 0.34f}, {2.09f, 0.6f, 0.26f}, {2.56f, 0.4f, 0.22f}, {3.6f, 0.3f, 0.14f}};
 const std::vector<Family>& Families()
 {
 	static const std::vector<Family> f = {
 		{"steel", 1320.f, 1.f, 0.55f, 3600.f, 0.55f, &kBlade}, {"bronze", 415.f, 1.3f, 0.8f, 1500.f, 0.3f, &kBronze}, {"wire", 2350.f, 0.7f, 0.25f, 6200.f, 0.7f, &kBlade},
 		{"wood", 290.f, 1.f, 0.7f, 1200.f, 0.45f, &kWood}, {"wind", 620.f, 0.5f, 0.2f, 2400.f, 1.5f, &kString}, {"porcelain", 1650.f, 1.f, 0.4f, 4800.f, 0.5f, &kChina},
 		{"iron", 235.f, 0.8f, 1.1f, 900.f, 0.4f, &kBronze}, {"stone", 175.f, 1.f, 1.3f, 700.f, 0.8f, &kStone}, {"glass", 2100.f, 1.f, 0.2f, 7400.f, 0.4f, &kGlass},
-		{"ice", 980.f, 0.8f, 0.8f, 5200.f, 0.7f, &kGlass}, {"string", 340.f, 1.f, 0.5f, 2600.f, 0.35f, &kString}, {"water", 132.f, 1.6f, 1.f, 1000.f, 1.8f, &kString}};
+		{"ice", 980.f, 0.8f, 0.8f, 5200.f, 0.7f, &kGlass}, {"string", 340.f, 1.f, 0.5f, 2600.f, 0.35f, &kString}, {"water", 132.f, 1.6f, 1.f, 1000.f, 1.8f, &kString},
+		{"sap", 208.f, 1.1f, 0.6f, 1700.f, 1.0f, &kSap}, {"wax", 118.f, 1.2f, 1.4f, 480.f, 0.5f, &kWax}, {"coral", 760.f, 1.1f, 0.9f, 3100.f, 1.2f, &kCoral},
+		{"paper", 540.f, 0.4f, 0.15f, 5600.f, 1.9f, &kPaper}, {"coin", 2780.f, 1.2f, 0.5f, 6600.f, 0.3f, &kCoin}};
 	return f;
 }
 const char* const kCues[] = {"none", "elbow", "taps", "lowbell", "crouch", "inhale", "arms", "draw", "chant", "dive", "scrape", "flash", "fan", "stomp"};
@@ -412,7 +420,7 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::HealStart: return H("cue_fan", 0.4f, 1.2f, true);
 	case Ev::HealDone: return H("heal", 0.9f, 1.f, true);
 	case Ev::Art: return H("art", 0.85f);
-	case Ev::Mark: return H("mark", 0.7f);
+	case Ev::Mark: return e.tag == std::string_view("page") ? H("hit_paper", 0.8f, 1.1f) : H("mark", 0.7f);
 	case Ev::Reveal: return H("reveal", 0.8f);
 	case Ev::PropHit: return H("hit_stone", 0.8f);
 	case Ev::PropBroken: return H("break");
@@ -447,7 +455,7 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::Found: return H("found", 0.8f);
 	case Ev::Slay: return H("takedown", 0.7f, e.tag == std::string_view("knock") ? 0.85f : 1.f);
 	case Ev::Toss: return H("toss", 0.6f);
-	case Ev::Clack: return H("clack", 0.9f);
+	case Ev::Clack: return e.tag == std::string_view("coin") ? H("hit_coin", 0.7f, e.b ? 1.25f : 1.f) : H("clack", 0.9f);
 	case Ev::Alarm: return H("alarm", 1.f);
 	default: return {};
 	}

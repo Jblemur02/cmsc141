@@ -73,6 +73,7 @@ private:
 	Body& Take(int key, Look look);
 	void Ghost(const Game& g, const Event& e);
 	void Reed(const Game& g);
+	void Delta(const Game& g);
 	int ghosts = 0;
 };
 } // namespace ab

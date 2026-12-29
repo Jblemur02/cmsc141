@@ -64,7 +64,8 @@ struct Event
 enum class PropKind : uint8_t
 {
 	WebAnchor, DeadTree, ChainLink, Vent, Slab, Pillar, WireAnchor, Decoy, SaltWard, Barrier, RainMark, TideMark,
-	Basket, Omen, Beast, Crack, Rubble, Cage, Ridge, Count
+	Basket, Omen, Beast, Crack, Rubble, Cage, Ridge,
+	Root, SealStand, SunLamp, Reflector, AnchorFoot, Page, Briar, Thorn, Trace, Count
 };
 struct Prop
 {
@@ -235,8 +236,44 @@ struct BossFight
 	bool hanging = false, chained = false, rematch = false;
 	const char* line = "";           // why a guardian stands open, or why a blow did nothing
 	float lineT = 0.f;               // seconds left to read it
+	int pose = 0;                    // a stance that says what he will allow, see DeltaStance
 	bool Active() const { return fighter >= 0; }
 };
+
+/**
+ * What the guardians of the Orchard, the Mirror Coast and Stillwater keep between two blows. One of them fights at a time,
+ * so they share it. `mode` is the Notary's clause, the Knight's tide or what the Keeper's hands are doing.
+ */
+struct DeltaFight
+{
+	int mode = 0;
+	float t = 0.f, wait = 9.f;       // time in this mode, and until the next round
+	float tide = 1.f;                // 1 high water, 0 the sand is bare
+	float turn = 1.f;                // which way the reflector travels, slowing to 0 before it turns back
+	float shade = 0.f, glare = 0.f;  // seconds of this noon she stood in the shadow, and how long it has burned
+	int hand = 0;                    // which hand holds the coin: 0 left, 1 right
+	int pass = 0, passes = 0;        // of this shuffle
+	bool hop = false;                // the coin of this pass comes back to the hand it left
+	int pages = 0, caught = 0, copies = 0;
+	int lit = 0, cut = 0;            // roots of this round
+	Move last[2], copy;              // her last two different cuts, and his way of writing one down
+	float sinceSeal = 9.f;
+	int aim = -1;                    // the prop her swing is meant for
+};
+/** What the trophies of those six keep while they are awake. */
+struct DeltaArms
+{
+	float stamp = 0.f;               // Signet: the blow that waits for a parry
+	int shards = 0;                  // Breakwater
+	float shardForce = 0.f, held = 0.f;
+	int pierced = -1;                // Noon: the last foe on the point
+	int trace = -1;                  // Marginalia: the line in the air
+	int count = 0;                   // towards the mastery trial
+	std::vector<int> thorned;        // New Growth: who has been caught
+	bool dragged = false;
+};
+/** One line under a guardian's bar: what his own rule is doing right now. */
+struct BossSign { const char* text = ""; float part = 0.f; int pips = 0, lit = 0; };
 
 class AFTERBELLRULES_API Duel
 {
@@ -251,6 +288,8 @@ public:
 	BossFight boss;
 	ReedFight reed;                // the six guardians and weapons of DuelReed.cpp
 	ReedArms reedArms;
+	DeltaFight delta;
+	DeltaArms arms;
 	bool invincible = false;         // practice and debug only
 	bool raining = false;            // open ground is wet
 	bool freezing = false, scorching = false;   // blows struck in the snow chill, spells in the ash burn
@@ -300,8 +339,13 @@ public:
 	float Sees(const Fighter& f) const;
 	/** Someone was seen or heard at `at`: everyone in the encounter goes to look. */
 	void Warn(int encounter, const Vec3& at, float doubt);
+	/** What the HUD says under the bar. Empty for the first shore, whose rules show on the body alone. */
+	BossSign Sign() const;
+	/** The Lensmaker's noon does not reach here. */
+	bool Shaded(const Vec3& p) const;
 
 private:
+	friend struct FarB;              // DuelDelta.h: six guardians of the second shore and their arms
 	void Sub(float dt, const HeroInput& in);
 	void HeroTick(float dt, const HeroInput& in);
 	void HeroStart(const HeroInput& in);

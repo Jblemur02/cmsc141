@@ -129,6 +129,45 @@ int main()
 		for (int f = 0; f < 300; ++f) { if (f == 150) { in.pos = {50000.f, -20000.f, 900.f}; } in.vel = {600.f, 0.f, 0.f}; in.pos.x += 10.f; a.Tick(1.f / 60.f, in); for (const Ribbon& r : a.scarf) { for (const Vec3& p : r.p) { worst = std::max(worst, Dist(p, in.pos)); low = std::min(low, p.z - in.pos.z); } } }
 		CHECKM(worst < 330.f && low > -1.f, "scarf stays attached (%.0f cm, %.1f)", static_cast<double>(worst), static_cast<double>(low));
 	}
+	// The six guardians of the Orchard, the Mirror Coast and Stillwater: as big as their rules say, told apart by outline, and their stances readable.
+	{
+		constexpr Boss mine[6] = {Boss::Graftmother, Boss::WaxNotary, Boss::Lensmaker, Boss::ReefKnight, Boss::Archivist, Boss::KeeperOfFares};
+		std::vector<std::vector<float>> outline;
+		for (const Boss b : mine)
+		{
+			const BossDef& def = GetBoss(b); const FigureDef& d = GetFigure(LookOf(b));
+			Animator a; a.Reset(LookOf(b)); PoseInput in; in.main = d.main; in.off = d.off; in.hands = d.hands; Settle(a, in, 1.f);
+			float top = 0.f, low = 0.f; std::vector<float> wide(36, 0.f), reach; // left, right and to the front and back, every 40 cm
+			for (size_t k = 0; k < d.parts.size(); ++k) { for (const MeshPart& p : d.parts[k].parts) { for (const Vec3& v : p.pos) { const Vec3 w = a.joints[k].Apply(v); top = std::max(top, w.z); low = std::min(low, w.z); reach.push_back(Len2D(w)); const size_t row = static_cast<size_t>(Clamp(w.z / 40.f, 0.f, 11.f)); wide[row] = std::max(wide[row], w.y); wide[row + 12] = std::max(wide[row + 12], -w.y); wide[row + 24] = std::max(wide[row + 24], std::fabs(w.x)); } } }
+			std::sort(reach.begin(), reach.end()); const float body = reach[reach.size() / 2];
+			CHECKM(top > def.height * 0.82f && top < def.height * 1.45f && low > -14.f, "%s stands %.0f of %.0f cm, lowest %.0f", def.id, static_cast<double>(top), static_cast<double>(def.height), static_cast<double>(low));
+			CHECKM(body > def.radius * 0.3f && body < def.radius * 1.35f, "%s is %.0f of %.0f cm about", def.id, static_cast<double>(body), static_cast<double>(def.radius));
+			CHECKM(!d.modelled && (d.main != Gear::None || b == Boss::KeeperOfFares), "%s holds his own", def.id);
+			outline.push_back(wide);
+			// Each blow is announced with the body: before the warning is over the hands or the head are somewhere else.
+			for (const BossMove& m : def.moves)
+			{
+				if (m.move.cue == Cue::None) { continue; }
+				Animator w; w.Reset(LookOf(b)); in.act = Act::Free; in.move = nullptr; in.t = 0.f; Settle(w, in, 1.f);
+				const Vec3 h0 = At(w, Joint::HandR).pos, l0 = At(w, Joint::HandL).pos, c0 = At(w, Joint::Head).pos;
+				in.act = Act::Attack; in.move = &m.move; in.hold = m.move.total; in.t = 0.f;
+				const float first = m.move.strikes.empty() ? m.move.total * 0.5f : m.move.FirstHit();
+				while (in.t < first * 0.6f) { in.t += 1.f / 60.f; w.Tick(1.f / 60.f, in); }
+				const float moved = Dist(h0, At(w, Joint::HandR).pos) + Dist(l0, At(w, Joint::HandL).pos) + Dist(c0, At(w, Joint::Head).pos);
+				CHECKM(moved > 40.f, "%s gives %s away by %.0f cm", def.id, m.move.id, static_cast<double>(moved));
+				in.act = Act::Free; in.move = nullptr; in.t = 0.f;
+			}
+		}
+		float least = 1e9f; size_t pi = 0, pj = 0;
+		for (size_t i = 0; i < outline.size(); ++i) { for (size_t j = i + 1; j < outline.size(); ++j) { float sum = 0.f; for (size_t k = 0; k < 36; ++k) { sum += std::fabs(outline[i][k] - outline[j][k]); } if (sum < least) { least = sum; pi = i; pj = j; } } }
+		CHECKM(least > 140.f, "no two of the six share an outline (closest %zu and %zu: %.0f cm)", pi, pj, static_cast<double>(least));
+		// What a stance says must be seen in the hands or in the feet.
+		const auto Pose = [](Boss b, int stance) { Animator a; const FigureDef& d = GetFigure(LookOf(b)); a.Reset(LookOf(b)); PoseInput in; in.main = d.main; in.off = d.off; in.hands = d.hands; in.stance = stance; Settle(a, in, 1.f); return a; };
+		const auto Apart = [](const Animator& a, const Animator& b) { float sum = 0.f; for (const Joint k : {Joint::HandL, Joint::HandR, Joint::FootL, Joint::FootR, Joint::Head}) { sum += Dist(At(a, k).pos, At(b, k).pos); } return sum; };
+		const Animator cut = Pose(Boss::WaxNotary, 3), press = Pose(Boss::WaxNotary, 4), read = Pose(Boss::WaxNotary, 5);
+		CHECKM(Apart(cut, press) > 60.f && Apart(press, read) > 60.f && Apart(cut, read) > 60.f, "three clauses, three stances (%.0f %.0f %.0f)", static_cast<double>(Apart(cut, press)), static_cast<double>(Apart(press, read)), static_cast<double>(Apart(cut, read)));
+		CHECKM(Apart(Pose(Boss::KeeperOfFares, 0), Pose(Boss::KeeperOfFares, 1)) > 50.f && Apart(Pose(Boss::ReefKnight, 0), Pose(Boss::ReefKnight, 2)) > 40.f, "shut hands and a held foot are seen");
+	}
 	for (int f = 0; f <= static_cast<int>(Foe::Copy); ++f) { const FigureDef& d = GetFigure(LookOf(static_cast<Foe>(f))); CHECKM(d.modelled || d.Triangles() > 200, "foe %d has a figure", f); }
 	return Done("figure");
 }
