@@ -90,6 +90,7 @@ void Screens::Compass(const Game& g)
 	};
 	for (const Thing& t : g.world->things) { if (t.kind == ThingKind::Shrine && Dist2D(t.pos, me) < 30000.f && g.prog.shrines.count(t.id)) { mark(t.pos, kTeal, 4, false); } }
 	for (const Pin& p : g.prog.pins) { if (Dist2D(p.pos, me) < 60000.f) { mark(p.pos, kSky, 3, false); } }
+	for (const Hearsay& s : g.hearsay) { if (Dist2D(s.pos, me) > 1500.f) { mark(s.pos, kDim.Dim(Clamp01(s.left * 0.1f)), 5, true); } }
 	if (g.steed.Out() && !g.Riding()) { mark(g.steed.marked ? g.steed.goal : g.steed.pos, kPaper, 0, g.steed.marked); }
 	if (!g.prog.tracked.empty()) { int n = 0; for (const Vec3& p : g.quests.Markers(g.prog.tracked)) { if (n++ < 3) { mark(p, kBronze, 4, n == 1); } } }
 }
@@ -366,6 +367,8 @@ void Screens::Hud(float dt, Game& g)
 		canvas.Text(x + kw + 18.f, y + 1.f, 27.f, g.prompt.text, g.prompt.verb == Verb::Asleep ? kDim : kPaper, Align::Left, Face::Bold);
 	}
 	Sneak(g);
+	Captions(g);
+	Barter(g);
 	Stirrup(g);
 	Dial(g);
 	if (g.phase == Phase::Dead)

@@ -95,6 +95,8 @@ private:
 	void Stirrup(const Game& g);
 	void Sneak(const Game& g);
 	void Bars(const Game& g);
+	void Captions(const Game& g);        // this and the next in ScreensRoad.cpp
+	void Barter(const Game& g);
 	void TitlePage(Game& g);
 	void SlotsPage(Game& g);
 	void SystemPage(Game& g);

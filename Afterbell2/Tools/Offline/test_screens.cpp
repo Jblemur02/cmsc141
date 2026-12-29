@@ -237,10 +237,54 @@ static void Show(Desk& d)
 	std::printf("  effects at most %d glow, %d streak, %d smoke. %d bodies. cue %d/%d\n", static_cast<int>(most[0]), static_cast<int>(most[1]), static_cast<int>(most[2]), static_cast<int>(crowd), cued, warned);
 }
 
+/** What the road adds: words and bearings for sounds when they are asked for, a merchant's card, and what people told her. */
+static void Road(Desk& d)
+{
+	Screens& s = d.s; Game& g = d.r.g;
+	g.NewGame(); g.SkipIntro(); g.notes.clear(); s.Home(Page::None); d.Idle();
+	const Vec3 me = g.stride.pos;
+	const auto Hear_ = [&] { g.signs.clear(); g.signs.push_back({Omen::Hooves, me + YawDir(g.lens.yaw + 90.f) * 16000.f, 160.f, 1.f}); };
+	Hear_(); d.Frame(); const size_t plain = s.canvas.cmds.size();
+	CHECK(!d.Shows("Hoofbeats"));
+	d.prefs.Set(Opt::Captions, 1.f); d.Frame(); CHECK(d.Shows("Hoofbeats, far off"));
+	g.signs[0].far = 30.f; d.Frame(); CHECK(d.Shows("Hoofbeats, close by"));
+	g.signs[0].t = 5.5f; d.Frame(); CHECK(!d.Shows("Hoofbeats"));
+	d.prefs.Set(Opt::Captions, 0.f); d.prefs.Set(Opt::Bearings, 1.f); Hear_(); d.Frame();
+	CHECK(!d.Shows("Hoofbeats") && s.canvas.cmds.size() >= plain);
+	// Something to her right is marked on the right.
+	float right = 0.f;
+	for (const Canvas::Cmd& c : s.canvas.cmds) { for (const UiVertex& v : c.v) { const float dx = v.x - s.canvas.width * 0.5f, dy = v.y - 540.f; if (std::hypot(dx, dy) > 236.f && std::hypot(dx, dy) < 252.f && std::fabs(dy) < 60.f) { right += dx; } } }
+	CHECKM(right > 200.f, "%.0f", static_cast<double>(right));
+	d.prefs.Set(Opt::Bearings, 0.f); g.signs.clear();
+	// A merchant's card: his name, her silver, four things to do, and only what she can pay for is lit.
+	for (const Outpost& o : d.r.world.outposts) { g.prog.freed.insert(o.id); }
+	g.roads.Deal(3, g.prog.freed, {}, {});
+	for (size_t i = 0; i < g.roads.parties.size() && g.barter < 0; ++i) { if (g.roads.parties[i].on && g.roads.parties[i].band == Band::Merchant) { g.barter = static_cast<int>(i); } }
+	CHECK(g.barter >= 0);
+	g.prog.wardrobe.silver = 77;
+	for (const float scale : {1.f, 1.6f})
+	{
+		for (const float shape : {16.f / 9.f, 4.f / 3.f})
+		{
+			d.prefs.Set(Opt::TextScale, scale); d.aspect = shape; d.Frame();
+			CHECK(d.Shows(g.PasserName(g.barter).c_str()) && d.Shows("77 silver"));
+			for (const Offer& o : g.Offers()) { CHECKM(d.Shows(o.text.c_str()), "%s", o.text.c_str()); }
+			CHECK(d.Outside(true) == 0);
+		}
+	}
+	d.prefs.Set(Opt::TextScale, 1.f); d.aspect = 16.f / 9.f;
+	g.barter = -1; d.Frame(); CHECK(!d.Shows("77 silver"));
+	// What she was told is on the map, and a click says so.
+	g.hearsay.push_back({me + Vec3(20000.f, 0.f, 0.f), 300.f, "a patrol"});
+	s.Open(Page::Map); d.Idle(); CHECK(d.Shows("?"));
+	g.hearsay.clear(); d.Idle(); CHECK(!d.Shows("?"));
+	s.Home(Page::None); d.wants.clear();
+}
+
 int main()
 {
 	Desk d;
-	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d);
+	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d); Road(d);
 	for (const std::string& id : d.sounds) { bool found = false; for (const SoundDef& s : Sounds()) { found = found || id == s.id; } CHECKM(found, "no sound called %s", id.c_str()); }
 	return Done("screens");
 }

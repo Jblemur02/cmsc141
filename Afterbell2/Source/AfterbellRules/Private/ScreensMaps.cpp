@@ -382,6 +382,12 @@ void Screens::MapPage(float dt, Game& g)
 		const bool on = g.prog.tracked == d.id;
 		for (const Vec3& p : g.quests.Markers(d.id)) { put({"quest:" + d.id, d.name, g.quests.Line(d.id), p, false}, [&](float x, float y) { canvas.Disc(x, y - 10.f, on ? 11.f : 8.f, on ? kBronze : kBronze.Dim(0.65f)); canvas.Line(x, y - 4.f, x, y + 5.f, 3.f, kBronze); }); }
 	}
+	for (size_t i = 0; i < g.hearsay.size(); ++i)
+	{
+		std::string name = g.hearsay[i].what;
+		if (!name.empty() && name[0] >= 'a' && name[0] <= 'z') { name[0] = static_cast<char>(name[0] - 32); }
+		put({"word:" + Num(static_cast<int>(i)), name, "Somebody on the road told you. They may have moved on.", g.hearsay[i].pos, false}, [&](float x, float y) { canvas.Disc(x, y, 10.f, kNight.Dim(0.85f)); canvas.Ring(x, y, 10.f, 2.f, kPaper); canvas.Text(x, y - 11.f, 19.f, "?", kPaper, Align::Centre, Face::Bold); });
+	}
 	for (size_t i = 0; i < g.prog.pins.size(); ++i) { put({"pin:" + Num(static_cast<int>(i)), "Pin " + Num(static_cast<int>(i) + 1), "Your mark.", g.prog.pins[i].pos, false}, [&](float x, float y) { canvas.Line(x, y - 14.f, x, y, 2.5f, kSky); canvas.Disc(x, y - 16.f, 7.f, kSky, 3); }); }
 	{
 		const float x = sx(g.stride.pos), y = sy(g.stride.pos), a = g.stride.yaw;

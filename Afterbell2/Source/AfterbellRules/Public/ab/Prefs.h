@@ -8,7 +8,8 @@ enum class Opt : uint8_t
 	Sensitivity, PadSensitivity, InvertY, Fov, Shake, MotionBlur,
 	SoftFlash, TextScale, HoldPrompts, SlowParry,
 	Master, Music, Effects,
-	Quality, RenderScale, WindowMode, VSync, FrameCap, Weather, Count
+	Quality, RenderScale, WindowMode, VSync, FrameCap, Weather,
+	Captions, Bearings, Count
 };
 constexpr int kOpts = static_cast<int>(Opt::Count);
 enum class OptGroup : uint8_t { Camera, Comfort, Sound, Graphics, Count };
