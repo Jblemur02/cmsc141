@@ -1,5 +1,6 @@
 // The other half of a fight: hit resolution, foes, the twelve bosses and their mechanics, projectiles and props.
 #include "DuelDelta.h"
+#include "RangedBoss.h"
 #include "Reed.h"
 
 namespace ab
@@ -24,7 +25,7 @@ void Duel::Reset(uint32_t seed)
 	lockId = -1;
 	want = Want::None;
 	newShots.clear(); noises.clear(); heard.clear();
-	rangedWant = reloadWant = 0.f; striking = Weapon::Count;   // nor does a key that was pressed in it
+	rangedWant = reloadWant = 0.f; striking = Weapon::Count; landing = -1; wasLoose = false; primes = 0; packed = Quiver();   // nor does a key that was pressed in it
 }
 
 Fighter* Duel::Find(int id)
@@ -78,6 +79,8 @@ void Duel::Rest()
 int Duel::StartBoss(Boss b, const Vec3& pos, float yaw, const Vec3& centre, float arena, bool rematch, float scale)
 {
 	EndBoss();
+	FarShot::Clear(*this);      // nothing loosed before it counts in it
+	packed = *quiver;
 	const BossDef& d = GetBoss(b);
 	Fighter f;
 	f.id = nextId++; f.encounter = -2; f.kind = Foe::Boss; f.boss = b; f.pos = f.home = pos; f.yaw = yaw;
@@ -127,6 +130,8 @@ void Duel::EndBoss()
 	for (Prop& p : props) { if (p.kind <= PropKind::Slab || ReedProps(p.kind)) { p.life = 0.f; } }
 	FarB::Leave(*this, 0.f);
 	boss = BossFight(); reed = ReedFight();
+	StandDown();
+	Refund(*quiver);
 }
 
 void Duel::FoeEnter(Fighter& f, Act a, float hold)
@@ -314,6 +319,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 		}
 	}
 	ReedBite(f, s, echo, dmg, g, deflect, why);
+	FarShot::Turned(*this, f, dmg, g, deflect, why);
 	if (!echo && !art && hero.infuse > 0.f && striking == Weapon::Count)
 	{
 		// The last cast stays on the blade for a few seconds.
@@ -389,8 +395,7 @@ void Duel::Kill(Fighter& f, bool finisher)
 		for (Fighter& c : foes) { if (c.kind == Foe::Copy || c.kind == Foe::Singer) { c.act = Act::Dead; c.t = 0.f; } }
 		for (Prop& p : props) { if (p.kind <= PropKind::Slab || ReedProps(p.kind)) { p.life = std::min(p.life, 1.5f); } }
 		FarB::Leave(*this, 1.5f);
-		for (Shot& s : shots) { s.life = 0.f; }
-		later.clear();
+		FarShot::Clear(*this);
 		EndAwaken(false);
 		boss = BossFight(); reed = ReedFight();
 		hitStop = 0.35f;
@@ -446,7 +451,7 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 			// A musket is fired from the shoulder and ends well in front of him.
 			const bool gun = f.kind == Foe::Musketeer;
 			const Vec3 muzzle = f.pos + Vec3(0.f, 0.f, f.height * (gun ? 0.80f : 0.62f)) + YawDir(f.yaw) * (f.radius + (gun ? 58.f : 20.f));
-			const Vec3 aim = hero.pos + Vec3(0.f, 0.f, 95.f) + hero.vel * (Dist(hero.pos, f.pos) / std::max(s.speed, 1.f) * 0.35f) - muzzle;
+			const Vec3 aim = hero.pos + Vec3(0.f, 0.f, 95.f) + hero.vel * (Dist(hero.pos, f.pos) / std::max(s.speed, 1.f) * 0.35f) + FarShot::Lead(*this, f, s.speed) - muzzle;
 			Fire(s, muzzle, DirYaw(aim), std::atan2(aim.z, Len2D(aim)) / kDeg, false, f.id, f.serial);
 			if (gun)
 			{
@@ -553,6 +558,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 			if (speed > 0.f && dist < f.radius + hero.radius + 60.f) { speed = 0.f; }
 			f.vel = YawDir(f.yaw) * speed;
 		}
+		if (!charge && f.t < m.LastHit()) { f.vel += FarShot::Follow(*this, f); }
 		if (wantDist < dist - 1.f && t0 < first && f.t >= first)
 		{
 			for (Prop& p : props) { if (p.kind == PropKind::Decoy && p.alive && p.order < 2 && Dist(p.pos, f.pos) < 320.f) { p.life = 0.f; Emit(Ev::PropBroken, p.pos, {}, p.id, static_cast<int>(p.kind)); } }
@@ -691,7 +697,7 @@ void Duel::BossTick(Fighter& f, float dt)
 	const float turn = (f.boss == Boss::SnowMarshal ? 80.f : (f.giant ? 150.f : 260.f)) * FarB::Turn(*this, f) * dt;
 	f.yaw += Clamp(Wrap180(DirYaw(to) - f.yaw), -turn, turn);
 	const Vec3 dir = Norm(to);
-	if (gap > d.preferred + 60.f) { f.vel = dir * d.speed; }
+	if (gap > d.preferred + 60.f) { f.vel = dir * (boss.hunt > 0.f ? std::max(d.speed * 1.5f, 640.f) : d.speed); }
 	else if (gap < d.preferred * 0.45f && d.preferred > 600.f) { f.vel = dir * -d.speed; }
 	else { f.vel = Vec3(-dir.y, dir.x, 0.f) * (d.speed * 0.35f * f.strafe); if (rng.P(dt * 0.5f)) { f.strafe = -f.strafe; } }
 	const Vec3 out = Flat(f.pos - boss.centre);
@@ -705,6 +711,7 @@ void Duel::BossRules(float dt)
 {
 	Fighter* f = Find(boss.fighter);
 	if (!f || !f->Alive()) { return; }
+	FarShot::Watch(*this, dt);
 	const float part = f->hp / f->maxHp;
 	const int phase = boss.id == Boss::LastFerryman ? (part < 0.34f ? 2 : (part < 0.67f ? 1 : 0)) : (part < 0.5f ? 1 : 0);
 	if (phase > boss.phase) { boss.phase = phase; Emit(Ev::BossPhase, f->pos, {}, static_cast<int>(boss.id), phase); }
@@ -1056,12 +1063,13 @@ void Duel::Step(float dt, const HeroInput& in)
 		first = false;
 		Sub(kStep, now);
 	}
-	if (first && (in.slay || in.light || in.heavy || in.dodge || in.echo || in.awaken || in.swap || in.sheathe || in.heal || in.cast || in.ranged || in.reload || in.shoulder || in.art >= 0))
+	if (first && (in.loose != wasLoose || in.slay || in.light || in.heavy || in.dodge || in.echo || in.awaken || in.swap || in.sheathe || in.heal || in.cast || in.ranged || in.reload || in.shoulder || in.art >= 0))
 	{
 		// A very fast frame that did not reach a full slice must still not swallow a press.
 		Sub(kStep, now);
 		carry -= kStep;
 	}
+	wasLoose = in.loose;
 	Foresee(in);
 }
 } // namespace ab

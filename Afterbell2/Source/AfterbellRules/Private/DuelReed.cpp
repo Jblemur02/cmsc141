@@ -1,5 +1,6 @@
 // Reed Delta, Ochre Expanse and Basalt March: what six guardians do to their arenas, and what their weapons do when awake.
 // Every guardian shrugs off most of a blow until the player has used what the arena offers. Then he stands open for a while.
+#include "RangedBoss.h"
 #include "Reed.h"
 #include <cstring>
 
@@ -544,6 +545,7 @@ void Duel::ReedStones(Fighter& f, float dt)
 	d.silent += dt;
 	if (d.loud * 2.2f > dist && hero.act != Act::Dead) { d.ear = hero.pos; d.silent = 0.f; }
 	else if (near_ && d.silent > 0.25f) { d.ear = near_->pos; }
+	FarShot::Hear(*this, f);
 	// The click comes back from whatever stands in its way.
 	if (Doing(f, "listener_click") && f.t > 1.40f && f.t - dt <= 1.40f && !d.masked) { d.ear = hero.pos; d.silent = 0.f; Emit(Ev::Reveal, hero.pos, {}, f.id, 0, 0.f, "It has your shape"); boss.line = "It has your shape"; boss.lineT = 1.2f; }
 
@@ -683,12 +685,13 @@ void Duel::ReedBite(Fighter& f, const Strike& s, bool echo, float& dmg, float& g
 	case Boss::SandAuditor: dmg *= 0.45f; g *= 0.6f; why = "He writes the blow off"; break;
 	case Boss::CopperHerdsman:
 		if (reed.stage < 2) { dmg *= 0.25f; g *= 0.4f; deflect = true; why = "A copper flank takes it"; }
-		else if (reed.riding) { dmg *= 0.35f; g *= 0.4f; deflect = true; why = "He turns the saddle cut aside. Get down"; }
+		else if (reed.riding) { dmg *= 0.35f; g *= 0.4f; deflect = true; why = striking == Weapon::Count ? "He turns the saddle cut aside. Get down" : "He sees a rider's shot coming. Get down"; }
+		else if (!FarShot::Near(*this, f)) { dmg *= 0.35f; g *= 0.4f; why = "Lost in the dust. Come closer"; }
 		else if (hand) { ExposeBoss(f, Clamp(reed.span - reed.t + 1.6f, 3.4f, 5.6f), "The herd has left him"); }
 		break;
 	case Boss::PillarBearer: dmg *= 0.32f; g *= 0.7f; deflect = true; why = "The pillar takes it"; break;
 	case Boss::CaveListener:
-		if (reed.masked && hand) { ExposeBoss(f, boss.phase > 0 ? 5.2f : 4.6f, "It never heard you"); }
+		if (reed.masked && hand && FarShot::Near(*this, f) && !FarShot::Powder(*this)) { ExposeBoss(f, boss.phase > 0 ? 5.2f : 4.6f, "It never heard you"); }
 		else { dmg *= 0.42f; g *= 0.7f; why = "It heard that coming"; }
 		break;
 	default: break;
@@ -821,8 +824,10 @@ void Duel::ReedKnock()
 
 void Duel::ReedMiss(const Shot& s)
 {
-	if (!hero.Awake(Weapon::LedgerBow) || s.wave || s.spirit || s.echo || reedArms.debts.size() >= 12) { return; }
+	if (!hero.Awake(Weapon::LedgerBow) || s.wave || s.spirit || s.echo) { return; }
 	ReedArms::Debt b;
+	b.pos = s.pos; b.ammo = s.infused ? Ammo::None : s.ammo;
+	if (reedArms.debts.size() >= 12) { ReedDrop(b); return; }      // the page is full
 	// It hangs where it stopped, but never so far off that nobody could see it come back.
 	const Vec3 off = Flat(s.pos - hero.pos);
 	b.from = hero.pos + Norm(off, YawDir(hero.yaw)) * std::min(Len2D(off), 1500.f);
@@ -835,7 +840,7 @@ void Duel::ReedMiss(const Shot& s)
 /** All that is owed, at once, on whoever is in front of her. */
 void Duel::ReedCall()
 {
-	const Fighter* f = Find(lockId);
+	const Fighter* f = Find(foresight.foe >= 0 ? foresight.foe : lockId);
 	if (!f || !f->Alive()) { f = Find(PickTarget(hero.pos, hero.yaw, 2600.f)); }
 	if (!f) { return; }
 	int n = 0;
@@ -849,6 +854,15 @@ void Duel::ReedCall()
 	if (n > 0) { Emit(Ev::Volley, f->pos, {}, -1, n, 0.f, "debt"); }
 }
 
+/** An arrow out of the book that nobody is left to pay for. */
+void Duel::ReedDrop(const ReedArms::Debt& b)
+{
+	if (!GetAmmo(b.ammo).recover) { return; }
+	Shot s;
+	s.arm = Weapon::LedgerBow; s.ammo = b.ammo; s.vel = b.pos - b.from;
+	FarShot::Down(*this, s, b.pos);
+}
+
 /** The awakening is over. `call` sends home what is still owed. */
 void Duel::ReedRest(bool call)
 {
@@ -857,7 +871,7 @@ void Duel::ReedRest(bool call)
 	for (Prop& p : props) { if (p.kind == PropKind::Cage) { p.life = std::min(p.life, 0.05f); } }
 	if (Fighter* f = Find(reedArms.cageFoe)) { f->caged = 0.f; }
 	reedArms.cage = reedArms.cageFoe = -1;
-	for (size_t i = reedArms.debts.size(); i-- > 0;) { if (!reedArms.debts[i].loose) { reedArms.debts.erase(reedArms.debts.begin() + static_cast<std::ptrdiff_t>(i)); } }
+	for (size_t i = reedArms.debts.size(); i-- > 0;) { if (!reedArms.debts[i].loose) { ReedDrop(reedArms.debts[i]); reedArms.debts.erase(reedArms.debts.begin() + static_cast<std::ptrdiff_t>(i)); } }
 }
 
 /** Whatever the weapons have set going, awake or not. */
@@ -937,16 +951,21 @@ void Duel::ReedTick(float dt)
 		b.t += dt;
 		if (b.t < 0.f) { continue; }
 		Fighter* f = Find(b.target);
-		if (!f || !f->Alive()) { b.t = b.span + 1.f; continue; }
+		if (!f || !f->Alive()) { b.t = b.span + 1.f; ReedDrop(b); continue; }
 		const Vec3 to = f->pos + Vec3(0.f, 0.f, std::min(f->height * 0.55f, 170.f));
 		const float k = Clamp01(b.t / b.span);
 		b.was = b.pos;
 		b.pos = Mix(b.from, to, k) + Vec3(0.f, 0.f, 4.f * k * (1.f - k) * (180.f + 0.16f * Dist(b.from, to)));
 		if (k < 1.f) { continue; }
 		b.t = b.span + 1.f;
-		const Vec3 from = b.from;
+		const Vec3 from = b.from, at = b.pos;
+		const Ammo ammo = b.ammo;
+		striking = Weapon::LedgerBow;
 		// The last one can end the fight, and that clears the list: nothing below looks at `b` again.
 		if (HurtFoe(*f, Blow(100.f, 17.f * ModValue(ModEffect::AwakenDamage, 1.f), 7.f, SF_Chain, 60.f), from, nextSerial++, 0, false, 1.f, 1.f)) { TrialMark(Weapon::LedgerBow, ++a.settled); }
+		striking = Weapon::Count;
+		// A real arrow stays in him like any other, and can be pulled out again.
+		if (GetAmmo(ammo).recover) { Shot s; s.arm = Weapon::LedgerBow; s.ammo = ammo; Leave(s, at, Norm(at - from), f, false, 130.f); }
 	}
 	a.debts.erase(std::remove_if(a.debts.begin(), a.debts.end(), [](const ReedArms::Debt& b) { return b.loose && b.t > b.span; }), a.debts.end());
 }

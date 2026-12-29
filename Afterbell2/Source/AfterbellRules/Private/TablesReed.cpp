@@ -87,7 +87,7 @@ const std::vector<WeaponDef>& Trophies()
 			Mv("ledger_bow_f", Clip::Bow, 0.96f, 0.80f, 0.96f, -140.f, {ShotS(0.38f, 1, 0.f, 5400.f, 62.f, 34.f, F)}),
 			Plunge("ledger_bow_p", 170.f, 50.f, 30.f),
 			{{"Compound Interest", "Collected arrows deal 30% more", ModEffect::AwakenDamage, 1.3f},
-				{"Petty Cash", "Every third perfect parry stores an extra cut", ModEffect::ParryCharge, 3.f}}, "string", 66.f, 2},
+				{"Petty Cash", "Every third steady hit or perfect parry stores an extra cut", ModEffect::ParryCharge, 3.f}}, "string", 66.f, 2},
 		{"herd_crook", "Herd Crook", "Roundup", "The Copper Herdsman's crook. Heavy cuts hook a foe and send its charge back into its friends.",
 			"Drive three foes into their friends in one Roundup", 3, "Gate Closed",
 			{Mv("herd_crook_l1", Clip::SlashR, 0.52f, 0.32f, 0.29f, 60.f, {Arc(0.14f, 0.25f, 100.f, -80.f, 290.f, 20.f, 12.f)}),

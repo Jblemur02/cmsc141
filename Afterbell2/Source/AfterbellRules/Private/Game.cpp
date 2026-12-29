@@ -118,6 +118,7 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	ApplyWorld();
 	ApplyLoadout();
 	duel.Rest();
+	duel.StandDown();
 	duel.hero.heals += quests.ExtraHeals();
 	duel.hero.act = Act::Free;
 	const bool good = probe->Ground(prog.safe + Vec3(0.f, 0.f, 80.f), 400.f) > -1e8f;
@@ -134,6 +135,7 @@ std::string Game::SaveText()
 	// What a trial lent is not hers, and nobody comes back into the middle of one.
 	const Quiver all = prog.quiver;
 	TakeBack();
+	if (duel.boss.Active()) { duel.Refund(prog.quiver); }
 	const std::string s = EncodeSave(prog, book);
 	prog.quiver = all;
 	return s;
@@ -1123,6 +1125,7 @@ void Game::Respawn()
 {
 	const int fell = lastBoss;
 	duel.EndBoss();
+	duel.StandDown();          // whoever felled her: her weapon is down, and her arrows are back with her
 	duel.ClearFoes();
 	duel.shots.clear(); duel.lodged.clear(); duel.later.clear(); duel.allies.clear();
 	for (Live& l : live) { l = Live(); }

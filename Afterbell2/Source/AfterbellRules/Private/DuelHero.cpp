@@ -693,6 +693,7 @@ void Duel::HeroStart(const HeroInput& in)
 				rewindT = d >= 800.f ? 0.f : 9.f;
 				for (Prop& p : props) { if (p.kind == PropKind::TideMark) { p.life = 0.05f; } }
 			}
+			else if (hero.Awake(Weapon::LedgerBow)) { ReedCall(); }
 			else { FarB::Again(*this); }
 			used = true;
 			break;

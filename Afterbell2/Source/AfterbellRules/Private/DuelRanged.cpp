@@ -1,5 +1,5 @@
 // Bows, crossbows, muskets and everything thrown: the pull, the aim, the reload, the flight and what is left in the wall.
-#include "ab/RangedSign.h"
+#include "RangedBoss.h"
 
 namespace ab
 {
@@ -71,6 +71,7 @@ void Duel::RangedPress(float dt, HeroInput& in)
 	a.galloped = gallop;
 	if (in.mounted && in.braking && in.pace > 60.f) { a.sinceBrake = 0.f; }
 	if (hero.act == Act::Dead) { return; }
+	if (!in.loose) { a.pressed = false; }          // let go while she was thrown about, too
 
 	if (in.ranged) { rangedWant = 0.30f; }
 	if (rangedWant > 0.f)
@@ -192,6 +193,9 @@ Vec3 Duel::SightPoint(const HeroInput& in, const Vec3& muzzle, bool assisted, in
 	float nearest = 1e9f, least = help;
 	bool direct = false;
 	if (found) { *found = -1; }
+	// The things of an arena that a shot can break or that will stop it. Whoever stands in front of one is nearer.
+	Vec3 thing;
+	if (const float depth = FarShot::Sight(*this, eye, dir, muzzle, far, thing); depth < nearest) { nearest = depth; direct = true; best = thing; }
 	for (const Fighter& f : foes)
 	{
 		if (!f.Alive() || f.act == Act::Dormant || (f.hidden && f.reveal <= 0.f && !f.aware)) { continue; }
@@ -270,6 +274,7 @@ void Duel::Loose(const HeroInput& in, float pull)
 	noises.push_back({hero.pos, d.report, d.style == Style::Musket});
 	if (d.style == Style::Musket) { Emit(Ev::Report, s.pos, dir, static_cast<int>(w), 1, d.report); hero.push = hero.push - YawDir(in.aimYaw) * (in.mounted ? 0.f : 130.f); }
 	if (d.style == Style::Chakram) { a.away = 4.f; }
+	FarShot::Loosed(*this, s);
 
 	if (hero.Awake(Weapon::HushBow) && w == Weapon::HushBow && pull >= kFull)
 	{
@@ -286,7 +291,7 @@ void Duel::Loose(const HeroInput& in, float pull)
 		const bool full = pull >= kFull;
 		const auto Again = [&](float wait, float share, bool echo) { Shot e = s; e.id = nextId++; e.serial = nextSerial++; e.wait = wait; e.damage *= share; e.guard *= share; e.echo = echo; e.ammo = Ammo::None; e.infused = e.ring = false; e.gain = 0; e.mend = 0.f; newShots.push_back(e); };
 		if (full && !s.lure && hero.Awake(Weapon::Refrain)) { Again(0.24f, 0.5f, true); Emit(Ev::EchoSpawn, hero.pos, dir, -1, 0, 0.24f); }
-		if (s.prime && hero.masteryDone[static_cast<int>(w)] && hero.altFinisher[static_cast<int>(w)]) { Again(0.10f, 0.45f, false); }
+		if (s.prime && hero.masteryDone[static_cast<int>(w)] && hero.altFinisher[static_cast<int>(w)] && w != Weapon::LedgerBow) { Again(0.10f, 0.45f, false); }
 		shots.push_back(s);
 	}
 	a.recover = d.recover;
@@ -461,9 +466,10 @@ Duel::Verdict Duel::Judge(const Shot& s, const Fighter& f) const
 	if (f.kind == Foe::Copy) { if (const Fighter* b = Find(boss.fighter)) { return Judge(s, *b); } }
 	if (f.kind == Foe::Singer) { if (!boss.Active() || boss.order[boss.breath % 4] != f.mvIndex || f.act != Act::Charge) { v.fate = Fate::Turned; v.why = "Out of turn"; } return v; }
 	const RangedDef& d = GetRanged(s.arm);
-	const bool front = std::fabs(Wrap180(DirYaw(Flat(-s.vel)) - f.yaw)) < 70.f, open = f.Open(), fresh = Unaware(f);
+	const bool front = std::fabs(Wrap180(DirYaw(Flat(-s.vel)) - f.yaw)) < 70.f && f.bare <= 0.f, open = f.Open(), fresh = Unaware(f);
 	const bool plate = f.kind == Foe::Bulwark && front && !s.heavy && !open;
 	float ward = 1.f, hold = 1.f;
+	bool opens = false;
 	if (plate) { v.scale = s.echo ? 1.f : d.armour / 0.35f; ward = s.echo ? 1.f : 0.35f; v.why = "Plate"; }
 	else if (fresh) { v.scale = 1.5f; }
 	if (f.IsBoss() && !open)
@@ -473,8 +479,11 @@ Duel::Verdict Duel::Judge(const Shot& s, const Fighter& f) const
 		else if (f.boss == Boss::SnowMarshal) { ward = front ? 0.10f : 1.25f; hold = front ? 0.6f : 1.f; v.why = front ? "The shield turns it" : ""; }
 		else if (f.boss == Boss::MuteChoir) { ward = 0.12f; hold = 0.3f; v.why = "The hymn protects him"; }
 		else if (f.boss == Boss::GateSculptor) { ward = f.act == Act::Reel ? 1.3f : 0.30f; v.why = f.act == Act::Reel ? "" : "Wait for the hammer to stick"; }
-		else if (f.boss == Boss::GlassDancer && f.reveal <= 0.f) { ward = 1.5f; }
+		else if (f.boss == Boss::GlassDancer && f.reveal <= 0.f) { ward = 1.5f; opens = true; }
+		else if (f.boss >= Boss::LockWarden) { ward = FarShot::Ward(*this, f, s, hold, opens, v.why); }
+		if (!opens && FarShot::Beyond(*this, f)) { ward *= 0.25f; hold *= 0.25f; v.why = "Too far. He sees it coming"; }
 	}
+	if (f.caged > 0.f) { ward *= 1.3f; }
 	float more = 0.f, crack = 0.f;
 	Besides(s, f, plate, more, crack);
 	const float g = s.guard * hold * (s.echo ? Mul(Stat::EchoGuardDamage) : Mul(Stat::GuardDamage)) + crack;
@@ -485,7 +494,7 @@ Duel::Verdict Duel::Judge(const Shot& s, const Fighter& f) const
 	if (fresh && f.elite && d.quiet > 0.f) { v.why = "Too strong for a quiet hit"; }
 	if (f.kind == Foe::Dummy) { v.fate = Fate::Hit; return v; }
 	if (v.damage >= f.hp) { v.fate = Fate::Kill; }
-	else if (g >= f.guard && !open) { v.fate = Fate::Break; }
+	else if ((g >= f.guard && !open) || opens) { v.fate = Fate::Break; }
 	else if (ward < 1.f) { v.fate = Fate::Turned; }
 	return v;
 }
@@ -509,7 +518,7 @@ void Duel::Foresee(const HeroInput& in)
 	Contact c;
 	// A disc turns round at the end of its reach. Everything else flies on and drops.
 	const bool disc = d.style == Style::Chakram;
-	for (int i = 0; i < 80 && s.flown < d.reach * (disc ? 1.f : 1.8f); ++i) { if (Advance(s, 1.f / 40.f, c, true)) { break; } }
+	for (int i = 0; i < 80 && s.flown < d.reach * (disc ? 1.f : 1.8f); ++i) { const Vec3 was = s.pos; const bool met = Advance(s, 1.f / 40.f, c, true); if (!s.lure && FarShot::Shows(*this, s, was, foresight)) { return; } if (met) { break; } }
 	if (const Fighter* f = disc ? Find(c.foe) : nullptr) { if (s.flown > d.reach + s.radius + f->radius) { c.foe = -1; } }
 	foresight.land = s.pos;
 	if (const Fighter* f = Find(c.foe))
@@ -578,7 +587,7 @@ void Duel::ShotLands(Shot& s, Fighter& f, const Contact& c)
 	const bool infused = s.infused, quiet = v.fate == Fate::Quiet, plate = f.kind == Foe::Bulwark && v.why[0] == 'P';
 	bool landed = true;
 	s.landed = true;
-	striking = s.arm;
+	striking = s.arm; landing = s.id;
 	if (quiet)
 	{
 		f.keep = true; f.asleep = d.blunt;
@@ -601,6 +610,7 @@ void Duel::ShotLands(Shot& s, Fighter& f, const Contact& c)
 		if (killed && (s.prime || quiet)) { Emit(Ev::MasteryKill, f.pos, {}, static_cast<int>(s.arm)); GainCharge(s.gain); HealUp(ModValue(ModEffect::HealOnKill, 0.f)); }
 		if (strong && windup) { Emit(Ev::EliteCounter, f.pos, {}, static_cast<int>(s.arm), f.id); }
 		if (landed && s.prime && s.mend > 0.f) { GuardUp(s.mend); }
+		if (landed && s.prime && ModValue(ModEffect::ParryCharge, 0.f) > 0.f && ++primes % 3 == 0) { GainCharge(1); }     // nobody parries with a bow
 		if (landed && s.pull >= kFull && !IsTrophy(s.arm) && CoreIndex(s.arm) < 0) { TrialMark(s.arm, ++fullRow); }
 	}
 	float reach = 130.f;
@@ -612,9 +622,9 @@ void Duel::ShotLands(Shot& s, Fighter& f, const Contact& c)
 		Sign(s.arm).impact(call);
 		reach = call.reach;
 	}
-	striking = Weapon::Count;
+	striking = Weapon::Count; landing = -1;
 	s.last = f.id;
-	if (landed && s.pierce-- > 0) { s.damage *= 0.75f; s.guard *= 0.75f; return; }
+	if (landed && s.life > 0.f && s.pierce-- > 0) { s.damage *= 0.75f; s.guard *= 0.75f; return; }
 	if (d.style == Style::Chakram) { if (!s.home) { s.home = true; s.serial = nextSerial++; s.pierce = 9; s.fall = 0.f; } return; }
 	s.life = 0.f;
 	if (s.echo || infused || !GetAmmo(s.ammo).recover) { return; }
@@ -646,7 +656,9 @@ void Duel::FlyShot(Shot& s, float dt)
 	else if (disc) { s.vel = Norm(s.vel) * (d.speed * (1.f - 0.65f * Smooth(0.6f, 1.f, s.flown / d.reach))); }     // it hangs before it turns
 	Contact c;
 	const Vec3 from = s.pos;
-	if (Advance(s, dt, c, false))
+	const bool met = Advance(s, dt, c, false);
+	if (!s.lure && FarShot::Meets(*this, s, from)) { return; }     // something of the arena stood nearer
+	if (met)
 	{
 		if (c.foe >= 0 && !s.lure) { ShotLands(s, *Find(c.foe), c); return; }
 		if (s.lure)
@@ -667,7 +679,7 @@ void Duel::FlyShot(Shot& s, float dt)
 			{
 				s.life = 0.f;
 				// A disc that meets a wall on its way back drops there, unless she finds the spare first.
-				if (!s.echo && !spentFire && (disc || GetAmmo(s.ammo).recover)) { Leave(s, c.pos - Norm(s.vel) * (disc ? 6.f : 0.f), Norm(s.vel), nullptr, false, 130.f); }
+				if (!s.echo && !spentFire && (disc || GetAmmo(s.ammo).recover) && !FarShot::Owed(*this, s)) { Leave(s, c.pos - Norm(s.vel) * (disc ? 6.f : 0.f), Norm(s.vel), nullptr, false, 130.f); }
 			}
 		}
 		if (Sign(s.arm).impact)
@@ -682,16 +694,6 @@ void Duel::FlyShot(Shot& s, float dt)
 	}
 	if (c.passed) { Emit(Ev::Stick, c.pos, c.normal, static_cast<int>(s.ammo), 2, 0.f); }
 	if (disc && !s.home && s.flown > d.reach) { s.home = true; s.last = -1; s.serial = nextSerial++; s.pierce = 9; }
-	for (Prop& p : props)
-	{
-		if (!p.alive || s.life <= 0.f || s.lure) { continue; }
-		Vec3 c1, c2;
-		if (SegSeg(from, s.pos, p.pos, p.pos + Vec3(0.f, 0.f, p.height), c1, c2) > p.radius + s.radius) { continue; }
-		Strike k;
-		k.shape = Shape::Disc; k.reach = 60.f; k.damage = s.damage; k.z0 = -300.f; k.z1 = 300.f;
-		if (StrikeProp(p, k, c1, 0.f, s.serial, 0.f, 1.f, 1.f)) { s.life = 0.f; if (GetAmmo(s.ammo).recover && !s.echo && !s.infused) { Leave(s, c1, Norm(s.vel), nullptr, false, 130.f); } }
-	}
-	if (s.life <= 0.f && s.arm != Weapon::Count && disc) { hero.aim.away = 0.f; }
 }
 
 /** Arrows in fallen bodies and in walls come back to whoever walks past them. */

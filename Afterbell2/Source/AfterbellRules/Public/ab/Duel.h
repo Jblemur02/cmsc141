@@ -278,6 +278,8 @@ struct BossFight
 	bool hanging = false, chained = false, rematch = false;
 	const char* line = "";           // why a guardian stands open, or why a blow did nothing
 	float lineT = 0.f;               // seconds left to read it
+	float hunt = 0.f;                // seconds he comes on at a run, after a shot from farther than his arm
+	Vec3 stood, pace;                // where she was a step ago, and how fast she has been walking since
 	int pose = 0;                    // a stance that says what he will allow, see DeltaStance
 	bool Active() const { return fighter >= 0; }
 };
@@ -358,6 +360,10 @@ public:
 	void EndBoss();
 	void ClearFoes(int encounter = -1);
 	void Rest();                     // refills at a shrine
+	/** After a defeat or a fight that was broken off: nothing aimed, nothing half loaded, and her arrows gathered up. */
+	void StandDown();
+	/** Gives back what the fight with a guardian has used up so far. */
+	void Refund(Quiver& q) const;
 	Fighter* Find(int id);
 	const Fighter* Find(int id) const { return const_cast<Duel*>(this)->Find(id); }
 	bool InFight() const { return fightT > 0.f; }
@@ -408,6 +414,7 @@ public:
 private:
 	friend struct FarB;              // DuelDelta.h: six guardians of the second shore and their arms
 	friend struct RangedCall;
+	friend struct FarShot;           // RangedBoss.h: what flies, against all of them
 	struct Contact { int foe = -1; bool wall = false, passed = false; Vec3 pos, normal{0.f, 0.f, 1.f}; };
 	void RangedPress(float dt, HeroInput& in);
 	void AimTick(float dt, const HeroInput& in);
@@ -523,6 +530,10 @@ private:
 	bool hidingHero = false;
 	Weapon striking = Weapon::Count;    // the weapon of the shot that is landing
 	float rangedWant = 0.f, reloadWant = 0.f;
+	Quiver packed;                      // the pouch at the start of this fight with a guardian
+	int landing = -1;                   // the shot that is striking somebody at this moment
+	bool wasLoose = false;              // the trigger, one frame ago
+	int primes = 0;                     // steady hits, for what every third one brings
 	int fullRow = 0;                    // full shots landed since she was last hurt
 	float stepT = 0.f;
 	void BossRules(float dt);
@@ -551,6 +562,7 @@ private:
 	void ReedOmen(const Vec3& at, float radius, float delay, float damage, float guard, int flags, int from, const char* tag);
 	void ReedKnock();
 	void ReedCall();
+	void ReedDrop(const ReedArms::Debt& b);
 	void ReedLocks(Fighter& f, float dt);
 	void ReedBaskets(Fighter& f, float dt);
 	void ReedVolleys(Fighter& f);

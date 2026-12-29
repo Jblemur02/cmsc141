@@ -1,5 +1,5 @@
 // What each ranged weapon does that no other does. The first eight are here; every other row may be filled the same way.
-#include "ab/RangedSign.h"
+#include "RangedBoss.h"
 
 namespace ab
 {
@@ -136,6 +136,7 @@ std::vector<RangedSign> MakeSigns()
 	{ RangedSign& r = Of(Weapon::RoadCarbine); r.draw = CarbineDraw; r.loose = CarbineLoose; r.impact = CarbineImpact; }
 	{ RangedSign& r = Of(Weapon::GateMusket); r.loose = GateLoose; r.impact = GateImpact; }
 	{ RangedSign& r = Of(Weapon::RainBell); r.echo = RainBellEcho; r.loose = RainBellLoose; r.impact = RainBellImpact; }
+	Of(Weapon::LedgerBow).loose = FarShot::LedgerLoose;
 	return s;
 }
 } // namespace

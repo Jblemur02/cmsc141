@@ -1,5 +1,6 @@
 #pragma once
 #include "ab/Math.h"
+#include "ab/Ranged.h"
 #include <vector>
 
 namespace ab
@@ -56,7 +57,7 @@ struct ReedFight
 struct ReedArms
 {
 	/** An arrow that missed. Once called in it flies `from` to its target along an arc. */
-	struct Debt { Vec3 from, pos, was; float t = 0.f, span = 0.f; int target = -1; bool loose = false; };
+	struct Debt { Vec3 from, pos, was; float t = 0.f, span = 0.f; int target = -1; bool loose = false; Ammo ammo = Ammo::None; };
 	std::vector<Debt> debts;
 	int settled = 0;                 // arrows of the last call that have come home
 	/** A foe on the end of the crook, running where it is sent. */
