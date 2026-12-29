@@ -1,0 +1,8 @@
+gate-lions 2 -212 -90 3
+street-signs 0 -60 90 6
+ferry-lions 0 138 90 3
+north-gate 212 -100 0 4
+harbor-arch -1236 330 180 4
+harbor-tower -1200 300 150 6
+peaks 60 -60 45 8
+ridge 420 200 20 4
