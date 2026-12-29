@@ -255,7 +255,7 @@ void Every(int shard, int shards)
 {
 	// The same life for every garrison: rounds, alarm, help from the road, victory, and what lies in the strongbox.
 	const size_t all = Raid().world.outposts.size();
-	CHECKM(all == 24, "%zu garrisons", all);
+	CHECKM(all == 36 || all == 48, "%zu garrisons", all); // four in every land that is built: nine lands, or all twelve
 	std::map<Region, int> sizes;
 	for (size_t i = 0; i < all; ++i)
 	{

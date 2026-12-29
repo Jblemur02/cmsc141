@@ -45,10 +45,11 @@ void Edges()
 
 /** Where the ground is meant to stand sheer: lava columns, stacks in the sea, the feet of the arches. */
 bool Sheer(float x, float y) { if (x > 1590.f && High(x, y) > 0.f && (High(x + 70.f, y) < 0.f || High(x - 70.f, y) < 0.f)) { return true; } for (int i = 0; i < kFarArches; ++i) { if (std::hypot(x - Arch(i).pos.x / kM, y - Arch(i).pos.y / kM) < 45.f) { return true; } } return false; }
-bool Columns(float x, float y) { for (const Vec2 c : {Vec2{-1330.f, 4330.f}, Vec2{-1180.f, 5030.f}, Vec2{-1770.f, 4640.f}, Vec2{-1650.f, 5180.f}, Vec2{-640.f, 4500.f}}) { if (std::hypot(x - c.x, y - c.y) < 127.f) { return true; } } return false; }
+/** The lava columns stand sheer, and so do the two shafts that the quarry lifts were cut through its benches for. */
+bool Columns(float x, float y) { if (std::fabs(x - kDropX) < 12.f && y > kDropTop - 4.f && y < kDropEnd + 1.f) { return true; } for (const Vec2 c : {Vec2{-1330.f, 4330.f}, Vec2{-1180.f, 5030.f}, Vec2{-1770.f, 4640.f}, Vec2{-1650.f, 5180.f}, Vec2{-640.f, 4500.f}}) { if (std::hypot(x - c.x, y - c.y) < 127.f) { return true; } } return false; }
 void Seams()
 {
-	// No tears: between two points a few millimetres apart the ground may not jump. Only the lava columns stand sheer.
+	// No tears: between two points a few millimetres apart the ground may not jump. Only the lava columns and the lift shafts stand sheer.
 	int torn = 0, needles = 0, holes = 0, points = 0;
 	Vec3 worst;
 	for (float y = 2252.f; y < 6140.f; y += 3.7f)
@@ -401,8 +402,8 @@ void Dressed()
 	}
 	std::printf("  %d reed beds: %d in the delta, %d at the lake\n", reeds, beds[Region::ReedDelta], beds[Region::StillwaterReach]);
 	CHECKM(beds[Region::ReedDelta] > 500 && beds[Region::StillwaterReach] > 60 && blocked == 0 && astray == 0, "%d stand on a road, %d in deep water", blocked, astray);
-	// The guardians nobody has built yet wait on their own ground.
-	for (int i = 0; i < kFarPlots; ++i) { const FarPlot& p = Plot(i); if (p.boss >= 0) { const Arena& a = w.arenas[p.boss]; CHECKM(Dist(a.pos, p.pos) < 1.f && a.radius == p.radius && Dist(a.gate, p.gate) < 1.f, "%s has its arena elsewhere", p.id); } }
+	// Every guardian waits on its own ground. A floor of flags or planks may lift it by a hand's width.
+	for (int i = 0; i < kFarPlots; ++i) { const FarPlot& p = Plot(i); if (p.boss >= 0) { const Arena& a = w.arenas[p.boss]; CHECKM(Dist2D(a.pos, p.pos) < 1.f && a.pos.z - p.pos.z >= 0.f && a.pos.z - p.pos.z < 10.f && a.radius == p.radius && Dist(a.gate, p.gate) < 1.f, "%s has its arena elsewhere", p.id); } }
 	// Small things lie by the ground: none on the roads' water, few on salt, many in the grass.
 	const auto Lay = [&](float x, float y) { std::vector<Placement> out; for (int i = -2; i <= 2; ++i) { for (int k = -2; k <= 2; ++k) { w.Dress(static_cast<int>(std::floor(x * kM / kDress)) + i, static_cast<int>(std::floor(y * kM / kDress)) + k, out); } } return static_cast<int>(out.size()); };
 	const int salt = Lay(-1150.f, 3130.f), grass = Lay(1200.f, 3250.f), rock = Lay(-1900.f, 4700.f);
