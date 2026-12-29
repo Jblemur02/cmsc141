@@ -581,6 +581,23 @@ static void Plain()
 		CHECKM(worn[0] > 20.f && worn[1] > 20.f, "worn by %.0f and %.0f", D(worn[0]), D(worn[1])); CHECK(!cold[0] && cold[1]);
 	}
 	{
+		// Raised again whenever it can be, a wall helps against a guardian. It does not end the fight.
+		float hurt[2] = {};
+		for (int wall = 0; wall < 2; ++wall)
+		{
+			Bench b; Init(b);
+			b.d.StartBoss(Boss::KeelEater, {700.f, 0.f, 0.f}, 180.f, {}, 1500.f, false); b.Run(3.f);
+			for (int i = 0; i < 60 * 60; ++i)
+			{
+				Fighter& f = Foe_(b, b.d.boss.fighter); f.hp = f.maxHp; b.d.hero.hp = b.d.hero.guard = 100.f;
+				b.in.lock = f.id; b.in.aimYaw = DirYaw(f.pos - b.d.hero.pos); b.d.hero.element = Element::Stone; b.in.cast = wall && i % 10 == 0;
+				b.Tick(); hurt[wall] += std::max(0.f, 100.f - b.d.hero.hp);
+			}
+		}
+		std::printf("  the Keel Eater takes %.0f in a minute, from behind one wall after another %.0f\n", D(hurt[0]), D(hurt[1]));
+		CHECK(hurt[1] > hurt[0] * 0.15f && hurt[1] < hurt[0] * 0.75f);
+	}
+	{
 		// Thorns cost whoever wades along them, but never the last of it.
 		float lost[2] = {};
 		for (int on = 0; on < 2; ++on)

@@ -410,7 +410,8 @@ bool Duel::WallTakes(Fighter& f, const Strike& s, float t0, float t1)
 		const Prop& p = props[static_cast<size_t>(w)];
 		const bool ice = p.order == 1;
 		Emit(Ev::Block, at + Vec3(0.f, 0.f, 110.f), YawDir(f.yaw + 180.f), -1, 3);
-		Batter(static_cast<size_t>(w), s.damage * ((s.flags & SF_Heavy) ? 1.6f : 1.f), (s.flags & SF_Unblockable) != 0);
+		// One blow from a guardian is all that plain stone takes. It is back before the old one would fall by itself, so it must not be a place to live.
+		Batter(static_cast<size_t>(w), f.IsBoss() ? 100.f : s.damage * ((s.flags & SF_Heavy) ? 1.6f : 1.f), (s.flags & SF_Unblockable) != 0);
 		Credit(ice ? Element::Frost : Element::Stone);
 		if (ice) { Cool(f, 3.f); }
 	}
