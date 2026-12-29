@@ -188,7 +188,13 @@ FVector3f GroundNormal(float X, float Y, float Step)
 	const ab::Vec3 N = ab::Norm({ab::World::Height(X - Step, Y) - ab::World::Height(X + Step, Y), ab::World::Height(X, Y - Step) - ab::World::Height(X, Y + Step), 2.f * Step});
 	return FVector3f(N.x, N.y, N.z);
 }
-/** What covers the ground at every vertex of one square and two rows round it: red paving, green grass, blue rock, alpha snow. */
+/** What covers the ground at one place: red paving, green grass, blue rock, alpha snow. */
+FVector4f GroundKind(float X, float Y)
+{
+	const ab::Mat M = ab::World::GroundMat(X, Y, ab::World::Height(X, Y), GroundNormal(X, Y, 100.f).Z);
+	return FVector4f(M == ab::Mat::Cobble ? 1.f : 0.f, M == ab::Mat::Grass ? 1.f : 0.f, M == ab::Mat::Rock || M == ab::Mat::Basalt ? 1.f : 0.f, M == ab::Mat::Snow ? 1.f : 0.f);
+}
+/** The same at every vertex of one square and two rows round it. */
 struct FCover
 {
 	static constexpr int32 Edge = 2, Side = ab::kTileVerts + 2 * Edge;
@@ -198,12 +204,7 @@ struct FCover
 		Kinds.SetNumUninitialized(Side * Side);
 		ParallelFor(Side, [&](int32 J)
 		{
-			for (int32 I = 0; I < Side; ++I)
-			{
-				const float Px = Bx + (I - Edge) * ab::kGrid, Py = By + (J - Edge) * ab::kGrid;
-				const ab::Mat M = ab::World::GroundMat(Px, Py, ab::World::Height(Px, Py), GroundNormal(Px, Py, 100.f).Z);
-				Kinds[J * Side + I] = FVector4f(M == ab::Mat::Cobble ? 1.f : 0.f, M == ab::Mat::Grass ? 1.f : 0.f, M == ab::Mat::Rock || M == ab::Mat::Basalt ? 1.f : 0.f, M == ab::Mat::Snow ? 1.f : 0.f);
-			}
+			for (int32 I = 0; I < Side; ++I) { Kinds[J * Side + I] = GroundKind(Bx + (I - Edge) * ab::kGrid, By + (J - Edge) * ab::kGrid); }
 		});
 	}
 	/** Weights for the land material. The rest is earth, and the coast finds its own sand. Paving keeps its edge; grass, rock and snow fade into each other. */
@@ -716,7 +717,7 @@ bool UAbBakeLibrary::BakeFarLand()
 			C.Pos = FVector3f(X, Y, Low - 150.f);
 			C.Normal = GroundNormal(X, Y, Step * 0.5f);
 			C.UV = FVector2f(X / 500.f, Y / 500.f);
-			C.Colour = GroundColour(X, Y, ab::World::Height(X, Y), C.Normal.Z);
+			C.Colour = GroundKind(X, Y);
 		}
 	}
 	for (int32 J = 0; J + 1 < N; ++J) { for (int32 I = 0; I + 1 < N; ++I) { const uint32 A = J * N + I; Ground.Faces.Append({A, A + N, A + 1, A + 1, A + N, A + N + 1}); } }

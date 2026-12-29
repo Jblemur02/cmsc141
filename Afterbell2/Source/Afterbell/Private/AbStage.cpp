@@ -266,8 +266,8 @@ void AAbStage::Dolls()
 		if (B.key == ab::Cast::kHeroKey && PC && PC->PlayerCameraManager)
 		{
 			const FVector Eye = PC->PlayerCameraManager->GetCameraLocation(), At = AbTo::Vec(B.pose.pos);
-			const double Off = FVector::Dist(Eye, FVector(At.X, At.Y, FMath::Clamp(Eye.Z, At.Z + 20.0, At.Z + 165.0)));
-			Shown *= FMath::Clamp(static_cast<float>((Off - 48.0) / 70.0), 0.f, 1.f);
+			const double Away = FVector::Dist(Eye, FVector(At.X, At.Y, FMath::Clamp(Eye.Z, At.Z + 20.0, At.Z + 165.0)));
+			Shown *= FMath::Clamp(static_cast<float>((Away - 48.0) / 70.0), 0.f, 1.f);
 		}
 		if (D->Skin)
 		{
