@@ -309,6 +309,7 @@ void FarMirror(World& w)
 {
 	FarField f(w, Region::MirrorCoast, 9002u, "mirror");
 	f.Travel("shrine-mirror", "Lamp Shrine", "mirror-shrine");
+	f.Keep(1604.f, 4720.f, 9.f);                                      // on the heights, seen from the whole coast: room for a tower
 	f.Bell("bell-mirror", "Cliff Bell", "mirror-bell");
 	Lights(f);
 	Cliffs(f);
