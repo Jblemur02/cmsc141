@@ -5,7 +5,7 @@ from beast import Head, ear, eye, lids, tufts
 from sculpt import Ball, Line, Loft
 
 NAME, SET, COAT, TRIANGLES, LEVELS = "Veil", "Lynx", "lynxcoat", 34000, (1.0, .32, .10)
-BOX = ((-84, 0, 2), (120, 34, 184)); HEAD = Head((74, 0, 162), (.945, 0, -.327)); NOSE = 33; JAW = (11, 22, (4.6, 7.6)); DOCK = 1.0; TOE = (9, 0, -3); MIDDLE = (0, 0, 1.03)
+BOX = ((-94, 0, 2), (120, 34, 184)); HEAD = Head((74, 0, 162), (.945, 0, -.327)); NOSE = 33; JAW = (11, 22, (4.6, 7.6)); DOCK = 1.0; TOE = (9, 0, -3); MIDDLE = (0, 0, 1.03)
 VIEW, CLOSE = (.12, .90, 6.0), 3.2
 HAIR = dict(hair=(.28, 4.2), tuft=(1.5, 7.0), depth=.9, rough=(.62, .22))
 
