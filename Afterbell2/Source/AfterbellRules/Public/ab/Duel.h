@@ -229,6 +229,7 @@ struct BossFight
 	int since = 0, breath = 0, struck = 0, cycles = 0;
 	int order[4] = {0, 1, 2, 3};
 	bool hanging = false, chained = false, rematch = false;
+	int pose = 0;                    // a stance that says what he will allow, see DeltaStance
 	bool Active() const { return fighter >= 0; }
 };
 

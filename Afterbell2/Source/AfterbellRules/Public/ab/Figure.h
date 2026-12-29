@@ -34,7 +34,8 @@ enum class Gear : uint8_t
 #define AB_ARM(Code, ...) Code,
 #include "ab/Arms.inc"
 #undef AB_ARM
-	WatchSword, Halberd, Sling, Censer, TowerShield, Hook, Halo, Arrow, Count, None = Count
+	WatchSword, Halberd, Sling, Censer, TowerShield, Hook, Halo, Arrow,
+	ReefPike, Ledger, Count, None = Count
 };
 constexpr int kGears = static_cast<int>(Gear::Count);
 
@@ -93,6 +94,7 @@ struct PoseInput
 	float twist = 0.f;             // how far a rider turns to strike
 	bool low = false, gentle = false, carried = false, loaded = false; // crouched, a knockout, across a shoulder, and the one who carries
 	Way way = Way::None;           // of a takedown
+	int stance = 0;                // of a guardian who shows what he will allow
 };
 AFTERBELLRULES_API PoseInput PoseOf(const Hero& h, const Stride& s);
 AFTERBELLRULES_API PoseInput PoseOf(const Fighter& f, const BossFight* boss = nullptr);

@@ -387,7 +387,7 @@ void FarB::Reef(Duel& d, Fighter& f, float dt)
 	for (Prop& p : d.props) { if (p.kind == PropKind::AnchorFoot) { foot = &p; } }
 	if (!foot) { return; }
 	const bool late = d.boss.phase > 0;
-	foot->pos = f.pos + YawDir(f.yaw + 160.f) * (f.radius + 55.f); foot->yaw = f.yaw + 180.f; // the back foot, with the chain
+	foot->pos = f.pos + YawDir(f.yaw - 160.f) * (f.radius + 34.f); foot->yaw = f.yaw + 180.f; // the back foot, with the chain
 	const float want = z.mode == 1 || z.mode == 2 ? 0.f : 1.f;
 	if (z.mode == 2) { f.vel = {}; }   // the chain is short
 	if (f.act == Act::Exposed) { z.tide = std::max(0.f, z.tide - dt); z.t = 0.f; return; }
@@ -487,6 +487,10 @@ void FarB::Fares(Duel& d, Fighter& f)
 void FarB::Rules(Duel& d, Fighter& f, float dt)
 {
 	d.delta.t += dt;
+	d.boss.pose = 0;
+	if (f.boss == Boss::WaxNotary && !f.Open()) { d.boss.pose = 3 + std::clamp(d.delta.mode, 0, 2); }
+	if (f.boss == Boss::ReefKnight && d.delta.mode == 2 && f.act == Act::Free) { d.boss.pose = 2; }
+	if (f.boss == Boss::KeeperOfFares && d.delta.mode > 0) { d.boss.pose = d.delta.mode == 1 ? 6 : f.act == Act::Free ? 1 : 0; }
 	if (f.act != Act::Exposed) { d.delta.wait -= dt; }
 	for (Prop& p : d.props)
 	{

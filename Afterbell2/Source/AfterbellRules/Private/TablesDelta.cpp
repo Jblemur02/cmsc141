@@ -108,7 +108,7 @@ void AddDeltaBosses(std::vector<BossDef>& b)
 			{DeltaMv("arch_ink", Clip::Raise, Cue::Crouch, 1.90f, 0.f, 100.f, {DeltaRing(0.96f, 1.58f, 90.f, 720.f, 16.f, 28.f)}), 0.f, 680.f, 1.5f, 0},
 			{DeltaMv("arch_blot", Clip::Overhead, Cue::Flash, 2.00f, 160.f, 190.f, {DeltaDisc(1.12f, 1.26f, 320.f, 215.f, 28.f, 50.f, U | H)}), 80.f, 760.f, 1.4f, 0},
 			{DeltaMv("arch_margin", Clip::HeavySweep, Cue::LowBell, 2.10f, 80.f, 150.f, {DeltaArc(1.08f, 1.30f, 170.f, -170.f, 390.f, 26.f, 54.f, U | H, 460.f)}), 0.f, 420.f, 1.2f, 1},
-			{DeltaMv("arch_read", Clip::Raise, Cue::Inhale, 5.60f, 0.f, 90.f, {DeltaMoment(5.20f, 5.25f)}), 0.f, 9000.f, 0.f, 0}});
+			{DeltaMv("arch_read", Clip::Raise, Cue::Chant, 5.60f, 0.f, 90.f, {DeltaMoment(5.20f, 5.25f)}), 0.f, 9000.f, 0.f, 0}});
 
 	DeltaGuardian(b, Boss::KeeperOfFares, "Watch which hand closes on the coin. The other one is the way in: strike him from that side. Strike the coin and he gives change.",
 		1650.f, 330.f, 105.f, 380.f, 270.f, true, 380.f, 1.1f,
