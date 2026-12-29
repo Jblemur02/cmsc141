@@ -575,7 +575,7 @@ void Animator::Sit(Stance& s, const PoseInput& in, const FigureDef& d, float w) 
 	{
 		if (i == 1 && busy) { continue; }
 		if (i == 0 && in.act == Act::Heal) { continue; }
-		const Vec3 rein = Local(h.On(HB::Neck1, S.horn + Vec3(17.f, i ? 10.5f : -10.5f, 17.f)));
+		const Vec3 rein = Local(h.On(HB::Neck1, S.horn + Vec3(17.f, i ? 13.f : -13.f, 17.f)));
 		s.hand[i] = Mix(s.hand[i], rein - chest, w);
 		// Thumbs up and a little inward, wrists straight. The rein comes in from below.
 		s.rein[i] = Norm(Vec3(-0.30f, i ? -0.20f : 0.20f, 0.93f)) * w;
@@ -713,7 +713,7 @@ void Animator::More(float dt, const PoseInput& in, const FigureDef& d)
 		// The tail swings against the turn of the body, each link a little later than the one before.
 		const float go = Smooth(20.f, 140.f, Len2D(in.vel) / d.scale), share[3] = {0.46f, 0.34f, 0.20f};
 		Vec3 p = pelvis.Apply(d.tail);
-		const float sink = std::max(0.f, p.z - 13.f), back = std::atan2(pelvis.m.x.y, pelvis.m.x.x) / kDeg + 180.f;
+		const float sink = std::max(0.f, p.z - 16.f), back = std::atan2(pelvis.m.x.y, pelvis.m.x.x) / kDeg + 180.f;
 		float want = in.act == Act::Dead ? 70.f : -(now.chest.y + now.pelvis.y) * 1.15f;
 		for (int i = 0; i < 3; ++i)
 		{
