@@ -128,7 +128,12 @@ enum class Piece : uint8_t
 	Ferry, FlatRoofHall, Quay, Terrace, Winch, Lamp, LampLit, Seal, Brazier, BrazierLit, FrostBasin, WindChimes,
 	Lion, SerpentBanner, BellFrame, WatchTower, CrateStack, CoveredCart, Armory, Scaffold, Chest, ChestOpen, Skiff,
 	// Dressing: small things without collision that World::Dress scatters, and the far karst towers.
-	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Reeds, Count
+	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Reeds,
+	// The second shore, west: the delta, the salt road, the quarry, and the crossing that leads to them.
+	StiltHouse, ReedHall, Boardwalk, SluiceGate, WaterMill, MarketBarge, LanternRaft, NetRack,
+	Tent, ShadeSail, WindMast, WindFlag, RockArch, Hoodoo, SaltHeap, WellSweep,
+	QuarryHouse, Derrick, LiftFrame, LiftCar, LiftRope, BasaltColumns, BlockStack, ChainBridge,
+	CrossingSpan, CrossingSlope, CrossingStub, CrossingStump, CrossingPier, CrossingGate, CrossingLeaf, Willow, Palm, Count
 };
 constexpr int kPieces = static_cast<int>(Piece::Count);
 struct KitMesh

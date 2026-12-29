@@ -1,4 +1,5 @@
 #include "Sculpt.h"
+#include "Carpentry.h"
 #include <functional>
 
 // The building kit. Origins sit on the ground at the centre of each piece, fronts face +X, and
@@ -1326,6 +1327,15 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::CrateStack, "CrateStack", CrateStackPiece); Put(Piece::CoveredCart, "CoveredCart", CoveredCartPiece); Put(Piece::Armory, "Armory", ArmoryPiece); Put(Piece::Scaffold, "Scaffold", ScaffoldPiece);
 		Put(Piece::Chest, "Chest", [](B& b) { ChestPiece(b, false); }); Put(Piece::ChestOpen, "ChestOpen", [](B& b) { ChestPiece(b, true); }); Put(Piece::Skiff, "Skiff", SkiffPiece);
 		Put(Piece::Lamp, "Lamp", [](B& b) { LampOf(b, false); }); Put(Piece::LampLit, "LampLit", [](B& b) { LampOf(b, true); });
+		Put(Piece::StiltHouse, "StiltHouse", StiltHousePiece); Put(Piece::ReedHall, "ReedHall", ReedHallPiece); Put(Piece::Boardwalk, "Boardwalk", BoardwalkPiece); Put(Piece::SluiceGate, "SluiceGate", SluiceGatePiece);
+		Put(Piece::WaterMill, "WaterMill", WaterMillPiece); Put(Piece::MarketBarge, "MarketBarge", MarketBargePiece); Put(Piece::LanternRaft, "LanternRaft", LanternRaftPiece); Put(Piece::NetRack, "NetRack", NetRackPiece);
+		Put(Piece::Tent, "Tent", TentPiece); Put(Piece::ShadeSail, "ShadeSail", ShadeSailPiece); Put(Piece::WindMast, "WindMast", WindMastPiece); Put(Piece::WindFlag, "WindFlag", WindFlagPiece);
+		Put(Piece::RockArch, "RockArch", RockArchPiece); Put(Piece::Hoodoo, "Hoodoo", HoodooPiece); Put(Piece::SaltHeap, "SaltHeap", SaltHeapPiece); Put(Piece::WellSweep, "WellSweep", WellSweepPiece);
+		Put(Piece::QuarryHouse, "QuarryHouse", QuarryHousePiece); Put(Piece::Derrick, "Derrick", DerrickPiece); Put(Piece::LiftFrame, "LiftFrame", LiftFramePiece); Put(Piece::LiftCar, "LiftCar", LiftCarPiece);
+		Put(Piece::LiftRope, "LiftRope", LiftRopePiece); Put(Piece::BasaltColumns, "BasaltColumns", BasaltColumnsPiece); Put(Piece::BlockStack, "BlockStack", BlockStackPiece); Put(Piece::ChainBridge, "ChainBridge", ChainBridgePiece);
+		Put(Piece::CrossingSpan, "CrossingSpan", [](B& b) { CrossingSpanPiece(b, false); }); Put(Piece::CrossingSlope, "CrossingSlope", [](B& b) { CrossingSpanPiece(b, true); }); Put(Piece::CrossingStub, "CrossingStub", [](B& b) { CrossingStubPiece(b, -1.f); }); Put(Piece::CrossingStump, "CrossingStump", [](B& b) { CrossingStubPiece(b, 1.f); });
+		Put(Piece::CrossingPier, "CrossingPier", CrossingPierPiece);
+		Put(Piece::CrossingGate, "CrossingGate", CrossingGatePiece); Put(Piece::CrossingLeaf, "CrossingLeaf", CrossingLeafPiece); Put(Piece::Willow, "Willow", WillowPiece); Put(Piece::Palm, "Palm", PalmPiece);
 	}
 	return list[static_cast<int>(p)];
 }
