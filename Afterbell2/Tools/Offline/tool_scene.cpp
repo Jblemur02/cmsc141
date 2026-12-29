@@ -1,5 +1,5 @@
 // Writes the detailed kit and everything that stands near a point, for look checks in Blender.
-//   tool_scene <file> <metres north> <metres east> <radius in metres>
+//   tool_scene <file> <metres north> <metres east> <radius in metres> [+Layer or -Layer to switch from the state of a new game]
 #include "ab/World.h"
 #include <chrono>
 #include <cstdio>
@@ -17,7 +17,13 @@ int main(int argc, char** argv)
 	w.BuildSolids();
 	const Vec3 at(std::strtof(argv[2], nullptr) * 100.f, std::strtof(argv[3], nullptr) * 100.f, 0.f);
 	const float r = std::strtof(argv[4], nullptr) * 100.f;
-	bool used[kPieces] = {};
+	bool used[kPieces] = {}, whole = false;
+	for (int i = 5; i < argc; ++i)
+	{
+		bool known = false;
+		for (int l = 0; l < static_cast<int>(kLayers); ++l) { if ((argv[i][0] == '+' || argv[i][0] == '-') && !std::strcmp(argv[i] + 1, LayerName(static_cast<Layer>(l)))) { w.SetLayer(static_cast<Layer>(l), argv[i][0] == '+'); known = true; } }
+		whole = whole || !known;
+	}
 	std::vector<const Placement*> near;
 	std::vector<Placement> dress;
 	const int reach = static_cast<int>(std::min(r, 6000.f) / kDress) + 1, mx = static_cast<int>(std::floor(at.x / kDress)), my = static_cast<int>(std::floor(at.y / kDress));
@@ -27,7 +33,7 @@ int main(int argc, char** argv)
 	for (const Placement& p : w.giants) { if (Dist2D(p.pos, at) < 160000.f) { near.push_back(&p); used[static_cast<int>(p.piece)] = true; } }
 	for (const Placement& p : w.items)
 	{
-		if (p.layer != Layer::Always) { continue; }
+		if (!w.layers.test(static_cast<size_t>(p.layer))) { continue; }
 		const KitMesh& k = GetPiece(p.piece);
 		const float size = Len(k.hi - k.lo) * 0.5f * std::max(p.scale.x, p.scale.y);
 		if (Dist2D(p.pos, at) > r + std::min(size, 9000.f)) { continue; }
@@ -41,7 +47,7 @@ int main(int argc, char** argv)
 	size_t total = 0;
 	for (int i = 0; i < kPieces; ++i)
 	{
-		if (!used[i] && argc < 6) { S(f, ""); U(f, 0); continue; }
+		if (!used[i] && !whole) { S(f, ""); U(f, 0); continue; }
 		const auto t0 = std::chrono::steady_clock::now();
 		const KitMesh k = MakeFine(static_cast<Piece>(i));
 		const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

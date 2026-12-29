@@ -25,11 +25,18 @@ int main(int argc, char** argv)
 	if (!std::strcmp(argv[2], "ride"))
 	{
 		// The horse and Ren on her back, in the same moments: 41 frames of hers, then the 29 of the rider in game units.
-		const float rides[] = {0.f, 170.f, 400.f, 1300.f, 1950.f}; const char* what[] = {"halt", "walkride", "trotride", "gallopride", "raceride"}; const float ft = 1.f / 120.f;
-		for (int g = 0; g < 5; ++g)
+		const float rides[] = {0.f, 170.f, 400.f, 1300.f, 1950.f, 750.f, 1300.f, 1300.f}; const char* what[] = {"halt", "walkride", "trotride", "gallopride", "raceride", "canterride", "jumpride", "landride"}; const float ft = 1.f / 120.f;
+		for (int g = 0; g < 8; ++g)
 		{
 			HorseRig h; h.Reset(who); HorseInput in; in.pace = rides[g]; in.ridden = true; Animator a; a.Reset(Look::Ren); PoseInput p; p.gait = Gait::Ride; p.main = Gear::None; p.armed = false; p.horse = &h;
 			for (int i = 0; i < 700 + 7 * g; ++i) { in.pos.x += in.pace * ft; h.Tick(ft, in); p.pos = in.pos; p.vel = {in.pace, 0.f, 0.f}; p.gaitT += ft; a.Tick(ft, p); }
+			// Over something, near the top of the leap, and a moment after the ground is back.
+			if (g > 5)
+			{
+				in.grounded = false; in.rise = GetMount(who).jump;
+				for (int i = 0; i < (g == 6 ? 40 : 400) && !(i > 9 && in.pos.z <= 0.f); ++i) { in.pos.x += in.pace * ft; in.pos.z = std::max(0.f, in.pos.z + in.rise * ft); in.rise -= 1780.f * ft; h.Tick(ft, in); p.pos = in.pos; p.vel = {in.pace, 0.f, in.rise}; p.gaitT += ft; a.Tick(ft, p); }
+				if (g == 7) { in.grounded = true; in.pos.z = 0.f; in.rise = 0.f; for (int i = 0; i < 10; ++i) { in.pos.x += in.pace * ft; h.Tick(ft, in); p.pos = in.pos; p.vel = {in.pace, 0.f, 0.f}; p.gaitT += ft; a.Tick(ft, p); } }
+			}
 			std::fprintf(f, "%s", what[g]); for (int i = 0; i < kHorseBones; ++i) { Frame3 x = h.World(static_cast<HB>(i)); x.pos = x.pos - in.pos; Put(f, x); }
 			std::array<Frame3, kBones> b; for (int j = 0; j < kMainBones; ++j) { b[static_cast<size_t>(j)] = a.World(static_cast<Joint>(j)); } HalfBones(b); for (Frame3 x : b) { x.pos = x.pos - in.pos; Put(f, x); }
 			std::fprintf(f, "\n");
