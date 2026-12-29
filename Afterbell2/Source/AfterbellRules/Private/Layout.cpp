@@ -223,6 +223,7 @@ void Maker::Crownreach()
 		w.Put(i % 3 ? Piece::Stall : Piece::StallBlue, s * 5.6f, y, s > 0.f ? 180.f : 0.f);
 		w.Put(Piece::LanternPost, -s * 6.8f, y + 6.f, s > 0.f ? 0.f : 180.f);
 		if (i % 4 == 1) { w.Put(Piece::Banner, -s * 7.2f, y + 2.f, s > 0.f ? 0.f : 180.f); }
+		if (i % 3 != 1) { w.Put(Piece::SerpentBanner, s * 7.75f, y + 4.2f, s > 0.f ? 180.f : 0.f, 4.6f); }
 		if (i % 5 == 2) { w.Put(Piece::Cart, s * 2.6f, y + 6.f, 80.f); }
 	}
 	for (const float y : {-70.f, -15.f, 48.f, 92.f}) { w.Put(Piece::Rope, 0.f, y, 0.f, 8.6f, {1.05f, 1.f, 1.f}); }
@@ -243,6 +244,14 @@ void Maker::Crownreach()
 	w.Put(Piece::GateArch, 0.f, -235.f, 90.f);
 	w.Put(Piece::GateArch, 235.f, -100.f, 0.f);
 	w.Put(Piece::GateArch, -235.f, 100.f, 180.f);
+	// Stone guardians watch the road in front of each gate, and the way down to the ferry.
+	for (const float side : {-1.f, 1.f})
+	{
+		w.Put(Piece::Lion, side * 9.6f, -226.6f, 90.f); w.Put(Piece::Lion, side * 9.6f, -243.4f, -90.f);
+		w.Put(Piece::Lion, 243.4f, -100.f + side * 9.6f, 0.f); w.Put(Piece::Lion, 226.6f, -100.f + side * 9.6f, 180.f);
+		w.Put(Piece::Lion, -243.4f, 100.f + side * 9.6f, 180.f); w.Put(Piece::Lion, -226.6f, 100.f + side * 9.6f, 0.f);
+		w.Put(Piece::Lion, side * 8.6f, 147.5f, -90.f);
+	}
 	for (int i = 0; i < 7; ++i)
 	{
 		const float d = 32.f + 32.f * static_cast<float>(i);

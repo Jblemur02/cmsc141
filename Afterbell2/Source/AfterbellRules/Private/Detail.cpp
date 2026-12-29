@@ -643,6 +643,66 @@ void Builder::FineCloth(Mat m, const std::vector<Vec3>& line, const Vec3& across
 		}
 	}
 	Sheet(m, pos, uv, cols, rows, face, true);
+	if (emblem == Sign::None) { return; }
+	// The sign lies on the cloth and follows its folds. Strokes are given in banner widths from the middle of the cloth, y down.
+	const float shape = total / width;
+	const auto On = [&](const Vec2& q)
+	{
+		const float c = Clamp((q.x + 0.5f) * static_cast<float>(cols - 1), 0.f, static_cast<float>(cols) - 1.001f), r = Clamp((q.y / shape + 0.44f) * static_cast<float>(rows - 1), 0.f, static_cast<float>(rows) - 1.001f);
+		const int ci = static_cast<int>(c), ri = static_cast<int>(r);
+		const auto G = [&](int x, int y) { return pos[static_cast<size_t>(y * cols + x)]; };
+		return Mix(Mix(G(ci, ri), G(ci + 1, ri), c - static_cast<float>(ci)), Mix(G(ci, ri + 1), G(ci + 1, ri + 1), c - static_cast<float>(ci)), r - static_cast<float>(ri));
+	};
+	// Fills most of the banner, as a clan sign does.
+	const float grow = emblem == Sign::Serpent ? 1.42f : 1.12f, tall = emblem == Sign::Serpent ? Clamp(shape * 0.72f, 1.f, 1.9f) : 1.12f;
+	const auto Stroke = [&](std::vector<Vec3> path) // x, y, half width
+	{
+		for (Vec3& q : path) { q.x *= grow; q.y *= tall; q.z *= grow; }
+		for (const float side : {-1.f, 1.f})
+		{
+			const Vec3 off = face * (side * 2.1f), n = face * side;
+			for (size_t i = 0; i + 1 < path.size(); ++i)
+			{
+				const auto Edge = [&](size_t k, float s)
+				{
+					const Vec3 a = path[k > 0 ? k - 1 : k], z = path[std::min(k + 1, path.size() - 1)];
+					const Vec3 along = Norm(Vec3(z.x - a.x, z.y - a.y, 0.f), {1.f, 0.f, 0.f});
+					return On({path[k].x - along.y * path[k].z * s, path[k].y + along.x * path[k].z * s}) + off;
+				};
+				const Vec3 a = Edge(i, -1.f), b = Edge(i, 1.f), c = Edge(i + 1, 1.f), d = Edge(i + 1, -1.f);
+				Put(emblemInk, {a, b, c}, {n, n, n}, {{0.f, 0.f}, {0.1f, 0.f}, {0.1f, 0.1f}});
+				Put(emblemInk, {a, c, d}, {n, n, n}, {{0.f, 0.f}, {0.1f, 0.1f}, {0.f, 0.1f}});
+			}
+		}
+	};
+	std::vector<Vec3> path;
+	if (emblem == Sign::Ring)
+	{
+		// One turn of a loaded brush: thick where it lands, dry where it leaves.
+		for (int i = 0; i <= 56; ++i) { const float t = static_cast<float>(i) / 56.f, a = (-60.f + 338.f * t) * kDeg; path.push_back({std::cos(a) * 0.27f, std::sin(a) * 0.27f, 0.048f * (1.f - 0.62f * t) * (0.85f + 0.3f * Noise2(t * 14.f, 2.f, seed))}); }
+		Stroke(path);
+		return;
+	}
+	// The serpent: two and a half bends that open downwards, a crest along the back, whiskers and a forked tail.
+	const auto Spine = [](float t) { return Vec2{0.235f * std::sin(t * kPi * 2.55f + 0.35f) * (1.f - 0.30f * t), -0.40f + 0.86f * t + 0.035f * std::sin(t * kPi * 5.1f)}; };
+	for (int i = 0; i <= 70; ++i) { const float t = static_cast<float>(i) / 70.f; const Vec2 q = Spine(t); path.push_back({q.x, q.y, 0.058f * std::pow(1.f - t, 0.55f) * Smooth(0.f, 0.05f, t) + 0.004f}); }
+	Stroke(path);
+	for (int i = 3; i < 60; i += 3)
+	{
+		const float t = static_cast<float>(i) / 70.f;
+		const Vec2 a = Spine(t), z = Spine(t + 0.02f);
+		const Vec3 along = Norm(Vec3(z.x - a.x, z.y - a.y, 0.f), {0.f, 1.f, 0.f});
+		const float w = 0.058f * std::pow(1.f - t, 0.55f);
+		const Vec3 from(a.x + along.y * w * 0.8f, a.y - along.x * w * 0.8f, 0.f), tip = from + Vec3(along.y, -along.x, 0.f) * (w * 0.95f) + along * 0.035f;
+		Stroke({{from.x, from.y, 0.013f}, {tip.x, tip.y, 0.002f}});
+	}
+	const Vec2 h = Spine(0.02f);
+	Stroke({{h.x + 0.02f, h.y - 0.075f, 0.030f}, {h.x, h.y, 0.075f}, {h.x - 0.075f, h.y + 0.035f, 0.050f}, {h.x - 0.15f, h.y + 0.045f, 0.020f}});
+	Stroke({{h.x - 0.10f, h.y + 0.05f, 0.006f}, {h.x - 0.17f, h.y + 0.12f, 0.006f}, {h.x - 0.13f, h.y + 0.19f, 0.003f}});
+	Stroke({{h.x + 0.03f, h.y - 0.06f, 0.012f}, {h.x + 0.10f, h.y - 0.13f, 0.010f}, {h.x + 0.17f, h.y - 0.12f, 0.003f}});
+	const Vec2 e = Spine(1.f);
+	Stroke({{e.x, e.y, 0.010f}, {e.x + 0.06f, e.y + 0.05f, 0.012f}, {e.x + 0.12f, e.y + 0.03f, 0.002f}});
+	Stroke({{e.x, e.y, 0.010f}, {e.x - 0.03f, e.y + 0.07f, 0.010f}, {e.x + 0.02f, e.y + 0.12f, 0.002f}});
 }
 
 /** A branch or trunk along a path. Bark flows with it. */

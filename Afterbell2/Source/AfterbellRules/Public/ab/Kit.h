@@ -1,6 +1,7 @@
 #pragma once
 #include "ab/Duel.h"
 #include <string>
+#include <functional>
 #include <vector>
 
 namespace ab
@@ -110,6 +111,11 @@ struct AFTERBELLRULES_API Builder
 	void FineRoof(const Vec3& eave, float hx, float hy, float rise, float ridge, float lift);
 	void FineLantern(const Vec3& top, float s, bool red);
 	void FineCloth(Mat m, const std::vector<Vec3>& line, const Vec3& across, float width);
+	/** A smooth body from a distance function: below zero is inside. `step` is the size of its smallest detail, `tile` the size of one repeat of the picture. */
+	void Blob(Mat m, const Vec3& lo, const Vec3& hi, float step, const std::function<float(const Vec3&)>& d, float tile = 0.f);
+	/** What the next cloth carries: nothing, a ring, or the dark serpent. */
+	enum class Sign : uint8_t { None, Ring, Serpent } emblem = Sign::None;
+	Mat emblemInk = Mat::Ink;
 };
 
 enum class Piece : uint8_t
@@ -120,6 +126,7 @@ enum class Piece : uint8_t
 	Junk, JunkWreck, ArchRuin, TowerRuin, Torch, Bollard, Furnace, Chimney, Rail, LavaSheet, MirrorFloor,
 	Shrine, HiddenShrine, Lookout, RegionBell, Island, Column, Slab, Aqueduct, Monastery, SnowDrift, ArenaStone, ArenaDeck,
 	Ferry, FlatRoofHall, Quay, Terrace, Winch, Lamp, LampLit, Seal, Brazier, BrazierLit, FrostBasin, WindChimes,
+	Lion, SerpentBanner, BellFrame, WatchTower, CrateStack, CoveredCart, Armory, Scaffold, Chest, ChestOpen, Skiff,
 	// Dressing: small things without collision that World::Dress scatters, and the far karst towers.
 	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Count
 };

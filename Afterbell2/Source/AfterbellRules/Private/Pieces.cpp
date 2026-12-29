@@ -1,4 +1,4 @@
-#include "ab/Kit.h"
+#include "Sculpt.h"
 #include <functional>
 
 // The building kit. Origins sit on the ground at the centre of each piece, fronts face +X, and
@@ -437,8 +437,10 @@ void GateArch(B& b)
 	for (const float s : {-1.f, 1.f})
 	{
 		b.Box(Mat::Stone, {0.f, s * 1150.f, 850.f - kDeep}, {480.f, 450.f, 850.f + kDeep}, {}, true, ST_Rough);
-		b.Cloth(Mat::ClothRed, {{486.f, s * 1150.f, 1250.f}, {494.f, s * 1150.f, 900.f}, {486.f, s * 1150.f, 560.f}}, {0.f, 1.f, 0.f}, 230.f);
-		b.Tube(Mat::Gold, {496.f, s * 1150.f, 930.f}, {499.f, s * 1150.f, 930.f}, 62.f, 62.f, 18);
+		b.emblem = B::Sign::Serpent;
+		b.Cloth(Mat::ClothCream, {{488.f, s * 1150.f, 1250.f}, {500.f, s * 1150.f, 900.f}, {490.f, s * 1150.f, 560.f}}, {0.f, 1.f, 0.f}, 230.f);
+		b.emblem = B::Sign::None;
+		b.Tube(Mat::WoodDark, {488.f, s * 1150.f - 128.f, 1254.f}, {488.f, s * 1150.f + 128.f, 1254.f}, 6.f, 6.f, 8);
 	}
 	b.Box(Mat::Stone, {0.f, 0.f, 1130.f}, {440.f, 700.f, 210.f}, {}, true, ST_Rough);
 	for (int i = 0; i < 14; ++i)
@@ -527,8 +529,10 @@ void BannerPiece(B& b)
 {
 	b.Box(Mat::WoodDark, {0.f, 0.f, 300.f}, {8.f, 8.f, 320.f});
 	b.Box(Mat::WoodDark, {0.f, 60.f, 590.f}, {5.f, 80.f, 5.f}, {}, false);
+	b.emblem = B::Sign::Ring; b.emblemInk = Mat::ClothCream;
 	b.Cloth(Mat::ClothRed, {{0.f, 75.f, 584.f}, {10.f, 75.f, 480.f}, {-6.f, 75.f, 360.f}, {8.f, 75.f, 230.f}}, {0.f, 1.f, 0.f}, 110.f);
-	b.Tube(Mat::Gold, {12.f, 75.f, 440.f}, {14.f, 75.f, 440.f}, 34.f, 34.f, 16);
+	b.emblem = B::Sign::None;
+
 }
 /** A taut line across X from -1000 to +1000 with prayer flags. Sag is small so its solid stays one box. */
 void RopePiece(B& b)
@@ -602,6 +606,7 @@ void Cart(B& b)
 	if (b.fine) { b.Tube(Mat::WoodDark, {-20.f, -80.f, 56.f}, {-20.f, 80.f, 56.f}, 4.f, 4.f, 10); SackPile(b, {-52.f, 0.f, 88.f}, 7u, 7); return; }
 	b.Ball(Mat::ClothCream, {-30.f, 0.f, 106.f}, {60.f, 52.f, 34.f}, 10, 7);
 }
+} // namespace
 /** One leaf card, lit as part of the whole crown rather than as a flat square. */
 void Card(B& b, Mat m, const Vec3& c, const Vec3& u, const Vec3& v, const Vec3& n)
 {
@@ -612,10 +617,13 @@ void Card(B& b, Mat m, const Vec3& c, const Vec3& u, const Vec3& v, const Vec3& 
 	b.Put(m, {p[0], p[1], p[2]}, {nn[0], nn[1], nn[2]}, {t[0], t[1], t[2]});
 	b.Put(m, {p[0], p[2], p[3]}, {nn[0], nn[2], nn[3]}, {t[0], t[2], t[3]});
 }
+namespace
+{
 
 // ---- Dressing ----
 
 /** Upright cards round a point. The shading leans up, so tufts sit in the ground's light. */
+} // namespace
 void Tuft(B& b, Rng& r, const Vec3& at, float wide, float tall, int cards)
 {
 	const float turn = r.R(0.f, 180.f);
@@ -625,6 +633,8 @@ void Tuft(B& b, Rng& r, const Vec3& at, float wide, float tall, int cards)
 		Card(b, Mat::Weeds, at + v - Vec3(0.f, 0.f, 3.f), u, v, {0.f, 0.f, 2.2f});
 	}
 }
+namespace
+{
 void WeedTuftPiece(B& b) { Rng r(3u); Tuft(b, r, {}, 21.f, 46.f, 3); Tuft(b, r, {24.f, 14.f, 0.f}, 13.f, 27.f, 2); Tuft(b, r, {-17.f, 22.f, 0.f}, 11.f, 22.f, 2); }
 void GrassTuftPiece(B& b) { Rng r(9u); for (int i = 0; i < 13; ++i) { const float d = i < 4 ? r.R(4.f, 40.f) : r.R(45.f, 135.f), k = r.R(0.75f, 1.15f) * (1.f - 0.0042f * d); Tuft(b, r, YawDir(83.f * static_cast<float>(i) + r.R(-20.f, 20.f)) * d, 30.f * k, 50.f * k, 2); } }
 void GravelPiece(B& b)
@@ -1008,20 +1018,6 @@ void JunkOf(B& b, bool wreck)
 	b.SolidBox(P(120.f, 0.f, 1430.f), {14.f, 380.f, 10.f}, r, ST_Beam);
 	if (!wreck) { b.Lantern(P(-860.f, 0.f, 470.f), 2.f); b.Lantern(P(900.f, 0.f, 440.f), 1.6f); }
 }
-void ArchRuin(B& b)
-{
-	for (const float s : {-1.f, 1.f}) { b.Box(Mat::StoneMoss, {0.f, s * 420.f, 400.f - kDeep * 0.5f}, {110.f, 120.f, 400.f + kDeep * 0.5f}, {}, true, ST_Rough); }
-	b.Box(Mat::StoneMoss, {0.f, -80.f, 850.f}, {116.f, 460.f, 60.f}, {}, true, ST_Rough);
-	b.Box(Mat::StoneMoss, {30.f, 460.f, 30.f}, {90.f, 130.f, 60.f}, {12.f, 30.f, 8.f});
-}
-void TowerRuin(B& b)
-{
-	b.Box(Mat::StoneMoss, {0.f, 0.f, 500.f - kDeep * 0.5f}, {420.f, 420.f, 500.f + kDeep * 0.5f}, {}, true, ST_Rough);
-	b.Box(Mat::StoneDark, {0.f, 0.f, 660.f}, {452.f, 452.f, 16.f}, {}, true, ST_Rough);
-	b.Box(Mat::StoneMoss, {-140.f, 0.f, 1260.f}, {250.f, 400.f, 270.f}, {}, true, ST_Rough);
-	b.Box(Mat::StoneMoss, {-250.f, 140.f, 1650.f}, {130.f, 240.f, 130.f}, {}, true, ST_Rough);
-	for (const float s : {-1.f, 1.f}) { b.Box(Mat::Stone, {260.f, s * 330.f, 1050.f}, {70.f, 60.f, 50.f}); }
-}
 /** Four crossed cards. The material draws moving flames on them, from the foot to the tip. */
 void Fire(B& b, Mat m, const Vec3& at, float wide, float tall)
 {
@@ -1300,7 +1296,7 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::Boulder, "Boulder", [](B& b) { Stone(b, {420.f, 360.f, 330.f}, 17u, Mat::Rock, {}, 16, 10); });
 		Put(Piece::Torii, "Torii", ToriiPiece); Put(Piece::Statue, "Statue", StatuePiece); Put(Piece::Waterfall, "Waterfall", WaterfallPiece); Put(Piece::WaterSheet, "WaterSheet", WaterSheet);
 		Put(Piece::Junk, "Junk", [](B& b) { JunkOf(b, false); }); Put(Piece::JunkWreck, "JunkWreck", [](B& b) { JunkOf(b, true); });
-		Put(Piece::ArchRuin, "ArchRuin", ArchRuin); Put(Piece::TowerRuin, "TowerRuin", TowerRuin); Put(Piece::Torch, "Torch", TorchPiece); Put(Piece::Bollard, "Bollard", Bollard);
+		Put(Piece::ArchRuin, "ArchRuin", RuinedArch); Put(Piece::TowerRuin, "TowerRuin", RuinedTower); Put(Piece::Torch, "Torch", TorchPiece); Put(Piece::Bollard, "Bollard", Bollard);
 		Put(Piece::Furnace, "Furnace", FurnacePiece); Put(Piece::Chimney, "Chimney", ChimneyPiece); Put(Piece::Rail, "Rail", RailPiece); Put(Piece::LavaSheet, "LavaSheet", LavaSheet);
 		Put(Piece::MirrorFloor, "MirrorFloor", MirrorFloor); Put(Piece::Shrine, "Shrine", ShrinePiece); Put(Piece::HiddenShrine, "HiddenShrine", HiddenShrine);
 		Put(Piece::Lookout, "Lookout", LookoutPiece); Put(Piece::RegionBell, "RegionBell", RegionBell); Put(Piece::Island, "Island", IslandPiece); Put(Piece::Column, "Column", ColumnPiece);
@@ -1310,6 +1306,9 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::WeedTuft, "WeedTuft", WeedTuftPiece); Put(Piece::GrassTuft, "GrassTuft", GrassTuftPiece); Put(Piece::Gravel, "Gravel", GravelPiece); Put(Piece::LooseSlab, "LooseSlab", LooseSlabPiece);
 		Put(Piece::Litter, "Litter", LitterPiece); Put(Piece::Sacks, "Sacks", [](B& b) { SackPile(b, {}, 12u, 8); }); Put(Piece::Pots, "Pots", PotsPiece); Put(Piece::Karst, "Karst", KarstPiece);
 		Put(Piece::Brazier, "Brazier", [](B& b) { BrazierOf(b, false); }); Put(Piece::BrazierLit, "BrazierLit", [](B& b) { BrazierOf(b, true); }); Put(Piece::FrostBasin, "FrostBasin", FrostBasinPiece); Put(Piece::WindChimes, "WindChimes", WindChimesPiece);
+		Put(Piece::Lion, "Lion", LionPiece); Put(Piece::SerpentBanner, "SerpentBanner", SerpentBannerPiece); Put(Piece::BellFrame, "BellFrame", BellFramePiece); Put(Piece::WatchTower, "WatchTower", WatchTowerPiece);
+		Put(Piece::CrateStack, "CrateStack", CrateStackPiece); Put(Piece::CoveredCart, "CoveredCart", CoveredCartPiece); Put(Piece::Armory, "Armory", ArmoryPiece); Put(Piece::Scaffold, "Scaffold", ScaffoldPiece);
+		Put(Piece::Chest, "Chest", [](B& b) { ChestPiece(b, false); }); Put(Piece::ChestOpen, "ChestOpen", [](B& b) { ChestPiece(b, true); }); Put(Piece::Skiff, "Skiff", SkiffPiece);
 		Put(Piece::Lamp, "Lamp", [](B& b) { LampOf(b, false); }); Put(Piece::LampLit, "LampLit", [](B& b) { LampOf(b, true); });
 	}
 	return list[static_cast<int>(p)];
