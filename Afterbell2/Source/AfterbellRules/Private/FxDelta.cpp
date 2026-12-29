@@ -129,7 +129,7 @@ void Effects::Delta(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 	{
 		const Vec3 chest = h.pos + Vec3(0.f, 0.f, 120.f);
 		if (h.awakeWeapon == Weapon::SealBlade && d.arms.stamp > 0.f) { const float k = 26.f + 0.16f * d.arms.stamp; const Vec3 at = chest + Vec3(0.f, 0.f, 84.f); Circle(at, Norm(eye - at), k, 6.f, kDeltaWax, eye); Dot3(Sheet::Glow, at, k * 0.8f, kDeltaWax, right, up); }
-		if (h.awakeWeapon == Weapon::CoralBuckler) { for (int i = 0; i < d.arms.shards; ++i) { const float a = clock * 140.f + 36.f * static_cast<float>(i); const Vec3 at = chest + YawDir(a) * 74.f + Vec3(0.f, 0.f, 16.f * std::sin(clock * 4.f + static_cast<float>(i))); Line(at, at + YawDir(a + 90.f) * 30.f, 7.f, kDeltaCoral, eye); Dot3(Sheet::Glow, at, 15.f, kDeltaCoral, right, up); } }
+		if (h.awakeWeapon == Weapon::CoralBuckler) { for (int i = 0; i < d.arms.shards; ++i) { const float a = clock * 140.f + 36.f * static_cast<float>(i); const Vec3 at = chest + YawDir(a) * 74.f + Vec3(0.f, 0.f, 16.f * std::sin(clock * 4.f + static_cast<float>(i))); const Vec3 tip = at + YawDir(a + 90.f) * 22.f + Vec3(0.f, 0.f, 7.f); Line(at - (tip - at) * 0.5f, tip, 2.6f, kDeltaCoral, eye); Line(at - (tip - at) * 0.2f, at + (tip - at) * 0.4f, 5.f, DeltaDim(kDeltaCoral, 0.7f), eye); Dot3(Sheet::Glow, at, 9.f, DeltaDim(kDeltaCoral, 0.45f), right, up); } }
 	}
 	if (!f) { return; }
 

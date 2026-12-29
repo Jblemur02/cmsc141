@@ -100,7 +100,7 @@ void AddDeltaBosses(std::vector<BossDef>& b)
 			{DeltaMv("reef_wake", Clip::Spin, Cue::Dive, 2.00f, 0.f, 70.f, {DeltaRing(0.98f, 1.70f, 100.f, 980.f, 16.f, 28.f, SF_Low | SF_Wake)}), 0.f, 1000.f, 1.8f, 0},
 			{DeltaMv("reef_breaker", Clip::Spin, Cue::Stomp, 3.10f, 0.f, 50.f, {DeltaRing(1.10f, 2.05f, 100.f, 1400.f, 16.f, 28.f, SF_Low | SF_Wake), DeltaRing(2.05f, 3.00f, 100.f, 1400.f, 16.f, 28.f, SF_Low | SF_Wake)}), 0.f, 9000.f, 0.f, 1}});
 
-	DeltaGuardian(b, Boss::Archivist, "He writes down the last thing you did and does it to you, once for every page that reaches the floor uncaught. Catch them all and he loses his place.",
+	DeltaGuardian(b, Boss::Archivist, "He writes down the last thing you did and does it to you, once for every page you leave him. Catch them all before he has read them and he loses his place.",
 		1450.f, 320.f, 60.f, 250.f, 360.f, false, 380.f, 0.9f,
 		{{DeltaMv("arch_quill", Clip::SlashL, Cue::RaisedElbow, 1.55f, 260.f, 230.f, {DeltaArc(0.58f, 0.70f, -90.f, 70.f, 340.f, 14.f, 20.f), DeltaArc(0.94f, 1.06f, 90.f, -70.f, 350.f, 15.f, 22.f)}), 0.f, 540.f, 3.f, 0},
 			{DeltaMv("arch_stab", Clip::Thrust, Cue::TwoTaps, 1.80f, 360.f, 230.f, {DeltaThr(0.68f, 0.78f, 380.f, 42.f, 10.f, 14.f), DeltaThr(0.96f, 1.06f, 380.f, 42.f, 10.f, 14.f), DeltaThr(1.26f, 1.38f, 410.f, 46.f, 15.f, 22.f)}), 140.f, 860.f, 2.2f, 0},
