@@ -48,6 +48,7 @@ public:
 	static constexpr int kHeroKey = 1;
 	static constexpr int kSisterKey = 2;
 	static constexpr int kSteedKey = 3;
+	static constexpr int kGuestKey = 4;
 	static constexpr int kFoeKey = 1000;
 	static constexpr int kThingKey = 100000;
 	static constexpr int kGhostKey = 1000000;
@@ -56,7 +57,7 @@ public:
 	std::vector<std::unique_ptr<Body>> bodies;
 	std::vector<Model> models;
 	/** Hooves that came down in the last Tick. */
-	struct Hoof { Vec3 pos; float force; float speed; bool wet; };
+	struct Hoof { Vec3 pos; float force; float speed; bool wet; Stuff on; Mount who; };
 	std::vector<Hoof> hooves;
 
 	Cast() = default;
@@ -72,6 +73,7 @@ public:
 private:
 	Body& Take(int key, Look look);
 	void Ghost(const Game& g, const Event& e);
+	const HorseRig* Animal(float dt, const Game& g, const Steed& s, int key);
 	int ghosts = 0;
 };
 } // namespace ab

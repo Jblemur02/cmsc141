@@ -297,7 +297,7 @@ void AAbStage::Dolls()
 			if (!FMath::IsNearlyEqual(D->Fade, Shown, 0.004f)) { C->SetCustomPrimitiveDataFloat(0, Shown); }
 		}
 		D->Fade = Shown;
-		if (B.steed) { continue; }                // her hooves are heard in Cues
+		if (B.steed) { continue; }                // hooves and paws are heard in Cues
 		if (B.anim.footfalls != D->Falls)
 		{
 			D->Falls = B.anim.footfalls;
@@ -513,9 +513,7 @@ void AAbStage::Cues()
 	for (const ab::StepEvent& E : G.steps) { Play(ab::Hear(E), AbTo::Vec(E.pos)); }
 	for (const ab::Cast::Hoof& H : Host->Core().Troupe.hooves)
 	{
-		ab::Heard Beat = ab::Hoofbeat(G.stride.Riding() ? G.stride.floorTags : 0u, H.wet, H.speed);
-		Beat.volume *= FMath::Clamp(0.45f + 0.55f * H.force, 0.3f, 1.2f);
-		Play(Beat, AbTo::Vec(H.pos));
+		Play(ab::Hoofbeat(H.who, H.on, H.speed, H.force), AbTo::Vec(H.pos));
 	}
 }
 

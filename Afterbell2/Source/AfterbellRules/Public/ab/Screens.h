@@ -91,6 +91,9 @@ private:
 	void Compass(const Game& g);
 	void Emblem(int element, float x, float y, float r, const Ink& c);
 	void Horse(float x, float y, float r, const Ink& c);
+	/** The head of one of the six in profile, facing right. */
+	void Beast(Mount m, float x, float y, float r, const Ink& c);
+	void Wind(const Game& g, float dt);
 	void Dial(const Game& g);
 	void Stirrup(const Game& g);
 	void Sneak(const Game& g);
@@ -124,7 +127,7 @@ private:
 	Asked ask;
 	const UiInput* in = nullptr;
 	Prefs* prefs = nullptr;
-	float w = 1920.f, clock = 0.f, lastX = -1.f, lastY = -1.f, repeat = 0.f, repeatNode = 0.f, hurt = 0.f, hurtT = 0.f, lastHp = 1.f, gripT = 0.f, fade = 0.f;
+	float w = 1920.f, clock = 0.f, lastX = -1.f, lastY = -1.f, repeat = 0.f, repeatNode = 0.f, hurt = 0.f, hurtT = 0.f, lastHp = 1.f, gripT = 0.f, windT = 0.f, fade = 0.f;
 	int focus = -1, navX = 0, navY = 0, stepX = 0, scroll = 0, capture = -1, pick = 0, group = 0, slotMode = 0, settle = 0, askSide = 1;
 	int sheet = 0;                       // which page of a long list
 	bool ok = false, click = false, held = false, dragging = false, back = false, typing = false;

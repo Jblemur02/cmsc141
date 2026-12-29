@@ -15,7 +15,7 @@ HorseShape Stag()
 	s.dock = {-88.f, 0.f, 141.f}; s.tail = 5.f;
 	s.fore[0] = {25.f, 10.f, 152.f}; s.fore[1] = {56.f, 15.f, 113.f}; s.fore[2] = {38.f, 14.f, 93.f}; s.fore[3] = {41.f, 12.f, 54.f}; s.fore[4] = {41.f, 11.f, 21.f}; s.fore[5] = {48.f, 11.f, 7.5f}; s.fore[6] = {56.f, 11.f, 0.f};
 	s.hind[0] = {-55.f, 13.f, 123.f}; s.hind[1] = {-41.f, 17.f, 93.f}; s.hind[2] = {-70.f, 12.f, 61.f}; s.hind[3] = {-66.f, 11.f, 21.f}; s.hind[4] = {-58.f, 11.f, 7.5f}; s.hind[5] = {-50.f, 11.f, 0.f};
-	s.seat = {0.f, 0.f, 159.f}; s.stirrup = {11.f, 31.f, 92.f}; s.bit = {106.f, 5.f, 181.f}; s.horn = {25.f, 0.f, 168.f};
+	s.seat = {0.f, 0.f, 159.f}; s.stirrup = {11.f, 31.f, 92.f}; s.bit = {101.f, 6.f, 189.8f}; s.horn = {25.f, 0.f, 168.f};
 	return s;
 }
 /** A wolf as high as a man's belt, long in the back, on its toes. */
@@ -29,7 +29,7 @@ HorseShape Wolf()
 	s.dock = {-78.f, 0.f, 116.f}; s.tail = 18.f;
 	s.fore[0] = {21.f, 10.f, 127.f}; s.fore[1] = {51.f, 16.f, 92.f}; s.fore[2] = {29.f, 15.f, 72.f}; s.fore[3] = {33.f, 13.f, 31.f}; s.fore[4] = {37.f, 13.f, 10.f}; s.fore[5] = {45.f, 13.f, 5.f}; s.fore[6] = {57.f, 13.f, 0.f};
 	s.hind[0] = {-52.f, 13.f, 103.f}; s.hind[1] = {-36.f, 18.f, 75.f}; s.hind[2] = {-68.f, 13.f, 38.f}; s.hind[3] = {-63.f, 12.f, 10.f}; s.hind[4] = {-55.f, 12.f, 5.f}; s.hind[5] = {-43.f, 12.f, 0.f};
-	s.seat = {2.f, 0.f, 137.f}; s.stirrup = {-6.f, 31.f, 74.f}; s.bit = {92.f, 12.f, 140.f}; s.horn = {28.f, 0.f, 146.f};
+	s.seat = {2.f, 0.f, 137.f}; s.stirrup = {-6.f, 27.f, 74.f}; s.bit = {51.f, 20.f, 127.5f}; s.collar = true; s.horn = {28.f, 0.f, 146.f};
 	return s;
 }
 /** A caravan horse: shorter in the leg than Sable, deeper and wider everywhere. */
@@ -43,7 +43,7 @@ HorseShape Cob()
 	s.dock = {-93.f, 0.f, 130.f}; s.tail = 22.f;
 	s.fore[0] = {24.f, 13.f, 139.f}; s.fore[1] = {60.f, 21.f, 99.f}; s.fore[2] = {40.f, 20.f, 79.f}; s.fore[3] = {43.f, 17.f, 45.f}; s.fore[4] = {43.f, 16.f, 19.5f}; s.fore[5] = {52.f, 16.f, 8.5f}; s.fore[6] = {62.f, 16.f, 0.f};
 	s.hind[0] = {-58.f, 18.f, 109.f}; s.hind[1] = {-44.f, 23.f, 80.f}; s.hind[2] = {-72.f, 17.f, 51.f}; s.hind[3] = {-69.f, 16.f, 20.f}; s.hind[4] = {-59.f, 16.f, 8.5f}; s.hind[5] = {-49.f, 16.f, 0.f};
-	s.seat = {2.f, 0.f, 152.f}; s.stirrup = {14.f, 38.f, 82.f}; s.bit = {123.f, 6.f, 139.f}; s.horn = {26.f, 0.f, 161.f};
+	s.seat = {2.f, 0.f, 152.f}; s.stirrup = {14.f, 38.f, 82.f}; s.bit = {115.5f, 6.4f, 148.2f}; s.horn = {26.f, 0.f, 161.f};
 	return s;
 }
 /** A ram of the high cliffs: a barrel under wool, short thick legs, the head carried low for its horns. */
@@ -57,7 +57,7 @@ HorseShape Ram()
 	s.dock = {-84.f, 0.f, 119.f}; s.tail = 5.f;
 	s.fore[0] = {24.f, 12.f, 131.f}; s.fore[1] = {54.f, 20.f, 95.f}; s.fore[2] = {36.f, 19.f, 76.f}; s.fore[3] = {39.f, 16.f, 43.f}; s.fore[4] = {39.f, 15.f, 18.f}; s.fore[5] = {46.f, 15.f, 7.5f}; s.fore[6] = {55.f, 15.f, 0.f};
 	s.hind[0] = {-53.f, 17.f, 102.f}; s.hind[1] = {-39.f, 21.f, 76.f}; s.hind[2] = {-66.f, 16.f, 48.f}; s.hind[3] = {-63.f, 15.f, 18.f}; s.hind[4] = {-55.f, 15.f, 7.5f}; s.hind[5] = {-46.f, 15.f, 0.f};
-	s.seat = {0.f, 0.f, 141.f}; s.stirrup = {8.f, 37.f, 74.f}; s.bit = {74.f, 24.f, 163.f}; s.horn = {27.f, 0.f, 151.f};
+	s.seat = {0.f, 0.f, 141.f}; s.stirrup = {8.f, 37.f, 74.f}; s.bit = {102.3f, 7.6f, 148.1f}; s.horn = {27.f, 0.f, 151.f};
 	return s;
 }
 /** A lynx: high behind, short in the back, a round head and a stump of a tail. */
@@ -71,7 +71,7 @@ HorseShape Cat()
 	s.dock = {-72.f, 0.f, 121.f}; s.tail = 6.f;
 	s.fore[0] = {21.f, 10.f, 124.f}; s.fore[1] = {49.f, 16.f, 90.f}; s.fore[2] = {28.f, 15.f, 70.f}; s.fore[3] = {32.f, 13.f, 30.f}; s.fore[4] = {36.f, 13.f, 10.f}; s.fore[5] = {44.f, 13.f, 5.5f}; s.fore[6] = {56.f, 13.f, 0.f};
 	s.hind[0] = {-48.f, 13.f, 107.f}; s.hind[1] = {-31.f, 18.f, 79.f}; s.hind[2] = {-63.f, 13.f, 41.f}; s.hind[3] = {-58.f, 12.f, 10.f}; s.hind[4] = {-50.f, 12.f, 5.5f}; s.hind[5] = {-38.f, 12.f, 0.f};
-	s.seat = {0.f, 0.f, 135.f}; s.stirrup = {-6.f, 31.f, 72.f}; s.bit = {80.f, 13.f, 142.f}; s.horn = {27.f, 0.f, 143.f};
+	s.seat = {0.f, 0.f, 135.f}; s.stirrup = {-6.f, 27.f, 72.f}; s.bit = {47.f, 19.5f, 124.5f}; s.collar = true; s.horn = {27.f, 0.f, 143.f};
 	return s;
 }
 
