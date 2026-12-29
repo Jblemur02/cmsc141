@@ -184,6 +184,7 @@ void Break()
 /** The rafts of the night market carry whoever minds the weirs from the quay to the sluice. */
 void Lanterns()
 {
+	static bool won;
 	const auto Ride = [](bool jumps, float& far, float& lost)
 	{
 		Hiker r;
@@ -191,6 +192,8 @@ void Lanterns()
 		CHECK(c != nullptr); if (!c) { return false; }
 		std::vector<Vec3> weirs; for (const Placement& i : r.world.items) { if (i.piece == Piece::BeamPole && i.region == Region::ReedDelta && std::fabs(i.pos.z - World::WaterAt(i.pos.x, i.pos.y) - 94.f) < 20.f && World::WaterAt(i.pos.x, i.pos.y) > World::Height(i.pos.x, i.pos.y)) { weirs.push_back(i.pos); } }
 		CHECKM(weirs.size() >= 6, "%zu weir beams", weirs.size());
+		// The race over the same water is on from the first ride, and its clock runs while she waits for a light.
+		if (jumps) { CHECKM(r.Touch("trial-delta-weirs", Verb::Trial) && r.g.trial.On(), "%s", "the lantern race begins"); }
 		// She waits at the edge of the quay and steps down when a light is in front of her.
 		r.Set(Vec3(191.f, 2899.8f, 1.2f) * kM, 180.f); r.Wait(0.4f);
 		float t = 0.f;
@@ -222,13 +225,16 @@ void Lanterns()
 			r.Step(p);
 			far = std::min(far, Dist2D(r.Pos(), head));
 			if (talk && static_cast<int>(k * 60.f) % 120 == 0) { std::printf("   raft %5.1f %-6s %.1f %.1f %.1f aboard %d\n", k, GaitName(r.g.stride.gait), r.Pos().x / 100, r.Pos().y / 100, r.Pos().z / 100, on); }
-			if (far < 2600.f) { break; }
+			won = won || r.g.prog.trials.count("trial-delta-weirs") == 1;
+			if (far < 2600.f && (won || !r.g.trial.On())) { break; }
 		}
 		lost = r.lost;
 		return far < 2600.f && Dist2D(begin, r.Pos()) > 20000.f;
 	};
 	float far = 0.f, lost = 0.f;
+	won = false;
 	CHECKM(Ride(true, far, lost), "the lights lead to the sluice: %.0f m short", far / 100);
+	CHECKM(won, "%s", "and whoever rides them wins the race");
 	const bool idle = Ride(false, far, lost);
 	CHECKM(!idle, "%s", "whoever does not jump is left at a weir");
 }
@@ -242,10 +248,11 @@ void Flags()
 	for (const Route& q : w.routes) { if (std::strcmp(q.id, "trial-ochre-flags") == 0) { tops = q.way; } }
 	CHECKM(tops.size() == 6, "%zu marks", tops.size()); if (tops.size() != 6) { return; }
 	const auto Pillar = [&tops](int i) { const size_t k = static_cast<size_t>(i / 2); if (i % 2 == 0) { return tops[k]; } if (i == 9) { return tops[5]; } Vec3 m = (tops[k] + tops[k + 1]) * 0.5f; m.x += k ? 0.f : 170.f; m.y = tops[k].y + 9.3f * kM; return m; };
-	const auto Jump = [&](int i, bool wind) // from pillar i to the next; true when she stands on it
+	const auto Jump = [&](int i, bool wind, bool race = false) // from pillar i to the next; true when she stands on it. In the race nobody puts her there
 	{
 		const Vec3 a = Pillar(i), b = Pillar(i + 1), way = Norm(Flat(b - a));
-		r.d.hero.act = Act::Free; r.d.Rest(); r.g.stride.Reset(a, DirYaw(way)); r.Set(a - way * 190.f + Vec3(0.f, 0.f, 60.f), DirYaw(way));
+		if (race) { r.Go(a - way * 190.f, 4.f, 40.f, false, false); }
+		else { r.d.hero.act = Act::Free; r.d.Rest(); r.g.stride.Reset(a, DirYaw(way)); r.Set(a - way * 190.f + Vec3(0.f, 0.f, 60.f), DirYaw(way)); }
 		// Wait for the hour: the right flag and the storm, or the middle of a calm.
 		bool still = false;
 		for (float t = 0.f; t < 60.f; t += 1.f / 60.f)
@@ -281,6 +288,16 @@ void Flags()
 	CHECKM(prayed, "%s", "the shrine on the middle pillar can be reached and claimed");
 	CHECKM(blown == 9, "%d of 9 leaps land when the flag streams the right way", blown);
 	CHECKM(calm == 0, "%d of 9 leaps land without wind", calm);
+	// All of it in one go, from the stone to the last flag, under the clock of the race.
+	{
+		r.d.hero.act = Act::Free; r.d.Rest();
+		CHECKM(r.Touch("trial-ochre-flags", Verb::Trial) && r.g.trial.On(), "%s", "the race over the pillars begins");
+		float used = 0.f; const float limit = r.g.trial.limit; int i = 0;
+		for (; i < 9 && Jump(i, true, true); ++i) { if (r.g.trial.On()) { used = r.g.trial.t; } }
+		r.Wait(0.2f);
+		CHECKM(i == 9 && r.g.prog.trials.count("trial-ochre-flags") == 1, "she comes to leap %d in %.0f s of %.0f", i, used, limit);
+		if (talk) { std::printf("the whole walk: %.0f of %.0f s\n", used, limit); }
+	}
 	// The flag tells the truth ahead of time: it turns while the air is still.
 	r.Set(Pillar(1) + Vec3(0.f, 0.f, 60.f), 0.f);
 	bool honest = true; int storms = 0; float shown = -1.f; bool blowing = false;
@@ -517,10 +534,10 @@ void Shrines(int shard, int shards)
 void Music()
 {
 	std::set<int> walk, fight, air;
-	for (int r = 0; r < 9; ++r) { walk.insert(ScoreFor(static_cast<Region>(r), false, false, false, 0.f).music); fight.insert(ScoreFor(static_cast<Region>(r), false, false, true, 0.f).music); air.insert(ScoreFor(static_cast<Region>(r), false, false, false, 0.f).ambience); }
-	CHECKM(walk.size() == 9 && fight.size() == 9 && air.size() == 9, "%zu walks, %zu fights, %zu airs", walk.size(), fight.size(), air.size());
+	for (int r = 0; r < kRegions; ++r) { walk.insert(ScoreFor(static_cast<Region>(r), false, false, false, 0.f).music); fight.insert(ScoreFor(static_cast<Region>(r), false, false, true, 0.f).music); air.insert(ScoreFor(static_cast<Region>(r), false, false, false, 0.f).ambience); }
+	CHECKM(walk.size() == kRegions && fight.size() == kRegions && air.size() == kRegions, "%zu walks, %zu fights, %zu airs", walk.size(), fight.size(), air.size());
 	const auto Floor = [](Region r) { std::set<int> s; for (int i = 0; i < 6; ++i) { s.insert(Footfall(r, 0u, 500.f, false).sound); } return s; };
-	for (const Region r : {Region::ReedDelta, Region::OchreExpanse, Region::BasaltMarch}) { const std::set<int> s = Floor(r), home = Floor(Region::Crownreach); CHECKM(s.size() == 3 && *s.begin() >= 0, "%s has three steps", GetRegion(r).name); for (const int i : s) { CHECK(!home.count(i)); } }
+	for (int k = kShoreRegions; k < kRegions; ++k) { const Region r = static_cast<Region>(k); const std::set<int> s = Floor(r), home = Floor(Region::Crownreach); CHECKM(s.size() == 3 && *s.begin() >= 0, "%s has three steps", GetRegion(r).name); for (const int i : s) { CHECK(!home.count(i)); } }
 }
 } // namespace
 
