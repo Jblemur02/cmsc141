@@ -90,7 +90,98 @@ void Screens::Compass(const Game& g)
 	};
 	for (const Thing& t : g.world->things) { if (t.kind == ThingKind::Shrine && Dist2D(t.pos, me) < 30000.f && g.prog.shrines.count(t.id)) { mark(t.pos, kTeal, 4, false); } }
 	for (const Pin& p : g.prog.pins) { if (Dist2D(p.pos, me) < 60000.f) { mark(p.pos, kSky, 3, false); } }
+	if (g.steed.Out() && !g.Riding()) { mark(g.steed.marked ? g.steed.goal : g.steed.pos, kPaper, 0, g.steed.marked); }
 	if (!g.prog.tracked.empty()) { int n = 0; for (const Vec3& p : g.quests.Markers(g.prog.tracked)) { if (n++ < 3) { mark(p, kBronze, 4, n == 1); } } }
+}
+
+namespace
+{
+constexpr Ink kElement[kElements] = {{0.62f, 0.86f, 1.f, 1.f}, {0.98f, 0.50f, 0.20f, 1.f}, {0.72f, 0.90f, 0.96f, 1.f}, {0.62f, 0.86f, 0.74f, 1.f}, {0.30f, 0.60f, 0.86f, 1.f}, {0.72f, 0.64f, 0.52f, 1.f}, {0.52f, 0.78f, 0.38f, 1.f}, {0.98f, 0.88f, 0.60f, 1.f}};
+} // namespace
+
+/** Each element reads by its shape before its colour. */
+void Screens::Emblem(int e, float x, float y, float r, const Ink& c)
+{
+	const float t = std::max(2.f, r * 0.13f);
+	switch (static_cast<Element>(e))
+	{
+	case Element::Lightning:
+		canvas.Poly({{x + r * 0.30f, y - r}, {x + r * 0.05f, y - r * 0.08f}, {x - r * 0.52f, y + r * 0.14f}}, c); canvas.Poly({{x - r * 0.30f, y + r}, {x - r * 0.05f, y + r * 0.08f}, {x + r * 0.52f, y - r * 0.14f}}, c);
+		break;
+	case Element::Fire:
+		canvas.Poly({{x + r * 0.10f, y - r}, {x + r * 0.62f, y + r * 0.10f}, {x + r * 0.50f, y + r * 0.66f}, {x, y + r * 0.95f}, {x - r * 0.50f, y + r * 0.66f}, {x - r * 0.62f, y + r * 0.14f}}, c); canvas.Disc(x, y + r * 0.46f, r * 0.26f, kNight.Dim(c.a), 4);
+		break;
+	case Element::Frost:
+		for (int i = 0; i < 6; ++i)
+		{
+			const float a = static_cast<float>(i) * 60.f * kDeg, s = std::sin(a), k = -std::cos(a);
+			canvas.Line(x, y, x + s * r, y + k * r, t, c);
+			for (const float o : {-1.f, 1.f}) { const float b = a + o * 45.f * kDeg; canvas.Line(x + s * r * 0.55f, y + k * r * 0.55f, x + s * r * 0.55f + std::sin(b) * r * 0.32f, y + k * r * 0.55f - std::cos(b) * r * 0.32f, t * 0.8f, c); }
+		}
+		break;
+	case Element::Wind: canvas.Ring(x + r * 0.10f, y - r * 0.38f, r * 0.42f, t, c, -90.f, 250.f); canvas.Line(x - r, y + r * 0.04f, x + r * 0.10f, y + r * 0.04f, t, c); canvas.Ring(x + r * 0.34f, y + r * 0.62f, r * 0.30f, t, c, 0.f, 230.f); canvas.Line(x - r * 0.8f, y + r * 0.32f, x + r * 0.34f, y + r * 0.32f, t, c); break;
+	case Element::Water: for (int i = -1; i < 2; ++i) { const float v = y + r * 0.52f * static_cast<float>(i); canvas.Ring(x - r * 0.44f, v - r * 0.2f, r * 0.44f, t, c, 110.f, 140.f, 8); canvas.Ring(x + r * 0.44f, v + r * 0.2f, r * 0.44f, t, c, -70.f, 140.f, 8); } break;
+	case Element::Stone: canvas.Poly({{x - r * 0.34f, y - r * 0.80f}, {x + r * 0.46f, y - r * 0.66f}, {x + r * 0.86f, y + r * 0.12f}, {x + r * 0.52f, y + r * 0.76f}, {x - r * 0.62f, y + r * 0.76f}, {x - r * 0.88f, y - r * 0.02f}}, c); break;
+	case Element::Wood: canvas.Poly({{x, y - r}, {x + r * 0.55f, y - r * 0.2f}, {x + r * 0.40f, y + r * 0.42f}, {x, y + r * 0.68f}, {x - r * 0.40f, y + r * 0.42f}, {x - r * 0.55f, y - r * 0.2f}}, c); canvas.Line(x, y - r * 0.5f, x, y + r, t, kNight.Dim(c.a)); break;
+	default: canvas.Disc(x, y, r * 0.42f, c); for (int i = 0; i < 8; ++i) { const float a = static_cast<float>(i) * 45.f * kDeg; canvas.Line(x + std::sin(a) * r * 0.62f, y - std::cos(a) * r * 0.62f, x + std::sin(a) * r, y - std::cos(a) * r, t, c); } break;
+	}
+}
+/** A horse's head in profile. */
+void Screens::Horse(float x, float y, float r, const Ink& c)
+{
+	canvas.Poly({{x - r * 0.10f, y - r * 0.92f}, {x + r * 0.22f, y - r * 0.62f}, {x + r * 0.94f, y + r * 0.10f}, {x + r * 0.84f, y + r * 0.38f}, {x + r * 0.56f, y + r * 0.42f}, {x - r * 0.06f, y + r * 0.02f}}, c);
+	canvas.Poly({{x - r * 0.10f, y - r * 0.80f}, {x + r * 0.26f, y + r * 0.06f}, {x + r * 0.20f, y + r * 0.92f}, {x - r * 0.88f, y + r * 0.92f}, {x - r * 0.72f, y + r * 0.10f}, {x - r * 0.44f, y - r * 0.52f}}, c);
+	canvas.Disc(x + r * 0.22f, y - r * 0.24f, std::max(r * 0.07f, 1.5f), kNight.Dim(c.a));
+}
+
+/** Eight sectors, the same for elements and mounts. The world slows while it is open. */
+void Screens::Dial(const Game& g)
+{
+	if (g.wheel == 0) { return; }
+	const float x = w * 0.5f, y = 520.f, r = 236.f;
+	const bool el = g.wheel == 1;
+	canvas.Box(0.f, 0.f, w, 1080.f, kNight.Dim(0.42f));
+	canvas.Disc(x, y, r + 78.f, kNight.Dim(0.66f));
+	canvas.Ring(x, y, r + 78.f, 3.f, kBronze.Dim(0.7f)); canvas.Ring(x, y, 104.f, 2.f, kBronze.Dim(0.45f));
+	std::string name, line, hint;
+	const int count = Game::kSectors, now = el ? static_cast<int>(g.prog.element) : static_cast<int>(g.prog.mount), show = g.wheelPick >= 0 ? g.wheelPick : now;
+	for (int i = 0; i < count; ++i)
+	{
+		const float a = 360.f * static_cast<float>(i) / static_cast<float>(count), sx = x + std::sin(a * kDeg) * (r - 24.f), sy = y - std::cos(a * kDeg) * (r - 24.f);
+		const bool dismiss = !el && i == Game::kDismiss, any = el || dismiss || i < kMounts;
+		if (!any) { continue; }
+		const bool has = dismiss ? g.steed.Out() : el ? g.prog.Has(static_cast<Element>(i)) : g.prog.Has(static_cast<Mount>(i)), on = i == g.wheelPick;
+		const Ink c = el ? kElement[i] : dismiss ? kRed : kPaper;
+		if (on) { canvas.Ring(x, y, r - 10.f, 128.f, c.Dim(has ? 0.22f : 0.10f), a - 21.f, 42.f, 12); }
+		if (i == now) { canvas.Ring(x, y, r + 64.f, 9.f, c.Dim(0.9f), a - 19.f, 38.f, 12); }
+		const float s = on ? 40.f : 32.f;
+		if (el) { Emblem(i, sx, sy - 10.f, s, has ? c : kFaint.Dim(0.6f)); }
+		else if (dismiss) { canvas.Line(sx - s * 0.6f, sy - 10.f - s * 0.6f, sx + s * 0.6f, sy - 10.f + s * 0.6f, 6.f, has ? c : kFaint); canvas.Line(sx - s * 0.6f, sy - 10.f + s * 0.6f, sx + s * 0.6f, sy - 10.f - s * 0.6f, 6.f, has ? c : kFaint); }
+		else { Horse(sx, sy - 10.f, s, has ? c : kFaint.Dim(0.6f)); }
+		const float cool = el ? g.duel.hero.elementCool[i] : 0.f;
+		const std::string under = cool > 0.05f ? Num(static_cast<int>(std::ceil(cool))) + " s" : std::string(el ? GetElement(static_cast<Element>(i)).name : dismiss ? "Dismiss" : GetMount(static_cast<Mount>(i)).name);
+		canvas.Text(sx, sy + 32.f, 20.f, under, !has ? kFaint : cool > 0.05f ? kBronze : kPaper, Align::Centre, Face::Bold);
+		if (i != show) { continue; }
+		if (el) { const ElementDef& d = GetElement(static_cast<Element>(i)); name = d.cast; line = has ? d.text : ""; hint = has ? "" : d.where; }
+		else if (dismiss) { name = "Dismiss"; line = "Send your mount away."; }
+		else { const MountDef& d = GetMount(static_cast<Mount>(i)); name = d.name; line = has ? d.text : ""; hint = has ? "" : d.where; }
+	}
+	canvas.Text(x, y - 30.f, 30.f, name, kPaper, Align::Centre, Face::Title);
+	canvas.Text(x, y + 12.f, 19.f, !hint.empty() ? "Not yet" : el ? "Element" : "Mount", kDim, Align::Centre, Face::Bold);
+	if (!line.empty() || !hint.empty()) { canvas.Box(x - 440.f, 858.f, 880.f, 52.f * canvas.textScale, kNight.Dim(0.72f)); canvas.Text(x, 870.f, 24.f, hint.empty() ? line : hint, hint.empty() ? kPaper : kBronze, Align::Centre); }
+}
+
+/** Calling, finding and mounting the horse. */
+void Screens::Stirrup(const Game& g)
+{
+	const std::string key = in->gamepad ? "LB and X" : KeyOf(Bind::Mount), name = GetMount(g.steed.Out() ? g.steed.who : g.prog.mount).name;
+	const auto Say = [&](const std::string& text, float y, float a) { const float tw = canvas.Measure(text, 24.f, Face::Bold), kw = canvas.Measure(key, 22.f, Face::Bold) + 24.f, x = w * 0.5f - (tw + kw + 16.f) * 0.5f; canvas.Box(x - 14.f, y - 8.f, tw + kw + 44.f, 46.f * canvas.textScale, kNight.Dim(0.70f * a)); canvas.Box(x, y - 1.f, kw, 32.f * canvas.textScale, kPaper.Dim(a)); canvas.Text(x + kw * 0.5f, y + 2.f, 22.f, key, kNight.Dim(a), Align::Centre, Face::Bold); canvas.Text(x + kw + 16.f, y + 1.f, 24.f, text, kPaper.Dim(a), Align::Left, Face::Bold); };
+	const bool calm = g.phase == Phase::Play && !g.duel.boss.Active() && !g.trial.On() && talk.b.empty() && g.wheel == 0;
+	if (!g.prog.called && calm && !g.duel.InFight()) { Say("Call " + name, 706.f, 1.f); return; }
+	if (g.Riding() || !g.steed.Out()) { return; }
+	if (calm && g.stride.grounded && g.steed.Near(g.stride.pos)) { Say("Ride " + name, 706.f, 1.f); return; }
+	float sx = 0.f, sy = 0.f;
+	if (g.steed.marked && Project(g, g.steed.goal + Vec3(0.f, 0.f, 260.f), sx, sy) && sx > 0.f && sx < w && sy > 90.f && sy < 900.f) { Horse(sx, sy, 17.f, kPaper); canvas.Text(sx, sy + 22.f, 20.f, Num(static_cast<int>(Dist(g.steed.goal, g.stride.pos) / 100.f)) + " m", kPaper, Align::Centre, Face::Bold, true); }
 }
 
 void Screens::Bars(const Game& g)
@@ -122,6 +213,16 @@ void Screens::Bars(const Game& g)
 	// Spirit arts sit on the right, each with its own key.
 	int shown = 0;
 	for (int i = 0; i < 4; ++i) { shown += h.arts[i] >= 0 ? 1 : 0; }
+	{
+		// The equipped element, always at hand, left of whatever arts are set.
+		const int e = static_cast<int>(g.prog.element);
+		const float bx = w - 60.f - (shown > 0 ? 512.f : 100.f) + 12.f, by = 946.f, cool = h.elementCool[e], k = Clamp01(cool / std::max(g.duel.ElementCooldown(g.prog.element), 0.1f));
+		canvas.Box(bx, by, 88.f, 72.f, kNight.Dim(0.7f)); canvas.Frame(bx, by, 88.f, 72.f, 2.f, kElement[e].Dim(cool > 0.f ? 0.35f : 0.95f));
+		Emblem(e, bx + 44.f, by + 36.f, 25.f, cool > 0.f ? kElement[e].Dim(0.35f) : kElement[e]);
+		if (cool > 0.f) { canvas.Box(bx + 2.f, by + 70.f - 68.f * k, 84.f, 68.f * k, kElement[e].Dim(0.16f)); canvas.Text(bx + 44.f, by + 20.f, 28.f, Num(static_cast<int>(std::ceil(cool))), kPaper, Align::Centre, Face::Bold, true); }
+		if (h.infuse > 0.f) { const Ink c = kElement[static_cast<int>(h.infused)]; canvas.Box(bx, by - 10.f, 88.f, 5.f, kNight.Dim(0.7f)); canvas.Box(bx, by - 10.f, 88.f * Clamp01(h.infuse / kInfuseTime), 5.f, c); }
+		if (prefs->On(Opt::HoldPrompts)) { canvas.Text(bx + 44.f, by + 76.f, 18.f, in->gamepad ? "LB and RT" : KeyOf(Bind::Element), kDim, Align::Centre, Face::Bold, true); }
+	}
 	for (int i = 0; i < 4 && shown > 0; ++i)
 	{
 		const float bx = w - 60.f - 100.f * static_cast<float>(4 - i) + 12.f, by = 946.f;
@@ -221,6 +322,8 @@ void Screens::Hud(float dt, Game& g)
 		canvas.Box(x, y, kw, 36.f, kPaper); canvas.Text(x + kw * 0.5f, y + 4.f, 24.f, KeyOf(Bind::Interact), kNight, Align::Centre, Face::Bold);
 		canvas.Text(x + kw + 18.f, y + 1.f, 27.f, g.prompt.text, g.prompt.verb == Verb::Asleep ? kDim : kPaper, Align::Left, Face::Bold);
 	}
+	Stirrup(g);
+	Dial(g);
 	if (g.phase == Phase::Dead)
 	{
 		const float a = Clamp01((g.phaseT - 0.6f) * 1.2f);

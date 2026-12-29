@@ -20,7 +20,7 @@ constexpr float kTideEdge = -1000.f * kM, kTideFade = 100.f * kM; // north of th
 enum class Layer : uint8_t
 {
 	Always, RoofShut, RoofOpen, DocksDark, DocksLit, TideHigh, FurnaceBlocked, FurnaceClear, ChoirLost, ChoirFound,
-	BridgeFallen, BridgeRaised, CourtSealed, CourtOpen, CityBefore, CityForgets, FerryGone, Mill, MillFixed, Count
+	BridgeFallen, BridgeRaised, CourtSealed, CourtOpen, CityBefore, CityForgets, FerryGone, Mill, MillFixed, BrazierCold, BrazierLit, Count
 };
 constexpr int kLayers = static_cast<int>(Layer::Count);
 AFTERBELLRULES_API const char* LayerName(Layer l);
@@ -37,7 +37,7 @@ struct Placement
 
 enum class ThingKind : uint8_t
 {
-	Shrine, HiddenShrine, Lookout, RegionBell, Resident, Lamp, Winch, Vent, Chorister, LostSpirit, Discovery, Supply, TrialStone, Relic, Evacuee, Count
+	Shrine, HiddenShrine, Lookout, RegionBell, Resident, Lamp, Winch, Vent, Chorister, LostSpirit, Discovery, Supply, TrialStone, Relic, Evacuee, Source, Count
 };
 struct Thing
 {

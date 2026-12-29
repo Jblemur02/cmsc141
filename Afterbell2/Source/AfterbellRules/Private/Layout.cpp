@@ -91,6 +91,12 @@ struct Maker
 		// Practice target beside every shrine.
 		w.AddThing(ThingKind::Relic, std::string(id) + "-dummy", "Practice target", w.building, OnLand(x, y) + YawDir(yaw + 100.f) * 700.f, yaw, "dummy").reach = 0.f;
 	}
+	/** Where an element is woken. `text` carries its id. */
+	void Source(const char* id, const char* name, Element e, Piece p, float x, float y, float yaw, float reach, Layer layer = Layer::Always)
+	{
+		w.Put(p, x, y, yaw, 0.f, {1.f, 1.f, 1.f}, layer);
+		w.AddThing(ThingKind::Source, id, name, w.building, OnLand(x, y), yaw, GetElement(e).id).reach = reach;
+	}
 	void Look(const char* id, const char* name, const Vec3& at, bool platform = true) { if (platform) { w.PutAt(Piece::Lookout, at); } w.AddThing(ThingKind::Lookout, id, name, w.building, at + Vec3(0.f, 0.f, platform ? 20.f : 0.f)).reach = 300.f; }
 	void Bell(const char* id, const char* name, float x, float y) { w.Put(Piece::RegionBell, x, y, 0.f); w.AddThing(ThingKind::RegionBell, id, name, w.building, OnLand(x, y, 0.4f)).reach = 460.f; }
 	void Person(const char* id, const char* name, float x, float y, int look, const char* text, std::vector<Vec3> path = {})
@@ -297,6 +303,10 @@ void Maker::Crownreach()
 	Discovery("note-canal", "Paper boats", OnLand(61.6f, 118.f), "Children fold paper boats for the dead. One has your sister's name in a hand you know: your own.");
 	Discovery("note-belfry", "The bell rope", Top(tower, -1.f, 1.6f, 0.02f), "The rope is frayed at shoulder height. Someone rang this bell alone, for a long time.");
 
+	// The first roadside brazier outside the walls.
+	Source("source-fire", "Roadside brazier", Element::Fire, Piece::Brazier, 288.f, -8.f, 20.f, 330.f, Layer::BrazierCold);
+	w.Put(Piece::BrazierLit, 288.f, -8.f, 20.f, 0.f, {1.f, 1.f, 1.f}, Layer::BrazierLit);
+
 	Hidden(inTea + Vec3(-430.f, 0.f, 0.f), "Behind the tea house screens");
 	Hidden(OnLand(33.f, -30.f), "In the maple courtyard north of the market");
 	Hidden(Top(tower, 2.6f, 2.6f, 0.02f), "At the very top of the bell tower");
@@ -377,6 +387,8 @@ void Maker::Cedar()
 	Hidden(OnLand(130.f, 1068.f), "Behind the Oracle's ring");
 	Hidden(OnLand(516.f, 880.f), "By the milestone on the Court road");
 
+	Source("source-wind", "Wind chimes of the vale", Element::Wind, Piece::WindChimes, 266.f, 880.f, 60.f, 330.f);
+
 	Person("tam", "Tam, blind-guide", 258.f, 896.f, 1, "A spirit has lost the shrine bell. It cannot see you, but it hears. Whistle, and keep close.");
 	Person("orla", "Orla, miller", 214.f, 662.f, 3, "The rope over the gorge gave way. Bring me the hook from the crag and I will string it again.");
 	Person("hunter", "Vale hunter", 246.f, 872.f, 4, "There is a hound out there with nine bells on its collar. Follow fresh prints and end it.");
@@ -407,6 +419,7 @@ void Maker::Harbor()
 	keep = {{-1330.f, -1170.f, 180.f, 350.f}};
 	Travel("shrine-harbor", "Tidewall Shrine", -1204.f, 262.f, 0.f);
 	Bell("bell-harbor", "Bell of the Drowned Harbor", -1226.f, 232.f);
+	Source("source-frost", "Stillwater basin", Element::Frost, Piece::FrostBasin, -1194.f, 270.f, 0.f, 340.f);
 	// The flooded fortress.
 	SetArena(Boss::PorcelainRegent, -1290.f, 330.f, 22.f, -90.f, -1284.f, 298.f);
 	w.Put(Piece::ArenaStone, -1290.f, 330.f, 0.f, 0.08f, {1.35f, 1.35f, 1.f});

@@ -30,7 +30,13 @@ Tint BladeTint(Weapon w)
 }
 } // namespace
 
-void Effects::Clear() { motes.clear(); loops.clear(); trails.clear(); }
+void Effects::Clear() { motes.clear(); loops.clear(); trails.clear(); bolts.clear(); }
+float Effects::Flash(Vec3& at) const
+{
+	float best = 0.f;
+	for (const Bolt& b : bolts) { const float k = (1.f - b.age / b.life) * Clamp01(b.wide / 7.f); if (k > best) { best = k; at = Mix(b.a, b.b, 0.8f); } }
+	return softFlash ? best * 0.25f : best;
+}
 void Effects::Sparks(const Vec3& at, const Vec3& dir, int n, const Tint& c, float speed, float size)
 {
 	for (int i = 0; i < n && motes.size() < 1100; ++i)
@@ -60,6 +66,36 @@ void Effects::Rise(const Vec3& at, int n, float radius, const Tint& c)
 		const float a = Rand(0.f, 360.f);
 		m.p = at + YawDir(a) * (radius * std::sqrt(Rand())) + Vec3(0.f, 0.f, Rand(0.f, 60.f)); m.v = Vec3(0.f, 0.f, Rand(60.f, 190.f)) + YawRight(a) * 40.f;
 		m.life = Rand(0.5f, 1.1f); m.size = Rand(2.5f, 6.f); m.drag = 0.6f; m.c = c;
+		motes.push_back(m);
+	}
+}
+/** Fire, cold or wind thrown forward from the hand. */
+void Effects::Fan(const Vec3& at, float yaw, float half, float reach, Element e)
+{
+	const int n = e == Element::Fire ? 110 : 80;
+	for (int i = 0; i < n && motes.size() < 1100; ++i)
+	{
+		Mote m;
+		const float a = yaw + Rand(-half, half), k = Rand(0.35f, 1.f);
+		const Vec3 d = YawDir(a);
+		m.life = Rand(0.28f, 0.6f); m.drag = 2.2f; m.p = at + d * Rand(10.f, 70.f) + Vec3(0.f, 0.f, Rand(-50.f, 26.f));
+		const float speed = reach * k * 2.2f / (1.f - std::exp(-2.2f * m.life));
+		m.v = d * speed + Vec3(0.f, 0.f, Rand(-60.f, 60.f));
+		if (e == Element::Fire)
+		{
+			if (i % 5 == 0) { m.sheet = Sheet::Smoke; m.size = Rand(18.f, 34.f); m.grow = 90.f; m.c = {0.10f, 0.08f, 0.07f, 0.5f}; m.life *= 1.6f; }
+			else { m.sheet = i % 5 < 3 ? Sheet::Glow : Sheet::Streak; m.size = m.sheet == Sheet::Glow ? Rand(10.f, 26.f) : 5.f; m.stretch = 0.05f; m.fall = -260.f; const float h = Rand(); m.c = {7.f, 1.6f + 1.8f * h, 0.25f + 0.4f * h, 0.8f}; }
+		}
+		else if (e == Element::Frost)
+		{
+			if (i % 2) { m.sheet = Sheet::Smoke; m.size = Rand(14.f, 30.f); m.grow = 70.f; m.c = {0.72f, 0.84f, 0.92f, 0.34f}; }
+			else { m.sheet = i % 4 ? Sheet::Streak : Sheet::Glow; m.size = Rand(2.5f, 6.f); m.stretch = 0.03f; m.fall = 220.f; m.c = kIce; }
+		}
+		else
+		{
+			if (i % 3 == 0) { m.sheet = Sheet::Smoke; m.size = Rand(12.f, 26.f); m.grow = 60.f; m.c = {0.60f, 0.64f, 0.62f, 0.20f}; }
+			else { m.sheet = Sheet::Streak; m.size = Rand(2.f, 4.5f); m.stretch = 0.09f; m.c = {1.5f, 2.1f, 1.9f, 0.7f}; }
+		}
 		motes.push_back(m);
 	}
 }
@@ -115,6 +151,29 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		case Ev::Rewind: case Ev::DecoySwap: case Ev::Chain: Rise(e.pos, 20, 50.f, kEcho); break;
 		case Ev::LastCrossing: Hoop(e.pos + up * 6.f, 500.f, 30.f, 0.9f, 22.f, kEcho); Rise(e.pos, 60, 80.f, kEcho); break;
 		case Ev::HeroDown: Rise(e.pos, 60, 60.f, {2.f, 2.4f, 2.6f, 1.f}); break;
+		case Ev::Cast:
+			switch (static_cast<Element>(e.a))
+			{
+			case Element::Lightning: Sparks(e.pos, e.dir, 14, {3.2f, 5.2f, 9.f, 1.f}, 700.f, 3.f); break;
+			case Element::Fire: Fan(e.pos, DirYaw(e.dir), 70.f, 420.f, Element::Fire); break;
+			case Element::Frost: Fan(e.pos, DirYaw(e.dir), 42.f, 560.f, Element::Frost); break;
+			case Element::Wind: Fan(e.pos, DirYaw(e.dir), 58.f, 650.f, Element::Wind); for (int i = 1; i < 4; ++i) { Hoop(e.pos + e.dir * (150.f * static_cast<float>(i)), 30.f, 90.f + 60.f * static_cast<float>(i), 0.3f + 0.07f * static_cast<float>(i), 6.f, {1.4f, 2.0f, 1.8f, 0.6f}, e.dir, 90.f, 200.f); } break;
+			default: break;
+			}
+			break;
+		case Ev::Bolt:
+			if (bolts.size() < 12) { Bolt l; l.a = e.pos; l.b = e.pos + e.dir; l.life = e.a ? 0.13f : 0.17f; l.wide = e.a ? 4.f : 7.f; l.dice = static_cast<uint32_t>(Rand() * 60000.f); bolts.push_back(l); }
+			Sparks(e.pos + e.dir, -Norm(e.dir), e.a ? 14 : 26, {4.f, 6.f, 9.5f, 1.f}, 820.f, 4.f);
+			break;
+		case Ev::Burst:
+		{
+			const bool cold = static_cast<Element>(e.a) == Element::Frost;
+			const Tint c = cold ? kIce : static_cast<Element>(e.a) == Element::Wind ? Tint{1.6f, 2.6f, 2.2f, 1.f} : Tint{8.f, 2.6f, 0.5f, 1.f};
+			Hoop(e.pos, 30.f, std::max(e.v, 120.f), 0.42f, 18.f, c, up); Sparks(e.pos, up, 40, c, 1000.f, 6.f);
+			if (cold) { Puff(e.pos, 10, 40.f, {0.76f, 0.86f, 0.94f, 0.45f}, 260.f); } else { Puff(e.pos, 8, 50.f, {0.14f, 0.11f, 0.10f, 0.5f}, 220.f); }
+			break;
+		}
+		case Ev::Burn: Rise(e.pos - up * 30.f, 6, 26.f, {7.f, 2.2f, 0.4f, 1.f}); Puff(e.pos + up * 40.f, 1, 16.f, {0.12f, 0.10f, 0.10f, 0.4f}, 50.f); break;
 		case Ev::Footstep: Hoop(e.pos + up * 3.f, 8.f, 70.f, 0.7f, 5.f, {1.6f, 2.0f, 2.6f, 1.f}); break;
 		default: break;
 		}
@@ -133,6 +192,9 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		case Step::Dash: Hoop(s.pos + up * 95.f, 30.f, 130.f, 0.28f, 8.f, kEcho, Norm(g.stride.vel)); Rise(s.pos, 10, 40.f, kEcho); break;
 		case Step::Cloud: Hoop(s.pos, 20.f, 180.f, 0.5f, 14.f, kEcho); break;
 		case Step::Hook: Sparks(s.pos + up * 110.f, g.stride.vel, 12, kGold, 500.f, 4.f); break;
+		case Step::Mount: Puff(s.pos, 5, 22.f, kDust, 120.f); break;
+		case Step::Dismount: Puff(s.pos, 5, 24.f, kDust, 150.f); break;
+		case Step::Rear: Puff(s.pos + YawDir(g.steed.yaw) * 150.f + up * 150.f, 5, 12.f, {0.80f, 0.86f, 0.88f, 0.35f}, 70.f); break;
 		case Step::Splash: Puff(s.pos, 12, 34.f, {0.55f, 0.66f, 0.70f, 0.5f}, 320.f); Hoop(s.pos + up * 2.f, 20.f, 160.f, 0.7f, 8.f, {0.8f, 1.1f, 1.2f, 0.7f}); break;
 		default: break;
 		}
@@ -187,6 +249,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		m.v.z -= m.fall * dt; m.v *= std::exp(-m.drag * dt); m.p += m.v * dt; m.size += m.grow * dt;
 		++i;
 	}
+	for (size_t i = 0; i < bolts.size();) { bolts[i].age += dt; if (bolts[i].age >= bolts[i].life) { bolts[i] = bolts.back(); bolts.pop_back(); } else { ++i; } }
 	for (size_t i = 0; i < loops.size();) { loops[i].age += dt; if (loops[i].age >= loops[i].life) { loops[i] = loops.back(); loops.pop_back(); } else { ++i; } }
 }
 
@@ -218,6 +281,31 @@ void Effects::Circle(const Vec3& c, const Vec3& n, float r, float width, const T
 		const Vec3 d0 = a * std::cos(u0) + b * std::sin(u0), d1 = a * std::cos(u1) + b * std::sin(u1);
 		if (!flat) { Line(c + d0 * r, c + d1 * r, width, t, eye); continue; }
 		q.push_back({c + d0 * (r - width), {0.f, 0.f}, t}); q.push_back({c + d0 * (r + width), {0.f, 1.f}, t}); q.push_back({c + d1 * (r + width), {1.f, 1.f}, t}); q.push_back({c + d1 * (r - width), {1.f, 0.f}, t});
+	}
+}
+
+/** A thin white core that breaks its line, redrawn three times while it lives, with side branches that die early. */
+void Effects::Forked(const Bolt& l, const Vec3& eye)
+{
+	const float k = l.age / l.life, far_ = Dist(l.a, l.b);
+	if (far_ < 1.f) { return; }
+	const uint32_t beat = l.dice * 131u + static_cast<uint32_t>(l.age * 45.f) * 977u;
+	const Vec3 dir = (l.b - l.a) * (1.f / far_), side = Norm(Cross(dir, Vec3(0.f, 0.f, 1.f)), {0.f, 1.f, 0.f}), rise = Cross(side, dir);
+	const int n = std::clamp(static_cast<int>(far_ / 55.f), 5, 26);
+	const auto At = [&](int i, uint32_t salt) { const float u = static_cast<float>(i) / static_cast<float>(n), w = std::min(1.f, 5.f * std::min(u, 1.f - u)) * std::min(far_ * 0.07f, 46.f); return Mix(l.a, l.b, u) + side * ((Hash(beat + salt + static_cast<uint32_t>(i) * 7u) - 0.5f) * 2.f * w) + rise * ((Hash(beat + salt + static_cast<uint32_t>(i) * 13u + 5u) - 0.5f) * 2.f * w); };
+	const float a = (1.f - k) * (softFlash ? 0.5f : 1.f);
+	Vec3 last = l.a;
+	for (int i = 1; i <= n; ++i)
+	{
+		const Vec3 p = i == n ? l.b : At(i, 0u);
+		Line(last, p, l.wide * 3.4f, {0.55f, 1.1f, 2.6f, 0.45f * a}, eye);
+		Line(last, p, l.wide, {8.f, 9.5f, 12.f, a}, eye);
+		if (i < n && Hash(beat + static_cast<uint32_t>(i) * 31u) > 0.70f && k < 0.6f)
+		{
+			Vec3 q = p; Vec3 d = Norm(dir + side * (Hash(beat + static_cast<uint32_t>(i) * 41u) - 0.5f) * 2.4f + rise * (Hash(beat + static_cast<uint32_t>(i) * 43u) - 0.5f) * 2.4f);
+			for (int j = 0; j < 3; ++j) { const Vec3 z = q + d * (22.f + 20.f * Hash(beat + static_cast<uint32_t>(i * 7 + j))); Line(q, z, l.wide * (0.6f - 0.15f * static_cast<float>(j)), {4.f, 5.5f, 9.f, a * 0.8f}, eye); q = z; d = Norm(d + side * (Hash(beat + static_cast<uint32_t>(i * 11 + j)) - 0.5f)); }
+		}
+		last = p;
 	}
 }
 
@@ -270,6 +358,9 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 		const float k = Clamp01(f.t / std::max(f.mv->FirstHit(), 0.05f)), size = 1.f + Clamp01((f.height - 180.f) / 300.f);
 		for (int i = 0; i < 2; ++i) { Circle(f.pos + Vec3(0.f, 0.f, f.height * 0.8f), YawDir(f.yaw), Lerp(170.f - 40.f * static_cast<float>(i), 60.f, k * k) * size, 11.f * size, kDanger, eye, 70.f, (i ? -260.f : 260.f) * k); }
 	}
+	for (const Bolt& l : bolts) { Forked(l, eye); }
+	// Where a called mount waits when it cannot come closer.
+	if (g.steed.marked && g.steed.Out() && !g.Riding()) { Circle(g.steed.goal + lift, flat, 110.f + 12.f * std::sin(clock * 3.f), 7.f, kGold, eye); Line(g.steed.goal, g.steed.goal + Vec3(0.f, 0.f, 700.f), 8.f, Fade(kGold, 0.35f), eye); }
 	for (const Loop& l : loops) { const float k = l.age / l.life; Circle(l.c, Norm(l.n, flat), Lerp(l.r0, l.r1, 1.f - (1.f - k) * (1.f - k)), l.width * (1.f - 0.6f * k), Fade(l.tint, 1.f - k * k), eye, l.gap, l.turn * k); }
 
 	for (const Trail& t : trails)
@@ -316,6 +407,16 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 		const float pulse = 0.7f + 0.3f * std::sin(clock * 2.4f + static_cast<float>(i));
 		if (t.kind == ThingKind::HiddenShrine && !g.prog.hidden.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 70.f), 34.f * pulse, {0.8f, 2.6f, 2.8f, 0.7f}, right, up); }
 		if (t.kind == ThingKind::Discovery && !g.prog.notes.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 60.f), 20.f * pulse, {2.8f, 2.2f, 1.1f, 0.8f}, right, up); }
+		if (t.kind == ThingKind::Source)
+		{
+			// An element that still sleeps breathes in its own colour.
+			for (int e = 0; e < 4; ++e)
+			{
+				if (t.text != GetElement(static_cast<Element>(e)).id || g.prog.Has(static_cast<Element>(e))) { continue; }
+				const Tint c = e == 1 ? Tint{5.f, 1.6f, 0.4f, 0.8f} : e == 2 ? Tint{1.4f, 3.0f, 4.2f, 0.8f} : Tint{1.6f, 2.8f, 2.2f, 0.8f};
+				Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, e == 3 ? 300.f : 170.f), 70.f * pulse, c, right, up);
+			}
+		}
 		if (t.kind == ThingKind::Supply) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 45.f), 18.f * pulse, {0.6f, 2.2f, 0.9f, 0.7f}, right, up); }
 		if (t.kind == ThingKind::Shrine) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 120.f), 60.f * pulse, g.prog.shrines.count(t.id) ? Tint{2.8f, 1.7f, 0.6f, 0.5f} : Tint{0.6f, 1.6f, 1.8f, 0.4f}, right, up); }
 	}

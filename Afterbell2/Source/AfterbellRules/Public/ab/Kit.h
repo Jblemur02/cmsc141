@@ -119,7 +119,7 @@ enum class Piece : uint8_t
 	Cedar, CedarSmall, Maple, DeadTree, Rock, Cliff, Boulder, Torii, Statue, Waterfall, WaterSheet,
 	Junk, JunkWreck, ArchRuin, TowerRuin, Torch, Bollard, Furnace, Chimney, Rail, LavaSheet, MirrorFloor,
 	Shrine, HiddenShrine, Lookout, RegionBell, Island, Column, Slab, Aqueduct, Monastery, SnowDrift, ArenaStone, ArenaDeck,
-	Ferry, FlatRoofHall, Quay, Terrace, Winch, Lamp, LampLit, Seal,
+	Ferry, FlatRoofHall, Quay, Terrace, Winch, Lamp, LampLit, Seal, Brazier, BrazierLit, FrostBasin, WindChimes,
 	// Dressing: small things without collision that World::Dress scatters, and the far karst towers.
 	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Count
 };

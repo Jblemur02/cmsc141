@@ -26,7 +26,7 @@ AFTERBELLRULES_API const OptDef& GetOpt(Opt o);
 enum class Bind : uint8_t
 {
 	Forward, Back, Left, Right, Sprint, Jump, Slide, Dodge, Light, Guard, Lock, Heavy, Echo, Awaken, Swap, Interact, Heal,
-	Art1, Art2, Art3, Art4, Skills, Map, Pause, Sheathe, CycleNext, CyclePrev, Count
+	Art1, Art2, Art3, Art4, Skills, Map, Pause, Sheathe, CycleNext, CyclePrev, Mount, Element, Takedown, Count
 };
 constexpr int kBinds = static_cast<int>(Bind::Count);
 /** Key names are Unreal's FKey names. An empty gamepad name means a combination covers it, described in `padHint`. */
@@ -69,10 +69,12 @@ class AFTERBELLRULES_API Controls
 {
 public:
 	Pad Read(float dt, const Hands& h, const Game& g, const Prefs& p);
-	void Release() { for (bool& b : was) { b = true; } }   // after a menu, so held keys do not fire
+	void Release() { for (bool& b : was) { b = true; } mountHeld = elementHeld = -1.f; }   // after a menu, so held keys do not fire
+	static constexpr float kWheelHold = 0.24f;           // seconds before a held key opens its wheel
 
 private:
 	bool was[kBinds] = {};
+	float mountHeld = -1.f, elementHeld = -1.f;
 	bool flicked = false;
 };
 } // namespace ab

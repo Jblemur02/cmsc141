@@ -2,11 +2,11 @@
 import bpy, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-import dress, look, person, skin, wardrobe
+import cast, dress, look, person, skin, wardrobe
 
 name, out, tex = sys.argv[1:4]; quick = "quick" in sys.argv; T = time.time()
-sc = look.scene(); t, pieces, face, eye = getattr(wardrobe, name)(None); print("made", round(time.time() - T, 1), "s", flush=True)
-room = os.path.dirname(out); skin.paint(t.h, f"{room}/{name}", **face, size=1024 if quick else 2048); skin.eye_picture(f"{room}/{name}_eye.jpg", **eye)
+sc = look.scene(); t, pieces, face, eye = cast.LOOKS[name][0](None); print("made", round(time.time() - T, 1), "s", flush=True)
+room = os.path.dirname(out); face and skin.paint(t.h, f"{room}/{name}", **face, size=1024 if quick else 2048); eye and skin.eye_picture(f"{room}/{name}_eye.jpg", **eye)
 
 
 def material(m):
@@ -18,7 +18,10 @@ def material(m):
         if m == "skin":
             k = picture(f"{room}/{name}_N.jpg", False); q = n.nodes.new("ShaderNodeNormalMap"); q.inputs[0].default_value = .5; L(k.outputs[0], q.inputs[1]); L(q.outputs[0], p.inputs["Normal"]); p.inputs["Subsurface Weight"].default_value = .12; p.inputs["Subsurface Radius"].default_value = (.01, .004, .002)
         return b
-    s, tint, rough, metal, _ = wardrobe.FABRIC[m]; c, k, r = (picture(f"{tex}/T_{s}_{x}.jpg", x == "C") for x in "CNM"); x = n.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; x.blend_type = "MULTIPLY"; x.inputs[0].default_value = 1; x.clamp_result = False
+    s, tint, rough, metal, _ = wardrobe.FABRIC[m]
+    if s == "Glow":
+        p.inputs["Emission Color"].default_value = (*tint, 1); p.inputs["Emission Strength"].default_value = rough; return b
+    c, k, r = (picture(f"{tex}/T_{s}_{x}.jpg", x == "C") for x in "CNM"); x = n.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; x.blend_type = "MULTIPLY"; x.inputs[0].default_value = 1; x.clamp_result = False
     L(c.outputs[0], x.inputs[6]); x.inputs[7].default_value = (*tint, 1); L(x.outputs[2], p.inputs["Base Color"]); q = n.nodes.new("ShaderNodeNormalMap"); q.inputs[0].default_value = .6; L(k.outputs[0], q.inputs[1]); L(q.outputs[0], p.inputs["Normal"])
     p.inputs["Metallic"].default_value = metal; p.inputs["Roughness"].default_value = min(1, (.8 if s == "Cloth" else .5) * rough); return b
 

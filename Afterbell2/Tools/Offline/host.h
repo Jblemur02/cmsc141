@@ -48,7 +48,7 @@ struct Walker
 	{
 		using namespace ab;
 		if (s.Scripted()) { s.grounded = false; return; }
-		const bool native = s.gait == Gait::Ground || s.gait == Gait::Slide || s.gait == Gait::Roll;
+		const bool native = s.gait == Gait::Ground || s.gait == Gait::Slide || s.gait == Gait::Roll || s.gait == Gait::Ride;
 		s.pos = world->Resolve(s.pos, radius, s.height);
 		if (native && s.grounded)
 		{
@@ -59,9 +59,10 @@ struct Walker
 		}
 		else
 		{
+			const bool falling = s.vel.z <= 0.f;     // running into a rise turns the speed upward, which is still a landing
 			Slide((s.vel + extra) * dt, false);
 			s.grounded = false;
-			if (s.vel.z <= 0.f && !s.OnWall() && s.gait != Gait::Swim) { Floor(3.f); }
+			if (falling && !s.OnWall() && s.gait != Gait::Swim) { Floor(3.f); }
 			else if (s.gait == Gait::Swim) { Floor(3.f); }
 		}
 	}

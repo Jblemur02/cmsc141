@@ -78,6 +78,9 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	for (const std::string& id : book.SaveIds()) { skills.Push(id); }
 	j.Set("slots", weapons).Set("arts", arts).Set("mastery", mastery).Set("quests", quests).Set("tracked", p.tracked).Set("pins", pins).Set("skills", skills);
 	j.Set("safe", Point(p.safe)).Set("safeYaw", p.safeYaw).Set("rest", p.rest).Set("ending", static_cast<int>(p.ending)).Set("seconds", p.seconds).Set("deaths", p.deaths).Set("introSeen", p.introSeen);
+	Json used = Json::Array();
+	for (const int n : p.used) { used.Push(n); }
+	j.Set("elements", static_cast<int>(p.elements)).Set("element", GetElement(p.element).id).Set("used", used).Set("mounts", static_cast<int>(p.mounts)).Set("mount", GetMount(p.mount).id).Set("called", p.called);
 	const std::string body = j.Dump();
 	char head[64];
 	std::snprintf(head, sizeof(head), "%s %d %08x\n", kHeader, kSaveVersion, Checksum(body));
@@ -101,6 +104,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	const Json j = Json::Parse(body, why);
 	if (!j.IsObject()) { error = "This save is damaged."; return false; }
 	// Older versions are upgraded here, one step at a time, before the fields are read.
+	// 1 to 2: elements and mounts. A save without them simply keeps what every new game starts with.
 
 	Progress p;
 	p.level = std::clamp(j["level"].I(), 0, kMaxLevel);
@@ -137,6 +141,13 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	p.safe = ReadPoint(j["safe"]); p.safeYaw = j["safeYaw"].F(); p.rest = j["rest"].S().substr(0, 48);
 	p.ending = static_cast<Ending>(std::clamp(j["ending"].I(), 0, 2));
 	p.seconds = std::max(0.0, j["seconds"].N()); p.deaths = std::max(0, j["deaths"].I()); p.introSeen = j["introSeen"].B();
+
+	p.elements = (static_cast<uint32_t>(j["elements"].I()) & ((1u << kElements) - 1u)) | 1u;
+	p.mounts = (static_cast<uint32_t>(j["mounts"].I()) & ((1u << kMounts) - 1u)) | 1u;
+	for (int i = 0; i < kElements; ++i) { if (j["element"].S() == GetElement(static_cast<Element>(i)).id && p.Has(static_cast<Element>(i))) { p.element = static_cast<Element>(i); } }
+	for (int i = 0; i < kMounts; ++i) { if (j["mount"].S() == GetMount(static_cast<Mount>(i)).id && p.Has(static_cast<Mount>(i))) { p.mount = static_cast<Mount>(i); } }
+	for (size_t i = 0; i < static_cast<size_t>(kElements) && i < j["used"].Items().size(); ++i) { p.used[i] = std::clamp(j["used"].Items()[i].I(), 0, 1000); }
+	p.called = j["called"].B();
 
 	std::vector<std::string> ids;
 	for (const Json& s : j["skills"].Items()) { ids.push_back(s.S()); }

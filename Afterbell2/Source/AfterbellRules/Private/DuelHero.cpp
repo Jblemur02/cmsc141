@@ -528,8 +528,29 @@ void Duel::HeroStart(const HeroInput& in)
 	const bool idle = hero.act == Act::Free || hero.act == Act::Guard || (hero.act == Act::Dodge && hero.t > 0.24f);
 	bool used = false;
 
+	if (in.mounted && want != Want::Element && want != Want::Heal && want != Want::Swap)
+	{
+		// From the saddle there is one cut: a wide one, on the side the foe is, that carries the horse's speed.
+		if (want != Want::Light && want != Want::Heavy) { want = Want::None; return; }
+		if (hero.act != Act::Free && !chain) { return; }
+		const Move& from = w.light[hero.combo % 2];
+		Move m = from;
+		m.id = "ride_cut"; m.lunge = 0.f; m.total = 0.52f; m.chainAt = 0.36f; m.cancelAt = 0.34f; m.clip = hero.combo % 2 ? Clip::SlashL : Clip::SlashR;
+		const float swift = 1.f + 0.5f * Smooth(500.f, 1900.f, in.pace);
+		m.strikes = {MakeArc(0.10f, 0.26f, hero.combo % 2 ? -85.f : 85.f, hero.combo % 2 ? 85.f : -85.f, 310.f, 26.f * swift, 20.f * swift, SF_None, 320.f)};
+		HeroBegin(m, in, false, false);
+		hero.combo = hero.combo + 1;
+		want = Want::None;
+		return;
+	}
 	switch (want)
 	{
+	case Want::Element:
+		if (!idle && !lightCancel && hero.act != Act::Charge) { return; }
+		if (plunging) { return; }
+		CastElement(in);
+		used = true;
+		break;
 	case Want::Light:
 		if (attacking && hero.finisherMove && hero.heavyMove && hero.t >= hero.mv->LastHit() && Has(Ability::Turnstile))
 		{
@@ -715,6 +736,8 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	in_pitch = in.aimPitch; aim_point = in.aimPoint;
 	const float artRate = ModValue(ModEffect::ArtHaste, 1.f);
 	for (float& c : hero.artCool) { c = std::max(0.f, c - dt * artRate); }
+	for (float& c : hero.elementCool) { c = std::max(0.f, c - dt); }
+	hero.infuse = std::max(0.f, hero.infuse - dt);
 	if (hero.fear > 0 && (fearT -= dt * Mul(Stat::StatusRecovery)) <= 0.f) { --hero.fear; fearT = 7.f; }
 	if (hero.act == Act::Dead) { hero.vel = {}; hero.control = 0.f; return; }
 
@@ -759,6 +782,12 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	if (in.awaken) { want = Want::Awaken; wantT = Tune().inputBuffer; }
 	if (in.swap) { want = Want::Swap; wantT = Tune().inputBuffer; }
 	if (in.sheathe) { want = Want::Sheathe; wantT = Tune().inputBuffer; }
+	if (in.cast)
+	{
+		const int n = static_cast<int>(hero.element);
+		if (hero.elementCool[n] > Tune().inputBuffer) { Emit(Ev::Deny, hero.pos, {}, n, 0, hero.elementCool[n], "element"); }
+		else { want = Want::Element; wantT = Tune().inputBuffer; }
+	}
 	if (in.art >= 0) { want = Want::Art; wantArt = in.art; wantT = Tune().inputBuffer; }
 	if (in.heal)
 	{
@@ -1025,7 +1054,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	if (hero.warping)
 	{
 		hero.warpT += dt;
-		if (hero.warpT >= hero.warpSpan) { hero.warping = false; }
+		if (hero.warpT >= hero.warpSpan) { hero.warping = false; hero.warpArc = 0.f; }
 	}
 }
 

@@ -19,6 +19,7 @@ struct LensInput
 	bool hasHold = false;
 	Vec3 hold;                       // next handhold while climbing
 	const Fighter* target = nullptr;
+	float pace = 0.f;                // 0 standing to 1 at a full gallop, only while riding
 };
 
 /** The chase camera. It owns yaw and pitch, so nothing recentres it unless the player locks on. */
@@ -28,7 +29,7 @@ public:
 	float yaw = 90.f, pitch = -8.f;
 	float distance = 420.f, fov = 62.f;
 	Vec3 pivot, eye;
-	float trauma = 0.f;              // 0..1, squared into shake
+	float trauma = 0.f, saddle = 0.f;              // 0..1, squared into shake
 
 	void Snap(const Vec3& feet, float facing);
 	void Tick(float dt, const LensInput& in, const IWorldProbe& probe, const ViewOptions& opt);

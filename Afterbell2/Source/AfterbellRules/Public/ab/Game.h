@@ -17,9 +17,12 @@ struct Pad
 	bool light = false, lightHeld = false, heavy = false, heavyHeld = false, guard = false, lock = false;
 	bool echo = false, echoHeld = false, awaken = false, swap = false, sheathe = false, heal = false, interact = false;
 	int art = -1, cycle = 0;
+	bool mount = false, cast = false, takedown = false;   // taps
+	int wheel = 0;                   // 1 while the element key is held, 2 for the mount key
+	float pointX = 0.f, pointY = 0.f; // pointer movement inside a wheel, right and up
 };
 
-enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose };
+enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake };
 struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
 
 enum class Phase : uint8_t { Title, Intro, Play, Dead };
@@ -58,6 +61,14 @@ public:
 	Phase phase = Phase::Title;
 	float phaseT = 0.f;
 
+	Steed steed;
+	int wheel = 0;                       // 0 closed, 1 elements, 2 mounts
+	float wheelX = 0.f, wheelY = 0.f;    // pointer inside the wheel, -1 to 1
+	int wheelPick = -1;                  // sector under the pointer, clockwise from the top
+	static constexpr int kSectors = 8, kDismiss = 7;
+	/** The host runs the whole world at this speed. */
+	float TimeScale() const { return wheel != 0 ? 0.18f : 1.f; }
+
 	std::vector<Note> notes;             // drained by the interface
 	std::vector<Event> events;           // combat events of this frame, for sound and effects
 	std::vector<StepEvent> steps;        // traversal events of this frame
@@ -89,7 +100,8 @@ public:
 
 	/** Movement for the host to apply this frame, before collision. */
 	Vec3 HeroVelocity() const;
-	Vec3 HeroExtra() const { return (duel.hero.vel + duel.hero.push) * duel.MotionScale() + brush; }
+	Vec3 HeroExtra() const { return stride.Riding() ? Vec3() : (duel.hero.vel + duel.hero.push) * duel.MotionScale() + brush; }
+	bool Riding() const { return steed.state == Ride::Ridden; }
 	/** No threats, both feet down. Refunds, travel and loadouts ask for this. */
 	bool SafeGround() const;
 
@@ -136,6 +148,14 @@ private:
 	void StartTrial(const Thing& t);
 	void Tracks(float dt);
 	void Weather(float dt);
+	void Wheel(float dt, const Pad& pad);
+	void RideKey();
+	void Whistle();
+	void MountUp();
+	void StepDown();
+	void Unseat(const Vec3& horse, float facing);
+	bool SaddleStrike();
+	void Steeds(float dt);
 	bool CanAct(const char* what);
 	std::string Voice(const Thing& t) const;
 
@@ -149,5 +169,9 @@ private:
 	Vec3 brush;                          // gentle push away from bodies
 	bool postBoss = false;
 	Vec3 postPos;
+	Vec3 dry;                            // the last place a ridden horse stood with dry feet
+	float crowdT = 0.f, crowd = 1e9f, noise = 0.f;
+	float mountT = 0.f;                  // a mount key pressed a little early
+	uint32_t castMask = 0u;              // powers that touched someone in this fight
 };
 } // namespace ab

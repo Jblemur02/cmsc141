@@ -35,7 +35,7 @@ def atlas(h, size=2048):
     return pos[i[0], i[1]], nrm[i[0], i[1]], hit
 
 
-def paint(h, path, tone=(0.47, 0.30, 0.21), brow=(0.05, 0.035, 0.03), beard=0.0, age=0.0, blush=0.6, seed=1, size=2048, lips=(0.52, 0.26, 0.22), scar=False, brow_thick=1.0, liner=0.0):
+def paint(h, path, tone=(0.47, 0.30, 0.21), brow=(0.05, 0.035, 0.03), beard=0.0, age=0.0, blush=0.6, seed=1, size=2048, lips=(0.52, 0.26, 0.22), scar=False, brow_thick=1.0, liner=0.0, goatee=0.0):
     """`tone` and the rest are screen colours, as picked from a photo."""
     rng = np.random.default_rng(seed); P, N, hit = atlas(h, size); x, y, z = P[..., 0], P[..., 1], P[..., 2]
     S = lambda v, a, b: np.clip((v - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((v - a) / (b - a), 0, 1))
@@ -55,8 +55,8 @@ def paint(h, path, tone=(0.47, 0.30, 0.21), brow=(0.05, 0.035, 0.03), beard=0.0,
         tint((1 - S(d, .004, .03)) * front * head * blush, red)
         ex, ez = np.abs(y - e[1]) / .021, (z - e[2]) / .0135; socket = np.clip(1.5 - np.hypot(ex, ez), 0, 1) * front * head
         tint(socket, (.78, .72, .72))
-        lid = np.clip(1.0 - np.abs(np.hypot(ex * 1.32, ez * 1.55) - 1.0) * 4.5, 0, 1) * front * head
-        tint(lid * (.55 + liner), (.35, .30, .30))
+        lid = np.clip(1.0 - np.abs(np.hypot(ex * 1.32, ez * 1.55) - 1.0) * 6.5, 0, 1) * front * head
+        tint(lid * (.40 + .55 * liner), (.35, .30, .30))
         # Brow: an arc of short strokes above the eye.
         u = ((y * s) - e[1] * s + .021) / .046; arch = e[2] + .0175 + .0065 * np.sin(np.clip(u, 0, 1) * 2.3) - .0035 * np.clip(u - .72, 0, 1) * 4
         t = np.clip(1 - np.abs(z - arch) / (.0052 * brow_thick * (1.05 - .65 * np.clip(u, 0, 1))), 0, 1) * S(u, -.10, .08) * (1 - S(u, .92, 1.08)) * front * head
@@ -72,7 +72,12 @@ def paint(h, path, tone=(0.47, 0.30, 0.21), brow=(0.05, 0.035, 0.03), beard=0.0,
     tint(np.exp(-(lipz / .0013) ** 2) * (my < 1.02) * front * head, (.42, .36, .36))
     if beard:
         jaw = head * S(mouth[2] + .022 - z + .35 * np.clip(np.abs(y) - .035, 0, 1) , -.012, .012) * S(x, h.head["head"][0] - .01, h.head["head"][0] + .03) * (1 - lip)
-        stub = jaw * S(noise(rng, size, 2) + (wide - .5) * .5, 1 - .75 * beard, 1.12 - .75 * beard); tint(jaw * .35 * beard, (.8, .82, .86)); c = c * (1 - .8 * stub[..., None]) + np.array(brow, np.float32) * .8 * stub[..., None]
+        grain = rng.random((size, size)).astype(np.float32); stub = jaw * (.35 + .65 * grain) * (.55 + .45 * S(wide, .3, .7)) * .55 * beard; c = c * (1 - stub[..., None]) + np.array(brow, np.float32) * 1.6 * stub[..., None]
+    if goatee:  # a trimmed moustache that turns down at the corners, and a patch on the chin
+        ay = np.abs(y) / k; q = lipz; line = .0145 - .32 * np.clip(ay - .012, 0, 1) - .9 * np.clip(ay - .024, 0, 1); lache = np.clip(1.25 - np.abs(q - line) / (.0052 + .05 * np.clip(ay - .02, 0, 1)), 0, 1) * (1 - S(ay, .030, .036)) * S(ay, .0008, .004)
+        chin = S(-q, .0165, .021) * (1 - S(ay, .010 + .20 * np.clip(-q - .018, 0, .05), .017 + .20 * np.clip(-q - .018, 0, .05))) * (1 - S(-q, .050, .062))
+        grow = np.clip(np.maximum(lache, chin), 0, 1) * front * head * (1 - lip); strand = ndimage.gaussian_filter(rng.random((size, size)).astype(np.float32), (2.2, .6)); strand = (strand - strand.mean()) / strand.std()
+        hair = S(grow + strand * .16 - .12, .15, .62) * goatee; c = c * (1 - hair[..., None] * .93) + np.array(brow, np.float32) * hair[..., None] * .93
     if age:
         lines = np.clip(np.sin(z * 900 + wide * 5) - .55, 0, 1) * S(z, eye[1][2] + .03, eye[1][2] + .045) * front * age; tint(lines, (.72, .68, .68))
         tint(S(mid, .72, .9) * age * .35, (.78, .74, .72))

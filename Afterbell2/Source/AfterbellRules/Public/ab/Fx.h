@@ -20,6 +20,9 @@ public:
 	float density = 1.f;             // weather and dust only, from the effects setting
 	bool softFlash = false;          // accessibility: no full bright flashes
 
+	/** Brightest bolt on screen, 0 to 1, and where it struck. The host lights the street with it. */
+	float Flash(Vec3& at) const;
+
 	void Clear();
 	void Tick(float dt, const Game& g, const Cast& cast);
 	void Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Game& g);
@@ -27,8 +30,11 @@ public:
 private:
 	struct Mote { Vec3 p, v; float age = 0.f, life = 1.f, size = 4.f, grow = 0.f, drag = 0.f, fall = 0.f, stretch = 0.f; Tint c; Sheet sheet = Sheet::Glow; };
 	struct Loop { Vec3 c, n{0.f, 0.f, 1.f}; float r0 = 0.f, r1 = 100.f, age = 0.f, life = 0.4f, width = 12.f, gap = 0.f, turn = 0.f; Tint tint; };
+	struct Bolt { Vec3 a, b; float age = 0.f, life = 0.16f, wide = 5.f; uint32_t dice = 0u; };
 	struct Trail { int key = 0; float idle = 0.f; bool live = false; Tint tint; std::vector<Vec3> a, b; std::vector<float> age; };
 	void Sparks(const Vec3& at, const Vec3& dir, int n, const Tint& c, float speed, float size);
+	void Fan(const Vec3& at, float yaw, float half, float reach, Element e);
+	void Forked(const Bolt& l, const Vec3& eye);
 	void Puff(const Vec3& at, int n, float size, const Tint& c, float speed);
 	void Rise(const Vec3& at, int n, float radius, const Tint& c);
 	void Hoop(const Vec3& at, float r0, float r1, float life, float width, const Tint& c, const Vec3& n = {0.f, 0.f, 1.f}, float gap = 0.f, float turn = 0.f);
@@ -41,6 +47,7 @@ private:
 
 	std::vector<Mote> motes;
 	std::vector<Loop> loops;
+	std::vector<Bolt> bolts;
 	std::vector<Trail> trails;
 	uint32_t seed = 77u;
 	float clock = 0.f, drip = 0.f;

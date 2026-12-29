@@ -336,6 +336,20 @@ const RegionDef& GetRegion(Region r)
 	return t[static_cast<int>(r)];
 }
 
+const ElementDef& GetElement(Element e)
+{
+	static const ElementDef t[kElements] = {
+		{"lightning", "Lightning", "Storm Needle", "A narrow bolt at a foe in sight. From a wet target it leaps to two more.", "Yours from the start", 6.f},
+		{"fire", "Fire", "Cinder Wake", "A burning crescent. A heavy cut against a burning foe bursts outward.", "The first roadside brazier outside Crownreach", 6.f},
+		{"frost", "Frost", "Stillwater", "A cone of cold that slows. A heavy cut shatters a chilled guard.", "The harbor shrine", 6.f},
+		{"wind", "Wind", "Hollow Gale", "A gust that turns arrows and throws light foes. In the air it lifts you once.", "The wind chimes of Cedar Vale", 6.f},
+		{"water", "Water", "Floodgate", "", "A mill on the far shore", 6.f},
+		{"stone", "Stone", "Rampart", "", "A quarry lift on the far shore", 6.f},
+		{"wood", "Wood", "Green Thread", "", "An orchard well on the far shore", 6.f},
+		{"light", "Light", "First Dawn", "", "A tower on the far shore", 6.f}};
+	return t[static_cast<int>(e)];
+}
+
 const ArtDef& GetArt(int index)
 {
 	static const ArtDef t[10] = {

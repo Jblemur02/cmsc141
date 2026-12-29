@@ -58,6 +58,9 @@ def follow(piece, t, frames, W, tree, ids):
         for a, m in (("L", left), ("R", 1 - left)):
             s[:, B["Leg" + a]] = go * m * (1 - shin); s[:, B["Shin" + a]] = go * m * shin
         k = smooth(top + .02 - v[:, 2], 0, .08)[:, None]; w = w * (1 - k) + s * k
+    if getattr(piece, "group", None) is not None and len(piece.group) == n:
+        # Every plate moves as one.
+        g = piece.group; m = np.zeros((g.max() + 1, w.shape[1])); np.add.at(m, g, w); return (m / np.bincount(g)[:, None])[g]
     # Cloth between two limbs would tear apart along the line where the nearest limb changes.
     return dress.iron(w, piece.f, np.ones(n), 24) if piece.mat != "skin" and not piece.mat.startswith("Skin_") and n > 400 else w
 

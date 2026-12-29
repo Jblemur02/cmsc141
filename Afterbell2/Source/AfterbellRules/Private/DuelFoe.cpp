@@ -298,6 +298,18 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 		default: break;
 		}
 	}
+	if (!echo && !art && hero.infuse > 0.f)
+	{
+		// The last cast stays on the blade for a few seconds.
+		switch (hero.infused)
+		{
+		case Element::Lightning: dmg *= 1.12f; break;
+		case Element::Fire: dmg *= 1.08f; f.burn = std::max(f.burn, 2.f); break;
+		case Element::Frost: f.chill = std::max(f.chill, 2.f); break;
+		case Element::Wind: g *= 1.25f; break;
+		default: break;
+		}
+	}
 	const float before = f.hp;
 	f.hp -= dmg;
 	f.guard = f.Open() ? f.guard : f.guard - g;
@@ -309,6 +321,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	if (echo) { echoHitFoe = f.id; sinceEchoHit = 0.f; }
 	if (Has(Ability::Counterpoint) && ((echo && heavyHitFoe == f.id && sinceHeavyHit < 0.18f) || (heavy && !echo && echoHitFoe == f.id && sinceEchoHit < 0.18f))) { f.guard -= 30.f; Emit(Ev::GuardBreak, f.pos, dir, f.id, 1); }
 
+	if (!echo && !art) { React(f, heavy); }
 	hitStop = std::max(hitStop, echo ? 0.02f : (heavy ? Tune().hitStopHeavy : Tune().hitStopLight));
 	Emit(deflect ? Ev::Block : Ev::Hit, Mix(from, f.pos, 0.75f) + Vec3(0.f, 0.f, std::min(120.f, f.height * 0.5f)), dir, f.id, (heavy ? 1 : 0) | (echo ? 2 : 0) | (clean ? 4 : 0), before - f.hp, why);
 	if (!f.giant && !f.IsBoss()) { f.push = dir * s.push * (f.light ? 2.4f : 1.0f); }
@@ -448,6 +461,19 @@ void Duel::FoeTick(Fighter& f, float dt)
 	if (f.act == Act::Lifted) { f.push.z -= 1500.f * dt; }
 	f.vel = {};
 	if (f.act == Act::Dead || f.act == Act::Dormant) { return; }
+	f.wet = std::max(0.f, f.wet - dt); f.chill = std::max(0.f, f.chill - dt); f.react = std::max(0.f, f.react - dt);
+	if (f.burn > 0.f)
+	{
+		const float b = f.burn;
+		f.burn = f.wet > 0.f && f.wet < 5.5f ? f.burn - dt : f.burn - dt * (f.wet > 0.f ? 3.f : 1.f);
+		if (std::floor(b * 2.f) != std::floor(f.burn * 2.f))
+		{
+			f.hp -= f.IsBoss() ? 1.6f : 2.4f;
+			Emit(Ev::Burn, f.pos + Vec3(0.f, 0.f, f.height * 0.5f), {}, f.id);
+			if (f.kind == Foe::Dummy) { f.hp = f.maxHp; }
+			if (f.hp <= 0.f) { Kill(f, false); return; }
+		}
+	}
 
 	const FoeDef* d = f.IsBoss() ? nullptr : &GetFoe(f.kind);
 	const Vec3 to = Flat(hero.pos - f.pos);
@@ -544,7 +570,9 @@ void Duel::FoeTick(Fighter& f, float dt)
 	{
 		const float sight = f.kind == Foe::Slinger ? 1700.f : 1200.f;
 		const bool seen = dist < sight && std::fabs(hero.pos.z - f.pos.z) < 500.f && std::fabs(Wrap180(DirYaw(to) - f.yaw)) < 75.f && Clear(f.pos + Vec3(0.f, 0.f, 140.f), hero.pos + Vec3(0.f, 0.f, 120.f));
-		if ((dist < 330.f && std::fabs(hero.pos.z - f.pos.z) < 260.f) || seen)
+		// Hooves and whistles carry. Walls swallow half of them.
+		const bool heard = noise > 0.f && dist < noise && std::fabs(hero.pos.z - f.pos.z) < 700.f && (dist < noise * 0.5f || Clear(f.pos + Vec3(0.f, 0.f, 150.f), hero.pos + Vec3(0.f, 0.f, 150.f)));
+		if ((dist < 330.f && std::fabs(hero.pos.z - f.pos.z) < 260.f) || seen || heard)
 		{
 			f.aware = true;
 			for (Fighter& g : foes) { if (g.encounter == f.encounter && g.Alive() && Dist(g.pos, f.pos) < 1400.f) { g.aware = true; } }
@@ -902,12 +930,18 @@ void Duel::Sub(float dt, const HeroInput& in)
 		dt *= 0.06f; // the world holds its breath, but the input buffer keeps the press
 	}
 	lockId = in.lock;
+	noise = in.noise;
 	input_move = in.move;
 	hidingHero = hero.act == Act::Dead;
 	HeroTick(dt, in);
 	tokens = 0;
 	for (const Fighter& f : foes) { tokens += f.act == Act::Attack && !f.IsBoss() && f.kind != Foe::Slinger && f.kind != Foe::Chanter ? 1 : 0; }
-	for (size_t i = 0; i < foes.size(); ++i) { FoeTick(foes[i], dt); }
+	for (size_t i = 0; i < foes.size(); ++i)
+	{
+		FoeTick(foes[i], dt);
+		// Cold slows the feet of ordinary foes, never the warning they give.
+		if (i < foes.size() && foes[i].chill > 0.f && !foes[i].IsBoss()) { foes[i].vel = foes[i].vel * 0.55f; }
+	}
 	if (boss.Active()) { BossRules(dt); }
 	ShotTick(dt);
 	LaterTick(dt);
@@ -936,13 +970,13 @@ void Duel::Step(float dt, const HeroInput& in)
 		if (!first)
 		{
 			// Presses belong to the first slice only. Held buttons stay held.
-			now.light = now.heavy = now.guard = now.dodge = now.echo = now.awaken = now.swap = now.sheathe = now.heal = false;
+			now.light = now.heavy = now.guard = now.dodge = now.echo = now.awaken = now.swap = now.sheathe = now.heal = now.cast = false;
 			now.art = -1;
 		}
 		first = false;
 		Sub(kStep, now);
 	}
-	if (first && (in.light || in.heavy || in.dodge || in.echo || in.awaken || in.swap || in.sheathe || in.heal || in.art >= 0))
+	if (first && (in.light || in.heavy || in.dodge || in.echo || in.awaken || in.swap || in.sheathe || in.heal || in.cast || in.art >= 0))
 	{
 		// A very fast frame that did not reach a full slice must still not swallow a press.
 		Sub(kStep, now);

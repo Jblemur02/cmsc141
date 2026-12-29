@@ -11,7 +11,6 @@ FABRIC = {
     "leather": ("Plain", (0.135, 0.075, 0.045), .85, 0, .5), "blackleather": ("Plain", (0.055, 0.048, 0.045), .8, 0, .4), "rubber": ("Plain", (0.045, 0.042, 0.042), 1.1, 0, .3), "steel": ("Plain", (0.95, 0.95, 1.0), .55, 1, 0), "bronze": ("Bronze", (1, 1, 1), 1, 1, 0),
     "hair": ("Bark", (0.20, 0.155, 0.14), .8, 0, .4),
 }
-GONE = {}
 
 
 def bare(t, hide_below=None, covered=()):
@@ -133,9 +132,3 @@ def ren(folder):
     arm, leg = limb(t, "arm"), limb(t, "leg"); torso = (h.v[:, 2] < H["neck01"][2] - .02) & (arm < -5) & (leg < -5)
     out.insert(0, bare(t, covered=[torso, (arm > -5) & (arm < 1.05), (leg > -5)]))
     return t, out, dict(tone=(.50, .325, .225), brow=(.06, .045, .04), blush=.45, seed=3, brow_thick=1.15), dict(iris=(.20, .115, .05))
-
-
-# Every modelled look: its maker, how many triangles to keep at each distance, and the width of its skin picture.
-LOOKS = {
-    "Ren": (ren, (1.0, .35, .10), 2048),
-}

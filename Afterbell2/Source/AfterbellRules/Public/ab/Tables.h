@@ -21,6 +21,22 @@ constexpr int kBosses = static_cast<int>(Boss::Count);
 constexpr int kWeapons = static_cast<int>(Weapon::Count);
 inline Weapon TrophyOf(Boss b) { return static_cast<Weapon>(static_cast<int>(b) + 1); }
 
+/** Powers that bells and shrines wake. Ren starts with the first. The last four live on the far shore. */
+enum class Element : uint8_t { Lightning, Fire, Frost, Wind, Water, Stone, Wood, Light, Count };
+constexpr int kElements = static_cast<int>(Element::Count);
+struct ElementDef
+{
+	const char* id;
+	const char* name;      // "Lightning"
+	const char* cast;      // "Storm Needle"
+	const char* text;      // what it does
+	const char* where;     // how it is found
+	float cooldown;
+};
+AFTERBELLRULES_API const ElementDef& GetElement(Element e);
+constexpr float kInfuseTime = 6.f;      // seconds a cast stays on the blade
+constexpr int kElementMastery = 10;     // encounters won with it before it deepens
+
 enum class Foe : uint8_t { Watchman, Halberdier, Slinger, Chanter, Hound, Bulwark, Veiled, Husk, Singer, Copy, Dummy, Boss, Count };
 
 /** Timing and feel. The Unreal data asset overrides these at start-up. */
@@ -58,7 +74,8 @@ enum class Shape : uint8_t { Arc, Thrust, Ring, Disc, Shot };
 enum StrikeFlag : uint16_t
 {
 	SF_None = 0, SF_Unblockable = 1, SF_Low = 2, SF_Heavy = 4, SF_Thrust = 8, SF_Launch = 16, SF_Finisher = 32,
-	SF_Wave = 64, SF_Spirit = 128, SF_Chant = 256, SF_Wake = 512, SF_Chain = 1024, SF_Fear = 2048, SF_Wind = 4096
+	SF_Wave = 64, SF_Spirit = 128, SF_Chant = 256, SF_Wake = 512, SF_Chain = 1024, SF_Fear = 2048, SF_Wind = 4096,
+	SF_Fire = 8192, SF_Frost = 16384, SF_Gale = 32768
 };
 
 /** One hit window. It can damage a given target once. Angles are relative to the attacker's facing, right positive. */

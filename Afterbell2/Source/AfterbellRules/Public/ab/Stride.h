@@ -4,7 +4,7 @@
 namespace ab
 {
 /** How Ren is moving. Walking and falling use the engine's own movement, the rest are custom modes. */
-enum class Gait : uint8_t { Ground, Air, Slide, Roll, Vault, Climb, Ledge, Mantle, WallRun, Swing, Dash, Cloud, Hook, Swim, Count };
+enum class Gait : uint8_t { Ground, Air, Slide, Roll, Vault, Climb, Ledge, Mantle, WallRun, Swing, Dash, Cloud, Hook, Swim, Ride, Count };
 constexpr float kWalkAngle = 50.f, kWalkZ = 0.6428f; // steepest ground that can be walked
 AFTERBELLRULES_API const char* GaitName(Gait g);
 
@@ -18,9 +18,10 @@ struct StrideInput
 	bool canTraverse = true;        // false while an attack or stagger owns the body
 	float water = -1e9f;            // surface height here
 	Vec3 wind;                      // gusts, applied in the air
+	float crowd = 1e9f;             // the fastest a mount may go among people
 };
 
-enum class Step : uint8_t { Jump, Land, HardLand, Roll, PerfectRoll, Vault, Grab, PullUp, Drop, WallKick, WallRun, Dash, Cloud, Hook, Swing, Slide, Splash, GripLow, Slip, Count };
+enum class Step : uint8_t { Jump, Land, HardLand, Roll, PerfectRoll, Vault, Grab, PullUp, Drop, WallKick, WallRun, Dash, Cloud, Hook, Swing, Slide, Splash, GripLow, Slip, Hoof, Call, Mount, Dismount, Rear, Count };
 struct StepEvent { Step type; Vec3 pos; float v = 0.f; };
 
 /**
@@ -59,6 +60,18 @@ public:
 	float GripSeconds() const { return Tune().gripSeconds * (book ? book->Mul(Stat::Grip) : 1.f); }
 	float CloudLeft() const { return gait == Gait::Cloud ? hold - t : 0.f; }
 	bool DashReady() const { return !dashed; }
+	/** Into the saddle. The host keeps moving one capsule, which now stands for the horse. */
+	void Saddle(const Vec3& at, float facing, float canter, float gallop, float turn, float jump, const Vec3& speed = {});
+	/** Out of it, on foot at `pos` with `speed` left over. A running dismount rolls. */
+	void Unsaddle(const Vec3& at, float facing, const Vec3& speed);
+	/** A gust underfoot, once per landing. False when it is spent or Ren is not in the air. */
+	bool Lift(float speed);
+	bool Riding() const { return gait == Gait::Ride; }
+	/** Horse speed along its own heading, and how fast it is turning in degrees per second. */
+	float Pace() const { return pace; }
+	float veer = 0.f, veerT = 0.f;
+	float Turning() const { return turnRate; }
+	bool Braking() const { return braking; }
 
 private:
 	bool Has(Ability a) const { return book && book->Has(a); }
@@ -71,6 +84,8 @@ private:
 	void LedgeTick(float dt, const StrideInput& in);
 	void WallRunTick(float dt, const StrideInput& in);
 	void Script(float dt, const StrideInput& in);
+	float Veer(float heading, float reach) const;
+	void RideTick(float dt, const StrideInput& in);
 	void Land(const StrideInput& in);
 	bool TryVault(const StrideInput& in, const Vec3& dir);
 	bool TryLedge(const Vec3& dir, float extra);
@@ -86,11 +101,13 @@ private:
 	const SkillBook* book = nullptr;
 	const IWorldProbe* probe = nullptr;
 	float jumpT = 9.f, offT = 9.f, rollT = 9.f, noGrab = 0.f, sprintT = 0.f, wallT = 0.f;
-	bool dashed = false, clouded = false, cornered = false, springy = false;
+	bool dashed = false, clouded = false, lifted = false, cornered = false, springy = false;
 	enum class Ends : uint8_t { Ground, Climb, Ledge } ends = Ends::Ground;
 	int kicks = 0;
 	Vec3 lastWall, from, to, bar;
 	float arcH = 0.f, exitSpeed = 0.f, fallV = 0.f, stall = 0.f;
 	Vec3 lastAir;
+	float pace = 0.f, turnRate = 0.f, hopDir = 0.f, sideT = 0.f, airT = 0.f, rideCanter = 1080.f, rideGallop = 1950.f, rideTurn = 1.f, rideJump = 730.f, rideFall = 0.f;
+	bool braking = false;
 };
 } // namespace ab

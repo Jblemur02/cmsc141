@@ -306,6 +306,7 @@ void QuestLog::Apply(World& w) const
 	const QuestSave* key = State("roof-key");
 	Both(Layer::RoofOpen, Layer::RoofShut, key && (key->done || key->step > 0));
 	Both(Layer::CourtOpen, Layer::CourtSealed, prog->OuterBells() >= 5);
+	Both(Layer::BrazierLit, Layer::BrazierCold, prog->Has(Element::Fire));
 	Both(Layer::CityForgets, Layer::CityBefore, prog->ending == Ending::TakeSister);
 	w.SetLayer(Layer::FerryGone, prog->ending != Ending::None);
 }

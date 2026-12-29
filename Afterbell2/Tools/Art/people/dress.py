@@ -96,12 +96,14 @@ class Tailor:
         bpy.data.objects.remove(o)
         return out
 
-    def drape(self, v, f, pin, frames=40, expand=0.12, bend=0.6, stiff=12.0, gravity=1.0, extra=(), thick=0.004, mass=0.3):
+    def drape(self, v, f, pin, frames=40, expand=0.12, bend=0.6, stiff=12.0, gravity=1.0, extra=(), thick=0.004, mass=0.3, own=True):
         """Lets the cloth settle on the body. `pin` is 0 free to 1 held, `expand` adds slack that turns into folds."""
         import hashlib, os
         room = os.environ.get("CLOTH_CACHE")
         if room:
             key = hashlib.md5(); [key.update(np.round(np.asarray(x, float), 6).tobytes()) for x in (v, pin, self.h.v, [frames, expand, bend, stiff, gravity, thick, mass, 1])]; [key.update(np.round(a, 5).tobytes()) for a, _ in extra]
+            if not own:
+                key.update(b"single")
             kept = f"{room}/{key.hexdigest()}.npy"
             if os.path.exists(kept):
                 return np.load(kept)
@@ -121,7 +123,7 @@ class Tailor:
         c.tension_stiffness = c.compression_stiffness = stiff; c.shear_stiffness = stiff * 0.5; c.bending_stiffness = bend; c.tension_damping = c.compression_damping = 12; c.bending_damping = 1.5
         c.shrink_min = -expand; c.effector_weights.gravity = gravity
         m.collision_settings.use_collision = True; m.collision_settings.distance_min = thick; m.collision_settings.collision_quality = 3
-        m.collision_settings.use_self_collision = True; m.collision_settings.self_distance_min = 0.003
+        m.collision_settings.use_self_collision = own; m.collision_settings.self_distance_min = 0.003
         m.point_cache.frame_start, m.point_cache.frame_end = 1, frames
         sc.frame_start, sc.frame_end = 1, frames
         for k in range(1, frames + 1):
@@ -132,6 +134,11 @@ class Tailor:
         for q in cols[len(self.colliders):]:
             bpy.data.objects.remove(q)
         sc.frame_set(1)
+        # A cloth that has blown up is worse than one that never settled.
+        worst = float(np.max(np.linalg.norm(out - np.asarray(v, float), axis=1))) if np.all(np.isfinite(out)) else 9.0
+        if worst > 0.75:
+            print("cloth failed, moved %.2f m%s" % (worst, "" if own else ", kept as cut"), flush=True)
+            out = self.drape(v, f, pin, frames, expand, bend, stiff, gravity, extra, thick, mass, False) if own else np.asarray(v, float)
         if room:
             np.save(kept, out)
         return out
@@ -166,7 +173,9 @@ class Tailor:
             for i in range(count):
                 j = (i + 1) % count
                 f.append([a * count + i, a * count + j, (a + 1) * count + j, (a + 1) * count + i])
-        uv = lambda q: [((i % count if not (i % count == 0 and max(k % count for k in q) == count - 1) else count) * 0.012, (i // count) * 0.01) for i in q]
+        # The weave keeps its real size and meets itself where the band closes.
+        turn = max(1, round(5 * float(np.linalg.norm(np.diff(np.vstack([rings[4], rings[4][:1]]), axis=0), axis=1).sum()))); up = 5 * np.r_[0, np.cumsum(np.hypot(np.diff([a * wide for a, _ in prof]), np.diff([b for _, b in prof])))]
+        uv = lambda q: [((i % count if not (i % count == 0 and max(k % count for k in q) == count - 1) else count) * turn / count, up[i // count]) for i in q]
         return Piece(name, v, f, mat, follow, [uv(q) for q in f])
 
     def strip(self, name, line, side, wide, mat, follow="body", thick=0.003, taper=1.0, curl=0.0):
@@ -273,7 +282,7 @@ class Tailor:
             pin *= smooth(v[:, 2], waist - .1, waist - .03)
         return Piece("trousers", self.drape(v, f, pin, frames, expand, bend=bend), f, mat, keep=keep)
 
-    def skirt(self, mat, waist, hem, flare=1.6, gap=0.0, pleats=9, depth=0.10, expand=0.04, frames=45, clouds=None, keep=0.5, bend=1.2, rows=44, cols=150, back_only=0.0, name="skirt"):
+    def skirt(self, mat, waist, hem, flare=1.6, gap=0.0, pleats=9, depth=0.10, expand=0.04, frames=45, clouds=None, keep=0.5, bend=1.2, rows=44, cols=150, gravity=1.0, name="skirt"):
         """The long lower half of a robe, open at the front by `gap` degrees."""
         clouds = clouds if clouds is not None else [self.v]
         at = np.array([0.0, 0, waist]); _, R, *_ = self.outline(clouds, at, (0, 0, 1), np.array([1.0, 0, 0]), .02, 72, .006)
@@ -291,8 +300,9 @@ class Tailor:
             for j in range(cols if closed else cols - 1):
                 k = (j + 1) % cols; f.append([(i + 1) * cols + j, (i + 1) * cols + k, i * cols + k, i * cols + j])
         pin = np.repeat(1 - smooth(np.linspace(0, 1, rows), .01, .05), cols)
-        uv = [[((j if not (j == 0 and max(q_ % cols for q_ in q) == cols - 1 and closed) else cols) * .014, i / rows * (waist - hem)) for i, j in ((x // cols, x % cols) for x in q)] for q in f]
-        return Piece(name, self.drape(v, f, pin, frames, expand, bend=bend), f, mat, "skirt", uv, keep)
+        turn = max(1, round(5 * float(np.linalg.norm(np.diff(v[cols * (rows // 2):cols * (rows // 2 + 1)], axis=0), axis=1).sum())))
+        uv = [[((j if not (j == 0 and max(q_ % cols for q_ in q) == cols - 1 and closed) else cols) * turn / cols, i / rows * (waist - hem) * 5) for i, j in ((x // cols, x % cols) for x in q)] for q in f]
+        p = Piece(name, self.drape(v, f, pin, frames, expand, bend=bend, gravity=gravity), f, mat, "skirt", uv, keep); p.grid = (rows, cols, closed); return p
 
     def boots(self, mat, sole, top=0.55, pad=0.009, wide=0.006):
         """Boot shafts and shoes with a real sole. `top` is how far down the shin they start."""

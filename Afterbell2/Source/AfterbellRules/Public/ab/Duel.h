@@ -37,7 +37,8 @@ enum class Ev : uint8_t
 	Swing, Hit, HeroHit, Block, Parry, GuardBreak, Dodged, Kill, BossDown, BossPhase, Telegraph, Unblockable,
 	EchoSpawn, EchoHit, PincerStart, PincerBlocked, AwakenStart, AwakenEnd, Swap, HealStart, HealDone, Art, Mark, Reveal,
 	PropHit, PropBroken, Expose, Floor, Footstep, CopyBurst, HymnBreak, HymnFail, Wave, Eruption, Volley, Chain, DecoySwap,
-	Rewind, Deflect, LastCrossing, HeroDown, FightStart, FightEnd, MasteryKill, EliteCounter, Trial, Fear, Deny
+	Rewind, Deflect, LastCrossing, HeroDown, FightStart, FightEnd, MasteryKill, EliteCounter, Trial, Fear, Deny,
+	Cast, Bolt, Burst, Burn
 };
 struct Event
 {
@@ -79,6 +80,7 @@ struct Fighter
 	uint32_t serial = 0;
 	bool airborne = false, light = false, elite = false, giant = false, hidden = false, aware = false, shadow = true;
 	float mark = 0.f, split = 0.f, reveal = 0.f, slow = 0.f, cool = 0.f, strafe = 1.f, sinceParried = 9.f, chargeYaw = 0.f;
+	float wet = 0.f, burn = 0.f, chill = 0.f, react = 0.f; // what the elements have done to it, in seconds left
 	bool struckTree = false, missedCharge = false, evaded = false;
 	bool warped = false;             // the rules moved this fighter, so the host must follow
 	std::vector<uint64_t> hitBy;
@@ -121,11 +123,13 @@ struct HeroInput
 	Vec3 aimPoint;                   // surface under the reticle
 	bool light = false, lightHeld = false, heavy = false, heavyHeld = false;
 	bool guard = false, guardHeld = false, dodge = false, echo = false, echoHeld = false;
-	bool awaken = false, swap = false, sheathe = false, heal = false;
+	bool awaken = false, swap = false, sheathe = false, heal = false, cast = false;
 	int art = -1;                    // equipped slot 0..3
 	int lock = -1;                   // foe id
-	bool airborne = false, sprinting = false, traversing = false, landing = false;
+	bool airborne = false, sprinting = false, traversing = false, landing = false, mounted = false;
 	float fallSpeed = 0.f;
+	float pace = 0.f;                // the speed of the horse under a mounted cut
+	float noise = 0.f;               // how far this moment can be heard
 };
 
 struct Ally { int id = 0; Vec3 pos; float hp = 60.f; };
@@ -143,6 +147,10 @@ struct Hero
 	int modifier[kWeapons] = {};     // 0 none, 1 or 2
 	int arts[4] = {-1, -1, -1, -1};
 	float artCool[10] = {};
+	Element element = Element::Lightning, infused = Element::Lightning;
+	float elementCool[kElements] = {};
+	int elementDepth[kElements] = {}; // 1 once mastered
+	float infuse = 0.f;              // seconds the last cast stays on the blade
 
 	Act act = Act::Free;
 	float t = 0.f, hold = 0.f;
@@ -158,7 +166,7 @@ struct Hero
 	float stored = 0.f;              // Heartfire
 	bool warping = false;
 	Vec3 warpFrom, warpTo;
-	float warpT = 0.f, warpSpan = 0.f;
+	float warpT = 0.f, warpSpan = 0.f, warpArc = 0.f;
 	float control = 1.f;             // share of locomotion input the host should allow
 	bool lastCrossingUsed = false;
 	Weapon Current() const { return slots[active]; }
@@ -196,6 +204,8 @@ public:
 	std::vector<Event> events;
 	BossFight boss;
 	bool invincible = false;         // practice and debug only
+	bool raining = false;            // open ground is wet
+	float noise = 0.f;
 
 	Duel() = default;
 	Duel(const Duel&) = delete;      // moves in progress point into the object
@@ -219,6 +229,11 @@ public:
 	int PickTarget(const Vec3& from, float yaw, float range, int skip = -1) const;
 	float HeroMoveReach() const;
 	float ParryLeft() const { return hero.parryT; }
+	/** Rain, a puddle or a wave has soaked it, so lightning jumps from it. */
+	bool Soaked(const Fighter& f) const;
+	/** A leap from the saddle that ends in a heavy cut. False when the foe cannot be reached. */
+	bool SaddleStrike(int id);
+	float ElementCooldown(Element e) const { return GetElement(e).cooldown - (hero.elementDepth[static_cast<int>(e)] > 0 ? 1.f : 0.f); }
 	static Move AltFinisher(Weapon w);
 
 private:
@@ -233,6 +248,10 @@ private:
 	void EndAwaken(bool chorus);
 	void AwakenTick(float dt, const HeroInput& in);
 	void CastArt(int art, const HeroInput& in);
+	void CastElement(const HeroInput& in);
+	void Arc(const Fighter& from, int count, float damage, float guard);
+	void React(Fighter& f, bool heavy);
+	void Shock(Fighter& f, float seconds, float bossGuard);
 	void HeroEnter(Act a, float hold);
 	void HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot);
 	bool HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t serial, int window, bool echo, float dmgMul, float guardMul, bool clean = false);
@@ -268,7 +287,7 @@ private:
 	int nextId = 1;
 	uint32_t nextSerial = 1;
 
-	enum class Want : uint8_t { None, Light, Heavy, Dodge, Echo, Awaken, Swap, Heal, Art, Sheathe };
+	enum class Want : uint8_t { None, Light, Heavy, Dodge, Echo, Awaken, Swap, Heal, Art, Sheathe, Element };
 	Want want = Want::None;
 	float wantT = 0.f;
 	int wantArt = -1, lockId = -1;

@@ -10,7 +10,7 @@ constexpr float kWallGap = 40.f;     // feet to wall while attached
 }
 const char* GaitName(Gait g)
 {
-	static const char* names[] = {"Ground", "Air", "Slide", "Roll", "Vault", "Climb", "Ledge", "Mantle", "WallRun", "Swing", "Dash", "Cloud", "Hook", "Swim"};
+	static const char* names[] = {"Ground", "Air", "Slide", "Roll", "Vault", "Climb", "Ledge", "Mantle", "WallRun", "Swing", "Dash", "Cloud", "Hook", "Swim", "Ride"};
 	return names[static_cast<int>(g)];
 }
 
@@ -85,7 +85,7 @@ bool Stride::TryLedge(const Vec3& dir, float extra)
 		const Vec3 hang(stand.x, stand.y, edge.z - kHang);
 		if (!probe->Free(hang + Vec3(0.f, 0.f, 6.f), kRadius - 8.f, 170.f)) { continue; }
 		pos = hang; vel = {}; wall = n; ledge = edge; yaw = DirYaw(-n);
-		dashed = clouded = false; kicks = 0;
+		dashed = clouded = lifted = false; kicks = 0;
 		Enter(Gait::Ledge);
 		Emit(Step::Grab);
 		return true;
@@ -102,7 +102,7 @@ bool Stride::TryLedge(const Vec3& dir, float extra)
 		const Vec3 n = Norm(Flat(lip.normal)), hang(lip.pos.x + n.x * kWallGap, lip.pos.y + n.y * kWallGap, d.pos.z - kHang);
 		if (!probe->Free(hang + Vec3(0.f, 0.f, 6.f), kRadius - 8.f, 170.f)) { continue; }
 		pos = hang; vel = {}; wall = n; ledge = {lip.pos.x, lip.pos.y, d.pos.z}; yaw = DirYaw(-n);
-		dashed = clouded = false; kicks = 0;
+		dashed = clouded = lifted = false; kicks = 0;
 		Enter(Gait::Ledge);
 		Emit(Step::Grab);
 		return true;
@@ -676,6 +676,140 @@ void Stride::Script(float dt, const StrideInput& in)
 	}
 }
 
+bool Stride::Lift(float speed)
+{
+	if (gait != Gait::Air || lifted) { return false; }
+	lifted = true;
+	vel.z = std::max(vel.z, 0.f) * 0.3f + speed;
+	offT = 9.f;
+	Emit(Step::Cloud);
+	return true;
+}
+
+void Stride::Saddle(const Vec3& at, float facing, float canter, float gallop, float turn, float jump, const Vec3& speed)
+{
+	pos = at; yaw = facing; height = 230.f;
+	rideCanter = canter; rideGallop = gallop; rideTurn = turn; rideJump = jump;
+	pace = std::max(0.f, Dot(Flat(speed), YawDir(facing))); vel = YawDir(yaw) * pace;
+	turnRate = hopDir = sideT = airT = rideFall = 0.f;
+	jumpT = rollT = 9.f; dashed = clouded = cornered = false; kicks = 0; grip = 1.f; hasHold = false;
+	grounded = true;
+	Enter(Gait::Ride);
+	Emit(Step::Mount);
+}
+void Stride::Unsaddle(const Vec3& at, float facing, const Vec3& speed)
+{
+	pos = at; yaw = facing; height = 180.f; vel = speed; pace = turnRate = 0.f; braking = false;
+	jumpT = rollT = 9.f;
+	if (gait != Gait::Ride) { return; }
+	if (grounded && Len2D(speed) > 380.f) { Enter(Gait::Roll, 0.5f); }
+	else { Enter(grounded ? Gait::Ground : Gait::Air); }
+	Emit(Step::Dismount);
+}
+
+/** Heavy, quick and steady: speed builds, turns widen with it, and walls stop the nose before the body. */
+/** Which way round something in the path, as an angle off `heading`. Zero when the way is clear or shut altogether. */
+float Stride::Veer(float heading, float reach) const
+{
+	const auto Open = [&](float a)
+	{
+		const Vec3 d = YawDir(a);
+		float z = pos.z;
+		for (float s = 130.f; s <= reach; s += 115.f)
+		{
+			const Vec3 q = pos + d * s;
+			const float g = probe->Ground({q.x, q.y, z + 100.f}, 330.f);
+			if (g < -1e8f || std::fabs(g - z) > 85.f || !probe->Free({q.x, q.y, g + 58.f}, 52.f, 150.f)) { return false; }
+			z = g;
+		}
+		return true;
+	};
+	if (Open(heading)) { return 0.f; }
+	const float first = veer != 0.f ? (veer > 0.f ? 1.f : -1.f) : (turnRate < 0.f ? -1.f : 1.f);
+	for (const float a : {16.f, 30.f, 46.f, 64.f}) { for (const float s : {first, -first}) { if (Open(heading + a * s)) { return a * s; } } }
+	return 0.f;
+}
+
+void Stride::RideTick(float dt, const StrideInput& in)
+{
+	const Tuning& T = Tune();
+	height = 230.f;
+	const float push = std::min(Len2D(in.move), 1.f);
+	sideT = std::max(0.f, sideT - dt);
+	if (!grounded)
+	{
+		airT += dt;
+		rideFall = std::min(rideFall, vel.z);
+		vel.z = std::max(vel.z - T.gravity * dt, -2600.f);
+		if (push > 0.1f) { turnRate = Damp(turnRate, Clamp(Wrap180(DirYaw(in.move) - yaw) * 1.4f, -45.f, 45.f), 5.f, dt); yaw = Wrap180(yaw + turnRate * dt); }
+		const Vec3 flat = YawDir(yaw) * pace;
+		vel.x = Damp(vel.x, flat.x, 2.f, dt); vel.y = Damp(vel.y, flat.y, 2.f, dt);
+		return;
+	}
+	if (airT > 0.12f)
+	{
+		// Four legs land softer than two.
+		const float fall = -rideFall;
+		Emit(fall > 1500.f ? Step::HardLand : Step::Land, fall);
+		if (fall > 1750.f) { landDamage = (fall - 1750.f) * 0.05f; }
+		pace *= fall > 1500.f ? 0.45f : 0.9f;
+	}
+	airT = rideFall = 0.f;
+
+	braking = in.dropHeld;
+	const float wade = in.water - pos.z, deep = in.water > -1e8f ? Smooth(25.f, 75.f, wade) : 0.f;
+	float want = braking ? 0.f : (in.sprint ? rideGallop : rideCanter) * (push < 0.1f ? 0.f : push);
+	want = std::min(want, Lerp(1e5f, 480.f, deep));
+	want = std::min(want, in.crowd);
+	const float swift = Smooth(200.f, 1900.f, pace);
+	if (push > 0.1f)
+	{
+		// She has eyes of her own: a post or a parked cart is passed, not struck. A wall across the way still stops her.
+		if ((veerT -= dt) <= 0.f) { veerT = 0.08f; veer = pace > 120.f || std::fabs(Wrap180(DirYaw(in.move) - yaw)) < 30.f ? Veer(DirYaw(in.move), Clamp(pace * 0.48f, 300.f, 860.f)) : 0.f; }
+		const float off = Wrap180(DirYaw(in.move) + veer - yaw), most = Lerp(215.f, 88.f, swift) * rideTurn;
+		turnRate = Damp(turnRate, Clamp(off * 3.4f, -most, most), 9.f, dt);
+		want *= Lerp(1.f, 0.30f, Smooth(45.f, 140.f, std::fabs(off)));
+		if (pace < 90.f && std::fabs(off) > 80.f) { want = 0.f; }
+	}
+	else { turnRate = Damp(turnRate, 0.f, 9.f, dt); veer = 0.f; }
+	yaw = Wrap180(yaw + turnRate * dt);
+
+	const float rate = braking ? 2600.f : want < pace ? (push < 0.1f ? 760.f : 1100.f) : Lerp(900.f, 560.f, swift);
+	pace = Approach(pace, want, rate * dt);
+	const Vec3 ahead = YawDir(yaw);
+	// The nose is well in front of the capsule.
+	const Vec3 breast = pos + Vec3(0.f, 0.f, 105.f);
+	const float feel = 118.f + pace * 0.10f;
+	const RayHit nose = probe->Ray(breast, breast + ahead * feel);
+	if (nose.hit && std::fabs(nose.normal.z) < 0.6f)
+	{
+		const float room = std::max(nose.dist - 112.f, 0.f), into = std::max(0.f, -Dot(ahead, Norm(Flat(nose.normal))));
+		pace = std::min(pace, Lerp(1e5f, room * 9.f, Smooth(0.15f, 0.5f, into)));
+	}
+	if (in.dash && sideT <= 0.f && pace > 140.f)
+	{
+		const Vec3 r = YawRight(yaw);
+		float way = push > 0.1f ? Dot(in.move, r) : 0.f;
+		if (std::fabs(way) < 0.15f) { way = turnRate; }
+		const float s = way < 0.f ? -1.f : 1.f;
+		for (const float k : {s, -s})
+		{
+			const Vec3 q = pos + r * (k * 170.f) + ahead * (pace * 0.15f);
+			const float g = probe->Ground(q + Vec3(0.f, 0.f, 90.f), 260.f);
+			if (std::fabs(g - pos.z) < 70.f && probe->Free({q.x, q.y, std::max(g, pos.z) + 40.f}, 52.f, 150.f)) { hopDir = k; sideT = 0.36f; Emit(Step::Slide); break; }
+		}
+	}
+	vel = ahead * pace + YawRight(yaw) * (sideT > 0.f ? hopDir * 700.f * Smooth(0.f, 0.16f, sideT) : 0.f);
+	if (jumpT < T.jumpBuffer && !braking && deep < 0.8f)
+	{
+		jumpT = 9.f;
+		vel.z = rideJump;
+		grounded = false; airT = 0.001f;
+		Emit(Step::Jump);
+	}
+	grip = std::min(1.f, grip + dt / 3.f);
+}
+
 void Stride::Tick(float dt, const StrideInput& in)
 {
 	if (!probe || dt <= 0.f) { return; }
@@ -686,7 +820,8 @@ void Stride::Tick(float dt, const StrideInput& in)
 
 	// Contact changes reported by the host.
 	const bool native = gait == Gait::Ground || gait == Gait::Slide || gait == Gait::Roll;
-	if (native && !grounded) { offT = 0.f; Enter(Gait::Air); }
+	if (gait == Gait::Ride) { }                       // a horse keeps its own feet
+	else if (native && !grounded) { offT = 0.f; Enter(Gait::Air); }
 	else if (!native && gait != Gait::Swim && !Scripted() && !OnWall() && grounded && vel.z <= 60.f) { Land(in); }
 	if (gait == Gait::Air) { offT += dt; }
 
@@ -694,13 +829,14 @@ void Stride::Tick(float dt, const StrideInput& in)
 	if (pos.z < in.water - 118.f && gait != Gait::Swim && !OnWall() && !Scripted())
 	{
 		Emit(Step::Splash, -vel.z);
-		vel.z = 0.f; dashed = clouded = false; kicks = 0;
+		vel.z = 0.f; dashed = clouded = lifted = false; kicks = 0;
 		Enter(Gait::Swim);
 	}
 
 	switch (gait)
 	{
 	case Gait::Ground: case Gait::Slide: case Gait::Roll: GroundTick(dt, in); break;
+	case Gait::Ride: RideTick(dt, in); break;
 	case Gait::Air: AirTick(dt, in); break;
 	case Gait::Climb: ClimbTick(dt, in); break;
 	case Gait::Ledge: LedgeTick(dt, in); break;
@@ -733,7 +869,7 @@ void Stride::Tick(float dt, const StrideInput& in)
 		if (Len(d) < 160.f || t >= hold)
 		{
 			vel = Norm(Flat(vel), YawDir(yaw)) * 780.f + Vec3(0.f, 0.f, 760.f);
-			dashed = clouded = false;
+			dashed = clouded = lifted = false;
 			Enter(Gait::Air);
 		}
 		else { vel = DampV(vel, Norm(d) * 2100.f, 9.f, dt); yaw = DirYaw(vel); }

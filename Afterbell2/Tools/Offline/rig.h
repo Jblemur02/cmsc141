@@ -33,6 +33,7 @@ struct Rig
 	void Tick(ab::Pad p = {}, float dt = 1.f / 60.f)
 	{
 		using namespace ab;
+		dt *= g.TimeScale();
 		g.Tick(dt, p);
 		if (!g.placed)
 		{

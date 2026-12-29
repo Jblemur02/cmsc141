@@ -435,12 +435,14 @@ void Screens::KeysPage()
 		}
 		return;
 	}
-	const float cw = (w - 180.f - 40.f) / 2.f;
+	// Three columns once there are more actions than two can hold.
+	const int cols = (kBinds + 13) / 14;
+	const float gap = cols > 2 ? 26.f : 40.f, cw = (w - 180.f - gap * static_cast<float>(cols - 1)) / static_cast<float>(cols);
 	for (int i = 0; i < kBinds; ++i)
 	{
 		const BindDef& d = GetBind(static_cast<Bind>(i));
 		const int col = i / 14;
-		const float x = 90.f + (cw + 40.f) * static_cast<float>(col), y = 162.f + 54.f * static_cast<float>(i % 14);
+		const float x = 90.f + (cw + gap) * static_cast<float>(col), y = 162.f + 54.f * static_cast<float>(i % 14);
 		const std::string& k = pad ? prefs->pad[i] : prefs->key[i];
 		const bool fixed = pad && k.empty();
 		if (Button(10 + i, x, y, cw, 48.f, d.label, fixed ? std::string(d.padHint) : KeyLabel(k), false, fixed) ) { capture = i; settle = 2; return; }

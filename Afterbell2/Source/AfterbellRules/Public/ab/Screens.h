@@ -89,6 +89,10 @@ private:
 	void Hud(float dt, Game& g);
 	void Feed(float dt, Game& g);
 	void Compass(const Game& g);
+	void Emblem(int element, float x, float y, float r, const Ink& c);
+	void Horse(float x, float y, float r, const Ink& c);
+	void Dial(const Game& g);
+	void Stirrup(const Game& g);
 	void Bars(const Game& g);
 	void TitlePage(Game& g);
 	void SlotsPage(Game& g);

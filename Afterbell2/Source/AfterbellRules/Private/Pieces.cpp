@@ -1168,6 +1168,69 @@ void SealPiece(B& b)
 	for (const float s : {-1.f, 1.f}) { b.Tube(Mat::StoneDark, {0.f, s * 480.f, -20.f}, {0.f, s * 480.f, 860.f}, 60.f, 44.f, 8, true); }
 	for (int i = 0; i < 5; ++i) { b.Lathe(Mat::Bronze, {0.f, -360.f + 180.f * static_cast<float>(i), 800.f}, {{40.f, 0.f}, {36.f, 14.f}, {28.f, 50.f}, {6.f, 74.f}}, 12); }
 }
+/** The great roadside fire bowl outside Crownreach, where the first flame is woken. */
+void BrazierOf(B& b, bool lit)
+{
+	b.Box(Mat::Stone, {0.f, 0.f, 2.f}, {150.f, 150.f, 22.f}, {}, true, ST_Rough);
+	b.Box(Mat::StoneMoss, {0.f, 0.f, 36.f}, {112.f, 112.f, 14.f}, {0.f, 45.f, 0.f}, true, ST_Rough);
+	b.Tube(Mat::StoneDark, {0.f, 0.f, 44.f}, {0.f, 0.f, 84.f}, 46.f, 34.f, 10, true);
+	for (int i = 0; i < 3; ++i)
+	{
+		// Three bronze legs bend out and in again, each on a clawed foot.
+		const Vec3 d = YawDir(120.f * static_cast<float>(i) + 30.f);
+		const Vec3 p[5] = {d * 88.f + Vec3(0.f, 0.f, 52.f), d * 74.f + Vec3(0.f, 0.f, 74.f), d * 66.f + Vec3(0.f, 0.f, 100.f), d * 74.f + Vec3(0.f, 0.f, 126.f), d * 80.f + Vec3(0.f, 0.f, 148.f)};
+		for (int k = 0; k < 4; ++k) { b.Tube(Mat::Bronze, p[k], p[k + 1], 9.f - 0.8f * static_cast<float>(k), 8.2f - 0.8f * static_cast<float>(k), 8); }
+		b.Ball(Mat::Bronze, p[0] - Vec3(0.f, 0.f, 1.f), {13.f, 13.f, 7.f}, 10, 6);
+	}
+	b.Lathe(Mat::Bronze, {0.f, 0.f, 92.f}, {{6.f, 0.f}, {40.f, 6.f}, {72.f, 26.f}, {88.f, 54.f}, {92.f, 70.f}, {100.f, 74.f}, {100.f, 80.f}, {88.f, 80.f}, {80.f, 54.f}, {52.f, 34.f}, {0.5f, 28.f}}, 28);
+	for (int i = 0; i < 4; ++i) { const Vec3 d = YawDir(45.f + 90.f * static_cast<float>(i)); b.Tube(Mat::Bronze, d * 98.f + Vec3(0.f, 0.f, 138.f), d * 106.f + Vec3(0.f, 0.f, 118.f), 3.f, 3.f, 6); b.Ball(Mat::Bronze, d * 107.f + Vec3(0.f, 0.f, 112.f), {7.f, 7.f, 7.f}, 8, 6); }
+	for (int i = 0; i < 9; ++i)
+	{
+		const float a = 40.f * static_cast<float>(i) + 13.f * static_cast<float>(i % 3), h = 142.f + 9.f * static_cast<float>(i % 3);
+		b.Tube(i % 3 ? Mat::DeadBark : Mat::Ink, YawDir(a) * 60.f + Vec3(0.f, 0.f, h), YawDir(a + 165.f) * 46.f + Vec3(0.f, 0.f, h + 18.f), 7.f, 5.5f, 7);
+	}
+	b.SolidHull({{-86.f, -50.f, 84.f}, {86.f, -50.f, 84.f}, {86.f, 50.f, 84.f}, {-86.f, 50.f, 84.f}, {-86.f, -50.f, 176.f}, {86.f, -50.f, 176.f}, {86.f, 50.f, 176.f}, {-86.f, 50.f, 176.f}}, ST_NoClimb);
+	if (lit) { b.glows.push_back({{0.f, 0.f, 260.f}, 1900.f, false}); Fire(b, Mat::Flame, {0.f, 0.f, 146.f}, 96.f, 270.f); Fire(b, Mat::Flame, {14.f, -10.f, 150.f}, 60.f, 180.f); }
+}
+/** A round stone basin that never thaws. */
+void FrostBasinPiece(B& b)
+{
+	b.Tube(Mat::StoneMoss, {0.f, 0.f, -30.f}, {0.f, 0.f, 16.f}, 170.f, 160.f, 20, true, true, ST_Rough);
+	b.Lathe(Mat::Stone, {0.f, 0.f, 16.f}, {{84.f, 0.f}, {112.f, 10.f}, {126.f, 40.f}, {130.f, 62.f}, {126.f, 70.f}, {110.f, 70.f}, {104.f, 58.f}, {60.f, 46.f}, {0.5f, 42.f}}, 28);
+	b.Lathe(Mat::Ice, {0.f, 0.f, 70.f}, {{106.f, 0.f}, {60.f, 3.f}, {0.5f, 5.f}}, 28);
+	for (int i = 0; i < 11; ++i)
+	{
+		const float a = 33.f * static_cast<float>(i) + 7.f * static_cast<float>(i % 4), r = 26.f + 58.f * static_cast<float>((i * 5) % 7) / 6.f, h = 34.f + 62.f * static_cast<float>((i * 3) % 5) / 4.f;
+		const Vec3 at = YawDir(a) * r + Vec3(0.f, 0.f, 70.f);
+		b.Tube(Mat::Ice, at, at + YawDir(a) * (h * 0.28f) + Vec3(0.f, 0.f, h), 9.f, 0.8f, 6);
+	}
+	for (int i = 0; i < 4; ++i) { const Vec3 d = YawDir(45.f + 90.f * static_cast<float>(i)); b.Tube(Mat::StoneDark, d * 146.f + Vec3(0.f, 0.f, 0.f), d * 146.f + Vec3(0.f, 0.f, 96.f), 13.f, 10.f, 8, true); b.Ball(Mat::Snow, d * 146.f + Vec3(0.f, 0.f, 98.f), {14.f, 14.f, 6.f}, 10, 6); }
+	b.SolidHull({{-118.f, -60.f, 10.f}, {118.f, -60.f, 10.f}, {118.f, 60.f, 10.f}, {-118.f, 60.f, 10.f}, {-60.f, -118.f, 88.f}, {60.f, -118.f, 88.f}, {60.f, 118.f, 88.f}, {-60.f, 118.f, 88.f}, {-118.f, -60.f, 88.f}, {118.f, 60.f, 88.f}, {118.f, -60.f, 88.f}, {-118.f, 60.f, 88.f}}, ST_Rough);
+}
+/** Bronze pipes on a timber frame, tuned to the wind of the vale. */
+void WindChimesPiece(B& b)
+{
+	for (const float s : {-1.f, 1.f})
+	{
+		b.Box(Mat::Stone, {0.f, s * 150.f, -4.f}, {34.f, 34.f, 24.f}, {}, true, ST_Rough);
+		b.Tube(Mat::WoodDark, {0.f, s * 150.f, 10.f}, {0.f, s * 138.f, 430.f}, 13.f, 11.f, 10, true);
+		b.Box(Mat::WoodDark, {0.f, s * 143.f, 388.f}, {7.f, 60.f, 7.f}, {}, false);
+	}
+	b.Box(Mat::WoodDark, {0.f, 0.f, 436.f}, {11.f, 214.f, 11.f}, {}, false);
+	b.Roof({0.f, 0.f, 448.f}, 62.f, 236.f, 54.f, 190.f, 18.f);
+	for (int i = 0; i < 11; ++i)
+	{
+		const float y = -110.f + 22.f * static_cast<float>(i), len = 84.f + 9.f * std::fabs(static_cast<float>(i) - 5.f) + 7.f * static_cast<float>(i % 2), x = i % 2 ? 7.f : -7.f;
+		b.Tube(Mat::Rope, {x, y, 426.f}, {x, y, 372.f}, 1.1f, 1.1f, 5);
+		b.Tube(Mat::Bronze, {x, y, 372.f}, {x, y, 372.f - len}, 6.2f, 6.2f, 12);
+	}
+	for (int i = 0; i < 5; ++i)
+	{
+		const float y = -88.f + 44.f * static_cast<float>(i);
+		b.Tube(Mat::Rope, {0.f, y, 426.f}, {0.f, y, 246.f}, 0.9f, 0.9f, 5);
+		b.Box(Mat::PaperDim, {0.f, y, 214.f}, {0.6f, 7.f, 32.f}, {}, false);
+	}
+}
 } // namespace
 
 namespace
@@ -1204,6 +1267,7 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::Quay, "Quay", QuayPiece); Put(Piece::Terrace, "Terrace", TerracePiece); Put(Piece::Winch, "Winch", WinchPiece); Put(Piece::Seal, "Seal", SealPiece);
 		Put(Piece::WeedTuft, "WeedTuft", WeedTuftPiece); Put(Piece::GrassTuft, "GrassTuft", GrassTuftPiece); Put(Piece::Gravel, "Gravel", GravelPiece); Put(Piece::LooseSlab, "LooseSlab", LooseSlabPiece);
 		Put(Piece::Litter, "Litter", LitterPiece); Put(Piece::Sacks, "Sacks", [](B& b) { SackPile(b, {}, 12u, 8); }); Put(Piece::Pots, "Pots", PotsPiece); Put(Piece::Karst, "Karst", KarstPiece);
+		Put(Piece::Brazier, "Brazier", [](B& b) { BrazierOf(b, false); }); Put(Piece::BrazierLit, "BrazierLit", [](B& b) { BrazierOf(b, true); }); Put(Piece::FrostBasin, "FrostBasin", FrostBasinPiece); Put(Piece::WindChimes, "WindChimes", WindChimesPiece);
 		Put(Piece::Lamp, "Lamp", [](B& b) { LampOf(b, false); }); Put(Piece::LampLit, "LampLit", [](B& b) { LampOf(b, true); });
 	}
 	return list[static_cast<int>(p)];

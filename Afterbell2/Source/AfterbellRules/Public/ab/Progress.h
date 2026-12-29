@@ -1,4 +1,5 @@
 #pragma once
+#include "ab/Steed.h"
 #include "ab/Tables.h"
 #include <map>
 #include <set>
@@ -45,6 +46,12 @@ struct AFTERBELLRULES_API Progress
 	double seconds = 0.0;
 	int deaths = 0;
 	bool introSeen = false;
+	uint32_t elements = 1u;                     // one bit each. Lightning is Ren's from the start
+	Element element = Element::Lightning;
+	int used[kElements] = {};                   // encounters each power has helped to win
+	uint32_t mounts = 1u;                       // Sable needs no unlocking
+	Mount mount = Mount::Sable;
+	bool called = false;                        // has whistled at least once
 
 	static int CostOf(int levelIndex) { return 150 + 18 * levelIndex / 5; }
 	/** Returns how many levels were gained. */
@@ -57,12 +64,14 @@ struct AFTERBELLRULES_API Progress
 	bool RegionBeaten(Region r) const { return Has(GetRegion(r).bosses[0]) || Has(GetRegion(r).bosses[1]); }
 	bool Rung(Region r) const { return (bells >> static_cast<int>(r)) & 1u; }
 	int OuterBells() const { return Bits(bells & 31u); }
+	bool Has(Element e) const { return (elements >> static_cast<int>(e)) & 1u; }
+	bool Has(Mount m) const { return (mounts >> static_cast<int>(m)) & 1u; }
 	int Points() const { return 2 + 2 * level + 5 * BossCount() + static_cast<int>(hidden.size()); }
 	bool Equip(int slot, Weapon w);
 	static int Bits(uint32_t v) { int n = 0; for (; v; v &= v - 1u) { ++n; } return n; }
 };
 
-constexpr int kSaveVersion = 1;
+constexpr int kSaveVersion = 2;
 /** Text form of a save: a header with the version and checksum, then the payload. Used by slots and by export. */
 AFTERBELLRULES_API std::string EncodeSave(const Progress& p, const SkillBook& book);
 /** Leaves the outputs untouched and explains why when the text is damaged, foreign or from a newer build. */

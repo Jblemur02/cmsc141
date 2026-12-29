@@ -1,4 +1,5 @@
 #include "ab/Prefs.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -33,15 +34,17 @@ const BindDef& GetBind(Bind b)
 	static const BindDef t[kBinds] = {
 		{"forward", "Move forward", "W", "", "Left stick"}, {"back", "Move back", "S", "", "Left stick"}, {"left", "Move left", "A", "", "Left stick"}, {"right", "Move right", "D", "", "Left stick"},
 		{"sprint", "Sprint, wall run", "LeftShift", "Gamepad_LeftThumbstick", ""}, {"jump", "Jump, climb, fly", "SpaceBar", "Gamepad_FaceButton_Bottom", ""},
-		{"slide", "Slide, drop", "LeftControl", "", "Dodge button while sprinting or on a wall"}, {"dodge", "Dodge, air dash", "C", "Gamepad_FaceButton_Right", ""},
+		{"slide", "Slide, drop", "LeftControl", "", "Dodge while sprinting"}, {"dodge", "Dodge, air dash", "C", "Gamepad_FaceButton_Right", ""},
 		{"light", "Light attack", "LeftMouseButton", "Gamepad_RightShoulder", ""}, {"guard", "Guard, parry", "RightMouseButton", "Gamepad_LeftShoulder", ""},
 		{"lock", "Lock on", "MiddleMouseButton", "Gamepad_RightThumbstick", ""}, {"heavy", "Heavy attack", "F", "Gamepad_RightTrigger", ""},
 		{"echo", "Spend a charge", "E", "Gamepad_LeftTrigger", ""}, {"awaken", "Awaken", "Q", "", "Guard and charge together"},
 		{"swap", "Swap weapon", "X", "Gamepad_FaceButton_Top", ""}, {"interact", "Interact", "R", "Gamepad_FaceButton_Left", ""},
-		{"heal", "Heal", "H", "", "Interact button when nothing is in reach"},
+		{"heal", "Heal", "H", "", "Interact, out of reach"},
 		{"art1", "Spirit art 1", "One", "Gamepad_DPad_Up", ""}, {"art2", "Spirit art 2", "Two", "Gamepad_DPad_Right", ""}, {"art3", "Spirit art 3", "Three", "Gamepad_DPad_Down", ""}, {"art4", "Spirit art 4", "Four", "Gamepad_DPad_Left", ""},
 		{"skills", "Skill map", "K", "", "From the pause menu"}, {"map", "Map", "M", "Gamepad_Special_Left", ""}, {"pause", "Pause", "Escape", "Gamepad_Special_Right", ""},
-		{"sheathe", "Sheathe", "V", "", "Guard and swap together"}, {"next", "Next target", "MouseScrollUp", "", "Flick the right stick"}, {"prev", "Previous target", "MouseScrollDown", "", "Flick the right stick"}};
+		{"sheathe", "Sheathe", "Y", "", "Guard and swap together"}, {"next", "Next target", "MouseScrollUp", "", "Flick the right stick"}, {"prev", "Previous target", "MouseScrollDown", "", "Flick the right stick"},
+		{"mount", "Horse. Hold to choose", "V", "", "Guard and interact together"}, {"element", "Element. Hold to choose", "T", "", "Guard and heavy together"},
+		{"takedown", "Takedown, saddle cut", "G", "", "Heavy attack while riding"}};
 	return t[static_cast<int>(b)];
 }
 std::string KeyLabel(const std::string& key)
@@ -115,6 +118,13 @@ void Prefs::Decode(std::string_view text)
 		}
 		for (int i = 0; i < kOpts; ++i) { if (name == GetOpt(static_cast<Opt>(i)).id) { char* stop = nullptr; const float f = std::strtof(v.c_str(), &stop); if (stop != v.c_str()) { Set(static_cast<Opt>(i), f); } } }
 	}
+	// An action added since these keys were chosen may want a key that is already taken. The player's choice wins.
+	static const char* spare[] = {"Y", "N", "U", "O", "I", "J", "L", "Comma", "Period", "Semicolon", "Five", "Six", "Seven", "Eight", "Nine"};
+	for (int i = 0; i < kBinds; ++i)
+	{
+		if (key[i] != GetBind(static_cast<Bind>(i)).key || std::count(std::begin(key), std::end(key), key[i]) < 2) { continue; }
+		for (const char* k : spare) { if (!std::count(std::begin(key), std::end(key), std::string(k))) { key[i] = k; break; } }
+	}
 	// Two actions on one key would make one of them unreachable, so a damaged set falls back.
 	for (int i = 0; i < kBinds; ++i) { for (int k = i + 1; k < kBinds; ++k) { if (key[i] == key[k] || (!pad[i].empty() && pad[i] == pad[k])) { ResetKeys(); return; } } }
 }
@@ -145,7 +155,23 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 	out.awaken = hit(Bind::Awaken); out.swap = hit(Bind::Swap); out.sheathe = hit(Bind::Sheathe);
 	out.heal = hit(Bind::Heal); out.interact = hit(Bind::Interact);
 	for (int i = 0; i < 4; ++i) { if (hit(static_cast<Bind>(static_cast<int>(Bind::Art1) + i))) { out.art = i; } }
+	out.takedown = hit(Bind::Takedown);
 	out.cycle = (hit(Bind::CycleNext) ? 1 : 0) - (hit(Bind::CyclePrev) ? 1 : 0);
+	// A tap acts on release, holding opens the wheel.
+	const auto Hold = [&](bool down, bool press, float& held, bool& tap, int wheel)
+	{
+		if (press) { held = 0.f; }
+		else if (down && held >= 0.f) { held += dt; }
+		if (down) { if (held >= kWheelHold) { out.wheel = wheel; } return; }
+		if (held >= 0.f) { tap = held < kWheelHold; held = -1.f; }
+	};
+	const bool chord = h.gamepad && on(Bind::Guard), callPad = chord && on(Bind::Interact), castPad = chord && on(Bind::Heavy);
+	Hold(on(Bind::Mount) || callPad, hit(Bind::Mount) || (callPad && hit(Bind::Interact)), mountHeld, out.mount, 2);
+	Hold(on(Bind::Element) || castPad, hit(Bind::Element) || (castPad && hit(Bind::Heavy)), elementHeld, out.cast, 1);
+	if (callPad) { out.interact = false; }
+	if (castPad) { out.heavy = out.heavyHeld = false; }
+	if (out.wheel != 0) { out.pointX = h.mouseX + h.lookX * 900.f * dt; out.pointY = -h.mouseY - h.lookY * 900.f * dt; out.turn = out.look = 0.f; }
+	if (h.gamepad && g.steed.state == Ride::Ridden && out.heavy) { out.takedown = true; out.heavy = false; }
 	if (h.gamepad)
 	{
 		const bool wall = g.stride.OnWall(), slides = out.sprint && g.stride.gait == Gait::Ground && Len2D(g.stride.vel) > 450.f && !g.duel.InFight();

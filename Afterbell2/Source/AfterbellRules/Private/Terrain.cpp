@@ -31,7 +31,7 @@ constexpr RoadPoint kToHarbor[] = {{-205.f, 100.f, 5.2f}, {-280.f, 110.f, 5.f}, 
 constexpr RoadPoint kCedarCourt[] = {{250.f, 900.f, 62.f}, {430.f, 900.f, 80.f}, {620.f, 830.f, 104.f}, {800.f, 720.f, 132.f}, {940.f, 640.f, 150.f}};
 constexpr RoadPoint kCourtUp[] = {{940.f, 640.f, 150.f}, {1060.f, 600.f, 176.f}, {1180.f, 660.f, 206.f}, {1230.f, 780.f, 238.f}, {1180.f, 890.f, 268.f}, {1100.f, 900.f, 290.f}, {1070.f, 896.f, 298.f}};
 constexpr RoadPoint kCourtWhite[] = {{940.f, 640.f, 150.f}, {1080.f, 460.f, 168.f}, {1230.f, 280.f, 200.f}, {1360.f, 60.f, 238.f}, {1460.f, -120.f, 260.f}, {1500.f, -250.f, 262.f}};
-constexpr RoadPoint kAshWhite[] = {{350.f, -1150.f, 120.f}, {520.f, -1080.f, 138.f}, {760.f, -960.f, 172.f}, {980.f, -780.f, 206.f}, {1180.f, -560.f, 236.f}, {1380.f, -380.f, 258.f}, {1500.f, -250.f, 262.f}};
+constexpr RoadPoint kAshWhite[] = {{350.f, -1150.f, 120.f}, {357.f, -1117.f, 120.f}, {420.f, -1112.f, 121.f}, {520.f, -1080.f, 138.f}, {760.f, -960.f, 172.f}, {980.f, -780.f, 206.f}, {1180.f, -560.f, 236.f}, {1380.f, -380.f, 258.f}, {1500.f, -250.f, 262.f}};
 constexpr RoadPoint kHarborAsh[] = {{-1250.f, 250.f, 3.2f}, {-1240.f, 60.f, 8.f}, {-1150.f, -200.f, 26.f}, {-900.f, -480.f, 54.f}, {-560.f, -760.f, 78.f}, {-160.f, -960.f, 98.f}, {150.f, -1100.f, 116.f}, {350.f, -1150.f, 120.f}};
 template <int N> constexpr Road MakeRoad(float half, const RoadPoint (&p)[N]) { return {half, N, p}; }
 constexpr Road kRoads[] = {MakeRoad(5.f, kToAsh), MakeRoad(5.f, kToWhite), MakeRoad(5.f, kToBridge), MakeRoad(5.f, kToCedar), MakeRoad(5.f, kToHarbor), MakeRoad(4.5f, kCedarCourt),
@@ -383,7 +383,7 @@ Thing& World::AddThing(ThingKind k, const std::string& id, const std::string& na
 const char* LayerName(Layer l)
 {
 	static const char* names[kLayers] = {"Always", "RoofShut", "RoofOpen", "DocksDark", "DocksLit", "TideHigh", "FurnaceBlocked", "FurnaceClear", "ChoirLost", "ChoirFound",
-		"BridgeFallen", "BridgeRaised", "CourtSealed", "CourtOpen", "CityBefore", "CityForgets", "FerryGone", "Mill", "MillFixed"};
+		"BridgeFallen", "BridgeRaised", "CourtSealed", "CourtOpen", "CityBefore", "CityForgets", "FerryGone", "Mill", "MillFixed", "BrazierCold", "BrazierLit"};
 	return names[static_cast<int>(l)];
 }
 } // namespace ab

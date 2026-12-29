@@ -5,12 +5,12 @@ Needs Blender's Python module, NumPy, SciPy and Pillow, and MPFB2 naming the fol
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-import look, person, skin, wardrobe
+import cast, look, person, skin, wardrobe
 
-out = sys.argv[1]; names = sys.argv[2:] or list(wardrobe.LOOKS); os.makedirs(out, exist_ok=True)
+out = sys.argv[1]; names = sys.argv[2:] or list(cast.LOOKS); os.makedirs(out, exist_ok=True)
 book = f"{out}/people.json"; rows = json.load(open(book)) if os.path.exists(book) else {"fabric": {}, "looks": {}}
 for name in names:
-    T = time.time(); look.scene(); make, ratios, size = wardrobe.LOOKS[name]; t, pieces, face, eye = make(None)
+    T = time.time(); look.scene(); make, ratios, size = cast.LOOKS[name]; t, pieces, face, eye = make(None)
     pieces = [person.Piece(p.name, p.v, p.f, {"skin": "Skin_" + name, "eye": "Eye_" + name}.get(p.mat, p.mat), p.follow, p.uv, p.keep) for p in pieces]
     frames = person.build(name, t, pieces, out, ratios)
     if face:

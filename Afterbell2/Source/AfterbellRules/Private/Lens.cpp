@@ -4,7 +4,7 @@ namespace ab
 {
 void Lens::Snap(const Vec3& feet, float facing)
 {
-	yaw = facing; pitch = -8.f; height = Tune().camPivot; back = distance = Tune().camDistance; lead = {}; ahead = wide = trauma = 0.f; manual = 9.f;
+	yaw = facing; pitch = -8.f; height = Tune().camPivot; back = distance = Tune().camDistance; lead = {}; saddle = 0.f; ahead = wide = trauma = 0.f; manual = 9.f;
 	pivot = feet + Vec3(0.f, 0.f, height);
 	eye = pivot - Forward() * distance;
 	fov = Tune().camVerticalFov;
@@ -26,8 +26,10 @@ void Lens::Tick(float dt, const LensInput& in, const IWorldProbe& probe, const V
 
 	const bool climbing = in.gait == Gait::Climb || in.gait == Gait::Ledge;
 	const bool aerial = in.gait == Gait::Air || in.gait == Gait::Dash || in.gait == Gait::Cloud || in.gait == Gait::Hook || in.gait == Gait::Swing;
-	float want = T.camDistance, wantPitch = pitch;
+	const bool riding = in.gait == Gait::Ride;
+	float want = T.camDistance + (riding ? 60.f + 80.f * in.pace : 0.f), wantPitch = pitch;
 	Vec3 focus;
+	if (riding) { focus = Flat(in.vel) * 0.045f + Vec3(0.f, 0.f, 62.f); }
 	if (in.target)
 	{
 		// Frame both fighters: aim past the hero toward the foe, and step back for giants and long gaps.
@@ -54,8 +56,9 @@ void Lens::Tick(float dt, const LensInput& in, const IWorldProbe& probe, const V
 	lead = DampV(lead, focus, aerial ? 2.6f : 4.f, dt);
 
 	// Stairs and small steps should not bounce the view, big falls must be followed at once.
+	saddle = Damp(saddle, riding ? 1.f : 0.f, 4.f, dt);
 	const Vec3 goal = in.feet + Vec3(0.f, 0.f, T.camPivot);
-	const float dz = goal.z - pivot.z + lead.z, rate = std::fabs(dz) > 160.f ? 16.f : (in.grounded ? 7.f : 11.f);
+	const float dz = goal.z - pivot.z + lead.z, rate = std::fabs(dz) > 160.f ? 16.f : (in.grounded ? Lerp(7.f, 4.5f, saddle) : 11.f);
 	pivot = {goal.x + lead.x, goal.y + lead.y, Damp(pivot.z, goal.z + lead.z, rate, dt)};
 	// The pivot itself may not leave the room the hero is in.
 	const Vec3 chest = in.feet + Vec3(0.f, 0.f, 120.f);
@@ -72,7 +75,7 @@ void Lens::Tick(float dt, const LensInput& in, const IWorldProbe& probe, const V
 	if (probe.Reach(base, eye, 12.f) < 1.f) { distance = std::max(40.f, open); eye = base - dir * distance; }
 
 	const float speed = Smooth(620.f, 900.f, Len2D(in.vel)) * (in.sprinting || aerial ? 1.f : 0.5f);
-	wide = Damp(wide, speed * T.camSpeedFov, 3.f, dt);
+	wide = Damp(wide, riding ? 9.f * in.pace * in.pace : speed * T.camSpeedFov, riding ? 2.f : 3.f, dt);
 	fov = opt.fov + wide;
 }
 
