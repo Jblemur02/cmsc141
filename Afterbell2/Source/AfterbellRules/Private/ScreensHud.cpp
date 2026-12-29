@@ -37,7 +37,7 @@ void Screens::Feed(float dt, Game&)
 	{
 		const float a = Clamp01(t.t * 5.f) * Clamp01((6.f - t.t) * 2.f), tw = 480.f, x = w - 60.f - tw + (1.f - Clamp01(t.t * 5.f)) * 40.f;
 		const float th = t.b.empty() ? 0.f : 22.f * canvas.textScale * 1.32f * static_cast<float>(canvas.Wrap(t.b, tw - 40.f, 22.f).size());
-		canvas.Box(x, y, tw, 52.f * canvas.textScale + th, kNight.Dim(0.78f * a)); canvas.Box(x, y, 4.f, 52.f * canvas.textScale + th, t.c.Dim(a));
+		canvas.Box(x, y, tw, 52.f * canvas.textScale + th, kNight.Dim((Menu() ? 0.97f : 0.78f) * a)); canvas.Box(x, y, 4.f, 52.f * canvas.textScale + th, t.c.Dim(a));
 		canvas.Text(x + 22.f, y + 11.f, 25.f, t.a, kPaper.Dim(a), Align::Left, Face::Bold);
 		if (!t.b.empty()) { canvas.Para(x + 22.f, y + 11.f + 32.f * canvas.textScale, tw - 40.f, 22.f, t.b, kDim.Dim(a)); }
 		y += 62.f * canvas.textScale + th;
@@ -91,6 +91,10 @@ void Screens::Compass(const Game& g)
 	for (const Thing& t : g.world->things) { if (t.kind == ThingKind::Shrine && Dist2D(t.pos, me) < 30000.f && g.prog.shrines.count(t.id)) { mark(t.pos, kTeal, 4, false); } }
 	for (const Pin& p : g.prog.pins) { if (Dist2D(p.pos, me) < 60000.f) { mark(p.pos, kSky, 3, false); } }
 	if (g.steed.Out() && !g.Riding()) { mark(g.steed.marked ? g.steed.goal : g.steed.pos, kPaper, 0, g.steed.marked); }
+	if (g.scout.exitT > 0.f) { mark(g.scout.base, kTeal, 3, true); }
+	for (const Fighter& f : g.duel.foes) { if (f.tagged > 0.f && f.Alive()) { mark(f.pos, kRed, 3, true); } }
+	Vec3 post;
+	if (g.PostAt(post)) { mark(post, kPaper, 0, true); }
 	if (!g.prog.tracked.empty()) { int n = 0; for (const Vec3& p : g.quests.Markers(g.prog.tracked)) { if (n++ < 3) { mark(p, kBronze, 4, n == 1); } } }
 }
 
@@ -188,7 +192,7 @@ void Screens::Sneak(const Game& g)
 	}
 	if (g.mark.way != Way::None && talk.b.empty())
 	{
-		const std::string say = g.mark.way == Way::Above ? "Drop on them" : g.mark.way == Way::Ledge ? "Pull them over" : !g.mark.fatal ? "Ambush. This one will survive it" : "Take down. Hold to spare";
+		const std::string say = g.mark.twin ? "And the next" : g.mark.way == Way::Above ? "Drop on them" : g.mark.way == Way::Ledge ? "Pull them over" : !g.mark.fatal ? "Ambush. This one will survive it" : "Take down. Hold to spare";
 		const float tw = canvas.Measure(say, 27.f, Face::Bold), kw = 58.f, bx = x - (tw + kw + 34.f) * 0.5f, by = 702.f;
 		canvas.Box(bx - 16.f, by - 10.f, tw + kw + 66.f, 56.f, kNight.Dim(0.72f));
 		canvas.Box(bx, by, kw, 36.f, kRed); canvas.Text(bx + kw * 0.5f, by + 4.f, 24.f, KeyOf(Bind::Takedown), kPaper, Align::Centre, Face::Bold);
@@ -209,6 +213,13 @@ void Screens::Stirrup(const Game& g)
 	const auto Say = [&](const std::string& text, float y, float a) { const float tw = canvas.Measure(text, 24.f, Face::Bold), kw = canvas.Measure(key, 22.f, Face::Bold) + 24.f, x = w * 0.5f - (tw + kw + 16.f) * 0.5f; canvas.Box(x - 14.f, y - 8.f, tw + kw + 44.f, 46.f * canvas.textScale, kNight.Dim(0.70f * a)); canvas.Box(x, y - 1.f, kw, 32.f * canvas.textScale, kPaper.Dim(a)); canvas.Text(x + kw * 0.5f, y + 2.f, 22.f, key, kNight.Dim(a), Align::Centre, Face::Bold); canvas.Text(x + kw + 16.f, y + 1.f, 24.f, text, kPaper.Dim(a), Align::Left, Face::Bold); };
 	const bool calm = g.phase == Phase::Play && !g.duel.boss.Active() && !g.trial.On() && talk.b.empty() && g.wheel == 0;
 	if (!g.prog.called && calm && !g.duel.InFight()) { Say("Call " + name, 706.f, 1.f); return; }
+	if (g.Riding() && g.book.Has(Ability::StirrupCut) && g.stride.Pace() > 500.f && g.stride.grounded)
+	{
+		// The beat of the lead hoof: the bar closes on it and lights up while a cut would pass the rim of a shield.
+		const float off = g.stride.OffBeat(), x = w * 0.5f, y = 1010.f, wide = 8.f + Clamp01(off / 0.25f) * 54.f;
+		const Ink c = off < Game::kOnBeat ? kBronze : kDim.Dim(0.6f);
+		canvas.Box(x - wide - 3.f, y - 9.f, 6.f, 18.f, c); canvas.Box(x + wide - 3.f, y - 9.f, 6.f, 18.f, c); canvas.Disc(x, y, off < Game::kOnBeat ? 6.f : 3.5f, c, 4);
+	}
 	if (g.Riding() || !g.steed.Out()) { return; }
 	if (calm && g.stride.grounded && g.steed.Near(g.stride.pos)) { Say("Ride " + name, 706.f, 1.f); return; }
 	float sx = 0.f, sy = 0.f;
@@ -251,7 +262,7 @@ void Screens::Bars(const Game& g)
 		canvas.Box(bx, by, 88.f, 72.f, kNight.Dim(0.7f)); canvas.Frame(bx, by, 88.f, 72.f, 2.f, kElement[e].Dim(cool > 0.f ? 0.35f : 0.95f));
 		Emblem(e, bx + 44.f, by + 36.f, 25.f, cool > 0.f ? kElement[e].Dim(0.35f) : kElement[e]);
 		if (cool > 0.f) { canvas.Box(bx + 2.f, by + 70.f - 68.f * k, 84.f, 68.f * k, kElement[e].Dim(0.16f)); canvas.Text(bx + 44.f, by + 20.f, 28.f, Num(static_cast<int>(std::ceil(cool))), kPaper, Align::Centre, Face::Bold, true); }
-		if (h.infuse > 0.f) { const Ink c = kElement[static_cast<int>(h.infused)]; canvas.Box(bx, by - 10.f, 88.f, 5.f, kNight.Dim(0.7f)); canvas.Box(bx, by - 10.f, 88.f * Clamp01(h.infuse / kInfuseTime), 5.f, c); }
+		if (h.infuse > 0.f) { const Ink c = kElement[static_cast<int>(h.infused)]; canvas.Box(bx, by - 10.f, 88.f, 5.f, kNight.Dim(0.7f)); canvas.Box(bx, by - 10.f, 88.f * Clamp01(h.infuse / g.duel.InfuseTime()), 5.f, c); if (g.duel.knack.second != Element::Count) { canvas.Box(bx, by - 17.f, 88.f, 4.f, kElement[static_cast<int>(g.duel.knack.second)]); } }
 		if (prefs->On(Opt::HoldPrompts)) { canvas.Text(bx + 44.f, by + 76.f, 18.f, in->gamepad ? "LB and RT" : KeyOf(Bind::Element), kDim, Align::Centre, Face::Bold, true); }
 	}
 	for (int i = 0; i < 4 && shown > 0; ++i)
@@ -367,6 +378,7 @@ void Screens::Hud(float dt, Game& g)
 	}
 	Sneak(g);
 	Stirrup(g);
+	Traces(g);
 	Dial(g);
 	if (g.phase == Phase::Dead)
 	{

@@ -21,10 +21,24 @@ struct StrideInput
 	bool stand = false;             // something she does needs a straight back
 	Vec3 wind;                      // gusts, applied in the air
 	float crowd = 1e9f;             // the fastest a mount may go among people
+	bool loose = false;             // earth, grass, sand or snow under the hooves
+	float ways[4] = {};             // for Rein Check: headings of roads she could take from here, best first
+	int wayCount = 0;
 };
 
 enum class Step : uint8_t { Jump, Land, HardLand, Roll, PerfectRoll, Vault, Grab, PullUp, Drop, WallKick, WallRun, Dash, Cloud, Hook, Swing, Slide, Splash, GripLow, Slip, Hoof, Call, Mount, Dismount, Rear, Count };
 struct StepEvent { Step type; Vec3 pos; float v = 0.f; };
+
+/** What the skills of Rider do with the gait at the moment. */
+struct Reins
+{
+	float soft = 0.f, spur = 0.f, clean = 0.f, spill = 0.f;  // Soft Hand, Spur, the moment after a clean landing and the speed it cost
+	float stop = 0.f, spin = 0.f;                            // Heel Turn: a stop that may still become one, and the turn itself
+	float pivot = 0.f, way = 0.f, asked = 0.f;               // Rein Check: time left, the heading it wants, and what the rider asked for before
+	float under = 0.f;                                       // Low Branch: how long to stay down
+	bool low = false, ran = false, fast = false;
+	float nimble = 1.f, cap = 1e9f, least = 0.f, rate = 0.f; // what this frame does to turning, to top and lowest speed and to the change of speed
+};
 
 /**
  * The traversal brain. The host writes position, velocity and floor contact, calls Tick, then moves the
@@ -75,6 +89,15 @@ public:
 	float veer = 0.f, veerT = 0.f;
 	float Turning() const { return turnRate; }
 	bool Braking() const { return braking; }
+	Reins reins;
+	/** Share of a stride, 0 when the left hind lands. The mount's skeleton keeps to it, so what is seen is what counts. */
+	float beat = 0.f;
+	/** The same for the skeleton, or less than nothing while no hoof is down. */
+	float HoofBeat() const { return grounded && airT <= 0.f ? beat : -1.f; }
+	/** Seconds to the nearest fall of the leading fore hoof, before or after now. Large when she does not canter. */
+	float OffBeat() const;
+	/** True when nothing a horse could pass is left within `reach` ahead. */
+	bool Shut(float heading, float reach) const;
 
 private:
 	bool Has(Ability a) const { return book && book->Has(a); }
@@ -88,6 +111,10 @@ private:
 	void WallRunTick(float dt, const StrideInput& in);
 	void Script(float dt, const StrideInput& in);
 	float Veer(float heading, float reach) const;
+	bool Way(float heading, float reach) const;
+	bool Hangs(const Vec3& at) const;
+	StrideInput Rein(float dt, const StrideInput& in);
+	void Hoofbeat(float dt, float side);
 	void RideTick(float dt, const StrideInput& in);
 	void Land(const StrideInput& in);
 	bool TryVault(const StrideInput& in, const Vec3& dir);

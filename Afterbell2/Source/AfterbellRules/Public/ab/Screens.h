@@ -57,11 +57,15 @@ public:
 	static std::vector<uint8_t> MapPicture(int size);
 
 	// Skill map view, public so tests can look at it.
-	int node = -1;
-	float viewX = 0.f, viewY = 0.f, viewZoom = 1.35f;
+	int node = -1, chart = 0;                      // picking a node of the other chart turns to it
+	float viewX = 0.f, viewY = 0.f, viewZoom = kFitZoom;
 	std::string search;
-	int schoolMask = 63, nodeFilter = 0;
-	int nodesDrawn = 0;
+	int schoolMask = (1 << kSchools) - 1;          // one bit a school
+	int stateMask = 0;                             // one bit for each NodeState. None set shows all of them
+	bool onlyAbilities = false;
+	int nodesDrawn = 0, tagsDrawn = 0;
+	static constexpr float kFitZoom = 1.12f;       // a whole chart
+	static constexpr float kMaxZoom = 14.f;
 	/** Presses a focusable item by its label, for tests. */
 	bool Press(std::string_view label) { force = std::string(label); return true; }
 	const std::vector<std::string>& Labels() const { return labels; }
@@ -93,6 +97,7 @@ private:
 	void Horse(float x, float y, float r, const Ink& c);
 	void Dial(const Game& g);
 	void Stirrup(const Game& g);
+	void Traces(const Game& g);
 	void Sneak(const Game& g);
 	void Bars(const Game& g);
 	void TitlePage(Game& g);
@@ -129,10 +134,11 @@ private:
 	int sheet = 0;                       // which page of a long list
 	bool ok = false, click = false, held = false, dragging = false, back = false, typing = false;
 	float dragX = 0.f, dragY = 0.f, dragged = 0.f;
-	// Cached route for the selected node.
-	int routeFor = -2, routeOwned = -1, routeBosses = -1;
+	// Cached route for the selected node, and what every node costs from here.
+	int routeFor = -2, routeBosses = -1, turnedFor = -1;
+	std::vector<uint8_t> routeOwned;
 	SkillRoute route;
-	std::vector<int> refund;
+	std::vector<int> refund, costs;
 	// World map view, in metres.
 	float mapX = 0.f, mapY = 0.f, mapZoom = 0.f;
 	std::string mapPick;

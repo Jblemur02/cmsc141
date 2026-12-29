@@ -52,7 +52,7 @@ int main(int argc, char** argv)
 	g.NewGame(); r.Run(7.f); r.said.clear();
 	g.duel.hero.charges = 2; g.duel.hero.hp = 71.f; g.duel.hero.guard = 64.f;
 	r.Teleport(OnLand(-1.f, -108.f, 0.1f), 180.f); r.Run(0.3f); g.duel.hero.hp = 71.f; g.duel.hero.guard = 64.f;
-	g.notes.push_back({NoteKind::Reward, "Hidden shrine", "One skill point. 1 of 58."}); g.notes.push_back({NoteKind::Quest, "The Last Ferry", "Follow the ferry to the gate."}); g.notes.push_back({NoteKind::Title, "Crownreach", "Follow the ferry, or go anywhere."});
+	g.notes.push_back({NoteKind::Reward, "Hidden shrine", "One skill point. 1 of 116."}); g.notes.push_back({NoteKind::Quest, "The Last Ferry", "Follow the ferry to the gate."}); g.notes.push_back({NoteKind::Title, "Crownreach", "Follow the ferry, or go anywhere."});
 	shot("hud");
 	// A stocked save for the menus.
 	for (int i = 0; i < 7; ++i) { g.prog.AwardBoss(static_cast<Boss>(i)); }
@@ -66,8 +66,19 @@ int main(int argc, char** argv)
 	s.Open(Page::System); shot("system");
 	s.Open(Page::Skills); shot("skills");
 	s.node = g.graph.NodeOf(Ability::ThreadStep); shot("skills-route");
-	s.viewZoom = 4.2f; s.viewX = g.graph.At(s.node).x; s.viewY = g.graph.At(s.node).y; shot("skills-near");
-	s.node = g.graph.NodeOf(Ability::DrawCut); s.viewX = g.graph.At(s.node).x; s.viewY = g.graph.At(s.node).y; shot("skills-refund");
+	const auto look = [&](Ability a, float zoom) { s.node = g.graph.NodeOf(a); s.viewZoom = zoom; s.viewX = g.graph.At(s.node).x; s.viewY = g.graph.At(s.node).y; };
+	look(Ability::ThreadStep, 4.2f); shot("skills-near");
+	look(Ability::DrawCut, 4.2f); shot("skills-refund");
+	look(Ability::CloudWalk, 2.2f); shot("skills-mid");
+	look(Ability::ReturnStroke, 9.f); shot("skills-close");
+	for (const Ability a : {Ability::LowBranch, Ability::Rime, Ability::ReedCover}) { g.BuyRoute(g.graph.NodeOf(a)); }
+	g.notes.clear(); s.node = -1; s.viewZoom = Screens::kFitZoom; s.viewX = s.viewY = 0.f; s.Press("Frontier"); shot("frontier");
+	look(Ability::Homeward, 2.2f); shot("frontier-mid");
+	look(Ability::TwinShadow, 4.6f); shot("frontier-near");
+	look(Ability::Rime, 13.f); shot("frontier-close");
+	look(Ability::Masterwork, 1.12f); shot("frontier-waiting");
+	s.node = -1; s.viewZoom = Screens::kFitZoom; s.viewX = s.viewY = 0.f; s.search = "guard"; s.stateMask = 0; shot("frontier-search");
+	s.search.clear(); s.stateMask = 2; shot("frontier-filter"); s.stateMask = 0;
 	s.Open(Page::Map); shot("map");
 	s.Press("Show everything"); shot("map-all");
 	s.Open(Page::Trophies); s.Press("Toll Glaive"); shot("trophies");

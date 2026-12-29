@@ -280,7 +280,7 @@ void QuestLog::Tick(float dt, const Vec3& hero, bool fighting, bool tideHigh)
 		{
 			for (const float turn : {0.f, 35.f, -35.f, 75.f, -75.f, 110.f, -110.f})
 			{
-				const Vec3 q = spirit + YawDir(DirYaw(to) + turn) * (320.f * dt), ahead = spirit + YawDir(DirYaw(to) + turn) * 45.f;
+				const Vec3 q = spirit + YawDir(DirYaw(to) + turn) * (320.f * guide * dt), ahead = spirit + YawDir(DirYaw(to) + turn) * 45.f;
 				const float z = probe->Ground(ahead + Vec3(0.f, 0.f, 80.f), 320.f);
 				if (z < -1e8f || !probe->Free({ahead.x, ahead.y, z + 30.f}, 26.f, 130.f)) { continue; }
 				const float here = probe->Ground(q + Vec3(0.f, 0.f, 80.f), 320.f);

@@ -69,6 +69,7 @@ void Cast::Tick(float dt, const Game& g)
 		const Vec3 v = ridden ? g.stride.vel : s.vel;
 		in.pace = Dot(Flat(v), YawDir(in.yaw)); in.side = Dot(Flat(v), YawRight(in.yaw)); in.rise = v.z;
 		in.turn = ridden ? g.stride.Turning() : s.turn; in.grounded = !ridden || g.stride.grounded; in.braking = ridden && g.stride.Braking();
+		if (ridden) { in.beat = g.stride.HoofBeat(); }
 		in.minding = !ridden && Dist2D(me, in.pos) < 1500.f; in.mind = me + Vec3(0.f, 0.f, 160.f);
 		for (const StepEvent& e : g.steps) { if (e.type == Step::Rear) { b.steed->Rear(); } }
 		b.steed->Tick(dt, in, g.probe);

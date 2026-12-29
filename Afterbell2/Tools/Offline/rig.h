@@ -25,7 +25,7 @@ struct Rig
 		world.Build();
 		world.BuildSolids();
 		std::string err;
-		if (!g.Setup(&world, &world, ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)) { std::puts(err.c_str()); std::exit(2); }
+		if (!g.Setup(&world, &world, ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json"), err)) { std::puts(err.c_str()); std::exit(2); }
 		walk.world = &world;
 		in.lock = -1;
 	}

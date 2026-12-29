@@ -4,6 +4,7 @@
 #include "ab/Sound.h"
 #include "rig.h"
 #include "type.h"
+#include <chrono>
 #include <set>
 using namespace ab;
 
@@ -114,42 +115,170 @@ static void Menus(Desk& d)
 	g.choosing = false; g.atShrine.clear(); d.aspect = 16.f / 9.f; d.prefs.Reset(); s.Home(Page::None);
 }
 
+/** The middle of the map part of the skill page, where the view looks at. */
+static constexpr float kMidX = 871.f, kMidY = 598.f;
+static int Overlaps(const Desk& d)
+{
+	// Words on the map must not lie on other words. The page draws its panels after the map, so only the free middle is looked at.
+	struct Box { float x0, y0, x1, y1; std::string t; };
+	std::vector<Box> b;
+	for (const Canvas::Cmd& c : d.s.canvas.cmds) { if (c.kind != Canvas::Kind::Text || c.align != Align::Centre || c.y < 190.f || c.y > 980.f) { continue; } const float tw = d.ruler.Width(c.text, c.size, c.face); if (c.x - tw * 0.5f < 300.f || c.x + tw * 0.5f > 1440.f) { continue; } b.push_back({c.x - tw * 0.5f, c.y + 2.f, c.x + tw * 0.5f, c.y + c.size * 0.95f, c.text}); }
+	int n = 0;
+	for (size_t i = 0; i < b.size(); ++i) { for (size_t k = i + 1; k < b.size(); ++k) { if (b[i].x0 < b[k].x1 && b[i].x1 > b[k].x0 && b[i].y0 < b[k].y1 && b[i].y1 > b[k].y0) { if (n++ < 3) { std::printf("  '%s' lies on '%s'\n", b[i].t.c_str(), b[k].t.c_str()); } } } }
+	return n;
+}
+
+/** The whole skill page: words on words, and words that leave their column. The map is drawn first, then the tabs and the panels. */
+static int Crowded(const Desk& d)
+{
+	struct Box { float x0, y0, x1, y1; std::string t; bool map; };
+	std::vector<Box> b;
+	const float w = 1080.f * d.aspect, mw = w - 470.f, side = 292.f;
+	bool map_ = true;
+	int n = 0;
+	const auto Tell = [&](const char* what, const Box& x, const std::string& more) { if (n++ < 3) { std::printf("  %s: '%s' %s at %.0f..%.0f, %.0f\n", what, x.t.c_str(), more.c_str(), static_cast<double>(x.x0), static_cast<double>(x.x1), static_cast<double>(x.y0)); } };
+	for (const Canvas::Cmd& c : d.s.canvas.cmds)
+	{
+		if (c.kind != Canvas::Kind::Text || c.ink.a < 0.02f) { continue; }
+		map_ = map_ && c.text != "Q" && c.text != "LB";
+		const float tw = d.ruler.Width(c.text, c.size, c.face), x0 = c.align == Align::Left ? c.x : (c.align == Align::Right ? c.x - tw : c.x - tw * 0.5f);
+		const Box x{x0, c.y + 0.12f * c.size, x0 + tw, c.y + c.size * 0.98f, c.text, map_};
+		// Of the map only what the strips and the panels leave open.
+		if (map_) { if (x.y0 > 190.f && x.y1 < 980.f && x.x1 > side && x.x0 < mw) { b.push_back(x); } continue; }
+		b.push_back(x);
+		const bool tab = x.y0 < 92.f, panel = !tab && x.x0 >= mw, filter = !tab && x.x0 < side;
+		if (x.x1 > (panel || tab ? w - 2.f : filter ? side - 14.f : mw - 2.f) || x.y1 > 1080.f || x.x0 < 0.f) { Tell("out of its column", x, ""); }
+	}
+	for (size_t i = 0; i < b.size(); ++i) { for (size_t k = i + 1; k < b.size(); ++k) { if (b[i].map == b[k].map && b[i].x0 < b[k].x1 - 1.f && b[i].x1 > b[k].x0 + 1.f && b[i].y0 < b[k].y1 - 1.f && b[i].y1 > b[k].y0 + 1.f) { Tell("words on words", b[i], "and '" + b[k].t + "'"); } } }
+	return n;
+}
+
 static void SkillMap(Desk& d)
 {
 	Screens& s = d.s; Game& g = d.r.g;
 	d.wants.clear();
 	const int had = g.Unspent();
-	s.Open(Page::Skills); s.viewX = s.viewY = 0.f; s.viewZoom = 1.35f; d.Idle();
-	CHECKM(s.nodesDrawn == 600, "%d nodes at full view", s.nodesDrawn);
-	s.viewZoom = 6.f; s.viewX = 200.f; s.viewY = -120.f; d.Idle();
-	CHECKM(s.nodesDrawn > 0 && s.nodesDrawn < 160, "%d nodes close up", s.nodesDrawn);
-	// Wheel, drag, and a click on a node.
-	UiInput in; in.px = 700.f; in.py = 580.f; in.wheel = -1.f; const float z = s.viewZoom; d.Frame({}, in); CHECK(s.viewZoom < z);
+	const auto Look = [&](int i, float zoom) { s.viewX = g.graph.At(i).x; s.viewY = g.graph.At(i).y; s.viewZoom = zoom; };
+	const auto Whole = [&] { s.node = -1; s.viewX = s.viewY = 0.f; s.viewZoom = Screens::kFitZoom; d.Idle(); };
+	s.Open(Page::Skills); Whole();
+	CHECKM(s.nodesDrawn == 600 && s.chart == 0, "%d nodes at full view", s.nodesDrawn);
+	const auto Named = [&](const char* t) { for (const Canvas::Cmd& c : s.canvas.cmds) { if (c.kind == Canvas::Kind::Text && c.align == Align::Centre && c.y > 100.f && c.text.find(t) != std::string::npos) { return true; } } return false; };
+	CHECK(d.Shows("Blade") && d.Shows("Vigor") && !d.Shows("Torrent"));
+	// The other chart: with the pointer, with Tab and with a stick press. The centre and the points are shared.
+	d.Click(kMidX + 120.f, 130.f); CHECKM(s.chart == 1 && s.nodesDrawn == 600, "chart %d, %d nodes", s.chart, s.nodesDrawn);
+	CHECK(d.Shows("Torrent") && d.Shows("Resolve") && !d.Shows("Vigor"));
+	d.Key("Tab"); CHECK(s.chart == 0); d.Key("Tab"); CHECK(s.chart == 1);
+	d.pad = true; d.Key("Gamepad_LeftThumbstick"); CHECK(s.chart == 0); d.pad = false;
+	s.Press("Frontier"); d.Idle(); CHECK(s.chart == 1); s.Press("Origins"); d.Idle(); CHECK(s.chart == 0);
+	// Coming closer shows fewer nodes and more of each: first the names of abilities, then every name with its cost, then what it does.
+	Look(g.graph.NodeOf(Ability::Lantern), 1.2f); d.Idle(); CHECK(!Named("Dusk Fan") && s.tagsDrawn == 0);
+	Look(g.graph.NodeOf(Ability::Lantern), 2.6f); d.Idle(); CHECK(Named("Dusk Fan") && !Named("Tether · 2") && !Named(" point"));
+	Look(g.graph.NodeOf(Ability::Lantern), 5.2f); d.Idle(); CHECK(Named("Tether · 4") && Named("4 points")); CHECKM(s.nodesDrawn > 0 && s.nodesDrawn < 160, "%d nodes close up", s.nodesDrawn);
+	Look(g.graph.NodeOf(Ability::Lantern), 9.f); d.Idle(); CHECK(Named("+1% spirit art damage"));
+	// Names never cover one another, at any distance, on either chart.
+	for (const Ability a : {Ability::Lantern, Ability::CloudWalk, Ability::SaltCircle, Ability::Spur, Ability::Crossdraft, Ability::OldMaps, Ability::ClearLane, Ability::Rally}) { for (const float z : {1.12f, 1.9f, 2.4f, 3.3f, 4.4f, 5.f, 7.f, 9.f, 14.f}) { s.node = g.graph.NodeOf(a); Look(s.node, z); d.Idle(3); const int n = Overlaps(d); CHECKM(n == 0, "%d names overlap at zoom %.1f by %s", n, static_cast<double>(z), g.graph.At(s.node).name.c_str()); } }
+	// Neither do they at the largest text, in a narrow window, with a gamepad, in a fight, or with a long search. From afar the picked skill's own name comes first.
+	{
+		const int level = g.prog.level; g.prog.level = 400;
+		CHECK(g.BuyRoute(g.graph.NodeOf(Ability::Lantern)) && g.BuyRoute(g.graph.NodeOf(Ability::Rime)) && g.BuyRoute(g.graph.NodeOf(Ability::CornerTurn)));
+		for (int i = 0; i < 400; ++i) { d.Frame(); }
+		for (const float a : {16.f / 9.f, 4.f / 3.f}) { for (const float size : {0.9f, 1.f, 1.3f}) { for (int i = 0; i < kAbilityCount; ++i)
+		{
+			d.aspect = a; d.prefs.Set(Opt::TextScale, size); d.pad = i % 2 == 1; g.stride.grounded = i % 4 < 2; s.search = i % 9 == 8 ? "mounted archery damage w" : "";
+			s.node = g.graph.NodeOf(static_cast<Ability>(i));
+			for (const float z : {1.12f, 5.f}) { Look(s.node, z); if (z < 2.f && i % 3 == 0) { s.viewX = s.viewY = 0.f; } d.Idle(2); const int n = Crowded(d); CHECKM(n == 0, "%d words out of place at %.2f, text %.1f, zoom %.1f by %s", n, static_cast<double>(a), static_cast<double>(size), static_cast<double>(z), g.graph.At(s.node).name.c_str()); }
+		} } }
+		d.aspect = 16.f / 9.f; d.prefs.Reset(); d.pad = false; g.stride.grounded = true; s.search.clear(); g.book.RefundAll(); g.prog.level = level;
+	}
+	Whole(); s.Press("Origins"); d.Idle();
+	// Wheel, keys, drag, and a click on a node.
+	UiInput in; in.px = 700.f; in.py = 580.f; in.wheel = 1.f; const float z = s.viewZoom; d.Frame({}, in); CHECK(s.viewZoom > z);
+	const float zk = s.viewZoom; { UiInput k; k.down = {"Equals"}; for (int i = 0; i < 20; ++i) { d.Frame({}, k); } CHECK(s.viewZoom > zk * 1.4f); k.down = {"Hyphen"}; for (int i = 0; i < 60; ++i) { d.Frame({}, k); } CHECKM(s.viewZoom < zk, "%.2f", static_cast<double>(s.viewZoom)); }
 	s.viewZoom = 4.f; s.viewX = s.viewY = 0.f; d.Idle();
-	{ UiInput m; m.px = 600.f; m.py = 620.f; m.down = {"LeftMouseButton"}; d.Frame({"LeftMouseButton"}, m); for (int i = 0; i < 8; ++i) { m.px += 20.f; d.Frame({}, m); } m.down.clear(); d.Frame({}, m); }
+	{ UiInput m; m.px = 600.f; m.py = 720.f; m.down = {"LeftMouseButton"}; d.Frame({"LeftMouseButton"}, m); for (int i = 0; i < 8; ++i) { m.px += 20.f; d.Frame({}, m); } m.down.clear(); d.Frame({}, m); }
 	CHECKM(s.viewX < -30.f && s.node < 0, "dragged to %.0f, node %d", static_cast<double>(s.viewX), s.node);
 	const int first = g.graph.FreeEntries()[0];
-	s.viewX = g.graph.At(first).x; s.viewY = g.graph.At(first).y; d.Idle(); d.Click((1920.f - 470.f) * 0.5f, 580.f);
+	Look(first, 4.f); d.Idle(); d.Click(kMidX, kMidY);
 	CHECKM(s.node == first, "clicked %d, wanted %d", s.node, first);
 	CHECK(d.Shows("Costs 1 point"));
 	s.Press("Learn"); d.Idle(); CHECK(g.book.Owns(first) && g.Unspent() == had - 1);
 	// The cheapest route is previewed and confirmed before it is bought.
 	const int far = g.graph.NodeOf(Ability::RisingEdge);
-	s.node = far; d.Idle(); CHECK(d.Shows("Cheapest route"));
-	const int before = g.book.Count(); s.Press("Learn the whole route"); d.Idle(); CHECKM(g.book.Count() == before && d.Shows("Learn them"), "no confirmation");
+	s.node = far; d.Idle(); CHECK(d.Shows("Cheapest route: 3 points") && d.Shows("Draw Cut, with 1 upgrade"));
+	const int before = g.book.Count(); s.Press("Learn the whole route"); d.Idle(); CHECKM(g.book.Count() == before && d.Shows("Learn them") && d.Shows("costs 3 points"), "no confirmation");
 	s.Press("Learn them"); d.Idle(); CHECK(g.book.Owns(far));
 	// Refunds show the whole consequence first.
-	s.node = first; d.Idle(); CHECK(d.Shows("A refund returns"));
+	s.node = first; d.Idle(); CHECK(d.Shows("A refund gives back 4 points") && d.Shows("Draw Cut, Rising Edge"));
 	const int own = g.book.Count(); s.Press("Refund " + std::to_string(own) + " skills"); d.Idle(); CHECK(g.book.Count() == own); s.Press("Refund"); d.Idle(); CHECKM(g.book.Count() == 0 && g.Unspent() == had, "%d left", g.book.Count());
-	// Search and filters.
-	s.search.clear(); s.Press("Search"); d.Idle(); CHECK(s.Typing());
-	for (const char* k : {"L", "A", "N", "T", "E", "R", "N"}) { d.Frame({k}); }
-	CHECK(s.search == "lantern"); d.Key("Enter"); CHECK(!s.Typing() && s.Now() == Page::Skills); s.search.clear();
-	d.pad = true; s.node = first; s.schoolMask = 63;
+	// Conditions are listed one by one, met or not.
+	s.node = g.graph.NodeOf(Ability::CloudWalk); d.Idle(); CHECK(d.Shows("6 different guardians defeated, 9 so far") && d.Shows("Thread Step learned"));
+	s.node = g.graph.NodeOf(Ability::Masterwork); d.Idle(); CHECKM(s.chart == 1 && d.Shows("Not in the game yet"), "a skill without behavior must say so");
+	s.node = g.graph.NodeOf(Ability::Homeward); d.Idle(); CHECK(!d.Shows("Not in the game yet"));
+	// Search looks at both charts and walks from match to match.
+	Whole(); s.Press("Origins"); d.Idle(); s.Press("Search"); d.Idle(); CHECK(s.Typing());
+	for (const char* k : {"M", "O", "U", "N", "T", "E", "D"}) { d.Frame({k}); }
+	CHECK(s.search == "mounted"); d.Key("Enter"); CHECK(!s.Typing() && s.Now() == Page::Skills);
+	CHECKM(s.chart == 1 && s.node >= 0 && g.graph.At(s.node).school == School::Rider, "the match is on the other chart, node %d", s.node);
+	{ std::set<int> met; for (int i = 0; i < 5; ++i) { met.insert(s.node); d.Key("N"); } CHECKM(met.size() == 5, "%d matches", static_cast<int>(met.size())); }
+	s.Press("x"); d.Idle(); CHECK(s.search.empty());
+	// Filters by school and by state, and one press to end them.
+	{
+		const auto Bright = [&] { int n = 0; for (int i = 0; i < 1200; ++i) { if (g.graph.ChartOfNode(i) == s.chart && ((s.schoolMask >> static_cast<int>(g.graph.At(i).school)) & 1) && (!s.stateMask || ((s.stateMask >> static_cast<int>(g.book.StateOf(i, g.prog.BossCount(), g.Unspent()))) & 1)) && (!s.onlyAbilities || g.graph.At(i).isAbility)) { ++n; } } return n; };
+		Whole(); CHECK(Bright() == 600);
+		s.Press("Scout"); d.Idle(); CHECK(Bright() == 100); s.Press("Torrent"); d.Idle(); CHECK(Bright() == 200);
+		s.Press("      Abilities"); d.Idle(); CHECK(Bright() == 20);
+		s.Press("Show everything"); d.Idle(); CHECK(Bright() == 600 && !s.onlyAbilities);
+		s.Press("      Can learn"); d.Idle(); CHECKM(Bright() == 6, "%d can be learned", Bright());
+		// The arrows only stop at what is shown.
+		s.node = -1; d.Click(kMidX, 700.f); s.node = g.graph.Find("rider-01-0"); d.Idle(); d.Key("Down"); CHECKM(s.node >= 0 && g.book.CanBuy(s.node, g.prog.BossCount(), g.Unspent()), "stopped at node %d", s.node);
+		s.Press("Show everything"); d.Idle(); CHECK(s.stateMask == 0);
+	}
+	// From nothing to a learned skill and back, on both charts, without a mouse.
+	for (int c = 0; c < 2; ++c)
+	{
+		s.Home(Page::None); s.Open(Page::Skills); s.node = -1; s.chart = c; d.Idle();
+		d.Key("Up"); const int top = s.node; CHECKM(top >= 0 && g.graph.At(top).id == (c ? "rider-01-0" : "blade-01-0"), "arrow reached node %d", top);
+		d.Key("Enter"); CHECKM(g.book.Owns(top) && g.book.Count() == 1, "Enter did not learn on chart %d", c);
+		d.Key("F"); d.Key("Down"); d.Key("Enter"); CHECKM((s.schoolMask >> (c * 6)) % 64 != 63, "the filters are out of reach of the keys"); s.Press("Show everything"); d.Idle();   // its button goes, and the map has the keys again
+		d.Key("Enter"); CHECK(g.book.Count() == 1); d.Key("Left"); d.Key("Enter"); CHECKM(g.book.Count() == 0, "the keys did not refund, %d left", g.book.Count());
+	}
+	// Refund everything takes both charts back at once.
+	g.BuyRoute(g.graph.NodeOf(Ability::RisingEdge)); g.BuyRoute(g.graph.NodeOf(Ability::Rime)); CHECK(g.book.Count() == 10);
+	s.Press("Refund everything"); d.Idle(); CHECK(g.book.Count() == 10 && d.Shows("from both charts")); s.Press("Refund all"); d.Idle(); CHECK(g.book.Count() == 0 && g.Unspent() == had);
+	d.pad = true; s.node = first; s.schoolMask = (1 << kSchools) - 1;
 	d.Idle(); int moved = 0; for (const char* k : {"Gamepad_DPad_Up", "Gamepad_DPad_Up", "Gamepad_DPad_Right", "Gamepad_DPad_Down"}) { const int was = s.node; d.Key(k); moved += s.node != was ? 1 : 0; }
 	CHECKM(moved >= 3, "gamepad moved between nodes %d times", moved); d.pad = false;
 	// Not in a fight and not in the air.
 	g.stride.grounded = false; s.node = first; d.Idle(); s.Press("Learn"); d.Idle(); g.stride.grounded = true;
+	g.book.RefundAll();
+
+	// Half a chart learned, a long route shown: how much is drawn, and how long one frame takes to build.
+	const int level = g.prog.level; g.prog.level = 400;
+	for (int i = 0; i < 1200 && g.book.Count() < 500; ++i) { for (int k = 0; k < 1200 && g.book.Count() < 500; k += 1) { g.book.Buy(k, 24, 1); } }
+	for (int c = 0; c < 2; ++c)
+	{
+		for (const float zoom : {1.f, 1.12f, 2.f, 3.f, 4.4f, 6.f, 9.f, 14.f})
+		{
+			s.node = g.graph.NodeOf(c ? Ability::ClearLane : Ability::SaltCircle); Look(s.node, zoom); if (zoom < 1.5f) { s.viewX = s.viewY = 0.f; }
+			d.Idle(3);
+			const auto t0 = std::chrono::steady_clock::now();
+			for (int i = 0; i < 60; ++i) { d.Frame(); }
+			const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 60.0;
+			size_t corners = 0; for (const Canvas::Cmd& cmd : s.canvas.cmds) { corners += cmd.v.size(); }
+			std::printf("  %s at zoom %.2f: %d nodes, %d names, %d commands, %d corners, %.2f ms\n", g.graph.ChartName(c).c_str(), static_cast<double>(zoom), s.nodesDrawn, s.tagsDrawn, static_cast<int>(s.canvas.cmds.size()), static_cast<int>(corners), ms);
+			CHECKM(s.canvas.cmds.size() < 600 && corners < 80000, "%d commands, %d corners", static_cast<int>(s.canvas.cmds.size()), static_cast<int>(corners));
+			// Generous, because the test machine is shared. It stands near 1 ms alone.
+			CHECKM(ms < 12.0, "%.1f ms to build a frame", ms);
+		}
+	}
+	// The one slow thing, a route past every gate, is worked out once for each choice.
+	{
+		SkillBook none; none.Bind(&g.graph);
+		const auto t0 = std::chrono::steady_clock::now();
+		for (const Ability a : {Ability::HighNote, Ability::Chime, Ability::CloudWalk, Ability::LastEscort}) { CHECK(none.CheapestRoute(g.graph.NodeOf(a), 24).legal); }
+		std::printf("  a route takes %.1f ms to find\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 4.0);
+	}
+	g.book.RefundAll(); g.prog.level = level; s.node = -1; s.viewX = s.viewY = 0.f; s.viewZoom = Screens::kFitZoom;
 	s.Home(Page::None); d.Idle();
 }
 
@@ -237,10 +366,24 @@ static void Show(Desk& d)
 	std::printf("  effects at most %d glow, %d streak, %d smoke. %d bodies. cue %d/%d\n", static_cast<int>(most[0]), static_cast<int>(most[1]), static_cast<int>(most[2]), static_cast<int>(crowd), cued, warned);
 }
 
+/** Another save can hold as many skills and still not the same ones. The page must not go on with what it knew. */
+static void OtherSave(Desk& d)
+{
+	Screens& s = d.s; Game& g = d.r.g;
+	std::string err;
+	g.NewGame(); g.SkipIntro(); d.r.Run(1.f); g.prog.level = 20;
+	const int cut = g.graph.NodeOf(Ability::DrawCut);
+	CHECK(g.BuyRoute(cut)); const std::string one = g.SaveText(); const int many = g.book.Count();
+	g.book.RefundAll(); CHECK(g.BuyRoute(g.graph.NodeOf(Ability::ReturnStroke)) && g.book.Count() == many); const std::string two = g.SaveText();
+	CHECK(g.LoadGame(one, "", err)); s.Home(Page::None); s.Open(Page::Skills); s.node = cut; d.Idle(); CHECK(d.Shows("A refund gives back 1 point"));
+	CHECK(g.LoadGame(two, "", err)); s.Home(Page::None); s.Open(Page::Skills); s.node = cut; d.Idle(); CHECKM(d.Shows("Cheapest route: 2 points") && !d.Shows("No route yet"), "the page still shows the other save");
+	s.Home(Page::None);
+}
+
 int main()
 {
 	Desk d;
-	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d);
+	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d); OtherSave(d);
 	for (const std::string& id : d.sounds) { bool found = false; for (const SoundDef& s : Sounds()) { found = found || id == s.id; } CHECKM(found, "no sound called %s", id.c_str()); }
 	return Done("screens");
 }

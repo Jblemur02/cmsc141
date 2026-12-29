@@ -425,7 +425,7 @@ static void Bosses()
 
 int main()
 {
-	gJson = ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Data/Afterbell-Skills.json");
+	gJson = ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Data/Afterbell-Skills-v2.json");
 	Basics();
 	Pincers();
 	Weapons();

@@ -37,6 +37,26 @@ struct Post
 	int runner = -1, alive = 0, aware = 0;
 };
 
+/** What the skills of Scout know at the moment, for the overlay. */
+struct Scouting
+{
+	struct Ear { int id; Vec3 pos; bool armor; float t; };
+	std::vector<Ear> ears;                          // Listening Post: who moves behind the walls, and what he wears
+	float still = 0.f;                              // how long she has not moved
+	Vec3 base, top; float exitT = 0.f;              // Roofline: foot and edge of the nearest climb, while it is shown
+	int crossing = -1;                              // Hoofprint: the crossing she reads
+	std::string rode;                               // and where the last rider went
+	Vec3 slip; float slipT = 0.f;                   // Veiled Cut: the reeds to step back into
+	int left = -1; float leftT = 0.f, leftZ = 0.f;  // Vanishing Act: whose friends will look, how long that counts and the height of the ledge
+	int gaze = -1; float gazeT = 0.f;               // Lookout: the leader in the middle of the view
+	bool hid = false;
+	float stepT = 0.f, lookT = 0.f;
+};
+/** A place where three ways or more meet. */
+struct Crossing { Vec3 pos; std::vector<Vec3> arms; };
+/** A way that no map shows any more. It ends at a shrine that is hard to find. */
+struct Buried { std::string id; Region region = Region::Crownreach; std::vector<Vec3> way; int thing = -1; };
+
 /** A running trial or practice bout. */
 struct Trial
 {
@@ -107,8 +127,18 @@ public:
 	float lit = 0.85f;                   // light on her, 0.55 in deep shade to 1.15 beside a lamp
 	bool covered = false;                // low, among reeds
 	static constexpr int kLures = 3;
+	static constexpr float kOnBeat = 0.07f;   // seconds either side of the lead hoof in which a cut counts as timed
 	bool InReeds(const Vec3& p) const;
 	std::vector<Post> posts;             // one per outpost
+	Scouting scout;
+	std::vector<Crossing> crossings;
+	std::vector<Buried> buried;          // at most one per region
+	/** Anything that rides past calls this now and then, so that its prints can be read. */
+	void Rode(const Vec3& at, const Vec3& dir);
+	/** The recovered map that shows this road: a note found in the same region. */
+	bool Mapped(const Buried& b) const;
+	/** Earth, grass, sand or snow under her. */
+	bool SoftGround() const;
 	/** The occupied outpost she is in, if any. */
 	const Outpost* CampHere() const;
 	const Post* PostOf(const Outpost& o) const;
@@ -139,6 +169,7 @@ public:
 	bool BuySkill(int node);
 	bool BuyRoute(int target);
 	int RefundSkill(int node);
+	int RefundEverything();
 	bool Equip(int slot, Weapon w);
 	bool EquipArt(int slot, int art);
 	bool SetModifier(Weapon w, int modifier);
@@ -162,6 +193,15 @@ public:
 	int Unspent() const { return prog.Points() - book.Count(); }
 	bool BossReady(Boss b) const;
 	double Clock() const { return clock; }
+	/** The safe post a horse was sent ahead to, while she is out of sight. */
+	bool PostAt(Vec3& at) const;
+
+	// What the newer stats do outside a fight. Stations, tools and sights of later parts ask here as well.
+	float TrailSight() const { return 4500.f * book.Mul(Stat::TrailSight); }
+	float Survey(float range) const { return range * book.Mul(Stat::SurveyRange); }
+	int RepairYield(int base) const { return static_cast<int>(static_cast<float>(base) * book.Mul(Stat::RepairYield) + 0.5f); }
+	int SalvageYield(int base) const { return static_cast<int>(static_cast<float>(base) * book.Mul(Stat::SalvageYield) + 0.5f); }
+	float ToolTime(float seconds) const { return seconds * book.Mul(Stat::ToolTime); }
 
 private:
 	void Place(const Vec3& p, float yaw);
@@ -188,7 +228,26 @@ private:
 	void Unseat(const Vec3& horse, float facing);
 	bool SaddleStrike();
 	void Steeds(float dt);
+	// Rider, in SkillsRider.cpp.
+	void Reining(StrideInput& si) const;
+	/** The speed she keeps when she mounts out of a run, or nothing. */
+	Vec3 RunningStart() const;
+	/** Homeward: a whistle right after a running dismount sends the horse ahead instead of calling her. */
+	bool SendHome();
+	/** Brings the horse out at the post she was sent to once Ren is near. */
+	void Posted();
+	float homeT = 0.f, swing = 0.f, swingTo = 0.f;
 	void Shade(float dt, const Pad& pad);
+	// Scout, in SkillsScout.cpp.
+	void FindWays();
+	void Scout(float dt);
+	void Slain(const Event& e);
+	void Listen(float dt);
+	void Spy(float dt);
+	void Exits();
+	void Prints();
+	struct Rider { Vec3 at, dir; double when; };
+	std::vector<Rider> riders;
 	void Bodies();
 	void PutDown();
 	void Garrison(float dt);

@@ -72,6 +72,7 @@ const HorseShape& GetShape(Mount)
 }
 float HorseRig::Duty(float pace) { return kDuty.At(pace); }
 float HorseRig::Reach(float pace) { return kReach.At(pace); }
+float HorseRig::Lead(float pace) { return kLand[0].At(pace); }
 
 const std::array<Frame3, kHorseBones>& HorseRig::Standing(Mount m)
 {
@@ -213,6 +214,7 @@ void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 		}
 		air = 0.f;
 	}
+	if (in.beat >= 0.f) { skew += phase - in.beat; skew -= std::round(skew); phase = in.beat; }
 	squashV += (-squash * 190.f - squashV * 17.f) * dt; squash = Clamp(squash + squashV * dt, -26.f, 10.f);
 	skew = Damp(skew, 0.f, 6.f, dt);
 	brake = Damp(brake, in.braking && pace > 80.f && in.grounded ? 1.f : 0.f, 9.f, dt);

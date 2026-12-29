@@ -41,6 +41,8 @@ Every action can be changed under **Pause > Controls**.
 
 In a browser, P also pauses, because the browser keeps Esc for itself.
 
+The skill map has two charts. Tab (left stick pressed) changes the chart, / (Y) searches, the wheel zooms. Learned skills can be refunded for free at a safe place.
+
 ## What is in this folder
 
 | Folder | Contents |

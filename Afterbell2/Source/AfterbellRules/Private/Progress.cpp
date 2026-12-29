@@ -67,7 +67,7 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 {
 	Json j = Json::Object();
 	j.Set("level", p.level).Set("xp", p.xp).Set("bosses", static_cast<int>(p.bosses)).Set("bells", static_cast<int>(p.bells));
-	j.Set("shrines", Names(p.shrines)).Set("hidden", Names(p.hidden)).Set("lookouts", Names(p.lookouts)).Set("notes", Names(p.notes));
+	j.Set("shrines", Names(p.shrines)).Set("hidden", Names(p.hidden)).Set("lookouts", Names(p.lookouts)).Set("notes", Names(p.notes)).Set("buried", Names(p.buried));
 	j.Set("rescued", Names(p.rescued)).Set("trials", Names(p.trials)).Set("stops", Names(p.stops)).Set("cleared", Names(p.cleared));
 	Json arms = Json::Array();
 	for (int i = 0; i < kWeapons; ++i) { if (p.arms.test(static_cast<size_t>(i))) { arms.Push(GetWeapon(static_cast<Weapon>(i)).id); } }
@@ -90,7 +90,7 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	j.Set("safe", Point(p.safe)).Set("safeYaw", p.safeYaw).Set("rest", p.rest).Set("ending", static_cast<int>(p.ending)).Set("seconds", p.seconds).Set("deaths", p.deaths).Set("introSeen", p.introSeen);
 	Json used = Json::Array();
 	for (const int n : p.used) { used.Push(n); }
-	j.Set("elements", static_cast<int>(p.elements)).Set("element", GetElement(p.element).id).Set("used", used).Set("mounts", static_cast<int>(p.mounts)).Set("mount", GetMount(p.mount).id).Set("called", p.called);
+	j.Set("elements", static_cast<int>(p.elements)).Set("element", GetElement(p.element).id).Set("used", used).Set("mounts", static_cast<int>(p.mounts)).Set("mount", GetMount(p.mount).id).Set("called", p.called).Set("crossed", p.crossed).Set("post", p.post);
 	Json gear = Json::Object(), worn = Json::Array();
 	for (int s = 0; s < kSets; ++s) { Json r = Json::Array(); bool any = false; for (int g = 0; g < kGearSlots; ++g) { r.Push(static_cast<int>(p.wardrobe.rank[s][g])); any = any || p.wardrobe.rank[s][g] >= 0; } if (any) { gear.Set(GetSet(static_cast<ArmorSet>(s)).id, r); } }
 	for (const int8_t v : p.wardrobe.worn) { worn.Push(v < 0 ? "" : GetSet(static_cast<ArmorSet>(v)).id); }
@@ -123,6 +123,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	if (!j.IsObject()) { error = "This save is damaged."; return false; }
 	// Older versions are upgraded here, one step at a time, before the fields are read.
 	// 1 to 2: elements and mounts. A save without them simply keeps what every new game starts with.
+	// 3 to 4: the second chart of skills. The first 600 ids did not change. Any id the file no longer knows is dropped below, which returns its point.
 
 	Progress p;
 	p.level = std::clamp(j["level"].I(), 0, kMaxLevel);
@@ -130,7 +131,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	p.bosses = static_cast<uint32_t>(j["bosses"].I()) & ((1u << kBosses) - 1u);
 	p.bells = static_cast<uint32_t>(j["bells"].I()) & ((1u << kRegions) - 1u);
 	for (int r = 0; r < kRegions; ++r) { if (p.Rung(static_cast<Region>(r)) && !p.RegionBeaten(static_cast<Region>(r))) { p.bells &= ~(1u << r); } }
-	ReadNames(j["shrines"], p.shrines); ReadNames(j["hidden"], p.hidden); ReadNames(j["lookouts"], p.lookouts); ReadNames(j["notes"], p.notes);
+	ReadNames(j["shrines"], p.shrines); ReadNames(j["hidden"], p.hidden); ReadNames(j["lookouts"], p.lookouts); ReadNames(j["notes"], p.notes); ReadNames(j["buried"], p.buried);
 	ReadNames(j["rescued"], p.rescued); ReadNames(j["trials"], p.trials); ReadNames(j["stops"], p.stops); ReadNames(j["cleared"], p.cleared);
 	// 3 to 4: the far shore and its weapons. Nothing of it is in an older save.
 	for (const Json& a : j["arms"].Items()) { for (int i = kBosses + 1; i < kWeapons; ++i) { if (a.S() == GetWeapon(static_cast<Weapon>(i)).id) { p.arms.set(static_cast<size_t>(i)); } } }
@@ -167,7 +168,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	for (int i = 0; i < kElements; ++i) { if (j["element"].S() == GetElement(static_cast<Element>(i)).id && p.Has(static_cast<Element>(i))) { p.element = static_cast<Element>(i); } }
 	for (int i = 0; i < kMounts; ++i) { if (j["mount"].S() == GetMount(static_cast<Mount>(i)).id && p.Has(static_cast<Mount>(i))) { p.mount = static_cast<Mount>(i); } }
 	for (size_t i = 0; i < static_cast<size_t>(kElements) && i < j["used"].Items().size(); ++i) { p.used[i] = std::clamp(j["used"].Items()[i].I(), 0, 1000); }
-	p.called = j["called"].B();
+	p.called = j["called"].B(); p.crossed = j["crossed"].B(); p.post = j["post"].S();
 
 	// 2 to 3: outposts and armor. A save without them has every garrison in place and nothing worn.
 	ReadNames(j["looted"], p.looted); ReadNames(j["freed"], p.freed); ReadNames(j["keys"], p.keys);
@@ -190,11 +191,11 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	return true;
 }
 
-int DecodeBest(std::string_view main, std::string_view backup, Progress& p, SkillBook& book, std::string& error)
+int DecodeBest(std::string_view main, std::string_view backup, Progress& p, SkillBook& book, std::string& error, int* droppedSkills)
 {
-	if (DecodeSave(main, p, book, error)) { return 0; }
+	if (DecodeSave(main, p, book, error, droppedSkills)) { return 0; }
 	std::string second;
-	if (DecodeSave(backup, p, book, second)) { return 1; }
+	if (DecodeSave(backup, p, book, second, droppedSkills)) { return 1; }
 	return -1;
 }
 } // namespace ab
