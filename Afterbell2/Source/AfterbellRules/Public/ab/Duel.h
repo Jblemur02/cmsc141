@@ -1,7 +1,7 @@
 #pragma once
 #include "ab/Gear.h"
 #include "ab/Arsenal.h"
-#include "ab/DuelDelta.h"
+#include "ab/DuelReed.h"
 #include "ab/Tables.h"
 #include <vector>
 
@@ -249,8 +249,8 @@ public:
 	std::vector<Ally> allies;
 	std::vector<Event> events;
 	BossFight boss;
-	DeltaFight delta;                // the six guardians and weapons of DuelDelta.cpp
-	DeltaArms deltaArms;
+	ReedFight reed;                // the six guardians and weapons of DuelReed.cpp
+	ReedArms reedArms;
 	bool invincible = false;         // practice and debug only
 	bool raining = false;            // open ground is wet
 	bool freezing = false, scorching = false;   // blows struck in the snow chill, spells in the ash burn
@@ -399,33 +399,33 @@ private:
 	void RegentArm(int arm, float amount, Fighter& f);
 	void ExposeBoss(Fighter& f, float seconds, const char* why);
 
-	// The first half of the far shore, in DuelDelta.cpp. Each is one line at the place that calls it.
-	void DeltaStart();
-	void DeltaInput(float dt, const HeroInput& in);
-	void DeltaRules(Fighter& f, float dt);
-	bool DeltaWalk(Fighter& f, float dt);
-	void DeltaAim(const Fighter& f, Vec3& to, float& dist) const;
-	bool DeltaShoot(Fighter& f, const Strike& s);
-	void DeltaAfter(Fighter& f, const Move& m);
-	bool DeltaBare(Fighter& f, const Strike& s);
-	void DeltaBite(Fighter& f, const Strike& s, bool echo, float& dmg, float& g, bool& deflect, const char*& why);
-	void DeltaLanded(Fighter& f, const Strike& s, const Vec3& dir, uint32_t serial, bool echo);
-	bool DeltaProp(Prop& p, const Strike& s, const Vec3& from, float yaw, uint32_t serial, float p0, float p1, float reachMul);
-	void DeltaMove(Move& m, bool heavy) const;
-	void DeltaCut(const Vec3& fwd);
-	void DeltaMiss(const Shot& s);
-	void DeltaRest(bool call);
-	void DeltaTick(float dt);
-	bool DeltaBegin(Fighter& f, const char* id);
-	void DeltaOmen(const Vec3& at, float radius, float delay, float damage, float guard, int flags, int from, const char* tag);
-	void DeltaKnock();
-	void DeltaCall();
-	void DeltaLocks(Fighter& f, float dt);
-	void DeltaBaskets(Fighter& f, float dt);
-	void DeltaVolleys(Fighter& f);
-	void DeltaHerd(Fighter& f, float dt);
-	void DeltaCracks(Fighter& f, float dt);
-	void DeltaStones(Fighter& f, float dt);
+	// The first half of the far shore, in DuelReed.cpp. Each is one line at the place that calls it.
+	void ReedStart();
+	void ReedInput(float dt, const HeroInput& in);
+	void ReedRules(Fighter& f, float dt);
+	bool ReedWalk(Fighter& f, float dt);
+	void ReedAim(const Fighter& f, Vec3& to, float& dist) const;
+	bool ReedShoot(Fighter& f, const Strike& s);
+	void ReedAfter(Fighter& f, const Move& m);
+	bool ReedBare(Fighter& f, const Strike& s);
+	void ReedBite(Fighter& f, const Strike& s, bool echo, float& dmg, float& g, bool& deflect, const char*& why);
+	void ReedLanded(Fighter& f, const Strike& s, const Vec3& dir, uint32_t serial, bool echo);
+	bool ReedProp(Prop& p, const Strike& s, const Vec3& from, float yaw, uint32_t serial, float p0, float p1, float reachMul);
+	void ReedMove(Move& m, bool heavy) const;
+	void ReedCut(const Vec3& fwd);
+	void ReedMiss(const Shot& s);
+	void ReedRest(bool call);
+	void ReedTick(float dt);
+	bool ReedBegin(Fighter& f, const char* id);
+	void ReedOmen(const Vec3& at, float radius, float delay, float damage, float guard, int flags, int from, const char* tag);
+	void ReedKnock();
+	void ReedCall();
+	void ReedLocks(Fighter& f, float dt);
+	void ReedBaskets(Fighter& f, float dt);
+	void ReedVolleys(Fighter& f);
+	void ReedHerd(Fighter& f, float dt);
+	void ReedCracks(Fighter& f, float dt);
+	void ReedStones(Fighter& f, float dt);
 
 public:
 	/** Second Wind: a timed landing roll makes the ground dodge ready again. */

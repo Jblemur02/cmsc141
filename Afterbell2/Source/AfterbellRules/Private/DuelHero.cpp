@@ -1,6 +1,6 @@
 // The player's half of a fight: buffer, chains, defence, pincer, awakenings and spirit arts.
 #include "ab/Duel.h"
-#include "Delta.h"
+#include "Reed.h"
 
 namespace ab
 {
@@ -35,7 +35,7 @@ Move Duel::AltFinisher(Weapon w)
 	Move m = GetWeapon(w).finisher;
 	const float end = m.LastHit();
 	const float dmg = m.strikes.back().damage;
-	if (DeltaAlt(w, m)) { return m; }
+	if (ReedAlt(w, m)) { return m; }
 	switch (KinOf(w))
 	{
 	case Weapon::Refrain: case Weapon::ShardRapier: case Weapon::BriarSpear:
@@ -116,7 +116,7 @@ bool Duel::HeroBegin(const Move& m, const HeroInput& in, bool heavy, bool finish
 	const bool counter = hero.sinceParry < 0.6f;
 	HeroEnter(Act::Attack, m.total);
 	hero.custom = m;
-	DeltaMove(hero.custom, heavy);
+	ReedMove(hero.custom, heavy);
 	hero.mv = &hero.custom;
 	hero.heavyMove = heavy;
 	hero.finisherMove = finisher;
@@ -237,7 +237,7 @@ void Duel::EndAwaken(bool chorus)
 	hero.awake = 0.f;
 	hero.awakeWeapon = Weapon::Count;
 	resonant = false;
-	DeltaRest(w == Weapon::LedgerBow);
+	ReedRest(w == Weapon::LedgerBow);
 	for (Prop& p : props) { if (p.kind == PropKind::Barrier || p.kind == PropKind::WireAnchor || p.kind == PropKind::TideMark || p.kind == PropKind::Pillar) { p.life = std::min(p.life, 0.05f); } }
 	if (chorus)
 	{
@@ -945,7 +945,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 				staffPillarT = 0.f;
 				Emit(Ev::Wave, hero.pos + fwd * 190.f, {}, 1);
 			}
-			DeltaCut(fwd);
+			ReedCut(fwd);
 			if (hero.heavyMove && hero.finisherMove && finisherLanded)
 			{
 				GuardUp(ModValue(ModEffect::GuardOnFinisher, 0.f));

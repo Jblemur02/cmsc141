@@ -1,6 +1,6 @@
 // The other half of a fight: hit resolution, foes, the twelve bosses and their mechanics, projectiles and props.
 #include "ab/Duel.h"
-#include "Delta.h"
+#include "Reed.h"
 
 namespace ab
 {
@@ -16,7 +16,7 @@ void Duel::Reset(uint32_t seed)
 {
 	foes.clear(); shots.clear(); later.clear(); props.clear(); allies.clear(); events.clear();
 	boss = BossFight();
-	delta = DeltaFight(); deltaArms = DeltaArms();
+	reed = ReedFight(); reedArms = ReedArms();
 	rng = Rng(seed);
 	clock = hitStop = fightT = carry = 0.f;
 	lockId = -1;
@@ -111,7 +111,7 @@ int Duel::StartBoss(Boss b, const Vec3& pos, float yaw, const Vec3& centre, floa
 	default: break;
 	}
 	for (int i = 3; i > 0; --i) { std::swap(boss.order[i], boss.order[rng.I(i + 1)]); }
-	DeltaStart();
+	ReedStart();
 	Emit(Ev::FightStart, pos, {}, static_cast<int>(b), rematch ? 1 : 0, 0.f, d.name);
 	return id;
 }
@@ -120,7 +120,7 @@ void Duel::EndBoss()
 {
 	if (!boss.Active()) { return; }
 	ClearFoes(-2);
-	for (Prop& p : props) { if (p.kind <= PropKind::Slab || DeltaProps(p.kind)) { p.life = 0.f; } }
+	for (Prop& p : props) { if (p.kind <= PropKind::Slab || ReedProps(p.kind)) { p.life = 0.f; } }
 	boss = BossFight();
 }
 
@@ -185,7 +185,7 @@ bool Duel::Touch(const Strike& s, const Vec3& from, float yaw, float p0, float p
 
 bool Duel::StrikeProp(Prop& p, const Strike& s, const Vec3& from, float yaw, uint32_t serial, float p0, float p1, float reachMul)
 {
-	if (p.kind == PropKind::Basket) { return DeltaProp(p, s, from, yaw, serial, p0, p1, reachMul); }
+	if (p.kind == PropKind::Basket) { return ReedProp(p, s, from, yaw, serial, p0, p1, reachMul); }
 	const bool target = p.kind == PropKind::WebAnchor || ((p.kind == PropKind::ChainLink || p.kind == PropKind::Vent) && p.open);
 	if (!target || p.lastHit == serial || !Touch(s, from, yaw, p0, p1, reachMul, p.pos, p.radius, p.height)) { return false; }
 	p.lastHit = serial;
@@ -236,7 +236,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	if (f.Open()) { dmg *= 1.4f; }
 	const Vec3 dir = Norm(Flat(f.pos - from));
 	const float side = std::fabs(Wrap180(DirYaw(from - f.pos) - f.yaw));
-	const bool front = side < 70.f && !DeltaBare(f, s);
+	const bool front = side < 70.f && !ReedBare(f, s);
 	bool deflect = false;
 	const char* why = "";
 
@@ -305,7 +305,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 		default: break;
 		}
 	}
-	DeltaBite(f, s, echo, dmg, g, deflect, why);
+	ReedBite(f, s, echo, dmg, g, deflect, why);
 	if (!echo && !art && hero.infuse > 0.f)
 	{
 		// The last cast stays on the blade for a few seconds.
@@ -335,7 +335,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	hitStop = std::max(hitStop, echo ? 0.02f : (heavy ? Tune().hitStopHeavy : Tune().hitStopLight));
 	Emit(deflect ? Ev::Block : Ev::Hit, Mix(from, f.pos, 0.75f) + Vec3(0.f, 0.f, std::min(120.f, f.height * 0.5f)), dir, f.id, (heavy ? 1 : 0) | (echo ? 2 : 0) | (clean ? 4 : 0), before - f.hp, why);
 	if (*why && !f.Open() && boss.lineT <= 0.f) { boss.line = why; boss.lineT = 1.2f; }
-	DeltaLanded(f, s, dir, serial, echo);
+	ReedLanded(f, s, dir, serial, echo);
 	if (!f.giant && !f.IsBoss()) { f.push = dir * s.push * (f.light ? 2.4f : 1.0f); }
 
 	if (f.hp <= 0.f) { Kill(f, (s.flags & SF_Finisher) != 0 && heavy); return true; }
@@ -379,7 +379,7 @@ void Duel::Kill(Fighter& f, bool finisher)
 		const int b = static_cast<int>(f.boss);
 		const bool again = boss.rematch;
 		for (Fighter& c : foes) { if (c.kind == Foe::Copy || c.kind == Foe::Singer) { c.act = Act::Dead; c.t = 0.f; } }
-		for (Prop& p : props) { if (p.kind <= PropKind::Slab || DeltaProps(p.kind)) { p.life = std::min(p.life, 1.5f); } }
+		for (Prop& p : props) { if (p.kind <= PropKind::Slab || ReedProps(p.kind)) { p.life = std::min(p.life, 1.5f); } }
 		for (Shot& s : shots) { s.life = 0.f; }
 		later.clear();
 		EndAwaken(false);
@@ -432,7 +432,7 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 		s.damage *= f.hitScale;
 		if (s.shape == Shape::Shot)
 		{
-			if (t0 > s.t0 || DeltaShoot(f, s)) { continue; }
+			if (t0 > s.t0 || ReedShoot(f, s)) { continue; }
 			const Vec3 muzzle = f.pos + Vec3(0.f, 0.f, f.height * 0.62f) + YawDir(f.yaw) * (f.radius + 20.f);
 			const Vec3 aim = hero.pos + Vec3(0.f, 0.f, 95.f) + hero.vel * (Dist(hero.pos, f.pos) / std::max(s.speed, 1.f) * 0.35f) - muzzle;
 			Fire(s, muzzle, DirYaw(aim), std::atan2(aim.z, Len2D(aim)) / kDeg, false, f.id, f.serial);
@@ -502,7 +502,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 		if (p.kind == PropKind::Decoy && p.alive && f.light && (p.order == 0 || p.order == 1) && Dist(p.pos, f.pos) < 900.f) { want3 = Flat(p.pos - f.pos); wantDist = Len2D(want3); }
 	}
 
-	DeltaAim(f, want3, wantDist);
+	ReedAim(f, want3, wantDist);
 
 	switch (f.act)
 	{
@@ -562,7 +562,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 			if (f.boss == Boss::SnowMarshal && wasCharge && missed) { ExposeBoss(f, 3.0f, "His flank is open"); }
 			else if (stuck) { FoeEnter(f, Act::Reel, 3.0f); Emit(Ev::Expose, f.pos, {}, f.id, 0, 3.0f, "The hammer sticks"); }
 			else if (f.boss == Boss::KeelEater && boss.since % 3 == 0) { FoeEnter(f, Act::Reel, 3.6f); Emit(Ev::Expose, f.pos, {}, f.id, 0, 3.6f, "It rests on the chain"); }
-			else { DeltaAfter(f, m); }
+			else { ReedAfter(f, m); }
 			if (!f.IsBoss()) { tokens = std::max(0, tokens - 1); }
 		}
 		return;
@@ -659,7 +659,7 @@ void Duel::BossTick(Fighter& f, float dt)
 	const Vec3 to = Flat(hero.pos - f.pos);
 	const float dist = Len2D(to), gap = dist - f.radius;
 	fightT = 5.f;
-	if (DeltaWalk(f, dt)) { return; }
+	if (ReedWalk(f, dt)) { return; }
 	// The Marshal turns slowly behind his shield. That is the way round him.
 	const float turn = (f.boss == Boss::SnowMarshal ? 80.f : (f.giant ? 150.f : 260.f)) * dt;
 	f.yaw += Clamp(Wrap180(DirYaw(to) - f.yaw), -turn, turn);
@@ -832,7 +832,7 @@ void Duel::BossRules(float dt)
 			p.pos = boss.centre + YawDir(p.yaw) * r;
 		}
 		break;
-	default: DeltaRules(*f, dt); break;
+	default: ReedRules(*f, dt); break;
 	}
 }
 
@@ -900,7 +900,7 @@ void Duel::ShotTick(float dt)
 	}
 	shots.insert(shots.end(), newShots.begin(), newShots.end());
 	newShots.clear();
-	for (const Shot& s : shots) { if (s.hero && s.life <= 0.f && !s.landed) { DeltaMiss(s); } }
+	for (const Shot& s : shots) { if (s.hero && s.life <= 0.f && !s.landed) { ReedMiss(s); } }
 	shots.erase(std::remove_if(shots.begin(), shots.end(), [](const Shot& s) { return s.life <= 0.f; }), shots.end());
 }
 
@@ -964,7 +964,7 @@ void Duel::Sub(float dt, const HeroInput& in)
 	noise = in.noise; seen = in.seen; ducked = in.crouched; covered = in.covered;
 	heard.swap(noises); noises.clear();
 	input_move = in.move;
-	DeltaInput(dt, in);
+	ReedInput(dt, in);
 	hidingHero = hero.act == Act::Dead;
 	HeroTick(dt, in);
 	tokens = 0;
@@ -976,7 +976,7 @@ void Duel::Sub(float dt, const HeroInput& in)
 		if (i < foes.size() && foes[i].chill > 0.f && !foes[i].IsBoss()) { foes[i].vel = foes[i].vel * 0.55f; }
 	}
 	if (boss.Active()) { BossRules(dt); }
-	DeltaTick(dt);
+	ReedTick(dt);
 	ShotTick(dt);
 	LaterTick(dt);
 	PropTick(dt);

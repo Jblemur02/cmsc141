@@ -345,7 +345,7 @@ void Screens::Hud(float dt, Game& g)
 			canvas.Box(x - 3.f, y - 3.f, bw + 6.f, 26.f, kNight.Dim(0.8f)); canvas.Box(x, y, bw * Clamp01(f->hp / f->maxHp), 12.f, kRed); canvas.Box(x, y + 15.f, bw * Clamp01(f->guard / std::max(f->maxGuard, 1.f)), 5.f, f->Open() ? kSky : kBronze);
 			if (g.duel.boss.id == Boss::PorcelainRegent) { for (int i = 0; i < 3; ++i) { const bool up = g.duel.boss.arm[i] > 0.f; canvas.Disc(x + bw * 0.5f - 30.f + 30.f * static_cast<float>(i), y + 34.f, 7.f, up ? kPaper : kFaint.Dim(0.5f)); } }
 			// The Sand Auditor adds up the volleys she comes through. The last one breaks him.
-			if (g.duel.boss.id == Boss::SandAuditor) { for (int i = 0; i < g.duel.delta.need; ++i) { canvas.Disc(x + bw * 0.5f - 15.f * static_cast<float>(g.duel.delta.need - 1) + 30.f * static_cast<float>(i), y + 34.f, 7.f, i < g.duel.delta.clean ? kSky : kFaint.Dim(0.5f)); } }
+			if (g.duel.boss.id == Boss::SandAuditor) { for (int i = 0; i < g.duel.reed.need; ++i) { canvas.Disc(x + bw * 0.5f - 15.f * static_cast<float>(g.duel.reed.need - 1) + 30.f * static_cast<float>(i), y + 34.f, 7.f, i < g.duel.reed.clean ? kSky : kFaint.Dim(0.5f)); } }
 			if (g.duel.boss.lineT > 0.f) { canvas.Text(w * 0.5f, y - 86.f, 25.f, g.duel.boss.line, (f->Open() ? kSky : kPaper).Dim(Clamp01(g.duel.boss.lineT * 2.5f)), Align::Centre, Face::Body, true); }
 		}
 	}

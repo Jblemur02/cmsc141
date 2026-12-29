@@ -43,7 +43,7 @@ struct Bench
 		Hero& h = d.hero;
 		if (h.warping) { h.pos = Mix(h.warpFrom, h.warpTo, Clamp01(h.warpT / std::max(h.warpSpan, 0.01f))); }
 		// A bench is small enough to run in. Only an arena at work makes her sprint or ride.
-		else { h.pos += (h.vel + Flat(h.push) + in.move * ((in.mounted ? 1500.f : in.sprinting && d.delta.stage > 0 ? 900.f : Tune().runSpeed) * h.control)) * s; }
+		else { h.pos += (h.vel + Flat(h.push) + in.move * ((in.mounted ? 1500.f : in.sprinting && d.reed.stage > 0 ? 900.f : Tune().runSpeed) * h.control)) * s; }
 		in.pace = in.mounted ? 1500.f * Len2D(in.move) : 0.f;
 		if (vz != 0.f || h.pos.z > 0.f)
 		{
@@ -88,7 +88,7 @@ struct Bot
 {
 	float skill = 1.f;      // chance to answer an attack correctly
 	bool useSkills = true;
-	bool useMechanic = true; // takes the opening each arena of DuelDelta.cpp offers, instead of only trading blows
+	bool useMechanic = true; // takes the opening each arena of DuelReed.cpp offers, instead of only trading blows
 	bool rides = true;       // has a horse where one is allowed
 	ab::Rng rng{5};
 	uint64_t decided = 0;
@@ -129,7 +129,7 @@ struct Bot
 				if (t && Dist2D(p.pos, h.pos) - 3000.f < best) { best = Dist2D(p.pos, h.pos) - 3000.f; goal = p.pos; goalR = p.radius; goalId = -1; goalProp = true; }
 			}
 		}
-		if (d.delta.stage == 2 && d.boss.id == Boss::BasketMaker)
+		if (d.reed.stage == 2 && d.boss.id == Boss::BasketMaker)
 		{
 			// Whoever watches the ground finds the one that leaves a wake. Whoever does not takes the nearest.
 			best = 1e9f;
@@ -220,13 +220,13 @@ struct Bot
 		}
 	}
 
-	/** What the ground itself is about to do, in the arenas of DuelDelta.cpp. */
+	/** What the ground itself is about to do, in the arenas of DuelReed.cpp. */
 	template <class Host> void Omens(Host& b, float& soon, bool& dodge, bool& jump, uint64_t& key, ab::Vec3& from)
 	{
 		using namespace ab;
 		Duel& d = b.d;
 		const Hero& h = d.hero;
-		const DeltaFight& e = d.delta;
+		const ReedFight& e = d.reed;
 		if (!d.boss.Active()) { return; }
 		if (useMechanic || d.boss.id != Boss::SandAuditor)
 		{
@@ -269,7 +269,7 @@ struct Bot
 		Duel& d = b.d;
 		const Hero& h = d.hero;
 		HeroInput& in = b.in;
-		const DeltaFight& e = d.delta;
+		const ReedFight& e = d.reed;
 		const auto Go = [&](const Vec3& at, bool fast) { const Vec3 way = Flat(at - h.pos); in.sprinting = fast; in.move = Len2D(way) > 25.f ? Norm(way) : Vec3(); return true; };
 		// Off any mark on the ground first.
 		if (useMechanic || boss.boss != Boss::SandAuditor)
@@ -284,7 +284,7 @@ struct Bot
 		}
 		if (boss.boss == Boss::LockWarden && e.stage == 2)
 		{
-			for (const DeltaFight::Lock& k : e.locks)
+			for (const ReedFight::Lock& k : e.locks)
 			{
 				const Vec3 n = YawDir(k.yaw), door = k.mid + YawRight(k.yaw) * k.side;
 				const float ahead = Dot(Flat(h.pos - k.mid), n), aside = std::fabs(Dot(Flat(h.pos - door), YawRight(k.yaw)));
@@ -333,7 +333,7 @@ struct Bot
 			if (near_ && useMechanic)
 			{
 				const bool close = Dist2D(h.pos, boss.pos) - boss.radius - h.radius < std::min(d.HeroMoveReach(), 400.f);
-				if (d.delta.masked && near_->open && close) { return false; }
+				if (d.reed.masked && near_->open && close) { return false; }
 				const Vec3 off = Norm(Flat(boss.pos - near_->pos));
 				return Go(near_->pos + off * (near_->open ? 120.f : 270.f), true);
 			}

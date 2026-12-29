@@ -1,5 +1,5 @@
 // Reed Delta, Ochre Expanse and Basalt March: six guardians and the six weapons they leave.
-#include "Delta.h"
+#include "Reed.h"
 
 namespace ab
 {
@@ -122,14 +122,14 @@ const std::vector<WeaponDef>& Trophies()
 }
 } // namespace
 
-bool DeltaArm(Weapon w, WeaponDef& d)
+bool ReedArm(Weapon w, WeaponDef& d)
 {
-	if (!DeltaWeapon(w)) { return false; }
+	if (!ReedWeapon(w)) { return false; }
 	d = Trophies()[static_cast<size_t>(w) - static_cast<size_t>(Weapon::SluiceFork)];
 	return true;
 }
 
-bool DeltaAlt(Weapon w, Move& m)
+bool ReedAlt(Weapon w, Move& m)
 {
 	const float end = m.LastHit(), dmg = m.strikes.empty() ? 0.f : m.strikes.back().damage;
 	const int F = SF_Heavy | SF_Finisher;
@@ -150,7 +150,7 @@ bool DeltaAlt(Weapon w, Move& m)
 	return true;
 }
 
-void AddDeltaBosses(std::vector<BossDef>& b)
+void AddReedBosses(std::vector<BossDef>& b)
 {
 	const int U = SF_Unblockable, H = SF_Heavy, L = SF_Low;
 	b.push_back({"lock_warden", "The Lock Warden", "Who sells the river by the hour", Region::ReedDelta,

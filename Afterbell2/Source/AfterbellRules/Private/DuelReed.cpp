@@ -1,6 +1,6 @@
 // Reed Delta, Ochre Expanse and Basalt March: what six guardians do to their arenas, and what their weapons do when awake.
 // Every guardian shrugs off most of a blow until the player has used what the arena offers. Then he stands open for a while.
-#include "Delta.h"
+#include "Reed.h"
 #include <cstring>
 
 namespace ab
@@ -24,7 +24,7 @@ constexpr float kCrackHalf = 18.f, kCrackReach = 1150.f;
 constexpr int kMostKnocks = 8;
 } // namespace
 
-bool Duel::DeltaBegin(Fighter& f, const char* id)
+bool Duel::ReedBegin(Fighter& f, const char* id)
 {
 	const std::vector<BossMove>& all = GetBoss(f.boss).moves;
 	for (size_t i = 0; i < all.size(); ++i) { if (std::strcmp(all[i].move.id, id) == 0) { FoeBegin(f, all[i].move, static_cast<int>(i)); return true; } }
@@ -32,7 +32,7 @@ bool Duel::DeltaBegin(Fighter& f, const char* id)
 }
 
 /** A marked place where something lands `delay` seconds from now. The mark shrinks as it falls. */
-void Duel::DeltaOmen(const Vec3& at, float radius, float delay, float damage, float guard, int flags, int from, const char* tag)
+void Duel::ReedOmen(const Vec3& at, float radius, float delay, float damage, float guard, int flags, int from, const char* tag)
 {
 	AddProp(PropKind::Omen, at, radius, 10.f, 1.f, delay);
 	props.back().t = delay;
@@ -42,45 +42,45 @@ void Duel::DeltaOmen(const Vec3& at, float radius, float delay, float damage, fl
 	later.push_back(l);
 }
 
-void Duel::DeltaStart()
+void Duel::ReedStart()
 {
-	delta = DeltaFight();
+	reed = ReedFight();
 	const Fighter* f = Find(boss.fighter);
-	delta.ear = hero.pos;
+	reed.ear = hero.pos;
 	if (!f) { return; }
-	if (boss.id == Boss::SandAuditor) { delta.need = 3; }
+	if (boss.id == Boss::SandAuditor) { reed.need = 3; }
 	if (boss.id == Boss::CopperHerdsman)
 	{
 		for (int i = 0; i < 7; ++i) { AddProp(PropKind::Beast, f->pos + YawDir(f->yaw + 80.f + 33.f * static_cast<float>(i)) * 270.f, 85.f, 150.f, 1.f, 1e9f, i); props.back().yaw = f->yaw; }
 	}
 }
 
-void Duel::DeltaInput(float dt, const HeroInput& in)
+void Duel::ReedInput(float dt, const HeroInput& in)
 {
-	delta.riding = in.mounted;
+	reed.riding = in.mounted;
 	if (!boss.Active() || boss.id != Boss::CaveListener) { return; }
 	// The host measures how loud her steps are. Without one they are taken from what she is told to do.
 	float loud = in.noise;
 	if (loud <= 0.f && Len2D(in.move) > 0.1f) { loud = in.crouched ? 70.f : in.sprinting ? 950.f : 460.f * Len2D(in.move); }
 	if (hero.act == Act::Attack || hero.act == Act::Awaken || hero.act == Act::Cast) { loud = std::max(loud, 1100.f); }
 	if (hero.act == Act::Dodge) { loud = std::max(loud, 800.f); }
-	delta.masked = false;
-	for (const Prop& p : props) { delta.masked = delta.masked || (p.kind == PropKind::Rubble && p.life > 0.f && Dist2D(p.pos, hero.pos) < kRubbleNoise); }
-	delta.loud = delta.masked ? 0.f : loud;
+	reed.masked = false;
+	for (const Prop& p : props) { reed.masked = reed.masked || (p.kind == PropKind::Rubble && p.life > 0.f && Dist2D(p.pos, hero.pos) < kRubbleNoise); }
+	reed.loud = reed.masked ? 0.f : loud;
 	(void)dt;
 }
 
-void Duel::DeltaRules(Fighter& f, float dt)
+void Duel::ReedRules(Fighter& f, float dt)
 {
-	delta.t += dt;
+	reed.t += dt;
 	switch (boss.id)
 	{
-	case Boss::LockWarden: DeltaLocks(f, dt); break;
-	case Boss::BasketMaker: DeltaBaskets(f, dt); break;
-	case Boss::SandAuditor: DeltaVolleys(f); break;
-	case Boss::CopperHerdsman: DeltaHerd(f, dt); break;
-	case Boss::PillarBearer: DeltaCracks(f, dt); break;
-	case Boss::CaveListener: DeltaStones(f, dt); break;
+	case Boss::LockWarden: ReedLocks(f, dt); break;
+	case Boss::BasketMaker: ReedBaskets(f, dt); break;
+	case Boss::SandAuditor: ReedVolleys(f); break;
+	case Boss::CopperHerdsman: ReedHerd(f, dt); break;
+	case Boss::PillarBearer: ReedCracks(f, dt); break;
+	case Boss::CaveListener: ReedStones(f, dt); break;
 	default: break;
 	}
 	// None of them leaves the circle, however long the leap.
@@ -94,16 +94,16 @@ void Duel::DeltaRules(Fighter& f, float dt)
  * 0 fight, 1 he crosses to the far side, 2 the gates close, 3 a shut gate comes on as a wave.
  * Whoever stands on his side of the water when it shuts has nothing between the two of them.
  */
-void Duel::DeltaLocks(Fighter& f, float dt)
+void Duel::ReedLocks(Fighter& f, float dt)
 {
-	DeltaFight& d = delta;
+	ReedFight& d = reed;
 	const auto Quiet = [&](float pause) { d.locks.clear(); d.stage = 0; d.t = 0.f; d.wait = pause; };
 	const float pause = boss.phase > 0 ? 6.5f : 8.f;
 	if ((d.stage == 1 || d.stage == 2) && !Doing(f, "lock_turn") && !Doing(f, "lock_wheel")) { Quiet(pause); }
 	if (d.stage == 0)
 	{
 		if (!f.Open()) { d.wait -= dt; }
-		if (d.wait > 0.f || f.act != Act::Free || !DeltaBegin(f, "lock_turn")) { return; }
+		if (d.wait > 0.f || f.act != Act::Free || !ReedBegin(f, "lock_turn")) { return; }
 		// The place within reach that leaves the most room between them, without running her over.
 		float best = -1e9f;
 		for (int i = 0; i < 16; ++i)
@@ -130,7 +130,7 @@ void Duel::DeltaLocks(Fighter& f, float dt)
 		const float first = rng.P(0.5f) ? 1.f : -1.f;
 		for (int i = 0; i < count; ++i)
 		{
-			DeltaFight::Lock k;
+			ReedFight::Lock k;
 			k.yaw = DirYaw(n);
 			k.mid = f.pos + n * std::max(dist * (count > 1 ? (i ? 0.34f : 0.67f) : 0.50f), 140.f);
 			k.side = (i ? -first : first) * rng.R(210.f, 400.f);
@@ -142,7 +142,7 @@ void Duel::DeltaLocks(Fighter& f, float dt)
 			k.gap = kGateOpen;
 			d.locks.push_back(k);
 		}
-		DeltaBegin(f, "lock_wheel");
+		ReedBegin(f, "lock_wheel");
 		Emit(Ev::Floor, d.locks[0].mid, n, f.id, 1, d.locks.back().full, "The gates are closing");
 		boss.line = "The gates are closing"; boss.lineT = 2.f;
 		d.stage = 2; d.t = 0.f; d.span = d.locks.back().full;
@@ -154,7 +154,7 @@ void Duel::DeltaLocks(Fighter& f, float dt)
 		bool inside = true;
 		for (size_t i = 0; i < d.locks.size(); ++i)
 		{
-			DeltaFight::Lock& k = d.locks[i];
+			ReedFight::Lock& k = d.locks[i];
 			k.left -= dt;
 			k.gap = kGateOpen * Clamp01(k.left / k.full);
 			const Vec3 n = YawDir(k.yaw);
@@ -176,7 +176,7 @@ void Duel::DeltaLocks(Fighter& f, float dt)
 		}
 		for (size_t i = 0; i < d.locks.size(); ++i)
 		{
-			const DeltaFight::Lock k = d.locks[i];
+			const ReedFight::Lock k = d.locks[i];
 			if (k.left > 0.f || Dot(Flat(hero.pos - k.mid), YawDir(k.yaw)) < 0.f) { continue; }
 			// Shut in her face. The water behind it has to go somewhere.
 			d.locks.assign(1, k);
@@ -192,7 +192,7 @@ void Duel::DeltaLocks(Fighter& f, float dt)
 		return;
 	}
 	if (d.locks.empty()) { Quiet(pause); return; }
-	DeltaFight::Lock& k = d.locks[0];
+	ReedFight::Lock& k = d.locks[0];
 	if (d.t < kSurgeWait) { return; }
 	const Vec3 n = YawDir(k.yaw);
 	const float before = d.surge;
@@ -210,9 +210,9 @@ void Duel::DeltaLocks(Fighter& f, float dt)
 // ---- The Basket Maker
 
 /** 0 fight, 1 she weaves, 2 she is one of the baskets. */
-void Duel::DeltaBaskets(Fighter& f, float dt)
+void Duel::ReedBaskets(Fighter& f, float dt)
 {
-	DeltaFight& d = delta;
+	ReedFight& d = reed;
 	const auto Out = [&](float pause)
 	{
 		for (Prop& p : props) { if (p.kind == PropKind::Basket && p.alive) { p.life = std::min(p.life, p.id == d.truth ? 0.01f : 0.35f); p.open = false; } }
@@ -223,7 +223,7 @@ void Duel::DeltaBaskets(Fighter& f, float dt)
 	if (d.stage == 0)
 	{
 		if (!f.Open()) { d.wait -= dt; }
-		if (d.wait <= 0.f && f.act == Act::Free && DeltaBegin(f, "basket_weave")) { d.stage = 1; d.t = 0.f; }
+		if (d.wait <= 0.f && f.act == Act::Free && ReedBegin(f, "basket_weave")) { d.stage = 1; d.t = 0.f; }
 		return;
 	}
 	if (d.stage == 1)
@@ -272,27 +272,27 @@ void Duel::DeltaBaskets(Fighter& f, float dt)
 	Out(pause);
 	f.guard = f.maxGuard;
 	f.yaw = DirYaw(hero.pos - f.pos);
-	DeltaBegin(f, "basket_spring");
+	ReedBegin(f, "basket_spring");
 }
 
 /** Her cuts against the baskets. The true one is the Basket Maker herself, so only the others answer here. */
-bool Duel::DeltaProp(Prop& p, const Strike& s, const Vec3& from, float yaw, uint32_t serial, float p0, float p1, float reachMul)
+bool Duel::ReedProp(Prop& p, const Strike& s, const Vec3& from, float yaw, uint32_t serial, float p0, float p1, float reachMul)
 {
-	if (!p.alive || p.id == delta.truth || delta.stage != 2 || delta.wrong || p.lastHit == serial || !Touch(s, from, yaw, p0, p1, reachMul, p.pos, p.radius, p.height)) { return false; }
+	if (!p.alive || p.id == reed.truth || reed.stage != 2 || reed.wrong || p.lastHit == serial || !Touch(s, from, yaw, p0, p1, reachMul, p.pos, p.radius, p.height)) { return false; }
 	p.lastHit = serial; p.alive = false; p.life = 0.f;
 	hitStop = std::max(hitStop, 0.03f);
 	const Vec3 at = p.pos;
 	Emit(Ev::PropBroken, at, {}, p.id, static_cast<int>(p.kind), 0.f, "basket");
-	delta.wrong = true;
+	reed.wrong = true;
 	// `p` may move when the list grows, so nothing below touches it.
-	DeltaOmen(at, 240.f, 0.85f, 15.f, 30.f, SF_Heavy, boss.fighter, "thorns");
+	ReedOmen(at, 240.f, 0.85f, 15.f, 30.f, SF_Heavy, boss.fighter, "thorns");
 	return true;
 }
 
 // ---- The Sand Auditor
 
 /** Low arrows fly along the ground and rain falls where she stood. Everything else is aimed like any other shot. */
-bool Duel::DeltaShoot(Fighter& f, const Strike& s)
+bool Duel::ReedShoot(Fighter& f, const Strike& s)
 {
 	if (f.boss != Boss::SandAuditor || !f.mv) { return false; }
 	if (s.flags & SF_Low)
@@ -308,14 +308,14 @@ bool Duel::DeltaShoot(Fighter& f, const Strike& s)
 	}
 	if (std::strcmp(f.mv->id, "audit_rain") != 0) { return false; }
 	Emit(Ev::Volley, hero.pos, {}, f.id);
-	DeltaOmen(hero.pos, 150.f, 0.95f, s.damage * f.hitScale, s.guard, s.flags, f.id, "arrows");
+	ReedOmen(hero.pos, 150.f, 0.95f, s.damage * f.hitScale, s.guard, s.flags, f.id, "arrows");
 	return true;
 }
 
 /** Counts the volleys she comes through unhurt. He can bear only so many before he has to add it all up again. */
-void Duel::DeltaVolleys(Fighter& f)
+void Duel::ReedVolleys(Fighter& f)
 {
-	DeltaFight& d = delta;
+	ReedFight& d = reed;
 	d.need = boss.phase > 0 ? 4 : 3;
 	if (f.Open()) { d.clean = 0; d.entries.clear(); return; }
 	if (f.act == Act::Attack && f.mv && f.serial != d.volley && Volley(*f.mv))
@@ -343,9 +343,9 @@ void Duel::DeltaVolleys(Fighter& f)
 // ---- The Copper Herdsman
 
 /** 0 the herd stands round him, 1 he calls it, 2 it runs, 3 it comes home. */
-void Duel::DeltaHerd(Fighter& f, float dt)
+void Duel::ReedHerd(Fighter& f, float dt)
 {
-	DeltaFight& d = delta;
+	ReedFight& d = reed;
 	d.trampled -= dt;
 	const float pause = boss.phase > 0 ? 5.f : 6.5f;
 	int beasts = 0;
@@ -382,7 +382,7 @@ void Duel::DeltaHerd(Fighter& f, float dt)
 	{
 		Home();
 		if (!f.Open()) { d.wait -= dt; }
-		if (d.wait > 0.f || f.act != Act::Free || !DeltaBegin(f, "herd_call")) { return; }
+		if (d.wait > 0.f || f.act != Act::Free || !ReedBegin(f, "herd_call")) { return; }
 		const Vec3 off = Flat(hero.pos - boss.centre);
 		d.spot = boss.centre - Norm(off, YawDir(f.yaw)) * (boss.radius * 0.62f);
 		d.stage = 1; d.t = 0.f;
@@ -398,13 +398,13 @@ void Duel::DeltaHerd(Fighter& f, float dt)
 		const float to = DirYaw(hero.pos - f.pos);
 		for (int i = 0; i < (boss.phase > 0 ? 2 : 1); ++i)
 		{
-			DeltaFight::Column c;
+			ReedFight::Column c;
 			c.yaw = to + (boss.phase > 0 ? (i ? 52.f : -52.f) : 0.f);
 			c.pos = f.pos + YawDir(c.yaw) * 220.f;
 			c.pace = 420.f;
 			d.columns.push_back(c);
 		}
-		DeltaBegin(f, "herd_lean");
+		ReedBegin(f, "herd_lean");
 		boss.line = "The herd is out"; boss.lineT = 1.8f;
 		Emit(Ev::Floor, f.pos, YawDir(to), f.id, 2, 0.f, "The herd is out");
 		// Long enough to go round it at a gallop on any ground, and only just on foot.
@@ -421,7 +421,7 @@ void Duel::DeltaHerd(Fighter& f, float dt)
 	// The leaders turn after her, but a herd at a run needs room for it.
 	for (size_t i = 0; i < d.columns.size(); ++i)
 	{
-		DeltaFight::Column& c = d.columns[i];
+		ReedFight::Column& c = d.columns[i];
 		c.pace = std::min(c.pace + 700.f * dt, 1050.f);
 		const Vec3 off = Flat(c.pos - boss.centre);
 		const bool edge = Len2D(off) > boss.radius * 0.88f && Dot(off, YawDir(c.yaw)) > 0.f;
@@ -436,7 +436,7 @@ void Duel::DeltaHerd(Fighter& f, float dt)
 	for (Prop& p : props)
 	{
 		if (p.kind != PropKind::Beast || n < 1) { continue; }
-		const DeltaFight::Column& c = d.columns[static_cast<size_t>(p.order % n)];
+		const ReedFight::Column& c = d.columns[static_cast<size_t>(p.order % n)];
 		// Two abreast, each pair where the pair in front has just been.
 		const int place = p.order / n, row = place / 2;
 		const size_t back = static_cast<size_t>(row * 7);
@@ -455,9 +455,9 @@ void Duel::DeltaHerd(Fighter& f, float dt)
 // ---- The Pillar Bearer
 
 /** 0 fight, 1 he drags the pillar, 2 the first cracks widen, 3 a second set opens where the first gaps were. */
-void Duel::DeltaCracks(Fighter& f, float dt)
+void Duel::ReedCracks(Fighter& f, float dt)
 {
-	DeltaFight& d = delta;
+	ReedFight& d = reed;
 	const float pause = boss.phase > 0 ? 6.5f : 8.f;
 	const auto Open = [&](float turn, float span)
 	{
@@ -478,7 +478,7 @@ void Duel::DeltaCracks(Fighter& f, float dt)
 	{
 		if (!f.Open()) { d.wait -= dt; }
 		if (d.wait > 0.f || f.act != Act::Free || (Dist2D(hero.pos, f.pos) > 1000.f && d.wait > -5.f)) { return; }
-		if (DeltaBegin(f, "bearer_crack")) { d.stage = 1; d.t = 0.f; d.stood = 0.f; }
+		if (ReedBegin(f, "bearer_crack")) { d.stage = 1; d.t = 0.f; d.stood = 0.f; }
 		return;
 	}
 	if (d.stage == 1)
@@ -517,9 +517,9 @@ void Duel::DeltaCracks(Fighter& f, float dt)
 // ---- The Cave Listener
 
 /** 0 it hunts, 1 it roars, 2 the roof is coming down and the stones are still loud. */
-void Duel::DeltaStones(Fighter& f, float dt)
+void Duel::ReedStones(Fighter& f, float dt)
 {
-	DeltaFight& d = delta;
+	ReedFight& d = reed;
 	const float dist = Dist2D(hero.pos, f.pos);
 	const Prop* near_ = nullptr;
 	for (const Prop& p : props) { if (p.kind == PropKind::Rubble && p.life > 0.3f && (!near_ || Dist2D(p.pos, f.pos) < Dist2D(near_->pos, f.pos))) { near_ = &p; } }
@@ -541,7 +541,7 @@ void Duel::DeltaStones(Fighter& f, float dt)
 			const float g = probe ? probe->Ground(at + Vec3(0.f, 0.f, 150.f), 500.f) : boss.centre.z;
 			at.z = g > -1e8f ? g : boss.centre.z;
 			const float delay = 1.30f + 0.22f * static_cast<float>(i);
-			DeltaOmen(at, 165.f, delay, 17.f * f.hitScale, 34.f, SF_Unblockable | SF_Heavy, f.id, "stones");
+			ReedOmen(at, 165.f, delay, 17.f * f.hitScale, 34.f, SF_Unblockable | SF_Heavy, f.id, "stones");
 			// It lies there grinding and settling after it has landed.
 			AddProp(PropKind::Rubble, at, 78.f, 110.f, 1.f, delay + (boss.phase > 0 ? 3.4f : 4.8f), i);
 			props.back().open = false; props.back().t = delay;
@@ -551,7 +551,7 @@ void Duel::DeltaStones(Fighter& f, float dt)
 	if (d.stage == 0)
 	{
 		if (!f.Open()) { d.wait -= dt; }
-		if (d.wait <= 0.f && f.act == Act::Free && DeltaBegin(f, "listener_roar")) { d.stage = 1; d.t = 0.f; }
+		if (d.wait <= 0.f && f.act == Act::Free && ReedBegin(f, "listener_roar")) { d.stage = 1; d.t = 0.f; }
 		return;
 	}
 	if (d.stage == 1)
@@ -576,9 +576,9 @@ void Duel::DeltaStones(Fighter& f, float dt)
 // ---- Shared by all six
 
 /** Where a guardian walks when it is not where she is. True when nothing else may move him. */
-bool Duel::DeltaWalk(Fighter& f, float dt)
+bool Duel::ReedWalk(Fighter& f, float dt)
 {
-	DeltaFight& d = delta;
+	ReedFight& d = reed;
 	if (f.boss == Boss::BasketMaker && d.stage == 2) { return true; }
 	if (f.boss == Boss::SandAuditor && f.cool <= 0.f && Dist2D(hero.pos, f.pos) - f.radius > 420.f)
 	{
@@ -604,24 +604,24 @@ bool Duel::DeltaWalk(Fighter& f, float dt)
 	if (f.cool > 0.f) { return true; }
 	bool noisy = false;
 	for (const Prop& p : props) { noisy = noisy || (p.kind == PropKind::Rubble && p.life > 0.3f); }
-	if (d.silent > 2.6f && !noisy) { DeltaBegin(f, "listener_click"); }
+	if (d.silent > 2.6f && !noisy) { ReedBegin(f, "listener_click"); }
 	else { BossChoose(f, dist); }
 	return true;
 }
 
 /** The Listener turns its cuts to the last sound, not to her. */
-void Duel::DeltaAim(const Fighter& f, Vec3& to, float& dist) const
+void Duel::ReedAim(const Fighter& f, Vec3& to, float& dist) const
 {
 	if (f.boss != Boss::CaveListener) { return; }
-	to = Flat(delta.ear - f.pos);
+	to = Flat(reed.ear - f.pos);
 	if (Len2D(to) < 30.f) { to = YawDir(f.yaw) * 30.f; }
 	dist = Len2D(to);
 }
 
-void Duel::DeltaAfter(Fighter& f, const Move& m)
+void Duel::ReedAfter(Fighter& f, const Move& m)
 {
-	if (f.boss == Boss::SandAuditor && Volley(m) && boss.phase > 0 && ++delta.rounds % 2 == 1) { f.cool = 0.03f; } // two entries on one line
-	if (f.boss != Boss::CaveListener || delta.silent < 0.6f || std::strcmp(m.id, "listener_roar") == 0) { return; }
+	if (f.boss == Boss::SandAuditor && Volley(m) && boss.phase > 0 && ++reed.rounds % 2 == 1) { f.cool = 0.03f; } // two entries on one line
+	if (f.boss != Boss::CaveListener || reed.silent < 0.6f || std::strcmp(m.id, "listener_roar") == 0) { return; }
 	for (const Prop& p : props)
 	{
 		if (p.kind != PropKind::Rubble || !p.open || Dist2D(p.pos, f.pos) > 520.f) { continue; }
@@ -632,7 +632,7 @@ void Duel::DeltaAfter(Fighter& f, const Move& m)
 }
 
 /** Stone from below throws a shield up, and then its front is as good as its back. */
-bool Duel::DeltaBare(Fighter& f, const Strike& s)
+bool Duel::ReedBare(Fighter& f, const Strike& s)
 {
 	if ((s.flags & SF_Wave) && f.bare <= 0.f && (f.kind == Foe::Bulwark || f.role == Role::Shield || (f.boss == Boss::SnowMarshal && !f.Open())))
 	{
@@ -644,16 +644,16 @@ bool Duel::DeltaBare(Fighter& f, const Strike& s)
 }
 
 /** What a guardian does to a blow while he is not open, and what a cage adds to it. */
-void Duel::DeltaBite(Fighter& f, const Strike& s, bool echo, float& dmg, float& g, bool& deflect, const char*& why)
+void Duel::ReedBite(Fighter& f, const Strike& s, bool echo, float& dmg, float& g, bool& deflect, const char*& why)
 {
 	if (f.caged > 0.f && !(s.flags & SF_Chain)) { dmg *= 1.3f; }
-	if (!f.IsBoss() || !DeltaBoss(f.boss) || f.Open()) { return; }
+	if (!f.IsBoss() || !ReedBoss(f.boss) || f.Open()) { return; }
 	const bool hand = !echo && !(s.flags & SF_Chain);
 	switch (f.boss)
 	{
 	case Boss::LockWarden: dmg *= 0.42f; g *= 0.8f; why = "The water in front of him takes it"; break;
 	case Boss::BasketMaker:
-		if (delta.stage == 2)
+		if (reed.stage == 2)
 		{
 			dmg *= 1.5f;
 			f.hidden = false; f.aware = true;
@@ -664,13 +664,13 @@ void Duel::DeltaBite(Fighter& f, const Strike& s, bool echo, float& dmg, float& 
 		break;
 	case Boss::SandAuditor: dmg *= 0.45f; g *= 0.6f; why = "He writes the blow off"; break;
 	case Boss::CopperHerdsman:
-		if (delta.stage < 2) { dmg *= 0.25f; g *= 0.4f; deflect = true; why = "A copper flank takes it"; }
-		else if (delta.riding) { dmg *= 0.35f; g *= 0.4f; deflect = true; why = "He turns the saddle cut aside. Get down"; }
-		else if (hand) { ExposeBoss(f, Clamp(delta.span - delta.t + 1.6f, 3.4f, 5.6f), "The herd has left him"); }
+		if (reed.stage < 2) { dmg *= 0.25f; g *= 0.4f; deflect = true; why = "A copper flank takes it"; }
+		else if (reed.riding) { dmg *= 0.35f; g *= 0.4f; deflect = true; why = "He turns the saddle cut aside. Get down"; }
+		else if (hand) { ExposeBoss(f, Clamp(reed.span - reed.t + 1.6f, 3.4f, 5.6f), "The herd has left him"); }
 		break;
 	case Boss::PillarBearer: dmg *= 0.32f; g *= 0.7f; deflect = true; why = "The pillar takes it"; break;
 	case Boss::CaveListener:
-		if (delta.masked && hand) { ExposeBoss(f, boss.phase > 0 ? 5.2f : 4.6f, "It never heard you"); }
+		if (reed.masked && hand) { ExposeBoss(f, boss.phase > 0 ? 5.2f : 4.6f, "It never heard you"); }
 		else { dmg *= 0.42f; g *= 0.7f; why = "It heard that coming"; }
 		break;
 	default: break;
@@ -680,7 +680,7 @@ void Duel::DeltaBite(Fighter& f, const Strike& s, bool echo, float& dmg, float& 
 // ---- The six weapons
 
 /** Cuts that are drawn differently while the weapon is awake. */
-void Duel::DeltaMove(Move& m, bool heavy) const
+void Duel::ReedMove(Move& m, bool heavy) const
 {
 	if (!hero.Awake(Weapon::LedgerBow) || heavy) { return; }
 	// More arrows than can hit. The rest are owed.
@@ -688,7 +688,7 @@ void Duel::DeltaMove(Move& m, bool heavy) const
 }
 
 /** The cut is complete: what each awakening adds to it. */
-void Duel::DeltaCut(const Vec3& fwd)
+void Duel::ReedCut(const Vec3& fwd)
 {
 	const bool big = hero.heavyMove || hero.finisherMove;
 	const float more = ModValue(ModEffect::AwakenDamage, 1.f);
@@ -705,16 +705,16 @@ void Duel::DeltaCut(const Vec3& fwd)
 		Fighter* f = Find(lastHitFoe);
 		if (f && f->Alive() && Dist2D(f->pos, hero.pos) < 720.f)
 		{
-			for (Prop& p : props) { if (p.id == deltaArms.cage) { p.life = 0.f; } }
-			if (Fighter* old = Find(deltaArms.cageFoe)) { old->caged = 0.f; }
+			for (Prop& p : props) { if (p.id == reedArms.cage) { p.life = 0.f; } }
+			if (Fighter* old = Find(reedArms.cageFoe)) { old->caged = 0.f; }
 			f->caged = f->IsBoss() ? 2.2f : 3.4f;
-			deltaArms.cageFoe = f->id; deltaArms.cageHits = 0; deltaArms.cageT = 0.4f;
-			deltaArms.cage = AddProp(PropKind::Cage, f->pos, f->radius + 62.f, std::min(f->height + 30.f, 330.f), 1.f, f->caged, f->id);
+			reedArms.cageFoe = f->id; reedArms.cageHits = 0; reedArms.cageT = 0.4f;
+			reedArms.cage = AddProp(PropKind::Cage, f->pos, f->radius + 62.f, std::min(f->height + 30.f, 330.f), 1.f, f->caged, f->id);
 			if (!f->IsBoss()) { FoeEnter(*f, Act::Reel, f->elite ? 1.9f : f->caged); }
 			Emit(Ev::Chain, hero.pos, f->pos, f->id, 2, 0.f, "cage");
 		}
 	}
-	if (hero.Awake(Weapon::LedgerBow) && hero.heavyMove) { DeltaCall(); }
+	if (hero.Awake(Weapon::LedgerBow) && hero.heavyMove) { ReedCall(); }
 	if (hero.Awake(Weapon::HerdCrook) && hero.heavyMove)
 	{
 		Fighter* f = Find(lockId);
@@ -731,7 +731,7 @@ void Duel::DeltaCut(const Vec3& fwd)
 			}
 			else
 			{
-				DeltaArms::Driven& r = deltaArms.driven;
+				ReedArms::Driven& r = reedArms.driven;
 				r.id = f->id; r.t = 1.1f; r.met.clear(); r.dir = fwd;
 				r.force = (charging ? 48.f : 32.f) * more;
 				FoeEnter(*f, Act::Reel, 1.3f);
@@ -756,7 +756,7 @@ void Duel::DeltaCut(const Vec3& fwd)
 }
 
 /** One of her hits has landed, by whatever way. */
-void Duel::DeltaLanded(Fighter& f, const Strike& s, const Vec3& dir, uint32_t serial, bool echo)
+void Duel::ReedLanded(Fighter& f, const Strike& s, const Vec3& dir, uint32_t serial, bool echo)
 {
 	if (s.flags & SF_Chain) { return; }
 	if ((s.flags & SF_Wake) && !(s.flags & SF_Low))
@@ -764,33 +764,33 @@ void Duel::DeltaLanded(Fighter& f, const Strike& s, const Vec3& dir, uint32_t se
 		f.wet = std::max(f.wet, 6.f);
 		if (f.light && !f.IsBoss() && f.hp > 0.f)
 		{
-			if (deltaArms.wave != serial) { deltaArms.wave = serial; deltaArms.floated = 0; }
+			if (reedArms.wave != serial) { reedArms.wave = serial; reedArms.floated = 0; }
 			FoeEnter(f, Act::Lifted, 2.1f);
 			if (f.afloat <= 0.f) { f.keel = f.pos.z; }
 			f.afloat = 2.1f; f.drift = dir * 330.f;
-			TrialMark(Weapon::SluiceFork, ++deltaArms.floated);
+			TrialMark(Weapon::SluiceFork, ++reedArms.floated);
 		}
 		return;
 	}
 	if (echo || (s.flags & SF_Spirit)) { return; }
-	if (f.caged > 0.f && f.id == deltaArms.cageFoe) { TrialMark(Weapon::ReedWhip, ++deltaArms.cageHits); }
+	if (f.caged > 0.f && f.id == reedArms.cageFoe) { TrialMark(Weapon::ReedWhip, ++reedArms.cageHits); }
 	if (hero.Awake(Weapon::HollowPicks) && hero.act == Act::Attack)
 	{
-		if (deltaArms.knockFoe != f.id && deltaArms.knocks > 0) { DeltaKnock(); }
-		deltaArms.knockFoe = f.id;
-		deltaArms.knocks = std::min(deltaArms.knocks + 1, kMostKnocks);
+		if (reedArms.knockFoe != f.id && reedArms.knocks > 0) { ReedKnock(); }
+		reedArms.knockFoe = f.id;
+		reedArms.knocks = std::min(reedArms.knocks + 1, kMostKnocks);
 		// A full count answers at once. Short of that it waits for the next blow.
-		deltaArms.knockT = deltaArms.knocks >= kMostKnocks ? 0.28f : 1.05f;
-		Emit(Ev::Mark, f.pos + Vec3(0.f, 0.f, 20.f), {}, f.id, deltaArms.knocks, static_cast<float>(kMostKnocks), "knock");
+		reedArms.knockT = reedArms.knocks >= kMostKnocks ? 0.28f : 1.05f;
+		Emit(Ev::Mark, f.pos + Vec3(0.f, 0.f, 20.f), {}, f.id, reedArms.knocks, static_cast<float>(kMostKnocks), "knock");
 	}
 }
 
 /** Every knock that is still in the rock comes out. */
-void Duel::DeltaKnock()
+void Duel::ReedKnock()
 {
-	const Fighter* f = Find(deltaArms.knockFoe);
-	const int n = deltaArms.knocks;
-	deltaArms.knocks = 0; deltaArms.knockFoe = -1; deltaArms.knockT = 0.f;
+	const Fighter* f = Find(reedArms.knockFoe);
+	const int n = reedArms.knocks;
+	reedArms.knocks = 0; reedArms.knockFoe = -1; reedArms.knockT = 0.f;
 	if (n < 2 || !f) { return; }
 	Later l;
 	l.t = 0.01f; l.hero = true; l.pos = f->pos; l.yaw = hero.yaw; l.serial = nextSerial++; l.tag = "eknock";
@@ -800,28 +800,28 @@ void Duel::DeltaKnock()
 	TrialMark(Weapon::HollowPicks, n);
 }
 
-void Duel::DeltaMiss(const Shot& s)
+void Duel::ReedMiss(const Shot& s)
 {
-	if (!hero.Awake(Weapon::LedgerBow) || s.wave || s.spirit || s.echo || deltaArms.debts.size() >= 12) { return; }
-	DeltaArms::Debt b;
+	if (!hero.Awake(Weapon::LedgerBow) || s.wave || s.spirit || s.echo || reedArms.debts.size() >= 12) { return; }
+	ReedArms::Debt b;
 	// It hangs where it stopped, but never so far off that nobody could see it come back.
 	const Vec3 off = Flat(s.pos - hero.pos);
 	b.from = hero.pos + Norm(off, YawDir(hero.yaw)) * std::min(Len2D(off), 1500.f);
-	b.from.z = hero.pos.z + 150.f + 26.f * static_cast<float>(deltaArms.debts.size() % 4);
+	b.from.z = hero.pos.z + 150.f + 26.f * static_cast<float>(reedArms.debts.size() % 4);
 	b.pos = b.was = b.from;
-	deltaArms.debts.push_back(b);
-	Emit(Ev::Mark, b.from, {}, -1, static_cast<int>(deltaArms.debts.size()), 12.f, "debt");
+	reedArms.debts.push_back(b);
+	Emit(Ev::Mark, b.from, {}, -1, static_cast<int>(reedArms.debts.size()), 12.f, "debt");
 }
 
 /** All that is owed, at once, on whoever is in front of her. */
-void Duel::DeltaCall()
+void Duel::ReedCall()
 {
 	const Fighter* f = Find(lockId);
 	if (!f || !f->Alive()) { f = Find(PickTarget(hero.pos, hero.yaw, 2600.f)); }
 	if (!f) { return; }
 	int n = 0;
-	deltaArms.settled = 0;
-	for (DeltaArms::Debt& b : deltaArms.debts)
+	reedArms.settled = 0;
+	for (ReedArms::Debt& b : reedArms.debts)
 	{
 		if (b.loose) { continue; }
 		b.loose = true; b.target = f->id; b.t = -0.06f * static_cast<float>(n++);
@@ -831,18 +831,18 @@ void Duel::DeltaCall()
 }
 
 /** The awakening is over. `call` sends home what is still owed. */
-void Duel::DeltaRest(bool call)
+void Duel::ReedRest(bool call)
 {
-	if (call && hero.act != Act::Dead) { DeltaCall(); }
-	DeltaKnock();
+	if (call && hero.act != Act::Dead) { ReedCall(); }
+	ReedKnock();
 	for (Prop& p : props) { if (p.kind == PropKind::Cage) { p.life = std::min(p.life, 0.05f); } }
-	if (Fighter* f = Find(deltaArms.cageFoe)) { f->caged = 0.f; }
-	deltaArms.cage = deltaArms.cageFoe = -1;
-	for (size_t i = deltaArms.debts.size(); i-- > 0;) { if (!deltaArms.debts[i].loose) { deltaArms.debts.erase(deltaArms.debts.begin() + static_cast<std::ptrdiff_t>(i)); } }
+	if (Fighter* f = Find(reedArms.cageFoe)) { f->caged = 0.f; }
+	reedArms.cage = reedArms.cageFoe = -1;
+	for (size_t i = reedArms.debts.size(); i-- > 0;) { if (!reedArms.debts[i].loose) { reedArms.debts.erase(reedArms.debts.begin() + static_cast<std::ptrdiff_t>(i)); } }
 }
 
 /** Whatever the weapons have set going, awake or not. */
-void Duel::DeltaTick(float dt)
+void Duel::ReedTick(float dt)
 {
 	for (Fighter& f : foes)
 	{
@@ -856,8 +856,8 @@ void Duel::DeltaTick(float dt)
 		f.push = f.drift + Vec3(0.f, 0.f, Clamp((ride - f.pos.z) * 6.f, -260.f, 620.f));
 		f.drift = f.drift * std::exp(-0.9f * dt);
 	}
-	DeltaArms& a = deltaArms;
-	if (a.knocks > 0 && (a.knockT -= dt) <= 0.f) { DeltaKnock(); }
+	ReedArms& a = reedArms;
+	if (a.knocks > 0 && (a.knockT -= dt) <= 0.f) { ReedKnock(); }
 	if (a.cageFoe >= 0)
 	{
 		Fighter* f = Find(a.cageFoe);
@@ -896,7 +896,7 @@ void Duel::DeltaTick(float dt)
 			}
 		}
 	}
-	for (DeltaArms::Debt& b : a.debts)
+	for (ReedArms::Debt& b : a.debts)
 	{
 		if (!b.loose) { continue; }
 		b.t += dt;
@@ -911,6 +911,6 @@ void Duel::DeltaTick(float dt)
 		b.t = b.span + 1.f;
 		if (HurtFoe(*f, Blow(100.f, 17.f * ModValue(ModEffect::AwakenDamage, 1.f), 7.f, SF_Chain, 60.f), b.from, nextSerial++, 0, false, 1.f, 1.f)) { TrialMark(Weapon::LedgerBow, ++a.settled); }
 	}
-	a.debts.erase(std::remove_if(a.debts.begin(), a.debts.end(), [](const DeltaArms::Debt& b) { return b.loose && b.t > b.span; }), a.debts.end());
+	a.debts.erase(std::remove_if(a.debts.begin(), a.debts.end(), [](const ReedArms::Debt& b) { return b.loose && b.t > b.span; }), a.debts.end());
 }
 } // namespace ab

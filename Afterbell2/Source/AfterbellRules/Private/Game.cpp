@@ -251,7 +251,7 @@ void Game::Arrive()
 
 bool Game::BossReady(Boss b) const
 {
-	if (b != Boss::Count && !GetBoss(b).built) { return false; }
+	if (b != Boss::Count && (!GetBoss(b).built || !world->arenas[static_cast<int>(b)].Open())) { return false; }
 	if (b == Boss::GateSculptor) { return prog.OuterBells() >= 5; }
 	if (b == Boss::LastFerryman) { return prog.OuterBells() >= 5 && prog.Has(Boss::GateSculptor); }
 	return b != Boss::Count;

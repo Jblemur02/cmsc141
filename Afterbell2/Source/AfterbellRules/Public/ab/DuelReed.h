@@ -5,9 +5,9 @@
 namespace ab
 {
 /** What the arenas of the first six guardians of the far shore are doing. Only the duel writes it: pictures, sounds and bots read it. */
-struct DeltaFight
+struct ReedFight
 {
-	int stage = 0;                   // 0 is an ordinary exchange. The others belong to each guardian, see DuelDelta.cpp
+	int stage = 0;                   // 0 is an ordinary exchange. The others belong to each guardian, see DuelReed.cpp
 	float t = 0.f;                   // seconds in that stage
 	float wait = 6.f;                // seconds until the next one may begin
 	float span = 0.f;                // how long this one lasts
@@ -50,7 +50,7 @@ struct DeltaFight
 };
 
 /** What the six weapons of those guardians have started and not finished. */
-struct DeltaArms
+struct ReedArms
 {
 	/** An arrow that missed. Once called in it flies `from` to its target along an arc. */
 	struct Debt { Vec3 from, pos, was; float t = 0.f, span = 0.f; int target = -1; bool loose = false; };
