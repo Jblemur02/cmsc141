@@ -665,8 +665,9 @@ def main(rebuild_map=False, only=()):
         say("materials ready")
         save()
     if want("kit"):
-        say("%d kit meshes" % bake.bake_kit())
-        save()
+        for first in range(0, bake.piece_count(), 4):
+            say("%d kit meshes from number %d" % (bake.bake_kit(first, first + 3), first))
+            save()
     if want("figures"):
         say("%d figure and gear meshes" % bake.bake_figures())
     if want("sky") and not bake.bake_sky():

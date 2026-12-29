@@ -365,7 +365,7 @@ Vec3 Builder::Slope::At(float u, float v) const
 {
 	const float a = std::fabs(u), low = 1.f - v, tip = std::pow(a, 7.f) * low * low * low;
 	const float x = u * Lerp(half0, half1, v) + (u < 0.f ? -1.f : 1.f) * flare * tip, d = Lerp(dist0, dist1, v) + flare * tip;
-	return eave + along * x + out * d + Vec3(0.f, 0.f, rise * std::pow(v, bend) + lift * std::pow(a, 5.f) * low * low);
+	return eave + along * x + out * d + Vec3(0.f, 0.f, rise * std::pow(std::max(v, 0.f), bend) + lift * std::pow(a, 5.f) * low * low);
 }
 
 /** Clay tiles on one slope: half-round covers over shallow pans, stepped like scales, with round eave ends and drip tiles. */
@@ -471,7 +471,7 @@ void Builder::Tiles(const Slope& s)
 				else
 				{
 					// Drip tile: a pointed tongue below the eave.
-					const auto Tongue = [&](int j) { const float w = static_cast<float>(j) / static_cast<float>(kPan); return lo[j] + d * 0.6f - Vec3(0.f, 0.f, 2.f + 9.f * std::pow(std::sin(kPi * w), 0.8f)); };
+					const auto Tongue = [&](int j) { const float w = static_cast<float>(j) / static_cast<float>(kPan); return lo[j] + d * 0.6f - Vec3(0.f, 0.f, 2.f + 9.f * std::pow(std::max(std::sin(kPi * w), 0.f), 0.8f)); };
 					const Vec3 e = Norm(Flat(d));
 					Put(clay, {lo[i], lo[i + 1], Tongue(i + 1)}, {e, e, e}, {q[0], q[1], Vec2{q[1].x, q[1].y + 0.05f}});
 					Put(clay, {lo[i], Tongue(i + 1), Tongue(i)}, {e, e, e}, {q[0], Vec2{q[1].x, q[1].y + 0.05f}, Vec2{q[0].x, q[0].y + 0.05f}});

@@ -242,6 +242,8 @@ public:
 	UPROPERTY(EditAnywhere, Category="Presentation") TObjectPtr<UAbPresentation> Presentation;
 
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TObjectPtr<UStaticMesh>> Pieces;
+	/** What each mesh was last made from, so that a repeat only makes what changed. */
+	UPROPERTY() TMap<FName, uint32> Stamps;
 	/** Shared numbers that every surface reads: rain, wetness, wind and the sky's colours. */
 	UPROPERTY(EditAnywhere, Category="Baked") TObjectPtr<UMaterialParameterCollection> Weather;
 	/** Sky, rain, snow. */

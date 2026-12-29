@@ -66,10 +66,31 @@ template <class T> void SetNanite(T* Mesh, bool bOn)
 	else { Mesh->NaniteSettings.bEnabled = bOn; }
 }
 
+/** Everything a mesh is made of, as one number. A mesh whose number has not changed is left as it is. */
+uint32 Stamp(const TArray<FPart>& Parts, const std::vector<ab::Hull>* Hulls, ESolid Solid, bool bNanite)
+{
+	uint32 H = HashCombine(static_cast<uint32>(Solid) * 2u + (bNanite ? 1u : 0u), 3u);
+	for (const FPart& P : Parts)
+	{
+		H = FCrc::StrCrc32(*P.Slot.ToString(), H);
+		H = FCrc::StrCrc32(P.Material ? *P.Material->GetPathName() : TEXT("none"), H);
+		H = FCrc::MemCrc32(P.Corners.GetData(), static_cast<int32>(P.Corners.Num() * sizeof(FCorner)), H);
+		H = FCrc::MemCrc32(P.Faces.GetData(), static_cast<int32>(P.Faces.Num() * sizeof(uint32)), H);
+	}
+	if (Hulls) { for (const ab::Hull& Each : *Hulls) { H = FCrc::MemCrc32(Each.pts.data(), static_cast<int32>(Each.pts.size() * sizeof(ab::Vec3)), H); } }
+	return H;
+}
+
 UStaticMesh* MakeMesh(const FString& Folder, const FString& Name, const TArray<FPart>& Parts, const std::vector<ab::Hull>* Hulls, ESolid Solid, bool bNanite)
 {
 	bool bNew = false;
 	UStaticMesh* Mesh = Asset<UStaticMesh>(Folder, Name, bNew);
+	UAbCatalogue* Book = UAbBakeLibrary::Catalogue();
+	const uint32 Now = Stamp(Parts, Hulls, Solid, bNanite);
+	const uint32* Then = Book->Stamps.Find(FName(*Name));
+	if (!bNew && Then && *Then == Now) { return Mesh; }
+	Book->Stamps.Add(FName(*Name), Now);
+	Touch(Book);
 	Mesh->PreEditChange(nullptr);
 	Mesh->SetNumSourceModels(1);
 	FMeshBuildSettings& Build = Mesh->GetSourceModel(0).BuildSettings;
@@ -298,12 +319,13 @@ int32 UAbBakeLibrary::BakeTables()
 	return Count;
 }
 
-int32 UAbBakeLibrary::BakeKit()
+int32 UAbBakeLibrary::PieceCount() { return ab::kPieces; }
+int32 UAbBakeLibrary::BakeKit(int32 First, int32 Last)
 {
 	UAbCatalogue* Book = Catalogue();
 	Book->Pieces.SetNum(ab::kPieces);
 	int32 Count = 0;
-	for (int32 I = 0; I < ab::kPieces; ++I)
+	for (int32 I = FMath::Max(First, 0); I <= Last && I < ab::kPieces; ++I)
 	{
 		const ab::KitMesh Kit = ab::MakeFine(static_cast<ab::Piece>(I));
 		// Water, lava and mirrors move or reflect in their materials. Everything else is solid architecture, which suits Nanite.

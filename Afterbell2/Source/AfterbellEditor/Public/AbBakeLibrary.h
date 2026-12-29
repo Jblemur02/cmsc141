@@ -24,7 +24,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static FString BakeSkills(const FString& JsonFile);
 	/** Weapons, attacks, transformations, foes, bosses, encounters, tuning and regional looks. Existing assets keep their values. */
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 BakeTables();
-	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 BakeKit();
+	/** Pieces First to Last. Meshes that have not changed since the last time are kept. */
+	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 BakeKit(int32 First, int32 Last);
+	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 PieceCount();
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static int32 BakeFigures();
 	/** The sky dome, and the rain and snow that wrap round the camera. */
 	UFUNCTION(BlueprintCallable, Category="Afterbell Bake") static bool BakeSky();
