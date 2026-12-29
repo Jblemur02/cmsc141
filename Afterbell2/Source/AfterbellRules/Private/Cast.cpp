@@ -218,6 +218,28 @@ void Cast::Tick(float dt, const Game& g)
 		++i;
 	}
 
+	// What holds the Keel Eater: a chain from every post that still stands to the iron round his chest.
+	if (g.duel.boss.chained)
+	{
+		for (const Fighter& f : g.duel.foes)
+		{
+			const Body* b = f.IsBoss() && f.boss == Boss::KeelEater && f.act != Act::Dead ? Find(kFoeKey + f.id) : nullptr;
+			if (!b) { continue; }
+			const Frame3 chest = b->anim.World(Joint::Chest);
+			const float size = GetFigure(b->look).scale;
+			int n = 0;
+			for (const Prop& p : g.duel.props)
+			{
+				if (p.kind != PropKind::ChainLink || !p.alive || p.life <= 0.f) { continue; }
+				const Vec3 post = p.pos + Vec3(0.f, 0.f, p.height * 0.62f), to = post - chest.pos;
+				const Vec3 side = Norm(Vec3(Dot(to, chest.m.x) / 21.f, Dot(to, chest.m.y) / 27.f, 0.f), {1.f, 0.f, 0.f});
+				const Vec3 ring = chest.Apply(Vec3(side.x * 21.f, side.y * 27.f, 16.f) * size);
+				Chain(post, ring, std::max(Len(ring - post) * 1.04f, 1000.f), p.pos.z, kGhostKey - 150000 + n * 64, models);
+				++n;
+			}
+		}
+	}
+
 	// Reins run past the neck to her hands, or lie over it when nobody holds them.
 	for (const std::unique_ptr<Body>& p : bodies)
 	{
@@ -230,13 +252,36 @@ void Cast::Tick(float dt, const Game& g)
 			const float side = i ? 1.f : -1.f;
 			const Vec3 bit = h.On(HB::Head, {s.bit.x, side * s.bit.y, s.bit.z});
 			const bool held = rider && (i == 0 || !rider->pose.armed);
-			const Vec3 end = held ? rider->anim.World(i ? Joint::HandR : Joint::HandL).Apply({0.f, 0.f, -7.f}) : rider ? rider->anim.World(Joint::HandL).Apply({0.f, 0.f, -7.f}) : h.On(HB::Chest, s.horn + Vec3(-3.f, side * 1.5f, 2.f));
+			const Vec3 end = held ? rider->anim.Rein(i == 0) : rider ? rider->anim.Rein(true) : h.On(HB::Chest, s.horn + Vec3(-3.f, side * 1.5f, 2.f));
 			const Vec3 past = h.On(HB::Neck2, Mix(s.neck[1], s.neck[2], 0.4f) + Vec3(0.f, side * 15.f, rider ? 2.f : -7.f)), pull = past * 2.f - (bit + end) * 0.5f;
 			Ribbon& r = p->rein[i];
 			r.width = 2.2f; r.p.resize(13);
 			for (size_t k = 0; k < r.p.size(); ++k) { const float t = static_cast<float>(k) / 12.f, u = 1.f - t; r.p[k] = bit * (u * u) + pull * (2.f * u * t) + end * (t * t); }
 		}
 	}
+}
+
+void Cast::Chain(const Vec3& from, const Vec3& to, float length, float floor, int key, std::vector<Model>& out)
+{
+	const float span = Len(to - from);
+	if (span < 1.f) { return; }
+	// A shallow arc is longer than its chord by 8/3 of the sag squared over the span.
+	const float sag = std::sqrt(std::max(length - span, 0.f) * span * 0.375f);
+	constexpr float kScale = 1.7f, kRun = kChainRun * kScale;
+	constexpr int kFine = 64;
+	const float low = floor + 7.f;
+	Vec3 last = from, at = from;
+	float left = kRun;
+	int n = 0;
+	const auto Lay = [&](const Vec3& a, const Vec3& b) { const Vec3 d = b - a; out.push_back({key + n, true, static_cast<int>(Gear::AnchorChain), a, {std::atan2(d.z, Len2D(d)) / kDeg, DirYaw(d), 0.f}, {Len(d) / kChainRun, kScale, kScale}, Veil::None}); ++n; };
+	for (int i = 1; i <= kFine && n < 40; ++i)
+	{
+		const float t = static_cast<float>(i) / static_cast<float>(kFine);
+		Vec3 next = Mix(from, to, t); next.z = std::max(next.z - 4.f * sag * t * (1.f - t), std::min(low, next.z));
+		while (Len(next - at) >= left && n < 40) { at = at + Norm(next - at) * left; Lay(last, at); last = at; left = kRun; }
+		left -= Len(next - at); at = next;
+	}
+	if (Len(to - last) > 12.f && n < 40) { Lay(last, to); }
 }
 
 void Cast::Cloth(const Ribbon& r, MeshPart& out)

@@ -42,16 +42,37 @@ int main(int argc, char** argv)
 		for (int i = 0; i < kLooks; ++i) { if (who == GetFigure(static_cast<Look>(i)).id) { look = i; } }
 		const FigureDef& d = GetFigure(static_cast<Look>(look)); std::FILE* f = std::fopen(argv[1], "w"); if (!f) { return 1; }
 		const WeaponDef& w = GetWeapon(Weapon::Refrain);
+		const auto Put = [f, &d](const Frame3& x) { const Vec3 p = x.pos * (1.f / d.scale); for (const Vec3& v : {p, x.m.x, x.m.y, x.m.z}) { std::fprintf(f, " %.4f %.4f %.4f", static_cast<double>(v.x), static_cast<double>(v.y), static_cast<double>(v.z)); } };
 		const auto Line = [&](const char* name, PoseInput in)
 		{
 			Animator a; a.Reset(static_cast<Look>(look)); in.off = d.off; in.hands = d.hands; const float t = in.t, g = in.gaitT;
-			for (float s = 0.f; s < 1.f; s += 1.f / 60.f) { in.t = std::max(0.f, t - 1.f + s); in.gaitT = std::max(0.f, g - 1.f + s); a.Tick(1.f / 60.f, in); }
-			std::array<Frame3, kBones> b; for (int j = 0; j < kMainBones; ++j) { b[static_cast<size_t>(j)] = a.joints[static_cast<size_t>(j)]; } HalfBones(b);
+			const float want[3] = {in.arms[0], in.arms[1], in.arms[2]};
+			for (float s = 0.f; s < 1.f; s += 1.f / 60.f) { in.t = std::max(0.f, t - 1.f + s); in.gaitT = std::max(0.f, g - 1.f + s); for (int k = 0; k < 3; ++k) { in.arms[k] = s < 0.1f ? 1.f : want[k]; } a.Tick(1.f / 60.f, in); }
 			std::fprintf(f, "%s", name);
-			const auto Put = [f, &d](const Frame3& x) { const Vec3 p = x.pos * (1.f / d.scale); for (const Vec3& v : {p, x.m.x, x.m.y, x.m.z}) { std::fprintf(f, " %.4f %.4f %.4f", static_cast<double>(v.x), static_cast<double>(v.y), static_cast<double>(v.z)); } };
-			for (const Frame3& x : b) { Put(x); } Put(a.joints[static_cast<size_t>(Joint::Grip)]); std::fprintf(f, "\n");
+			if (d.giant) { std::array<Frame3, kGiantBones> b; a.Bones(b); for (const Frame3& x : b) { Put(x); } }
+			else { std::array<Frame3, kBones> b; for (int j = 0; j < kMainBones; ++j) { b[static_cast<size_t>(j)] = a.joints[static_cast<size_t>(j)]; } HalfBones(b); for (const Frame3& x : b) { Put(x); } }
+			Put(a.joints[static_cast<size_t>(Joint::Grip)]); if (d.giant) { Put(a.joints[static_cast<size_t>(Joint::GripL)]); } std::fprintf(f, "\n");
 		};
-		PoseInput in; in.main = d.main; in.armed = true; Line("idle", in);
+		if (d.giant)
+		{
+			// The guardian's own moves: the warning and the blow of each, then hurt, open, armless and dead.
+			std::FILE* g = std::fopen((std::string(argv[1]) + ".gear").c_str(), "w"); if (!g) { return 1; }
+			const auto Model = [g](int at, const KitMesh& k) { for (const MeshPart& p : k.parts) { const PaintDef& c = GetPaint(p.mat); const std::string set = c.set; const float k = set == "Bronze" ? 0.36f : set == "Rock" || set == "Blocks" ? 0.34f : set == "Timber" || set == "Bark" ? 0.2f : 0.7f; std::fprintf(g, "%d %.3f %.3f %.3f %zu %zu", at, static_cast<double>(c.r * k), static_cast<double>(c.g * k), static_cast<double>(c.b * k), p.pos.size(), p.idx.size() / 3); for (const Vec3& v : p.pos) { std::fprintf(g, " %.2f %.2f %.2f", static_cast<double>(v.x), static_cast<double>(v.y), static_cast<double>(v.z)); } for (const uint32_t i : p.idx) { std::fprintf(g, " %u", i); } std::fprintf(g, "\n"); } };
+			if (d.main != Gear::None) { Model(kGiantBones, GetGear(d.main)); } if (d.off != Gear::None) { Model(kGiantBones + 1, GetGear(d.off)); }
+			for (int i = 0; i < kGiantBones; ++i) { if (BoneJoint(i) != Joint::Count) { Model(i, d.parts[static_cast<size_t>(BoneJoint(i))]); } }
+			std::fclose(g);
+			PoseInput in; in.main = d.main; in.off = d.off; in.hands = d.hands; Line("idle", in); in.vent = 1.f; if (d.lid.x != 0.f) { Line("vent", in); } in.vent = 0.f; in.vel = {190.f * d.scale, 0.f, 0.f}; Line("walk", in); in.vel = {};
+			for (int b = 0; b < kBosses; ++b)
+			{
+				if (LookOf(static_cast<Boss>(b)) != static_cast<Look>(look)) { continue; }
+				for (const BossMove& m : GetBoss(static_cast<Boss>(b)).moves) { in.act = Act::Attack; in.move = &m.move; in.lefty = d.main == Gear::MasonHammer && m.move.clip == Clip::Thrust; in.t = m.move.FirstHit() * 0.68f; Line((std::string(m.move.id) + "_1").c_str(), in); in.t = m.move.FirstHit() + 0.05f; Line((std::string(m.move.id) + "_2").c_str(), in); }
+			}
+			in.act = Act::Exposed; in.move = nullptr; in.t = 1.f; in.hold = 3.f; in.vent = 1.f; Line("exposed", in);
+			if (d.arms > 2) { in.arms[2] = 0.f; Line("broken_1", in); in.act = Act::Free; in.arms[1] = 0.f; Line("broken_2", in); in.arms[0] = 0.f; Line("broken_3", in); for (float& v : in.arms) { v = 1.f; } }
+			in.act = Act::Dead; in.t = 1.2f; Line("dead", in);
+			std::fclose(f); return 0;
+		}
+		PoseInput in; in.main = d.main; in.off = d.off; in.hands = d.hands; in.armed = true; Line("idle", in);
 		in.main = Gear::None; Line("empty", in); in.main = d.main;
 		in.vel = {170.f, 0.f, 0.f}; Line("walk", in); in.vel = {620.f, 0.f, 0.f}; Line("run", in); in.vel = {};
 		in.act = Act::Guard; in.t = 0.6f; Line("guard", in);

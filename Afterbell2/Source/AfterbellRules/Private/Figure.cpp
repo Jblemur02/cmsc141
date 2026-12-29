@@ -6,7 +6,7 @@ namespace ab
 namespace
 {
 constexpr int kStanceFloats = static_cast<int>(sizeof(Stance) / sizeof(float));
-static_assert(sizeof(Stance) == sizeof(float) * (12 * 3 + 8));
+static_assert(sizeof(Stance) == sizeof(float) * (14 * 3 + 8));
 Stance Blend(const Stance& a, const Stance& b, float t)
 {
 	Stance r;
@@ -57,6 +57,29 @@ Mat3 Half(const Mat3& a, const Mat3& b)
 float StrideLength(float speed) { return Lerp(Lerp(70.f, 122.f, Smooth(30.f, 180.f, speed)), 262.f, Smooth(180.f, 620.f, speed)); }
 Vec3 Dir(float yaw, float pitch) { return {std::cos(pitch * kDeg) * std::cos(yaw * kDeg), std::cos(pitch * kDeg) * std::sin(yaw * kDeg), std::sin(pitch * kDeg)}; }
 bool Shieldy(Gear g) { return g == Gear::FrostShield; }
+/** Part of the way from one frame's turn to another's. */
+Mat3 Toward(const Mat3& a, const Mat3& b, float t)
+{
+	// Through the middle, so that neither half turns further than a right angle.
+	const Mat3 h = Half(a, b), &from = t < 0.5f ? a : h, &to = t < 0.5f ? h : b;
+	const float u = t < 0.5f ? t * 2.f : t * 2.f - 1.f;
+	Mat3 m;
+	m.z = Norm(Mix(from.z, to.z, u), to.z);
+	m.y = Norm(Cross(m.z, Mix(from.x, to.x, u)), to.y);
+	m.x = Cross(m.y, m.z);
+	return m;
+}
+/** Closes a hand round something that runs along `blade`. */
+void Grasp(Mat3& h, const Vec3& blade, bool left)
+{
+	const Vec3 down = -h.z;
+	h.y = Norm(blade) * (left ? 1.f : -1.f);
+	h.z = -Norm(down - h.y * Dot(down, h.y), {0.f, 0.f, -1.f});
+	h.x = Cross(h.y, h.z);
+}
+constexpr Vec3 kPalm{-4.f, 0.f, -8.f};
+/** The held thing that belongs to a closed hand. */
+Frame3 InHand(const Frame3& hand, bool left, float size) { return {Hold(hand.m.y * (left ? 1.f : -1.f), -hand.m.z), hand.Apply(kPalm * size)}; }
 Rot R(const Vec3& v) { return {v.x, v.y, v.z}; }
 Vec3 Flip(const Vec3& v) { return {v.x, -v.y, v.z}; }
 
@@ -86,6 +109,7 @@ void Carry(Stance& s, Gear g, bool upright)
 	case Gear::Sling: s.hand[1] = {8.f, 27.f, -18.f}; s.blade = {0.1f, 0.2f, -1.f}; s.edge = {1.f, 0.f, 0.f}; break;
 	case Gear::WatchSword: s.hand[1] = {20.f, 24.f, -8.f}; s.blade = {0.72f, 0.05f, 0.62f}; s.edge = {0.6f, 0.f, -0.8f}; break;
 	case Gear::Hook: s.hand[1] = {24.f, 18.f, 2.f}; s.blade = {0.8f, -0.2f, 0.4f}; s.edge = {0.f, 0.f, -1.f}; s.hand[0] = {20.f, -20.f, -6.f}; s.blade2 = {0.8f, 0.2f, -0.3f}; break;
+	case Gear::MasonHammer: s.hand[1] = {15.f, 28.f, 4.f}; s.blade = {-0.50f, 0.32f, 0.80f}; s.edge = {0.8f, 0.f, 0.5f}; s.hand[0] = {17.f, -29.f, -13.f}; s.blade2 = {0.78f, -0.10f, -0.62f}; break;
 	default: break;
 	}
 }
@@ -111,7 +135,7 @@ Stance Cut(const Stance& rest, const Move& m, const Strike& k, float p, const Po
 		if (m.clip == Clip::SlashUp) { e0 = -58.f; e1 = 62.f; }
 		if (m.clip == Clip::HeavySweep) { e0 = 6.f; e1 = -8.f; }
 		const float e = Lerp(e0, e1, Clamp(u, -0.1f, 1.1f));
-		const bool lefty = pair && index % 2 == 1;
+		const bool lefty = pair && (index % 2 == 1 || in.lefty);
 		if (lefty) { a = -a; }
 		a *= yawShare;
 		const Vec3 d = Dir(a, e), d2 = Dir(a - (k.a1 > k.a0 ? -4.f : 4.f) * (lefty ? -1.f : 1.f), e + (fall ? -3.f : -0.8f));
@@ -147,7 +171,7 @@ Stance Cut(const Stance& rest, const Move& m, const Strike& k, float p, const Po
 	{
 	case Clip::Thrust: case Clip::Punch: case Clip::Charge:
 	{
-		const bool lefty = pair && index % 2 == 1;
+		const bool lefty = pair && (index % 2 == 1 || in.lefty);
 		s.pelvis = {-8.f, Lerp(34.f, -12.f, q) * (lefty ? -1.f : 1.f), 0.f}; s.chest = {-6.f - 12.f * q, Lerp(26.f, -18.f, q) * (lefty ? -1.f : 1.f), 0.f}; s.head = {6.f, -(s.pelvis.y + s.chest.y), 0.f};
 		s.hip = {-4.f + 24.f * q, 0.f, -14.f - 10.f * q}; s.foot[0] = {26.f + 28.f * q, -13.f, 0.f}; s.foot[1] = {-36.f, 18.f, 0.f}; s.toe[1] = -30.f * q;
 		if (two) { const bool lead = in.main != Gear::TollGlaive && in.main != Gear::OarOfNight; s.hand[1] = Mix({-24.f, 22.f, 10.f}, {22.f, 12.f, 17.f}, q); s.join = lead ? 38.f : -28.f; s.blade = {1.f, -0.02f, 0.03f}; s.edge = {0.f, 0.f, -1.f}; }
@@ -182,7 +206,13 @@ void Warn(Stance& s, Cue c, float w, float t, float whenHit, const PoseInput& in
 	switch (c)
 	{
 	case Cue::RaisedElbow: g.hand[1] = {-10.f, 27.f, 58.f}; g.elbow = 1.6f; g.blade = {-0.25f, 0.35f, -0.90f}; g.edge = {1.f, 0.f, 0.f}; g.join = 0.f; g.chest = {6.f, 26.f, -8.f}; g.hand[0] = {30.f, -18.f, 22.f}; break;
-	case Cue::TwoTaps: { const float beat = std::fabs(std::sin(Clamp01(t / std::max(whenHit * 0.7f, 0.05f)) * 2.f * kPi)); g.hand[1] = {30.f, 18.f, 6.f + 16.f * beat}; g.blade = {0.f, 0.05f, 1.f}; g.edge = {1.f, 0.f, 0.f}; g.join = 0.f; g.hip.z = -4.f; break; }
+	case Cue::TwoTaps: if (in.lefty)
+	{
+		// The chisel points at you, and the hammer taps its head twice.
+		const float beat = std::fabs(std::sin(Clamp01(t / std::max(whenHit * 0.7f, 0.05f)) * 2.f * kPi));
+		g.hand[0] = {33.f, -8.f, 16.f}; g.blade2 = {1.f, 0.12f, -0.06f}; g.hand[1] = {-2.f - 13.f * beat, 24.f + 6.f * beat, 24.f + 13.f * beat}; g.blade = Norm(Vec3(0.24f - 0.55f * beat, -0.55f - 0.2f * beat, 0.80f)); g.edge = {1.f, 0.f, 0.f}; g.elbow = 0.9f; g.chest = {-8.f, 22.f, 0.f}; g.head = {-6.f, -22.f, 0.f}; g.hip.z = -8.f; g.join = 0.f; break;
+	}
+	{ const float beat = std::fabs(std::sin(Clamp01(t / std::max(whenHit * 0.7f, 0.05f)) * 2.f * kPi)); g.hand[1] = {30.f, 18.f, 6.f + 16.f * beat}; g.blade = {0.f, 0.05f, 1.f}; g.edge = {1.f, 0.f, 0.f}; g.join = 0.f; g.hip.z = -4.f; break; }
 	case Cue::LowBell: g.hip.z = -34.f; g.hand[1] = {-14.f, 30.f, 2.f}; g.blade = {-0.62f, 0.76f, -0.10f}; g.edge = {0.7f, 0.6f, 0.f}; g.join = in.hands == 2 ? -28.f : 0.f; g.chest = {-20.f, 48.f, 0.f}; g.head = {14.f, -60.f, 0.f}; g.foot[0] = {42.f, -20.f, 0.f}; g.foot[1] = {-44.f, 26.f, 0.f}; break;
 	case Cue::Crouch: g.hip.z = -40.f; g.chest = {-26.f, 0.f, 0.f}; g.head = {18.f, 0.f, 0.f}; g.foot[0] = {26.f, -24.f, 0.f}; g.foot[1] = {-20.f, 24.f, 0.f}; break;
 	case Cue::Inhale: g.chest = {20.f, 0.f, 0.f}; g.head = {14.f, 0.f, 0.f}; g.hand[0] = {-14.f, -40.f, 4.f}; g.hand[1] = {-14.f, 40.f, 4.f}; g.hip.z = 0.f; g.join = 0.f; break;
@@ -225,7 +255,14 @@ PoseInput PoseOf(const Fighter& f, const BossFight* boss)
 	p.pos = f.pos; p.vel = f.vel; p.yaw = f.yaw; p.act = f.act; p.t = f.t; p.hold = f.hold; p.move = f.act == Act::Attack ? f.mv : nullptr;
 	p.carried = f.carried;
 	p.grounded = !f.airborne; p.main = d.main; p.off = d.off; p.hands = d.hands;
-	if (boss && f.IsBoss()) { for (int i = 0; i < 3; ++i) { p.arms[i] = boss->arm[i]; } }
+	if (boss && f.IsBoss())
+	{
+		for (int i = 0; i < 3; ++i) { p.arms[i] = boss->arm[i]; }
+		// The Saint's furnace doors: a crack while he is cool, wide open when the floor burns and while he rests.
+		if (f.boss == Boss::KilnSaint) { p.vent = f.act == Act::Exposed || f.act == Act::Reel || boss->floor > 0.f ? 1.f : Clamp01(boss->heat / 100.f) * 0.55f; }
+	}
+	// The chisel is in his other hand.
+	p.lefty = d.main == Gear::MasonHammer && p.move && p.move->clip == Clip::Thrust;
 	return p;
 }
 
@@ -538,8 +575,10 @@ void Animator::Sit(Stance& s, const PoseInput& in, const FigureDef& d, float w) 
 	{
 		if (i == 1 && busy) { continue; }
 		if (i == 0 && in.act == Act::Heal) { continue; }
-		const Vec3 rein = Local(h.On(HB::Neck1, S.horn + Vec3(17.f, i ? 7.f : -7.f, 17.f)));
+		const Vec3 rein = Local(h.On(HB::Neck1, S.horn + Vec3(17.f, i ? 10.5f : -10.5f, 17.f)));
 		s.hand[i] = Mix(s.hand[i], rein - chest, w);
+		// Thumbs up and a little inward, wrists straight. The rein comes in from below.
+		s.rein[i] = Norm(Vec3(-0.30f, i ? -0.20f : 0.20f, 0.93f)) * w;
 	}
 }
 void Animator::Limb(const Vec3& a, const Vec3& target, float l0, float l1, const Vec3& pole, Joint upper, Joint lower, Joint end, const Vec3& fwd, bool leg)
@@ -587,24 +626,19 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 	}
 	// Arms. The right hand leads, the left joins the shaft when asked.
 	const auto Pole = [&](float side, float lift) { return chest.m.Apply(Vec3(-0.75f, side * (0.55f + 0.5f * Clamp01(lift)), -0.75f + 1.5f * lift)); };
-	const auto Fist = [&](Joint hand, const Vec3& blade, bool left)
-	{
-		Frame3& h = J(hand);
-		const Vec3 down = -h.m.z;
-		h.m.y = Norm(blade) * (left ? 1.f : -1.f);
-		h.m.z = -Norm(down - h.m.y * Dot(down, h.m.y), {0.f, 0.f, -1.f});
-		h.m.x = Cross(h.m.y, h.m.z);
-	};
+	const auto Fist = [&](Joint hand, const Vec3& blade, bool left) { Grasp(J(hand).m, blade, left); };
 	const Vec3 shoulderR = chest.Apply({0.f, p.shoulderW, p.shoulderZ}), shoulderL = chest.Apply({0.f, -p.shoulderW, p.shoulderZ});
 	Limb(shoulderR, chest.pos + s.hand[1], p.upper, p.fore, Pole(1.f, s.elbow), Joint::ArmR, Joint::ForeR, Joint::HandR, {}, false);
 	const Mat3 grip = Hold(s.blade, s.edge);
-	const Vec3 palm{-4.f, 0.f, -8.f};
+	const Vec3 palm = kPalm;
 	// An open hand hangs with its thumb to the front and its palm to the body.
 	const auto Open = [&](Joint hand, bool left) { Frame3& h = J(hand); h.m.y = left ? h.m.x : h.m.x * -1.f; h.m.x = Cross(h.m.y, h.m.z); };
+	const auto Rein = [&](int i) { const float w = Len(s.rein[i]); if (w > 0.01f) { Mat3& m = J(i ? Joint::HandR : Joint::HandL).m; Mat3 g = m; Grasp(g, s.rein[i], i == 0); m = Toward(m, g, std::min(w, 1.f)); } };
 	Open(Joint::HandR, false);
 	if (!bow)
 	{
 		if (held != Gear::None && !Shieldy(held)) { Fist(Joint::HandR, grip.x, false); }
+		else { Rein(1); }
 		J(Joint::Grip) = {grip, J(Joint::HandR).Apply(palm)};
 	}
 	Vec3 left = chest.pos + s.hand[0];
@@ -617,6 +651,7 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 	Limb(shoulderL, left, p.upper, p.fore, Pole(-1.f, s.elbowL), Joint::ArmL, Joint::ForeL, Joint::HandL, {}, false);
 	Open(Joint::HandL, true);
 	if (std::fabs(s.join) > 12.f) { Fist(Joint::HandL, grip.x, true); }
+	else if (!bow) { Rein(0); }
 	if (bow) { Fist(Joint::HandL, grip.y, true); J(Joint::Grip) = {grip, J(Joint::HandL).Apply(palm)}; J(Joint::GripL) = {Hold(J(Joint::Grip).pos - J(Joint::HandR).Apply(palm), {0.f, 1.f, 0.f}), J(Joint::HandR).Apply(palm)}; }
 	else
 	{
@@ -624,6 +659,142 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 		J(Joint::GripL) = {g2, J(Joint::HandL).Apply(palm)};
 	}
 	if (held == Gear::None && stowed != Gear::None) { Stow(); }
+}
+
+/** What only guardians have: further arms, a jaw, lids over a furnace, a tail. */
+void Animator::More(float dt, const PoseInput& in, const FigureDef& d)
+{
+	const auto J = [this](Joint j) -> Frame3& { return joints[static_cast<size_t>(j)]; };
+	const Frame3 chest = J(Joint::Chest), pelvis = J(Joint::Pelvis), head = J(Joint::Head);
+	const bool hits = in.act == Act::Attack && in.move && !in.move->strikes.empty();
+	if (d.arms > 2)
+	{
+		// Upper and lower arm pairs. A broken pair hangs.
+		const float w = hits ? Smooth(0.f, in.move->FirstHit() * 0.6f, in.t) * (1.f - Smooth(in.move->LastHit(), in.move->total, in.t)) : 0.f, thrash = hits ? Smooth(in.move->FirstHit(), in.move->LastHit(), in.t) : 0.f;
+		const Joint set[4][3] = {{Joint::ArmL2, Joint::ForeL2, Joint::HandL2}, {Joint::ArmR2, Joint::ForeR2, Joint::HandR2}, {Joint::ArmL3, Joint::ForeL3, Joint::HandL3}, {Joint::ArmR3, Joint::ForeR3, Joint::HandR3}};
+		for (int i = 0; i < 4; ++i)
+		{
+			const float side = i % 2 ? 1.f : -1.f;
+			const bool upper = i < 2;
+			const float alive = Clamp01(in.arms[upper ? 1 : 2]);
+			const Vec3 from = d.more[upper ? 0 : 1], root = chest.Apply({from.x, side * (d.p.shoulderW + from.y), d.p.shoulderZ + from.z});
+			const float sway = 3.f * std::sin(clock * 1.4f + static_cast<float>(i));
+			Vec3 t = upper ? Vec3(10.f, side * 58.f, 62.f + sway) : Vec3(22.f, side * 50.f, -6.f + sway), b = upper ? Norm(Vec3(0.25f, side, 0.62f)) : Norm(Vec3(0.55f, side, -0.55f));
+			const float a = Lerp(side * 96.f, side * -58.f, thrash);
+			t = Mix(t, Vec3(8.f, side * 6.f, upper ? 48.f : 8.f) + Dir(a, upper ? 24.f : -14.f) * 44.f, w); b = Mix(b, Dir(a, upper ? 16.f : -10.f), w);
+			t = Mix(Vec3(6.f, side * 30.f, -14.f), t, alive); b = Mix(Vec3(0.2f, side * 0.2f, -1.f), b, alive);
+			Limb(root, chest.pos + chest.m.Apply(t), d.p.upper, d.p.fore, chest.m.Apply({-0.7f, side * 0.4f, -0.6f}), set[i][0], set[i][1], set[i][2], {}, false);
+			Frame3& hand = J(set[i][2]);
+			if (d.giant) { Grasp(hand.m, chest.m.Apply(b), i % 2 == 0); }
+			else { hand.m = Hold(chest.m.Apply(b), {0.f, 0.f, -1.f}); hand.pos += hand.m.Apply({0.f, 0.f, 6.f}); }
+		}
+	}
+	J(Joint::Jaw) = head; J(Joint::LidL) = J(Joint::LidR) = chest; J(Joint::Tail1) = J(Joint::Tail2) = J(Joint::Tail3) = pelvis;
+	if (!d.giant) { return; }
+	if (Dot(d.jaw, d.jaw) > 0.f)
+	{
+		// It gapes before a blow and snaps shut on it, pants when it is worn out, and breathes in between.
+		float open = 0.08f + 0.05f * std::sin(clock * 1.9f);
+		if (hits) { open = std::max(open, Smooth(0.f, in.move->FirstHit() * 0.7f, in.t) * (1.f - Smooth(in.move->FirstHit(), in.move->LastHit(), in.t))); }
+		else if (in.act == Act::Exposed || in.act == Act::Reel || in.act == Act::GuardBroken || in.act == Act::Stagger) { open = 0.55f + 0.18f * std::sin(clock * 7.f); }
+		else if (in.act == Act::Dead) { open = 0.45f; }
+		mouth = Damp(mouth, open, hits ? 22.f : 8.f, dt);
+		J(Joint::Jaw) = {head.m * Mat3::From({-38.f * mouth, 0.f, 0.f}), head.Apply(d.jaw)};
+	}
+	if (Dot(d.lid, d.lid) > 0.f)
+	{
+		lids = Damp(lids, in.act == Act::Dead ? 1.f : Clamp01(in.vent), 5.f, dt);
+		const float turn = 118.f * lids + (lids > 0.05f && in.act != Act::Dead ? 2.5f * std::sin(clock * 9.f) * lids : 0.f);
+		J(Joint::LidR) = {chest.m * Mat3::From({0.f, turn, 0.f}), chest.Apply(d.lid)};
+		J(Joint::LidL) = {chest.m * Mat3::From({0.f, -turn, 0.f}), chest.Apply({d.lid.x, -d.lid.y, d.lid.z})};
+	}
+	if (d.links[0] > 0.f)
+	{
+		// The tail swings against the turn of the body, each link a little later than the one before.
+		const float go = Smooth(20.f, 140.f, Len2D(in.vel) / d.scale), share[3] = {0.46f, 0.34f, 0.20f};
+		Vec3 p = pelvis.Apply(d.tail);
+		const float sink = std::max(0.f, p.z - 13.f), back = std::atan2(pelvis.m.x.y, pelvis.m.x.x) / kDeg + 180.f;
+		float want = in.act == Act::Dead ? 70.f : -(now.chest.y + now.pelvis.y) * 1.15f;
+		for (int i = 0; i < 3; ++i)
+		{
+			whip[i] = Damp(whip[i], want, 9.f - 2.f * static_cast<float>(i), dt);
+			want = whip[i] * 1.35f;
+			const float lag = 0.9f * static_cast<float>(i), sway = std::sin(clock * 1.25f - lag) * (5.f + 5.f * static_cast<float>(i)) + std::sin(phase - lag) * 11.f * go;
+			const float down = Clamp(sink * share[i] / d.links[i], 0.f, 0.93f), yaw = back + whip[i] + sway;
+			const Vec3 dir{std::cos(yaw * kDeg) * std::sqrt(1.f - down * down), std::sin(yaw * kDeg) * std::sqrt(1.f - down * down), -down};
+			J(static_cast<Joint>(static_cast<int>(Joint::Tail1) + i)) = Aim(p, dir, {0.f, 0.f, 1.f});
+			p += dir * d.links[i];
+		}
+	}
+}
+
+/** The Regent's forearms. When a pair breaks they drop where they are, swords and all, lie there, and fly home when the arms return. */
+void Animator::Fall(float dt, const PoseInput& in, const FigureDef& d, const IWorldProbe* probe)
+{
+	static constexpr Joint set[6][2] = {{Joint::ForeL, Joint::HandL}, {Joint::ForeR, Joint::HandR}, {Joint::ForeL2, Joint::HandL2}, {Joint::ForeR2, Joint::HandR2}, {Joint::ForeL3, Joint::HandL3}, {Joint::ForeR3, Joint::HandR3}};
+	const Mat3 turn = Mat3::From({0.f, facing, 0.f});
+	const float length = d.p.fore * d.scale, thick = 7.5f * d.scale;
+	const Vec3 heavy{0.f, 0.f, -length * 0.85f};
+	const auto Put = [&](Joint j, const Mat3& m, const Vec3& pos) { joints[static_cast<size_t>(j)] = {{turn.Inv(m.x), turn.Inv(m.y), turn.Inv(m.z)}, turn.Inv(pos - at)}; };
+	for (int i = 0; i < 6; ++i)
+	{
+		Broken& b = loose[static_cast<size_t>(i)];
+		const bool gone = in.arms[i / 2] <= 0.f, left = i % 2 == 0;
+		const float side = left ? -1.f : 1.f;
+		const Frame3 fore = World(set[i][0]), hand = World(set[i][1]);
+		if (gone && !b.away)
+		{
+			b = {};
+			b.away = true; b.m = fore.m; b.pos = fore.Apply(heavy);
+			b.hand = {fore.m.Inv(hand.m.x), fore.m.Inv(hand.m.y), fore.m.Inv(hand.m.z)};
+			b.vel = turn.Apply({60.f, side * 170.f, 190.f - 30.f * static_cast<float>(i / 2)});
+			b.spin = {side * 90.f + 25.f * static_cast<float>(i), side * 70.f, 120.f - 40.f * static_cast<float>(i / 2)};
+			if (fresh) { b.pos = in.pos + turn.Apply({40.f + 60.f * static_cast<float>(i / 2), side * 150.f, 0.f}); b.vel = {}; b.t = 9.f; }
+		}
+		if (!b.away) { continue; }
+		b.t += dt;
+		Frame3 f{b.m, b.pos - b.m.Apply(heavy)};
+		if (!gone)
+		{
+			b.back += dt / 0.8f;
+			if (b.back >= 1.f) { b = {}; continue; }
+			const float u = Smooth(0.f, 1.f, b.back);
+			f = {Toward(b.m, fore.m, u), Mix(f.pos, fore.pos, u) + Vec3(0.f, 0.f, 70.f * std::sin(u * kPi))};
+		}
+		else
+		{
+			b.back = 0.f;
+			b.vel.z -= 1300.f * dt;
+			b.pos += b.vel * dt;
+			float floor = in.pos.z;
+			if (probe) { const RayHit h = probe->Ray(b.pos + Vec3(0.f, 0.f, 120.f), b.pos - Vec3(0.f, 0.f, 500.f)); if (h.hit) { floor = h.pos.z; } }
+			if (b.pos.z < floor + thick)
+			{
+				b.pos.z = floor + thick;
+				if (!b.down) { b.vel = {b.vel.x * 0.45f, b.vel.y * 0.45f, b.vel.z < -160.f ? b.vel.z * -0.26f : 0.f}; b.spin = b.spin * 0.3f; }
+				else { b.vel = b.vel * std::exp(-9.f * dt); b.vel.z = 0.f; b.spin = {}; }
+				b.down = true;
+			}
+			b.m = Mat3::From(R(b.spin * dt)) * b.m;
+			if (b.down)
+			{
+				// It comes to lie on its side with the sword flat beside it.
+				Mat3 flat;
+				flat.y = {0.f, 0.f, b.m.y.z < 0.f ? -1.f : 1.f};
+				flat.z = Norm(Flat(b.m.z), Norm(Flat(b.m.x), {1.f, 0.f, 0.f}));
+				flat.x = Cross(flat.y, flat.z);
+				b.m = Toward(b.m, flat, 1.f - std::exp(-11.f * dt));
+			}
+			f = {b.m, b.pos - b.m.Apply(heavy)};
+		}
+		// The wrist straightens as the hand goes limp, and closes again on the way back.
+		Mat3 limp; limp.z = {0.f, 0.f, 1.f}; limp.y = {left ? 1.f : -1.f, 0.f, 0.f}; limp.x = Cross(limp.y, limp.z);
+		Mat3 h = f.m * Toward(b.hand, limp, Smooth(0.f, 0.3f, b.t));
+		if (b.back > 0.f) { h = Toward(h, hand.m, Smooth(0.f, 1.f, b.back)); }
+		const Vec3 wrist = f.Apply({0.f, 0.f, -length});
+		Put(set[i][0], f.m, f.pos); Put(set[i][1], h, wrist);
+		if (i < 2) { const Frame3 g = InHand({h, wrist}, left, d.scale); Put(left ? Joint::GripL : Joint::Grip, g.m, g.pos); }
+	}
 }
 
 void Animator::Beast(const PoseInput& in, const FigureDef& d)
@@ -709,37 +880,17 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	// Full turns must not unwind the long way round.
 	for (float Vec3::*axis : {&Vec3::x, &Vec3::y, &Vec3::z}) { now.whole.*axis += 360.f * std::round((want.whole.*axis - now.whole.*axis) / 360.f); }
 	now = fresh ? want : Blend(want, now, std::exp(-rate * dt));
+	now.rein[0] = now.rein[1] = {};
 	if (in.horse && in.gait == Gait::Ride) { Sit(now, in, d, Smooth(0.f, 0.34f, in.gaitT)); }
 	else { now.knees = 0.f; }
 	Solve(now, d);
 
-	if (d.arms > 2)
-	{
-		// Upper and lower arm pairs. A broken pair hangs.
-		const Frame3 chest = joints[static_cast<size_t>(Joint::Chest)];
-		const bool hits = in.act == Act::Attack && in.move && !in.move->strikes.empty();
-		const float w = hits ? Smooth(0.f, in.move->FirstHit() * 0.6f, in.t) * (1.f - Smooth(in.move->LastHit(), in.move->total, in.t)) : 0.f, thrash = hits ? Smooth(in.move->FirstHit(), in.move->LastHit(), in.t) : 0.f;
-		const Joint set[4][3] = {{Joint::ArmL2, Joint::ForeL2, Joint::HandL2}, {Joint::ArmR2, Joint::ForeR2, Joint::HandR2}, {Joint::ArmL3, Joint::ForeL3, Joint::HandL3}, {Joint::ArmR3, Joint::ForeR3, Joint::HandR3}};
-		for (int i = 0; i < 4; ++i)
-		{
-			const float side = i % 2 ? 1.f : -1.f;
-			const bool upper = i < 2;
-			const float alive = Clamp01(in.arms[upper ? 1 : 2]);
-			const Vec3 root = chest.Apply({-6.f, side * (d.p.shoulderW - (upper ? 3.f : 7.f)), d.p.shoulderZ + (upper ? 5.f : -11.f)});
-			const float sway = 3.f * std::sin(clock * 1.4f + static_cast<float>(i));
-			Vec3 t = upper ? Vec3(10.f, side * 58.f, 62.f + sway) : Vec3(22.f, side * 50.f, -6.f + sway), b = upper ? Norm(Vec3(0.25f, side, 0.62f)) : Norm(Vec3(0.55f, side, -0.55f));
-			const float a = Lerp(side * 96.f, side * -58.f, thrash);
-			t = Mix(t, Vec3(8.f, side * 6.f, upper ? 48.f : 8.f) + Dir(a, upper ? 24.f : -14.f) * 44.f, w); b = Mix(b, Dir(a, upper ? 16.f : -10.f), w);
-			t = Mix(Vec3(6.f, side * 30.f, -14.f), t, alive); b = Mix(Vec3(0.2f, side * 0.2f, -1.f), b, alive);
-			Limb(root, chest.pos + chest.m.Apply(t), d.p.upper, d.p.fore, chest.m.Apply({-0.7f, side * 0.4f, -0.6f}), set[i][0], set[i][1], set[i][2], {}, false);
-			joints[static_cast<size_t>(set[i][2])].m = Hold(chest.m.Apply(b), {0.f, 0.f, -1.f});
-			joints[static_cast<size_t>(set[i][2])].pos += joints[static_cast<size_t>(set[i][2])].m.Apply({0.f, 0.f, 6.f});
-		}
-	}
+	More(dt, in, d);
 	// Rolls, dashes, falls: turn everything about one point.
 	const Mat3 spin = Mat3::From(R(now.whole));
 	const Vec3 mid{0.f, 0.f, now.pivot};
 	for (Frame3& f : joints) { f.pos = (spin.Apply(f.pos - mid) + mid + Vec3(0.f, 0.f, now.lift)) * d.scale; f.m = spin * f.m; }
+	if (d.giant && d.arms > 2) { Fall(dt, in, d, probe); }
 
 	if (d.scarf)
 	{
@@ -755,29 +906,58 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	fresh = false;
 }
 
-void HalfBones(std::array<Frame3, kBones>& b)
+namespace
 {
-	const auto Of = [&b](Joint j) -> const Frame3& { return b[static_cast<size_t>(j)]; };
-	const auto Put = [&b](int i, const Mat3& from, const Frame3& to) { b[static_cast<size_t>(kMainBones + i)] = {Half(from, to.m), to.pos}; };
+constexpr int kArmHalves = kGiantBones - 12, kMoreBones = kBones;
+/** The three half bones of one arm: shoulder, elbow, wrist. */
+void ArmHalves(Frame3* b, int arm, int to, int step, bool right)
+{
+	const Frame3 &upper = b[arm], &fore = b[arm + 1], &hand = b[arm + 2];
+	b[to] = {Half(b[static_cast<int>(Joint::Chest)].m, upper.m), upper.pos}; b[to + step] = {Half(upper.m, fore.m), fore.pos};
+	// A hand at rest is already a quarter turn from its forearm.
+	Mat3 rest = fore.m; rest.y = right ? fore.m.x * -1.f : fore.m.x; rest.x = Cross(rest.y, rest.z);
+	b[to + 2 * step] = {Half(rest, hand.m), hand.pos};
+}
+void PersonHalves(Frame3* b)
+{
+	const auto Of = [b](Joint j) -> const Frame3& { return b[static_cast<int>(j)]; };
+	const auto Put = [b](int i, const Mat3& from, const Frame3& to) { b[kMainBones + i] = {Half(from, to.m), to.pos}; };
 	const Frame3 &pelvis = Of(Joint::Pelvis), &chest = Of(Joint::Chest);
 	Put(0, pelvis.m, chest); Put(1, chest.m, Of(Joint::Head));
 	for (int i = 0; i < 2; ++i)
 	{
 		const bool r = i == 1;
-		const Frame3 &arm = Of(r ? Joint::ArmR : Joint::ArmL), &fore = Of(r ? Joint::ForeR : Joint::ForeL), &hand = Of(r ? Joint::HandR : Joint::HandL);
 		const Frame3 &leg = Of(r ? Joint::LegR : Joint::LegL), &shin = Of(r ? Joint::ShinR : Joint::ShinL), &foot = Of(r ? Joint::FootR : Joint::FootL);
-		Put(2 + i, chest.m, arm); Put(4 + i, arm.m, fore);
-		// A hand at rest is already a quarter turn from its forearm.
-		Mat3 rest = fore.m; rest.y = r ? fore.m.x * -1.f : fore.m.x; rest.x = Cross(rest.y, rest.z);
-		Put(6 + i, rest, hand);
+		ArmHalves(b, static_cast<int>(r ? Joint::ArmR : Joint::ArmL), kMainBones + 2 + i, 2, r);
 		Put(8 + i, pelvis.m, leg); Put(10 + i, leg.m, shin); Put(12 + i, shin.m, foot);
 	}
+}
+} // namespace
+void HalfBones(std::array<Frame3, kBones>& b) { PersonHalves(b.data()); }
+void HalfBones(std::array<Frame3, kGiantBones>& b)
+{
+	PersonHalves(b.data());
+	for (int i = 0; i < 4; ++i) { ArmHalves(b.data(), kMoreBones + 3 * i, kArmHalves + 6 * (i / 2) + i % 2, 2, i % 2 == 1); }
+}
+Joint BoneJoint(int i)
+{
+	if (i < kMainBones) { return static_cast<Joint>(i); }
+	if (i < kMoreBones || i >= kArmHalves) { return Joint::Count; }
+	return i < kMoreBones + 12 ? static_cast<Joint>(static_cast<int>(Joint::ArmL2) + i - kMoreBones) : static_cast<Joint>(static_cast<int>(Joint::Jaw) + i - kMoreBones - 12);
 }
 const char* BoneName(int i)
 {
 	static const char* halves[kBones - kMainBones] = {"Waist", "Neck", "ShoulderL", "ShoulderR", "ElbowL", "ElbowR", "WristL", "WristR", "HipL", "HipR", "KneeL", "KneeR", "AnkleL", "AnkleR"};
-	return i < kMainBones ? JointName(static_cast<Joint>(i)) : halves[i - kMainBones];
+	static const char* further[kGiantBones - kArmHalves] = {"ShoulderL2", "ShoulderR2", "ElbowL2", "ElbowR2", "WristL2", "WristR2", "ShoulderL3", "ShoulderR3", "ElbowL3", "ElbowR3", "WristL3", "WristR3"};
+	const Joint j = BoneJoint(i);
+	return j != Joint::Count ? JointName(j) : i < kBones ? halves[i - kMainBones] : further[i - kArmHalves];
 }
+void Animator::Bones(std::array<Frame3, kGiantBones>& out) const
+{
+	for (int i = 0; i < kGiantBones; ++i) { const Joint j = BoneJoint(i); if (j != Joint::Count) { out[static_cast<size_t>(i)] = World(j); } }
+	HalfBones(out);
+}
+Vec3 Animator::Rein(bool left) const { return World(left ? Joint::HandL : Joint::HandR).Apply((kPalm + Vec3(0.f, left ? -4.5f : 4.5f, 0.f)) * scale); }
 Frame3 Animator::World(Joint j) const
 {
 	const Mat3 turn = Mat3::From({0.f, facing, 0.f});
@@ -787,7 +967,7 @@ Frame3 Animator::World(Joint j) const
 void Animator::Blade(Vec3& a, Vec3& b) const
 {
 	const Frame3 g = World(Joint::Grip);
-	const float reach = GearReach(held) * scale;
+	const float reach = Shed(0) ? 0.f : GearReach(held) * scale;
 	a = g.Apply({reach * 0.42f, 0.f, 0.f}); b = g.Apply({reach, 0.f, 0.f});
 }
 } // namespace ab

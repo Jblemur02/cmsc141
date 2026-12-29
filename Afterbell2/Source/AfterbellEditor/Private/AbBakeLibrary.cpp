@@ -446,7 +446,7 @@ struct FFigureFile
 };
 
 /** One skinned body from its file, or null when there is none or it is damaged. */
-USkeletalMesh* MakeBody(const FString& Id, bool bHorse)
+USkeletalMesh* MakeBody(const FString& Id, bool bHorse, bool bGiant)
 {
 	const FString File = FPaths::ProjectContentDir() / TEXT("Afterbell/Import/People") / (Id + TEXT(".abm"));
 	FFigureFile In;
@@ -461,17 +461,18 @@ USkeletalMesh* MakeBody(const FString& Id, bool bHorse)
 
 	const int32 Main = static_cast<int32>(In.One()), Lods = static_cast<int32>(In.One());
 	const TArray<float> Frames = In.Take<float>(static_cast<int64>(Main) * 12);
-	if (Main != (bHorse ? ab::kHorseBones : ab::kMainBones) || Lods < 1 || Lods > 6 || !In.bGood) { UE_LOG(LogAfterbell, Error, TEXT("%s has another layout"), *File); return nullptr; }
-	// A horse stands on her own skeleton. A person gets the half-way bones added.
-	const int32 All = bHorse ? ab::kHorseBones : ab::kBones;
+	if (Main != (bHorse ? ab::kHorseBones : bGiant ? ab::kGiantMain : ab::kMainBones) || Lods < 1 || Lods > 6 || !In.bGood) { UE_LOG(LogAfterbell, Error, TEXT("%s has another layout"), *File); return nullptr; }
+	// A horse stands on her own skeleton. A person gets the half-way bones added, and a guardian also has more joints behind them.
+	const int32 All = bHorse ? ab::kHorseBones : bGiant ? ab::kGiantBones : ab::kBones;
 	std::vector<ab::Frame3> Bind(static_cast<size_t>(All));
 	for (int32 I = 0; I < Main; ++I)
 	{
 		const float* F = Frames.GetData() + I * 12;
 		// The files are rounded, and Unreal wants axes of exactly one.
-		Bind[static_cast<size_t>(I)] = {{ab::Norm({F[3], F[4], F[5]}), ab::Norm({F[6], F[7], F[8]}), ab::Norm({F[9], F[10], F[11]})}, {F[0], F[1], F[2]}};
+		Bind[static_cast<size_t>(bGiant ? ab::GiantBone(I) : I)] = {{ab::Norm({F[3], F[4], F[5]}), ab::Norm({F[6], F[7], F[8]}), ab::Norm({F[9], F[10], F[11]})}, {F[0], F[1], F[2]}};
 	}
-	if (!bHorse) { std::array<ab::Frame3, ab::kBones> Whole; std::copy(Bind.begin(), Bind.end(), Whole.begin()); ab::HalfBones(Whole); std::copy(Whole.begin(), Whole.end(), Bind.begin()); }
+	if (bGiant) { std::array<ab::Frame3, ab::kGiantBones> Whole; std::copy(Bind.begin(), Bind.end(), Whole.begin()); ab::HalfBones(Whole); std::copy(Whole.begin(), Whole.end(), Bind.begin()); }
+	else if (!bHorse) { std::array<ab::Frame3, ab::kBones> Whole; std::copy(Bind.begin(), Bind.end(), Whole.begin()); ab::HalfBones(Whole); std::copy(Whole.begin(), Whole.end(), Bind.begin()); }
 	// Every bone hangs directly from the root, because the rules place each one by itself.
 	FReferenceSkeleton Bones;
 	{
@@ -576,7 +577,7 @@ int32 UAbBakeLibrary::BakePeople()
 	{
 		const ab::FigureDef& D = ab::GetFigure(static_cast<ab::Look>(L));
 		if (!D.modelled) { Book->Bodies[L] = nullptr; continue; }
-		Book->Bodies[L] = MakeBody(AbTo::Str(D.id), D.mount);
+		Book->Bodies[L] = MakeBody(AbTo::Str(D.id), D.mount, D.giant);
 		if (!Book->Bodies[L]) { return -1; }
 		++Count;
 	}
