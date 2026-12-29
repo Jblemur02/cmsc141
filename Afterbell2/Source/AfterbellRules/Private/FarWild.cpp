@@ -18,6 +18,20 @@ bool Taken(float x, float y)
 	for (int i = kShoreSpots; i < kSpots; ++i) { if (std::hypot(Spot(i).x - x, Spot(i).y - y) < 1.2f * SpotRadius(Spot(i).size) + 3.f) { return true; } }
 	return FarTread(x, y, 0.5f) != Mat::Count;
 }
+/** Whether something was built over this spot. Nobody has reeds in the parlour. */
+bool Built(const std::vector<Placement>& items, const std::vector<size_t>& near_, float x, float y)
+{
+	for (const size_t k : near_)
+	{
+		const Placement& i = items[k];
+		const Vec3 d = Vec3(x * kM, y * kM, 0.f) - Flat(i.pos);
+		if (std::fabs(d.x) > 2400.f || std::fabs(d.y) > 2400.f) { continue; }
+		const KitMesh& m = GetPiece(i.piece);
+		const float u = Dot(d, YawDir(i.yaw)) / i.scale.x, v = Dot(d, YawRight(i.yaw)) / i.scale.y;
+		if (u > m.lo.x - 40.f && u < m.hi.x + 40.f && v > m.lo.y - 40.f && v < m.hi.y + 40.f) { return true; }
+	}
+	return false;
+}
 } // namespace
 
 void FarWild(World& w)
@@ -26,6 +40,8 @@ void FarWild(World& w)
 	{
 		Rng r(m.seed);
 		w.building = m.region;
+		std::vector<size_t> houses;
+		for (size_t i = 0; i < w.items.size(); ++i) { if (w.items[i].region == m.region && w.items[i].piece != Piece::Reeds && !GetPiece(w.items[i].piece).solids.empty()) { houses.push_back(i); } }
 		for (float x0 = m.x0; x0 < m.x1; x0 += kApart)
 		{
 			for (float y0 = m.y0; y0 < m.y1; y0 += kApart)
@@ -35,7 +51,7 @@ void FarWild(World& w)
 				const float bed = Fbm(x * 0.021f, y * 0.021f, 3, m.seed);
 				if (bed < m.thin || luck > 0.35f + 8.f * (bed - m.thin)) { continue; }
 				const Lie l = FarLie(x, y);
-				if (l.h < m.water + m.low || l.h > m.water + m.high || std::fabs(l.water - m.water) > 0.1f || Taken(x, y)) { continue; }
+				if (l.h < m.water + m.low || l.h > m.water + m.high || std::fabs(l.water - m.water) > 0.1f || Taken(x, y) || Built(w.items, houses, x, y)) { continue; }
 				w.Put(Piece::Reeds, x, y, yaw, 0.f, {size, size, size});
 			}
 		}

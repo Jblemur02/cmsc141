@@ -1,4 +1,4 @@
-#include "ab/World.h"
+#include "FarLand.h"
 
 // The small things that make ground look used: where they lie follows walls, damp and wear, not chance alone.
 namespace ab
@@ -27,19 +27,20 @@ void World::Dress(int cx, int cy, std::vector<Placement>& out) const
 			if (y > kFarShore && m != Mat::Cobble)
 			{
 				// Beyond the strait every region has its own litter, and nobody sweeps.
+				if (Ground(at + Vec3(0.f, 0.f, 80.f), 90.f) > z + 7.f || !Free(at + Vec3(0.f, 0.f, 16.f), 10.f, 90.f)) { continue; } // nor does anything grow through a floor
 				const Region land = m == Mat::Earth || m == Mat::Grass || m == Mat::Sand ? RegionAt(at) : Region::Count;
 				float tufts = 0.f, weeds = 0.f, stones = 0.02f, scraps = 0.f, stone = 1.4f;
 				switch (m)
 				{
 				case Mat::Salt: stones = 0.004f; break;
-				case Mat::RedEarth: stones = 0.05f; weeds = 0.05f * Smooth(0.50f, 0.62f, damp); break;
+				case Mat::RedEarth: stones = 0.06f; weeds = 0.012f + 0.07f * Smooth(0.48f, 0.62f, damp); break;
 				case Mat::RedRock: stones = 0.10f; stone = 2.f; break;
 				case Mat::Basalt: stones = 0.08f; stone = 1.8f; weeds = 0.05f * Smooth(0.46f, 0.60f, damp); break;
 				case Mat::Mud: weeds = 0.30f * Smooth(0.38f, 0.56f, damp); stones = 0.f; break;
 				case Mat::StoneMoss: weeds = 0.20f; stones = 0.05f; break;
 				case Mat::Sand: stones = 0.03f; scraps = land == Region::OchreExpanse ? 0.f : 0.004f; break;
 				case Mat::Grass: tufts = (land == Region::BasaltMarch ? 0.12f : 0.30f) + 0.6f * Smooth(0.36f, 0.56f, damp); stones = 0.012f; scraps = land == Region::OrchardOfNames ? 0.02f : 0.f; break;
-				case Mat::Earth: tufts = 0.14f * damp; stones = land == Region::BasaltMarch ? 0.12f : 0.06f; scraps = 0.01f; break;
+				case Mat::Earth: tufts = FarTread(x / kM, y / kM, 0.f) == Mat::Count ? 0.14f * damp : 0.f; stones = land == Region::BasaltMarch ? 0.12f : 0.06f; scraps = land == Region::BasaltMarch || land == Region::ReedDelta ? 0.f : 0.01f; break; // nothing grows where carts go
 				default: break;
 				}
 				if (roll < tufts) { Lay(Piece::GrassTuft, size * (0.8f + 0.5f * pick)); }
