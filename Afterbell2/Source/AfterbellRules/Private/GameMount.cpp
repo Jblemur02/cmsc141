@@ -18,7 +18,12 @@ void Game::Grant(Mount m)
 	const bool fresh = !prog.Has(m);
 	prog.mounts |= 1u << static_cast<int>(m);
 	prog.mount = m;
-	if (meet.On() && meet.who == m && guest.Out())
+	if (meet.On() && meet.who == m && guest.Out() && Riding())
+	{
+		// She sits on another one. The new one knows her now, and comes the next time it is called.
+		guest.marked = false; guest.Leave();
+	}
+	else if (meet.On() && meet.who == m && guest.Out())
 	{
 		// The one that stood here is the one that comes from now on. Whoever brought her here goes home.
 		const Steed old = steed;
@@ -26,8 +31,8 @@ void Game::Grant(Mount m)
 		if (old.Out() && old.state != Ride::Ridden) { guest = old; guest.marked = false; guest.Leave(); } else { guest.Reset(); }
 		steps.push_back({Step::Rear, steed.pos, static_cast<float>(m)});
 	}
-	meet = Meeting();
-	footing.Fresh();
+	if (!meet.On() || meet.who == m) { meet = Meeting(); }
+	waits[static_cast<int>(m)] = Stand();
 	quests.Befriended(d.id);
 	if (fresh)
 	{
@@ -41,36 +46,50 @@ void Game::Grant(Mount m)
 void Game::Introduce(Mount m, const Vec3& at, float facing)
 {
 	if (m >= Mount::Count || prog.Has(m)) { return; }
-	meet = Meeting();
-	meet.who = m; meet.at = at; meet.faces = facing; meet.free = true;
-	guest.Reset();
-	guest.who = m;
-	guest.Wait(at, facing);
+	Stand& w = waits[static_cast<int>(m)];
+	if (w.on && Dist(w.at, at) < 1.f) { return; }          // asked again, and it is there already
+	w = {true, at, facing};
+	// Moved, or nearer than the one that stands here now.
+	if (meet.On() && (meet.who == m || Dist(at, stride.pos) < Dist(meet.at, stride.pos))) { meet = Meeting(); guest.Reset(); }
+	Appear();
 }
 
-/** One animal at a time waits to be met: the nearest whose quest is not finished. */
+void Game::Appear()
+{
+	if (meet.On() || guest.Out()) { return; }
+	float low = 9000.f;
+	const auto Offer = [&](Mount m, const Vec3& at, float faces, const std::string& quest)
+	{
+		const float d = Dist(at, stride.pos);
+		if (d >= low || prog.Has(m)) { return; }
+		low = d;
+		meet = Meeting();
+		meet.who = m; meet.at = at; meet.faces = faces; meet.quest = quest; meet.free = quest.empty();
+	};
+	for (int i = 0; i < kMounts; ++i) { if (waits[i].on) { Offer(static_cast<Mount>(i), waits[i].at, waits[i].faces, {}); } }
+	for (const QuestDef& d : quests.defs)
+	{
+		if (d.mount < 0 || d.mount >= kMounts || quests.Done(d.id)) { continue; }
+		const QuestStep* s = quests.Current(d.id);
+		if (d.early || (s && s->goal == Goal::Befriend)) { Offer(static_cast<Mount>(d.mount), d.stands, d.faces, d.id); }
+	}
+	if (meet.On()) { guest.Reset(); guest.who = meet.who; guest.Wait(meet.at, meet.faces); }
+}
+
+/** One animal at a time waits to be met. */
 void Game::Meetings(float dt)
 {
 	if ((meet.look -= dt) <= 0.f)
 	{
+		Appear();
 		meet.look = 0.5f;
-		if (!meet.On() && !guest.Out())
-		{
-			for (const QuestDef& d : quests.defs)
-			{
-				if (d.mount < 0 || d.mount >= kMounts || quests.Done(d.id) || prog.Has(static_cast<Mount>(d.mount)) || Dist(d.stands, stride.pos) > 9000.f) { continue; }
-				const QuestStep* s = quests.Current(d.id);
-				if (!d.early && !(s && s->goal == Goal::Befriend)) { continue; }
-				Introduce(static_cast<Mount>(d.mount), d.stands, d.faces);
-				meet.quest = d.id; meet.free = false;
-				break;
-			}
-		}
+		// Left behind. It is there again when she comes back, and until then another one can be met.
+		if (meet.On() && Dist(meet.at, stride.pos) > 12000.f) { meet = Meeting(); guest.Reset(); return; }
 		if (meet.On() && !meet.quest.empty())
 		{
 			const QuestDef* d = quests.Def(meet.quest);
 			const QuestStep* s = quests.Current(meet.quest);
-			if (!d || quests.Done(meet.quest) || Dist(meet.at, stride.pos) > 12000.f) { meet = Meeting(); guest.Reset(); return; }
+			if (!d || quests.Done(meet.quest)) { meet = Meeting(); guest.Reset(); return; }
 			// Whoever finds the animal has found the story.
 			if (!s && d->early && Dist2D(stride.pos, meet.at) < 3200.f && std::fabs(stride.pos.z - meet.at.z) < 900.f) { quests.Start(meet.quest); }
 			// Its captors may have been dealt with before anybody asked.

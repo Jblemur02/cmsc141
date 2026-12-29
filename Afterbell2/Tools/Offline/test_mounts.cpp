@@ -1,6 +1,6 @@
 // Six animals on the same ground. What each is for, how the first two are won, and that there is never more than one of any of them.
-//   test_mounts courses | ways | won | kept      (all four without an argument)
-#include "ab/Cast.h"
+//   test_mounts courses | ways | won | kept | odd      (all five without an argument)
+#include "ab/Fx.h"
 #include "ab/Going.h"
 #include "rig.h"
 #include <cstring>
@@ -607,7 +607,7 @@ static void Kept()
 		CHECKM(Dist2D(g.steed.pos, a.pos) > a.radius || !g.steed.Out(), "%s is in the arena", Name(M(i)));
 		const int no = r.Said(NoteKind::Denied, "cannot come"); Pad p; p.mount = true; r.Tick(p); r.Tick(); CHECK(r.Said(NoteKind::Denied, "cannot come") == no + 1);
 	}
-	// Old saves know only Sable, and a mount from the future is no mount.
+	// A new game knows only Sable. Older saves are read in Odd.
 	{
 		Rig q; q.g.NewGame(); q.g.SkipIntro(); q.g.view = {};
 		CHECK(q.g.prog.Has(Mount::Sable) && !q.g.prog.Has(Mount::Bracken));
@@ -618,6 +618,191 @@ static void Kept()
 	Choose(r, 3); Watch(3.f); CHECK(g.steed.who == Mount::Flint && g.steed.state == Ride::Waiting); Choose(r, Game::kDismiss); Watch(3.f); CHECK(!g.steed.Out() && !g.guest.Out());
 }
 
+/** Things done in the wrong order, at the wrong moment, or by someone who tries to get round the rules. */
+static void Odd()
+{
+	Rider r;
+	Game& g = r.g;
+	g.prog.mounts = (1u << kMounts) - 1u;
+	Vec3 field;
+	CHECK(Field(r.world, Going::Firm, 5000.f, -150000.f, 150000.f, -150000.f, 150000.f, field));
+	const auto Ring = [&] { const float a = DirYaw(g.stride.pos - field); Pad p; p.move = Norm(Flat(field + YawDir(a + 14.f) * 5000.f - g.stride.pos)); p.sprint = true; r.Safe(); r.Tick(p); };
+	const auto Change = [&](Mount m)
+	{
+		for (int i = 0; i < 90; ++i) { Pad p; p.slideHeld = true; r.Safe(); r.Tick(p); }
+		Choose(r, static_cast<int>(m));
+		for (int i = 0; i < 260 && g.steed.state != Ride::Waiting; ++i) { r.Safe(); r.Tick(); }
+		for (int i = 0; i < 300 && !g.steed.Near(g.stride.pos); ++i) { Pad p; p.move = Norm(Flat(g.steed.pos - g.stride.pos)); r.Safe(); r.Tick(p); }
+		Pad p; p.mount = true; r.Tick(p); for (int i = 0; i < 40; ++i) { r.Safe(); r.Tick(); }
+		return g.Riding() && g.steed.who == m;
+	};
+	// Each has its own breath. A blown horse does not blow the next one, and is still short of breath when she is called back.
+	{
+		const Vec3 at = field + Vec3(5000.f, 0.f, 0.f);
+		CHECK(r.Up(Mount::Sable, {at.x, at.y, World::Height(at.x, at.y) + 4.f}, 90.f));
+		g.footing.wind = 0.05f;
+		for (int i = 0; i < 60 * 12 && !g.footing.spent; ++i) { Ring(); }
+		CHECKM(g.footing.spent && g.Riding(), "Sable still has %.2f", D(g.footing.wind));
+		CHECK(Change(Mount::Flint));
+		CHECKM(!g.footing.spent && g.footing.wind > 0.99f, "Flint comes with Sable's breath: %.2f", D(g.footing.wind));
+		const float t0 = r.time;
+		while (r.time - t0 < 8.f && g.stride.Pace() < 1500.f) { Ring(); }
+		CHECKM(r.time - t0 < 3.2f, "Flint gallops only after %.1f s", D(r.time - t0));
+		CHECK(Change(Mount::Sable));
+		CHECKM(g.footing.wind > 0.3f && g.footing.wind < 0.97f, "Sable's breath after standing apart: %.2f", D(g.footing.wind));
+		g.footing.wind = 0.f; g.footing.spent = true;
+		r.Teleport(field, 0.f); r.Tick(); CHECKM(g.footing.wind > 0.99f && !g.footing.spent, "a journey does not rest her");
+	}
+	// Won while she sits on another. The seat stays under her, and the new one comes when it is called.
+	{
+		CHECK(r.Up(Mount::Sable, field, 0.f));
+		g.prog.mounts &= ~(1u << static_cast<int>(Mount::Flint));
+		g.Introduce(Mount::Flint, field + Vec3(700.f, 0.f, 0.f), 180.f); r.Tick(); CHECK(g.guest.Out() && g.guest.who == Mount::Flint);
+		g.Grant(Mount::Flint);
+		int split = 0;
+		for (int i = 0; i < 240; ++i) { Pad p; p.move = {1.f, 0.f, 0.f}; r.Safe(); r.Tick(p); split += g.Riding() != g.stride.Riding() ? 1 : 0; }
+		CHECKM(split == 0 && g.Riding() && g.steed.who == Mount::Sable, "%d frames without a seat", split);
+		CHECK(!g.guest.Out() && !g.meet.On() && g.prog.Has(Mount::Flint));
+		CHECK(Change(Mount::Flint));
+		r.Off();
+	}
+	// An animal that was introduced waits through a journey and a death, does not keep others from being met, and comes back into sight.
+	{
+		g.prog.mounts = 1u; g.prog.mount = Mount::Sable;
+		const Vec3 at = OnLand(300.f, 111.f), stag = r.world.FindThing("snare-stag")->pos;
+		r.Teleport(OnLand(300.f, 95.f), 90.f); r.Run(0.6f); r.Clear(60.f);
+		g.Introduce(Mount::Flint, at, 200.f); r.Tick(); CHECK(g.guest.Out() && g.guest.who == Mount::Flint);
+		r.Teleport(stag + YawDir(100.f) * 1500.f); r.Run(1.2f);
+		CHECKM(g.guest.Out() && g.guest.who == Mount::Bracken, "Flint keeps the stag out of his snare");
+		r.Teleport(OnLand(300.f, 95.f), 90.f); r.Run(1.2f);
+		CHECKM(g.guest.Out() && g.guest.who == Mount::Flint && Dist2D(g.guest.pos, at) < 60.f, "Flint is gone after a journey");
+		g.duel.hero.invuln = 0.f; g.stride.landDamage = 99999.f; r.Run(0.5f); CHECK(g.phase == Phase::Dead);
+		for (int i = 0; i < 1500 && g.phase != Phase::Play; ++i) { r.Tick(); }
+		r.Teleport(OnLand(300.f, 95.f), 90.f); r.Run(1.2f); CHECKM(g.guest.Out() && g.guest.who == Mount::Flint, "Flint is gone after a death");
+		// He is as solid as any horse: she cannot walk through him.
+		float near = 1e9f;
+		for (int i = 0; i < 500; ++i) { g.meet.trust = 0.f; Pad p; p.move = Norm(Flat(g.guest.pos - g.stride.pos)) * 0.45f; r.Tick(p); near = std::min(near, Dist2D(g.guest.pos, g.stride.pos)); }
+		CHECKM(near < 200.f && near > 45.f, "she comes within %.0f cm of his middle", D(near));
+		CHECK(Befriend(r, Mount::Flint)); r.Run(3.f);
+		r.Teleport(OnLand(300.f, 95.f), 90.f); r.Run(1.2f); CHECKM(!g.guest.Out(), "a second Flint waits"); CHECK(Reload(r)); r.Run(1.f); CHECK(!g.guest.Out());
+	}
+	// Sent off or won, an animal keeps its body: it neither blinks out nor starts to stand anew.
+	{
+		g.prog.mounts = (1u << kMounts) - 1u;
+		r.Teleport(OnLand(300.f, 100.f), 90.f); r.Run(0.6f); r.Clear(60.f);
+		Cast cast;
+		const auto Faint = [&](Mount m) { float low = 1.f; bool any = false; for (const std::unique_ptr<Body>& b : cast.bodies) { if (b->steed && b->seen && b->look == LookOf(m)) { any = true; low = std::min(low, b->fade); } } return any ? low : -1.f; };
+		Choose(r, 0); for (int i = 0; i < 200; ++i) { r.Tick(); cast.Tick(1.f / 60.f, g); }
+		CHECK(Faint(Mount::Sable) > 0.99f);
+		Choose(r, 2);
+		float low = 1.f;
+		for (int i = 0; i < 60; ++i) { r.Tick(); cast.Tick(1.f / 60.f, g); low = std::min(low, Faint(Mount::Sable)); }
+		CHECKM(low > 0.99f && g.guest.who == Mount::Sable, "Sable fades to %.2f when she is sent off", D(low));
+		CHECKM(Faint(Mount::Rill) > 0.99f, "Rill does not come into sight");
+		r.Run(3.f);
+	}
+	// One that cannot come does not cost her the one that is there.
+	{
+		g.prog.mounts = (1u << kMounts) - 1u;
+		r.Teleport(OnLand(300.f, 100.f), 90.f); r.Run(0.6f); r.Clear(60.f);
+		Choose(r, 0); r.Run(3.2f); CHECK(g.steed.who == Mount::Sable && g.steed.state == Ride::Waiting);
+		g.trial.id = "trial-somewhere"; g.trial.limit = 100.f;
+		const int no = r.Said(NoteKind::Denied, "cannot come");
+		Choose(r, 2); CHECKM(r.Said(NoteKind::Denied, "cannot come") == no + 1 && g.steed.Out() && g.steed.who == Mount::Sable && !g.guest.Out(), "Sable leaves although Rill cannot come");
+		g.trial = Trial();
+	}
+	// Horses stop before a long trunk by themselves. They do not need its boughs in the way for that.
+	for (const Mount m : {Mount::Sable, Mount::Flint})
+	{
+		const std::vector<std::vector<Vec3>> ends = {{OnLand(518.f, 916.f), OnLand(518.f, 904.f), Vec3(518.f, 890.f, 118.6f) * kM}, {OnLand(156.f, 741.3f), OnLand(168.f, 743.3f), Vec3(182.f, 745.5f, 80.6f) * kM}};
+		for (const std::vector<Vec3>& by : ends)
+		{
+			CHECK(r.Up(m, by[0], DirYaw(by[1] - by[0])));
+			const int no = r.Said(NoteKind::Denied, "will not go on");
+			int on = 0;
+			for (int i = 0; i < 60 * 7; ++i) { Pad p; p.move = Norm(Flat((i < 90 ? by[1] : by[2]) - g.stride.pos)); p.sprint = i < 120; r.Safe(); r.Tick(p); on += g.stride.floorTags & ST_Trail ? 1 : 0; }
+			CHECKM(on == 0 && r.Said(NoteKind::Denied, "will not go on") > no, "%s stands on the trunk for %d frames", Name(m), on);
+			r.Off();
+		}
+	}
+	// The loose face again, for a rider who keeps leaping. Whoever ends up there gets off again.
+	{
+		const Vec3 face(-1900.f * kM, -300.f * kM + 20000.f, 60.f);
+		r.world.PutAt(Piece::Scree, face, 0.f);
+		r.world.PutAt(Piece::Skerry, face + Vec3(1540.f, 1260.f, 1800.f), 0.f);
+		r.world.PutAt(Piece::Skerry, face + Vec3(-1560.f, -1700.f, 0.f), 0.f);
+		r.world.BuildSolids();
+		const auto At = [&](float x, float y, float z) { return face + Vec3(x, y, z); };
+		const std::vector<Vec3> way = {At(-560.f, -1000.f, 30.f), At(-560.f, 1060.f, 600.f), At(-540.f, 1300.f, 600.f), At(0.f, 1300.f, 600.f), At(0.f, -1060.f, 1200.f), At(20.f, -1300.f, 1200.f), At(560.f, -1300.f, 1200.f), At(560.f, 1060.f, 1800.f), At(1300.f, 1300.f, 1800.f)};
+		for (int m = 0; m < kMounts; ++m)
+		{
+			if (M(m) == Mount::Slate) { continue; }
+			CHECK(r.Up(M(m), At(-1100.f, -1900.f, 10.f), 60.f));
+			size_t i = 0;
+			float high = 0.f;
+			const float t0 = r.time;
+			for (int k = 0; r.time - t0 < 45.f && i < way.size(); ++k)
+			{
+				if (Dist2D(way[i], g.stride.pos) < 200.f) { ++i; continue; }
+				Pad p; p.move = Norm(Flat(way[i] - g.stride.pos)); p.jump = p.jumpHeld = k % 30 == 0; r.Safe(); r.Tick(p); high = std::max(high, g.stride.pos.z - face.z);
+			}
+			std::printf("  scree    %-8s leaping gets %5.0f cm up in %4.1f s\n", Name(M(m)), D(high), D(r.time - t0));
+			CHECKM(high < 640.f, "%s leaps %.0f up the scree", Name(M(m)), D(high));
+			// Set down in the middle of it, she may still come down again.
+			while (!g.stride.grounded) { r.Tick(); } g.stride.pos = At(-560.f, 200.f, 400.f); g.stride.vel = {}; for (int k = 0; k < 40; ++k) { r.Safe(); r.Tick(); }
+			CHECK((g.stride.floorTags & ST_Scree) != 0u && g.Riding());
+			const float t1 = r.time;
+			while (r.time - t1 < 20.f && (g.stride.floorTags & ST_Scree)) { Pad p; p.move = Norm(Flat(At(-560.f, -1700.f, 0.f) - g.stride.pos)); r.Safe(); r.Tick(p); }
+			CHECKM(!(g.stride.floorTags & ST_Scree) && g.Riding() && g.stride.pos.z < face.z + 60.f, "%s is stuck on the scree at %.0f", Name(M(m)), D(g.stride.pos.z - face.z));
+			r.Off();
+		}
+		// Called by someone who stands on it: only the ram waits on loose ground.
+		for (const Mount m : {Mount::Sable, Mount::Slate})
+		{
+			g.prog.mount = m; r.Teleport(At(-560.f, 60.f, 420.f), 90.f); r.Run(0.5f);
+			Pad p; p.mount = true; r.Tick(p); for (int i = 0; i < 260 && g.steed.state != Ride::Waiting; ++i) { r.Safe(); r.Tick(); }
+			const RayHit h = r.world.Ray(g.steed.pos + Vec3(0.f, 0.f, 120.f), g.steed.pos - Vec3(0.f, 0.f, 120.f));
+			CHECKM(g.steed.Out() && h.hit && ((h.tags & ST_Scree) != 0u) == (m == Mount::Slate), "%s waits on the wrong ground", Name(m));
+		}
+	}
+	// The places where two of them wait are no notes to read, so nothing shines there.
+	{
+		Cast cast; Effects fx;
+		const auto Gold = [&](const Vec3& at)
+		{
+			r.Teleport(at + Vec3(900.f, 0.f, 60.f)); r.Run(0.3f); cast.Tick(1.f / 60.f, g); fx.Tick(1.f / 60.f, g, cast); fx.Build(at + Vec3(900.f, 0.f, 200.f), {0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}, g);
+			int n = 0;
+			for (const FxVertex& v : fx.quads[0]) { n += Dist(v.p, at + Vec3(0.f, 0.f, 60.f)) < 45.f && v.c.r > 2.f && v.c.b < v.c.g ? 1 : 0; }
+			return n;
+		};
+		CHECKM(Gold(r.world.FindThing("note-far-bank")->pos) > 0, "an unread note does not shine");
+		for (const char* id : {"snare-stag", "beacon-wolf"}) { CHECKM(Gold(r.world.FindThing(id)->pos) == 0, "%s shines like a note", id); }
+	}
+	// Rain stands on the paving, and a hoof can be heard in it.
+	{
+		Vec3 a, b;
+		const auto Paved = [](const Vec3& p) { return StuffAt({p.x, p.y, World::Height(p.x, p.y)}, 0u, -1e9f) == Stuff::Stone; };
+		for (const std::vector<Vec3>& road : r.world.roads) { for (size_t i = 0; i + 1 < road.size(); ++i) { if (World::RegionAt(road[i]) == Region::Crownreach && Paved(road[i]) && Paved(Mix(road[i], road[i + 1], 0.3f)) && Dist2D(road[i], road[i + 1]) > Dist2D(a, b)) { a = road[i]; b = road[i + 1]; } } }
+		CHECK(r.Up(Mount::Sable, OnLand(Mix(a, b, 0.2f).x / kM, Mix(a, b, 0.2f).y / kM), DirYaw(b - a)));
+		Cast cast;
+		int wet = 0, dry = 0;
+		for (int i = 0; i < 180; ++i) { Pad p; p.move = Norm(Flat(b - a)); r.Safe(); r.Tick(p); cast.Tick(1.f / 60.f, g); for (const Cast::Hoof& h : cast.hooves) { wet += h.on == Stuff::Water ? 1 : 0; dry += h.on == Stuff::Stone ? 1 : 0; } }
+		CHECKM(g.duel.raining && wet > 8 && dry == 0, "raining %d, %d wet steps, %d dry", g.duel.raining, wet, dry);
+		r.Off();
+	}
+	// A save from before there were other mounts, and one that names a mount she does not own.
+	{
+		const std::string now = g.SaveText();
+		std::string body = now.substr(now.find('\n') + 1);
+		const auto Cut = [&](const char* key) { const size_t i = body.find(std::string("\"") + key + "\":"); if (i == std::string::npos) { return false; } size_t e = body.find(',', i); body.erase(i, e - i + 1); return true; };
+		CHECK(Cut("mounts") && Cut("mount") && Cut("called"));
+		const auto Load = [&](int version) { char h[64]; std::snprintf(h, sizeof(h), "AFTERBELL-SAVE %d %08x\n", version, Checksum(body)); std::string e; return g.LoadGame(h + body, "", e); };
+		CHECK(Load(3)); CHECK(g.prog.mounts == 1u && g.prog.mount == Mount::Sable && !g.Riding() && !g.guest.Out());
+		body.insert(1, "\"mounts\":1022,\"mount\":\"dragon\",");
+		CHECK(Load(4)); CHECKM(g.prog.mounts == (1u << kMounts) - 1u && g.prog.mount == Mount::Sable, "mounts %u", g.prog.mounts);
+	}
+}
+
 int main(int argc, char** argv)
 {
 	const char* part = argc > 1 ? argv[1] : "";
@@ -626,5 +811,6 @@ int main(int argc, char** argv)
 	if (Is("ways")) { Ways(); }
 	if (Is("won")) { Won(); }
 	if (Is("kept")) { Kept(); }
+	if (Is("odd")) { Odd(); }
 	return Done("mounts");
 }

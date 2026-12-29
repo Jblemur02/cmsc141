@@ -51,6 +51,13 @@ struct Meeting
 	bool told = false;
 	bool On() const { return who != Mount::Count; }
 };
+/** Where Introduce put an animal. It stays there through journeys, rests and deaths until it is won. */
+struct Stand
+{
+	bool on = false;
+	Vec3 at;
+	float faces = 0.f;
+};
 
 /** A running trial or practice bout. */
 struct Trial
@@ -89,6 +96,7 @@ public:
 	Steed steed;
 	Steed guest;                         // the one that leaves when another is called, or that waits to be met
 	Meeting meet;
+	Stand waits[kMounts];
 	Footing footing;                     // what the ground is to whoever walks on it, and the mount's wind
 	int wheel = 0;                       // 0 closed, 1 elements, 2 mounts
 	float wheelX = 0.f, wheelY = 0.f;    // pointer inside the wheel, -1 to 1
@@ -150,7 +158,11 @@ public:
 	Vec3 HeroVelocity() const;
 	Vec3 HeroExtra() const { return stride.Riding() ? Vec3() : (duel.hero.vel + duel.hero.push) * duel.MotionScale() + brush; }
 	bool Riding() const { return steed.state == Ride::Ridden; }
-	/** Puts an animal in the world for its first meeting: it stands there, comes closer when Ren keeps still, and is hers once she holds out a hand. */
+	/**
+	 * Puts an animal in the world for its first meeting: it stands there, comes closer when Ren keeps still, and is hers
+	 * once she holds out a hand. Saves do not hold it. A quest whose last step is Goal::Befriend needs no call, and its animal
+	 * is there again after loading.
+	 */
 	void Introduce(Mount m, const Vec3& at, float facing);
 	/** The reward itself: the mount answers from now on, its quest is finished and the game is saved. */
 	void Grant(Mount m);
@@ -212,6 +224,8 @@ private:
 	void Steeds(float dt);
 	void SendOff();
 	void Meetings(float dt);
+	/** Gives the nearest animal that waits to be met a body. There is only one at a time. */
+	void Appear();
 	bool MeetPrompt();
 	bool Clear(const Vec3& a, const Vec3& b) const;
 	void Shade(float dt, const Pad& pad);

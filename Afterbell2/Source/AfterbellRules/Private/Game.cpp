@@ -38,7 +38,7 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 void Game::Place(const Vec3& p, float yaw)
 {
 	stride.Reset(p, yaw);
-	steed.Reset(); guest.Reset(); meet = Meeting(); wheel = 0;
+	steed.Reset(); guest.Reset(); meet = Meeting(); footing.Fresh(); wheel = 0;
 	duel.hero.pos = p; duel.hero.yaw = yaw; duel.hero.vel = duel.hero.push = {};
 	lens.Snap(p, yaw);
 	lock.Release();
@@ -78,6 +78,7 @@ void Game::NewGame()
 	duel.Reset(0xA57E2u);
 	live.assign(world->encounters.size(), {});
 	taken.clear(); trial = Trial(); notes.clear();
+	for (Stand& w : waits) { w = Stand(); }
 	tideHigh = false; tideLeft = kLowTide; rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); travelling = false;
 	ApplyLoadout();
 	duel.Rest();
@@ -112,6 +113,7 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	duel.Reset(0xA57E2u);
 	live.assign(world->encounters.size(), {});
 	taken.clear(); trial = Trial(); notes.clear();
+	for (Stand& w : waits) { w = Stand(); }
 	rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); travelling = false;
 	ApplyWorld();
 	ApplyLoadout();
@@ -891,8 +893,7 @@ void Game::Wheel(float dt, const Pad& pad)
 	}
 	prog.mount = m;
 	if (Riding()) { return; }
-	if (steed.Out() && steed.who != m) { SendOff(); }
-	Whistle();
+	Whistle();                       // which sends the other one off, once it is sure that this one can come
 }
 
 void Game::RideKey()
@@ -919,13 +920,13 @@ void Game::Whistle()
 	if (duel.boss.Active()) { No("No animal crosses into a bell's arena. It waits outside."); return; }
 	if (trial.On()) { No("This trial is run on foot."); return; }
 	if (stride.gait == Gait::Swim) { No("Find dry ground first."); return; }
-	if (steed.state == Ride::Coming && steed.t < 2.f) { return; }
+	if (steed.state == Ride::Coming && steed.who == prog.mount && steed.t < 2.f) { return; }
 	steps.push_back({Step::Call, stride.pos, 1.f});
 	noise = std::max(noise, 2000.f);
 	Vec3 spot;
 	bool reach = false;
 	const float water = World::Height(stride.pos.x, stride.pos.y) > WaterLevel(stride.pos) ? -1e9f : WaterLevel(stride.pos);
-	if (!Steed::FindSpot(*world, *probe, stride.pos, lens.yaw, water, spot, reach)) { No("There is no open ground near enough."); return; }
+	if (!Steed::FindSpot(*world, *probe, stride.pos, lens.yaw, water, spot, reach, ShyOf(prog.mount))) { No("There is no open ground near enough."); return; }
 	if (steed.Out() && steed.who != prog.mount) { SendOff(); }
 	if (guest.who == prog.mount && guest.Out() && !meet.On()) { steed = guest; steed.Wait(guest.pos, guest.yaw); guest.Reset(); }   // called back on its way out
 	steed.who = prog.mount;
@@ -1046,12 +1047,13 @@ void Game::Steeds(float dt)
 	guest.Tick(dt, *world, *probe, stride.pos);
 	if (phase == Phase::Play) { Meetings(dt); }
 	if (before == Ride::Coming && steed.state == Ride::Waiting) { steps.push_back({Step::Rear, steed.pos, static_cast<float>(steed.who)}); }
-	// A standing horse is solid enough to walk round.
-	if (steed.state == Ride::Waiting && !h.warping)
+	// A standing horse is solid enough to walk round, whoever it belongs to.
+	for (const Steed* s : {&steed, &guest})
 	{
-		const Vec3 o = Flat(stride.pos - steed.pos), a = YawDir(steed.yaw), r = YawRight(steed.yaw);
+		if (s->state != Ride::Waiting || h.warping) { continue; }
+		const Vec3 o = Flat(stride.pos - s->pos), a = YawDir(s->yaw), r = YawRight(s->yaw);
 		const float x = Dot(o, a), y = Dot(o, r), dx = std::max(std::fabs(x) - 70.f, 0.f), d = std::sqrt(dx * dx + y * y);
-		if (d < 78.f && std::fabs(stride.pos.z - steed.pos.z) < 150.f) { const Vec3 out = Norm(r * y + a * (x > 0.f ? dx : -dx), r); brush += out * std::min((78.f - d) * 14.f, 560.f); }
+		if (d < 78.f && std::fabs(stride.pos.z - s->pos.z) < 150.f) { const Vec3 out = Norm(r * y + a * (x > 0.f ? dx : -dx), r); brush += out * std::min((78.f - d) * 14.f, 560.f); }
 	}
 }
 

@@ -450,7 +450,7 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 		if (std::fabs(t.pos.x - eye.x) > 5000.f || std::fabs(t.pos.y - eye.y) > 5000.f || !g.ThingShown(i)) { continue; }
 		const float pulse = 0.7f + 0.3f * std::sin(clock * 2.4f + static_cast<float>(i));
 		if (t.kind == ThingKind::HiddenShrine && !g.prog.hidden.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 70.f), 34.f * pulse, {0.8f, 2.6f, 2.8f, 0.7f}, right, up); }
-		if (t.kind == ThingKind::Discovery && !g.prog.notes.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 60.f), 20.f * pulse, {2.8f, 2.2f, 1.1f, 0.8f}, right, up); }
+		if (t.kind == ThingKind::Discovery && t.reach > 0.f && !g.prog.notes.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 60.f), 20.f * pulse, {2.8f, 2.2f, 1.1f, 0.8f}, right, up); }
 		if (t.kind == ThingKind::Source)
 		{
 			// An element that still sleeps breathes in its own colour.

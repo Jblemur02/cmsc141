@@ -699,7 +699,7 @@ void Stride::Saddle(const Vec3& at, float facing, float canter, float gallop, fl
 	rideCanter = canter; rideGallop = gallop; rideTurn = turn; rideJump = jump;
 	pace = std::max(0.f, Dot(Flat(speed), YawDir(facing))); vel = YawDir(yaw) * pace;
 	turnRate = hopDir = sideT = airT = rideFall = 0.f;
-	jumpT = rollT = 9.f; dashed = clouded = cornered = false; kicks = 0; grip = 1.f; hasHold = false;
+	jumpT = rollT = 9.f; dashed = clouded = cornered = false; kicks = 0; grip = 1.f; hasHold = false; firmKnown = false;
 	grounded = true;
 	Enter(Gait::Ride);
 	Emit(Step::Mount);
@@ -857,10 +857,24 @@ void Stride::RideTick(float dt, const StrideInput& in)
 		const float room = std::max(nose.dist - 112.f, 0.f), into = std::max(0.f, -Dot(ahead, Norm(Flat(nose.normal))));
 		pace = std::min(pace, Lerp(1e5f, room * 9.f, Smooth(0.15f, 0.5f, into)));
 	}
-	// Ground it will not trust, seen in good time to stop short of it. Once on such ground it may walk off.
+	// Ground it will not trust, seen in good time to stop short of it.
 	balkT = std::max(0.f, balkT - dt);
-	if (in.shy != 0u && !(floorTags & in.shy))
+	bool refuse = false;
+	if (in.shy != 0u && (floorTags & in.shy))
 	{
+		// A leap has carried it there. It may walk back or down, never up or on, unless firm ground is a few steps away.
+		refuse = climb > 0.10f || (firmKnown && climb > -0.05f && Dot(ahead, Norm(Flat(firm - pos), ahead)) < 0.2f);
+		for (float s = 130.f; refuse && s < 320.f; s += 60.f)
+		{
+			const Vec3 q = pos + ahead * s;
+			const RayHit f = probe->Ray(q + Vec3(0.f, 0.f, 120.f + s * 0.5f), q - Vec3(0.f, 0.f, 120.f));
+			if (f.hit && !(f.tags & in.shy) && f.normal.z > 0.8f) { refuse = false; }
+		}
+		if (refuse) { pace = 0.f; if (push > 0.1f && balkT <= 0.f) { balkT = 4.f; Emit(Step::Balk, static_cast<float>(floorTags & in.shy)); } }
+	}
+	else if (in.shy != 0u)
+	{
+		firm = pos; firmKnown = true;
 		const float far = 190.f + pace * pace / 5200.f;
 		for (float s = 130.f; s <= far; s += 60.f)
 		{
@@ -886,7 +900,7 @@ void Stride::RideTick(float dt, const StrideInput& in)
 		}
 	}
 	vel = ahead * pace + YawRight(yaw) * (sideT > 0.f ? hopDir * 700.f * Smooth(0.f, 0.16f, sideT) : 0.f);
-	if (jumpT < T.jumpBuffer && !braking && deep < 0.8f)
+	if (jumpT < T.jumpBuffer && !braking && !refuse && deep < 0.8f)
 	{
 		jumpT = 9.f;
 		vel.z = rideJump;

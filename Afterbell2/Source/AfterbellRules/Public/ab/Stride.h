@@ -120,6 +120,8 @@ private:
 	float pace = 0.f, turnRate = 0.f, hopDir = 0.f, sideT = 0.f, airT = 0.f, rideCanter = 1080.f, rideGallop = 1950.f, rideTurn = 1.f, rideJump = 730.f, rideFall = 0.f;
 	bool braking = false;
 	float balkT = 0.f;
+	Vec3 firm;                       // the last ground the mount trusted
+	bool firmKnown = false;
 	// The narrow way ahead: a point on its middle, its direction, and for how long that still holds.
 	Vec3 trailAt, trailDir;
 	float trailT = 0.f, trailLook = 0.f;

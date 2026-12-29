@@ -14,10 +14,10 @@ const MountDef& GetMount(Mount m)
 	return t[static_cast<int>(m)];
 }
 
-bool Steed::Stands(const World& w, const IWorldProbe& p, const Vec3& at, float water, float& z)
+bool Steed::Stands(const World& w, const IWorldProbe& p, const Vec3& at, float water, float& z, uint32_t shun)
 {
 	const RayHit h = p.Ray(at + Vec3(0.f, 0.f, 150.f), at - Vec3(0.f, 0.f, 420.f));
-	if (!h.hit || h.normal.z < 0.80f || (h.tags & (ST_Beam | ST_Wire | ST_Hot | ST_Water))) { return false; }
+	if (!h.hit || h.normal.z < 0.80f || (h.tags & (ST_Beam | ST_Wire | ST_Hot | ST_Water | shun))) { return false; }
 	z = h.pos.z;
 	const float land = World::Height(at.x, at.y);
 	// A roof is no place for a horse. Decks over water and the floating court are.
@@ -37,7 +37,7 @@ bool Steed::Stands(const World& w, const IWorldProbe& p, const Vec3& at, float w
 	(void)w;
 }
 
-bool Steed::FindSpot(const World& w, const IWorldProbe& p, const Vec3& at, float facing, float water, Vec3& out, bool& reach)
+bool Steed::FindSpot(const World& w, const IWorldProbe& p, const Vec3& at, float facing, float water, Vec3& out, bool& reach, uint32_t shun)
 {
 	static const float rings[] = {250.f, 340.f, 460.f, 620.f, 820.f, 1100.f, 1500.f, 2100.f, 2900.f, 3900.f, 5200.f};
 	const float land = World::Height(at.x, at.y);
@@ -54,11 +54,11 @@ bool Steed::FindSpot(const World& w, const IWorldProbe& p, const Vec3& at, float
 			Vec3 q = at + YawDir(facing + 70.f + side) * r;
 			float z = 0.f;
 			q.z = high ? World::Height(q.x, q.y) + 60.f : at.z;
-			if (!Stands(w, p, q, water, z))
+			if (!Stands(w, p, q, water, z, shun))
 			{
 				if (high || r < 800.f) { continue; }
 				q.z = World::Height(q.x, q.y) + 60.f;       // the street may lie below or above this one
-				if (!Stands(w, p, q, water, z)) { continue; }
+				if (!Stands(w, p, q, water, z, shun)) { continue; }
 			}
 			q.z = z;
 			const bool open = std::fabs(z - at.z) < 170.f + r * 0.12f && !p.Ray(at + Vec3(0.f, 0.f, 130.f), q + Vec3(0.f, 0.f, 120.f)).hit;

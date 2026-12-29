@@ -69,7 +69,8 @@ const HorseRig* Cast::Animal(float dt, const Game& g, const Steed& s, int key)
 	for (const HorseRig::Fall& f : b.steed->falls)
 	{
 		const float water = g.WaterLevel(f.pos);
-		hooves.push_back({f.pos, f.force, Len2D(v), g.duel.raining || water > f.pos.z, StuffAt(f.pos, ridden ? g.stride.floorTags : 0u, water), s.who});
+		const Stuff on = StuffAt(f.pos, ridden ? g.stride.floorTags : 0u, water);
+		hooves.push_back({f.pos, f.force, Len2D(v), g.duel.raining || water > f.pos.z, on == Stuff::Stone && g.duel.raining ? Stuff::Water : on, s.who});      // rain stands on paving
 	}
 	return ridden ? b.steed.get() : nullptr;
 }
@@ -80,6 +81,13 @@ void Cast::Tick(float dt, const Game& g)
 	models.clear(); hooves.clear();
 	const Vec3 me = g.stride.pos;
 
+	// Whoever is sent off, or won, only changes places with the other one. The body goes along, so nothing blinks.
+	{
+		Body *a = nullptr, *b = nullptr;
+		for (const std::unique_ptr<Body>& p : bodies) { if (p->key == kSteedKey) { a = p.get(); } else if (p->key == kGuestKey) { b = p.get(); } }
+		const auto Fits = [](const Body* p, const Steed& s) { return p && s.Out() && p->look == LookOf(s.who); };
+		if ((Fits(a, g.guest) || Fits(b, g.steed)) && !Fits(a, g.steed) && !Fits(b, g.guest)) { if (a) { a->key = kGuestKey; } if (b) { b->key = kSteedKey; } }
+	}
 	// The animals first, because the rider sits on a back as it is this frame.
 	const HorseRig* under = g.steed.Out() ? Animal(dt, g, g.steed, kSteedKey) : nullptr;
 	if (g.guest.Out() && Dist2D(g.guest.pos, me) < kFar) { Animal(dt, g, g.guest, kGuestKey); }

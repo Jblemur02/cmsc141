@@ -41,10 +41,10 @@ public:
 	float turn = 0.f;                            // degrees per second, for the lean
 
 	void Reset() { state = Ride::Away; vel = {}; t = 0.f; marked = false; turn = 0.f; }
-	/** Finds standing room near `at`. `reach` is false when Ren has to climb down or walk round to it. */
-	static bool FindSpot(const World& w, const IWorldProbe& p, const Vec3& at, float facing, float water, Vec3& out, bool& reach);
+	/** Finds standing room near `at`, off any floor with a tag of `shun`. `reach` is false when Ren has to climb down or walk round to it. */
+	static bool FindSpot(const World& w, const IWorldProbe& p, const Vec3& at, float facing, float water, Vec3& out, bool& reach, uint32_t shun = 0u);
 	/** Room for the whole animal, level enough, dry, and under open sky. */
-	static bool Stands(const World& w, const IWorldProbe& p, const Vec3& at, float water, float& z);
+	static bool Stands(const World& w, const IWorldProbe& p, const Vec3& at, float water, float& z, uint32_t shun = 0u);
 	/** Sends the animal to `spot` from somewhere the camera is not looking. It arrives within three seconds. */
 	void Come(const World& w, const IWorldProbe& p, const Vec3& spot, float cameraYaw, float water, bool mark);
 	/** Runs on for a moment after Ren has left the saddle, then waits. */

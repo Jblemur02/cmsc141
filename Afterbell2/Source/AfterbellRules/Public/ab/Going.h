@@ -26,6 +26,8 @@ struct Habit
 	const char* gift;                // the wheel's one line on what it is for
 };
 AFTERBELLRULES_API const Habit& HabitOf(Mount m);
+/** Tags of the floors it will not set foot on. */
+AFTERBELLRULES_API uint32_t ShyOf(Mount m);
 /** Pace of someone on foot. */
 AFTERBELLRULES_API float FootPace(Going g);
 /** Says no, and who would say yes. */
@@ -36,18 +38,24 @@ class AFTERBELLRULES_API Footing
 {
 public:
 	Going on = Going::Firm;
-	float wind = 1.f;                // breath left, 0 to 1
+	float wind = 1.f;                // breath left to the animal that is out, 0 to 1
 	bool spent = false;              // blown: no gallop until it has got some of it back
 
 	/** Seconds a gallop lasts on open ground, and how long standing takes to restore it all. */
 	static constexpr float kWind = 48.f;
 	static constexpr float kRest = 16.f;
-	void Fresh() { wind = 1.f; spent = false; on = Going::Firm; look = 0.f; puff = 0.f; }
+	/** All six rested: after a journey, a death or a loaded game. */
+	void Fresh() { *this = Footing(); }
 	/** How hard it breathes, 0 to 1, once per breath. Below 0 in between. */
 	float Breathe(float dt, float pace, float gallop);
 	void Tick(float dt, Mount m, bool riding, const Stride& s, StrideInput& in);
 
 private:
+	/** Puts the breath of the animal that was out aside and takes up that of `m`. The five others rest. */
+	void Take(Mount m, float dt);
 	float look = 0.f, puff = 0.f;
+	Mount whose = Mount::Sable;
+	float winds[kMounts] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f};
+	bool blown[kMounts] = {};
 };
 } // namespace ab

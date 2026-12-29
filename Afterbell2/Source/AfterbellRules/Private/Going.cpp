@@ -19,6 +19,11 @@ const Habit& HabitOf(Mount m)
 		{{1.00f, 0.96f, 0.48f, 0.50f, 0.84f, 0.00f, 1.00f, 0.60f}, 0.30f, 75.f, 1.00f, 0.42f, "Guards hear her late"}};
 	return t[static_cast<int>(m)];
 }
+uint32_t ShyOf(Mount m)
+{
+	const Habit& h = HabitOf(m);
+	return (h.pace[static_cast<int>(Going::Scree)] > 0.f ? 0u : ST_Scree) | (h.pace[static_cast<int>(Going::Trail)] > 0.f ? 0u : ST_Trail);
+}
 float FootPace(Going g) { return g == Going::Mud ? 0.60f : g == Going::Scree ? 0.55f : 1.f; }
 const char* Refusal(Going g)
 {
@@ -72,8 +77,20 @@ float Footing::Breathe(float dt, float pace, float gallop)
 	return Clamp(work * 0.7f + (1.f - wind) * 0.4f, 0.04f, 0.98f);
 }
 
+void Footing::Take(Mount m, float dt)
+{
+	const int now = static_cast<int>(m);
+	if (m != whose)
+	{
+		const int was = static_cast<int>(whose);
+		winds[was] = wind; blown[was] = spent; wind = winds[now]; spent = blown[now]; whose = m;
+	}
+	for (int i = 0; i < kMounts; ++i) { if (i != now) { winds[i] = std::min(1.f, winds[i] + dt / kRest); blown[i] = blown[i] && winds[i] < 0.35f; } }
+}
+
 void Footing::Tick(float dt, Mount m, bool riding, const Stride& s, StrideInput& in)
 {
+	Take(m, dt);
 	if ((look -= dt) <= 0.f || !riding) { if (s.grounded) { look = 0.1f; on = GoingAt(s.pos, s.floorTags, in.water); } }
 	if (!riding)
 	{
@@ -88,7 +105,7 @@ void Footing::Tick(float dt, Mount m, bool riding, const Stride& s, StrideInput&
 	const float share = h.pace[static_cast<int>(on)];
 	in.going = share > 0.f ? share : 0.30f;             // it got there somehow: let it pick its way off again
 	in.ford = h.ford; in.steep = h.steep;
-	in.shy = (h.pace[static_cast<int>(Going::Scree)] > 0.f ? 0u : ST_Scree) | (h.pace[static_cast<int>(Going::Trail)] > 0.f ? 0u : ST_Trail);
+	in.shy = ShyOf(m);
 	if (s.grounded && s.Pace() > d.canter * 1.12f * in.going)
 	{
 		// A made road is half the work, soft ground twice as much. Sable was raised on roads.
