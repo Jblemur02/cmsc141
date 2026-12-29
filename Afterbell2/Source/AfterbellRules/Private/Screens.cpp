@@ -350,7 +350,8 @@ void Screens::SystemPage(Game& g)
 	line("Level", Num(g.prog.level) + (g.prog.level < kMaxLevel ? "   (" + Num(g.prog.xp) + " of " + Num(g.XpNext()) + " to the next)" : ""));
 	line("Skills learned", Num(g.book.Count()) + " of 600   (" + Num(g.Unspent()) + " to spend)");
 	line("Trophies", Num(g.prog.BossCount()) + " of 12");
-	line("Bells rung", Num(g.prog.OuterBells() + (g.prog.Rung(Region::HangingCourt) ? 1 : 0)) + " of 6");
+	int rung = 0; for (int i = 0; i < kRegions; ++i) { rung += g.prog.Rung(static_cast<Region>(i)) ? 1 : 0; }
+	line("Bells rung", Num(rung) + (g.prog.Has(Boss::GateSculptor) ? " of 12" : " of 6"));
 	line("Hidden shrines", Num(static_cast<int>(g.prog.hidden.size())) + " of " + Num(kHiddenShrines));
 	int done = 0; for (const QuestDef& d : g.quests.defs) { done += g.quests.Done(d.id) ? 1 : 0; }
 	line("Quests finished", Num(done) + " of " + Num(static_cast<int>(g.quests.defs.size())));

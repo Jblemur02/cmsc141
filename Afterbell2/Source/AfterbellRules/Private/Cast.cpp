@@ -201,6 +201,24 @@ void Cast::Tick(float dt, const Game& g)
 		if (piece == Piece::Slab) { at.z += 12.f; }
 		models.push_back({kGhostKey - 100000 + p.id, false, static_cast<int>(piece), at, {0.f, p.yaw, 0.f}, s, veil});
 	}
+	// Rafts, lifts and the ropes that hold them.
+	for (size_t i = 0; i < g.cars.size(); ++i)
+	{
+		const Game::Car& car = g.cars[i];
+		const Carrier& c = g.world->carriers[static_cast<size_t>(car.carrier)];
+		if (Dist2D(car.pos, me) > 60000.f) { continue; }
+		models.push_back({kGhostKey - 400000 + static_cast<int>(i) * 2, false, static_cast<int>(c.car), car.pos, {0.f, car.yaw, 0.f}, {1.f, 1.f, 1.f}, Veil::None});
+		if (c.rope > 0.f) { models.push_back({kGhostKey - 400000 + static_cast<int>(i) * 2 + 1, false, static_cast<int>(Piece::LiftRope), {car.pos.x, car.pos.y, c.rope}, {}, {1.f, 1.f, std::max(0.05f, (c.rope - car.pos.z - 505.f) / 1000.f)}, Veil::None}); }
+	}
+	// The flags of the salt road turn to the coming wind, hang while it is calm and stream when it blows.
+	const float turn = 1.f - std::exp(-1.8f * dt), lift = 1.f - std::exp(-3.2f * dt);
+	vane += Wrap180(g.WindYaw() - vane) * turn; stream += (g.WindForce() - stream) * lift;
+	for (size_t i = 0; i < g.masts.size(); ++i)
+	{
+		if (Dist2D(g.masts[i].pos, me) > 90000.f) { continue; }
+		const float sway = 3.f * std::sin(static_cast<float>(g.Clock()) * (1.1f + 2.6f * stream) + static_cast<float>(i));
+		models.push_back({kGhostKey - 410000 + static_cast<int>(i), false, static_cast<int>(Piece::WindFlag), g.masts[i].pos, {-46.f + 50.f * stream + sway, vane + sway * 1.6f, 0.f}, g.masts[i].scale, Veil::None});
+	}
 	for (const Shot& s : g.duel.shots)
 	{
 		const bool arrow = s.hero && !s.wave && g.duel.hero.Current() == Weapon::HushBow;
