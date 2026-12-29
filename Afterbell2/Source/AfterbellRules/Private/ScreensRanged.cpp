@@ -214,7 +214,7 @@ void Screens::SupplyPage(Game& g)
 	const Thing* t = g.world->FindThing(g.atStall);
 	const auto Leave = [&] { back = false; talk = {}; g.atStall.clear(); Home(Page::None); wants.push_back({Want::Unpause, 0}); };
 	if (!t) { Leave(); return; }
-	canvas.Fade(0.f, 0.f, w * 0.72f, 1080.f, kNight.Dim(0.94f), kNight.Dim(0.f), true);
+	canvas.Box(0.f, 0.f, w, 1080.f, kNight.Dim(0.45f)); canvas.Fade(0.f, 0.f, w * 0.85f, 1080.f, kNight.Dim(0.9f), kNight.Dim(0.f), true);
 	canvas.Text(120.f, 100.f, 58.f, t->name, kPaper, Align::Left, Face::Title);
 	canvas.Para(122.f, 176.f, 760.f, 24.f, talk.b.empty() ? "Arrows, bolts and shot. Silver only." : talk.b, kDim);
 	const int silver = g.prog.wardrobe.silver;

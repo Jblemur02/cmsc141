@@ -103,6 +103,8 @@ struct AimState
 	bool rolled = false, galloped = false;   // the bolt was kept through a roll, and the horse is at a gallop
 	bool fresh = false;              // nothing loosed since the gallop began
 	int note = 0; float noteT = 9.f; // one thing a signature wants to remember, and since when
+	float look = 0.f;                // degrees above level that she looks
+	int part = 0;                    // the stage of the reload she is at
 };
 /** Seconds a soldier needs to load, and how much more a blow does to him meanwhile. */
 constexpr float kFoeReload = 3.4f, kReloadHurt = 1.35f;

@@ -428,10 +428,12 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 		if (s.shape == Shape::Shot)
 		{
 			if (t0 > s.t0) { continue; }
-			const Vec3 muzzle = f.pos + Vec3(0.f, 0.f, f.height * 0.62f) + YawDir(f.yaw) * (f.radius + 20.f);
+			// A musket is fired from the shoulder and ends well in front of him.
+			const bool gun = f.kind == Foe::Musketeer;
+			const Vec3 muzzle = f.pos + Vec3(0.f, 0.f, f.height * (gun ? 0.80f : 0.62f)) + YawDir(f.yaw) * (f.radius + (gun ? 58.f : 20.f));
 			const Vec3 aim = hero.pos + Vec3(0.f, 0.f, 95.f) + hero.vel * (Dist(hero.pos, f.pos) / std::max(s.speed, 1.f) * 0.35f) - muzzle;
 			Fire(s, muzzle, DirYaw(aim), std::atan2(aim.z, Len2D(aim)) / kDeg, false, f.id, f.serial);
-			if (f.kind == Foe::Musketeer)
+			if (gun)
 			{
 				f.spent = true;
 				noises.push_back({f.pos, 4200.f, true});
@@ -511,6 +513,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 		const bool charge = m.clip == Clip::Charge && m.total > 2.f;
 		const float first = m.FirstHit();
 		if (f.t < first - 0.10f) { f.yaw += Clamp(Wrap180(DirYaw(want3) - f.yaw), -m.turn * dt, m.turn * dt); f.chargeYaw = f.yaw; }
+		if (f.t < first && f.kind == Foe::Musketeer) { const Vec3 up = hero.pos - f.pos; f.lift = std::atan2(up.z - 40.f, std::max(Len2D(up), 60.f)) / kDeg; }
 		if (charge && f.t >= first && f.t <= m.strikes[0].t1)
 		{
 			f.vel = YawDir(f.chargeYaw) * (f.IsBoss() ? 1250.f : 800.f);

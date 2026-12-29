@@ -130,5 +130,6 @@ int main()
 		CHECKM(worst < 330.f && low > -1.f, "scarf stays attached (%.0f cm, %.1f)", static_cast<double>(worst), static_cast<double>(low));
 	}
 	for (int f = 0; f <= static_cast<int>(Foe::Copy); ++f) { const FigureDef& d = GetFigure(LookOf(static_cast<Foe>(f))); CHECKM(d.modelled || d.Triangles() > 200, "foe %d has a figure", f); }
+	CHECK(LookOf(Foe::Musketeer) == Look::Watchman);
 	return Done("figure");
 }

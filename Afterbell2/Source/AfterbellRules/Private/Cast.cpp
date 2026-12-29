@@ -203,12 +203,6 @@ void Cast::Tick(float dt, const Game& g)
 		if (piece == Piece::Slab) { at.z += 12.f; }
 		models.push_back({kGhostKey - 100000 + p.id, false, static_cast<int>(piece), at, {0.f, p.yaw, 0.f}, s, veil});
 	}
-	for (const Shot& s : g.duel.shots)
-	{
-		const bool arrow = s.hero && !s.wave && g.duel.hero.Current() == Weapon::HushBow;
-		if (arrow) { models.push_back({kGhostKey - 200000 + s.id, true, static_cast<int>(Gear::Arrow), s.pos, {std::atan2(s.vel.z, Len2D(s.vel)) / kDeg, DirYaw(s.vel), 0.f}, {1.f, 1.f, 1.f}, s.echo ? Veil::Echo : Veil::None}); }
-	}
-
 	for (size_t i = 0; i < bodies.size();)
 	{
 		Body& b = *bodies[i];
@@ -219,6 +213,8 @@ void Cast::Tick(float dt, const Game& g)
 		b.fresh = false;
 		++i;
 	}
+
+	Ranged(g);
 
 	// Reins run past the neck to her hands, or lie over it when nobody holds them.
 	for (const std::unique_ptr<Body>& p : bodies)
@@ -231,8 +227,10 @@ void Cast::Tick(float dt, const Game& g)
 		{
 			const float side = i ? 1.f : -1.f;
 			const Vec3 bit = h.On(HB::Head, {s.bit.x, side * s.bit.y, s.bit.z});
-			const bool held = rider && (i == 0 || !rider->pose.armed);
-			const Vec3 end = held ? rider->anim.World(i ? Joint::HandR : Joint::HandL).Apply({0.f, 0.f, -7.f}) : rider ? rider->anim.World(Joint::HandL).Apply({0.f, 0.f, -7.f}) : h.On(HB::Chest, s.horn + Vec3(-3.f, side * 1.5f, 2.f));
+			// Both hands on a bow: the reins lie on the neck.
+			const bool busy = rider && (rider->pose.act == Act::Aim || rider->pose.act == Act::Reload) && rider->pose.aim.style != Style::Thrown;
+			const bool held = rider && !busy && (i == 0 || !rider->pose.armed);
+			const Vec3 end = held ? rider->anim.World(i ? Joint::HandR : Joint::HandL).Apply({0.f, 0.f, -7.f}) : rider && !busy ? rider->anim.World(Joint::HandL).Apply({0.f, 0.f, -7.f}) : h.On(HB::Chest, s.horn + Vec3(-3.f, side * 1.5f, 2.f));
 			const Vec3 past = h.On(HB::Neck2, Mix(s.neck[1], s.neck[2], 0.4f) + Vec3(0.f, side * 15.f, rider ? 2.f : -7.f)), pull = past * 2.f - (bit + end) * 0.5f;
 			Ribbon& r = p->rein[i];
 			r.width = 2.2f; r.p.resize(13);

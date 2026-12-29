@@ -303,6 +303,7 @@ void Duel::AimTick(float dt, const HeroInput& in)
 	const RangedSign& sign = Sign(w);
 	const float pace = in.mounted ? Clamp01(in.pace / 1900.f) : Clamp01(Len2D(in.move));
 	if (d.style == Style::None) { HeroEnter(Act::Free, 0.f); return; }
+	a.look = in.aimPitch;
 	if (hero.act == Act::Reload)
 	{
 		hero.control = in.mounted ? 1.f : std::max(0.32f, d.control * 0.75f);
@@ -310,6 +311,7 @@ void Duel::AimTick(float dt, const HeroInput& in)
 		else if (Len2D(in.move) > 0.3f) { hero.yaw += Clamp(Wrap180(DirYaw(in.move) - hero.yaw), -420.f * dt, 420.f * dt); }
 		uint8_t& left = quiver->undone[static_cast<int>(w)];
 		const int i = std::clamp(d.stages - static_cast<int>(left), 0, 3);
+		a.part = i;
 		if (d.stages > 0) { a.span = d.stage[i] * hero.mods.reload * (in.mounted ? 1.f + 0.35f * pace : 1.f) * (hero.chill > 0.f ? 1.2f : 1.f); }
 		if (a.load <= 0.f) { Emit(Ev::Load, hero.pos + Vec3(0.f, 0.f, in.mounted ? 200.f : 115.f), YawDir(hero.yaw), static_cast<int>(w), i, static_cast<float>(left), d.part[i]); }
 		a.load += dt;

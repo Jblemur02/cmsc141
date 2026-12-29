@@ -110,6 +110,7 @@ struct Fighter
 	bool asleep = false, keep = false, found = false, carried = false, stowed = false; // a body: knocked out, stays, seen by a friend, on her shoulder, out of sight
 	bool warped = false;             // the rules moved this fighter, so the host must follow
 	bool spent = false;              // a musketeer who has fired and not loaded again
+	float lift = 0.f;                // degrees above level that he aims
 	std::vector<uint64_t> hitBy;
 	bool Alive() const { return act != Act::Dead; }
 	bool IsBoss() const { return boss != Boss::Count; }
