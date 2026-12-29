@@ -158,10 +158,11 @@ void AAbPlayerController::Gather(float DeltaTime)
 	// A window in the background, or a browser that went away, must not leave the hero standing in a fight.
 	Idle = bPadKey || bDeskKey || bStick || bMouse ? 0.f : Idle + DeltaTime;
 	const bool bAway = Host->Hosted() ? Idle > (C.Game.duel.InFight() ? 8.f : 60.f) : !GIsEditor && FSlateApplication::IsInitialized() && !FSlateApplication::Get().IsActive();
-	if (bAway && C.Game.phase == ab::Phase::Play && !C.Screens.Menu() && !C.Game.travelling) { C.Screens.Open(ab::Page::System); }
+	if (bAway && !Host->Pilot && C.Game.phase == ab::Phase::Play && !C.Screens.Menu() && !C.Game.travelling) { C.Screens.Open(ab::Page::System); }
 
 	const bool bMenu = C.Screens.Menu();
 	Mode(bMenu);
 	if (bMenu) { C.Pad = ab::Pad(); C.Controls.Release(); }
 	else { C.Pad = C.Controls.Read(FMath::Min(DeltaTime, 0.05f), H, C.Game, C.Prefs); }
+	if (Host->Pilot) { Host->Pilot(C); }
 }

@@ -4,6 +4,7 @@
 #include "AbSave.h"
 #include "AbTags.h"
 #include "AbTile.h"
+#include "AbTour.h"
 #include "AbUserSettings.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/WorldPartitionStreamingSourceComponent.h"
@@ -186,6 +187,7 @@ void UAbHost::Initialize(FSubsystemCollectionBase& Collection)
 	}
 	FString Session;
 	FParse::Value(FCommandLine::Get(), TEXT("AfterbellSession="), Session);
+	if (UAbTour::Wanted()) { Session = TEXT("tour"); }
 	Saves = NewObject<UAbSaves>(this);
 	Saves->Open(Session, &C.Game.graph);
 	Saves->Info(C.Screens.slots);
@@ -321,7 +323,7 @@ void UAbHost::ApplyPrefs()
 	Data->Prefs.Apply(Data->Game.view);
 	Data->Fx.density = Data->Prefs.Get(ab::Opt::Weather);
 	Data->Fx.softFlash = Data->Prefs.On(ab::Opt::SoftFlash);
-	if (UAbUserSettings* Settings = UAbUserSettings::Get()) { Settings->Write(Data->Prefs, bHosted); }
+	if (UAbUserSettings* Settings = UAbUserSettings::Get()) { Settings->Write(Data->Prefs, bHosted || UAbTour::Wanted()); }
 	OnGame.Broadcast(TEXT("Settings"));
 }
 

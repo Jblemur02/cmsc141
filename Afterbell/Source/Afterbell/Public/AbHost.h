@@ -77,6 +77,8 @@ public:
 	void Finish(float DeltaTime, float Aspect);
 	/** Measures text for the interface. Set by the widget while it exists. */
 	const ab::Canvas::Ruler* Ruler = nullptr;
+	/** Set by a test to play instead of the player. Called every frame after the real input was read. */
+	TFunction<void(FAbCore&)> Pilot;
 
 	void Register(AAbTile* Tile);
 	/** Height of the harbor tide, for the water material. */

@@ -1,0 +1,129 @@
+#include "AbTour.h"
+#include "AbConvert.h"
+#include "AbHost.h"
+#include "AssetCompilingManager.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+
+bool UAbTour::Wanted()
+{
+#if UE_BUILD_SHIPPING
+	return false;
+#else
+	return FParse::Param(FCommandLine::Get(), TEXT("AfterbellTour"));
+#endif
+}
+bool UAbTour::ShouldCreateSubsystem(UObject* Outer) const { const UWorld* World = Cast<UWorld>(Outer); return Wanted() && World && World->IsGameWorld() && Super::ShouldCreateSubsystem(Outer); }
+TStatId UAbTour::GetStatId() const { RETURN_QUICK_DECLARE_CYCLE_STAT(UAbTour, STATGROUP_Tickables); }
+
+void UAbTour::OnWorldBeginPlay(UWorld& World)
+{
+	Super::OnWorldBeginPlay(World);
+	Host = UAbHost::Get(&World);
+	if (!Host || !Host->Ready()) { UE_LOG(LogAfterbell, Error, TEXT("Tour: the game is not ready. %s"), Host ? *Host->Problem() : TEXT("No host.")); return; }
+	IFileManager::Get().MakeDirectory(*(FPaths::ProjectSavedDir() / TEXT("Tour")), true);
+	if (IConsoleVariable* Cap = IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))) { Cap->Set(0, ECVF_SetByCode); }
+	Plan();
+	At = 0;
+	Host->Pilot = [this](FAbCore& C) { if (Stops.IsValidIndex(At) && bEntered && Stops[At].Drive) { Stops[At].Drive(C, Spent); } };
+}
+
+void UAbTour::Deinitialize()
+{
+	if (Host) { Host->Pilot = nullptr; }
+	Super::Deinitialize();
+}
+
+void UAbTour::Plan()
+{
+	const auto Add = [this](const TCHAR* Name, float Seconds, TFunction<void(FAbCore&)> Enter, TFunction<void(FAbCore&, float)> Drive = nullptr) { Stops.Add({Name, Seconds, MoveTemp(Enter), MoveTemp(Drive)}); };
+	const auto Go = [](FAbCore& C, const ab::Vec3& To, float Yaw) { C.Screens.Home(ab::Page::None); C.Game.atShrine.clear(); C.Game.travelTo = To; C.Game.travelYaw = Yaw; C.Game.travelling = true; };
+	const auto Run = [](FAbCore& C, float) { C.Pad.move = ab::YawDir(C.Game.lens.yaw); C.Pad.sprint = true; };
+	const auto Fight = [](FAbCore& C, float T)
+	{
+		const ab::Fighter* Near = nullptr;
+		for (const ab::Fighter& F : C.Game.duel.foes) { if (F.Alive() && (!Near || ab::Dist2D(F.pos, C.Game.stride.pos) < ab::Dist2D(Near->pos, C.Game.stride.pos))) { Near = &F; } }
+		if (!Near) { return; }
+		const ab::Vec3 Way = Near->pos - C.Game.stride.pos;
+		C.Game.lock.id = Near->id;
+		if (ab::Len2D(Way) > 190.f) { C.Pad.move = ab::Norm(ab::Flat(Way)); C.Pad.sprint = ab::Len2D(Way) > 600.f; }
+		else { C.Pad.light = FMath::Fmod(T, 0.5f) < 0.05f; }
+	};
+	const auto Page = [](ab::Page P) { return [P](FAbCore& C) { C.Screens.Home(P); }; };
+
+	Add(TEXT("title"), 4.f, nullptr);
+	Add(TEXT("slots"), 1.5f, Page(ab::Page::Slots));
+	Add(TEXT("intro"), 3.f, [](FAbCore& C) { C.Screens.wants.push_back({ab::Want::New, 0}); });
+	Add(TEXT("start"), 3.f, [](FAbCore& C) { C.Game.SkipIntro(); C.Game.duel.invincible = true; });
+	Add(TEXT("run"), 2.5f, nullptr, Run);
+	Add(TEXT("jump"), 0.45f, nullptr, [Run](FAbCore& C, float T) { Run(C, T); C.Pad.jump = T < 0.05f; C.Pad.jumpHeld = true; });
+	Add(TEXT("fight-start"), 2.f, [Go](FAbCore& C) { for (const ab::Encounter& E : C.Map.encounters) { if (E.id == "market-watch") { Go(C, E.pos + ab::Vec3(0.f, -900.f, 60.f), 90.f); return; } } }, Fight);
+	Add(TEXT("fight-1"), 1.6f, nullptr, Fight);
+	Add(TEXT("fight-2"), 1.3f, nullptr, Fight);
+	for (const char* Id : {"shrine-crownreach", "shrine-cedar", "shrine-harbor", "shrine-ash", "shrine-white", "shrine-court"})
+	{
+		const std::string Shrine = Id;
+		Add(*AbTo::Str(Shrine), 3.f, [Go, Shrine](FAbCore& C) { if (const ab::Thing* T = C.Map.FindThing(Shrine)) { Go(C, T->pos + ab::Vec3(250.f, 0.f, 60.f), 90.f); } });
+		Add(*(AbTo::Str(Shrine) + TEXT("-back")), 2.f, [](FAbCore& C) { C.Game.lens.yaw += 180.f; });
+	}
+	for (int32 I = 0; I < ab::kBosses; I += 3)
+	{
+		Add(*FString::Printf(TEXT("arena-%d"), I), 4.f, [Go, I](FAbCore& C) { const ab::Arena& A = C.Map.arenas[I]; Go(C, A.pos + ab::Vec3(-700.f, 0.f, 60.f), 0.f); }, Fight);
+	}
+	Add(TEXT("menu-pause"), 1.5f, Page(ab::Page::System));
+	Add(TEXT("menu-skills"), 1.5f, Page(ab::Page::Skills));
+	Add(TEXT("menu-map"), 1.5f, Page(ab::Page::Map));
+	Add(TEXT("menu-journal"), 1.5f, Page(ab::Page::Journal));
+	Add(TEXT("menu-arts"), 1.5f, Page(ab::Page::Arts));
+	Add(TEXT("menu-trophies"), 1.5f, Page(ab::Page::Trophies));
+	Add(TEXT("menu-options"), 1.5f, Page(ab::Page::Options));
+	Add(TEXT("menu-keys"), 1.5f, Page(ab::Page::Keys));
+}
+
+/** The world has streamed in, and in the editor's version of the game no shader or mesh is still being made. */
+bool UAbTour::Settled() const
+{
+	const FAbCore& C = Host->Core();
+	if (C.Game.travelling || (C.Game.phase != ab::Phase::Title && !Host->GroundReady())) { return false; }
+#if WITH_EDITOR
+	return FAssetCompilingManager::Get().GetNumRemainingAssets() == 0;
+#else
+	return true;
+#endif
+}
+
+void UAbTour::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (!Stops.IsValidIndex(At)) { return; }
+	FAbCore& C = Host->Core();
+	const FStop& Stop = Stops[At];
+	if (!bEntered) { if (Stop.Enter) { Stop.Enter(C); } bEntered = true; bAsked = false; Spent = Loading = Slowest = 0.f; Frames = 0; return; }
+	if (Spent == 0.f && !Settled() && Loading < 600.f) { Loading += DeltaTime; return; }
+	Spent += DeltaTime; ++Frames; Slowest = FMath::Max(Slowest, DeltaTime);
+	if (Spent < Stop.Seconds) { return; }
+	if (!bAsked)
+	{
+		// The picture is taken at the end of this frame, so the next stop starts on the frame after.
+		bAsked = true;
+		const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Tour") / FString::Printf(TEXT("%02d-%s.png"), At + 1, *Stop.Name));
+		FScreenshotRequest::RequestScreenshot(File, true, false);
+		const ab::Vec3 P = C.Game.stride.pos;
+		UE_LOG(LogAfterbell, Display, TEXT("Tour: %02d %s at %.0f %.0f %.0f, ground %.0f, phase %d, foes %d, loaded in %.1f s, %.0f frames a second, slowest %.0f ms"), At + 1, *Stop.Name, P.x, P.y, P.z,
+			C.Map.Ground(P + ab::Vec3(0.f, 0.f, 80.f), 5000.f), static_cast<int32>(C.Game.phase), static_cast<int32>(C.Game.duel.foes.size()), Loading, static_cast<float>(Frames) / FMath::Max(Spent, 0.001f), Slowest * 1000.f);
+		return;
+	}
+	bEntered = false;
+	if (++At >= Stops.Num())
+	{
+		UE_LOG(LogAfterbell, Display, TEXT("Tour: finished"));
+		UKismetSystemLibrary::QuitGame(GetWorld(), GetWorld()->GetFirstPlayerController(), EQuitPreference::Quit, false);
+	}
+}
