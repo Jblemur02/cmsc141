@@ -1,4 +1,4 @@
-#include "ab/Arsenal.h"
+#include "DuelDelta.h"
 #include <deque>
 
 namespace ab
@@ -187,6 +187,7 @@ std::vector<WeaponDef> MakeWeapons()
 		{{"Undertide", "Return Tide's cut deals 40% more", ModEffect::AwakenDamage, 1.4f},
 			{"Slack Water", "Every third perfect parry stores an extra cut", ModEffect::ParryCharge, 3.f}}, "water", 30.f, 2});
 	AddArms(w);
+	AddDeltaArms(w);
 	return w;
 }
 
@@ -302,6 +303,7 @@ std::vector<BossDef> MakeBosses()
 		for (BossMove& m : d.moves) { keep.push_back(std::string(r.id) + "_" + m.move.id); m.move.id = keep.back().c_str(); }
 		b.push_back(std::move(d));
 	}
+	AddDeltaBosses(b);
 	return b;
 }
 

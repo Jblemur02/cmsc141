@@ -49,7 +49,7 @@ int main(int argc, char** argv)
 	for (const Encounter& e : w.encounters) { const float g = w.Ground(e.pos + Vec3(0.f, 0.f, 60.f), 400.f); CHECKM(std::fabs(g - e.pos.z) < 40.f, "encounter %s at %.0f, ground %.0f", e.id.c_str(), e.pos.z, g); }
 	for (const Arena& a : w.arenas)
 	{
-		if (!GetBoss(a.boss).built) { continue; }
+		if (!GetBoss(a.boss).built || !a.Open()) { CHECKM(static_cast<int>(a.boss) >= kShoreBosses, "%s has nowhere to fight", GetBoss(a.boss).name); continue; }
 		int open = 0;
 		for (int i = 0; i < 48; ++i)
 		{
@@ -97,7 +97,7 @@ int main(int argc, char** argv)
 	const Vec3 head = OnLand(1070.f, 896.f);
 	for (const Arena& a : w.arenas)
 	{
-		if (!GetBoss(a.boss).built) { continue; }
+		if (!GetBoss(a.boss).built || !a.Open()) { CHECKM(static_cast<int>(a.boss) >= kShoreBosses, "%s has nowhere to fight", GetBoss(a.boss).name); continue; }
 		const int r = static_cast<int>(GetBoss(a.boss).region);
 		Walk(std::string("arena of ") + GetBoss(a.boss).name, r == 5 ? head : At(shrines[r]), a.pos, 400.f);
 		Walk(std::string("respawn gate of ") + GetBoss(a.boss).name, r == 5 ? head : At(shrines[r]), a.gate, 300.f);

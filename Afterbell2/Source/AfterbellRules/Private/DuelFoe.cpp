@@ -1,5 +1,5 @@
 // The other half of a fight: hit resolution, foes, the twelve bosses and their mechanics, projectiles and props.
-#include "ab/Duel.h"
+#include "DuelDelta.h"
 
 namespace ab
 {
@@ -14,7 +14,7 @@ int ArmFor(const Move& m, int strike) { return m.strikes.size() >= 3 ? strike % 
 void Duel::Reset(uint32_t seed)
 {
 	foes.clear(); shots.clear(); later.clear(); props.clear(); allies.clear(); events.clear();
-	boss = BossFight();
+	boss = BossFight(); delta = DeltaFight(); arms = DeltaArms();
 	rng = Rng(seed);
 	clock = hitStop = fightT = carry = 0.f;
 	lockId = -1;
@@ -106,7 +106,7 @@ int Duel::StartBoss(Boss b, const Vec3& pos, float yaw, const Vec3& centre, floa
 			Find(sid)->mvIndex = i;
 		}
 		break;
-	default: break;
+	default: FarB::Start(*this, arena); break;
 	}
 	for (int i = 3; i > 0; --i) { std::swap(boss.order[i], boss.order[rng.I(i + 1)]); }
 	Emit(Ev::FightStart, pos, {}, static_cast<int>(b), rematch ? 1 : 0, 0.f, d.name);
@@ -118,6 +118,7 @@ void Duel::EndBoss()
 	if (!boss.Active()) { return; }
 	ClearFoes(-2);
 	for (Prop& p : props) { if (p.kind <= PropKind::Slab) { p.life = 0.f; } }
+	FarB::Leave(*this, 0.f);
 	boss = BossFight();
 }
 
@@ -181,7 +182,7 @@ bool Duel::Touch(const Strike& s, const Vec3& from, float yaw, float p0, float p
 
 bool Duel::StrikeProp(Prop& p, const Strike& s, const Vec3& from, float yaw, uint32_t serial, float p0, float p1, float reachMul)
 {
-	const bool target = p.kind == PropKind::WebAnchor || ((p.kind == PropKind::ChainLink || p.kind == PropKind::Vent) && p.open);
+	const bool target = p.kind == PropKind::WebAnchor || ((p.kind == PropKind::ChainLink || p.kind == PropKind::Vent) && p.open) || FarB::Target(*this, p, from);
 	if (!target || p.lastHit == serial || !Touch(s, from, yaw, p0, p1, reachMul, p.pos, p.radius, p.height)) { return false; }
 	p.lastHit = serial;
 	p.hp -= s.damage;
@@ -190,6 +191,7 @@ bool Duel::StrikeProp(Prop& p, const Strike& s, const Vec3& from, float yaw, uin
 	Fighter* f = Find(boss.fighter);
 	if (p.hp > 0.f || !f) { return true; }
 	Emit(Ev::PropBroken, p.pos, {}, p.id, static_cast<int>(p.kind));
+	if (FarB::Broken(*this, p, *f)) { return true; }
 	if (p.kind == PropKind::Vent)
 	{
 		p.open = false; p.t = 13.f; p.hp = 40.f;
@@ -297,7 +299,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 			RegentArm(pair, sweep ? 0.50f : (heavy ? 0.20f : 0.04f), f);
 			break;
 		}
-		default: break;
+		default: dmg *= FarB::Ward(*this, f, from, g, deflect, why); break;
 		}
 	}
 	if (!echo && !art && hero.infuse > 0.f)
@@ -372,6 +374,7 @@ void Duel::Kill(Fighter& f, bool finisher)
 		const bool again = boss.rematch;
 		for (Fighter& c : foes) { if (c.kind == Foe::Copy || c.kind == Foe::Singer) { c.act = Act::Dead; c.t = 0.f; } }
 		for (Prop& p : props) { if (p.kind <= PropKind::Slab) { p.life = std::min(p.life, 1.5f); } }
+		FarB::Leave(*this, 1.5f);
 		for (Shot& s : shots) { s.life = 0.f; }
 		later.clear();
 		EndAwaken(false);
@@ -420,6 +423,7 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 		if (t1 < base.t0 || t0 > base.t1) { continue; }
 		const int arm = ArmFor(m, static_cast<int>(i));
 		if (f.boss == Boss::PorcelainRegent && base.shape == Shape::Arc && boss.arm[arm] <= 0.f) { continue; } // broken arms cannot cut
+		if (FarB::Strikes(*this, f, base, t0, t1)) { continue; }
 		Strike s = base;
 		s.damage *= f.hitScale;
 		if (s.shape == Shape::Shot)
@@ -551,6 +555,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 			++boss.since;
 			if (f.boss == Boss::SnowMarshal && wasCharge && missed) { ExposeBoss(f, 3.0f, "His flank is open"); }
 			else if (stuck) { FoeEnter(f, Act::Reel, 3.0f); Emit(Ev::Expose, f.pos, {}, f.id, 0, 3.0f, "The hammer sticks"); }
+			else if (FarB::Finish(*this, f, m)) {}
 			else if (f.boss == Boss::KeelEater && boss.since % 3 == 0) { FoeEnter(f, Act::Reel, 3.6f); Emit(Ev::Expose, f.pos, {}, f.id, 0, 3.6f, "It rests on the chain"); }
 			if (!f.IsBoss()) { tokens = std::max(0, tokens - 1); }
 		}
@@ -628,7 +633,7 @@ void Duel::BossChoose(Fighter& f, float dist)
 	for (size_t i = 0; i < d.moves.size(); ++i)
 	{
 		const BossMove& m = d.moves[i];
-		if (m.phase > boss.phase || gap < m.minRange || gap > m.maxRange) { continue; }
+		if (m.phase > boss.phase || gap < m.minRange || gap > m.maxRange || !FarB::Allows(*this, f, m)) { continue; }
 		w[i] = m.weight * (f.mvIndex == static_cast<int>(i) ? 0.35f : 1.f);
 		total += w[i];
 	}
@@ -649,7 +654,7 @@ void Duel::BossTick(Fighter& f, float dt)
 	const float dist = Len2D(to), gap = dist - f.radius;
 	fightT = 5.f;
 	// The Marshal turns slowly behind his shield. That is the way round him.
-	const float turn = (f.boss == Boss::SnowMarshal ? 80.f : (f.giant ? 150.f : 260.f)) * dt;
+	const float turn = (f.boss == Boss::SnowMarshal ? 80.f : (f.giant ? 150.f : 260.f)) * FarB::Turn(*this, f) * dt;
 	f.yaw += Clamp(Wrap180(DirYaw(to) - f.yaw), -turn, turn);
 	const Vec3 dir = Norm(to);
 	if (gap > d.preferred + 60.f) { f.vel = dir * d.speed; }
@@ -657,6 +662,7 @@ void Duel::BossTick(Fighter& f, float dt)
 	else { f.vel = Vec3(-dir.y, dir.x, 0.f) * (d.speed * 0.35f * f.strafe); if (rng.P(dt * 0.5f)) { f.strafe = -f.strafe; } }
 	const Vec3 out = Flat(f.pos - boss.centre);
 	if (Len2D(out) > boss.radius * 0.85f) { f.vel += Norm(out) * -d.speed; }
+	f.vel = f.vel * FarB::Pace(*this, f);
 	if (f.cool <= 0.f) { BossChoose(f, dist); }
 }
 
@@ -819,7 +825,7 @@ void Duel::BossRules(float dt)
 			p.pos = boss.centre + YawDir(p.yaw) * r;
 		}
 		break;
-	default: break;
+	default: FarB::Rules(*this, *f, dt); break;
 	}
 }
 

@@ -86,6 +86,7 @@ struct Bot
 {
 	float skill = 1.f;      // chance to answer an attack correctly
 	bool useSkills = true;
+	bool useRules = true;   // knows what the guardian's own rule asks for, not only his blows
 	ab::Rng rng{5};
 	uint64_t decided = 0;
 	bool answer = true;
@@ -121,7 +122,8 @@ struct Bot
 		{
 			for (Prop& p : d.props)
 			{
-				const bool t = (p.kind == PropKind::WebAnchor && p.alive) || (p.kind == PropKind::ChainLink && p.alive && p.open) || (p.kind == PropKind::Vent && p.open && d.boss.heat > 35.f);
+				if (!useRules && p.kind >= PropKind::Root) { continue; }
+				const bool t = (p.kind == PropKind::Root && p.alive && p.open) || (p.kind == PropKind::SealStand && p.alive && p.open && p.order == d.delta.mode) || (p.kind == PropKind::WebAnchor && p.alive) || (p.kind == PropKind::ChainLink && p.alive && p.open) || (p.kind == PropKind::Vent && p.open && d.boss.heat > 35.f);
 				if (t && Dist2D(p.pos, h.pos) - 3000.f < best) { best = Dist2D(p.pos, h.pos) - 3000.f; goal = p.pos; goalR = p.radius; goalId = -1; goalProp = true; }
 			}
 		}
@@ -141,6 +143,7 @@ struct Bot
 			for (size_t i = 0; i < f.mv->strikes.size(); ++i)
 			{
 				const Strike& s = f.mv->strikes[i];
+				if (s.damage <= 0.f) { continue; } // a moment, not a blow
 				float left = s.t0 - f.t;
 				if (s.shape == Shape::Shot) { if (Dist2D(f.pos, h.pos) > 700.f) { continue; } left += (Dist2D(f.pos, h.pos) - f.radius) / s.speed; }
 				if (s.shape == Shape::Ring) { left += std::max(0.f, (Dist2D(f.pos, h.pos) - s.inner) / std::max(s.reach - s.inner, 1.f) * (s.t1 - s.t0) - 0.10f); }
@@ -174,11 +177,13 @@ struct Bot
 		}
 		if (guardLeft > 0.f) { return; }
 		if (h.hp < 38.f && h.heals > 0 && soon > 1.0f) { in.heal = true; return; }
+		if (h.act == Act::Free && Thorns(d, in)) { return; }
+		if (useRules && boss && !boss->Open() && h.act != Act::Heal && h.act != Act::Awaken && FarRule(b, *boss, soon)) { return; }
 		if (useSkills && h.charges >= 3 && h.awake <= 0.f && gap < 500.f && soon > 0.5f) { in.awaken = true; return; }
 		if (h.act == Act::Heal || h.act == Act::Awaken) { return; }
 
 		const float reach = std::min(d.HeroMoveReach(), 500.f) + 20.f;
-		if (gap > reach * 0.75f) { in.move = Norm(to); in.sprinting = gap > 700.f; }
+		if (gap > reach * 0.75f || goalProp) { in.move = Norm(to); in.sprinting = gap > 700.f; }
 		else { in.sprinting = false; }
 		const Fighter* g = d.Find(goalId);
 		const bool wall = g && g->boss == Boss::SnowMarshal && !g->Open();
@@ -196,6 +201,63 @@ struct Bot
 			else if (open && h.combo == 0 && h.act == Act::Free && soon > 1.6f) { in.heavy = true; pressGap = 0.10f; }
 			else { in.light = true; pressGap = 0.06f; }
 		}
-		(void)goalProp;
+	}
+
+	/** Walks out of a windfall. */
+	bool Thorns(const ab::Duel& d, ab::HeroInput& in) const
+	{
+		using namespace ab;
+		for (const Prop& p : d.props)
+		{
+			if (p.kind != PropKind::Briar || p.life < 0.4f || Dist2D(p.pos, d.hero.pos) > p.radius + 30.f) { continue; }
+			in.move = Norm(Flat(d.hero.pos - p.pos), {1.f, 0.f, 0.f});
+			return true;
+		}
+		return false;
+	}
+	/** What the guardians of the far shore ask for. True when it has decided where to go. */
+	template <class Host> bool FarRule(Host& b, ab::Fighter& boss, float soon)
+	{
+		using namespace ab;
+		Duel& d = b.d;
+		Hero& h = d.hero;
+		HeroInput& in = b.in;
+		const auto To = [&](const Vec3& at) { const Vec3 way = Flat(at - h.pos); in.move = Len2D(way) > 20.f ? Norm(way) : Vec3(); in.sprinting = Len2D(way) > 500.f; };
+		if (d.boss.id == Boss::Lensmaker && boss.mv && std::string(boss.mv->id) == "lens_noon")
+		{
+			for (const Prop& p : d.props) { if (p.kind == PropKind::Reflector) { const Vec3 n = Norm(Flat(p.pos - d.boss.centre)); To(p.pos + n * 190.f); } }
+			return true;
+		}
+		if (d.boss.id == Boss::Archivist)
+		{
+			float best = 1e9f;
+			for (const Prop& p : d.props) { if (p.kind == PropKind::Page && p.alive && Dist2D(p.pos, h.pos) < best) { best = Dist2D(p.pos, h.pos); To(p.pos); } }
+			return best < 1e8f;
+		}
+		if (d.boss.id == Boss::ReefKnight && d.delta.mode == 2)
+		{
+			// Round to the foot with the chain. He turns slowly on it.
+			for (const Prop& p : d.props)
+			{
+				if (p.kind != PropKind::AnchorFoot || !p.open) { continue; }
+				const float side = Wrap180(DirYaw(h.pos - boss.pos) - DirYaw(p.pos - boss.pos));
+				if (std::fabs(side) < 60.f && Dist2D(p.pos, h.pos) < p.radius + 150.f) { return false; }
+				const float next = DirYaw(h.pos - boss.pos) - Clamp(side, -50.f, 50.f);
+				To(boss.pos + YawDir(next) * (boss.radius + h.radius + 90.f));
+				return true;
+			}
+		}
+		if (d.boss.id == Boss::KeeperOfFares && d.delta.mode == 2)
+		{
+			// Round to the hand that shut on nothing, then strike.
+			const Vec3 off = Flat(h.pos - boss.pos);
+			const float side = Wrap180(DirYaw(off) - boss.yaw), want = d.delta.hand ? -90.f : 90.f;
+			if (side * want > 0.f && std::fabs(side) > 40.f && std::fabs(side) < 165.f) { return false; }
+			const float next = DirYaw(off) + Clamp(Wrap180(want - side), -40.f, 40.f);
+			To(boss.pos + YawDir(next) * (boss.radius + h.radius + 110.f));
+			if (soon < 0.5f) { in.sprinting = false; }
+			return true;
+		}
+		return false;
 	}
 };
