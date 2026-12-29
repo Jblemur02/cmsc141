@@ -24,6 +24,7 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 	duel.gear = &prog.wardrobe;
 	live.assign(w->encounters.size(), {});
 	posts.assign(w->outposts.size(), {});
+	FindWays();
 	lamps.clear(); reeds.clear();
 	for (const Placement& i : w->items)
 	{
@@ -77,7 +78,7 @@ void Game::NewGame()
 	quests.notes.clear(); quests.timed.clear(); quests.spiritOut = false;
 	duel.Reset(0xA57E2u);
 	live.assign(world->encounters.size(), {});
-	taken.clear(); trial = Trial(); notes.clear();
+	taken.clear(); trial = Trial(); notes.clear(); scout = Scouting(); riders.clear();
 	tideHigh = false; tideLeft = kLowTide; rematch = lastBoss = -1; here = Region::Count; postBoss = false; choosing = false; atShrine.clear(); travelling = false;
 	ApplyLoadout();
 	duel.Rest();
@@ -308,7 +309,7 @@ void Game::Drain()
 		switch (e.type)
 		{
 		case Ev::Kill: GiveXp(static_cast<int>(e.v), ""); prog.wardrobe.silver += 4 + static_cast<int>(e.v) / 12; break;
-		case Ev::Slay: if (static_cast<Way>(e.b) >= Way::Above && prog.wardrobe.Four(ArmorSet::NightHeron)) { lures = std::min(lures + 1, kLures); } break;
+		case Ev::Slay: if (static_cast<Way>(e.b) >= Way::Above && prog.wardrobe.Four(ArmorSet::NightHeron)) { lures = std::min(lures + 1, kLures); } Slain(e); break;
 		case Ev::MasteryKill:
 		case Ev::EliteCounter:
 		case Ev::Trial:
@@ -865,6 +866,7 @@ void Game::Tracks(float dt)
 			prints.push_back({p.x, p.y, World::Height(p.x, p.y)});
 		}
 	}
+	Prints();
 	if (book.Has(Ability::Scavenger) && duel.hero.heals <= 1)
 	{
 		for (size_t i = 0; i < world->things.size(); ++i) { const Thing& t = world->things[i]; if (t.kind == ThingKind::Supply && !taken.count(t.id) && Dist(t.pos, stride.pos) < 6000.f) { revealed.push_back(static_cast<int>(i)); } }
@@ -1223,6 +1225,7 @@ void Game::Tick(float dt, const Pad& pad)
 		if (e.type == Step::Land && worn.Four(ArmorSet::Mossweave) && (stride.floorTags & ST_Beam)) { hush = 1.2f; }
 		float loud = e.type == Step::HardLand ? 1000.f : e.type == Step::Roll || e.type == Step::Land ? 480.f : e.type == Step::Slide ? 420.f : 0.f;
 		loud *= worn.Loudness() * (worn.Two(ArmorSet::HighSilk) ? 0.6f : 1.f);
+		if ((e.type == Step::Land || e.type == Step::Roll) && e.v > 0.f && e.v <= 1100.f && book.Has(Ability::SilentFall) && SoftGround()) { loud = 0.f; }
 		if (loud > 0.f && hush <= 0.f) { duel.noises.push_back({stride.pos, loud}); }
 	}
 	stride.events.clear();
@@ -1247,7 +1250,9 @@ void Game::Tick(float dt, const Pad& pad)
 	if (riding) { noise = std::max(noise, stride.Pace() > 1300.f ? 1700.f : stride.Pace() > 500.f ? 1000.f : 0.f); }
 	else if (stride.grounded && !dead) { const float s = Len2D(stride.vel); noise = std::max(noise, s > 640.f ? 950.f : s > 300.f ? 460.f : s > 60.f ? (stride.crouched ? 70.f : 210.f) : 0.f) * (hush > 0.f ? 0.f : worn.Loudness() * (stride.crouched && worn.Two(ArmorSet::NightHeron) ? 0.55f : 1.f)); }
 	hi.crouched = stride.crouched; hi.covered = covered; hi.hanging = stride.gait == Gait::Ledge;
-	hi.seen = covered ? 0.1f : lit * (stride.crouched ? 0.55f : 1.f) * (riding ? 1.3f : Len2D(stride.vel) > 640.f ? 1.15f : Len2D(stride.vel) < 40.f ? 0.85f : 1.f);
+	// Someone who pushes through reeds shakes them, unless she has learned how not to.
+	const bool rustle = covered && Len2D(stride.vel) > 60.f && !book.Has(Ability::ReedCover);
+	hi.seen = covered ? (rustle ? lit * 0.42f : 0.1f) : lit * (stride.crouched ? 0.55f : 1.f) * (riding ? 1.3f : Len2D(stride.vel) > 640.f ? 1.15f : Len2D(stride.vel) < 40.f ? 0.85f : 1.f);
 	if (!dead && !choosing && load < 0) { hi.slay = pad.takedown && !riding; hi.knock = pad.takedownHeld; }
 	hi.noise = noise;
 	hi.sprinting = pad.sprint && Len2D(stride.vel) > 600.f && stride.gait == Gait::Ground;
@@ -1270,6 +1275,7 @@ void Game::Tick(float dt, const Pad& pad)
 	Bodies();
 	Steeds(dt);
 	Drain();
+	if (phase == Phase::Play) { Scout(dt); }
 
 	if (phase == Phase::Play)
 	{

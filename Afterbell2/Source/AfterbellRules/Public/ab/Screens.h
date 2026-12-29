@@ -97,6 +97,7 @@ private:
 	void Horse(float x, float y, float r, const Ink& c);
 	void Dial(const Game& g);
 	void Stirrup(const Game& g);
+	void Traces(const Game& g);
 	void Sneak(const Game& g);
 	void Bars(const Game& g);
 	void TitlePage(Game& g);

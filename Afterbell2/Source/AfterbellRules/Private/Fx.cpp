@@ -420,6 +420,7 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 	}
 
 	// Things worth walking towards.
+	if (g.scout.exitT > 0.f) { Line(g.scout.base, g.scout.top, 5.f, Fade(kEcho, 0.5f * Clamp01(g.scout.exitT)), eye); }
 	for (const Vec3& p : g.prints) { if (Dist(p, eye) < 12000.f) { Circle(p + lift, flat, 13.f, 4.f, {1.0f, 2.4f, 2.6f, 0.8f}, eye); } }
 	for (const Vec3& a : g.stride.anchors) { if (Dist(a, eye) < 5000.f && g.book.Has(Ability::SkyHook)) { Dot3(Sheet::Glow, a, 46.f + 8.f * std::sin(clock * 3.f), kGold, right, up); } }
 	const auto flags = [&](const std::vector<Vec3>& course, size_t mark)

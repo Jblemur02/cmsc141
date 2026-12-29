@@ -91,6 +91,8 @@ void Screens::Compass(const Game& g)
 	for (const Thing& t : g.world->things) { if (t.kind == ThingKind::Shrine && Dist2D(t.pos, me) < 30000.f && g.prog.shrines.count(t.id)) { mark(t.pos, kTeal, 4, false); } }
 	for (const Pin& p : g.prog.pins) { if (Dist2D(p.pos, me) < 60000.f) { mark(p.pos, kSky, 3, false); } }
 	if (g.steed.Out() && !g.Riding()) { mark(g.steed.marked ? g.steed.goal : g.steed.pos, kPaper, 0, g.steed.marked); }
+	if (g.scout.exitT > 0.f) { mark(g.scout.base, kTeal, 3, true); }
+	for (const Fighter& f : g.duel.foes) { if (f.tagged > 0.f && f.Alive()) { mark(f.pos, kRed, 3, true); } }
 	Vec3 post;
 	if (g.PostAt(post)) { mark(post, kPaper, 0, true); }
 	if (!g.prog.tracked.empty()) { int n = 0; for (const Vec3& p : g.quests.Markers(g.prog.tracked)) { if (n++ < 3) { mark(p, kBronze, 4, n == 1); } } }
@@ -190,7 +192,7 @@ void Screens::Sneak(const Game& g)
 	}
 	if (g.mark.way != Way::None && talk.b.empty())
 	{
-		const std::string say = g.mark.way == Way::Above ? "Drop on them" : g.mark.way == Way::Ledge ? "Pull them over" : !g.mark.fatal ? "Ambush. This one will survive it" : "Take down. Hold to spare";
+		const std::string say = g.mark.twin ? "And the next" : g.mark.way == Way::Above ? "Drop on them" : g.mark.way == Way::Ledge ? "Pull them over" : !g.mark.fatal ? "Ambush. This one will survive it" : "Take down. Hold to spare";
 		const float tw = canvas.Measure(say, 27.f, Face::Bold), kw = 58.f, bx = x - (tw + kw + 34.f) * 0.5f, by = 702.f;
 		canvas.Box(bx - 16.f, by - 10.f, tw + kw + 66.f, 56.f, kNight.Dim(0.72f));
 		canvas.Box(bx, by, kw, 36.f, kRed); canvas.Text(bx + kw * 0.5f, by + 4.f, 24.f, KeyOf(Bind::Takedown), kPaper, Align::Centre, Face::Bold);
@@ -376,6 +378,7 @@ void Screens::Hud(float dt, Game& g)
 	}
 	Sneak(g);
 	Stirrup(g);
+	Traces(g);
 	Dial(g);
 	if (g.phase == Phase::Dead)
 	{

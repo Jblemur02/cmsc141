@@ -66,6 +66,7 @@ void Duel::Rest()
 	hero.fear = 0;
 	hero.lastCrossingUsed = false;
 	hero.stored = 0.f;
+	knack = Knack();
 	for (float& c : hero.artCool) { c = 0.f; }
 	if (hero.act == Act::Dead) { HeroEnter(Act::Free, 0.f); }
 }

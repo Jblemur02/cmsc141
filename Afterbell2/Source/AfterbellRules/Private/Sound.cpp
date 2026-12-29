@@ -415,7 +415,7 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::PropBroken: return H("break");
 	case Ev::Expose: return H("expose", 1.f, 1.f, true);
 	case Ev::Floor: case Ev::Eruption: return H("ground");
-	case Ev::Footstep: return H("step_tile_a", 1.f, 1.5f);
+	case Ev::Footstep: return e.tag == std::string_view("armor") ? H("swap", 0.35f, 0.62f) : e.tag == std::string_view("boots") ? H("step_stone_a", 0.5f, 0.8f) : H("step_tile_a", 1.f, 1.5f);
 	case Ev::CopyBurst: return H("hit_glass", 0.9f, 0.8f);
 	case Ev::HymnBreak: return H("finish_glass", 0.9f, 0.7f);
 	case Ev::HymnFail: return H("cue_chant", 0.8f, 0.7f);

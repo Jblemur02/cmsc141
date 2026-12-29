@@ -60,7 +60,7 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 {
 	Json j = Json::Object();
 	j.Set("level", p.level).Set("xp", p.xp).Set("bosses", static_cast<int>(p.bosses)).Set("bells", static_cast<int>(p.bells));
-	j.Set("shrines", Names(p.shrines)).Set("hidden", Names(p.hidden)).Set("lookouts", Names(p.lookouts)).Set("notes", Names(p.notes));
+	j.Set("shrines", Names(p.shrines)).Set("hidden", Names(p.hidden)).Set("lookouts", Names(p.lookouts)).Set("notes", Names(p.notes)).Set("buried", Names(p.buried));
 	j.Set("rescued", Names(p.rescued)).Set("trials", Names(p.trials)).Set("stops", Names(p.stops)).Set("cleared", Names(p.cleared));
 	Json weapons = Json::Array(), arts = Json::Array(), mastery = Json::Object(), quests = Json::Object(), pins = Json::Array(), skills = Json::Array();
 	for (const Weapon w : p.slots) { weapons.Push(w == Weapon::Count ? "" : GetWeapon(w).id); }
@@ -121,7 +121,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	p.bosses = static_cast<uint32_t>(j["bosses"].I()) & ((1u << kBosses) - 1u);
 	p.bells = static_cast<uint32_t>(j["bells"].I()) & ((1u << kRegions) - 1u);
 	for (int r = 0; r < kRegions; ++r) { if (p.Rung(static_cast<Region>(r)) && !p.RegionBeaten(static_cast<Region>(r))) { p.bells &= ~(1u << r); } }
-	ReadNames(j["shrines"], p.shrines); ReadNames(j["hidden"], p.hidden); ReadNames(j["lookouts"], p.lookouts); ReadNames(j["notes"], p.notes);
+	ReadNames(j["shrines"], p.shrines); ReadNames(j["hidden"], p.hidden); ReadNames(j["lookouts"], p.lookouts); ReadNames(j["notes"], p.notes); ReadNames(j["buried"], p.buried);
 	ReadNames(j["rescued"], p.rescued); ReadNames(j["trials"], p.trials); ReadNames(j["stops"], p.stops); ReadNames(j["cleared"], p.cleared);
 	while (p.hidden.size() > static_cast<size_t>(kHiddenShrines)) { p.hidden.erase(std::prev(p.hidden.end())); }
 	for (int i = 0; i < kWeapons; ++i)

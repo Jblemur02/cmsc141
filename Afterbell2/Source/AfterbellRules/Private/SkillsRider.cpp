@@ -165,11 +165,7 @@ float Stride::OffBeat() const
 void Game::Reining(StrideInput& si) const
 {
 	const Vec3& at = stride.pos;
-	if (book.Has(Ability::SoftHand) && std::fabs(at.z - World::Height(at.x, at.y)) < 30.f)
-	{
-		const Mat m = World::GroundMat(at.x, at.y, at.z, stride.floorNormal.z);
-		si.loose = m == Mat::Earth || m == Mat::Grass || m == Mat::Sand || m == Mat::Snow;
-	}
+	si.loose = book.Has(Ability::SoftHand) && SoftGround();
 	const float pace = stride.Pace();
 	if (!si.drop || pace < 500.f || !book.Has(Ability::ReinCheck) || !stride.Shut(stride.yaw, 700.f + pace * 0.9f)) { return; }
 	struct Pick { float cost, yaw; };

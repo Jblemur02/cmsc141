@@ -117,6 +117,17 @@ void Screens::MapPage(float dt, Game& g)
 		}
 	}
 
+	// Roads that were brought back with an old map, in dashes.
+	for (const Buried& b : g.buried)
+	{
+		if (!g.prog.buried.count(b.id)) { continue; }
+		for (size_t i = 1; i < b.way.size(); i += 2)
+		{
+			const float x0 = sx(b.way[i - 1]), y0 = sy(b.way[i - 1]), x1 = sx(b.way[i]), y1 = sy(b.way[i]);
+			if (inside((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, 60.f)) { canvas.Line(x0, y0, x1, y1, std::max(1.6f, 3.f * mapZoom), kTeal.Dim(0.85f)); }
+		}
+	}
+
 	struct Mark { std::string id, name, what; Vec3 pos; bool stop = false; };
 	const Vec3 cursor = in->gamepad ? Vec3(mapX * kM, mapY * kM, 0.f) : Vec3((mapX - (in->py - cy) / mapZoom) * kM, (mapY + (in->px - cx) / mapZoom) * kM, 0.f);
 	Mark hover; float best = 24.f;
@@ -138,6 +149,7 @@ void Screens::MapPage(float dt, Game& g)
 		else if (t.kind == ThingKind::HiddenShrine && g.prog.hidden.count(t.id) && mapZoom > 0.5f) { put({t.id, t.name, "One skill point, already claimed.", t.pos, false}, [&](float x, float y) { canvas.Disc(x, y, 4.f, kSky); }); }
 		else if (t.kind == ThingKind::TrialStone) { put({t.id, t.name, t.text, t.pos, false}, [&](float x, float y) { canvas.Disc(x, y, 8.f, kNight.Dim(0.9f), 6); canvas.Ring(x, y, 8.f, 2.f, g.prog.trials.count(t.id) ? kTeal : kDim, 0.f, 360.f, 6); }); }
 	}
+	for (const Buried& b : g.buried) { if (!g.prog.buried.count(b.id) && g.book.Has(Ability::OldMaps) && g.Mapped(b)) { put({b.id, "A road that is not there", "Your old map shows a way from here. Stand on the spot and compare.", b.way[0], false}, [&](float x, float y) { canvas.Ring(x, y, 9.f, 2.5f, kTeal, clock * 40.f, 230.f); }); } }
 	for (const Stop& s : g.quests.stopDefs) { if (g.prog.stops.count(s.id)) { put({s.id, s.name, "A resident opened this stop.", s.pos, true}, [&](float x, float y) { canvas.Disc(x, y, 9.f, kTeal, 4); }); } }
 	for (int i = 0; i < kBosses; ++i) { const Arena& a = g.world->arenas[i]; if (g.MapSeen(a.pos)) { const bool won = g.prog.Has(a.boss); put({GetBoss(a.boss).id, GetBoss(a.boss).name, won ? "Defeated. Rematches start at a shrine." : GetBoss(a.boss).title, a.pos, false}, [&](float x, float y) { canvas.Disc(x, y, 12.f, kNight.Dim(0.9f), 4); canvas.Ring(x, y, 12.f, 2.5f, won ? kDim : kRed, 0.f, 360.f, 4); if (!won) { canvas.Disc(x, y, 4.f, kRed, 4); } }); } }
 	for (const QuestDef& d : g.quests.defs)
