@@ -814,13 +814,20 @@ void Game::Trials(float dt)
 	if ((trial.gap -= dt) > 0.f) { return; }
 	trial.gap = 1.6f;
 	if (trial.wave >= 3) { End(true, ""); return; }
-	static const Foe waves[6][3][3] = {
+	static const Foe waves[kRegions][3][3] = {
 		{{Foe::Watchman, Foe::Watchman, Foe::Count}, {Foe::Halberdier, Foe::Slinger, Foe::Watchman}, {Foe::Bulwark, Foe::Watchman, Foe::Count}},
 		{{Foe::Hound, Foe::Hound, Foe::Count}, {Foe::Veiled, Foe::Slinger, Foe::Hound}, {Foe::Veiled, Foe::Veiled, Foe::Chanter}},
 		{{Foe::Husk, Foe::Husk, Foe::Husk}, {Foe::Halberdier, Foe::Slinger, Foe::Husk}, {Foe::Bulwark, Foe::Husk, Foe::Husk}},
 		{{Foe::Chanter, Foe::Husk, Foe::Count}, {Foe::Halberdier, Foe::Halberdier, Foe::Count}, {Foe::Bulwark, Foe::Chanter, Foe::Count}},
 		{{Foe::Watchman, Foe::Chanter, Foe::Count}, {Foe::Veiled, Foe::Veiled, Foe::Count}, {Foe::Bulwark, Foe::Slinger, Foe::Veiled}},
-		{{Foe::Veiled, Foe::Halberdier, Foe::Count}, {Foe::Bulwark, Foe::Chanter, Foe::Count}, {Foe::Bulwark, Foe::Bulwark, Foe::Count}}};
+		{{Foe::Veiled, Foe::Halberdier, Foe::Count}, {Foe::Bulwark, Foe::Chanter, Foe::Count}, {Foe::Bulwark, Foe::Bulwark, Foe::Count}},
+		// The second shore: the same soldiers, one more of them each time.
+		{{Foe::Watchman, Foe::Slinger, Foe::Watchman}, {Foe::Veiled, Foe::Slinger, Foe::Slinger}, {Foe::Bulwark, Foe::Veiled, Foe::Slinger}},
+		{{Foe::Hound, Foe::Hound, Foe::Watchman}, {Foe::Halberdier, Foe::Slinger, Foe::Halberdier}, {Foe::Bulwark, Foe::Halberdier, Foe::Slinger}},
+		{{Foe::Husk, Foe::Husk, Foe::Watchman}, {Foe::Bulwark, Foe::Husk, Foe::Slinger}, {Foe::Bulwark, Foe::Bulwark, Foe::Chanter}},
+		{{Foe::Hound, Foe::Hound, Foe::Hound}, {Foe::Veiled, Foe::Chanter, Foe::Hound}, {Foe::Halberdier, Foe::Veiled, Foe::Chanter}},
+		{{Foe::Slinger, Foe::Watchman, Foe::Slinger}, {Foe::Halberdier, Foe::Halberdier, Foe::Slinger}, {Foe::Bulwark, Foe::Halberdier, Foe::Slinger}},
+		{{Foe::Watchman, Foe::Watchman, Foe::Chanter}, {Foe::Veiled, Foe::Veiled, Foe::Watchman}, {Foe::Bulwark, Foe::Veiled, Foe::Chanter}}};
 	int k = 0;
 	for (const Foe kind : waves[static_cast<int>(t->region)][trial.wave])
 	{
