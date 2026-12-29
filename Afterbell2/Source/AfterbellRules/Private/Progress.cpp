@@ -89,6 +89,11 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	for (int i = 0; i < kWeapons; ++i) { if (p.wardrobe.edge[i] > 0) { edges.Set(GetWeapon(static_cast<Weapon>(i)).id, static_cast<int>(p.wardrobe.edge[i])); } }
 	j.Set("edges", edges);
 	j.Set("silver", p.wardrobe.silver).Set("salvage", p.wardrobe.salvage).Set("ingots", p.wardrobe.ingots);
+	Json parties = Json::Object(), errands = Json::Array(), alerts = Json::Object();
+	for (const auto& [id, q] : p.parties) { Json a = Json::Array(); a.Push(q.band).Push(q.lane).Push(q.turn).Push(static_cast<int>(q.alive)).Push(static_cast<int>(q.away)).Push(static_cast<int>(q.at)).Push(q.way).Push(q.duty).Push(static_cast<int>(q.wait)); if (q.duty == 2 || q.duty == 3) { a.Push(q.seen.x).Push(q.seen.y).Push(q.seen.z); } parties.Set(id, a); }
+	for (const ErrandSave& e : p.errands) { Json o = Json::Object(); o.Set("party", e.party).Set("man", e.man).Set("camp", e.camp).Set("pos", Point(e.pos)).Set("seen", Point(e.seen)).Set("help", e.help); errands.Push(o); }
+	for (const auto& [id, t] : p.alerts) { alerts.Set(id, t); }
+	j.Set("hour", p.hour).Set("night", p.night).Set("parties", parties).Set("errands", errands).Set("alerts", alerts).Set("hunted", Names(p.hunted));
 	const std::string body = j.Dump();
 	char head[64];
 	std::snprintf(head, sizeof(head), "%s %d %08x\n", kHeader, kSaveVersion, Checksum(body));
@@ -167,6 +172,25 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	for (size_t g = 0; g < static_cast<size_t>(kGearSlots) && g < j["worn"].Items().size(); ++g) { for (int s = 0; s < kSets; ++s) { if (j["worn"].Items()[g].S() == GetSet(static_cast<ArmorSet>(s)).id) { p.wardrobe.Wear(static_cast<ArmorSet>(s), static_cast<GearSlot>(g)); } } }
 	for (int i = 0; i < kWeapons; ++i) { p.wardrobe.edge[i] = static_cast<int8_t>(std::clamp(j["edges"][GetWeapon(static_cast<Weapon>(i)).id].I(), 0, kTopRank)); }
 	p.wardrobe.silver = std::clamp(j["silver"].I(), 0, 9999999); p.wardrobe.salvage = std::clamp(j["salvage"].I(), 0, 99999); p.wardrobe.ingots = std::clamp(j["ingots"].I(), 0, 9999);
+
+	// 3 to 4: the roads. A save without them starts in the afternoon of its first night, with everyone still out there.
+	const float hour = j["hour"].IsNumber() ? j["hour"].F() : p.hour;
+	p.hour = hour >= 0.f && hour < 24.f ? hour : p.hour; p.night = std::clamp(j["night"].I(), 0, 1000000);
+	for (const auto& [id, q] : j["parties"].Fields())
+	{
+		const std::vector<Json>& a = q.Items();
+		if (id.size() > 48 || p.parties.size() >= 1024 || a.size() < 9) { continue; }
+		PartySave s;
+		const float along = a[5].F(), rest = a[8].F();
+		s.band = a[0].S().substr(0, 48); s.lane = a[1].S().substr(0, 48);
+		s.turn = std::clamp(a[2].I(), 0, 1000000); s.alive = static_cast<uint32_t>(a[3].I()) & 0xffu; s.away = static_cast<uint32_t>(a[4].I()) & 0xffu;
+		s.at = along >= 0.f && along < 1e7f ? along : 0.f; s.way = a[6].I() < 0 ? -1 : 1; s.duty = std::clamp(a[7].I(), 0, 4); s.wait = rest >= 0.f && rest < 600.f ? rest : 0.f;
+		if (a.size() >= 12) { Json at = Json::Array(); at.Push(a[9]).Push(a[10]).Push(a[11]); s.seen = ReadPoint(at); }
+		p.parties[id] = s;
+	}
+	for (const Json& e : j["errands"].Items()) { if (p.errands.size() < 64) { p.errands.push_back({e["party"].S().substr(0, 48), e["camp"].S().substr(0, 48), std::clamp(e["man"].I(), 0, 7), ReadPoint(e["pos"]), ReadPoint(e["seen"]), e["help"].B(true)}); } }
+	for (const auto& [id, t] : j["alerts"].Fields()) { if (id.size() <= 48 && p.alerts.size() < 256 && t.F() > 0.f && t.F() < 1000.f) { p.alerts[id] = t.F(); } }
+	ReadNames(j["hunted"], p.hunted);
 
 	std::vector<std::string> ids;
 	for (const Json& s : j["skills"].Items()) { ids.push_back(s.S()); }

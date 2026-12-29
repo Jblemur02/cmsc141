@@ -28,6 +28,10 @@ struct QuestSave { int step = 0; bool done = false; std::set<std::string> got; }
 struct Pin { Vec3 pos; int kind = 0; };
 enum class Ending : uint8_t { None, KeepMemories, TakeSister };
 
+/** What is remembered of one group on the roads. Who walks in it follows from its kind and the night it set out. */
+struct PartySave { std::string band, lane; int turn = 0, way = 1, duty = 0; uint32_t alive = 0u, away = 0u; float at = 0.f, wait = 0.f; Vec3 seen; };
+struct ErrandSave { std::string party, camp; int man = 0; Vec3 pos, seen; bool help = true; };
+
 /** Everything that survives a session. Skill points are always derived from this, never stored, so no reward can count twice. */
 struct AFTERBELLRULES_API Progress
 {
@@ -55,6 +59,12 @@ struct AFTERBELLRULES_API Progress
 	bool called = false;                        // has whistled at least once
 	std::set<std::string> looted, freed, keys;  // outposts: strongbox claimed, liberated, and strongbox keys in hand
 	Wardrobe wardrobe;
+	float hour = 15.f;                          // of the day, 0 to 24
+	int night = 0;                              // grows with every rest and every dusk
+	std::map<std::string, PartySave> parties;   // written just before a save
+	std::vector<ErrandSave> errands;
+	std::map<std::string, float> alerts;        // outposts that were warned, in seconds left
+	std::set<std::string> hunted;               // named hunters beaten, and their signs read
 
 	static int CostOf(int levelIndex) { return 150 + 18 * levelIndex / 5; }
 	/** Returns how many levels were gained. */
@@ -74,7 +84,7 @@ struct AFTERBELLRULES_API Progress
 	static int Bits(uint32_t v) { int n = 0; for (; v; v &= v - 1u) { ++n; } return n; }
 };
 
-constexpr int kSaveVersion = 3;
+constexpr int kSaveVersion = 4;
 /** Text form of a save: a header with the version and checksum, then the payload. Used by slots and by export. */
 AFTERBELLRULES_API std::string EncodeSave(const Progress& p, const SkillBook& book);
 /** Leaves the outputs untouched and explains why when the text is damaged, foreign or from a newer build. */

@@ -144,7 +144,14 @@ void Duel::Watch(Fighter& f, float dt)
 		return;
 	}
 
-	// Calm: a round, a post, or the slow circle of men with nothing to guard.
+	// Calm: a journey, a round, a post, or the slow circle of men with nothing to guard.
+	if (f.pace > 0.f)
+	{
+		if (Dist2D(f.goal, f.pos) > 90.f) { Stroll(f, f.goal, f.pace, dt); return; }
+		const float look = f.faces + 30.f * std::sin(clock * 0.5f + static_cast<float>(f.id));
+		f.yaw += Clamp(Wrap180(look - f.yaw), -90.f * dt, 90.f * dt);
+		return;
+	}
 	if (!f.beat.empty())
 	{
 		const Vec3& to = f.beat[f.leg % f.beat.size()];

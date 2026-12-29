@@ -48,7 +48,8 @@ enum class Ev : uint8_t
 	PropHit, PropBroken, Expose, Floor, Footstep, CopyBurst, HymnBreak, HymnFail, Wave, Eruption, Volley, Chain, DecoySwap,
 	Rewind, Deflect, LastCrossing, HeroDown, FightStart, FightEnd, MasteryKill, EliteCounter, Trial, Fear, Deny,
 	Cast, Bolt, Burst, Burn,
-	Doubt, Spotted, Lost, Found, Slay, Toss, Clack, Alarm
+	Doubt, Spotted, Lost, Found, Slay, Toss, Clack, Alarm,
+	Omen, Thunder, Bang              // a sign of who is coming, the sky, and a gun
 };
 struct Event
 {
@@ -106,6 +107,8 @@ struct Fighter
 	float stuck = 0.f, detour = 0.f;
 	bool asleep = false, keep = false, found = false, carried = false, stowed = false; // a body: knocked out, stays, seen by a friend, on her shoulder, out of sight
 	bool warped = false;             // the rules moved this fighter, so the host must follow
+	float pace = 0.f;                // on the road: walks to `goal` at this speed while nothing is wrong
+	bool mounted = false;            // rides, until somebody unhorses him
 	std::vector<uint64_t> hitBy;
 	bool Alive() const { return act != Act::Dead; }
 	bool IsBoss() const { return boss != Boss::Count; }
@@ -259,6 +262,7 @@ public:
 	int StartBoss(Boss b, const Vec3& pos, float yaw, const Vec3& centre, float arena, bool rematch, float scale = 1.f);
 	void EndBoss();
 	void ClearFoes(int encounter = -1);
+	void Remove(int id);
 	void Rest();                     // refills at a shrine
 	Fighter* Find(int id);
 	const Fighter* Find(int id) const { return const_cast<Duel*>(this)->Find(id); }
