@@ -121,7 +121,25 @@ int main(int argc, char** argv)
 		g.prog.quiver.lure = true; aim(Weapon::ShepherdsSling, "aim-sling", 2.f, 2.f, Foe::Watchman, false, 16.f); g.prog.quiver.lure = false;
 		g.duel.hero.charges = 1; aim(Weapon::RainBell, "aim-musket", 0.f, 1.6f, Foe::Bulwark, true, 20.f);
 		aim(Weapon::GateMusket, "aim-reload", 0.f, 1.2f, Foe::Watchman, true, 20.f); { Pad p; p.guard = true; p.light = true; r.Tick(p); p.light = false; for (int i = 0; i < 60; ++i) { r.Tick(p); } p.reload = true; r.Tick(p); p.reload = false; for (int i = 0; i < 100; ++i) { r.Tick(p); } g.notes.clear(); shot("aim-reload-2"); }
-		s.Open(Page::System); s.Open(Page::Trophies); s.Press("Ranged weapons"); shot("ranged"); s.Press("Road Carbine"); shot("ranged-missing");
+		// A guardian over the sights: his bar, his rule and the reticle at once, near and from too far off.
+		g.prog.AwardBoss(Boss::SandAuditor); g.prog.slots[1] = Weapon::Count;
+		for (const bool far : {false, true})
+		{
+			g.duel.ClearFoes(); r.Teleport(OnLand(300.f, 100.f), 90.f); r.Run(0.3f);
+			g.prog.ranged = g.duel.hero.ranged = Weapon::LedgerBow; g.duel.hero.drawn = true; g.prog.quiver.Of(Ammo::Arrow) = 5;
+			g.duel.StartBoss(Boss::WaxNotary, OnLand(300.f, far ? 134.f : 109.f), 270.f, OnLand(300.f, 115.f), 6000.f, false);
+			for (int i = 0; i < 100; ++i)
+			{
+				Fighter& m = *g.duel.Find(g.duel.boss.fighter); m.cool = 9.f; m.pos = OnLand(300.f, far ? 134.f : 109.f); g.duel.delta.mode = 1;
+				const Vec3 to = m.pos + Vec3(0.f, 0.f, 150.f) - g.lens.eye;
+				Pad p; p.guard = true; p.lightHeld = i > 10; p.turn = Wrap180(DirYaw(to) - g.lens.yaw); p.look = std::atan2(to.z, Len2D(to)) / kDeg - g.lens.pitch;
+				r.Tick(p);
+			}
+			g.notes.clear(); s.Home(Page::None); shot(far ? "aim-boss-far" : "aim-boss");
+			g.duel.EndBoss();
+		}
+		s.Open(Page::System); s.Open(Page::Trophies); s.Press("Next"); shot("trophies-2"); s.Press("Ledger Bow"); shot("trophy-ledger");
+		s.Home(Page::None); s.Open(Page::System); s.Open(Page::Trophies); s.Press("Ranged weapons"); shot("ranged"); s.Press("Road Carbine"); shot("ranged-missing");
 		g.prog.wardrobe.silver = 24; g.atStall = "gunsmith"; s.Home(Page::None); shot("supply"); g.atStall.clear();
 	}
 	std::fprintf(f, "}}\n");

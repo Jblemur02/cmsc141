@@ -133,7 +133,7 @@ void FarShot::Turned(Duel& d, const Fighter& f, float& damage, float& guard, boo
 	if (Dist2D(d.hero.pos, f.pos) - f.radius > kArm) { d.boss.hunt = std::max(d.boss.hunt, 2.f); }
 	if (!Beyond(d, f)) { return; }
 	damage *= kLongShot; guard *= kLongShot; deflect = true;
-	why = "Too far. He sees it coming";
+	why = "Too far off. Come closer";
 	d.boss.hunt = 3.f;
 }
 

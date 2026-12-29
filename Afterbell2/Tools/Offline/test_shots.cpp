@@ -740,6 +740,20 @@ void Rates()
 		for (int i = 0; i < 20; ++i) { r.d.quiver->undone[static_cast<int>(Weapon::WatchCrossbow)] = 0; r.in.loose = true; r.Tick(dt); r.in.loose = false; r.Run(0.9f + 0.0011f * static_cast<float>(i), dt); }
 		CHECKM(r.seen[Ev::Loose] == 20, "%d of 20 taps at %d", r.seen[Ev::Loose], fps);
 	}
+	// Soldiers: one ball to a report, whatever the frame rate, and about as many reports.
+	int least = 1000, most = 0;
+	for (const int fps : {30, 50, 60, 144})
+	{
+		Range r(Weapon::HushBow);
+		r.d.invincible = true;
+		const int id = r.d.AddFoe(Foe::Musketeer, {1200.f, 0.f, 0.f}, 180.f, 7);
+		std::set<int> flew;
+		for (int i = 0; i < fps * 60; ++i) { Fighter* f = r.d.Find(id); f->aware = true; r.d.hero.pos = {}; r.Tick(1.f / static_cast<float>(fps)); for (const Shot& s : r.d.shots) { if (!s.hero) { flew.insert(s.id); } } }
+		int reports = 0; for (const Event& e : r.log) { reports += e.type == Ev::Report && e.a < 0; }
+		CHECKM(reports > 3 && static_cast<int>(flew.size()) == reports, "a musketeer at %d: %zu balls, %d reports", fps, flew.size(), reports);
+		least = std::min(least, reports); most = std::max(most, reports);
+	}
+	CHECKM(most - least <= 2, "%d to %d reports in a minute", least, most);
 	// What they loose: the same number at every rate, one to a barrel and as many as the book says from a guardian.
 	const auto Theirs = [](int fps, Boss who, const char* id) {
 		Range r(Weapon::HushBow);

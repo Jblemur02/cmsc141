@@ -481,7 +481,7 @@ Duel::Verdict Duel::Judge(const Shot& s, const Fighter& f) const
 		else if (f.boss == Boss::GateSculptor) { ward = f.act == Act::Reel ? 1.3f : 0.30f; v.why = f.act == Act::Reel ? "" : "Wait for the hammer to stick"; }
 		else if (f.boss == Boss::GlassDancer && f.reveal <= 0.f) { ward = 1.5f; opens = true; }
 		else if (f.boss >= Boss::LockWarden) { ward = FarShot::Ward(*this, f, s, hold, opens, v.why); }
-		if (!opens && FarShot::Beyond(*this, f)) { ward *= 0.25f; hold *= 0.25f; v.why = "Too far. He sees it coming"; }
+		if (!opens && FarShot::Beyond(*this, f)) { ward *= 0.25f; hold *= 0.25f; v.why = "Too far off. Come closer"; }
 	}
 	if (f.caged > 0.f) { ward *= 1.3f; }
 	float more = 0.f, crack = 0.f;
