@@ -980,12 +980,21 @@ void TowerRuin(B& b)
 	b.Box(Mat::StoneMoss, {-250.f, 140.f, 1650.f}, {130.f, 240.f, 130.f}, {}, true, ST_Rough);
 	for (const float s : {-1.f, 1.f}) { b.Box(Mat::Stone, {260.f, s * 330.f, 1050.f}, {70.f, 60.f, 50.f}); }
 }
+/** Four crossed cards. The material draws moving flames on them, from the foot to the tip. */
+void Fire(B& b, Mat m, const Vec3& at, float wide, float tall)
+{
+	for (int i = 0; i < 4; ++i)
+	{
+		const Vec3 u = YawDir(20.f + 45.f * static_cast<float>(i)) * wide;
+		Card(b, m, at + Vec3(0.f, 0.f, tall * 0.5f), u, {0.f, 0.f, tall * 0.5f}, {0.f, 0.f, 1.f});
+	}
+}
 void TorchPiece(B& b)
 {
 	b.Tube(Mat::StoneDark, {0.f, 0.f, -40.f}, {0.f, 0.f, 120.f}, 26.f, 18.f, 8, true);
 	b.Lathe(Mat::Bronze, {0.f, 0.f, 120.f}, {{16.f, 0.f}, {44.f, 26.f}, {48.f, 44.f}, {40.f, 40.f}}, 12);
 	b.glows.push_back({{0.f, 0.f, 200.f}, 1100.f, false});
-	b.Lathe(Mat::Flame, {0.f, 0.f, 150.f}, {{30.f, 0.f}, {34.f, 20.f}, {20.f, 60.f}, {8.f, 100.f}, {0.5f, 130.f}}, 8);
+	Fire(b, Mat::Flame, {0.f, 0.f, 146.f}, 52.f, 150.f);
 }
 void Bollard(B& b) { b.Tube(Mat::WoodDark, {0.f, 0.f, -60.f}, {0.f, 0.f, 76.f}, 16.f, 15.f, 8, true); b.Tube(Mat::Rope, {0.f, 0.f, 44.f}, {0.f, 0.f, 62.f}, 20.f, 20.f, 8); }
 void FurnacePiece(B& b)
@@ -1019,7 +1028,8 @@ void ShrinePiece(B& b)
 	b.Box(Mat::WoodRed, {-120.f, 0.f, 360.f}, {8.f, 160.f, 10.f}, {}, false);
 	b.Box(Mat::RoofTile, {-120.f, 0.f, 412.f}, {40.f, 200.f, 12.f}, {}, false);
 	b.Lathe(Mat::Bronze, {-120.f, 0.f, 190.f}, {{64.f, 0.f}, {60.f, 16.f}, {50.f, 60.f}, {38.f, 104.f}, {10.f, 122.f}, {4.f, 170.f}}, 16);
-	b.Lathe(Mat::SpiritCyan, {60.f, 0.f, 46.f}, {{26.f, 0.f}, {30.f, 20.f}, {14.f, 60.f}, {0.5f, 90.f}}, 8);
+	b.glows.push_back({{60.f, 0.f, 130.f}, 800.f, false, true});
+	Fire(b, Mat::SoulFlame, {60.f, 0.f, 44.f}, 44.f, 130.f);
 	b.Lathe(Mat::StoneDark, {60.f, 0.f, 40.f}, {{42.f, 0.f}, {46.f, 14.f}, {38.f, 18.f}}, 12);
 }
 void HiddenShrine(B& b)
@@ -1148,7 +1158,7 @@ void LampOf(B& b, bool lit)
 {
 	b.Tube(Mat::StoneDark, {0.f, 0.f, -60.f}, {0.f, 0.f, 190.f}, 34.f, 24.f, 8, true);
 	b.Lathe(Mat::Bronze, {0.f, 0.f, 190.f}, {{18.f, 0.f}, {52.f, 22.f}, {56.f, 40.f}, {48.f, 36.f}}, 12);
-	if (lit) { b.glows.push_back({{0.f, 0.f, 280.f}, 1200.f, false}); b.Lathe(Mat::Flame, {0.f, 0.f, 220.f}, {{36.f, 0.f}, {42.f, 26.f}, {24.f, 80.f}, {8.f, 130.f}, {0.5f, 170.f}}, 9); }
+	if (lit) { b.glows.push_back({{0.f, 0.f, 280.f}, 1200.f, false}); Fire(b, Mat::Flame, {0.f, 0.f, 214.f}, 62.f, 190.f); }
 	else { b.Lathe(Mat::Ink, {0.f, 0.f, 214.f}, {{44.f, 0.f}, {30.f, 14.f}, {0.5f, 22.f}}, 9); }
 }
 void SealPiece(B& b)

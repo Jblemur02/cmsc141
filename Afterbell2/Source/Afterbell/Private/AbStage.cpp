@@ -152,7 +152,7 @@ void AAbStage::BeginPlay()
 		for (const ab::Glow& G : ab::GetPiece(P.piece).glows)
 		{
 			FLamp& L = AllLamps.AddDefaulted_GetRef();
-			L.Pos = At.TransformPosition(AbTo::Vec(G.pos)); L.Reach = G.reach; L.bRed = G.red; L.Layer = static_cast<uint8>(P.layer);
+			L.Pos = At.TransformPosition(AbTo::Vec(G.pos)); L.Reach = G.reach; L.bRed = G.red; L.bSoul = G.soul; L.Layer = static_cast<uint8>(P.layer);
 		}
 	};
 	for (const ab::Placement& P : Host->Core().Map.items) { Note(P); }
@@ -595,7 +595,7 @@ void AAbStage::Lamps(const FVector& Eye, float DeltaSeconds)
 				Bulbs[I].Lamp = N.Value; Bulbs[I].bKeep = true;
 				Lights[I]->SetWorldLocation(L.Pos);
 				Lights[I]->SetAttenuationRadius(L.Reach);
-				Lights[I]->SetLightColor(L.bRed ? FLinearColor(1.f, 0.16f, 0.06f) : FLinearColor(1.f, 0.46f, 0.16f));
+				Lights[I]->SetLightColor(L.bSoul ? FLinearColor(0.10f, 0.72f, 1.f) : L.bRed ? FLinearColor(1.f, 0.09f, 0.03f) : FLinearColor(1.f, 0.46f, 0.16f));
 				break;
 			}
 		}

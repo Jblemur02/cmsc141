@@ -107,7 +107,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Ground;   // every set of small things ever made
 	UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lights;
 	struct FPatch { FIntPoint At; TArray<UInstancedStaticMeshComponent*> Sets; };
-	struct FLamp { FVector Pos; float Reach = 0.f; bool bRed = true; uint8 Layer = 0; };
+	struct FLamp { FVector Pos; float Reach = 0.f; bool bRed = true, bSoul = false; uint8 Layer = 0; };
 	struct FBulb { int32 Lamp = -1; float Power = 0.f; bool bKeep = false; };
 	TArray<UInstancedStaticMeshComponent*> SpareGround;
 	TArray<FPatch> Patches;

@@ -319,6 +319,11 @@ int32 UAbBakeLibrary::BakeTables()
 	return Count;
 }
 
+void UAbBakeLibrary::ResetLooks()
+{
+	UAbCatalogue* Book = Catalogue();
+	if (Book->Presentation) { Book->Presentation->Fill(); Touch(Book->Presentation); }
+}
 int32 UAbBakeLibrary::PieceCount() { return ab::kPieces; }
 int32 UAbBakeLibrary::BakeKit(int32 First, int32 Last)
 {

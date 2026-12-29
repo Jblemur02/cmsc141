@@ -262,9 +262,33 @@ def cards():
     g.out(base, P.MP_BASE_COLOR)
     g.out(g.code("return Base * 0.55;", {"Base": base}, 3), P.MP_SUBSURFACE_COLOR)
     g.out((picture, "A"), P.MP_OPACITY_MASK)
+    # The engine turns a card's shading round when it is seen from behind. Turn it back, so that both sides sit in the same light.
+    g.out(g.code("return float3(0, 0, Side);", {"Side": g.node(unreal.MaterialExpressionTwoSidedSign)}, 3), P.MP_NORMAL)
     g.out(g.code("return lerp(0.75, 0.36, Wet);", {"Wet": wet}), P.MP_ROUGHNESS)
     g.out(g.code("float S = Time * 1.7 + Here.x * 0.011 + Here.y * 0.007; float K = Sway * Wind * saturate(1.0 - UV.y); return float3(sin(S) + 0.5 * sin(S * 2.3 + 1.0), cos(S * 0.8), -0.25) * K;",
                  {"Time": g.node(unreal.MaterialExpressionTime), "Here": g.place(), "Sway": g.scalar("Sway", 4.0), "Wind": g.weather("Wind"), "UV": g.node(unreal.MaterialExpressionTextureCoordinate)}, 3), P.MP_WORLD_POSITION_OFFSET)
+    return g.done(U.MATUSAGE_INSTANCED_STATIC_MESHES, U.MATUSAGE_NANITE, U.MATUSAGE_STATIC_MESH)
+
+
+def flames():
+    """Fire drawn on crossed cards: tongues of noise that rise, thin out and break off."""
+    g = Graph("M_KitFlame", unreal.BlendMode.BLEND_MASKED, False, True)
+    g.material.set_editor_property("opacity_mask_clip_value", 0.5)
+    out = g.code("""float2 Q = Here.xy / 53.0;
+float Seed = frac(sin(dot(floor(Origin.xy), float2(12.9898, 78.233))) * 43758.5453) * 17.0;
+float Up = 1.0 - UV.y;
+float A = Texture2DSampleLevel(Noise, NoiseSampler, float2(UV.x * 0.20 + Seed + Q.x * 0.02, UV.y * 0.16 + Time * 0.42), 2).g;
+float B = Texture2DSampleLevel(Noise, NoiseSampler, float2(UV.x * 0.42 - Seed, UV.y * 0.34 + Time * 0.83), 1.5).b;
+float X = (UV.x - 0.5) * 2.0 + (A - 0.5) * 1.5 * Up;
+float Wide = 0.66 * sqrt(saturate(Up * 7.0)) * pow(saturate(1.0 - Up), 0.75);
+float Body = Wide - abs(X) - (B - 0.25) * 0.75 * Up;
+Cut = saturate(0.5 + Body * 7.0);
+float Heat = saturate(Body * 2.6);
+return lerp(Tint.rgb * float3(1.0, 0.75, 0.6), Tint.rgb + 0.45, Heat * Heat) * Glow * lerp(0.35, 1.0, Heat);""",
+                 {"UV": g.node(unreal.MaterialExpressionTextureCoordinate), "Here": g.place(), "Origin": g.node(unreal.MaterialExpressionObjectPositionWS), "Noise": g.picture("T_Noise_D"),
+                  "Time": g.node(unreal.MaterialExpressionTime), "Tint": g.colour("Tint", (1.0, 0.26, 0.03, 1.0)), "Glow": g.scalar("Glow", 9.0)}, 3, {"Cut": 1})
+    g.out(out, P.MP_EMISSIVE_COLOR)
+    g.out((out, "Cut"), P.MP_OPACITY_MASK)
     return g.done(U.MATUSAGE_INSTANCED_STATIC_MESHES, U.MATUSAGE_NANITE, U.MATUSAGE_STATIC_MESH)
 
 
@@ -365,13 +389,22 @@ float Total = 1.0 / max(W1 + W2 + W3 + W4 + W5 + W6, 0.0001);
 W1 *= Total; W2 *= Total; W3 *= Total; W4 *= Total; W5 *= Total; W6 *= Total;
 float3 C = C1 * W1 + C2 * W2 + C3 * W3 + C4 * W4 + C5 * W5 + C6 * W6, M = M1 * W1 + M2 * W2 + M3 * W3 + M4 * W4 + M5 * W5 + M6 * W6;
 float3 Turn = float3(N1 * W1 + N2 * W2 + N3 * W3 + N5 * W5 + N6 * W6, 0) + Turn4 * W4;
+// From afar the repeats would show, so a second, much larger scale takes over.
+float Off = saturate((Depth - 2500.0) / 9000.0);
+BRANCH if (Off > 0.0)
+{
+  float3 Big = Texture2DSample(RockC, SHARED, Px * 0.23).rgb * Face.x + Texture2DSample(RockC, SHARED, Py * 0.23).rgb * Face.y + Texture2DSample(RockC, SHARED, Pz * 0.23).rgb * Face.z;
+  float3 Turf = Texture2DSample(GrassC, SHARED, E * 0.19).rgb * float3(0.90, 1.12, 0.72);
+  C = lerp(C, C1 * W1 + C2 * W2 + Turf * W3 + (Big * 0.7 + C4 * 0.3) * W4 + C5 * W5 + C6 * W6, Off * 0.85);
+}
 C *= lerp(0.72, 1.22, Far.r) * lerp(0.86, 1.12, Mid.g);
 C = lerp(C, dot(C, float3(0.3, 0.6, 0.1)) * float3(0.42, 0.37, 0.36), Ash * (1.0 - W5));
-float Soaked = Wet * (1.0 - W5) * saturate(G.z * 1.3);
+float Soaked = Wet * (1.0 - W5) * (1.0 - W3 * 0.55) * saturate(G.z * 1.3);
 float Pool = Puddle * saturate((G.z - 0.955) * 40.0) * (W1 + W2) * saturate((Mid.b * 0.75 + Far.b * 0.85 - 0.60 - M.b * 0.8) * 8.0);
 float2 Rings = 0;
-BRANCH if (Rain * Pool * Close > 0.01) { Rings = Ripples.At(Metres, Time) * Rain * Close; }
-Turn = lerp(Turn, float3(Rings * 0.22, 0), Pool * 0.97);
+float Look = saturate(1.0 - Depth / 1400.0);
+BRANCH if (Rain * Pool * Look > 0.01) { Rings = Ripples.At(Metres, Time) * Rain * Look; }
+Turn = lerp(Turn, float3(Rings * 0.09, 0), Pool * 0.98);
 Bump = normalize(G + Turn * 1.15);
 Rough = lerp(lerp(M.g, M.g * 0.40, Soaked), 0.03, Pool);
 return saturate(C * lerp(0.6, 1.0, M.r) * lerp(1.0, 0.45, max(Soaked, Pool)));""".replace("SHARED", "View.MaterialTextureBilinearWrapedSampler")  # nineteen pictures, more than there are sampler slots
@@ -404,10 +437,10 @@ def heavens():
     g.out(g.code("""float3 D = -normalize(Toward);
 float Up = saturate(D.z);
 float2 P = D.xy / (D.z + 0.22);
-float4 A = Texture2DSampleLevel(Noise, NoiseSampler, P * 0.085 + Time * float2(0.0011, 0.0006), 0), B = Texture2DSampleLevel(Noise, NoiseSampler, P * 0.23 + A.rg * 0.10 - Time * float2(0.0007, 0.0016), 0);
+float4 A = Texture2DSampleLevel(Noise, NoiseSampler, P * 0.085 + Time * float2(0.0011, 0.0006), 2.6), B = Texture2DSampleLevel(Noise, NoiseSampler, P * 0.21 + A.rg * 0.035 - Time * float2(0.0007, 0.0016), 2.2);
 float Cloud = saturate(A.r * 0.62 + B.g * 0.38);
-float Shape = smoothstep(0.28, 0.72, Cloud);
-float3 Base = lerp(Low.rgb, Top.rgb, pow(Up, 0.55)) * lerp(0.66, 1.18, lerp(0.62, Shape, saturate(D.z * 5.0)));
+float Shape = smoothstep(0.20, 0.80, Cloud);
+float3 Base = lerp(Low.rgb, Top.rgb, pow(Up, 0.55)) * lerp(0.60, 1.22, lerp(0.62, Shape, saturate(D.z * 4.0)));
 float Sun = saturate(dot(D, normalize(Way.rgb)));
 return Base + Glow.rgb * (pow(Sun, 5.0) * 0.8 + pow(Sun, 60.0) * 2.0) * lerp(1.2, 0.5, Shape);""",
                  {"Toward": g.node(unreal.MaterialExpressionCameraVectorWS), "Noise": g.picture("T_Noise_D"), "Time": g.node(unreal.MaterialExpressionTime), "Low": g.weather("SkyLow"),
@@ -479,6 +512,7 @@ def materials(book):
     glow = {"Kit": glowing("M_KitGlow", False), "Body": glowing("M_BodyGlow", True)}
     leaf = cards()
     special = {"Water": water(), "Lava": lava()}
+    fire = flames()
     lists = {"Kit": [], "Body": []}
     for row in bake.material_rows():
         name, r, g, b, rough, metal, shine, paint, tr, tg, tb, thin = row.split("|")
@@ -487,7 +521,7 @@ def materials(book):
             parent = special.get(name) if family == "Kit" else None
             card = paint in CARDS and family == "Kit"
             lit = float(shine) > 0.0 and not parent
-            made = instance("%s/%s/MI_%s_%s" % (MATERIALS, family, family, name), parent or (glow[family] if lit else leaf if card else masters[thin == "1"]))
+            made = instance("%s/%s/MI_%s_%s" % (MATERIALS, family, family, name), parent or (fire if name in ("Flame", "SoulFlame") and family == "Kit" else glow[family] if lit else leaf if card else masters[thin == "1"]))
             scalar = lambda key, value: lib.set_material_instance_scalar_parameter_value(made, key, float(value))
             if parent:
                 lib.set_material_instance_vector_parameter_value(made, "Colour", unreal.LinearColor(float(r), float(g), float(b), 1.0))
@@ -498,7 +532,8 @@ def materials(book):
                 if paint in CARDS and family == "Body":
                     paint = "Cloth"
                 lib.set_material_instance_vector_parameter_value(made, "Tint", unreal.LinearColor(float(tr), float(tg), float(tb), 1.0))
-                lib.set_material_instance_texture_parameter_value(made, "Colour", load("%s/T_%s_C" % (TEXTURES, paint)))
+                if not (name in ("Flame", "SoulFlame") and family == "Kit"):
+                    lib.set_material_instance_texture_parameter_value(made, "Colour", load("%s/T_%s_C" % (TEXTURES, paint)))
                 if card:
                     scalar("Sway", 9.0 if paint == "Weeds" else 3.0)
                 elif lit:
@@ -636,7 +671,7 @@ def save():
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
 
 
-STEPS = ("tables", "textures", "materials", "kit", "figures", "sky", "land", "far", "sounds", "map")
+STEPS = ("tables", "looks", "textures", "materials", "kit", "figures", "sky", "land", "far", "sounds", "map")
 
 
 def main(rebuild_map=False, only=()):
@@ -656,6 +691,8 @@ def main(rebuild_map=False, only=()):
         if refused:
             raise RuntimeError("The skill map was refused: " + str(refused))
         say("%d data assets created" % bake.bake_tables())
+    if "looks" in only:
+        bake.reset_looks()
     if want("textures"):
         textures()
         say("textures ready")

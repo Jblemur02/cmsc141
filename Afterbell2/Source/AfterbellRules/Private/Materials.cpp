@@ -10,7 +10,7 @@ const MatDef& GetMat(Mat m)
 		{"WoodDark", 0.055f, 0.030f, 0.018f, 0.55f, 0.f, 0.f, Pattern::Planks, 200.f, false},
 		{"WoodRed", 0.170f, 0.038f, 0.022f, 0.55f, 0.f, 0.f, Pattern::Planks, 200.f, false},
 		{"Plaster", 0.360f, 0.300f, 0.230f, 0.85f, 0.f, 0.f, Pattern::Plain, 300.f, false},
-		{"PaperLit", 1.000f, 0.200f, 0.070f, 0.80f, 0.f, 2.6f, Pattern::Paper, 40.f, false},
+		{"PaperLit", 1.000f, 0.120f, 0.035f, 0.80f, 0.f, 1.5f, Pattern::Paper, 40.f, false},
 		{"Stone", 0.230f, 0.215f, 0.195f, 0.80f, 0.f, 0.f, Pattern::Blocks, 300.f, false},
 		{"StoneMoss", 0.150f, 0.170f, 0.105f, 0.88f, 0.f, 0.f, Pattern::Blocks, 300.f, false},
 		{"StoneDark", 0.085f, 0.082f, 0.085f, 0.72f, 0.f, 0.f, Pattern::Blocks, 300.f, false},
@@ -21,7 +21,7 @@ const MatDef& GetMat(Mat m)
 		{"ClothBlue", 0.050f, 0.090f, 0.190f, 0.85f, 0.f, 0.f, Pattern::Weave, 40.f, true},
 		{"Bronze", 0.360f, 0.200f, 0.080f, 0.38f, 1.f, 0.f, Pattern::Plain, 150.f, false},
 		{"Gold", 0.830f, 0.530f, 0.170f, 0.30f, 1.f, 0.f, Pattern::Plain, 150.f, false},
-		{"LanternGlow", 1.000f, 0.470f, 0.130f, 0.60f, 0.f, 9.0f, Pattern::Paper, 40.f, false},
+		{"LanternGlow", 1.000f, 0.400f, 0.090f, 0.60f, 0.f, 3.4f, Pattern::Paper, 40.f, false},
 		{"Earth", 0.120f, 0.090f, 0.060f, 0.92f, 0.f, 0.f, Pattern::Ground, 400.f, false},
 		{"Grass", 0.075f, 0.105f, 0.038f, 0.92f, 0.f, 0.f, Pattern::Ground, 400.f, false},
 		{"Leaf", 0.030f, 0.062f, 0.030f, 0.85f, 0.f, 0.f, Pattern::Foliage, 100.f, true},
@@ -57,10 +57,11 @@ const MatDef& GetMat(Mat m)
 		{"ClothGrey", 0.150f, 0.145f, 0.140f, 0.90f, 0.f, 0.f, Pattern::Weave, 24.f, true},
 		{"Fur", 0.180f, 0.130f, 0.085f, 0.95f, 0.f, 0.f, Pattern::Bark, 20.f, false},
 		{"PaperDim", 0.200f, 0.165f, 0.125f, 0.80f, 0.f, 0.f, Pattern::Paper, 40.f, false},
-		{"LanternRed", 1.000f, 0.060f, 0.020f, 0.60f, 0.f, 7.0f, Pattern::Paper, 40.f, false},
+		{"LanternRed", 1.000f, 0.040f, 0.012f, 0.60f, 0.f, 3.6f, Pattern::Paper, 40.f, false},
 		{"Needles", 0.030f, 0.048f, 0.026f, 0.85f, 0.f, 0.f, Pattern::Foliage, 100.f, true},
 		{"Weeds", 0.075f, 0.085f, 0.035f, 0.85f, 0.f, 0.f, Pattern::Foliage, 100.f, true},
-		{"Flame", 1.000f, 0.380f, 0.060f, 0.60f, 0.f, 16.f, Pattern::Plain, 60.f, true},
+		{"Flame", 1.000f, 0.260f, 0.030f, 0.60f, 0.f, 9.f, Pattern::Plain, 60.f, true},
+		{"SoulFlame", 0.080f, 0.620f, 0.900f, 0.60f, 0.f, 9.f, Pattern::Plain, 60.f, true},
 	};
 	static_assert(sizeof(defs) / sizeof(defs[0]) == static_cast<size_t>(kMats));
 	return defs[static_cast<int>(m)];
@@ -70,17 +71,17 @@ const PaintDef& GetPaint(Mat m)
 {
 	// Sets named Plain, Cloth and Paper are mid grey, so their tints are about twice the colour they give.
 	static const PaintDef defs[kMats] = {
-		{"Tile", 1.f, 1.f, 1.f}, {"Tile", 1.15f, 1.12f, 1.08f}, {"Timber", 1.f, 1.f, 1.f}, {"TimberRed", 1.f, 1.f, 1.f}, {"Plaster", 1.f, 1.f, 1.f}, {"Paper", 1.6f, 0.34f, 0.12f},
+		{"Tile", 1.f, 1.f, 1.f}, {"Tile", 1.15f, 1.12f, 1.08f}, {"Timber", 1.f, 1.f, 1.f}, {"TimberRed", 1.f, 1.f, 1.f}, {"Plaster", 1.f, 1.f, 1.f}, {"Paper", 1.6f, 0.20f, 0.050f},
 		{"Blocks", 1.f, 1.f, 1.f}, {"BlocksMoss", 1.f, 1.f, 1.f}, {"BlocksDark", 1.f, 1.f, 1.f}, {"Slabs", 1.f, 1.f, 1.f},
 		{"Cloth", 0.42f, 0.035f, 0.030f}, {"Cloth", 0.030f, 0.300f, 0.290f}, {"Cloth", 0.82f, 0.72f, 0.56f}, {"Cloth", 0.10f, 0.16f, 0.30f},
-		{"Bronze", 1.f, 1.f, 1.f}, {"Plain", 1.45f, 0.95f, 0.34f}, {"Paper", 1.6f, 0.75f, 0.22f}, {"Earth", 1.f, 1.f, 1.f}, {"Grass", 1.f, 1.f, 1.f},
+		{"Bronze", 1.f, 1.f, 1.f}, {"Plain", 1.45f, 0.95f, 0.34f}, {"Paper", 1.6f, 0.62f, 0.14f}, {"Earth", 1.f, 1.f, 1.f}, {"Grass", 1.f, 1.f, 1.f},
 		{"Leaves", 0.30f, 0.62f, 0.26f}, {"Leaves", 0.62f, 0.085f, 0.045f}, {"Bark", 1.f, 1.f, 1.f}, {"Bark", 1.8f, 1.8f, 1.75f},
 		{"Snow", 1.f, 1.f, 1.f}, {"Plain", 0.60f, 0.95f, 1.15f}, {"BlocksDark", 0.62f, 0.58f, 0.58f}, {"Plain", 2.f, 0.36f, 0.04f}, {"Plain", 0.04f, 0.12f, 0.14f}, {"Plain", 1.1f, 1.2f, 1.3f},
 		{"Plain", 1.5f, 1.5f, 1.48f}, {"Plain", 0.12f, 0.24f, 0.75f}, {"Rope", 1.f, 1.f, 1.f}, {"Rock", 1.f, 1.f, 1.f}, {"Sand", 1.f, 1.f, 1.f}, {"Cloth", 0.70f, 0.62f, 0.48f},
 		{"Plain", 0.32f, 1.8f, 2.f}, {"Plain", 2.f, 1.4f, 0.46f}, {"Plain", 1.12f, 0.52f, 2.f},
 		{"Plain", 0.47f, 0.224f, 0.124f}, {"Bark", 0.30f, 0.24f, 0.24f}, {"Cloth", 0.98f, 0.86f, 0.64f}, {"Cloth", 0.020f, 0.020f, 0.022f}, {"Cloth", 0.065f, 0.056f, 0.054f}, {"Plain", 0.150f, 0.085f, 0.050f},
 		{"Cloth", 0.36f, 0.030f, 0.030f}, {"Plain", 0.11f, 0.095f, 0.090f}, {"Plain", 1.25f, 1.15f, 0.98f}, {"Plain", 1.0f, 1.02f, 1.06f}, {"Plain", 0.96f, 0.62f, 0.43f}, {"Cloth", 0.30f, 0.29f, 0.28f}, {"Bark", 2.2f, 1.9f, 1.5f},
-		{"Paper", 0.42f, 0.35f, 0.27f}, {"Paper", 1.6f, 0.10f, 0.035f}, {"Needles", 1.f, 1.f, 1.f}, {"Weeds", 1.f, 1.f, 1.f}, {"Plain", 2.f, 0.76f, 0.12f},
+		{"Paper", 0.42f, 0.35f, 0.27f}, {"Paper", 1.6f, 0.060f, 0.016f}, {"Needles", 1.f, 1.f, 1.f}, {"Weeds", 1.f, 1.f, 1.f}, {"Plain", 2.f, 0.52f, 0.06f}, {"Plain", 0.16f, 1.24f, 1.8f},
 	};
 	static_assert(sizeof(defs) / sizeof(defs[0]) == static_cast<size_t>(kMats));
 	return defs[static_cast<int>(m)];

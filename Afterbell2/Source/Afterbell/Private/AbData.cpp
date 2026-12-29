@@ -189,12 +189,12 @@ void UAbPresentation::Fill()
 	};
 	using C = FLinearColor;
 	// Rain over the capital, mist in the cedars, a drowned grey coast, embers under ash cloud, snowlight, and a clear cold evening above the clouds.
-	Set(ab::Region::Crownreach, C(0.84f, 0.93f, 1.f), 1.5f, -34.f, 130.f, C(0.33f, 0.39f, 0.415f), 0.016f, 1.f, 6700.f, {C(0.37f, 0.43f, 0.46f), C(0.60f, 0.67f, 0.69f), C(0.12f, 0.12f, 0.11f)}, {0.95f, 0.85f, 1.f, 0.f, 0.45f});
+	Set(ab::Region::Crownreach, C(0.84f, 0.93f, 1.f), 1.5f, -34.f, 130.f, C(0.33f, 0.39f, 0.415f), 0.019f, 1.05f, 6700.f, {C(0.37f, 0.43f, 0.46f), C(0.60f, 0.67f, 0.69f), C(0.12f, 0.12f, 0.11f)}, {0.95f, 0.85f, 1.f, 0.f, 0.45f});
 	Set(ab::Region::CedarVale, C(1.f, 0.95f, 0.84f), 2.2f, -30.f, 118.f, C(0.36f, 0.42f, 0.38f), 0.026f, 1.f, 6600.f, {C(0.38f, 0.44f, 0.43f), C(0.62f, 0.67f, 0.61f), C(0.40f, 0.34f, 0.22f)}, {0.65f, 0.45f, 0.f, 0.f, 0.35f});
 	Set(ab::Region::DrownedHarbor, C(0.80f, 0.91f, 1.f), 1.2f, -24.f, 150.f, C(0.27f, 0.34f, 0.37f), 0.028f, 0.95f, 7000.f, {C(0.27f, 0.33f, 0.36f), C(0.48f, 0.56f, 0.58f), C(0.09f, 0.10f, 0.10f)}, {1.f, 1.f, 0.7f, 0.f, 0.9f});
-	Set(ab::Region::AshSteps, C(1.f, 0.60f, 0.38f), 1.7f, -16.f, 160.f, C(0.26f, 0.17f, 0.13f), 0.026f, 0.8f, 6000.f, {C(0.15f, 0.12f, 0.12f), C(0.42f, 0.27f, 0.20f), C(0.90f, 0.34f, 0.12f)}, {0.15f, 0.f, 0.f, 0.f, 0.7f});
+	Set(ab::Region::AshSteps, C(1.f, 0.55f, 0.32f), 4.6f, -16.f, 160.f, C(0.30f, 0.17f, 0.11f), 0.026f, 1.7f, 6200.f, {C(0.15f, 0.12f, 0.12f), C(0.42f, 0.27f, 0.20f), C(0.90f, 0.34f, 0.12f)}, {0.15f, 0.f, 0.f, 0.f, 0.7f});
 	Set(ab::Region::WhiteCrown, C(0.88f, 0.94f, 1.f), 2.6f, -26.f, 105.f, C(0.52f, 0.59f, 0.66f), 0.020f, 1.f, 7000.f, {C(0.46f, 0.55f, 0.64f), C(0.74f, 0.80f, 0.86f), C(0.30f, 0.30f, 0.28f)}, {0.30f, 0.f, 0.f, 1.f, 0.8f});
-	Set(ab::Region::HangingCourt, C(1.f, 0.72f, 0.48f), 4.2f, -9.f, 135.f, C(0.46f, 0.40f, 0.42f), 0.008f, 1.f, 6400.f, {C(0.17f, 0.25f, 0.42f), C(0.72f, 0.54f, 0.46f), C(1.90f, 1.05f, 0.50f)}, {0.20f, 0.10f, 0.f, 0.f, 0.6f});
+	Set(ab::Region::HangingCourt, C(1.f, 0.72f, 0.48f), 4.2f, -9.f, 135.f, C(0.46f, 0.40f, 0.42f), 0.008f, 1.5f, 6400.f, {C(0.17f, 0.25f, 0.42f), C(0.72f, 0.54f, 0.46f), C(1.90f, 1.05f, 0.50f)}, {0.20f, 0.10f, 0.f, 0.f, 0.6f});
 }
 
 void UAbCatalogue::Apply() const
