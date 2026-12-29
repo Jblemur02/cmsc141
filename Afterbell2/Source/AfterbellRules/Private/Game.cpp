@@ -745,7 +745,7 @@ void Game::Interact()
 		if (!t.text.empty() && (t.kind == ThingKind::Evacuee || t.kind == ThingKind::Chorister)) { Say(NoteKind::Talk, t.name, t.text); }
 		wantSave = true;
 		break;
-	case Verb::Read: prog.notes.insert(t.id); Say(NoteKind::Talk, t.name, t.text); GiveXp(60, "Discovery"); wantSave = true; break;
+	case Verb::Read: prog.notes.insert(t.id); Say(NoteKind::Talk, t.name, t.text); GiveXp(NoteWorth(t.pos), "Discovery"); wantSave = true; break;
 	case Verb::Take:
 	{
 		const int cap = Tune().healCharges + quests.ExtraHeals();

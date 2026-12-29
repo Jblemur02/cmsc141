@@ -79,6 +79,13 @@ int Game::MarksLeft(const std::string& id, int& left) const
 	return all;
 }
 
+/** One that lies behind a mark was mostly paid for by the mark. */
+int Game::NoteWorth(const Vec3& at) const
+{
+	for (const WorkMark& m : world->marks) { if (m.field.empty() && std::min(Dist2D(m.pos, at), m.kind == MarkKind::Ford ? Dist2D(m.goal, at) : 1.0e9f) < 1600.f) { return 15; } }
+	return 60;
+}
+
 /** Tells the world what stands where: gates, vines, ice, and the walls she raised. */
 void Game::Solids()
 {

@@ -133,6 +133,8 @@ public:
 	Vec3 WorksPos(size_t i) const;
 	Vec3 RaftPos(size_t i) const;
 	int MarksLeft(const std::string& worksId, int& left) const;
+	/** Experience for reading the discovery at this place. */
+	int NoteWorth(const Vec3& at) const;
 	int FieldCount(int& awake) const;
 
 	Game() = default;

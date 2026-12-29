@@ -180,7 +180,16 @@ static void Shortcuts(Rig& r)
 		std::printf("  %-12s open %.1f s, over the top %.1f s\n", s.note, D(open), D(full));
 		CHECKM(open > 0.f && open < full - 0.3f, "%s: %.1f s open, %.1f s round", s.note, D(open), D(full));
 		CHECKM(r.Press(Verb::Read), "%s cannot be read", s.note);
+		CHECK(r.g.NoteWorth(t->pos) == 15);
 	}
+}
+
+/** The discoveries that were here before are worth what they were. */
+static void Worth(Rig& r)
+{
+	int old = 0, behind = 0;
+	for (const Thing& t : r.world.things) { if (t.kind == ThingKind::Discovery) { (r.g.NoteWorth(t.pos) == 60 ? old : behind)++; } }
+	CHECKM(old >= 8 && behind == 7, "%d old notes, %d behind marks", old, behind);
 }
 
 /** Whoever stands where a step comes up is lifted by it, and nothing that opens shuts her in. */
@@ -617,6 +626,6 @@ int main(int argc, char** argv)
 	Rig r(Extra);
 	const std::string only = argc > 1 ? argv[1] : "";
 	const auto Part = [&](const char* name, void (*f)(Rig&)) { if (only.empty() || only == name) { std::printf("%s\n", name); std::fflush(stdout); f(r); } };
-	Part("shore", Shore); Part("shortcuts", Shortcuts); Part("rising", Rising); Part("fords", Fords); Part("walls", Walls); Part("far", Far); Part("fields", Fields); Part("hands", Hands_); Part("keep", Keep); Part("sights", Sights);
+	Part("shore", Shore); Part("shortcuts", Shortcuts); Part("worth", Worth); Part("rising", Rising); Part("fords", Fords); Part("walls", Walls); Part("far", Far); Part("fields", Fields); Part("hands", Hands_); Part("keep", Keep); Part("sights", Sights);
 	return Done("marks");
 }
