@@ -269,7 +269,7 @@ void Disc(Builder& b, float r)
 				const auto P = [&](int s, int c) { const float a = 360.f * static_cast<float>(s) / seg * kDeg, d = std::max(0.02f, r * static_cast<float>(c) / rings); return Vec3(std::cos(a) * d, std::sin(a) * d, face * Rise(d)); };
 				MeshPart& m = b.Part(Mat::ArmorDark); const size_t from = m.pos.size();
 				b.Quad(Mat::ArmorDark, P(i, q), P(i + 1, q), P(i + 1, q + 1), P(i, q + 1), {0.f, 0.f, face});
-				for (size_t v = from; v < m.pos.size(); ++v) { m.uv[v] = {m.pos[v].x / 60.f, m.pos[v].y / 60.f}; m.nrm[v] = Norm(Vec3(m.pos[v].x * 0.12f / r, m.pos[v].y * 0.12f / r, face)); }
+				for (size_t v = from; v < m.pos.size(); ++v) { m.uv[v] = {m.pos[v].x / 190.f, m.pos[v].y / 190.f}; m.nrm[v] = Norm(Vec3(m.pos[v].x * 0.12f / r, m.pos[v].y * 0.12f / r, face)); }
 			}
 		}
 	}

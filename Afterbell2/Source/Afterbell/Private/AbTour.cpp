@@ -45,7 +45,7 @@ void UAbTour::Deinitialize()
 void UAbTour::Plan()
 {
 	const auto Add = [this](const TCHAR* Name, float Seconds, TFunction<void(FAbCore&)> Enter, TFunction<void(FAbCore&, float)> Drive = nullptr) { Stops.Add({Name, Seconds, MoveTemp(Enter), MoveTemp(Drive)}); };
-	const auto Go = [](FAbCore& C, const ab::Vec3& To, float Yaw) { C.Screens.Home(ab::Page::None); C.Game.atShrine.clear(); C.Game.travelTo = To; C.Game.travelYaw = Yaw; C.Game.travelling = true; };
+	const auto Go = [](FAbCore& C, const ab::Vec3& To, float Yaw) { C.Screens.Home(ab::Page::None); C.Game.duel.EndBoss(); C.Game.duel.ClearFoes(); if (C.Game.stride.Riding()) { C.Pad.mount = true; } C.Game.atShrine.clear(); C.Game.travelTo = To; C.Game.travelYaw = Yaw; C.Game.travelling = true; };
 	const auto Run = [](FAbCore& C, float) { C.Pad.move = ab::YawDir(C.Game.lens.yaw); C.Pad.sprint = true; };
 	const auto Fight = [](FAbCore& C, float T)
 	{
