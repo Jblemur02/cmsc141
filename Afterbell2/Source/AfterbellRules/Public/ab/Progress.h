@@ -29,7 +29,7 @@ struct Pin { Vec3 pos; int kind = 0; };
 enum class Ending : uint8_t { None, KeepMemories, TakeSister };
 
 /** What is remembered of one group on the roads. Who walks in it follows from its kind and the night it set out. */
-struct PartySave { std::string band, lane; int turn = 0, way = 1, duty = 0; uint32_t alive = 0u, away = 0u; float at = 0.f, wait = 0.f; Vec3 seen; };
+struct PartySave { std::string band, lane; int turn = 0, way = 1, duty = 0; uint32_t alive = 0u, away = 0u; float at = 0.f, wait = 0.f; Vec3 seen; bool thanks = false; };
 struct ErrandSave { std::string party, camp; int man = 0; Vec3 pos, seen; bool help = true; };
 
 /** Everything that survives a session. Skill points are always derived from this, never stored, so no reward can count twice. */
@@ -64,6 +64,7 @@ struct AFTERBELLRULES_API Progress
 	std::map<std::string, PartySave> parties;   // written just before a save
 	std::vector<ErrandSave> errands;
 	std::map<std::string, float> alerts;        // outposts that were warned, in seconds left
+	float quiet = 0.f;                          // seconds of peace that a fight on the road has earned
 	std::set<std::string> hunted;               // named hunters beaten, and their signs read
 
 	static int CostOf(int levelIndex) { return 150 + 18 * levelIndex / 5; }

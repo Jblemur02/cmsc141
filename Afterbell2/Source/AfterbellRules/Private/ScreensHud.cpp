@@ -29,7 +29,7 @@ void Screens::Take(Game& g)
 	g.notes.clear();
 }
 
-void Screens::Feed(float dt, Game&)
+void Screens::Feed(float dt, Game& g)
 {
 	for (size_t i = 0; i < toasts.size();) { toasts[i].t += dt; if (toasts[i].t > 6.f) { toasts.erase(toasts.begin() + static_cast<ptrdiff_t>(i)); } else { ++i; } }
 	float y = 190.f;
@@ -57,11 +57,13 @@ void Screens::Feed(float dt, Game&)
 	if (!talk.b.empty())
 	{
 		talk.t += dt;
-		const float len = 2.6f + 0.055f * static_cast<float>(talk.b.size()), a = Clamp01(talk.t * 5.f) * Clamp01((len - talk.t) * 3.f), pw = 1000.f;
-		const float lines = static_cast<float>(canvas.Wrap(talk.b, pw - 80.f, 28.f).size()), h = lines * 28.f * canvas.textScale * 1.32f + (talk.a.empty() ? 36.f : 74.f), y0 = 850.f - h;
-		canvas.Box(w * 0.5f - pw * 0.5f, y0, pw, h, kNight.Dim(0.74f * a));
-		if (!talk.a.empty()) { canvas.Text(w * 0.5f, y0 + 14.f, 24.f, talk.a, kBronze.Dim(a), Align::Centre, Face::Bold); }
-		canvas.Para(w * 0.5f - pw * 0.5f + 40.f, y0 + (talk.a.empty() ? 18.f : 50.f), pw - 80.f, 28.f, talk.b, kPaper.Dim(a), Face::Body, Align::Centre);
+		const float len = 2.6f + 0.055f * static_cast<float>(talk.b.size()), a = Clamp01(talk.t * 5.f) * Clamp01((len - talk.t) * 3.f);
+		// Above the captions and beside the card of a merchant.
+		const float edge = CardLeft(g), pw = std::min(1000.f, edge - 80.f), mid = std::min(w * 0.5f, edge - 20.f - pw * 0.5f);
+		const float lines = static_cast<float>(canvas.Wrap(talk.b, pw - 80.f, 28.f).size()), h = lines * 28.f * canvas.textScale * 1.32f + (talk.a.empty() ? 36.f : 74.f), y0 = std::min(850.f, wordsTop - 12.f) - h;
+		canvas.Box(mid - pw * 0.5f, y0, pw, h, kNight.Dim(0.74f * a));
+		if (!talk.a.empty()) { canvas.Text(mid, y0 + 14.f, 24.f, talk.a, kBronze.Dim(a), Align::Centre, Face::Bold); }
+		canvas.Para(mid - pw * 0.5f + 40.f, y0 + (talk.a.empty() ? 18.f : 50.f), pw - 80.f, 28.f, talk.b, kPaper.Dim(a), Face::Body, Align::Centre);
 		if (talk.t > len) { talk = {}; }
 	}
 }
@@ -208,7 +210,7 @@ void Screens::Stirrup(const Game& g)
 {
 	const std::string key = in->gamepad ? "LB and X" : KeyOf(Bind::Mount), name = GetMount(g.steed.Out() ? g.steed.who : g.prog.mount).name;
 	const auto Say = [&](const std::string& text, float y, float a) { const float tw = canvas.Measure(text, 24.f, Face::Bold), kw = canvas.Measure(key, 22.f, Face::Bold) + 24.f, x = w * 0.5f - (tw + kw + 16.f) * 0.5f; canvas.Box(x - 14.f, y - 8.f, tw + kw + 44.f, 46.f * canvas.textScale, kNight.Dim(0.70f * a)); canvas.Box(x, y - 1.f, kw, 32.f * canvas.textScale, kPaper.Dim(a)); canvas.Text(x + kw * 0.5f, y + 2.f, 22.f, key, kNight.Dim(a), Align::Centre, Face::Bold); canvas.Text(x + kw + 16.f, y + 1.f, 24.f, text, kPaper.Dim(a), Align::Left, Face::Bold); };
-	const bool calm = g.phase == Phase::Play && !g.duel.boss.Active() && !g.trial.On() && talk.b.empty() && g.wheel == 0;
+	const bool calm = g.phase == Phase::Play && !g.duel.boss.Active() && !g.trial.On() && talk.b.empty() && g.wheel == 0 && g.barter < 0;
 	if (!g.prog.called && calm && !g.duel.InFight()) { Say("Call " + name, 706.f, 1.f); return; }
 	if (g.Riding() || !g.steed.Out()) { return; }
 	if (calm && g.stride.grounded && g.steed.Near(g.stride.pos)) { Say("Ride " + name, 706.f, 1.f); return; }
@@ -361,7 +363,7 @@ void Screens::Hud(float dt, Game& g)
 
 	if (g.prompt.verb != Verb::None && !g.duel.InFight() && talk.b.empty())
 	{
-		const float tw = canvas.Measure(g.prompt.text, 27.f, Face::Bold), kw = 58.f, x = w * 0.5f - (tw + kw + 34.f) * 0.5f, y = 770.f;
+		const float tw = canvas.Measure(g.prompt.text, 27.f, Face::Bold), kw = 58.f, x = std::min(w * 0.5f - (tw + kw + 34.f) * 0.5f, CardLeft(g) - tw - kw - 70.f), y = 770.f;
 		canvas.Box(x - 16.f, y - 10.f, tw + kw + 66.f, 56.f, kNight.Dim(0.72f));
 		canvas.Box(x, y, kw, 36.f, kPaper); canvas.Text(x + kw * 0.5f, y + 4.f, 24.f, KeyOf(Bind::Interact), kNight, Align::Centre, Face::Bold);
 		canvas.Text(x + kw + 18.f, y + 1.f, 27.f, g.prompt.text, g.prompt.verb == Verb::Asleep ? kDim : kPaper, Align::Left, Face::Bold);

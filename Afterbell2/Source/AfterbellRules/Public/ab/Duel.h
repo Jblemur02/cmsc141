@@ -261,6 +261,7 @@ public:
 	int AddFoe(Foe kind, const Vec3& pos, float yaw, int encounter, float scale = 1.f);
 	int StartBoss(Boss b, const Vec3& pos, float yaw, const Vec3& centre, float arena, bool rematch, float scale = 1.f);
 	void EndBoss();
+	/** Everybody of one encounter, or everybody. Bosses, practice posts and trials have numbers below zero of their own. */
 	void ClearFoes(int encounter = -1);
 	void Remove(int id);
 	void Rest();                     // refills at a shrine

@@ -15,7 +15,7 @@ constexpr float kFold = 150.f * kM;      // back into numbers
 constexpr float kWindow = 130.f;         // one of three such stretches of time is calm
 constexpr float kAlert = 240.f;          // seconds a warned camp stands to arms
 constexpr float kAnswer = 700.f * kM;    // a camp sends men this far
-constexpr float kKeeps = 300.f;          // seconds a print lasts in dry mud
+constexpr double kKeeps = 300.0;         // seconds a print lasts in dry mud
 constexpr float kLeash = 110.f * kM;
 constexpr uint32_t kThanks = 1u << 20;   // they owe her something
 constexpr float kLag = 540.f, kLed = 215.f; // a cart rolls this far behind the first man, because its horse walks between them. A pack animal needs less
@@ -141,13 +141,13 @@ void Game::FoldRoads(bool bodies)
 
 void Game::KeepRoads()
 {
-	prog.parties.clear(); prog.errands.clear(); prog.alerts.clear();
+	prog.parties.clear(); prog.errands.clear(); prog.alerts.clear(); prog.quiet = quiet;
 	for (const Party& p : roads.parties)
 	{
 		if (!p.on || p.turn < 0 || prog.hunted.count(p.id)) { continue; }
 		PartySave s;
-		s.band = GetBand(p.band).id; s.lane = p.lane < 0 ? "" : roads.lanes[static_cast<size_t>(p.lane)].id;
-		s.turn = p.turn; s.way = p.way; s.duty = static_cast<int>(p.duty); s.at = p.at; s.wait = std::max(p.wait, 0.f); s.seen = p.seen;
+		s.band = GetBand(p.band).id; s.lane = p.lane < 0 || p.band == Band::Relief ? "" : roads.lanes[static_cast<size_t>(p.lane)].id;
+		s.turn = p.turn; s.way = p.way; s.duty = static_cast<int>(p.duty); s.at = p.at; s.wait = std::max(p.wait, 0.f); s.seen = p.seen; s.thanks = (p.told & kThanks) != 0u;
 		for (size_t k = 0; k < p.men.size() && k < 8; ++k) { s.alive |= p.men[k].alive ? 1u << k : 0u; s.away |= (p.men[k].away ? 1u << k : 0u); }
 		prog.parties[p.id] = s;
 	}
@@ -158,6 +158,7 @@ void Game::KeepRoads()
 void Game::FetchRoads()
 {
 	DealRoads(true);
+	quiet = prog.quiet;
 	for (size_t i = 0; i < world->outposts.size(); ++i) { const auto a = prog.alerts.find(world->outposts[i].id); if (a != prog.alerts.end()) { roads.alert[i] = a->second; } }
 	for (size_t i = 0; i < roads.parties.size(); ++i)
 	{
@@ -169,12 +170,12 @@ void Game::FetchRoads()
 		if (p.band == Band::Relief)
 		{
 			p.on = false;
-			if (duty == Duty::Gone || !roads.Relieve(p.camp, s.seen)) { roads.Recall(i, s.band, "", s.turn); duty = Duty::Gone; }
+			if (duty == Duty::Gone || !roads.Relieve(p.camp, s.seen, s.turn)) { roads.Recall(i, s.band, "", s.turn); duty = Duty::Gone; }
 			p.turn = s.turn;
 		}
 		else { roads.Recall(i, s.band, s.lane, s.turn); }
 		for (size_t k = 0; k < p.men.size(); ++k) { p.men[k].alive = ((s.alive >> k) & 1u) != 0u; p.men[k].away = ((s.away >> k) & 1u) != 0u; }
-		p.duty = duty; p.way = s.way; p.wait = s.wait; p.at = Clamp(s.at, 0.f, roads.Length(p)); p.sent = s.away != 0u; p.seen = s.seen;
+		p.duty = duty; p.way = s.way; p.wait = s.wait; p.at = Clamp(s.at, 0.f, roads.Length(p)); p.sent = s.away != 0u; p.seen = s.seen; p.told = s.thanks ? kThanks : 0u;
 		p.pos = roads.Spot(p, p.at);
 	}
 	for (const ErrandSave& s : prog.errands)
@@ -226,7 +227,30 @@ bool Game::MayShow(const Party& p, const Vec3& at, bool foes) const
 		for (size_t i = 0; i < live.size(); ++i) { if (live[i].out && !live[i].beaten && Dist2D(world->encounters[i].pos, at) < 70.f * kM) { return false; } }
 	}
 	else if (with >= 3) { return false; }
+	// It is not enough that the middle of the group is out of sight. Robbers lie well to the side of it, and a cart rolls behind.
+	Vec3 dir;
+	roads.Spot(p, p.at, &dir);
+	int k = 0;
+	for (const Member& m : p.men)
+	{
+		if (!m.alive || m.away) { continue; }
+		const Vec3 q = Station(p, m, k++, at, dir * static_cast<float>(p.way));
+		const float far = Dist2D(q, stride.pos);
+		if (far < kNear || (far < kPlain && InSight(q))) { return false; }
+	}
+	if (Wheeled(p) && d < kPlain && InSight(roads.Spot(p, p.at - static_cast<float>(p.way) * (kLag + 160.f)))) { return false; }
 	return d > kPlain || !InSight(at);
+}
+
+/** Where the k-th of them stands when they come into the world. `dir`: the way they are going. */
+Vec3 Game::Station(const Party& p, const Member& m, int k, const Vec3& mid, const Vec3& dir) const
+{
+	const Vec3 side(-dir.y, dir.x, 0.f);
+	const float s = static_cast<float>(k), hand = k % 2 ? 1.f : -1.f;
+	if (p.duty != Duty::Halt) { return (k > 0 ? roads.Spot(p, p.at - static_cast<float>(p.way) * s * 190.f) : mid) + side * (k > 0 ? hand * Berth(p) : 0.f); }
+	if (m.foe == Foe::Count) { return mid + side * (130.f + 60.f * s) - dir * (90.f * s); }
+	if (p.band == Band::Ambush) { return mid + side * (hand * (620.f + 80.f * s)) + dir * (130.f * s - 220.f); }
+	return mid + YawDir(120.f * s + 30.f) * 380.f;
 }
 
 bool Game::Footing(Vec3& p, float width) const
@@ -252,7 +276,6 @@ void Game::Show(size_t i)
 	Vec3 mid = roads.Spot(p, p.at, &dir);
 	if (!Footing(mid, 34.f)) { p.held = 2.f; return; }
 	dir = dir * static_cast<float>(p.way);
-	const Vec3 side(-dir.y, dir.x, 0.f);
 	const bool still = p.duty == Duty::Halt;
 	int k = 0;
 	for (size_t n = 0; n < p.men.size(); ++n)
@@ -260,14 +283,8 @@ void Game::Show(size_t i)
 		Member& m = p.men[n];
 		m.fighter = -1;
 		if (!m.alive || m.away) { continue; }
-		const float s = static_cast<float>(k), hand = k % 2 ? 1.f : -1.f;
-		++k;
-		Vec3 at = mid;
-		float yaw = DirYaw(dir);
-		if (!still) { at = roads.Spot(p, p.at - static_cast<float>(p.way) * s * 190.f) + side * (s > 0.f ? hand * Berth(p) : 0.f); }
-		else if (m.foe == Foe::Count) { at = mid + side * (130.f + 60.f * s) - dir * (90.f * s); }
-		else if (p.band == Band::Ambush) { at = mid + side * (hand * (620.f + 80.f * s)) + dir * (130.f * s - 220.f); yaw = DirYaw(mid - at); }
-		else { at = mid + YawDir(120.f * s + 30.f) * 380.f; yaw = DirYaw(mid - at); }
+		Vec3 at = Station(p, m, k++, mid, dir);
+		const float yaw = still && m.foe != Foe::Count ? DirYaw(mid - at) : DirYaw(dir);
 		if (!Footing(at, 32.f)) { at = mid; }
 		if (m.foe == Foe::Count)
 		{
@@ -339,7 +356,7 @@ void Game::March(size_t i, float dt)
 	const BandDef& d = GetBand(p.band);
 	const int id = kParties + static_cast<int>(i);
 	p.spent += dt;
-	int foes = 0, up = 0, aware = 0, stirred = 0, there = 0, last = -1, runner = -1;
+	int foes = 0, up = 0, aware = 0, stirred = 0, there = 0, gone = 0, last = -1, runner = -1;
 	float far = 1e9f;
 	Fighter* lead = nullptr;
 	for (size_t k = 0; k < p.men.size(); ++k)
@@ -349,11 +366,11 @@ void Game::March(size_t i, float dt)
 		++foes;
 		if (m.away) { continue; }
 		Fighter* f = duel.Find(m.fighter);
-		if (!f) { m.fighter = -1; continue; }
+		if (!f) { m.fighter = -1; gone += m.alive ? 1 : 0; continue; }
 		++there;
 		far = std::min(far, Dist2D(f->pos, stride.pos));
 		m.alive = f->Alive();
-		if (!m.alive) { continue; }
+		if (!m.alive) { Unhorse(*f, false); continue; }     // a knife or a fire unseats a man as well as a blow
 		++up; last = static_cast<int>(k);
 		aware += f->aware ? 1 : 0; stirred += f->mind != Mind::Calm ? 1 : 0;
 		if (m.role == Role::Runner) { runner = static_cast<int>(k); }
@@ -364,7 +381,9 @@ void Game::March(size_t i, float dt)
 	}
 	for (const Passer& q : passers) { if (q.party == static_cast<int>(i)) { ++there; far = std::min(far, Dist2D(q.pos, stride.pos)); } }
 	for (const Cart& c : carts) { if (c.party == static_cast<int>(i)) { ++there; far = std::min(far, Dist2D(c.pos, stride.pos)); } }
-	if (there == 0) { Fold(i); return; }
+	const auto Home = [&] { Fold(i); if (p.turn != prog.night) { DealRoads(false); } };
+	// Nothing of them is left in the world, or somebody cleared the field under them. That is no victory.
+	if (there == 0 || (gone > 0 && up == 0)) { Home(); return; }
 
 	p.alarm = aware > 0 ? p.alarm + dt : 0.f;
 	if (p.band == Band::Hunter && !p.men[0].alive && !prog.hunted.count(p.id))
@@ -393,7 +412,7 @@ void Game::March(size_t i, float dt)
 		if (runner >= 0 && p.alarm > 0.7f && !d.beasts) { Send(i, runner, true); }
 		else if (up == 1 && foes >= 3 && p.alarm > 1.2f && p.band != Band::Hunter && last >= 0) { Send(i, last, false); }
 	}
-	if (far > kFold && aware == 0) { Fold(i); if (p.turn != prog.night) { DealRoads(false); } return; }
+	if (far > kFold && aware == 0) { Home(); return; }
 
 	if (p.band == Band::Caravan && p.duty == Duty::Halt && up > 0 && aware == 0 && stirred == 0 && p.spent > 90.f)
 	{
@@ -427,13 +446,15 @@ void Game::March(size_t i, float dt)
 			// Somebody who looks for her reads the mud.
 			for (size_t t = trace.size(); t-- > 0;)
 			{
-				if (sky.wash - trace[t].wash > 80.f) { break; }
+				if (sky.wash - trace[t].wash > 80.0) { break; }
 				if (Dist2D(trace[t].pos, f->pos) > 340.f) { continue; }
 				f->goal = f->lead = trace[std::min(t + 3, trace.size() - 1)].pos; f->idle = 0.f; f->mindT = std::min(f->mindT, 10.f);
 				break;
 			}
 		}
 		if (f->aware || f->mind != Mind::Calm) { continue; }
+		// Whoever lies in wait goes back to the bait when he has lost her.
+		if (p.duty == Duty::Halt && Dist2D(f->pos, spot) > 1200.f && Dist2D(f->goal, spot) > 1200.f) { f->goal = spot + YawDir(120.f * s + 30.f) * 420.f; f->faces = DirYaw(spot - f->goal); f->pace = d.pace; }
 		if (resting) { if (p.duty != Duty::Halt && s > 0.f && Dist2D(f->goal, f->pos) > 600.f) { f->goal = spot + YawDir(90.f * s) * 160.f; } continue; }
 		Vec3 dir;
 		const Vec3 at = roads.Spot(p, p.at - static_cast<float>(p.way) * s * (m.rider ? 330.f : 190.f), &dir);
@@ -539,6 +560,7 @@ void Game::Carry(size_t n, float dt)
 	if (!f->Alive())
 	{
 		m.alive = false; m.away = false;
+		Unhorse(*f, false);
 		if (e.help) { Say(NoteKind::Toast, "The message is stopped", "Nobody will hear of this."); GiveXp(25, ""); }
 		quiet = std::max(quiet, 120.f);
 		cleared.push_back({f->pos, static_cast<float>(prog.seconds)});
@@ -764,7 +786,7 @@ void Game::Prints(float dt)
 	marks.clear();
 	const auto Put = [this](const Vec3& at, float yaw, float wear, int kind) { if (marks.size() < 150 && wear < 1.f && Dist2D(at, stride.pos) < 3500.f) { marks.push_back({at, yaw, wear, kind}); } };
 	int step = 0;
-	for (const Trace& t : trace) { const float s = ++step % 2 ? 13.f : -13.f; Put(t.pos + YawRight(t.yaw) * s, t.yaw, (sky.wash - t.wash) / kKeeps, t.hoof ? 1 : 0); }
+	for (const Trace& t : trace) { const float s = ++step % 2 ? 13.f : -13.f; Put(t.pos + YawRight(t.yaw) * s, t.yaw, static_cast<float>((sky.wash - t.wash) / kKeeps), t.hoof ? 1 : 0); }
 	for (Party& p : roads.parties)
 	{
 		if (!p.on || p.duty == Duty::Gone || p.duty == Duty::Halt || p.Alive(false) == 0) { continue; }
@@ -782,7 +804,8 @@ void Game::Prints(float dt)
 			Vec3 q = roads.Spot(p, at, &dir);
 			if (Dist2D(q, stride.pos) > 3400.f || !Soft(q)) { continue; }
 			const size_t back = static_cast<size_t>(s / pace / 5.f);
-			const float then = back < washed.size() ? washed[washed.size() - 1 - back] : sky.wash - s / pace, wear = (sky.wash - then) / kKeeps;
+			const double then = back < washed.size() ? washed[washed.size() - 1 - back] : sky.wash - static_cast<double>(s / pace);
+			const float wear = static_cast<float>((sky.wash - then) / kKeeps);
 			const float yaw = DirYaw(dir * static_cast<float>(p.way)), off = 55.f * std::sin(s * 0.7f);
 			q += YawRight(yaw) * off;
 			Put(q, yaw, wear, kind);
@@ -794,6 +817,13 @@ void Game::Prints(float dt)
 }
 
 // ---- Words ----
+
+/** One mark for each thing she was told about. The newest word on it counts. */
+void Game::Mark(const Vec3& at, float seconds, const std::string& what, int party)
+{
+	hearsay.erase(std::remove_if(hearsay.begin(), hearsay.end(), [&](const Hearsay& h) { return h.party == party && h.what == what; }), hearsay.end());
+	hearsay.push_back({at, seconds, what, party});
+}
 
 /** One true thing about the road, and a mark on the map. */
 void Game::News(int party)
@@ -812,13 +842,13 @@ void Game::News(int party)
 	const std::string who = PasserName(party);
 	if (clue && Hash2(party, me.turn, 9u) < 0.45f)
 	{
-		hearsay.push_back({clue->pos, 300.f, std::string("Sign of ") + HunterName(me.region)});
+		Mark(clue->pos, 300.f, std::string("Sign of ") + HunterName(me.region));
 		Say(NoteKind::Talk, who, std::string("Somebody nailed up a warning about ") + HunterName(me.region) + ". Off to the " + Heading(clue->pos - stride.pos) + ". I marked it for you.");
 		return;
 	}
 	if (best)
 	{
-		hearsay.push_back({best->pos, 180.f, GetBand(best->band).name});
+		Mark(best->pos, 180.f, GetBand(best->band).name, static_cast<int>(best - roads.parties.data()));
 		char b[160];
 		std::snprintf(b, sizeof(b), "I saw %s to the %s, %d of them, not long ago.", GetBand(best->band).name, Heading(best->pos - stride.pos), best->Alive(true));
 		Say(NoteKind::Talk, who, b);
@@ -854,7 +884,8 @@ std::vector<Offer> Game::Offers() const
 		const bool well = duel.hero.hp >= duel.hero.MaxHp(book) - 1.f;
 		out.push_back({"Ask about the road", 0, true});
 		out.push_back({well ? "Bread: you are not hungry" : "Buy bread", 8, !well && silver >= 8});
-		out.push_back({"Give them ten silver", 10, silver >= 10});
+		const bool paid = (p.told & kThanks) != 0u;
+		out.push_back({paid ? "They want no silver" : "Give them ten silver", paid ? 0 : 10, !paid && silver >= 10});
 	}
 	return out;
 }
@@ -895,9 +926,10 @@ bool Game::Deal(int k)
 	return true;
 }
 
-bool Game::RoadPrompt()
+/** How near the thing is that the road offers. Below zero: nothing else counts now. */
+float Game::RoadPrompt()
 {
-	if (barter >= 0) { prompt = {Verb::Hail, barter, "Walk on"}; return true; }
+	if (barter >= 0) { prompt = {Verb::Hail, barter, "Walk on"}; return -1.f; }
 	float best = 260.f;
 	for (const Passer& q : passers)
 	{
@@ -922,7 +954,7 @@ bool Game::RoadPrompt()
 		if (d > 230.f || d > best || !ClueShown(c)) { continue; }
 		best = d; prompt = {Verb::Study, static_cast<int>(i), c.kind == 0 ? "Read the warning" : c.kind == 1 ? "Look at the marks" : "Look at the tracks"};
 	}
-	return prompt.verb != Verb::None;
+	return prompt.verb != Verb::None ? best : 1e9f;
 }
 
 bool Game::RoadUse()
@@ -967,7 +999,7 @@ bool Game::RoadUse()
 		Vec3 next;
 		for (const Party& p : roads.parties) { if (p.band == Band::Hunter && p.region == c.region) { next = p.pos; } }
 		for (const Traffic::Clue& o : roads.clues) { if (o.region == c.region && o.kind == c.kind + 1) { next = o.pos; } }
-		hearsay.push_back({next, 900.f, n.name});
+		Mark(next, 900.f, n.name, -2 - prompt.thing);
 		wantSave = true;
 		return true;
 	}
@@ -1027,7 +1059,10 @@ void Game::Travellers(float dt, const Pad& pad)
 		if (MayShow(p, p.pos, foes)) { Show(i); }
 		else if (foes) { p.held = 0.3f; }
 	}
-	for (size_t i = 0; i < roads.errands.size();) { Carry(i, dt); if (roads.errands[i].camp == -2) { roads.errands.erase(roads.errands.begin() + static_cast<std::ptrdiff_t>(i)); } else { ++i; } }
+	bool done = !here_.empty();
+	for (size_t i = 0; i < roads.errands.size();) { Carry(i, dt); if (roads.errands[i].camp == -2) { roads.errands.erase(roads.errands.begin() + static_cast<std::ptrdiff_t>(i)); done = true; } else { ++i; } }
+	// A night may have begun while he was on his way.
+	if (done) { DealRoads(false); }
 	Wheels(dt);
 	Omens(dt);
 	Prints(dt);

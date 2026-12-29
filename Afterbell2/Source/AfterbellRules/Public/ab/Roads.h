@@ -114,7 +114,7 @@ public:
 	/** Puts a group back as it set out on an earlier night, from the names in a save. */
 	void Recall(size_t party, const std::string& band, const std::string& lane, int turn);
 	/** Sends a camp's search party to a place. False when it is already out or there is no way. */
-	bool Relieve(int camp, const Vec3& to);
+	bool Relieve(int camp, const Vec3& to, int turn = -1);
 	/** The way home for one of a group: back along its own way first when that leads over open land. */
 	bool Homeward(const Party& p, const Vec3& from, int camp, std::vector<Vec3>& out) const;
 	/** Errands that reached their outpost in the last Tick. */

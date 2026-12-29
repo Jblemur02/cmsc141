@@ -52,7 +52,7 @@ void Duel::ClearFoes(int encounter)
 {
 	for (size_t i = foes.size(); i-- > 0;)
 	{
-		if (encounter < 0 || foes[i].encounter == encounter) { foes.erase(foes.begin() + static_cast<std::ptrdiff_t>(i)); }
+		if (encounter == -1 || foes[i].encounter == encounter) { foes.erase(foes.begin() + static_cast<std::ptrdiff_t>(i)); }
 	}
 }
 

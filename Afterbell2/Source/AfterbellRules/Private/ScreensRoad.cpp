@@ -8,8 +8,10 @@ namespace ab
 void Screens::Captions(const Game& g)
 {
 	const bool words = prefs->On(Opt::Captions), ways = prefs->On(Opt::Bearings);
+	wordsTop = 1080.f;
 	if ((!words && !ways) || g.wheel != 0) { return; }
-	float y = 912.f;
+	// Between the prompt and her health, from below: three of them, or two in large letters.
+	float y = 956.f - 40.f * canvas.textScale;
 	int shown = 0;
 	for (size_t n = g.signs.size(); n-- > 0 && shown < 3;)
 	{
@@ -29,15 +31,16 @@ void Screens::Captions(const Game& g)
 			const float dx = std::sin(turn * kDeg), dy = -std::cos(turn * kDeg), px = x + dx * (r + 26.f), py = 540.f + dy * (r + 26.f);
 			canvas.Poly({{px + dx * 20.f, py + dy * 20.f}, {px - dy * 6.f, py + dx * 6.f}, {px + dy * 6.f, py - dx * 6.f}}, c.Dim(a));
 		}
-		if (!words) { continue; }
+		if (!words || y < 822.f) { continue; }
 		std::string text = OmenText(s.what);
 		text += s.metres > 400.f ? "" : s.metres > 110.f ? ", far off" : s.metres > 45.f ? ", not far" : ", close by";
-		const float tw = canvas.Measure(text, 25.f, Face::Bold), left = w * 0.5f - (tw + 46.f) * 0.5f, box = 40.f * canvas.textScale;
+		const float tw = canvas.Measure(text, 25.f, Face::Bold), box = 40.f * canvas.textScale, left = std::min(w * 0.5f - (tw + 46.f) * 0.5f, CardLeft(g) - tw - 80.f);
 		canvas.Box(left - 14.f, y - 6.f, tw + 74.f, box, kNight.Dim(0.70f * a));
 		// The arrow turns with the camera, so the words need no compass. It is long and thin, or its three corners look alike.
 		const float dx = std::sin(turn * kDeg), dy = -std::cos(turn * kDeg), px = left + 14.f, py = y + box * 0.5f - 6.f;
 		canvas.Poly({{px + dx * 15.f, py + dy * 15.f}, {px - dx * 10.f - dy * 6.5f, py - dy * 10.f + dx * 6.5f}, {px - dx * 10.f + dy * 6.5f, py - dy * 10.f - dx * 6.5f}}, c.Dim(a));
 		canvas.Text(left + 40.f, y - 1.f, 25.f, text, kPaper.Dim(a), Align::Left, Face::Bold);
+		wordsTop = y - 6.f;
 		y -= box + 6.f;
 	}
 }
@@ -47,7 +50,7 @@ void Screens::Barter(const Game& g)
 {
 	const std::vector<Offer> all = g.Offers();
 	if (all.empty()) { return; }
-	const float row = 50.f * canvas.textScale, pw = 640.f, h = 84.f * canvas.textScale + row * static_cast<float>(all.size()) + 14.f, x = w - 60.f - pw, y = 880.f - h;
+	const float row = 50.f * canvas.textScale, pw = 640.f, h = 84.f * canvas.textScale + row * static_cast<float>(all.size()) + 14.f, x = CardLeft(g), y = 880.f - h;
 	canvas.Box(x, y, pw, h, kNight.Dim(0.86f)); canvas.Box(x, y, pw, 3.f, kBronze);
 	canvas.Text(x + 26.f, y + 18.f, 30.f, g.PasserName(g.barter), kPaper, Align::Left, Face::Title);
 	canvas.Text(x + pw - 26.f, y + 24.f, 23.f, std::to_string(g.prog.wardrobe.silver) + " silver", kBronze, Align::Right, Face::Bold);

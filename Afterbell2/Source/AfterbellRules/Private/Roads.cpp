@@ -660,6 +660,8 @@ void Traffic::Deal(int forNight, const std::set<std::string>& freed, const std::
 				const Band drawn = watch ? kinds[order[next++ % many]] : p.band;
 				// Whoever is in the world stays who he is, and so does everyone who was dealt already.
 				if (p.out || p.turn == forNight || (p.on && p.band == Band::Relief && p.duty != Duty::Gone)) { continue; }
+				// His group waits for a messenger, or he would come back to other men than he left.
+				if (std::any_of(errands.begin(), errands.end(), [i](const Errand& e) { return e.party == static_cast<int>(i); })) { continue; }
 				Rng dice(Dice(forNight, static_cast<int>(i), 91));
 				const bool loose = p.camp >= 0 && freed.count(world->outposts[static_cast<size_t>(p.camp)].id) > 0;
 				Band b = p.band;
@@ -772,7 +774,7 @@ bool Traffic::Homeward(const Party& p, const Vec3& from, int camp, std::vector<V
 	return true;
 }
 
-bool Traffic::Relieve(int camp, const Vec3& to)
+bool Traffic::Relieve(int camp, const Vec3& to, int turn)
 {
 	for (size_t i = 0; i < parties.size(); ++i)
 	{
@@ -782,10 +784,11 @@ bool Traffic::Relieve(int camp, const Vec3& to)
 		std::vector<Vec3> way;
 		if (!WayTo(to, camp, way)) { return false; }
 		std::reverse(way.begin(), way.end());
-		Rng dice(Dice(night, static_cast<int>(i), 91));
+		p.turn = turn < 0 ? night : turn;
+		Rng dice(Dice(p.turn, static_cast<int>(i), 91));
 		Fill(p, Band::Relief, dice);
 		p.trail = way; Measure(p.trail, p.trailAt);
-		p.on = true; p.duty = Duty::Seek; p.at = 1.f; p.way = 1; p.wait = 0.f; p.seen = to; p.pos = way.front(); p.hint = 0; p.shy = p.sent = false; p.told = 0u; p.turn = night;
+		p.on = true; p.duty = Duty::Seek; p.at = 1.f; p.way = 1; p.wait = 0.f; p.seen = to; p.pos = way.front(); p.hint = 0; p.shy = p.sent = false; p.told = 0u;
 		return true;
 	}
 	return false;

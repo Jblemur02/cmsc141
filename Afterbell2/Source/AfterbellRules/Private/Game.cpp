@@ -643,8 +643,9 @@ void Game::FindPrompt()
 	if (choosing) { prompt = {Verb::Choose, -1, "Answer the Ferryman"}; return; }
 	if (duel.InFight() || duel.boss.Active() || trial.On()) { return; }
 	if (load >= 0) { prompt = {Verb::Drop, -1, InReeds(stride.pos) ? "Hide the body" : "Set the body down"}; return; }
-	if (CampPrompt() || RoadPrompt()) { return; }
-	float best = 1e9f;
+	if (CampPrompt()) { return; }
+	float best = RoadPrompt();
+	if (best < 0.f) { return; }
 	for (const Fighter& f : duel.foes)
 	{
 		const float d = Dist(f.pos, stride.pos);

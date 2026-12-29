@@ -63,6 +63,8 @@ static void Hours()
 	CHECKM(Old(4, R"({"level":3,"hour":-7,"night":-4,"parties":{"nobody":["patrol","x",0,255,0,1,1,0,0],"crownreach-hunter":["merchant","no such way",-9,999999,-1,1e30,7,99,-5]},"errands":[{"party":"nobody","man":3},{"party":"crownreach-hunter","man":99,"camp":"moon","pos":[1e30,0,0]}],"alerts":{"moon":12,"":1e9},"hunted":["../x"]})"), "%s", e.c_str());
 	CHECK(r.g.prog.hour == 15.f && r.g.prog.night == 0); CHECKM(Out() + 2 >= whole, "%d groups", Out());
 	r.Run(5.f); const std::string again = r.g.SaveText(); CHECK(r.g.LoadGame(again, "", e));
+	// A clock that ran for longer than anybody lives.
+	CHECK(Old(4, R"({"level":3,"seconds":1e300,"quiet":1e30})")); CHECKM(r.g.prog.seconds < 1.1e9 && r.g.quiet <= 600.f, "%.0f seconds", r.g.prog.seconds); r.Run(1.f);
 }
 
 static void Shelter()
@@ -205,6 +207,13 @@ static void Footprints()
 		for (const Print& m : r.g.marks) { wear[wet] = std::max(wear[wet], m.wear); }
 	}
 	std::printf("  %d of %d prints left after 35 dry seconds, %d of %d in the rain\n", static_cast<int>(left[0]), static_cast<int>(many[0]), static_cast<int>(left[1]), static_cast<int>(many[1]));
+	// Mud dries at the same speed after a week without a break.
+	{
+		Rig r; Begin(r); Sky_(r, World::RegionAt(r.g.stride.pos), false);
+		r.g.sky.wash = 6.0e5; r.Run(10.f);
+		const double aged = static_cast<double>(r.g.sky.wash) - 6.0e5;
+		CHECKM(aged > 9.5 && aged < 14.0, "ten seconds aged the ground by %.2f", aged);
+	}
 	CHECK(left[0] == many[0] && wear[0] < 0.4f); CHECKM(left[1] < many[1] / 2 || wear[1] > 0.8f, "the rain washed nothing away");
 }
 

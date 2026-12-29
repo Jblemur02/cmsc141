@@ -42,6 +42,22 @@ struct Desk
 		}
 		return n;
 	}
+	/** Two texts in the middle of the screen must not lie on each other. */
+	int Crossed(float from, float to) const
+	{
+		struct Line { float x0, x1, y0, y1; const std::string* text; };
+		std::vector<Line> all;
+		int n = 0;
+		for (const Canvas::Cmd& c : s.canvas.cmds)
+		{
+			if (c.kind != Canvas::Kind::Text || c.ink.a < 0.3f || c.y < from || c.y > to || c.text.empty()) { continue; }
+			const float tw = ruler.Width(c.text, c.size, c.face), x0 = c.align == Align::Left ? c.x : (c.align == Align::Right ? c.x - tw : c.x - tw * 0.5f);
+			const Line l{x0, x0 + tw, c.y + c.size * 0.15f, c.y + c.size * 1.05f, &c.text};
+			for (const Line& o : all) { if (*o.text != c.text && l.x0 < o.x1 && o.x0 < l.x1 && l.y0 < o.y1 && o.y0 < l.y1) { if (n++ < 3) { std::printf("  '%s' lies on '%s'\n", c.text.c_str(), o.text->c_str()); } } }
+			all.push_back(l);
+		}
+		return n;
+	}
 };
 
 static void Menus(Desk& d)
@@ -272,6 +288,28 @@ static void Road(Desk& d)
 			CHECK(d.Outside(true) == 0);
 		}
 	}
+	// He talks while she looks at his goods, and there are three sounds in the hills. Everything can still be read.
+	d.prefs.Set(Opt::Captions, 1.f);
+	const int merchant = g.barter;
+	for (const float scale : {0.8f, 1.f, 1.3f, 1.6f})
+	{
+		for (const float shape : {21.f / 9.f, 16.f / 9.f, 4.f / 3.f})
+		{
+			d.prefs.Set(Opt::TextScale, scale); d.aspect = shape;
+			for (const bool deals : {true, false})
+			{
+				g.barter = deals ? merchant : -1; g.prompt = {Verb::Hail, merchant, "Speak with the herb woman"};
+				g.signs.clear(); for (const Omen o : {Omen::Lantern, Omen::Gun, Omen::Birds}) { g.signs.push_back({o, me + YawDir(120.f * static_cast<float>(o)) * 9000.f, 90.f, 1.f}); }
+				d.Frame(); CHECKM(d.Crossed(250.f, 1000.f) == 0, "scale %.1f, shape %.2f, deals %d", static_cast<double>(scale), static_cast<double>(shape), deals);
+				CHECK(d.Shows("Birds lift off") && d.Outside(true) == 0);
+				g.notes.push_back({NoteKind::Talk, "Herb woman", "Somebody nailed up a warning about Halmar the Toll-Taker. Off to the north-west. I marked it for you."});
+				d.Idle(20); CHECKM(d.Shows("Somebody nailed") && d.Crossed(250.f, 1000.f) == 0, "scale %.1f, shape %.2f, deals %d, and he talks", static_cast<double>(scale), static_cast<double>(shape), deals);
+				CHECK(d.Outside(true) == 0);
+				g.signs.clear(); d.Idle(700);
+			}
+		}
+	}
+	g.barter = merchant; g.prompt = {}; d.prefs.Set(Opt::Captions, 0.f);
 	d.prefs.Set(Opt::TextScale, 1.f); d.aspect = 16.f / 9.f;
 	g.barter = -1; d.Frame(); CHECK(!d.Shows("77 silver"));
 	// What she was told is on the map, and a click says so.

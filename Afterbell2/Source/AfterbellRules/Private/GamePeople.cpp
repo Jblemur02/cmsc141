@@ -55,7 +55,7 @@ void Game::Skies(float dt)
 	const Region r = here == Region::Count ? World::RegionAt(stride.pos) : here;
 	sky.snowy = r == Region::WhiteCrown || stride.pos.z > 23000.f;
 	sky.rain = Damp(sky.rain, Sky::RainOver(r, prog.seconds), 0.25f, dt);
-	sky.wash += dt * (1.f + 7.f * sky.rain);
+	sky.wash += static_cast<double>(dt * (1.f + 7.f * sky.rain));
 	sky.rumble = std::max(0.f, sky.rumble - dt);
 	if (!sky.Heavy()) { sky.next = std::max(sky.next, 6.f); sky.away = 0.f; return; }
 	sky.next -= dt;
