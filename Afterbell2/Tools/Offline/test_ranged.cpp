@@ -632,6 +632,31 @@ void Heard()
 	CHECK(!Fire(Weapon::GateMusket, 6500.f, false, false) && !Fire(Weapon::YewLongbow, 1200.f, false, false) && Fire(Weapon::RoadCarbine, 3000.f, false, true));
 }
 
+void Trophy()
+{
+	// What the Hush Bow learned from its mastery belongs to the shot now: the second answer, and eight health for a quiet kill.
+	const auto Fire = [](bool alternate, int choice, int* arrows)
+	{
+		Range r(Weapon::HushBow);
+		const int w = static_cast<int>(Weapon::HushBow);
+		r.d.hero.masteryDone[w] = alternate || choice > 0; r.d.hero.altFinisher[w] = alternate; r.d.hero.modifier[w] = choice;
+		r.d.hero.hp = 50.f;
+		const int id = r.Put(Foe::Husk, 1200.f, 0.f, 180.f, 7, true);
+		Fighter* f = r.d.Find(id); f->act = Act::Reel; f->hold = 60.f; f->hp = 20.f;
+		r.Look(id); r.in.aim = r.in.loose = true; r.Run(3.f); r.in.loose = false; r.Tick(); r.Tick();
+		int n = 0; for (const Shot& s : r.d.shots) { n += s.hero ? 1 : 0; }
+		*arrows = n;
+		r.Run(1.2f);
+		CHECK(r.Hp(id) <= 0.f);
+		return r.d.hero.hp;
+	};
+	int one = 0, two = 0, other = 0;
+	const float plain = Fire(false, 0, &one), second = Fire(true, 0, &two);
+	float best = plain; for (int c = 1; c <= 2; ++c) { best = std::max(best, Fire(false, c, &other)); }
+	std::printf("  hush bow: %d arrow, %d with the alternate shot. Health after a kill %.0f, with Soft Step %.0f\n", one, two, plain, best);
+	CHECK(one == 1 && two == 2 && std::fabs(plain - 50.f) < 0.5f && std::fabs(second - 50.f) < 0.5f && std::fabs(best - 58.f) < 0.5f);
+}
+
 void Modifiers()
 {
 	// Everything that gear and skills may change later does what its name says.
@@ -749,6 +774,7 @@ int main()
 	Stances();
 	Soldiers();
 	Heard();
+	Trophy();
 	Modifiers();
 	Pouch();
 	Trials();

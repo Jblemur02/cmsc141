@@ -339,6 +339,7 @@ void Game::Drain()
 				duel.hero.heals += quests.ExtraHeals();
 				duel.hero.charges = Tune().maxCharges;
 				if (prog.slots[1] == TrophyOf(b)) { Say(NoteKind::Hint, "Try it here", "X swaps to it. Q awakens it while you hold three charges. The posts do not hit back."); }
+				else if (prog.ranged == TrophyOf(b)) { Say(NoteKind::Hint, "Try it here", "Z draws it. Q awakens it while you hold three charges. The posts do not hit back."); }
 				else { Say(NoteKind::Hint, "Try it here", "Rest at a shrine to equip it, or press X if it is already in your hands."); }
 			}
 			else { GiveXp(Progress::CostOf(prog.level) * 5 / 2, "Rematch won"); duel.Rest(); duel.hero.heals += quests.ExtraHeals(); }

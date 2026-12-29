@@ -129,6 +129,15 @@ int CoreIndex(Weapon w)
 	return -1;
 }
 
+const char* AlsoFrom(Weapon w)
+{
+	switch (w)
+	{
+	case Weapon::RoadCarbine: return "Or the armory of the Black Crucible, Ash Steps";
+	case Weapon::GateMusket: return "Or the gunsmith, Ash Steps, for silver";
+	default: return "";
+	}
+}
 const char* FateText(Fate f)
 {
 	switch (f)

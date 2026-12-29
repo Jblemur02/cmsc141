@@ -574,7 +574,8 @@ void Screens::TrophyPage(Game& g)
 		y += RangedLines(g, wp, tx, y, tw);
 		y += canvas.Para(tx, y, tw, 25.f, GetWeapon(wp).text, kPaper) + 18.f;
 		canvas.Text(tx, y, 25.f, "Where", kBronze, Align::Left, Face::Bold); y += 36.f;
-		canvas.Para(tx, y, tw, 25.f, std::string(GetArm(wp).source) + ", " + GetRegion(GetArm(wp).region).name, kDim);
+		y += canvas.Para(tx, y, tw, 25.f, std::string(GetArm(wp).source) + ", " + GetRegion(GetArm(wp).region).name, kDim);
+		if (*AlsoFrom(wp)) { canvas.Para(tx, y + 6.f, tw, 25.f, AlsoFrom(wp), kDim); }
 		return;
 	}
 	if (!g.prog.Owns(wp))

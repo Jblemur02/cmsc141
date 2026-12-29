@@ -447,7 +447,8 @@ void Garrisons()
 void Alarm()
 {
 	// Behind the Lion Gate, out of sight. A musket sends somebody to the bell. A bow does not, and neither does waiting.
-	const auto Toll = [](Weapon arm) {
+	int came = 0;
+	const auto Toll = [&came](Weapon arm, bool cut) {
 		Street r;
 		const size_t i = Camp_(r.world, "lion-gate");
 		const Outpost& o = r.world.outposts[i];
@@ -457,6 +458,7 @@ void Alarm()
 		const Vec3 spot = o.pos + YawDir(o.standYaw + 180.f) * (o.radius * 0.5f + 3200.f) + Vec3(0.f, 0.f, 1500.f);
 		const auto Hold = [&](float s) { for (float t = 0.f; t < s; t += 1.f / 60.f) { r.g.stride.pos = spot; r.g.stride.vel = {}; r.walk.s = r.g.stride; r.Step(); } };
 		Hold(1.f);
+		if (cut) { r.g.posts[i].cut = true; }
 		if (arm != Weapon::Count)
 		{
 			r.Key(Bind::Ranged) = true; Hold(0.05f); r.Key(Bind::Ranged) = false; Hold(0.6f);
@@ -464,18 +466,25 @@ void Alarm()
 			CHECKM(r.count[Ev::Loose] == 1, "%s was fired %d times", GetWeapon(arm).name, r.count[Ev::Loose]);
 		}
 		float rang = -1.f;
-		int saw = 0;
+		int saw = 0; came = 0;
 		for (float t = 0.f; t < 40.f; t += 0.5f)
 		{
 			Hold(0.5f);
 			const Post* p = r.g.PostOf(o);
 			for (const Fighter& f : r.d.foes) { saw += rang < 0.f && f.encounter == kCamps + static_cast<int>(i) && f.aware ? 1 : 0; }
+			int now = 0; for (const Fighter& f : r.d.foes) { now += f.encounter == kCamps + static_cast<int>(i) && f.Alive() && f.mind != Mind::Calm ? 1 : 0; }
+			came = std::max(came, now);
 			if (p && p->rang && rang < 0.f) { rang = t; }
 		}
-		CHECKM(saw == 0, "%d saw her before the bell rang", saw);
+		if (!cut) { CHECKM(saw == 0, "%d saw her before the bell rang", saw); }
 		return rang;
 	};
-	const float shot = Toll(Weapon::GateMusket), bow = Toll(Weapon::StreetShortbow), calm = Toll(Weapon::Count);
+	const float shot = Toll(Weapon::GateMusket, false), bow = Toll(Weapon::StreetShortbow, false), calm = Toll(Weapon::Count, false);
+	const int still = came;
+	// With the rope cut there is no bell to run to, but ears still work.
+	const float dumb = Toll(Weapon::GateMusket, true);
+	std::printf("  with the rope cut nobody rings (%.0f), and %d leave their round to look. In silence %d do\n", dumb, came, still);
+	CHECK(dumb < 0.f && came >= 3 && still == 0);
 	std::printf("  Lion Gate: the bell rings %.0f s after a musket, bow %.0f, silence %.0f\n", shot, bow, calm);
 	CHECK(shot > 3.f && shot < 40.f && bow < 0.f && calm < 0.f);
 }

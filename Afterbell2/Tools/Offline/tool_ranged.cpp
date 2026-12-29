@@ -70,6 +70,18 @@ int main(int argc, char** argv)
 	}
 	if (all)
 	{
+		// In the saddle, looking ahead and to the side. The horse is not drawn.
+		r.Teleport(spot, 90.f); g.duel.foes.clear(); For({}, 0.3f);
+		{ Pad p; p.mount = true; Step(p); p.mount = false; For(p, 4.f); for (int i = 0; i < 300 && !g.steed.Near(g.stride.pos); ++i) { p.move = Norm(Flat(g.steed.pos - g.stride.pos)); Step(p); } p.move = {}; p.mount = true; Step(p); p.mount = false; For(p, 1.2f); }
+		for (const Weapon w : {Weapon::StreetShortbow, Weapon::RoadCarbine})
+		{
+			g.prog.Grant(w); g.atShrine = "here"; g.Equip(2, w); g.atShrine.clear(); g.prog.quiver.Of(GetRanged(w).ammo) = 6; g.prog.quiver.undone[static_cast<int>(w)] = 0;
+			Pad p; p.ranged = !g.duel.hero.drawn; Step(p); p.ranged = false; For(p, 0.8f); p.guard = true; p.light = p.lightHeld = Pulls(GetRanged(w).style); Step(p); p.light = false;
+			for (const float side : {0.f, -80.f}) { for (int i = 0; i < 90; ++i) { g.lens.yaw = g.stride.yaw + side; Step(p); } Shot(std::string("saddle-") + GetWeapon(w).id + (side < 0.f ? "-side" : "-ahead"), Cast::kHeroKey); }
+			p.lightHeld = false; if (!Pulls(GetRanged(w).style)) { p.light = true; } Step(p); p.light = false; p.guard = false; For(p, 1.f);
+			if (GetRanged(w).stages > 0) { p.reload = true; Step(p); p.reload = false; for (int n = 0; n < 400 && !(g.duel.hero.act == Act::Reload && g.duel.hero.aim.part == 2 && g.duel.hero.aim.load > 0.3f); ++n) { Step(p); } Shot("saddle-load", Cast::kHeroKey); }
+		}
+		{ Pad p; p.mount = true; Step(p); p.mount = false; For(p, 1.5f); }
 		r.Teleport(spot, 0.f); g.duel.foes.clear(); For({}, 0.3f);
 		const int id = g.duel.AddFoe(Foe::Musketeer, spot + Vec3(1500.f, 0.f, 0.f), 180.f, -1);
 		For({}, 0.5f); Shot("soldier-post", Cast::kFoeKey + id);

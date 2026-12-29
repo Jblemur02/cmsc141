@@ -112,6 +112,8 @@ constexpr float kFoeReload = 3.4f, kReloadHurt = 1.35f;
 /** What a shot would do if it left now. */
 enum class Fate : uint8_t { None, Empty, Unloaded, Far, Cover, Turned, Hit, Break, Kill, Quiet, Lure };
 AFTERBELLRULES_API const char* FateText(Fate f);
+/** The second place that has one, for the weapon page. Empty for most. */
+AFTERBELLRULES_API const char* AlsoFrom(Weapon w);
 struct Foresight
 {
 	Fate fate = Fate::None;
