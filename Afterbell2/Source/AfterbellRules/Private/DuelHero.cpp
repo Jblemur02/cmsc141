@@ -254,7 +254,7 @@ void Duel::EndAwaken(bool chorus)
 	Emit(Ev::AwakenEnd, hero.pos, {}, static_cast<int>(w), chorus ? 1 : 0);
 }
 
-void Duel::SilentRain(const Vec3& at)
+void Duel::SilentRain(const Vec3& at, const Shot* from)
 {
 	AddProp(PropKind::RainMark, at, 240.f, 10.f, 1.f, 1.2f);
 	volleySerial = nextSerial++;
@@ -263,6 +263,8 @@ void Duel::SilentRain(const Vec3& at)
 	{
 		Later l;
 		l.t = 0.65f + 0.16f * static_cast<float>(k); l.hero = true; l.pos = at; l.serial = volleySerial; l.window = k; l.tag = "rain";
+		l.arm = Weapon::HushBow;
+		if (from && from->infused && k == 0) { l.infused = true; l.element = from->element; }
 		l.strike = MakeDisc(0.f, 0.f, 0.f, 260.f, 26.f * ModValue(ModEffect::AwakenDamage, 1.f), 12.f, SF_Heavy);
 		later.push_back(l);
 	}

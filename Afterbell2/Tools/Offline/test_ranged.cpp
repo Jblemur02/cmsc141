@@ -462,7 +462,7 @@ void Thrown()
 		if (k.Saw(Ev::Loose) > n) { at.push_back(t); }
 	}
 	CHECK(at.size() == 4);
-	if (at.size() == 4) { std::printf("  knives follow after %.2f, %.2f and %.2f s\n", at[1] - at[0], at[2] - at[1], at[3] - at[2]); CHECK(at[2] - at[1] < at[1] - at[0] && at[1] - at[0] < 0.6f); }
+	if (at.size() == 4) { std::printf("  knives follow after %.2f, %.2f and %.2f s\n", at[1] - at[0], at[2] - at[1], at[3] - at[2]); CHECK(at[2] - at[1] < (at[1] - at[0]) * 0.95f && at[3] - at[2] < (at[2] - at[1]) * 0.95f && at[1] - at[0] < 0.6f); }
 	CHECK(k.Ammunition() == 2);
 
 	Range c(Weapon::PottersWheel);
@@ -762,6 +762,186 @@ void Trials()
 		r.Shoot(); r.Run(0.4f); r.Shoot(); r.Run(0.4f); CHECK(Best(r) == 3);
 	}
 }
+
+/** What was pressed, thrown or conjured does not get lost, and does not come twice. */
+void Loose_()
+{
+	// A press that was waiting when a blow landed is gone. She does not fire by herself once she can stand again.
+	for (const Weapon w : {Weapon::StreetShortbow, Weapon::WatchCrossbow, Weapon::GateMusket, Weapon::CourierKnives})
+	{
+		Range r(w); r.Look(Vec3(3000.f, 0.f, 140.f));
+		r.in.aim = true; r.Run(0.05f); r.in.loose = true; r.Run(0.03f); r.in.loose = false; r.Run(0.02f);
+		CHECKM(r.d.hero.aim.tap, "%s: the press does not wait for the aim", GetWeapon(w).name);
+		Strike s; s.damage = 5.f; s.reach = 300.f; r.d.Hit(s, {100.f, 0.f, 0.f}, nullptr); r.Tick();
+		CHECK(r.d.hero.act == Act::Stagger);
+		r.Run(3.f);
+		CHECKM(r.d.hero.act == Act::Aim && r.Saw(Ev::Loose) == 0, "%s went off by itself %d times", GetWeapon(w).name, r.Saw(Ev::Loose));
+		r.Shoot(); CHECK(r.Saw(Ev::Loose) == 1);
+	}
+	// There is one wheel. Putting it away does not bring it back any sooner.
+	{
+		Range r(Weapon::PottersWheel); r.Look(Vec3(3000.f, 0.f, 140.f)); r.Shoot(); r.in.aim = false;
+		for (int i = 0; i < 2; ++i) { r.in.ranged = true; r.Run(0.05f); }
+		r.Shoot();
+		CHECKM(r.d.hero.drawn && r.d.shots.size() == 1 && r.Saw(Ev::Loose) == 1 && r.Saw(Ev::Dry) == 1, "%zu wheels in the air", r.d.shots.size());
+		r.in.aim = false; r.Run(4.f); r.Look(Vec3(3000.f, 0.f, 140.f)); r.Shoot(); CHECK(r.Saw(Ev::Loose) == 2);
+	}
+	// The power she puts on an awakened Hush Bow comes down with the volley, once, on whoever stands nearest to the mark.
+	const auto Volley = [](bool infuse, int* burning, float* left) {
+		Range h(Weapon::HushBow, 9); h.d.hero.charges = 3; h.in.awaken = true; h.Run(0.6f);
+		const int id = h.Put(Foe::Halberdier, 1500.f, 0.f, 180.f, 7, true), by = h.Put(Foe::Halberdier, 1500.f, 180.f, 180.f, 7, true);
+		for (const int i : {id, by}) { Fighter* f = h.d.Find(i); f->act = Act::Reel; f->hold = 60.f; f->hp = f->maxHp = f->guard = f->maxGuard = 900.f; }
+		h.d.hero.element = Element::Fire; h.Look(id); h.in.aim = true; h.Run(0.2f); h.in.cast = infuse; h.Shoot(); h.in.aim = false;
+		*left = h.d.hero.infuse; *burning = 0;
+		bool lit[2] = {false, false};
+		for (int i = 0; i < 100; ++i) { h.Tick(); lit[0] = lit[0] || h.d.Find(id)->burn > 0.f; lit[1] = lit[1] || h.d.Find(by)->burn > 0.f; }
+		*burning = (lit[0] ? 1 : 0) + (lit[1] ? 2 : 0);
+		return 1800.f - h.Hp(id) - h.Hp(by);
+	};
+	int plain = 0, fire = 0; float none = 0.f, spent = 0.f;
+	const float cold = Volley(false, &plain, &none), hot = Volley(true, &fire, &spent);
+	CHECKM(plain == 0 && fire == 1 && spent <= 0.f && hot > cold + 1.f, "volley %.0f, with fire %.0f, burning %d", static_cast<double>(cold), static_cast<double>(hot), fire);
+	// Where only shots count, everything that a shot brings about counts as well.
+	const auto Trial = [](Weapon w, bool only) {
+		Range h(w, 9); h.d.shotsOnly = only; h.d.hero.charges = 3; if (w == Weapon::HushBow) { h.in.awaken = true; h.Run(0.6f); }
+		const int id = h.Put(Foe::Halberdier, 1500.f, 0.f, 180.f, 7, true); Fighter* f = h.d.Find(id); f->act = Act::Reel; f->hold = 60.f; f->hp = f->maxHp = f->guard = f->maxGuard = 900.f;
+		h.Look(id); h.in.aim = true; h.Run(0.4f); if (w == Weapon::RainBell) { h.in.echo = true; h.Tick(); } h.Shoot(); h.in.aim = false; h.Run(1.6f);
+		return 900.f - h.Hp(id);
+	};
+	for (const Weapon w : {Weapon::HushBow, Weapon::RainBell}) { const float free = Trial(w, false), only = Trial(w, true); CHECKM(free > 40.f && std::fabs(free - only) < 0.5f, "%s: %.0f, in the trial %.0f", GetWeapon(w).name, static_cast<double>(free), static_cast<double>(only)); }
+}
+
+/** The reticle keeps its word: every weapon at every kind of foe, near and far, open and guarded, with and without a power on the shot. */
+void Promises()
+{
+	Rng rng(4711);
+	std::vector<Weapon> all;
+	for (int i = 0; i < kWeapons; ++i) { if (IsRanged(static_cast<Weapon>(i))) { all.push_back(static_cast<Weapon>(i)); } }
+	const Foe kinds[] = {Foe::Husk, Foe::Watchman, Foe::Halberdier, Foe::Bulwark, Foe::Slinger, Foe::Chanter, Foe::Hound, Foe::Veiled, Foe::Musketeer};
+	int shots = 0, hits = 0, fates = 0, shares = 0, told[16] = {};
+	std::string first;
+	for (int k = 0; k < 1500; ++k)
+	{
+		const Weapon w = all[static_cast<size_t>(rng.I(static_cast<int>(all.size())))];
+		const RangedDef& d = GetRanged(w);
+		Range r(w);
+		const bool aware = rng.P(0.5f);
+		const int id = r.Put(kinds[rng.I(9)], rng.R(300.f, d.reach * 1.15f), 0.f, rng.R(0.f, 360.f), 7, aware);
+		Fighter* f = r.d.Find(id);
+		f->elite = rng.P(0.25f); f->beat = {f->pos}; f->faces = f->yaw; f->cool = f->reveal = 60.f; f->hp = f->maxHp * rng.R(0.2f, 1.f); f->guard = f->maxGuard * rng.R(0.1f, 1.f);
+		if (aware) { f->act = rng.P(0.3f) ? Act::GuardBroken : Act::Reel; f->hold = 60.f; }
+		if (rng.P(0.2f)) { f->chill = 30.f; } else if (rng.P(0.2f)) { f->burn = 30.f; }
+		r.d.hero.element = static_cast<Element>(rng.I(kElements));
+		r.Look(id); r.in.aim = true; r.Run(d.raise + 0.05f);
+		if (rng.P(0.4f)) { r.in.cast = true; r.Tick(); }
+		if (Pulls(d.style)) { r.in.loose = true; r.Run(d.draw * rng.R(0.5f, 1.2f) + rng.R(0.f, 1.5f)); } else { r.Run(rng.R(0.f, 1.5f)); }
+		r.Look(id); r.Tick(1.f / 120.f);
+		const Foresight said = r.d.foresight;
+		const size_t from = r.log.size();
+		r.in.loose = !Pulls(d.style); r.Tick(1.f / 120.f);
+		for (float t = 0.f; t < d.draw + 0.03f && Throws(d.style); t += 1.f / 120.f) { r.Tick(1.f / 120.f); }
+		r.in.loose = false;
+		// Fire burns on, so what counts is the first moment.
+		float before = r.Hp(id), lost = 0.f; bool dead = false, woke = false;
+		for (float t = 0.f; t < 3.f; t += 1.f / 120.f)
+		{
+			before = r.Hp(id); woke = r.d.Find(id) && r.d.Find(id)->aware != aware; r.Tick(1.f / 120.f); f = r.d.Find(id); dead = !f || !f->Alive();
+			if (r.Saw(Ev::Hit) + r.Saw(Ev::Block) + r.Saw(Ev::Slay) > 0) { lost = before - r.Hp(id); break; }
+		}
+		// Whoever sees her before the shot arrives is no longer who she aimed at.
+		if (woke) { continue; }
+		bool slay = false, broke = false, turned = false;
+		for (size_t i = from; i < r.log.size(); ++i) { const Ev e = r.log[i].type; slay = slay || e == Ev::Slay; broke = broke || e == Ev::GuardBreak; turned = turned || e == Ev::Block; }
+		const bool hit = lost > 0.f || dead, miss = said.fate == Fate::Far || said.fate == Fate::None || said.fate == Fate::Cover;
+		const Fate got = !hit ? Fate::Far : slay ? Fate::Quiet : dead ? Fate::Kill : broke ? Fate::Break : turned ? Fate::Turned : Fate::Hit;
+		++shots; hits += hit ? 1 : 0; ++told[static_cast<int>(got)];
+		if (miss == hit || (hit && said.fate != got)) { ++fates; if (first.empty()) { first = std::string(GetWeapon(w).name) + ": " + FateText(said.fate) + ", but " + FateText(got); } }
+		else if (hit && !dead && std::fabs(lost - said.share * before) > before * 0.05f + 1.f) { ++shares; }
+	}
+	std::printf("  %d shots, %d hits, %d ended otherwise than the reticle said, %d took another share\n", shots, hits, fates, shares);
+	CHECKM(hits > shots / 2 && told[static_cast<int>(Fate::Break)] > 40 && told[static_cast<int>(Fate::Kill)] > 40 && told[static_cast<int>(Fate::Quiet)] > 40 && told[static_cast<int>(Fate::Turned)] > 10, "%s", "not every ending was tried");
+	CHECKM(fates * 100 <= shots && shares * 100 <= shots, "%d wrong endings and %d wrong shares, the first: %s", fates, shares, first.c_str());
+
+	// The two guardians who hide behind others do not give themselves away through the sights.
+	Range r(Weapon::GateMusket);
+	r.d.StartBoss(Boss::MothOracle, {2000.f, 0.f, 0.f}, 180.f, {2000.f, 0.f, 0.f}, 1400.f, false);
+	Fighter* b = r.d.Find(r.d.boss.fighter);
+	Shot s; s.hero = s.heavy = true; s.arm = Weapon::GateMusket; s.damage = 60.f; s.guard = 40.f; s.vel = {5000.f, 0.f, 0.f};
+	Fighter copy = *b; copy.kind = Foe::Copy; copy.boss = Boss::Count; copy.hp = copy.maxHp = 1.f;
+	const Duel::Verdict real = r.d.Judge(s, *b), dust = r.d.Judge(s, copy);
+	CHECKM(real.fate == dust.fate && std::fabs(real.share - dust.share) < 0.001f && real.fate != Fate::Kill, "the Oracle %.2f, a copy %.2f", static_cast<double>(real.share), static_cast<double>(dust.share));
+	Fighter singer = copy; singer.kind = Foe::Singer; singer.act = Act::Free;
+	CHECK(r.d.Judge(s, singer).fate == Fate::Turned);
+}
+
+/** The smaller promises: what the seat, the cold, the crouch and tired arms do to an aim. */
+void Handling()
+{
+	// How wide the reticle is after `settle` seconds, on the same bow.
+	const auto Wide = [](auto&& how, float settle) { Range r(Weapon::YewLongbow); r.Look(Vec3(3000.f, 0.f, 120.f)); how(r.in, r); r.in.aim = true; for (float t = 0.f; t < settle; t += 1.f / 120.f) { how(r.in, r); r.Tick(1.f / 120.f); } return r.d.hero.aim.spread; };
+	const float stands = Wide([](HeroInput&, Range&) {}, 0.8f), crouches = Wide([](HeroInput& in, Range&) { in.crouched = true; }, 0.8f), falls = Wide([](HeroInput& in, Range& r) { in.airborne = true; r.d.hero.pos.z = 400.f; r.vz = 0.f; }, 0.8f);
+	CHECKM(crouches < stands * 0.9f && falls > stands * 1.3f, "spread %.2f, crouching %.2f, in the air %.2f", static_cast<double>(stands), static_cast<double>(crouches), static_cast<double>(falls));
+	const auto Holds = [&](float s) { return Wide([](HeroInput& in, Range&) { in.loose = true; }, s); };
+	const float fresh = Holds(4.f), tired = Holds(9.f);
+	CHECKM(tired > fresh * 2.f, "held for four seconds %.2f, for nine %.2f", static_cast<double>(fresh), static_cast<double>(tired));
+	// Cold fingers.
+	const auto Full = [](float chill) { Range r(Weapon::YewLongbow); r.Look(Vec3(3000.f, 0.f, 120.f)); r.in.aim = r.in.loose = true; float t = 0.f; for (; t < 5.f && r.d.hero.aim.pull < 1.f; t += 1.f / 120.f) { r.d.hero.chill = chill; r.Tick(1.f / 120.f); } return t; };
+	CHECK(Full(3.f) > Full(0.f) * 1.08f);
+	// From the hip a shot strays further than the reticle sways. Raised to the eye it does not.
+	const auto Strays = [](bool aim) {
+		Range r(Weapon::StreetShortbow, 24); r.d.assist = 0.f; r.Look(Vec3(3000.f, 0.f, 120.f));
+		int out = 0;
+		for (int i = 0; i < 16; ++i)
+		{
+			r.in.aim = aim; r.in.loose = true; r.Run(1.2f); const float spread = r.d.hero.aim.spread, yaw = r.in.aimYaw; r.log.clear(); r.in.loose = false; r.Run(0.05f);
+			for (const Event& e : r.log) { if (e.type == Ev::Loose) { out += std::fabs(Wrap180(DirYaw(e.dir) - yaw)) > spread + 0.02f ? 1 : 0; } }
+			r.in.aim = false; r.Run(0.6f);
+		}
+		return out;
+	};
+	const int hip = Strays(false), eye = Strays(true);
+	CHECKM(hip > 1 && eye == 0, "%d of 16 strayed from the hip, %d from the eye", hip, eye);
+	// Over the left shoulder the shot leaves on the left.
+	const auto Side = [](bool left) { Range r(Weapon::WatchCrossbow); r.d.quiver->left = left; r.Look(Vec3(3000.f, 0.f, 120.f)); r.Shoot(); for (const Event& e : r.log) { if (e.type == Ev::Loose) { return e.pos.y; } } return 0.f; };
+	CHECK(Side(true) < -10.f && Side(false) > 10.f);
+	// The kick goes into her on foot and into the horse in the saddle.
+	const auto Kick = [](bool rides) { Range r(Weapon::RoadCarbine); r.in.mounted = rides; r.Look(Vec3(3000.f, 0.f, 120.f)); r.in.aim = true; r.Run(0.8f); r.in.loose = true; r.Tick(); return -r.d.hero.push.x; };
+	CHECK(Kick(false) > 60.f && Kick(true) < 1.f);
+	// Loading takes longer at a gallop.
+	const auto Loads = [](float pace) { Range r(Weapon::RoadCarbine); r.d.quiver->undone[static_cast<int>(Weapon::RoadCarbine)] = 4; r.in.mounted = true; r.in.pace = pace; r.in.reload = true; r.Tick(); r.in.reload = false; float t = 0.f; for (; t < 12.f && r.Undone() > 0; t += 1.f / 120.f) { r.Tick(1.f / 120.f); } return t; };
+	const float halt = Loads(0.f), gallop = Loads(1900.f);
+	CHECKM(gallop > halt * 1.25f && gallop < 8.f, "%.2f s at a halt, %.2f at a gallop", static_cast<double>(halt), static_cast<double>(gallop));
+	// A soldier who is busy with his ramrod is easier to hurt.
+	const auto Hurts = [](bool busy) { Range r(Weapon::YewLongbow); const int id = r.Put(Foe::Musketeer, 1200.f, 0.f, 180.f, 7, true); Fighter* f = r.d.Find(id); f->hp = f->maxHp = f->guard = f->maxGuard = 900.f; f->act = busy ? Act::Reload : Act::Stagger; f->hold = 60.f; f->t = 0.f; r.Look(id); r.Shoot(); r.Run(0.5f); return 900.f - r.Hp(id); };
+	const float busy = Hurts(true), idle = Hurts(false);
+	CHECKM(idle > 5.f && std::fabs(busy / idle - kReloadHurt) < 0.02f, "%.1f while loading, %.1f otherwise", static_cast<double>(busy), static_cast<double>(idle));
+	// What goes through the first man is weaker for the second.
+	{
+		Weapon great = Weapon::Count;
+		for (int i = 0; i < kWeapons && great == Weapon::Count; ++i) { if (GetRanged(static_cast<Weapon>(i)).style == Style::Greatbow) { great = static_cast<Weapon>(i); } }
+		Range r(great); int id[2];
+		for (int i = 0; i < 2; ++i) { id[i] = r.Put(Foe::Halberdier, 1200.f + 250.f * static_cast<float>(i), 0.f, 180.f, 7, true); Fighter* f = r.d.Find(id[i]); f->hp = f->maxHp = f->guard = f->maxGuard = 900.f; f->act = Act::Reel; f->hold = 60.f; }
+		r.Look(id[0]); r.Shoot(); r.Run(0.6f);
+		const float one = 900.f - r.Hp(id[0]), two = 900.f - r.Hp(id[1]);
+		CHECKM(one > 10.f && std::fabs(two / one - 0.75f) < 0.02f, "the first lost %.1f, the second %.1f", static_cast<double>(one), static_cast<double>(two));
+	}
+	// A disc turns round at the end of its reach, and the reticle knows it.
+	for (const float over : {-150.f, 200.f})
+	{
+		Range r(Weapon::PottersWheel); const int id = r.Put(Foe::Halberdier, GetRanged(Weapon::PottersWheel).reach + over, 0.f, 180.f, 7, true); Fighter* f = r.d.Find(id); f->act = Act::Reel; f->hold = 60.f; const float hp = f->hp;
+		r.Look(id); r.in.aim = true; r.Run(0.5f); const Fate said = r.d.foresight.fate; r.Shoot(); r.Run(2.f);
+		CHECKM(over < 0.f ? said != Fate::Far && r.Hp(id) < hp : said == Fate::Far && r.Hp(id) == hp, "%.0f cm past its reach: %s, %.0f of %.0f left", static_cast<double>(over), FateText(said), static_cast<double>(r.Hp(id)), static_cast<double>(hp));
+	}
+	// An elite hit while he takes aim counts for the trial. The same hit a moment later does not.
+	const auto Counters = [](bool early) {
+		Range r(Weapon::GateMusket); const int id = r.Put(Foe::Musketeer, 1200.f, 0.f, 180.f, 7, true); Fighter* f = r.d.Find(id); f->elite = true; f->hp = f->maxHp = f->guard = f->maxGuard = 900.f;
+		r.in.aim = true; r.Look(id); r.Run(0.6f);
+		for (int i = 0; i < 1200; ++i) { r.d.hero.hp = 100.f; r.Tick(1.f / 120.f); f = r.d.Find(id); if (early ? f->act == Act::Attack : f->act == Act::Reload && r.d.hero.act == Act::Aim && r.d.hero.aim.raise >= 1.f) { break; } }
+		r.Look(id); r.in.loose = true; r.Run(0.4f);
+		return r.Hp(id) < 900.f ? r.Saw(Ev::EliteCounter) : -1;
+	};
+	CHECK(Counters(true) == 1 && Counters(false) == 0);
+}
 } // namespace
 
 int main()
@@ -782,5 +962,8 @@ int main()
 	Modifiers();
 	Pouch();
 	Trials();
+	Handling();
+	Loose_();
+	Promises();
 	return Done("ranged");
 }

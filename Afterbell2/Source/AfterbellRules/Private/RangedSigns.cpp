@@ -23,7 +23,7 @@ void RangedCall::Ring(const Vec3& pos, const Fighter* f, float after, float radi
 {
 	if (!real) { return; }
 	Later l;
-	l.t = after; l.hero = true; l.echo = true; l.target = f ? f->id : -1; l.pos = f ? f->pos : pos; l.yaw = duel.hero.yaw; l.serial = duel.nextSerial++; l.tag = tag; l.clip = Clip::Ring;
+	l.t = after; l.hero = true; l.echo = true; l.target = f ? f->id : -1; l.pos = f ? f->pos : pos; l.yaw = duel.hero.yaw; l.serial = duel.nextSerial++; l.tag = tag; l.clip = Clip::Ring; l.arm = weapon;
 	l.strike.shape = Shape::Disc; l.strike.reach = radius; l.strike.damage = damage; l.strike.guard = guard; l.strike.push = 260.f; l.strike.flags = SF_Heavy; l.strike.z0 = -160.f; l.strike.z1 = 320.f;
 	duel.later.push_back(l);
 }

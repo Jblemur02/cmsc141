@@ -936,9 +936,13 @@ void Duel::LaterTick(float dt)
 		}
 		if (l.strike.shape == Shape::Shot) { Fire(l.strike, at + Vec3(0.f, 0.f, 110.f), yaw, 0.f, true, 0, l.serial, true); continue; }
 		Emit(l.echo ? Ev::EchoHit : (l.tag[0] == 'e' ? Ev::Eruption : Ev::Swing), at, YawDir(yaw), static_cast<int>(l.clip), 1, l.strike.reach, l.tag);
+		striking = l.arm;
+		int lit = -1;
+		float near_ = 1e9f;
 		for (Fighter& f : foes)
 		{
 			if (!f.Alive() || f.act == Act::Dormant || !Touch(l.strike, at, yaw, 0.f, 1.f, 1.f, f.pos, f.radius, f.height)) { continue; }
+			if (l.infused && Dist2D(f.pos, at) < near_) { near_ = Dist2D(f.pos, at); lit = f.id; }
 			if (!HurtFoe(f, l.strike, l.pos, l.serial, l.window, l.echo, 1.f, 1.f, l.clean)) { continue; }
 			if (l.tag[0] == 's' && l.tag[1] == 'i') { TrialMark(Weapon::RegentSwords, ++trialCount); }
 			if (l.tag[0] == 't' && l.tag[1] == 'o' && !f.Alive()) { TrialMark(Weapon::RainBell, ++hero.aim.tally); }
@@ -948,6 +952,13 @@ void Duel::LaterTick(float dt)
 				TrialMark(Weapon::HushBow, static_cast<int>(volleyFoes.size()));
 			}
 		}
+		if (l.infused)
+		{
+			// One impact, one effect: on whoever stands nearest to the mark, or on the ground there.
+			Shot s; s.hero = true; s.arm = l.arm; s.element = l.element; s.vel = Norm(Flat(at - hero.pos)) * 0.4f - Vec3(0.f, 0.f, 1.f);
+			Kindle(s, Find(lit), at + Vec3(0.f, 0.f, 20.f));
+		}
+		striking = Weapon::Count;
 		for (Prop& p : props) { if (p.alive) { StrikeProp(p, l.strike, at, yaw, l.serial, 0.f, 1.f, 1.f); } }
 	}
 }

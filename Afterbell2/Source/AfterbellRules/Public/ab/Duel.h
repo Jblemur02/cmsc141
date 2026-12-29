@@ -173,6 +173,9 @@ struct Later
 	uint32_t serial = 0;
 	int window = 0;
 	const char* tag = "";
+	Weapon arm = Weapon::Count;      // the ranged weapon it came from
+	bool infused = false;
+	Element element = Element::Lightning;
 };
 
 struct HeroInput
@@ -344,7 +347,7 @@ public:
 	/** The weapon in her hands could be loaded now. */
 	bool WantsLoading() const { const Weapon w = hero.Current(); return IsRanged(w) && (GetRanged(w).style == Style::Sling || quiver->undone[static_cast<int>(w)] > 0); }
 	/** What this shot does to this foe if it lands now. The reticle and the hit both ask here. */
-	struct Verdict { Fate fate = Fate::Hit; float damage = 0.f, scale = 1.f; const char* why = ""; };
+	struct Verdict { Fate fate = Fate::Hit; float damage = 0.f, share = 0.f, scale = 1.f; const char* why = ""; };
 	Verdict Judge(const Shot& s, const Fighter& f) const;
 	/** An unaware guard, as a quiet hit or a takedown needs him. */
 	bool Unaware(const Fighter& f) const;
@@ -366,11 +369,12 @@ private:
 	void FlyShot(Shot& s, float dt);
 	void ShotLands(Shot& s, Fighter& f, const Contact& c);
 	void Kindle(const Shot& s, Fighter* f, const Vec3& at);
+	void Besides(const Shot& s, const Fighter& f, bool plate, float& damage, float& guard) const;
 	void Leave(const Shot& s, const Vec3& at, const Vec3& dir, Fighter* f, bool quiet, float reach);
 	void StuckTick(float dt);
 	void RangedRest();
 	bool Marksman(Fighter& f, float dt, float dist);
-	void SilentRain(const Vec3& at);
+	void SilentRain(const Vec3& at, const Shot* from = nullptr);
 	void Sub(float dt, const HeroInput& in);
 	void HeroTick(float dt, const HeroInput& in);
 	void HeroStart(const HeroInput& in);

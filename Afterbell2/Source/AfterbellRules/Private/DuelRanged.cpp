@@ -41,11 +41,11 @@ int Duel::Fill(Ammo a, int n, int upTo)
 
 void Duel::RangedRest()
 {
-	const float ride = hero.aim.sinceGallop;
+	const float ride = hero.aim.sinceGallop, away = hero.aim.away;
 	const int tally = hero.aim.tally, clean = hero.aim.clean, row = hero.aim.row;
 	const bool pressed = hero.aim.pressed;
 	hero.aim = AimState();
-	hero.aim.sinceGallop = ride; hero.aim.tally = tally; hero.aim.clean = clean; hero.aim.row = row; hero.aim.pressed = pressed;
+	hero.aim.sinceGallop = ride; hero.aim.away = away; hero.aim.tally = tally; hero.aim.clean = clean; hero.aim.row = row; hero.aim.pressed = pressed;
 }
 
 void Duel::DrawRanged(bool on)
@@ -89,7 +89,7 @@ void Duel::RangedPress(float dt, HeroInput& in)
 	const RangedDef& d = GetRanged(w);
 	const bool up = hero.act == Act::Aim, loading = hero.act == Act::Reload;
 	if (d.style == Style::None) { if (a.raise > 0.f || a.pressed) { RangedRest(); a.pressed = false; } return; }
-	if (!up && !loading) { a.pull = a.full = 0.f; a.ring = false; if (!(a.rolled && a.sinceRoll < 0.8f)) { a.raise = std::max(0.f, a.raise - dt * 6.f); a.steady = 0.f; } }
+	if (!up && !loading) { a.pull = a.full = 0.f; a.ring = a.tap = false; if (!(a.rolled && a.sinceRoll < 0.8f)) { a.raise = std::max(0.f, a.raise - dt * 6.f); a.steady = 0.f; } }
 	RangedCall c{*this, in, d, w};
 	const RangedSign& sign = Sign(w);
 
@@ -279,7 +279,7 @@ void Duel::Loose(const HeroInput& in, float pull)
 		if (const Fighter* f = Find(id)) { at = f->pos; }
 		else if (Dist2D(at, hero.pos) > 5000.f) { at = hero.pos + YawDir(in.aimYaw) * 3000.f; }
 		if (probe) { const float g = probe->Ground(at + Vec3(0.f, 0.f, 80.f), 2400.f); if (g > -1e8f) { at.z = g; } }
-		SilentRain(at);
+		SilentRain(at, &s);
 	}
 	else
 	{
@@ -433,36 +433,60 @@ bool Duel::Advance(Shot& s, float dt, Contact& c, bool seenOnly) const
 	return h.hit;
 }
 
+/** What comes with an impact besides the blow itself. `Kindle`, `Shock` and `React` do it, and the reticle has to know. */
+void Duel::Besides(const Shot& s, const Fighter& f, bool plate, float& damage, float& guard) const
+{
+	const bool strong = f.IsBoss() || f.elite;
+	const float each = strong ? 1.f : 0.f, crack = Mul(Stat::GuardDamage);
+	damage = guard = 0.f;
+	if (GetRanged(s.arm).style == Style::Sling && !plate) { guard += 12.f * each; }
+	if (s.heavy && !s.echo && f.react <= 0.f) { guard += f.burn > 0.f ? 12.f : f.chill > 0.f ? (f.IsBoss() ? 24.f : 35.f) : 0.f; }
+	if (!s.infused) { return; }
+	switch (s.element)
+	{
+	case Element::Lightning: damage += 12.f; guard += 10.f * crack + 10.f * each; break;
+	case Element::Stone: damage += 4.f; guard += 30.f * crack; break;
+	case Element::Wind: guard += 16.f * each; break;
+	case Element::Water: guard += 8.f * each; break;
+	case Element::Wood: guard += 14.f * each; break;
+	default: break;
+	}
+}
+
 Duel::Verdict Duel::Judge(const Shot& s, const Fighter& f) const
 {
 	Verdict v;
 	if (s.lure) { v.fate = Fate::Lure; return v; }
+	// A dust copy looks like the Oracle through the sights as well.
+	if (f.kind == Foe::Copy) { if (const Fighter* b = Find(boss.fighter)) { return Judge(s, *b); } }
+	if (f.kind == Foe::Singer) { if (!boss.Active() || boss.order[boss.breath % 4] != f.mvIndex || f.act != Act::Charge) { v.fate = Fate::Turned; v.why = "Out of turn"; } return v; }
 	const RangedDef& d = GetRanged(s.arm);
 	const bool front = std::fabs(Wrap180(DirYaw(Flat(-s.vel)) - f.yaw)) < 70.f, open = f.Open(), fresh = Unaware(f);
 	const bool plate = f.kind == Foe::Bulwark && front && !s.heavy && !open;
-	float ward = 1.f;
+	float ward = 1.f, hold = 1.f;
 	if (plate) { v.scale = s.echo ? 1.f : d.armour / 0.35f; ward = s.echo ? 1.f : 0.35f; v.why = "Plate"; }
 	else if (fresh) { v.scale = 1.5f; }
 	if (f.IsBoss() && !open)
 	{
-		if (f.boss == Boss::SilkWidow && boss.hanging) { ward = 0.35f; v.why = "She hangs from her web"; }
+		if (f.boss == Boss::SilkWidow && boss.hanging) { ward = 0.35f; hold = 0.5f; v.why = "She hangs from her web"; }
 		else if (f.boss == Boss::KeelEater && boss.chained) { ward = 0.45f; v.why = "The chain holds it"; }
-		else if (f.boss == Boss::SnowMarshal && front) { ward = 0.10f; v.why = "The shield turns it"; }
-		else if (f.boss == Boss::MuteChoir) { ward = 0.12f; v.why = "The hymn protects him"; }
-		else if (f.boss == Boss::GateSculptor && f.act != Act::Reel) { ward = 0.30f; v.why = "Wait for the hammer to stick"; }
+		else if (f.boss == Boss::SnowMarshal) { ward = front ? 0.10f : 1.25f; hold = front ? 0.6f : 1.f; v.why = front ? "The shield turns it" : ""; }
+		else if (f.boss == Boss::MuteChoir) { ward = 0.12f; hold = 0.3f; v.why = "The hymn protects him"; }
+		else if (f.boss == Boss::GateSculptor) { ward = f.act == Act::Reel ? 1.3f : 0.30f; v.why = f.act == Act::Reel ? "" : "Wait for the hammer to stick"; }
+		else if (f.boss == Boss::GlassDancer && f.reveal <= 0.f) { ward = 1.5f; }
 	}
-	v.damage = s.damage * v.scale * ward * (s.echo ? Mul(Stat::EchoDamage) : Mul(s.heavy ? Stat::HeavyDamage : Stat::LightDamage)) * (1.f - 0.04f * static_cast<float>(hero.fear));
-	if (f.split > 0.f) { v.damage *= 1.2f; }
-	if (open) { v.damage *= 1.4f; }
-	if (f.act == Act::Reload) { v.damage *= kReloadHurt; }
-	if (gear) { v.damage *= gear->Bite(s.arm); }
-	const float g = s.guard * (s.echo ? Mul(Stat::EchoGuardDamage) : Mul(Stat::GuardDamage));
-	if (fresh && !plate && !f.elite && !f.giant && !s.echo && d.quiet > 0.f && s.pull >= 0.8f && s.flown <= d.quiet) { v.fate = Fate::Quiet; v.damage = f.hp; return v; }
+	float more = 0.f, crack = 0.f;
+	Besides(s, f, plate, more, crack);
+	const float g = s.guard * hold * (s.echo ? Mul(Stat::EchoGuardDamage) : Mul(Stat::GuardDamage)) + crack;
+	const float every = ward * (1.f - 0.04f * static_cast<float>(hero.fear)) * (f.split > 0.f ? 1.2f : 1.f) * (open ? 1.4f : 1.f);
+	v.damage = s.damage * v.scale * every * (s.echo ? Mul(Stat::EchoDamage) : Mul(s.heavy ? Stat::HeavyDamage : Stat::LightDamage)) * (f.act == Act::Reload ? kReloadHurt : 1.f) * (gear ? gear->Bite(s.arm) : 1.f) + more * every;
+	v.share = Clamp01(v.damage / std::max(f.hp, 1.f));
+	if (fresh && !plate && !f.elite && !f.giant && !s.echo && d.quiet > 0.f && s.pull >= 0.8f && s.flown <= d.quiet) { v.fate = Fate::Quiet; v.damage = f.hp; v.share = 1.f; return v; }
 	if (fresh && f.elite && d.quiet > 0.f) { v.why = "Too strong for a quiet hit"; }
 	if (f.kind == Foe::Dummy) { v.fate = Fate::Hit; return v; }
 	if (v.damage >= f.hp) { v.fate = Fate::Kill; }
-	else if (ward < 1.f) { v.fate = Fate::Turned; }
 	else if (g >= f.guard && !open) { v.fate = Fate::Break; }
+	else if (ward < 1.f) { v.fate = Fate::Turned; }
 	return v;
 }
 
@@ -483,16 +507,19 @@ void Duel::Foresee(const HeroInput& in)
 	if (quiver->undone[static_cast<int>(w)] > 0 || hero.act == Act::Reload) { foresight.fate = Fate::Unloaded; return; }
 	Shot s = Make(in, Pulls(d.style) && a.pull > 0.f ? a.pull : 1.f, false);
 	Contact c;
-	for (int i = 0; i < 80 && s.flown < d.reach * 1.8f; ++i) { if (Advance(s, 1.f / 40.f, c, true)) { break; } }
+	// A disc turns round at the end of its reach. Everything else flies on and drops.
+	const bool disc = d.style == Style::Chakram;
+	for (int i = 0; i < 80 && s.flown < d.reach * (disc ? 1.f : 1.8f); ++i) { if (Advance(s, 1.f / 40.f, c, true)) { break; } }
+	if (const Fighter* f = disc ? Find(c.foe) : nullptr) { if (s.flown > d.reach + s.radius + f->radius) { c.foe = -1; } }
 	foresight.land = s.pos;
 	if (const Fighter* f = Find(c.foe))
 	{
 		const Verdict v = Judge(s, *f);
 		foresight.fate = v.fate; foresight.foe = c.foe; foresight.why = v.why;
-		foresight.share = Clamp01(v.damage / std::max(f->hp, 1.f));
+		foresight.share = v.share;
 	}
 	else if (s.lure) { foresight.fate = Fate::Lure; }
-	else if (over >= 0) { foresight.fate = c.wall && Dist(s.pos, muzzle) + 60.f < Dist(foresight.mark, muzzle) ? Fate::Cover : c.wall ? Fate::Cover : Fate::Far; if (d.fall > 1.f && s.flown > d.reach) { foresight.fate = Fate::Far; } }
+	else if (over >= 0) { foresight.fate = c.wall ? Fate::Cover : Fate::Far; if (d.fall > 1.f && s.flown > d.reach) { foresight.fate = Fate::Far; } }
 }
 
 /** What an element does at the end of a flight: one impact, one effect. */
