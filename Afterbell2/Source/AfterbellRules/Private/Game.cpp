@@ -556,10 +556,11 @@ void Game::Bosses()
 		if (Len(o) > r && !duel.hero.warping)
 		{
 			const Vec3 n = Norm(o), p = duel.boss.centre + n * r;
-			stride.pos.x = p.x; stride.pos.y = p.y;
 			const float out = Dot(stride.vel, n);
 			if (out > 0.f) { stride.vel -= n * out; }
-			placed = true;
+			// She slides along the rim by herself. Whoever is put somewhere does not move in that step, and put back
+			// onto the very line, a hair outside it by rounding, she would hang there for good.
+			if (Len(o) > r + 12.f) { stride.pos.x = p.x; stride.pos.y = p.y; placed = true; }
 		}
 		return;
 	}

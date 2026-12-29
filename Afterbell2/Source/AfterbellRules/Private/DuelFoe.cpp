@@ -17,6 +17,7 @@ void Duel::Reset(uint32_t seed)
 	foes.clear(); shots.clear(); later.clear(); props.clear(); allies.clear(); events.clear();
 	boss = BossFight(); delta = DeltaFight(); arms = DeltaArms();
 	reed = ReedFight(); reedArms = ReedArms();
+	hero = Hero(); cuts.clear(); resonant = tideSet = false; // an awakening does not outlive the game it began in
 	rng = Rng(seed);
 	clock = hitStop = fightT = carry = 0.f;
 	lockId = -1;

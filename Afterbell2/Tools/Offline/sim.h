@@ -90,6 +90,7 @@ struct Bot
 	bool useSkills = true;
 	bool useMechanic = true; // knows what the guardian's own rule asks for, instead of only trading blows
 	bool rides = true;       // has a horse where one is allowed
+	bool legs = false;       // jumps with real legs, which cannot leave the ground in the middle of a cut
 	ab::Rng rng{5};
 	uint64_t decided = 0;
 	bool answer = true;
@@ -214,7 +215,7 @@ struct Bot
 			if (side < 80.f && h.charges > 0 && soon > 0.7f && pressGap <= 0.f) { in.echo = true; pressGap = 0.8f; return; }
 			if (side < 80.f && soon > 0.6f) { const Vec3 n = Norm(to); in.move = Norm(Vec3(-n.y, n.x, 0.f)); return; }
 		}
-		if (gap < reach && pressGap <= 0.f && soon > 0.42f)
+		if (gap < reach && pressGap <= 0.f && soon > (legs && jump ? 0.95f : 0.42f))
 		{
 			const bool open = g && g->Open();
 			if (h.combo >= 2 && soon > 1.1f) { in.heavy = true; pressGap = 0.10f; }
