@@ -124,6 +124,20 @@ static void Hinges()
 			lean = std::max(lean, 1.f - f.m.z.z);
 		}
 		CHECKM(off < 1.5f && lean < 0.002f, "%s: what swings hangs straight down from its hooks (%.2f cm off, %.4f aslant)", d.id, static_cast<double>(off), static_cast<double>(lean));
+		// What hangs from a bone that only some have is moved by the rules, and the rules move nothing that is not there.
+		bool used[kGiantBones] = {}; for (const Sheet& q : s.lods[0]) { for (size_t i = 0; i < q.which.size(); ++i) { if (q.much[i] > 0 && q.which[i] < kGiantBones) { used[q.which[i]] = true; } } }
+		std::string idle, lost; int extra = 0;
+		for (int i = 0; i < kGiantBones; ++i)
+		{
+			const Joint j = BoneJoint(i); const int swings = i - (kGiantBones - kHangs); bool moved = false;
+			if (swings >= 0) { moved = d.hang[static_cast<size_t>(swings)].on != Joint::Count; }
+			else if (j == Joint::Jaw) { moved = Dot(d.jaw, d.jaw) > 0.f; }
+			else if (j == Joint::LidL || j == Joint::LidR) { moved = Dot(d.lid, d.lid) > 0.f; }
+			else if (j == Joint::Tail1 || j == Joint::Tail2 || j == Joint::Tail3) { moved = d.links[0] > 0.f; }
+			else { continue; }
+			extra += used[i]; if (used[i] && !moved) { idle += std::string(" ") + BoneName(i); } if (!used[i] && moved) { lost += std::string(" ") + BoneName(i); }
+		}
+		CHECKM(idle.empty() && lost.empty(), "%s: %d bones of his own. The rules do not move:%s. Nothing hangs from:%s", d.id, extra, idle.c_str(), lost.c_str());
 		// Its size on screen fits the size it is fought at.
 		float top = 0.f, low = 0.f, wide = 0.f, crown = At(Joint::Head).pos.z * d.scale;
 		for (const Sheet& q : s.lods[0]) { for (const Vec3& p : q.pos) { top = std::max(top, p.z * d.scale); low = std::min(low, p.z * d.scale); wide = std::max(wide, std::fabs(p.y) * d.scale); } }
