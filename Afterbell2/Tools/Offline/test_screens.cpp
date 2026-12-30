@@ -127,10 +127,16 @@ static void StoryPages(Desk& d)
 		CHECKM(g.quests.Chosen("page-water") == "terraces" && !s.Menu() && g.quests.Done("page-0") && d.Wanted(Want::Unpause), "way %d: yes, but it is '%s'", way, g.quests.Chosen("page-water").c_str());
 	}
 	d.pad = false;
+	// Afterwards the journal knows what he chose.
+	g.prog.quests["page-0"] = {}; g.prog.chosen["page-water"] = "terraces"; s.Home(Page::None); s.Open(Page::Journal); d.Idle();
+	for (int i = 0; i < 90 && !d.Shows("What you chose"); ++i) { d.Key("Down"); }
+	CHECK(d.Shows("What you chose") && d.Shows("Turn the wheel of the upper terraces")); g.prog.quests["page-0"].done = true; s.Home(Page::None); d.Idle();
 	// Buying: the silver goes, the stones come, and an empty purse buys nothing.
 	g.prog.wardrobe.silver = 6; g.lures = 0; g.stall = "asha"; d.Idle(); CHECK(s.Now() == Page::Choice);
 	s.Press("River stones, sorted by how well they fly"); d.Idle(); CHECKM(g.prog.wardrobe.silver == 1 && g.lures > 0, "%d silver, %d stones", g.prog.wardrobe.silver, g.lures);
 	s.Press("Old iron"); d.Idle(); CHECK(g.prog.wardrobe.silver == 1);
+	g.prog.wardrobe.silver = 100; g.duel.hero.heals = 0; const int iron = g.prog.wardrobe.salvage; s.Press("Old iron"); d.Idle(); s.Press("A bundle of herbs, tied with somebody's shoelace"); d.Idle();
+	CHECKM(g.prog.wardrobe.silver == 58 && g.duel.hero.heals == 1 && g.prog.wardrobe.salvage == iron + 1, "%d silver, %d herbs, %d iron", g.prog.wardrobe.silver, g.duel.hero.heals, g.prog.wardrobe.salvage - iron);
 	d.Key("Escape"); CHECK(!s.Menu() && g.stall.empty());
 	// "Not yet" to the Ferryman lets go of him.
 	g.prog.AwardBoss(Boss::LastFerryman); g.choosing = true; s.Open(Page::Choice); d.Idle(); d.Key("Escape"); CHECK(!s.Menu() && !g.choosing && g.prog.ending == Ending::None);

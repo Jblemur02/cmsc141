@@ -168,7 +168,9 @@ void Unseen()
 	CHECKM(r.d.Find(first) && r.d.Find(first)->asleep, "%s", "and only sleeps");
 	CHECKM(r.Stalk(second, 90.f, false), "%s", "the second is taken"); r.Tell("second guard");
 	CHECKM(r.Go(r.o.chest, 150.f, 60.f, true), "%s", "she reaches the strongbox"); r.Wait(0.2f);
+	r.g.quests.folk.Say(r.o.id, "", {"Somebody has written a different ending on the lid."});   // a chapter may have its own word on the story of a camp
 	CHECKM(r.Press(Verb::Open), "it opens: %s", r.g.prompt.text.c_str());
+	CHECKM(r.Said(NoteKind::Talk, "a different ending") == 1, "%s", "the camp tells its old story");
 	const Wardrobe& w = r.g.prog.wardrobe;
 	CHECKM(w.Owns(ArmorSet::NightHeron, GearSlot::Head) && w.worn[0] == 0 && w.silver > 0, "%s", "the hood is hers, and on her head");
 	CHECKM(r.Go({-206.f * kM, 146.f * kM, 600.f}, 200.f, 60.f, true), "%s", "she leaves");
