@@ -436,7 +436,7 @@ void Trials()
 	{ const auto r = With(ModEffect::SignForce, 1.2f, [](Yard& y) { y.Light(1, 0.1f); return y.Lost(y.in.lock); }); CHECKM(r.on > r.off + 5.f && r.on < r.off + 12.f, "%.1f %.1f", static_cast<double>(r.off), static_cast<double>(r.on)); }
 	{ const auto r = With(ModEffect::SignHaste, 1.25f, [](Yard& y) { y.Light(2, 0.f); return y.d.hero.rate; }); CHECKM(std::fabs(r.on / r.off - 1.25f) < 0.01f, "%.2f %.2f", static_cast<double>(r.off), static_cast<double>(r.on)); }
 	// Without an art of its own a weapon counts finishers, really.
-	{ Yard y(kProbe); y.in.lock = y.Put(Foe::Watchman, 150.f, 0.f, true, false, 9000.f); for (int i = 0; i < 2; ++i) { y.Light(2); y.Heavy(0.05f, 0.7f); } CHECKM(PlainTrial(kProbe) && y.Best() == 2, "%d", y.Best()); }
+	{ Borrow b(kProbe); Yard y(kProbe); y.in.lock = y.Put(Foe::Watchman, 150.f, 0.f, true, false, 9000.f); for (int i = 0; i < 2; ++i) { y.Light(2); y.Heavy(0.05f, 0.7f); } CHECKM(PlainTrial(kProbe) && y.Best() == 2, "%d", y.Best()); }
 }
 
 void World3()
