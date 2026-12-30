@@ -66,6 +66,8 @@ public:
 	int nodesDrawn = 0, tagsDrawn = 0;
 	static constexpr float kFitZoom = 1.12f;       // a whole chart
 	static constexpr float kMaxZoom = 14.f;
+	/** The page about one element, on the Spirit tab. */
+	void ShowElement(Element e) { Open(Page::Arts); pick = 10 + static_cast<int>(e); focus = 300 + static_cast<int>(e); }
 	/** Presses a focusable item by its label, for tests. */
 	bool Press(std::string_view label) { force = std::string(label); return true; }
 	const std::vector<std::string>& Labels() const { return labels; }
@@ -96,6 +98,18 @@ private:
 	void Compass(const Game& g);
 	void Emblem(int element, float x, float y, float r, const Ink& c);
 	void Horse(float x, float y, float r, const Ink& c);
+	static const Ink& Tone(int element);
+	// ScreensPowers.cpp
+	std::string FormLine(const Game& g, int e) const;
+	void DialForm(const Game& g, int e);
+	void Powers(const Game& g, float& ty);
+	/** How far the foot of the element pages moves down for large text. The same for all eight, so nothing jumps. */
+	float ElementDrop(const Game& g) const;
+	void ElementStrip(Game& g, float drop);
+	void ElementEntry(Game& g, int e, float drop);
+	/** The head of one of the six in profile, facing right. */
+	void Beast(Mount m, float x, float y, float r, const Ink& c);
+	void Wind(const Game& g, float dt);
 	void Dial(const Game& g);
 	void Stirrup(const Game& g);
 	void Traces(const Game& g);
@@ -156,7 +170,7 @@ private:
 	Asked ask;
 	const UiInput* in = nullptr;
 	Prefs* prefs = nullptr;
-	float w = 1920.f, clock = 0.f, lastX = -1.f, lastY = -1.f, repeat = 0.f, repeatNode = 0.f, hurt = 0.f, hurtT = 0.f, lastHp = 1.f, gripT = 0.f, fade = 0.f;
+	float w = 1920.f, clock = 0.f, lastX = -1.f, lastY = -1.f, repeat = 0.f, repeatNode = 0.f, hurt = 0.f, hurtT = 0.f, lastHp = 1.f, gripT = 0.f, windT = 0.f, fade = 0.f;
 	int focus = -1, navX = 0, navY = 0, stepX = 0, scroll = 0, capture = -1, pick = 0, group = 0, slotMode = 0, settle = 0, askSide = 1;
 	int sheet = 0;                       // which page of a long list
 	bool onlyRanged = false;             // the weapon page shows what is fired and thrown

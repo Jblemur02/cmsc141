@@ -66,6 +66,7 @@ struct AFTERBELLRULES_API Progress
 	std::set<std::string> buried;               // roads uncovered with an old map
 	std::string post;                           // the safe post the horse was sent ahead to, if any
 	bool crossed = false;                       // has walked the aqueduct to the second shore
+	std::set<std::string> marks;                // bowls lit, gates raised and fords crossed for good
 	std::set<std::string> looted, freed, keys;  // outposts: strongbox claimed, liberated, and strongbox keys in hand
 	Wardrobe wardrobe;
 	float hour = 15.f;                          // of the day, 0 to 24

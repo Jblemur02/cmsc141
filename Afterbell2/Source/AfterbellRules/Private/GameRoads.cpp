@@ -111,7 +111,7 @@ void Game::DealRoads(bool fresh)
 {
 	if (fresh)
 	{
-		passers.clear(); carts.clear(); keepers.clear(); signs.clear(); marks.clear(); glims.clear(); hearsay.clear(); trace.clear(); washed.clear(); cleared.clear();
+		passers.clear(); carts.clear(); keepers.clear(); signs.clear(); tracks.clear(); glims.clear(); hearsay.clear(); trace.clear(); washed.clear(); cleared.clear();
 		quiet = 0.f; barter = haggled = -1; lastShot = felled = 0;
 		folk.assign(world->things.size(), {});
 	}
@@ -256,7 +256,7 @@ Vec3 Game::Station(const Party& p, const Member& m, int k, const Vec3& mid, cons
 	return mid + YawDir(120.f * s + 30.f) * 380.f;
 }
 
-bool Game::Footing(Vec3& p, float width) const
+bool Game::Firm(Vec3& p, float width) const
 {
 	for (const float side : {0.f, 90.f, -90.f, 180.f, -180.f})
 	{
@@ -277,7 +277,7 @@ void Game::Show(size_t i)
 	const int id = kParties + static_cast<int>(i);
 	Vec3 dir;
 	Vec3 mid = roads.Spot(p, p.at, &dir);
-	if (!Footing(mid, 34.f)) { p.held = 2.f; return; }
+	if (!Firm(mid, 34.f)) { p.held = 2.f; return; }
 	dir = dir * static_cast<float>(p.way);
 	const bool still = p.duty == Duty::Halt;
 	// The first who does not run errands leads. Once he has fallen, nobody takes his place.
@@ -292,7 +292,7 @@ void Game::Show(size_t i)
 		if (!m.alive || m.away) { continue; }
 		Vec3 at = Station(p, m, k++, mid, dir);
 		const float yaw = still && m.foe != Foe::Count ? DirYaw(mid - at) : DirYaw(dir);
-		if (!Footing(at, 32.f)) { at = mid; }
+		if (!Firm(at, 32.f)) { at = mid; }
 		if (m.foe == Foe::Count)
 		{
 			Passer q;
@@ -564,7 +564,7 @@ void Game::Carry(size_t n, float dt)
 		if (d < kNear) { e.shy = true; }
 		if (e.shy || d > kOut - 500.f || e.Left() < 500.f || trial.On() || duel.boss.Active() || (d < kPlain && InSight(e.pos))) { return; }
 		Vec3 at = e.pos;
-		if (!Footing(at, 32.f)) { return; }
+		if (!Firm(at, 32.f)) { return; }
 		Fighter& f = *duel.Find(duel.AddFoe(m.foe, at, DirYaw(Traffic::Along(e.way, e.at, e.s + 400.f, e.hint) - at), kParties + e.party, Scale()));
 		f.role = m.role; f.pace = e.pace; f.errand = true; f.goal = at; f.aware = true; f.lead = stride.pos;
 		if (m.rider) { f.mounted = true; f.height = 265.f; f.radius = 60.f; }
@@ -821,10 +821,10 @@ void Game::Prints(float dt)
 	while (!trace.empty() && sky.wash - trace.front().wash > kKeeps) { trace.erase(trace.begin()); }
 	if ((printT -= dt) > 0.f) { return; }
 	printT = 0.8f;
-	marks.clear();
+	tracks.clear();
 	Riders();
 	const float eye = 3500.f * book.Mul(Stat::TrailSight);
-	const auto Put = [this, eye](const Vec3& at, float yaw, float wear, int kind) { if (marks.size() < 150 && wear < 1.f && Dist2D(at, stride.pos) < eye) { marks.push_back({at, yaw, wear, kind}); } };
+	const auto Put = [this, eye](const Vec3& at, float yaw, float wear, int kind) { if (tracks.size() < 150 && wear < 1.f && Dist2D(at, stride.pos) < eye) { tracks.push_back({at, yaw, wear, kind}); } };
 	int step = 0;
 	for (const Trace& t : trace) { const float s = ++step % 2 ? 13.f : -13.f; Put(t.pos + YawRight(t.yaw) * s, t.yaw, static_cast<float>((sky.wash - t.wash) / kKeeps), t.hoof ? 1 : 0); }
 	for (Party& p : roads.parties)
@@ -991,7 +991,7 @@ bool Game::RoadUse()
 
 void Game::Travellers(float dt, const Pad& pad)
 {
-	if (!roaming) { if (!passers.empty() || !carts.empty() || std::any_of(roads.parties.begin(), roads.parties.end(), [](const Party& p) { return p.out; })) { FoldRoads(true); } marks.clear(); glims.clear(); return; }
+	if (!roaming) { if (!passers.empty() || !carts.empty() || std::any_of(roads.parties.begin(), roads.parties.end(), [](const Party& p) { return p.out; })) { FoldRoads(true); } tracks.clear(); glims.clear(); return; }
 	quiet = std::max(0.f, quiet - dt);
 	cleared.erase(std::remove_if(cleared.begin(), cleared.end(), [this](const std::pair<Vec3, float>& c) { return static_cast<float>(prog.seconds) - c.second > 600.f; }), cleared.end());
 	for (const Event& e : events)

@@ -99,7 +99,7 @@ static void Price()
 
 // ---- In and out of the world ----
 
-static void Meeting()
+static void MeetPart()
 {
 	// Every kind, seen coming and with her back turned.
 	const Band kinds[] = {Band::Patrol, Band::Scouts, Band::Courier, Band::Archers, Band::Escort, Band::Guns, Band::Ambush, Band::Pack, Band::Wisps, Band::Hunter, Band::Merchant, Band::Caravan, Band::Traveller, Band::Walkers};
@@ -1244,7 +1244,7 @@ int main(int argc, char** argv)
 	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const char* what = argc > 1 ? argv[1] : "all";
 	const auto Want = [what](const char* n) { return !std::strcmp(what, "all") || !std::strcmp(what, n); };
-	const struct { const char* name; void (*go)(); } all[] = {{"plan", Plans}, {"cost", Price}, {"meet", Meeting}, {"losses", Losses}, {"courier", Couriers}, {"straggler", Stragglers}, {"pursuit", Pursuit}, {"signs", Signs}, {"peace", Peace}, {"beasts", Beasts}, {"trade", Trade}, {"events", Events}, {"looks", Looks}, {"farmers", Farmers}, {"again", Again}, {"relay", Relay}, {"riders", Riders}, {"chase", Chase}, {"places", Places}, {"hunters", Hunters}};
+	const struct { const char* name; void (*go)(); } all[] = {{"plan", Plans}, {"cost", Price}, {"meet", MeetPart}, {"losses", Losses}, {"courier", Couriers}, {"straggler", Stragglers}, {"pursuit", Pursuit}, {"signs", Signs}, {"peace", Peace}, {"beasts", Beasts}, {"trade", Trade}, {"events", Events}, {"looks", Looks}, {"farmers", Farmers}, {"again", Again}, {"relay", Relay}, {"riders", Riders}, {"chase", Chase}, {"places", Places}, {"hunters", Hunters}};
 	for (const auto& [name, go] : all) { if (Want(name)) { std::printf("%s\n", name); go(); } }
 	for (int k = 0; k < 3; ++k) { const std::string name = "wild" + std::to_string(k); if (Want(name.c_str())) { std::printf("%s\n", name.c_str()); Wild(k); } }
 	for (int k = 0; k < 3; ++k) { const std::string name = "ride" + std::to_string(k); if (Want(name.c_str())) { std::printf("%s\n", name.c_str()); Rides(k); } }

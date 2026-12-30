@@ -258,11 +258,11 @@ static void Footprints()
 		CHECK(r.g.Soft(r.g.stride.pos));
 		for (int k = 0; k < 60 * 12 && Dist2D(r.g.stride.pos, b) > 200.f; ++k) { Pad p; p.move = Norm(Flat(b - r.g.stride.pos)); r.Tick(p); }
 		r.Run(1.f);
-		many[wet] = r.g.marks.size();
+		many[wet] = r.g.tracks.size();
 		CHECKM(many[wet] >= 10, "%d prints", static_cast<int>(many[wet]));
 		r.Run(35.f);
-		left[wet] = r.g.marks.size();
-		for (const Print& m : r.g.marks) { wear[wet] = std::max(wear[wet], m.wear); }
+		left[wet] = r.g.tracks.size();
+		for (const Print& m : r.g.tracks) { wear[wet] = std::max(wear[wet], m.wear); }
 	}
 	std::printf("  %d of %d prints left after 35 dry seconds, %d of %d in the rain\n", static_cast<int>(left[0]), static_cast<int>(many[0]), static_cast<int>(left[1]), static_cast<int>(many[1]));
 	// Mud dries at the same speed after a week without a break.

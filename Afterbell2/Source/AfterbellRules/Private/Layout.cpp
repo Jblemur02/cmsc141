@@ -767,7 +767,7 @@ void Maker::Wilds()
 
 void World::Build()
 {
-	items.clear(); things.clear(); encounters.clear(); bars.clear(); anchors.clear(); routes.clear(); roads.clear(); giants.clear();
+	items.clear(); things.clear(); marks.clear(); works.clear(); loose.clear(); encounters.clear(); bars.clear(); anchors.clear(); routes.clear(); roads.clear(); giants.clear();
 	RoadLines(roads);
 	// A guardian without an arena yet waits, out of reach, in the middle of its region.
 	for (int i = 0; i < kBosses; ++i) { Arena& a = arenas[i]; a = Arena(); a.boss = static_cast<Boss>(i); a.pos = a.gate = Centre(GetBoss(a.boss).region); }
@@ -780,8 +780,10 @@ void World::Build()
 	m.Court();
 	m.Wilds();
 	BuildOutposts();
+	BuildMarks();
 	m.Giants();
 	BuildRanged();
-	for (const Layer l : {Layer::Always, Layer::RoofShut, Layer::DocksDark, Layer::FurnaceBlocked, Layer::ChoirLost, Layer::BridgeFallen, Layer::CourtSealed, Layer::CityBefore, Layer::Mill}) { SetLayer(l, true); }
+	BuildByways();
+	for (const Layer l : {Layer::Always, Layer::RoofShut, Layer::DocksDark, Layer::FurnaceBlocked, Layer::ChoirLost, Layer::BridgeFallen, Layer::CourtSealed, Layer::CityBefore, Layer::Mill, Layer::SnareSet, Layer::BeaconDark}) { SetLayer(l, true); }
 }
 } // namespace ab

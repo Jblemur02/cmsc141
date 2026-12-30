@@ -40,10 +40,9 @@ Tint BladeTint(Weapon w)
 	default: return {1.8f, 1.4f, 4.6f, 1.f};
 	}
 }
-Tint ElementTint(Element e) { return e == Element::Fire ? Tint{8.f, 2.6f, 0.5f, 1.f} : e == Element::Frost ? kIce : e == Element::Wind ? Tint{1.6f, 2.8f, 2.2f, 1.f} : Tint{3.4f, 5.4f, 9.f, 1.f}; }
 } // namespace
 
-void Effects::Clear() { motes.clear(); loops.clear(); trails.clear(); bolts.clear(); sheet = glare = 0.f; }
+void Effects::Clear() { motes.clear(); loops.clear(); trails.clear(); bolts.clear(); threads.clear(); sheet = glare = 0.f; }
 float Effects::Flash(Vec3& at, bool* powder) const
 {
 	float best = 0.f;
@@ -133,6 +132,9 @@ void Effects::Hoop(const Vec3& at, float r0, float r1, float life, float width, 
 	if (loops.size() < 64) { loops.push_back(l); }
 }
 
+/** Step::Breath carries who breathes in its whole part and how hard in the rest. */
+static float Effort(float v) { return v - std::floor(v); }
+
 void Effects::Tick(float dt, const Game& g, const Cast& cast)
 {
 	clock += dt;
@@ -142,7 +144,23 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		// Water jumps up round a hoof, ahead of it most of all. Dry ground gives dust.
 		const float k = Clamp01(h.speed / 1500.f) * Clamp(h.force, 0.4f, 1.3f);
 		if (k < 0.12f) { continue; }
-		if (!h.wet) { Puff(h.pos + up * 8.f, 1 + static_cast<int>(3.f * k), 16.f + 22.f * k, {kDust.r, kDust.g, kDust.b, kDust.a * 0.55f}, 90.f + 130.f * k); continue; }
+		if (h.on == Stuff::Mud || h.on == Stuff::Snow || (h.on == Stuff::Sand && !h.wet))
+		{
+			// Soft ground is thrown, not raised: clods, powder or a spray of sand behind the foot.
+			const Tint c = h.on == Stuff::Mud ? Tint{0.060f, 0.045f, 0.034f, 0.9f} : h.on == Stuff::Snow ? Tint{0.72f, 0.77f, 0.82f, 0.8f} : Tint{0.40f, 0.33f, 0.24f, 0.7f};
+			const Vec3 back = Norm(Flat(g.stride.vel), {1.f, 0.f, 0.f}) * -1.f;
+			for (int i = 0; i < static_cast<int>(3.f + 11.f * k) && motes.size() < 900; ++i)
+			{
+				Mote m;
+				const Vec3 out = YawDir(Rand(0.f, 360.f));
+				m.p = h.pos + out * Rand(2.f, 9.f) + up * 3.f; m.v = out * Rand(30.f, 120.f) + back * (h.speed * Rand(0.02f, 0.16f)) + up * Rand(80.f, 150.f + 170.f * k);
+				m.life = Rand(0.25f, 0.55f); m.size = h.on == Stuff::Mud ? Rand(1.2f, 3.4f) : Rand(0.8f, 2.f); m.fall = 980.f; m.drag = 0.6f; m.c = c;
+				motes.push_back(m);
+			}
+			if (h.on != Stuff::Mud) { Puff(h.pos + up * 9.f, 1 + static_cast<int>(3.f * k), 18.f + 24.f * k, {c.r, c.g, c.b, 0.20f}, 90.f + 120.f * k); }
+			continue;
+		}
+		if (!h.wet) { if (h.on != Stuff::Wood || h.force > 0.9f) { Puff(h.pos + up * 8.f, 1 + static_cast<int>(3.f * k), 16.f + 22.f * k, {kDust.r, kDust.g, kDust.b, kDust.a * 0.55f}, 90.f + 130.f * k); } continue; }
 		const Vec3 way = Norm(Flat(g.stride.vel), {1.f, 0.f, 0.f});
 		for (int i = 0; i < static_cast<int>(6.f + 22.f * k) && motes.size() < 900; ++i)
 		{
@@ -159,6 +177,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 	{
 		const Vec3 mid = e.pos + Vec3(0.f, 0.f, 110.f);
 		if (ReedEvent(e, g) || DeltaEvent(e)) { continue; }
+		PowerEvent(e, g);
 		switch (e.type)
 		{
 		case Ev::Hit: Sparks(e.pos.z > g.stride.pos.z + 60.f ? e.pos : mid, e.dir, e.b ? 26 : 16, kSpark, 900.f, 5.f); break;
@@ -216,7 +235,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		case Ev::Burst:
 		{
 			const bool cold = static_cast<Element>(e.a) == Element::Frost;
-			const Tint c = cold ? kIce : static_cast<Element>(e.a) == Element::Wind ? Tint{1.6f, 2.6f, 2.2f, 1.f} : Tint{8.f, 2.6f, 0.5f, 1.f};
+			const Tint c = cold ? kIce : static_cast<Element>(e.a) == Element::Fire ? Tint{8.f, 2.6f, 0.5f, 1.f} : ElementTint(static_cast<Element>(e.a));
 			Hoop(e.pos, 30.f, std::max(e.v, 120.f), 0.42f, 18.f, c, up); Sparks(e.pos, up, 40, c, 1000.f, 6.f);
 			if (cold) { Puff(e.pos, 10, 40.f, {0.76f, 0.86f, 0.94f, 0.45f}, 260.f); } else { Puff(e.pos, 8, 50.f, {0.14f, 0.11f, 0.10f, 0.5f}, 220.f); }
 			break;
@@ -285,6 +304,11 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		case Step::Mount: Puff(s.pos, 5, 22.f, kDust, 120.f); break;
 		case Step::Dismount: Puff(s.pos, 5, 24.f, kDust, 150.f); break;
 		case Step::Rear: Puff(s.pos + YawDir(g.steed.yaw) * 150.f + up * 150.f, 5, 12.f, {0.80f, 0.86f, 0.88f, 0.35f}, 70.f); break;
+		case Step::Shy: Puff(s.pos + up * 6.f, 6, 24.f, kDust, 150.f); break;
+		case Step::Breath:
+			// Seen in the cold, and anywhere once the animal is working hard.
+			if (World::RegionAt(s.pos) == Region::WhiteCrown || Effort(s.v) > 0.42f) { Puff(s.pos, 2 + static_cast<int>(3.f * Effort(s.v)), 9.f + 9.f * Effort(s.v), {0.80f, 0.86f, 0.88f, 0.10f + 0.16f * Effort(s.v)}, 40.f); }
+			break;
 		case Step::Splash:
 			// Each step of somebody who wades, or the whole of her at once.
 			if (s.v < 1.f) { Puff(s.pos, 3, 13.f, {0.55f, 0.66f, 0.70f, 0.4f}, 170.f); Hoop(s.pos + up * 2.f, 10.f, 75.f, 0.8f, 4.f, {0.6f, 0.85f, 0.95f, 0.5f}); break; }
@@ -327,6 +351,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 	{
 		drip -= 0.05f;
 		DeltaTick(g, cast);
+		PowerDrip(g);
 		if (h.awake > 0.f) { Rise(h.pos, 3, 55.f, BladeTint(h.awakeWeapon)); }
 		if (g.stride.gait == Gait::Cloud) { Puff(h.pos, 1, 30.f, {0.6f, 0.8f, 0.85f, 0.35f}, 60.f); Rise(h.pos, 1, 30.f, kEcho); }
 		if (g.stride.gait == Gait::Slide) { Puff(h.pos, 1, 22.f, kDust, 80.f); }
@@ -354,6 +379,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		++i;
 	}
 	for (size_t i = 0; i < bolts.size();) { bolts[i].age += dt; if (bolts[i].age >= bolts[i].life) { bolts[i] = bolts.back(); bolts.pop_back(); } else { ++i; } }
+	for (size_t i = 0; i < threads.size();) { threads[i].age += dt; if (threads[i].age >= threads[i].life) { threads[i] = threads.back(); threads.pop_back(); } else { ++i; } }
 	for (size_t i = 0; i < loops.size();) { loops[i].age += dt; if (loops[i].age >= loops[i].life) { loops[i] = loops.back(); loops.pop_back(); } else { ++i; } }
 }
 
@@ -433,7 +459,7 @@ void Effects::Marks(const Vec3& eye, const Game& g)
 		Press(p, yaw, wide[k], along[k], c);
 		if (kind == 2) { for (const float s : {-1.f, 1.f}) { Press(p + YawDir(yaw + s * 26.f) * 11.f, yaw, 3.4f, 5.f, c); } }
 	};
-	for (const Print& m : g.marks) { if (Dist2D(m.pos, eye) < 2600.f && quads[2].size() < kQuads[2] * 2) { Shape_(m.pos, m.yaw, m.kind, 1.f - m.wear); } }
+	for (const Print& m : g.tracks) { if (Dist2D(m.pos, eye) < 2600.f && quads[2].size() < kQuads[2] * 2) { Shape_(m.pos, m.yaw, m.kind, 1.f - m.wear); } }
 	for (size_t i = 0; i < g.roads.clues.size(); ++i)
 	{
 		const Traffic::Clue& c = g.roads.clues[i];
@@ -517,6 +543,7 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 		for (int i = 0; i < 2; ++i) { Circle(f.pos + Vec3(0.f, 0.f, f.height * 0.8f), YawDir(f.yaw), Lerp(170.f - 40.f * static_cast<float>(i), 60.f, k * k) * size, 11.f * size, kDanger, eye, 70.f, (i ? -260.f : 260.f) * k); }
 	}
 	for (const Bolt& l : bolts) { Forked(l, eye); }
+	PowerBuild(eye, right, up, g);
 	// Where a called mount waits when it cannot come closer.
 	if (g.steed.marked && g.steed.Out() && !g.Riding()) { Circle(g.steed.goal + lift, flat, 110.f + 12.f * std::sin(clock * 3.f), 7.f, kGold, eye); Line(g.steed.goal, g.steed.goal + Vec3(0.f, 0.f, 700.f), 8.f, Fade(kGold, 0.35f), eye); }
 	for (const Loop& l : loops) { const float k = l.age / l.life; Circle(l.c, Norm(l.n, flat), Lerp(l.r0, l.r1, 1.f - (1.f - k) * (1.f - k)), l.width * (1.f - 0.6f * k), Fade(l.tint, 1.f - k * k), eye, l.gap, l.turn * k); }
@@ -570,14 +597,15 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 		if (std::fabs(t.pos.x - eye.x) > 5000.f || std::fabs(t.pos.y - eye.y) > 5000.f || !g.ThingShown(i)) { continue; }
 		const float pulse = 0.7f + 0.3f * std::sin(clock * 2.4f + static_cast<float>(i));
 		if (t.kind == ThingKind::HiddenShrine && !g.prog.hidden.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 70.f), 34.f * pulse, {0.8f, 2.6f, 2.8f, 0.7f}, right, up); }
-		if (t.kind == ThingKind::Discovery && !g.prog.notes.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 60.f), 20.f * pulse, {2.8f, 2.2f, 1.1f, 0.8f}, right, up); }
+		if (t.kind == ThingKind::Discovery && t.reach > 0.f && !g.prog.notes.count(t.id)) { Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, 60.f), 20.f * pulse, {2.8f, 2.2f, 1.1f, 0.8f}, right, up); }
 		if (t.kind == ThingKind::Source)
 		{
 			// An element that still sleeps breathes in its own colour.
-			for (int e = 0; e < 4; ++e)
+			for (int e = 0; e < kElements; ++e)
 			{
 				if (t.text != GetElement(static_cast<Element>(e)).id || g.prog.Has(static_cast<Element>(e))) { continue; }
-				const Tint c = e == 1 ? Tint{5.f, 1.6f, 0.4f, 0.8f} : e == 2 ? Tint{1.4f, 3.0f, 4.2f, 0.8f} : Tint{1.6f, 2.8f, 2.2f, 0.8f};
+				Tint c = ElementTint(static_cast<Element>(e));
+				c.a = 0.8f;
 				Dot3(Sheet::Glow, t.pos + Vec3(0.f, 0.f, e == 3 ? 300.f : 170.f), 70.f * pulse, c, right, up);
 			}
 		}

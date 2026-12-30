@@ -561,8 +561,17 @@ void Animator::Sit(Stance& s, const PoseInput& in, const FigureDef& d, float w) 
 		if (i == 1 && busy) { continue; }
 		if (i == 0 && in.act == Act::Heal) { continue; }
 		if ((in.act == Act::Aim || in.act == Act::Reload) && (i == 1 || in.aim.style != Style::Thrown)) { continue; }
-		const Vec3 rein = Local(h.On(HB::Neck1, S.horn + Vec3(17.f, i ? 7.f : -7.f, 17.f)));
+		const Vec3 rein = Local(h.On(HB::Neck1, S.horn + Vec3(S.hold.x, i ? S.hold.y : -S.hold.y, S.hold.z)));
 		s.hand[i] = Mix(s.hand[i], rein - chest, w);
+		// A low neck, or one stretched out at speed, is further than her arms: she bends down to it and lifts her face again.
+		float bent = 0.f;
+		for (int n = 0; n < 4; ++n)
+		{
+			const Vec3 shoulder = chest + (pelvis * Mat3::From(R(s.chest))).Apply({0.f, i ? d.p.shoulderW : -d.p.shoulderW, d.p.shoulderZ});
+			const float lean = std::min((Dist(shoulder, rein) - (d.p.upper + d.p.fore) * 0.985f) * 1.5f, 32.f - bent);
+			if (lean < 0.1f) { break; }
+			bent += lean; s.chest.x -= lean * w; s.head.x += lean * 0.75f * w;
+		}
 	}
 }
 void Animator::Limb(const Vec3& a, const Vec3& target, float l0, float l1, const Vec3& pole, Joint upper, Joint lower, Joint end, const Vec3& fwd, bool leg)

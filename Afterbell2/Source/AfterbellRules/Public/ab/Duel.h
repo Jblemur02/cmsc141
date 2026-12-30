@@ -16,7 +16,9 @@ struct RayHit
 	float dist = 0.f;
 	uint32_t tags = 0;
 };
-enum SurfaceTag : uint32_t { ST_Rough = 1, ST_NoClimb = 2, ST_Beam = 4, ST_Wire = 8, ST_Mirror = 16, ST_Water = 32, ST_Hot = 64 };
+enum SurfaceTag : uint32_t { ST_Rough = 1, ST_NoClimb = 2, ST_Beam = 4, ST_Wire = 8, ST_Mirror = 16, ST_Water = 32, ST_Hot = 64,
+	ST_Mud = 128, ST_Sand = 256, ST_Scree = 512, ST_Shallow = 1024, ST_Trail = 2048,   // footing that not every mount takes
+	ST_Ice = 4096 };                                                                     // firm, but not for long
 
 /** Everything the rules need to know about solid geometry. Unreal and the offline tests each supply one. */
 struct IWorldProbe
@@ -55,7 +57,8 @@ enum class Ev : uint8_t
 	Cast, Bolt, Burst, Burn,
 	Doubt, Spotted, Lost, Found, Slay, Toss, Clack, Alarm,
 	Omen, Thunder, Bang,             // a sign of who is coming, the sky, and a gun
-	Nock, Loose, Report, Stick, Load, Dry, Pick, Infuse
+	Nock, Loose, Report, Stick, Load, Dry, Pick, Infuse,
+	Raise, Bound, Snap, Worked, Thaw // a wall comes up, a thread ties and lets go, a mark answers, ice cracks (b 0) and melts (b 1)
 };
 struct Event
 {
@@ -71,7 +74,8 @@ enum class PropKind : uint8_t
 	WebAnchor, DeadTree, ChainLink, Vent, Slab, Pillar, WireAnchor, Decoy, SaltWard, Barrier, RainMark, TideMark,
 	Ember, Steam,
 	Basket, Omen, Beast, Crack, Rubble, Cage, Ridge,
-	Root, SealStand, SunLamp, Reflector, AnchorFoot, Page, Briar, Thorn, Trace, Count
+	Root, SealStand, SunLamp, Reflector, AnchorFoot, Page, Briar, Thorn, Trace,
+	Rampart, Hedge, Whirl, Surge, Fissure, Embers, Mirage, OilJar, Count
 };
 struct Prop
 {
@@ -101,6 +105,8 @@ struct Fighter
 	bool airborne = false, light = false, elite = false, giant = false, hidden = false, aware = false, shadow = true;
 	float mark = 0.f, split = 0.f, reveal = 0.f, slow = 0.f, cool = 0.f, strafe = 1.f, sinceParried = 9.f, chargeYaw = 0.f;
 	float wet = 0.f, burn = 0.f, chill = 0.f, react = 0.f; // what the elements have done to it, in seconds left
+	float bind = 0.f, knot = 0.f, oil = 0.f;               // feet tied, no thread holds again yet, lamp oil on it
+	bool fanned = false;             // wind has carried this fire on once already
 	bool struckTree = false, missedCharge = false, evaded = false;
 	float tied = 0.f, tagged = 0.f, search = 17.f; // feet in a snare, followed by the overlay, and how long he looks before he gives up
 	// Stealth. `doubt` fills to 1, and then it knows.
@@ -205,6 +211,7 @@ struct HeroInput
 	bool light = false, lightHeld = false, heavy = false, heavyHeld = false;
 	bool guard = false, guardHeld = false, dodge = false, echo = false, echoHeld = false;
 	bool awaken = false, swap = false, sheathe = false, heal = false, cast = false;
+	bool castOther = false;          // with `cast`: the second form of the element
 	int art = -1;                    // equipped slot 0..3
 	int lock = -1;                   // foe id
 	bool airborne = false, sprinting = false, traversing = false, landing = false, mounted = false;
@@ -240,6 +247,8 @@ struct Hero
 	Element element = Element::Lightning, infused = Element::Lightning;
 	float elementCool[kElements] = {};
 	int elementDepth[kElements] = {}; // 1 once mastered
+	bool elementOther[kElements] = {}; // its second form is open
+	float glow = 0.f;                // seconds in which her own light gives her away
 	float burn = 0.f, chill = 0.f;   // seconds left of each
 	float dive = 0.f;                // a wall kick has primed the next plunge
 	bool wading = false;
@@ -394,6 +403,11 @@ public:
 	Foresight foresight;                // what a shot would do now, while she aims
 	float assist = 0.f;              // 0..1, from the options
 	bool shotsOnly = false;          // a trial in which blades pass through
+	std::vector<Vec3> bystanders;    // bodies that are not in the fight, so nothing is raised inside them
+	std::vector<Vec3> lodes;         // bronze that draws a bolt when no foe is in sight
+	float waterline = -1e9f;         // walls stand on ground above this
+	bool brisk = false;              // a field trial shortens every cooldown
+	uint32_t credit = 0u;            // elements that did something to a foe in this fight
 
 	Duel() = default;
 	Duel(const Duel&) = delete;      // moves in progress point into the object
@@ -429,7 +443,15 @@ public:
 	bool Soaked(const Fighter& f) const;
 	/** A leap from the saddle that ends in a heavy cut. False when the foe cannot be reached. */
 	bool SaddleStrike(int id, float pace = 0.f);
-	float ElementCooldown(Element e) const { return (GetElement(e).cooldown - (hero.elementDepth[static_cast<int>(e)] > 0 ? 1.f : 0.f)) * (1.f - Perk(PerkKind::QuickBreath)); }
+	float ElementCooldown(Element e) const { return brisk ? 1.4f : (GetElement(e).cooldown - (hero.elementDepth[static_cast<int>(e)] > 0 ? 1.f : 0.f)) * (1.f - Perk(PerkKind::QuickBreath)); }
+	/** Lamp oil over everyone near: fire takes hold of it at once. */
+	void Oil(const Vec3& at, float reach);
+	/** A jar of it that breaks when struck. */
+	int AddJar(const Vec3& at) { return AddProp(PropKind::OilJar, at, 34.f, 90.f, 1.f, 1e9f); }
+	/** A cast was asked for and waits for the blow under way to end. */
+	bool Calling() const { return want == Want::Element; }
+	/** The raised wall between two points, or -1, and where the line meets it. */
+	int WallBetween(const Vec3& a, const Vec3& b, Vec3* at = nullptr) const;
 	static Move AltFinisher(Weapon w);
 	/** Seconds a cast stays on her blade. */
 	float InfuseTime() const { return kInfuseTime * Mul(Stat::InfusionTime) + Perk(PerkKind::LongCharge); }
@@ -510,6 +532,27 @@ private:
 	void Arc(const Fighter& from, int count, float damage, float guard);
 	void React(Fighter& f, bool heavy);
 	void Shock(Fighter& f, float seconds, float bossGuard);
+	// DuelPowers.cpp: the far shore's elements, every second form, and what elements do to each other.
+	static void Span(Element e, bool other, float& wide, float& range);
+	bool CastPower(Element e, bool other, bool deep, int aimId, const Vec3& hand, float yaw, const HeroInput& in);
+	/** False, with the reason said, when the cast could not do its work here. Nothing is spent then. */
+	bool CastFits(Element e, bool other, const HeroInput& in);
+	Vec3 Lode(const Vec3& hand, const HeroInput& in) const;
+	bool PlanWall(float yaw, bool airborne, Prop& out) const;
+	void Batter(size_t wall, float damage, bool shatter);
+	bool Shielded(Shot& s, const Vec3& a, const Vec3& b);
+	bool WallTakes(Fighter& f, const Strike& s, float t0, float t1);
+	bool Ram(Fighter& f, float dt);
+	void PowerTick(float dt);
+	void Kindle(Fighter& f, float seconds);
+	void Cool(Fighter& f, float seconds);
+	void Fan(Fighter& f, const Vec3& dir);
+	void EdgeFar(Element e, Fighter& f, float& dmg, float& guard);
+	void ReactFar(Fighter& f);
+	bool Fooled(Fighter& f, Vec3& to, float& dist);
+	void Credit(Element e) { credit |= 1u << static_cast<int>(e); }
+	bool wantOther = false;
+	Prop plan;                       // the wall the cast under way will raise
 	void HeroEnter(Act a, float hold);
 	// Torrent, in SkillsTorrent.cpp.
 	bool Charged(Shot* shot);

@@ -30,6 +30,29 @@ struct Desk
 	void Key(const char* k) { Frame({k}); Idle(12); }
 	void Click(float x, float y) { UiInput in; in.px = x; in.py = y; Frame({}, in); in.down = {"LeftMouseButton"}; Frame({"LeftMouseButton"}, in); in.down.clear(); Frame({}, in); Frame({}, in); }
 	bool Wanted(Want w) { bool f = false; for (const Request& q : wants) { f = f || q.want == w; } wants.clear(); return f; }
+	/** Pieces of text that lie over the button with this label. -1 when there is no such button. */
+	int Over(const char* label) const
+	{
+		const std::vector<Canvas::Cmd>& all = s.canvas.cmds;
+		for (size_t k = 1; k < all.size(); ++k)
+		{
+			if (all[k].kind != Canvas::Kind::Text || all[k].text != label) { continue; }
+			// Its plate is the last large shape drawn before it.
+			size_t m = k;
+			float x0 = 0.f, x1 = 0.f, y0 = 0.f, y1 = 0.f;
+			while (m-- > 0) { if (all[m].kind != Canvas::Kind::Mesh || all[m].v.empty()) { continue; } x0 = y0 = 1e9f; x1 = y1 = -1e9f; for (const UiVertex& v : all[m].v) { x0 = std::min(x0, v.x); x1 = std::max(x1, v.x); y0 = std::min(y0, v.y); y1 = std::max(y1, v.y); } if (x1 - x0 > 60.f) { break; } }
+			int n = 0;
+			for (size_t j = 0; j < all.size(); ++j)
+			{
+				const Canvas::Cmd& c = all[j];
+				if (j == k || c.kind != Canvas::Kind::Text) { continue; }
+				const float tw = ruler.Width(c.text, c.size, c.face), a = c.align == Align::Left ? c.x : (c.align == Align::Right ? c.x - tw : c.x - tw * 0.5f);
+				n += a < x1 && a + tw > x0 && c.y < y1 && c.y + c.size > y0 ? 1 : 0;
+			}
+			return n;
+		}
+		return -1;
+	}
 	bool Shows(const char* t) const { for (const Canvas::Cmd& c : s.canvas.cmds) { if (c.kind == Canvas::Kind::Text && c.text.find(t) != std::string::npos) { return true; } } return false; }
 	/** Text must stay on the page, whatever the shape of the window. */
 	int Outside(bool top) const
@@ -78,6 +101,28 @@ struct Desk
 				const Span &a = all[i], &b = all[j];
 				if (*a.text == *b.text || std::min(a.x1, b.x1) - std::max(a.x0, b.x0) < 3.f || std::min(a.y1, b.y1) - std::max(a.y0, b.y0) < 4.f) { continue; }
 				if (n++ < 2) { std::printf("  %s: '%s' over '%s'\n", where, a.text->c_str(), b.text->c_str()); }
+			}
+		}
+		return n;
+	}
+	/** Pairs of lines that are written over each other. */
+	int Crossed() const
+	{
+		struct Line_ { float x0, x1, y0, y1; const std::string* t; };
+		std::vector<Line_> all;
+		for (const Canvas::Cmd& c : s.canvas.cmds)
+		{
+			if (c.kind != Canvas::Kind::Text || c.ink.a < 0.25f || c.text.empty()) { continue; }
+			const float tw = ruler.Width(c.text, c.size, c.face), x0 = c.align == Align::Left ? c.x : (c.align == Align::Right ? c.x - tw : c.x - tw * 0.5f);
+			all.push_back({x0, x0 + tw, c.y + c.size * 0.22f, c.y + c.size * 0.98f, &c.text});
+		}
+		int n = 0;
+		for (size_t i = 0; i < all.size(); ++i)
+		{
+			for (size_t j = i + 1; j < all.size(); ++j)
+			{
+				if (*all[i].t == *all[j].t || all[i].x1 < all[j].x0 + 2.f || all[j].x1 < all[i].x0 + 2.f || all[i].y1 < all[j].y0 + 2.f || all[j].y1 < all[i].y0 + 2.f) { continue; }      // the same words twice are a shadow
+				if (n++ < 3) { std::printf("  '%s' over '%s'\n", all[i].t->c_str(), all[j].t->c_str()); }
 			}
 		}
 		return n;
@@ -151,7 +196,30 @@ static void Menus(Desk& d)
 			}
 		}
 	}
-	g.choosing = false; g.atShrine.clear(); d.aspect = 16.f / 9.f; d.prefs.Reset(); s.Home(Page::None);
+	g.choosing = false; g.atShrine.clear();
+	// The wheel of mounts over the street, at every size of text and with a title waiting. Every sector says what it is for and how it is earned.
+	s.Home(Page::None);
+	const uint32_t had = g.prog.mounts;
+	for (const float a : {16.f / 9.f, 21.f / 9.f, 4.f / 3.f})
+	{
+		for (const float size : {0.9f, 1.f, 1.3f})
+		{
+			d.aspect = a; d.prefs.Set(Opt::TextScale, size); g.wheel = 0; d.Idle(400);
+			g.notes.push_back({NoteKind::Title, "Crownreach", "Follow the ferry, or go anywhere."});
+			g.wheel = 2;
+			for (int i = 0; i < kMounts; ++i)
+			{
+				g.prog.mounts = 1u | (i % 2 ? 1u << i : 0u); g.wheelPick = i; d.Idle(30);
+				const MountDef& m = GetMount(static_cast<Mount>(i));
+				CHECKM(d.Shows(m.name) && d.Shows(m.text) && d.Shows(m.where), "%s, %s: the wheel does not say enough", m.name, i % 2 ? "won" : "not won");
+				CHECKM(!d.Shows("go anywhere"), "a title lies over the wheel");
+				const int out = d.Outside(true), over = d.Crossed();
+				CHECKM(out == 0 && over == 0, "%s, aspect %.2f, text %.1f: %d outside, %d over another", m.name, static_cast<double>(a), static_cast<double>(size), out, over);
+			}
+			g.wheel = 0; g.wheelPick = -1; d.Idle(30); CHECKM(d.Shows("go anywhere"), "the title is lost");
+		}
+	}
+	g.prog.mounts = had; d.aspect = 16.f / 9.f; d.prefs.Reset(); d.Idle(400);
 }
 
 /** The middle of the map part of the skill page, where the view looks at. */
@@ -680,10 +748,68 @@ static void Guardian(Desk& d)
 	d.prefs.Reset();
 }
 
+/** The elements on screen: the page about each, the line under the wheel, a mark close by, and a field trial. */
+static void Powers(Desk& d)
+{
+	Screens& s = d.s; Rig& r = d.r; Game& g = r.g;
+	g.NewGame(); r.Run(7.f); g.notes.clear();
+	g.prog.elements = 1u; g.TakeElement(Element::Lightning);
+	s.Open(Page::Arts); d.Idle();
+	for (int e = 0; e < kElements; ++e)
+	{
+		const ElementDef& k = GetElement(static_cast<Element>(e));
+		d.Click(780.f + 131.25f * (static_cast<float>(e) + 0.45f), 814.f); d.Idle();
+		CHECKM(d.Shows(k.cast) && d.Shows(k.other) && d.Shows("0 of 10 fights") && d.Shows("On the blade") && d.Shows("In the world"), "page about %s", k.name);
+		CHECKM(d.Shows("still sleeps") == (e != 0), "%s", k.name);
+	}
+	// Large text and other shapes keep the panel on the page, whatever stands in it.
+	g.prog.elements = 0xffu;
+	for (const float a : {16.f / 9.f, 16.f / 10.f, 21.f / 9.f}) { for (const float size : {1.f, 1.3f}) { d.aspect = a; d.prefs.Set(Opt::TextScale, size); for (int e = 0; e < kElements; ++e) { s.ShowElement(static_cast<Element>(e)); d.Idle(); CHECK(d.Outside(true) == 0); } } }
+	// Nor may the last lines run under the buttons, or the doors move when another one is chosen.
+	for (const float a : {16.f / 9.f, 16.f / 10.f, 21.f / 9.f})
+	{
+		for (const float size : {0.9f, 1.f, 1.15f, 1.3f})
+		{
+			d.aspect = a; d.prefs.Set(Opt::TextScale, size);
+			float door = -1.f;
+			for (int e = 0; e < kElements; ++e)
+			{
+				s.ShowElement(static_cast<Element>(e)); d.Idle();
+				const int over = d.Over(g.prog.element == static_cast<Element>(e) ? "In hand" : "Take in hand"), far_ = d.Over("Show the field stone");
+				CHECKM(over == 0 && far_ <= 0, "%s, aspect %.2f, text %.2f: %d and %d lines on the buttons", GetElement(static_cast<Element>(e)).name, static_cast<double>(a), static_cast<double>(size), over, far_);
+				for (const Canvas::Cmd& c : s.canvas.cmds) { if (c.kind == Canvas::Kind::Text && c.text == "Elements") { CHECK((door < 0.f || std::fabs(door - c.y) < 0.5f) && c.y < 885.f); door = c.y; } }
+			}
+			CHECK(size > 1.f || std::fabs(door - 722.f) < 1.f || a < 1.7f);
+		}
+	}
+	d.aspect = 16.f / 9.f; d.prefs.Reset();
+	s.ShowElement(Element::Fire); d.Idle(); s.Press("Take in hand"); d.Idle(); CHECK(g.prog.element == Element::Fire && d.Shows("in hand"));
+	s.Press("Show the field stone"); d.Idle(); CHECK(s.Now() == Page::Map && d.Shows("Trial of the three bowls"));
+	s.Home(Page::None); d.Idle();
+	// Under the wheel: what the second form still wants, and then how it is cast.
+	Pad hold; hold.wheel = 1;
+	const auto Dial = [&] { for (int i = 0; i < 20; ++i) { r.Tick(hold); d.Frame(); } };
+	Dial(); CHECK(d.Shows("Ember Road sleeps: 0 of 10 fights and its field trial"));
+	g.prog.used[1] = 10; Dial(); CHECK(d.Shows("Ember Road sleeps: its field trial"));
+	g.prog.trials.insert("field-fire"); Dial(); CHECK(d.Shows("Ember Road: hold guard while casting (") && !d.Shows("LB and RT"));
+	d.pad = true; Dial(); CHECK(d.Shows("(LB and RT, then A)")); d.pad = false;
+	r.Run(0.3f); d.Idle(); CHECK(!d.Shows("Ember Road:"));
+	// Near a bronze head: its name, the element, and how to choose it. Nothing of it once it has turned.
+	const auto Near = [&](const char* id) { for (const WorkMark& m : r.world.marks) { if (m.id == id) { const Vec3 at = m.pos + YawDir(m.yaw) * 420.f; r.Teleport({at.x, at.y, World::Height(at.x, at.y)}, m.yaw + 180.f); g.duel.ClearFoes(-1); g.notes.clear(); r.Run(0.5f); d.Idle(); return m.name; } } return std::string("?"); };
+	const std::string head = Near("switch-toll");
+	CHECK(d.Shows((head + ": Lightning. Hold ").c_str())); g.TakeElement(Element::Lightning); d.Idle(); CHECK(d.Shows((head + ": Lightning").c_str()) && !d.Shows("to choose it"));
+	g.prog.elements = 2u; d.Idle(); CHECK(d.Shows("still asleep")); g.prog.elements = 0xffu;
+	g.prog.marks.insert("switch-toll"); { std::string err; CHECK(g.LoadGame(g.SaveText(), "", err)); } r.Run(0.3f); d.Idle(); CHECK(!d.Shows((head + ":").c_str()));
+	// A field trial shows its clock and how many are awake.
+	CHECK(r.Touch("field-lightning", Verb::Trial)); r.Run(0.5f); d.Idle(); CHECKM(d.Shows("0:59") && d.Shows("Trial of the bronze heads"), "no clock");
+	CHECK(d.Outside(true) == 0);
+	r.Run(61.f); d.Idle(); CHECK(!g.trial.On() && !d.Shows("0:")); // only the stone's own prompt is left
+}
+
 int main()
 {
 	Desk d;
-	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Guardian(d); Show(d); Shooting(d); OtherSave(d); Road(d);
+	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Guardian(d); Show(d); Shooting(d); OtherSave(d); Road(d); Powers(d);
 	for (const std::string& id : d.sounds) { bool found = false; for (const SoundDef& s : Sounds()) { found = found || id == s.id; } CHECKM(found, "no sound called %s", id.c_str()); }
 	return Done("screens");
 }

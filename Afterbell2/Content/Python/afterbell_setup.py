@@ -17,7 +17,7 @@ TEXTURES = BAKED + "/Textures"
 SOUNDS = BAKED + "/Sounds"
 LAYERS = ROOT + "/Data/Layers"
 MAP = ROOT + "/Maps/Afterbell"
-SETS = ["Bark", "Blanket", "Blocks", "BlocksDark", "BlocksMoss", "Bronze", "Cloth", "Earth", "Grass", "Hair", "Hide", "Paper", "Plain", "Plaster", "Rock", "Rope", "Sand", "Slabs", "Snow", "Tile", "Timber", "TimberRed"]
+SETS = ["Bark", "Blanket", "Blocks", "BlocksDark", "BlocksMoss", "Bronze", "Cloth", "Dun", "Earth", "Grass", "Hair", "Hide", "Lynx", "Paper", "Plain", "Plaster", "Ram", "Rock", "Rope", "Sand", "Slabs", "Snow", "Stag", "Stripes", "Tile", "Timber", "TimberRed", "Wolf"]
 CARDS = ["Leaves", "Needles", "Weeds"]
 WEATHER = MATERIALS + "/MPC_Weather"
 

@@ -204,7 +204,7 @@ UStaticMeshComponent* AAbStage::Take(UStaticMesh* Mesh, uint8 Veil, bool bShadow
 	C->SetVisibility(true);
 	return C;
 }
-void AAbStage::Give(UStaticMeshComponent* Shape) { if (Shape) { Shape->SetVisibility(false); Spare.Add(Shape); } }
+void AAbStage::Give(UStaticMeshComponent* Shape) { if (Shape) { Shape->SetVisibility(false); Shape->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName); Spare.Add(Shape); } }
 
 UAbBodyMesh* AAbStage::TakeBody(USkeletalMesh* Mesh, uint8 Veil, bool bShadow)
 {
@@ -304,7 +304,7 @@ void AAbStage::Dolls()
 			if (!FMath::IsNearlyEqual(D->Fade, Shown, 0.004f)) { C->SetCustomPrimitiveDataFloat(0, Shown); }
 		}
 		D->Fade = Shown;
-		if (B.steed) { continue; }                // her hooves are heard in Cues
+		if (B.steed) { continue; }                // hooves and paws are heard in Cues
 		if (B.anim.footfalls != D->Falls)
 		{
 			D->Falls = B.anim.footfalls;
@@ -346,6 +346,8 @@ void AAbStage::Props()
 			const TArray<TObjectPtr<UStaticMesh>>& From = M.gear ? Book->Gear : Book->Pieces;
 			UStaticMesh* Mesh = From.IsValidIndex(M.mesh) ? From[M.mesh].Get() : nullptr;
 			P->Shape = Mesh ? Take(Mesh, P->Veil, true) : nullptr;
+			// Gates, ice and raised walls stop the capsule as the baked town does.
+			if (P->Shape && M.solid) { P->Shape->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName); }
 		}
 		if (P->Shape) { P->Shape->SetWorldTransform(FTransform(AbTo::Rot(M.rot), AbTo::Vec(M.pos), AbTo::Vec(M.scale))); }
 	}
@@ -522,9 +524,7 @@ void AAbStage::Cues()
 	for (const ab::StepEvent& E : G.steps) { Play(ab::Hear(E), AbTo::Vec(E.pos)); }
 	for (const ab::Cast::Hoof& H : Host->Core().Troupe.hooves)
 	{
-		ab::Heard Beat = ab::Hoofbeat(G.stride.Riding() ? G.stride.floorTags : 0u, H.wet, H.speed);
-		Beat.volume *= FMath::Clamp(0.45f + 0.55f * H.force, 0.3f, 1.2f);
-		Play(Beat, AbTo::Vec(H.pos));
+		Play(ab::Hoofbeat(H.who, H.on, H.speed, H.force), AbTo::Vec(H.pos));
 	}
 }
 

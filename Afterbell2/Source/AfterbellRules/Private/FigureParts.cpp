@@ -427,9 +427,8 @@ std::vector<FigureDef> MakeFigures()
 		With(d, Joint::Pelvis, [](Builder& b) { for (const float s : {-1.f, 1.f}) { b.Cloth(Mat::Rope, {{14.5f, 7.f + s * 1.5f, 9.f}, {17.6f, 7.f + s * 3.f, -8.f}, {18.6f, 7.f + s * 3.6f, -24.f - 8.f * s}}, {0.f, 1.f, 0.f}, 4.f); } b.Ball(Mat::Rope, {14.4f, 7.f, 10.f}, {2.4f, 3.4f, 2.8f}, 8, 6); Loft(b, Mat::Hakama, {{12.f, 13.f, 15.6f}, {0.f, 15.6f, 18.4f}, {-14.f, 17.f, 20.4f}}, 30, 11, 0.07f); });
 		d.main = Gear::Refrain;
 	}
-	{ // The horse. All of her is one modelled body on her own skeleton.
-		FigureDef& d = Def(Look::Sable, "Sable", 1.f); d.mount = d.modelled = d.still = true;
-	}
+	// The mounts. Each is one modelled body on the skeleton that its build gives it.
+	for (int i = 0; i < kMounts; ++i) { FigureDef& d = Def(LookOf(static_cast<Mount>(i)), GetMount(static_cast<Mount>(i)).name, 1.f); d.mount = d.modelled = d.still = true; }
 	{ // His sister: the same scarf colour as a sash, older than she should be.
 		FigureDef& d = Def(Look::Sister, "Sister", 0.88f); Wear w; w.skin = Mat::Skin; w.top = w.sleeve = Mat::Ivory; w.trouser = Mat::Ivory; w.belt = Mat::ClothTeal; w.trim = Mat::ClothTeal; w.cut = 3; w.robe = true; w.hem = 78.f; w.flare = 0.72f; w.bulk = 0.84f; Body(d, w);
 	}
@@ -565,8 +564,7 @@ Look LookOf(Foe f)
 	}
 }
 Look LookOf(Boss b) { return static_cast<Look>(static_cast<int>(Look::Bellkeeper) + static_cast<int>(b)); }
-/** Until the others have bodies of their own they borrow hers. */
-Look LookOf(Mount) { return Look::Sable; }
+Look LookOf(Mount m) { return static_cast<Look>(static_cast<int>(Look::Sable) + static_cast<int>(m)); }
 Look LookOf(const Thing& t)
 {
 	if (t.kind == ThingKind::LostSpirit) { return Look::Shade; }

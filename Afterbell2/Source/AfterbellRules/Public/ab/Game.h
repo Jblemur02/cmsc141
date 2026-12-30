@@ -1,5 +1,6 @@
 #pragma once
 #include "ab/Duel.h"
+#include "ab/Going.h"
 #include "ab/Lens.h"
 #include "ab/Progress.h"
 #include "ab/Quests.h"
@@ -20,13 +21,14 @@ struct Pad
 	bool echo = false, echoHeld = false, awaken = false, swap = false, sheathe = false, heal = false, interact = false;
 	int art = -1, cycle = 0;
 	bool mount = false, cast = false, takedown = false, lure = false;   // taps
+	bool castOther = false;          // the cast is meant in its second form
 	bool takedownHeld = false;
 	bool ranged = false, reload = false, shoulder = false;              // draw or lower the ranged weapon, load it, change sides
 	int wheel = 0;                   // 1 while the element key is held, 2 for the mount key
 	float pointX = 0.f, pointY = 0.f; // pointer movement inside a wheel, right and up
 };
 
-enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open, Hail, Loot, Study };
+enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open, Hail, Loot, Study, Greet };
 struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
 
 enum class Phase : uint8_t { Title, Intro, Play, Dead };
@@ -113,6 +115,28 @@ struct Folk
 	bool looked = false, roofed = false; // a dry place was looked for, and found
 };
 
+/** The first time with an animal that belongs to nobody yet. Game::guest is its body. */
+struct Meeting
+{
+	Mount who = Mount::Count;
+	std::string quest;                   // the quest that it waits for, if any
+	Vec3 at;                             // where it was found
+	float faces = 0.f;
+	float trust = 0.f;                   // 0 to 1, grows while she is still
+	float wait = 0.f, look = 0.f;
+	bool free = false;                   // it can come closer: nothing holds it any more
+	bool told = false;
+	bool jolt = false;                   // it has shied at the cast that is going on
+	bool On() const { return who != Mount::Count; }
+};
+/** Where Introduce put an animal. It stays there through journeys, rests and deaths until it is won. */
+struct Haunt
+{
+	bool on = false;
+	Vec3 at;
+	float faces = 0.f;
+};
+
 /** A running trial or practice bout. */
 struct Trial
 {
@@ -124,6 +148,7 @@ struct Trial
 	std::vector<Vec3> course;
 	Ammo lent = Ammo::None;              // rounds for whoever came without, and how many she had
 	int had = 0;
+	int field = 0;                   // one more than the element of a field trial
 	bool On() const { return !id.empty(); }
 };
 
@@ -150,6 +175,10 @@ public:
 	float phaseT = 0.f;
 
 	Steed steed;
+	Steed guest;                         // the one that leaves when another is called, or that waits to be met
+	Meeting meet;
+	Haunt waits[kMounts];
+	Footing footing;                     // what the ground is to whoever walks on it, and the mount's wind
 	int wheel = 0;                       // 0 closed, 1 elements, 2 mounts
 	float wheelX = 0.f, wheelY = 0.f;    // pointer inside the wheel, -1 to 1
 	int wheelPick = -1;                  // sector under the pointer, clockwise from the top
@@ -273,6 +302,23 @@ public:
 	/** A ranged weapon is up, or she is loading one. */
 	bool Aiming() const { return (duel.hero.act == Act::Aim || duel.hero.act == Act::Reload) && IsRanged(duel.hero.Current()); }
 
+	// The elements out in the world: GameMarks.cpp.
+	MarkRun marks;
+	int markNear = -1;                   // the nearest mark that still waits
+	static constexpr int kMarkKey = 100000;
+	static constexpr int kWorksKey = 200000;
+	static constexpr int kIceKey = 300000;
+	static constexpr int kWallKey = 900000;
+	/** Ten encounters and a field trial earn the second form of an element. */
+	bool FormOpen(Element e) const;
+	void TakeElement(Element e) { if (prog.Has(e)) { prog.element = e; ApplyLoadout(); } }
+	Vec3 WorksPos(size_t i) const;
+	Vec3 RaftPos(size_t i) const;
+	int MarksLeft(const std::string& worksId, int& left) const;
+	/** Experience for reading the discovery at this place. */
+	int NoteWorth(const Vec3& at) const;
+	int FieldCount(int& awake) const;
+
 	Game() = default;
 	Game(const Game&) = delete;
 	Game& operator=(const Game&) = delete;
@@ -288,6 +334,14 @@ public:
 	Vec3 HeroVelocity() const;
 	Vec3 HeroExtra() const { return stride.Riding() ? Vec3() : (duel.hero.vel + duel.hero.push) * duel.MotionScale() + brush; }
 	bool Riding() const { return steed.state == Ride::Ridden; }
+	/**
+	 * Puts an animal in the world for its first meeting: it stands there, comes closer when Ren keeps still, and is hers
+	 * once she holds out a hand. Saves do not hold it. A quest whose last step is Goal::Befriend needs no call, and its animal
+	 * is there again after loading.
+	 */
+	void Introduce(Mount m, const Vec3& at, float facing);
+	/** The reward itself: the mount answers from now on, its quest is finished and the game is saved. */
+	void Grant(Mount m);
 	/** No threats, both feet down. Refunds, travel and loadouts ask for this. */
 	bool SafeGround() const;
 
@@ -335,7 +389,7 @@ public:
 	std::vector<Passer> passers;
 	std::vector<Cart> carts;
 	std::vector<Herald> signs;           // heard or seen lately, newest last
-	std::vector<Print> marks;            // tracks in soft ground near her
+	std::vector<Print> tracks;           // tracks in soft ground near her
 	std::vector<Vec3> glims;             // lanterns carried in the dark
 	std::vector<Hearsay> hearsay;        // what people said, for the map
 	float quiet = 0.f;                   // seconds before anybody hostile may turn up again
@@ -368,7 +422,10 @@ public:
 	void NewWatch();
 
 private:
+	/** Somewhere else altogether: no animal comes along, and every one of them has rested. */
 	void Place(const Vec3& p, float yaw);
+	/** Only Ren, a few steps away. What stands about her stays. */
+	void SetDown(const Vec3& p, float yaw);
 	void ApplyLoadout();
 	void ApplyWorld();
 	void Say(NoteKind k, std::string a, std::string b = {}) { notes.push_back({k, std::move(a), std::move(b)}); }
@@ -401,6 +458,12 @@ private:
 	/** Brings the horse out at the post she was sent to once Ren is near. */
 	void Posted();
 	float homeT = 0.f, swing = 0.f, swingTo = 0.f;
+	void SendOff();
+	void Meetings(float dt);
+	/** Gives the nearest animal that waits to be met a body. There is only one at a time. */
+	void Appear();
+	bool MeetPrompt();
+	bool Clear(const Vec3& a, const Vec3& b) const;
 	void Shade(float dt, const Pad& pad);
 	// Scout, in SkillsScout.cpp.
 	void FindWays();
@@ -432,6 +495,25 @@ private:
 	bool CampPrompt();
 	void CampUse();
 	bool CanAct(const char* what);
+	void MarksReset();
+	void MarksReady(const Pad& pad);
+	/** `p`, or the nearest standing room on top of or beside whatever has risen there since. */
+	Vec3 Roomy(const Vec3& p) const;
+	void MarksTick(float dt);
+	void MarkDone(size_t i);
+	bool Answers(size_t i, float dt);
+	void Freeze(size_t i);
+	void Ice(float dt);
+	/** Puts an animal on the bank at `p`, beside whoever stands there already. */
+	void Ashore(Steed& s, const Vec3& p, float yaw);
+	void Herd(float dt);
+	void Solids();
+	void Bowls();
+	void StartField(const Thing& t);
+	int FieldTick();
+	void FieldDone(Element e);
+	size_t lampBase = 0;
+	uint32_t markTold = 0u;
 	std::string Voice(const Thing& t) const;
 	bool Raised(const char* name, Rarity r, PerkKind pick);
 	int MoreDoses() const { return quests.ExtraHeals() + static_cast<int>(Perk(PerkKind::FifthDose)); }
@@ -466,7 +548,7 @@ private:
 	bool InSight(const Vec3& p) const;
 	bool MayShow(const Party& p, const Vec3& at, bool foes) const;
 	Vec3 Station(const Party& p, const Member& m, int k, const Vec3& mid, const Vec3& dir) const;
-	bool Footing(Vec3& p, float width) const;
+	bool Firm(Vec3& p, float width) const;
 	void Show(size_t i);
 	void Fold(size_t i);
 	void March(size_t i, float dt);
@@ -517,10 +599,13 @@ private:
 	Vec3 postPos;
 	Vec3 dry;                            // the last place a ridden horse stood with dry feet
 	float crowdT = 0.f, crowd = 1e9f, noise = 0.f;
+	float herdT = 0.f;                   // until an animal in a bad place looks for a better one again
 	float mountT = 0.f;                  // a mount key pressed a little early
 	std::vector<Vec3> lamps, reeds;      // from the placed pieces
 	float litT = 0.f, litWant = 0.85f;
 	bool wasDrawn = false;
 	uint32_t castMask = 0u;              // powers that touched someone in this fight
 };
+/** What a waiting mark tells someone who owns its element. */
+AFTERBELLRULES_API const char* MarkHint(const WorkMark& m);
 } // namespace ab

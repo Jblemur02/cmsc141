@@ -130,7 +130,12 @@ enum class Piece : uint8_t
 	// Dressing: small things without collision that World::Dress scatters, and the far karst towers.
 	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Reeds,
 	// What the guardians of the far shore fight with. The rules put these up and take them down.
-	RootHeart, RootLit, SealCut, SealPress, SealRead, SunLamp, SunDish, AnchorFoot, NamePage, Briar, ThornHedge, FareCoin, TideSheet, Count
+	RootHeart, RootLit, SealCut, SealPress, SealRead, SunLamp, SunDish, AnchorFoot, NamePage, Briar, ThornHedge, FareCoin, TideSheet,
+	// What the elements work on, the far shore's sources, and what the powers put up. Fieldworks.cpp.
+	MillTower, MillSails, BronzeSwitch, GateFrame, Portcullis, VineCurtain, FordPost, IceSlab, IceCracked, Raft, StonePlate, CrackedSlab, RootBank, RootUp, RootDown, LensStand, StoneStep, FieldStone,
+	MillWheel, LiftStone, OrchardWell, LampTower, Rampart, IceWall, BrambleHedge, OilJar, Loft,
+	// Ground for the right mount, and its marks. Trails.cpp says what each asks for.
+	FallenTree, LongCedar, Shoal, MudBank, Scree, Withy, WithyLit, Beacon, BeaconLit, Skerry, Snare, SnareCut, TrailMark, Count
 };
 constexpr int kPieces = static_cast<int>(Piece::Count);
 struct KitMesh

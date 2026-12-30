@@ -643,9 +643,12 @@ void Screens::ArtsPage(Game& g)
 		if (Button(100 + i, 90.f, 140.f + 70.f * static_cast<float>(i), 620.f, 62.f, n.name, known(i) ? (at >= 0 ? "Slot " + Num(at + 1) : "") : "Spirit tier " + Num(n.tier), pick == i, !known(i))) { pick = i; }
 		if (focus == 100 + i) { pick = i; }
 	}
-	pick = std::clamp(pick, 0, 9);
+	const float drop = ElementDrop(g);
+	ElementStrip(g, drop);
+	pick = std::clamp(pick, 0, 9 + kElements);
 	const float x = 780.f, pw = w - x - 90.f;
-	Panel(x, 140.f, pw, 560.f, 0.75f);
+	Panel(x, 140.f, pw, 560.f + drop, 0.75f);
+	if (pick >= 10) { ElementEntry(g, pick - 10, drop); Hint("Hold " + KeyOf(Bind::Element) + " to choose an element, tap it to cast."); return; }
 	const ArtDef& d = GetArt(pick);
 	canvas.Text(x + 40.f, 170.f, 44.f, g.graph.At(g.graph.NodeOf(d.ability)).name, kPaper, Align::Left, Face::Title);
 	float y = 236.f;

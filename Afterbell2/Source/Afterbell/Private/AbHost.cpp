@@ -2,6 +2,7 @@
 #include "AbConvert.h"
 #include "AbData.h"
 #include "AbSave.h"
+#include "AbStage.h"
 #include "AbTags.h"
 #include "AbTile.h"
 #include "AbTour.h"
@@ -22,7 +23,9 @@
 
 // ---- Probe ----
 
-bool FAbProbe::Ours(const FHitResult& Hit) { return Hit.GetActor() && Hit.GetActor()->IsA<AAbTile>(); }
+/** The baked town, and the loose pieces the stage holds: the rules know both already. */
+bool FAbProbe::Ours(const AActor* Actor) { return Actor && (Actor->IsA<AAbTile>() || Actor->IsA<AAbStage>()); }
+bool FAbProbe::Ours(const FHitResult& Hit) { return Ours(Hit.GetActor()); }
 uint32 FAbProbe::FloorTags(const FHitResult& Hit) const
 {
 	if (!Ours(Hit) && Hit.GetComponent()) { return AbTags::SurfaceBits(Hit.GetComponent()->ComponentTags); }
@@ -50,7 +53,7 @@ bool FAbProbe::Free(const ab::Vec3& Feet, float Radius, float Height) const
 	const FCollisionShape Capsule = FCollisionShape::MakeCapsule(Radius, FMath::Max(Height * 0.5f, Radius));
 	TArray<FOverlapResult> Found;
 	W->OverlapMultiByObjectType(Found, AbTo::Vec(Feet) + FVector(0.0, 0.0, Height * 0.5), FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), Capsule, FCollisionQueryParams(SCENE_QUERY_STAT(AbFree), false));
-	for (const FOverlapResult& O : Found) { if (O.GetActor() && !O.GetActor()->IsA<AAbTile>()) { return false; } }
+	for (const FOverlapResult& O : Found) { if (O.GetActor() && !Ours(O.GetActor())) { return false; } }
 	return true;
 }
 float FAbProbe::Ground(const ab::Vec3& From, float Drop) const
@@ -144,6 +147,11 @@ const TCHAR* UAbHost::EventName(ab::Ev E)
 	case ab::Ev::Omen: return TEXT("Omen");
 	case ab::Ev::Thunder: return TEXT("Thunder");
 	case ab::Ev::Bang: return TEXT("Bang");
+	case ab::Ev::Raise: return TEXT("Raise");
+	case ab::Ev::Bound: return TEXT("Bound");
+	case ab::Ev::Snap: return TEXT("Snap");
+	case ab::Ev::Worked: return TEXT("Worked");
+	case ab::Ev::Thaw: return TEXT("Thaw");
 	case ab::Ev::Burst: return TEXT("Burst");
 	case ab::Ev::Burn: return TEXT("Burn");
 	case ab::Ev::Nock: return TEXT("Nock");

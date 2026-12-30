@@ -68,7 +68,7 @@ void Duel::React(Fighter& f, bool heavy)
 	const float force = Mul(Stat::ElementImpact);
 	if (f.burn > 0.f)
 	{
-		f.react = kReactGap; f.burn = 0.f;
+		f.react = kReactGap; f.burn = 0.f; f.fanned = false;
 		const float wide = 260.f * (1.f + Perk(PerkKind::WideFire));
 		Emit(Ev::Burst, Middle(f), {}, static_cast<int>(Element::Fire), f.id, wide);
 		const int self = f.id;
@@ -92,18 +92,19 @@ void Duel::React(Fighter& f, bool heavy)
 		f.react = kReactGap;
 		Arc(f, 1, 12.f, 8.f);
 	}
+	else { ReactFar(f); }
 }
 
-/** What a cast leaves on the blade does to one cut. */
+/** What a cast leaves on the blade does to one cut. The only place that knows it: the far shore's four are in DuelPowers.cpp. */
 void Duel::Edge(Element e, Fighter& f, float& dmg, float& guard)
 {
 	switch (e)
 	{
 	case Element::Lightning: dmg *= 1.12f; break;
-	case Element::Fire: dmg *= 1.08f; f.burn = std::max(f.burn, 2.f); break;
-	case Element::Frost: f.chill = std::max(f.chill, 2.f); break;
+	case Element::Fire: dmg *= 1.08f; Kindle(f, 2.f); break;
+	case Element::Frost: Cool(f, 2.f); break;
 	case Element::Wind: guard *= 1.25f; break;
-	default: break;
+	default: EdgeFar(e, f, dmg, guard); break;
 	}
 }
 
@@ -112,7 +113,8 @@ void Duel::CastElement(const HeroInput& in)
 	const Element e = hero.element;
 	const int n = static_cast<int>(e);
 	if (hero.elementCool[n] > 0.f) { Emit(Ev::Deny, hero.pos, {}, n, 0, hero.elementCool[n], "element"); return; }
-	const bool deep = hero.elementDepth[n] > 0;
+	const bool deep = hero.elementDepth[n] > 0, other = wantOther && hero.elementOther[n];
+	if (!CastFits(e, other, in)) { return; }
 	hero.elementCool[n] = ElementCooldown(e);
 	const float force = Mul(Stat::ElementImpact);
 	BeforeCast(e);
@@ -120,7 +122,8 @@ void Duel::CastElement(const HeroInput& in)
 
 	// Aim: the locked foe, else whatever the camera looks at.
 	const Vec3 chest = hero.pos + Vec3(0.f, 0.f, in.mounted ? 210.f : 125.f);
-	const float wide = e == Element::Lightning ? kNeedleCone : 40.f, range = e == Element::Lightning ? kNeedle : 620.f;
+	float wide = e == Element::Lightning ? kNeedleCone : 40.f, range = e == Element::Lightning ? kNeedle : 620.f;
+	Span(e, other, wide, range);
 	Fighter* aim = Find(lockId);
 	if (aim && (!aim->Alive() || Dist(aim->pos, hero.pos) > range + aim->radius || !Clear(chest, Middle(*aim)))) { aim = nullptr; }
 	if (!aim)
@@ -140,6 +143,7 @@ void Duel::CastElement(const HeroInput& in)
 	if (!in.mounted) { HeroEnter(Act::Cast, in.airborne ? 0.30f : 0.42f); hero.yaw = yaw; }
 	const Vec3 hand = chest + YawDir(yaw) * 46.f;
 	Emit(Ev::Cast, hand, YawDir(yaw), n, aim ? aim->id : -1, range, GetElement(e).cast);
+	if (CastPower(e, other, deep, aim ? aim->id : -1, hand, yaw, in)) { AfterCast(e, in); return; }
 	const uint32_t serial = nextSerial++;
 
 	switch (e)
@@ -149,7 +153,7 @@ void Duel::CastElement(const HeroInput& in)
 		if (!aim)
 		{
 			// Nothing in sight: it strikes the surface under the reticle, where a bronze switch may be waiting.
-			Vec3 end = in.aimPoint;
+			Vec3 end = Lode(hand, in);
 			if (Dist(end, hand) > kNeedle) { end = hand + Norm(end - hand) * kNeedle; }
 			const RayHit h = probe ? probe->Ray(hand, end + Norm(end - hand) * 12.f) : RayHit();
 			Emit(Ev::Bolt, hand, (h.hit ? h.pos : end) - hand, 0, -1);
@@ -177,9 +181,9 @@ void Duel::CastElement(const HeroInput& in)
 			felt = felt || f.kind != Foe::Dummy;
 			HurtFoe(f, s, hero.pos, serial, 0, false, force, force);
 			if (!f.Alive()) { continue; }
-			if (e == Element::Fire) { f.burn = std::max(f.burn, f.wet > 0.f ? 2.f : 5.f); }
-			else if (e == Element::Frost) { f.chill = std::max(f.chill, (f.IsBoss() ? 3.f : 5.f) * (1.f + Perk(PerkKind::FrostHold))); f.burn = 0.f; }
-			else { Shock(f, 0.55f, 14.f * force); }
+			if (e == Element::Fire) { Kindle(f, f.wet > 0.f ? 2.f : deep ? 7.f : 5.f); }
+			else if (e == Element::Frost) { Cool(f, (f.IsBoss() ? 3.f : deep ? 7.f : 5.f) * (1.f + Perk(PerkKind::FrostHold))); }
+			else { Shock(f, 0.55f, 14.f * force); Fan(f, YawDir(yaw)); }
 		}
 		if (felt) { ++castHits; }
 		if (e == Element::Wind)

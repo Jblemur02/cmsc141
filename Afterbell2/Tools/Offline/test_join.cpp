@@ -103,7 +103,7 @@ static void Yields()
 		r.Run(1.5f);
 		float far = 0.f;
 		if (hood) { for (const Vec3& q : r.g.prints) { far = std::max(far, Dist2D(q, r.g.stride.pos)); } }
-		else { for (const Print& m : r.g.marks) { far = std::max(far, Dist2D(m.pos, r.g.stride.pos)); } }
+		else { for (const Print& m : r.g.tracks) { far = std::max(far, Dist2D(m.pos, r.g.stride.pos)); } }
 		return far;
 	};
 	{ const float a = Far(false, true), b = Far(true, true); CHECKM(a > 1500.f && b > a * 1.1f, "a patrol is read at %.0f cm and at %.0f cm", D(a), D(b)); }

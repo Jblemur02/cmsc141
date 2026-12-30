@@ -28,7 +28,9 @@ bool Stride::Way(float heading, float reach) const
 	{
 		const Vec3 q = pos + d * s;
 		const float g = probe->Ground({q.x, q.y, z + 100.f}, 330.f);
-		if (g < -1e8f || std::fabs(g - z) > 85.f || !probe->Free({q.x, q.y, g + 58.f}, 52.f, reins.low ? 128.f : 150.f)) { return false; }
+		if (g < -1e8f || std::fabs(g - z) > 85.f) { return false; }
+		// A mount that leaps this high runs straight at what it can clear.
+		if (!probe->Free({q.x, q.y, g + 58.f}, 52.f, reins.low ? 128.f : 150.f)) { if (rideJump > 850.f && probe->Free({q.x, q.y, g + 192.f}, 40.f, 90.f)) { continue; } return false; }
 		z = g;
 	}
 	return true;
@@ -56,10 +58,10 @@ StrideInput Stride::Rein(float dt, const StrideInput& given)
 	const Vec3 ahead = YawDir(yaw);
 
 	// Spur. A tap is enough, so the burst does not end when the key comes up.
-	if (pressed && r.clean > 0.f && Has(Ability::Spur)) { r.spur = 1.4f; r.clean = 0.f; pace = std::max(pace, r.spill); Emit(Step::Dash); }
+	if (pressed && r.clean > 0.f && !in.spent && Has(Ability::Spur)) { r.spur = 1.4f; r.clean = 0.f; pace = std::max(pace, r.spill); Emit(Step::Dash); }
 	if (r.spur > 0.f)
 	{
-		if (in.dropHeld) { r.spur = 0.f; }
+		if (in.dropHeld || in.spent) { r.spur = 0.f; }
 		else { in.sprint = true; if (pace < rideGallop * 1.25f) { r.rate = 2200.f * Mul(Stat::MountAccel); } }
 	}
 
@@ -152,15 +154,15 @@ StrideInput Stride::Rein(float dt, const StrideInput& given)
 void Stride::Hoofbeat(float dt, float side)
 {
 	const float step = std::max({pace, std::fabs(turnRate) * 1.15f, std::fabs(side)});
-	beat += step / HorseRig::Reach(step) * dt;
+	beat += step / HorseRig::Reach(step, back) * dt;
 	beat -= std::floor(beat);
 }
 float Stride::OffBeat() const
 {
 	if (gait != Gait::Ride || HoofBeat() < 0.f || pace < 500.f) { return 9.f; }
-	float off = beat - HorseRig::Lead(pace);
+	float off = beat - HorseRig::Lead(pace, back);
 	off -= std::round(off);
-	return std::fabs(off) * HorseRig::Reach(pace) / pace;
+	return std::fabs(off) * HorseRig::Reach(pace, back) / pace;
 }
 
 /** What the ground and the roads offer the rider this frame. */
@@ -233,7 +235,7 @@ bool Game::SendHome()
 	steps.push_back({Step::Call, stride.pos, 1.f});
 	noise = std::max(noise, 2000.f);
 	steed.Leave();
-	Say(NoteKind::Toast, std::string(GetMount(steed.who).name) + " goes ahead", std::string("She waits at ") + best->name + ".");
+	Say(NoteKind::Toast, std::string(GetMount(steed.who).name) + " goes ahead", std::string("Waiting at ") + best->name + ".");
 	wantSave = true;
 	return true;
 }

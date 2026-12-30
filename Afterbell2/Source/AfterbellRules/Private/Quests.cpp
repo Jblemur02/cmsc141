@@ -88,8 +88,26 @@ void QuestLog::Bind(const World* w, Progress* p, const IWorldProbe* pr)
 	defs[i].stop = "bridge-head";
 	RangedQuests(defs);
 
+	// Two animals of the first shore. Each can be found before anybody asks for help.
+	{
+		QuestDef q; q.id = "snare"; q.name = "The Snare"; q.giver = "woodward"; q.region = Region::CedarVale; q.xp = 450;
+		q.steps = {Step(Goal::Clear, "Drive the poachers from the stag on the west rim", {"snare-poachers"}), Step(Goal::Use, "Cut the three ropes that hold him", {"snare-rope-1", "snare-rope-2", "snare-rope-3"}), Step(Goal::Befriend, "Stand still and let the stag come to you", {"bracken"})};
+		q.thanks = "I heard him go over the long trunk this morning. Did you know they could do that with a rider?"; q.change = "Bracken runs free. He clears fallen trees and crosses the long trunks over both cuttings.";
+		q.on = {Layer::SnareCut}; q.off = {Layer::SnareSet}; q.quiet = {"snare-poachers"};
+		q.mount = static_cast<int>(Mount::Bracken); q.stands = At("snare-stag"); q.faces = 100.f; q.early = true;
+		defs.push_back(q);
+	}
+	{
+		QuestDef q; q.id = "beacon"; q.name = "The Keeper's Wolf"; q.giver = "beacon-keeper"; q.region = Region::DrownedHarbor; q.xp = 450;
+		q.steps = {Step(Goal::Use, "Take the lamp oil from the wrecked skiff on the shore", {"beacon-oil"}), Step(Goal::Use, "Wade the drowned causeway at low tide and light the beacon", {"beacon-fire"}), Step(Goal::Befriend, "Stand still and let the wolf come to you", {"rill"})};
+		q.thanks = "Four winters she sat out there. She was waiting for the light, not for him."; q.change = "The beacon burns and the outer pier is open. Rill crosses the shallows and the salt bars as if they were dry.";
+		q.on = {Layer::BeaconLit}; q.off = {Layer::BeaconDark}; q.stop = "outer-pier";
+		q.mount = static_cast<int>(Mount::Rill); q.stands = At("beacon-wolf"); q.faces = 250.f; q.early = true;
+		defs.push_back(q);
+	}
+
 	stopDefs = {{"ferry-gate", "Ferry Gate", OnLand(0.f, 138.f, 0.1f), 90.f}, {"upper-step", "The Upper Step", OnLand(436.f, -1150.f, 0.1f), 180.f},
-		{"pass-cairn", "Path-keeper's Cairn", OnLand(1124.f, -140.f, 0.1f), 0.f}, {"bridge-head", "The Bridge Head", OnLand(1070.f, 896.f, 0.1f), 180.f}};
+		{"pass-cairn", "Path-keeper's Cairn", OnLand(1124.f, -140.f, 0.1f), 0.f}, {"bridge-head", "The Bridge Head", OnLand(1070.f, 896.f, 0.1f), 180.f}, {"outer-pier", "The Outer Pier", OnLand(-1094.f, 570.f, 0.1f), 220.f}};
 }
 
 const QuestDef* QuestLog::Def(const std::string& id) const { for (const QuestDef& d : defs) { if (d.id == id) { return &d; } } return nullptr; }
@@ -158,6 +176,7 @@ void QuestLog::Settle()
 			case Goal::Choose: met = prog->ending != Ending::None; break;
 			case Goal::Reach: met = d.id == "last-ferry" && (prog->quests[d.id].step == 0 ? prog->BossCount() > 0 : prog->Has(Boss::GateSculptor)); break;
 			case Goal::Clear: met = !s->targets.empty() && prog->cleared.count(s->targets[0]) > 0; break;
+			case Goal::Befriend: met = d.mount >= 0 && prog->Has(static_cast<Mount>(d.mount)); break;
 			default: break;
 			}
 			if (!met) { break; }
@@ -234,6 +253,14 @@ void QuestLog::Cleared(const std::string& encounter)
 		for (const std::string& id : s->targets) { if (id == encounter) { Collect(d, id); break; } }
 	}
 }
+void QuestLog::Befriended(const std::string& mount)
+{
+	for (const QuestDef& d : defs)
+	{
+		const QuestStep* s = Current(d.id);
+		if (s && s->goal == Goal::Befriend && s->targets[0] == mount) { Advance(d); }
+	}
+}
 void QuestLog::Beaten(Boss) { Settle(); }
 void QuestLog::BellRung()
 {
@@ -305,6 +332,13 @@ void QuestLog::Apply(World& w) const
 		for (const Layer l : d.on) { w.SetLayer(l, v); }
 		for (const Layer l : d.off) { w.SetLayer(l, !v); }
 	}
+	// Ropes that are cut stay cut, and a fire that is lit burns, while the animal still makes up its mind.
+	for (const char* id : {"snare", "beacon"})
+	{
+		const QuestDef* d = Def(id);
+		const QuestSave* s = State(id);
+		if (d && s && !s->done && s->step >= 2) { Both(d->on[0], d->off[0], true); }
+	}
 	// Pell's key opens the hall as soon as the race is won, so the roof itself can be reached for the second step.
 	const QuestSave* key = State("roof-key");
 	Both(Layer::RoofOpen, Layer::RoofShut, key && (key->done || key->step > 0));
@@ -346,6 +380,7 @@ std::vector<Vec3> QuestLog::Markers(const std::string& id) const
 		}
 		break;
 	case Goal::Choose: out.push_back(world->arenas[static_cast<int>(Boss::LastFerryman)].pos); break;
+	case Goal::Befriend: out.push_back(d->stands); break;
 	default: for (const std::string& t : s->targets) { if (!st.got.count(t)) { out.push_back(At(t)); } } break;
 	}
 	return out;

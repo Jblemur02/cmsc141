@@ -41,6 +41,7 @@ struct Model
 	Rot rot;
 	Vec3 scale{1.f, 1.f, 1.f};
 	Veil veil = Veil::None;
+	bool solid = false;              // the host gives it collision, as World::SetLoose does for the rules
 };
 
 /** Decides which characters and loose models are visible, and poses them. The host only mirrors these lists. */
@@ -51,16 +52,18 @@ public:
 	static constexpr int kHeroKey = 1;
 	static constexpr int kSisterKey = 2;
 	static constexpr int kSteedKey = 3;
+	static constexpr int kGuestKey = 4;
 	static constexpr int kFoeKey = 1000;
 	static constexpr int kThingKey = 100000;
 	static constexpr int kRoadKey = 300000;     // travellers, their horses and carts
 	static constexpr int kGhostKey = 1000000;
+	static constexpr int kMarkKey = 200000;     // marks and what elements raise, up to the first traveller
 	static constexpr float kFar = 9000.f;
 	static constexpr int kMostThings = 40;
 	std::vector<std::unique_ptr<Body>> bodies;
 	std::vector<Model> models;
 	/** Hooves that came down in the last Tick. */
-	struct Hoof { Vec3 pos; float force; float speed; bool wet; };
+	struct Hoof { Vec3 pos; float force; float speed; bool wet; Stuff on; Mount who; };
 	std::vector<Hoof> hooves;
 	/** Lights that somebody carries. */
 	std::vector<Vec3> lights;
@@ -72,6 +75,8 @@ public:
 	/** Call after Game::Tick with that frame's events still in place. */
 	void Tick(float dt, const Game& g);
 	const Body* Find(int key) const;
+	/** One rein, from the bit or the collar to the hands of the rider, or over the withers when nobody rides. `side` 0 left, 1 right. */
+	static void Rein(const HorseRig& h, int side, const Animator* rider, bool armed, Ribbon& out);
 	/** Two-sided cloth triangles for a scarf, in world space. */
 	static void Cloth(const Ribbon& r, MeshPart& out);
 
@@ -87,6 +92,8 @@ private:
 	void Strung(Body& b, const Vec3* fingers);
 	void Reed(const Game& g);
 	void Delta(const Game& g);
+	void Fieldworks(const Game& g);
+	const HorseRig* Animal(float dt, const Game& g, const Steed& s, int key);
 	int ghosts = 0;
 };
 } // namespace ab

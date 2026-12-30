@@ -7,7 +7,7 @@ namespace ab
 namespace
 {
 // Shares of the keys from kRoadKey on. Each group on the road has room for eight people.
-constexpr int kKeeper = 10000, kUnder = 20000, kPulls = 50000, kLoad = 100000, kFlame = 200000, kClue = 340000;
+constexpr int kKeeper = 10000, kUnder = 20000, kPulls = 50000, kLoad = 150000, kFlame = 200000, kClue = 340000;
 } // namespace
 
 /** A horse that is not hers, from the same stock as the caravan horse Flint. Returns it as it stands this frame, so that somebody can sit on it. */
@@ -23,7 +23,12 @@ const HorseRig& Cast::Horse(int key, int rider, const Vec3& pos, float yaw, cons
 	b.steed->Tick(dt, in, g.probe);
 	b.pose.pos = pos; b.pose.yaw = yaw; b.pose.vel = vel; b.rider = rider;
 	b.fade = Approach(b.fresh ? 0.f : b.fade, 1.f, dt * 4.f);
-	for (const HorseRig::Fall& f : b.steed->falls) { hooves.push_back({f.pos, f.force, Len2D(vel), g.duel.raining || g.WaterLevel(f.pos) > f.pos.z}); }
+	for (const HorseRig::Fall& f : b.steed->falls)
+	{
+		const float water = g.WaterLevel(f.pos);
+		const Stuff on = StuffAt(f.pos, 0u, water);
+		hooves.push_back({f.pos, f.force, Len2D(vel), g.duel.raining || water > f.pos.z, on == Stuff::Stone && g.duel.raining ? Stuff::Water : on, Mount::Flint});
+	}
 	return *b.steed;
 }
 

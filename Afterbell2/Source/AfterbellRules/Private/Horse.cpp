@@ -1,30 +1,10 @@
-#include "ab/Horse.h"
+#include "Builds.h"
 
 namespace ab
 {
 namespace
 {
 constexpr float kTurn = 2.f * kPi;
-/** Values at five paces: walk, trot, canter, gallop, full gallop. In between they blend. */
-struct Table
-{
-	float v[5];
-	float At(float pace) const
-	{
-		static const float keys[5] = {150.f, 400.f, 750.f, 1300.f, 1950.f};
-		if (pace <= keys[0]) { return v[0]; }
-		for (int i = 1; i < 5; ++i) { if (pace < keys[i]) { return Lerp(v[i - 1], v[i], (pace - keys[i - 1]) / (keys[i] - keys[i - 1])); } }
-		return v[4];
-	}
-};
-// Left fore, right fore, left hind, right hind: when each lands, as a share of the stride after the left hind.
-const Table kLand[4] = {{{0.25f, 0.50f, 0.32f, 0.36f, 0.38f}}, {{0.75f, 1.00f, 0.62f, 0.50f, 0.50f}}, {{0.f, 0.f, 0.f, 0.f, 0.f}}, {{0.50f, 0.50f, 0.30f, 0.14f, 0.12f}}};
-const Table kDuty{{0.62f, 0.42f, 0.31f, 0.205f, 0.168f}}, kReach{{165.f, 250.f, 330.f, 500.f, 655.f}};
-const Table kLiftFore{{13.f, 23.f, 30.f, 42.f, 50.f}}, kLiftHind{{10.f, 17.f, 22.f, 30.f, 35.f}}, kFoldFore{{46.f, 62.f, 70.f, 84.f, 90.f}}, kFoldHind{{34.f, 46.f, 50.f, 58.f, 62.f}};
-const Table kBob{{0.f, 0.f, 4.5f, 6.f, 5.5f}}, kBobAt{{0.92f, 0.92f, 0.93f, 0.85f, 0.84f}}, kBounce{{1.1f, 3.8f, 0.f, 0.f, 0.f}};
-const Table kPitch{{0.f, 0.f, 5.f, 3.8f, 3.2f}}, kPitchAt{{0.08f, 0.08f, 0.08f, 0.05f, 0.05f}}, kFlex{{0.f, 0.f, 3.f, 5.f, 6.f}};
-const Table kNeck{{-6.f, 5.f, 1.f, -12.f, -20.f}}, kNose{{2.f, -4.f, 2.f, 12.f, 18.f}}, kNod{{0.f, 0.f, 4.f, 5.f, 5.f}}, kNodTwice{{3.4f, 0.8f, 0.f, 0.f, 0.f}};
-
 float Frac(float v) { return v - std::floor(v); }
 Mat3 Pitch(float p) { return Mat3::From({p, 0.f, 0.f}); }
 Frame3 Along(const Vec3& at, const Vec3& to, const Vec3& up)
@@ -65,14 +45,9 @@ const char* HorseBoneName(int i)
 		"FemurL", "TibiaL", "ShankL", "AnkleL", "HindL", "FemurR", "TibiaR", "ShankR", "AnkleR", "HindR"};
 	return i >= 0 && i < kHorseBones ? n[i] : "";
 }
-const HorseShape& GetShape(Mount)
-{
-	static const HorseShape horse;
-	return horse;
-}
-float HorseRig::Duty(float pace) { return kDuty.At(pace); }
-float HorseRig::Reach(float pace) { return kReach.At(pace); }
-float HorseRig::Lead(float pace) { return kLand[0].At(pace); }
+float HorseRig::Duty(float pace, Mount m) { return GetBuild(m).duty.At(pace); }
+float HorseRig::Reach(float pace, Mount m) { return GetBuild(m).reach.At(pace); }
+float HorseRig::Lead(float pace, Mount m) { return GetBuild(m).land[0].At(pace); }
 
 const std::array<Frame3, kHorseBones>& HorseRig::Standing(Mount m)
 {
@@ -90,8 +65,9 @@ void HorseRig::Reset(Mount m)
 	who = m;
 	for (Vec3& v : planted) { v.x = 1e9f; }
 	const HorseShape& S = GetShape(m);
+	const Build& K = GetBuild(m);
 	tail[0] = S.dock;
-	for (int i = 1; i < 6; ++i) { tail[i] = tail[i - 1] + Norm(i == 1 ? Vec3(-0.34f, 0.f, -0.94f) : Vec3(-0.05f, 0.f, -1.f)) * S.tail; }
+	for (int i = 1; i < 6; ++i) { tail[i] = tail[i - 1] + Norm(i == 1 ? K.tailRest - Vec3(0.04f, 0.f, -0.01f) : S.tail < 10.f ? K.tailRest : Vec3(-0.05f, 0.f, -1.f)) * S.tail; }
 	for (int i = 0; i < 6; ++i) { was[i] = tail[i]; }
 	Foot f[4];
 	for (int i = 0; i < 4; ++i) { f[i].toe = Side(i < 2 ? S.fore[6] : S.hind[5], i % 2 == 1); }
@@ -102,6 +78,7 @@ void HorseRig::Reset(Mount m)
 void HorseRig::Solve(const Trunk& t, const Foot (&f)[4], const float (&neck)[4], const Vec3& look, float ears, float jaw)
 {
 	const HorseShape& S = GetShape(who);
+	const Build& K = GetBuild(who);
 	const Mat3 roll = Mat3::From({0.f, 0.f, t.roll});
 	Frame3& loin = B(HB::Loin); Frame3& pelvis = B(HB::Pelvis); Frame3& chest = B(HB::Chest);
 	loin.m = roll * Pitch(t.pitch); loin.pos = roll.Apply(S.loin + Vec3(t.fore, 0.f, t.bob));
@@ -118,7 +95,7 @@ void HorseRig::Solve(const Trunk& t, const Foot (&f)[4], const float (&neck)[4],
 		D = D * Mat3::From({neck[i] + look.y * 0.25f, look.x * 0.25f, i == 3 ? look.z : 0.f});
 		const Mat3 rest = Along(knots[i], knots[i + 1], sky).m;
 		bones[static_cast<size_t>(static_cast<int>(HB::Neck1) + i)] = {D * rest, P};
-		bones[static_cast<size_t>(static_cast<int>(HB::Mane1) + i)] = {D * rest * Mat3::From({-0.55f * mane[i], 0.f, mane[i]}), P + D.Apply(S.mane[i] - knots[i])};
+		bones[static_cast<size_t>(static_cast<int>(HB::Mane1) + i)] = {D * rest * Mat3::From({-0.55f * K.hair * mane[i], 0.f, K.hair * mane[i]}), P + D.Apply(S.mane[i] - knots[i])};
 		if (i < 3) { P = P + D.Apply(knots[i + 1] - knots[i]); }
 	}
 	B(HB::Jaw) = {D * Pitch(-jaw), P + D.Apply(S.jaw - S.head)};
@@ -128,7 +105,7 @@ void HorseRig::Solve(const Trunk& t, const Foot (&f)[4], const float (&neck)[4],
 		B(i ? HB::EarR : HB::EarL) = {D * Mat3::From({ears, flick * (i ? 24.f : -24.f), 0.f}), P + D.Apply(Side(S.ear, i == 1) - S.head)};
 	}
 	const Frame3 here = Place();
-	const Vec3 lift = pelvis.m.Apply(Vec3(-0.6f, 0.f, 0.8f));
+	const Vec3 lift = pelvis.m.Apply(K.tailUp);
 	for (int i = 0; i < 5; ++i) { bones[static_cast<size_t>(static_cast<int>(HB::Tail1) + i)] = Along(here.Inv(tail[i]), here.Inv(tail[i + 1]), lift); }
 
 	for (int i = 0; i < 4; ++i)
@@ -163,7 +140,7 @@ void HorseRig::Solve(const Trunk& t, const Foot (&f)[4], const float (&neck)[4],
 			const float l1 = Dist(q[1], q[0]), l2 = Dist(q[2], q[1]), l3 = Dist(q[3], q[2]), want = Dist(fetlock, hip);
 			const auto Corner = [](const Vec3& a, const Vec3& at_, const Vec3& c) { return std::acos(Clamp(Dot(Norm(a - at_), Norm(c - at_)), -1.f, 1.f)) / kDeg; };
 			const float knee0 = Corner(q[0], q[1], q[2]), hock0 = Corner(q[1], q[2], q[3]);
-			float lo = 38.f, hi = 164.f, low = 0.f;
+			float lo = K.shut, hi = K.open, low = 0.f;
 			for (int k = 0; k < 16; ++k)
 			{
 				const float s = (lo + hi) * 0.5f, h = std::min(hock0 + (s - knee0) * 0.92f, 175.f);
@@ -184,6 +161,7 @@ void HorseRig::Solve(const Trunk& t, const Foot (&f)[4], const float (&neck)[4],
 void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 {
 	const HorseShape& S = GetShape(who);
+	const Build& K = GetBuild(who);
 	falls.clear();
 	slid = 0.f;
 	dt = Clamp(dt, 0.f, 0.05f);
@@ -197,7 +175,7 @@ void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 	const float pace = std::max(in.pace, 0.f), step = std::max({pace, std::fabs(in.turn) * 1.15f, std::fabs(in.side)});
 	const float quick = Smooth(500.f, 1900.f, pace);
 	go = Damp(go, in.grounded ? Smooth(14.f, 70.f, step) : go, 12.f, dt);
-	const float reach = kReach.At(step), duty = kDuty.At(step), beat = step / reach;   // strides per second
+	const float reach = K.reach.At(step), duty = K.duty.At(step), beat = step / reach;   // strides per second
 	if (in.grounded) { phase = Frac(phase + beat * dt); }
 	up = Damp(up, in.grounded ? 0.f : 1.f, in.grounded ? 14.f : 18.f, dt);
 	if (!in.grounded) { air += dt; fell = in.rise; }
@@ -208,8 +186,8 @@ void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 			// The fore feet meet the ground first.
 			squashV -= Clamp(-fell * 0.16f, 40.f, 190.f);
 			// The body eases into the new beat instead of snapping to it.
-			skew += phase - kLand[0].At(step); skew -= std::round(skew);
-			phase = kLand[0].At(step);
+			skew += phase - K.land[0].At(step); skew -= std::round(skew);
+			phase = K.land[0].At(step);
 			for (int i = 0; i < 2; ++i) { falls.push_back({Place().Apply(Side(S.fore[6], i == 1)), 1.f, i}); }
 		}
 		air = 0.f;
@@ -219,7 +197,7 @@ void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 	skew = Damp(skew, 0.f, 6.f, dt);
 	brake = Damp(brake, in.braking && pace > 80.f && in.grounded ? 1.f : 0.f, 9.f, dt);
 	lean = Damp(lean, Clamp(std::atan(pace * in.turn * kDeg / 980.f) / kDeg * 0.30f + in.side * 0.012f, -15.f, 15.f), 7.f, dt);
-	bend = Damp(bend, Clamp(in.turn * 0.17f, -24.f, 24.f), 7.f, dt);
+	bend = Damp(bend, Clamp(in.turn * 0.17f, -24.f, 24.f) * K.bend, 7.f, dt);
 	rear = std::max(0.f, rear - dt);
 	const float r01 = 1.f - rear / 1.25f, high = rear > 0.f ? Smooth(0.f, 0.36f, r01) * (1.f - Smooth(0.52f, 0.97f, r01)) : 0.f;
 
@@ -231,12 +209,12 @@ void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 	for (int i = 0; i < 4; ++i)
 	{
 		const bool front = i < 2, right = i % 2 == 1;
-		const float u = Frac(phase - kLand[i].At(step) + 1e-5f);
+		const float u = Frac(phase - K.land[i].At(step) + 1e-5f);
 		Vec3 home = Side(front ? S.fore[6] : S.hind[5], right);
-		home.y *= 1.f - 0.38f * quick; home.x += front ? -4.f * go : 2.f * go;
+		home.y *= 1.f - K.narrow * quick; home.x += front ? -4.f * go : 2.f * go;
 		// How far the ground runs away under this foot while it stands. In a turn the outer feet cover more.
 		Vec3 run{(pace - spin * home.y) * duty * period, (in.side + spin * home.x) * duty * period, 0.f};
-		const float longest = front ? 116.f : 120.f;
+		const float longest = K.step[front ? 0 : 1];
 		if (Len(run) > longest) { run = run * (longest / Len(run)); }
 		run = run * go;
 		const float fast = Smooth(300.f, 1500.f, step);
@@ -245,15 +223,15 @@ void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 			const float s = u / duty;
 			share[i] = s;
 			f[i].toe = home + run * (0.5f - s);
-			f[i].hoof = go * Smooth(0.60f, 1.f, s) * Lerp(18.f, 44.f, fast);
-			f[i].sink = go * std::sin(s * kPi) * Lerp(4.f, front ? 21.f : 17.f, fast);
+			f[i].hoof = go * Smooth(0.60f, 1.f, s) * Lerp(K.roll[0], K.roll[1], fast);
+			f[i].sink = go * std::sin(s * kPi) * Lerp(K.sink[0], K.sink[front ? 1 : 2], fast);
 		}
 		else
 		{
-			const float w = (u - duty) / (1.f - duty), end = Lerp(18.f, 44.f, fast);
+			const float w = (u - duty) / (1.f - duty), end = Lerp(K.roll[0], K.roll[1], fast);
 			share[i] = -1.f;
-			f[i].toe = home + run * (0.5f * Swing(w)) + Vec3(0.f, 0.f, go * (front ? kLiftFore : kLiftHind).At(step) * std::pow(std::sin(kPi * w), 0.85f));
-			const float peak = (front ? kFoldFore : kFoldHind).At(step) * Smooth(0.f, 0.26f, w) * (1.f - Smooth(0.44f, 0.84f, w));
+			f[i].toe = home + run * (0.5f * Swing(w)) + Vec3(0.f, 0.f, go * (front ? K.liftFore : K.liftHind).At(step) * std::pow(std::sin(kPi * w), 0.85f));
+			const float peak = (front ? K.foldFore : K.foldHind).At(step) * Smooth(0.f, 0.26f, w) * (1.f - Smooth(0.44f, 0.84f, w));
 			f[i].hoof = go * (std::max(end * (1.f - Smooth(0.f, 0.4f, w)), peak) - 9.f * Smooth(0.62f, 0.86f, w) * (1.f - Smooth(0.92f, 1.f, w)));
 		}
 		if (probe && in.grounded)
@@ -275,17 +253,17 @@ void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 	Trunk t;
 	const auto Wave = [&](float at_, float times = 1.f) { return std::cos(kTurn * times * (phase + skew - at_)); };
 	const float breath = std::sin(clock * 1.5f), still = 1.f - go;
-	t.bob = go * (kBob.At(step) * Wave(kBobAt.At(step)) + kBounce.At(step) * Wave(0.46f, 2.f) - 2.5f * quick) + squash + breath * 0.4f * still + (fore + hind) * 0.5f - 7.f * brake;
-	t.pitch = go * (kPitch.At(step) * Wave(kPitchAt.At(step)) + 0.7f * (1.f - Smooth(200.f, 400.f, step)) * Wave(0.1f, 2.f)) + slope * 0.9f + 5.5f * brake;
-	t.flex = go * kFlex.At(step) * Wave(0.90f) + 4.f * brake - squash * 0.12f;
+	t.bob = go * (K.bob.At(step) * Wave(K.bobAt.At(step)) + K.bounce.At(step) * Wave(0.46f, 2.f) - 2.5f * quick) + squash + breath * 0.4f * still + (fore + hind) * 0.5f - 7.f * brake;
+	t.pitch = go * (K.pitch.At(step) * Wave(K.pitchAt.At(step)) + 0.7f * (1.f - Smooth(200.f, 400.f, step)) * Wave(0.1f, 2.f)) + slope * 0.9f + 5.5f * brake;
+	t.flex = go * K.flex.At(step) * Wave(K.flexAt.At(step)) + 4.f * brake - squash * 0.12f;
 	t.roll = lean;
 	const float rise = Clamp(fell / 700.f, -1.f, 1.f), climb = rise * 0.5f + 0.5f;
-	t.pitch += up * Lerp(-13.f, 17.f, climb); t.flex += up * Lerp(5.f, -4.f, climb);
+	t.pitch += up * Lerp(K.leapDown, K.leapUp, climb); t.flex += up * Lerp(5.f, -4.f, climb);
 	if (high > 0.f)
 	{
 		// Up on the hind legs: the trunk turns about the hips.
-		t.pitch += 33.f * high;
-		const Vec3 hip = S.hind[0] - Vec3(0.f, S.hind[0].y, 0.f), moved = hip + Pitch(33.f * high).Apply(S.loin - hip) - S.loin;
+		t.pitch += K.rear * high;
+		const Vec3 hip = S.hind[0] - Vec3(0.f, S.hind[0].y, 0.f), moved = hip + Pitch(K.rear * high).Apply(S.loin - hip) - S.loin;
 		t.fore += moved.x - 4.f * high; t.bob += moved.z - 9.f * high;
 	}
 	if (up > 0.01f || high > 0.01f)
@@ -300,9 +278,9 @@ void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 			if (w <= 0.f) { continue; }
 			Vec3 at_ = Side(front ? S.fore[6] : S.hind[5], right);
 			float hoof;
-			if (front && high > 0.f) { const float paw = std::sin(clock * 9.f + (right ? 0.f : 2.4f)); at_ += Vec3(6.f + 12.f * paw, 0.f, 46.f + 14.f * paw); hoof = 70.f - 14.f * paw; }
-			else if (front) { at_ += Mix(Vec3(34.f, 0.f, 5.f), Vec3(4.f + (right ? 7.f : 0.f), 0.f, 50.f), climb); hoof = Lerp(-4.f, 82.f, climb); }
-			else { at_ += Mix(Vec3(12.f, 0.f, 34.f), Vec3(-50.f + (right ? 8.f : 0.f), 0.f, 15.f), climb); hoof = Lerp(34.f, 56.f, climb); }
+			if (front && high > 0.f) { const float paw = std::sin(clock * 9.f + (right ? 0.f : 2.4f)); at_ += Vec3(6.f + 12.f * paw, 0.f, 46.f + 14.f * paw) * K.size; hoof = 70.f - 14.f * paw; }
+			else if (front) { at_ += Mix(K.reachDown, K.tuckFore + Vec3(right ? 7.f : 0.f, 0.f, 0.f), climb); hoof = Lerp(-4.f, K.foldUp, climb); }
+			else { at_ += Mix(K.gather, K.trail + Vec3(right ? 8.f : 0.f, 0.f, 0.f), climb); hoof = Lerp(K.foldDown, K.foldTrail, climb); }
 			f[i].toe = Mix(f[i].toe, mid + loin.Apply(at_ - S.loin), w); f[i].hoof = Lerp(f[i].hoof, hoof, w); f[i].sink *= 1.f - w;
 		}
 	}
@@ -313,16 +291,16 @@ void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 	{
 		const Vec3 d = turned.Inv(in.mind - in.pos);
 		const float side = DirYaw(d);
-		if (std::fabs(side) < 125.f) { want = Clamp(side, -78.f, 78.f); look = Clamp(std::atan2(in.mind.z - in.pos.z - 175.f, std::max(Len2D(d), 60.f)) / kDeg, -22.f, 14.f); }
+		if (std::fabs(side) < 125.f) { want = Clamp(side, -78.f, 78.f); look = Clamp(std::atan2(in.mind.z - in.pos.z - K.look, std::max(Len2D(d), 60.f)) / kDeg, -22.f, 14.f); }
 	}
 	else if (go < 0.2f) { want = 16.f * std::sin(clock * 0.31f) + 9.f * std::sin(clock * 0.83f); }
 	gaze = Damp(gaze, want, 3.2f, dt); nod = Damp(nod, look, 3.f, dt);
 	const float toss = still * std::max(0.f, std::sin(clock * 0.47f) - 0.965f) * 28.f * std::sin(clock * 8.f);
-	const float wave = go * (kNod.At(step) * -Wave(0.55f) + kNodTwice.At(step) * Wave(0.30f, 2.f));
-	const float carry = go * kNeck.At(step) + 10.f * brake + 9.f * high - 7.f * up * (1.f - climb) + 8.f * up * climb + breath * 0.8f * still - slope * 0.35f - (in.ridden ? 0.f : 3.f * still);
-	const float neck[4] = {carry * 0.50f + wave * 0.5f, carry * 0.32f + wave * 0.3f + toss * 6.f, carry * 0.18f + wave * 0.2f, go * kNose.At(step) - carry * 0.35f - wave * 0.6f - 11.f * brake - 36.f * high + toss * 14.f};
+	const float wave = go * (K.nod.At(step) * -Wave(0.55f) + K.nodTwice.At(step) * Wave(0.30f, 2.f));
+	const float carry = go * K.neck.At(step) + 10.f * brake + 9.f * high - 7.f * up * (1.f - climb) + 8.f * up * climb + breath * 0.8f * still - slope * 0.35f - (in.ridden ? 0.f : 3.f * still);
+	const float neck[4] = {carry * 0.50f + wave * 0.5f, carry * 0.32f + wave * 0.3f + toss * 6.f, carry * 0.18f + wave * 0.2f, go * K.nose.At(step) - carry * 0.35f - wave * 0.6f - 11.f * brake - 36.f * high + toss * 14.f};
 	const Vec3 turn{gaze + bend, nod, 0.f};
-	const float ears = -34.f * quick - 22.f * brake - 30.f * high + 5.f * breath * still, jaw = 5.f * brake + 9.f * high + 2.5f * quick;
+	const float ears = -K.ears * quick - 22.f * brake - 30.f * high + 5.f * breath * still, jaw = 5.f * brake + 9.f * high + 2.5f * quick;
 
 	// Mane: lifted by speed, thrown by every stride.
 	for (int i = 0; i < 4; ++i)
@@ -335,15 +313,15 @@ void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 	// Tail: a hanging chain that the dock lifts with speed. Air holds it back, the legs keep it out.
 	{
 		const Frame3 here = Place(), pelvis = here * B(HB::Pelvis);
-		const Vec3 dock = pelvis.Apply(S.dock - S.pelvis), out = pelvis.m.Apply(Norm(Mix(Vec3(-0.30f, 0.f, -0.95f), Vec3(-0.93f, 0.f, -0.10f), Clamp01(0.75f * quick + 0.24f * go + 0.5f * high + 0.4f * up))));
+		const Vec3 dock = pelvis.Apply(S.dock - S.pelvis), out = pelvis.m.Apply(Norm(Mix(K.tailRest, K.tailFly, Clamp01(0.75f * quick + 0.24f * go + 0.5f * high + 0.4f * up))));
 		// Hair keeps up with the horse, and the air it moves through drags it back, more so the faster she goes.
 		const Vec3 lead = jumped || dt <= 0.f ? Vec3() : dock - tail[0];
-		const float hold = std::exp(-4.5f * dt), air_ = std::exp(-(0.55f + 0.0007f * pace) * dt), swish = still * Smooth(0.55f, 0.8f, std::sin(clock * 0.9f)) * std::sin(clock * 5.5f) * 620.f;
+		const float hold = std::exp(-4.5f * dt), air_ = std::exp(-(0.55f + 0.0007f * pace) * dt), swish = still * Smooth(0.55f, 0.8f, std::sin(clock * 0.9f)) * std::sin(clock * 5.5f) * 620.f * K.tailWild;
 		for (int i = 1; i < 6; ++i)
 		{
 			const Vec3 v = (lead + (tail[i] - was[i] - lead) * hold) * air_;
 			was[i] = tail[i];
-			tail[i] += v + (Vec3(0.f, 0.f, -640.f) + pelvis.m.y * (swish + quick * 420.f * std::sin(clock * 9.f + static_cast<float>(i))) + Vec3(0.f, 0.f, quick * 260.f * std::sin(clock * 12.f + static_cast<float>(i) * 1.3f))) * (dt * dt);
+			tail[i] += v + (Vec3(0.f, 0.f, -640.f) + pelvis.m.y * (swish + quick * 420.f * K.tailWild * std::sin(clock * 9.f + static_cast<float>(i))) + Vec3(0.f, 0.f, quick * 260.f * K.tailWild * std::sin(clock * 12.f + static_cast<float>(i) * 1.3f))) * (dt * dt);
 		}
 		tail[0] = was[0] = dock;
 		for (int k = 0; k < 8; ++k)
@@ -352,18 +330,20 @@ void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 			{
 				const Vec3 d = tail[i] - tail[i - 1];
 				const float l = Len(d), e = (l - S.tail) / std::max(l, 0.01f);
-				if (i == 1) { tail[i] = Mix(tail[i] - d * e, dock + out * S.tail, 0.30f); }
+				if (i == 1) { tail[i] = Mix(tail[i] - d * e, dock + out * S.tail, K.tailHold); }
 				else { tail[i - 1] += d * (e * 0.4f); tail[i] -= d * (e * 0.6f); }
 				Vec3 q = pelvis.Inv(tail[i]);
 				const float wall = S.dock.x - S.pelvis.x - 5.f - (i > 2 ? 3.f : 0.f);
 				if (q.x > wall) { q.x = wall; tail[i] = pelvis.Apply(q); }
+				// A stump or a brush stands by itself: every link leans towards where the root points.
+				if (K.tailStiff > 0.f) { tail[i] = Mix(tail[i], dock + out * (S.tail * static_cast<float>(i)) + pelvis.m.y * (std::sin(clock * 7.f) * still * Smooth(0.6f, 0.9f, std::sin(clock * 0.7f)) * 0.5f * static_cast<float>(i)), K.tailStiff); }
 				tail[i].z = std::max(tail[i].z, in.pos.z + 4.f);
 			}
 			tail[0] = dock;
 		}
 		// The links must end up as long as the bones they carry.
 		for (int i = 1; i < 6; ++i) { tail[i] = tail[i - 1] + Norm(tail[i] - tail[i - 1], out) * S.tail; }
-		const Vec3 raise = B(HB::Pelvis).m.Apply(Vec3(-0.6f, 0.f, 0.8f));
+		const Vec3 raise = B(HB::Pelvis).m.Apply(K.tailUp);
 		for (int i = 0; i < 5; ++i) { bones[static_cast<size_t>(static_cast<int>(HB::Tail1) + i)] = Along(here.Inv(tail[i]), here.Inv(tail[i + 1]), raise); }
 	}
 
