@@ -80,6 +80,9 @@ struct Try : Rig
 		const auto Wait = [this](const char* id, const Vec3& at, std::vector<Foe> foes) { Encounter e; e.id = e.name = id; e.region = Region::OchreExpanse; e.pos = at; e.foes = std::move(foes); world.encounters.push_back(e); };
 		Wait("try-ambush", P(17.f, 9.f), {Foe::Watchman, Foe::Watchman}); Wait("try-quarry", P(75.f, 20.f), {Foe::Hound});
 		Wait("try-pack", P(-60.f, -40.f), {Foe::Hound, Foe::Hound}); Wait("try-thieves", P(60.f, -40.f), {Foe::Watchman}); Wait("try-pilgrims", P(60.f, 50.f), {Foe::Dummy});
+		// A bed of reeds to lie down in. The game counts them when it is set up.
+		Placement bed; bed.piece = Piece::Reeds; bed.pos = P(-40.f, -30.f); world.items.push_back(bed);
+		std::string error; CHECK(g.Setup(&world, &world, ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), error));
 		g.quests.more.push_back(Bench);
 		Fresh();
 	}
@@ -130,6 +133,7 @@ void Carrying(Try& r)
 	r.Teleport(g.stride.pos + Vec3(0.f, 0.f, 1500.f)); r.Run(2.5f);
 	CHECKM(g.quests.hands.empty() && r.Told("In pieces") && Dist2D(r.world.FindThing("try-jar")->pos, jar) < 20.f && r.Got("try-carry") == 0, "%s", "the fall does not break it");
 	CHECK(g.phase == Phase::Play && r.Reload() && Dist2D(r.world.FindThing("try-box")->pos, other) < 20.f);
+	CHECKM(Dist2D(r.world.FindThing("try-jar")->pos, jar) < 20.f, "%s", "after a load the new one lies where the broken one was set down");
 	// The saddle: it is put down, not dropped.
 	CHECK(r.Touch("try-jar", Verb::Lift)); r.said.clear();
 	for (int k = 0; k < 4 && !g.Riding(); ++k) { Pad p; p.mount = true; r.Tick(p); r.Run(2.f); if (g.steed.Out() && !g.Riding()) { r.Go(g.steed.pos, 6.f, [&] { return g.steed.Near(g.stride.pos); }); } }
@@ -229,6 +233,13 @@ void Escorting(Try& r)
 	CHECKM(r.Told("last milestone") && ran && worst < 60.f, "nobody hurts him: %.0f left", worst);
 	CHECK(g.quests.Active("try-escort") && Along() == 2);
 	for (int i = 0; i < 600; ++i) { r.Tick(); if (Dist2D(Him(), P(0.f, 0.f)) < 300.f) { break; } }
+	// They came for him. When Ren lies in the reeds and nobody can see Ren, they do not go and look, but stay with him.
+	const auto Upon = [&] { bool one = false; for (const Fighter& f : g.duel.foes) { one = one || (f.Alive() && f.aware && f.encounter >= 0 && Dist2D(f.pos, Him()) < 900.f); } return one; };
+	r.Teleport(P(-3.f, 3.f)); r.Run(1.f); r.said.clear(); CHECK(Beside(30.f, Upon));
+	r.Teleport(P(-40.f, -30.f)); r.Run(0.3f); { Pad p; p.slide = true; r.Tick(p); } r.Run(0.5f); CHECK(g.covered);
+	const float alone = r.time; for (int i = 0; i < 60 * 25 && !r.Told("last milestone"); ++i) { r.Tick(); }
+	CHECKM(r.Told("last milestone") && g.covered, "for %.0f s they leave him alone", r.time - alone);
+	r.Teleport(P(0.f, 3.f)); for (int i = 0; i < 600; ++i) { r.Tick(); if (Dist2D(Him(), P(0.f, 0.f)) < 300.f) { break; } }
 	// This time Ren does something about it.
 	CHECK(r.Out("try-ambush") == 2 || (r.Teleport(P(0.f, 3.f)), r.Run(1.f), true));
 	const auto Fought = [&] { if (r.Foes()) { r.Weaken(); r.Fight(); } return g.quests.Done("try-escort"); };
