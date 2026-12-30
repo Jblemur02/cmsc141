@@ -69,6 +69,24 @@ int main()
 	CHECK(g.prog.Points() == points && g.book.Count() == owned && g.prog.Rung(Region::Crownreach));
 	CHECK(g.duel.hero.slots[1] == Weapon::TollGlaive && g.prog.quests["last-ferry"].step == 2);
 	CHECK(g.SaveText() == text);
+	// A save from before a block or a wall came to stand where he waited. He wakes at his shrine and can walk away from it, not inside the stone.
+	{
+		int walls = 0;
+		for (const Placement& p : r.world.items)
+		{
+			if (p.piece != Piece::Terrace || p.pos.y > kFarShore || walls == 3) { continue; }
+			const Vec3 in = p.pos - Vec3(0.f, 0.f, 200.f);
+			if (r.world.Free(in, 14.f, 70.f) || r.world.MeshHeight(in.x, in.y) > in.z - 40.f) { continue; }
+			Rig old; ++walls;
+			CHECK(old.g.LoadGame(text, "", err));
+			old.g.prog.safe = in;
+			const std::string stale = old.g.SaveText();
+			CHECK(old.g.LoadGame(stale, "", err)); old.Run(0.5f);
+			const Vec3 woke = old.g.stride.pos;
+			CHECKM(r.world.Free(woke + Vec3(0.f, 0.f, 14.f), 30.f, 160.f) && old.g.stride.grounded && Dist2D(woke, r.world.FindThing(old.g.prog.rest)->pos) < 600.f, "he wakes in the wall at %.0f %.0f %.0f", woke.x / 100, woke.y / 100, woke.z / 100);
+		}
+		CHECKM(walls == 3, "%d walls tried", walls);
+	}
 	r.Run(2.f);
 	CHECK(!g.duel.boss.Active());
 	// A rematch pays experience only.

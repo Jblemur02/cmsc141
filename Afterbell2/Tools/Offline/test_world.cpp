@@ -66,7 +66,9 @@ int main(int argc, char** argv)
 			const float g = w.Ground(at + Vec3(0.f, 0.f, 60.f), 300.f);
 			CHECKM(std::fabs(g - at.z) < 40.f && w.Free({at.x, at.y, g + 14.f}, 34.f, 1500.f), "the travel stop %s lies at %.0f, ground %.0f, or has something over it", id.c_str(), at.z, g);
 		};
-		const QuestLog log;
+		QuestLog log; Progress none;
+		log.Bind(&w, &none, &w);
+		CHECKM(log.stopDefs.size() >= 4, "%zu travel stops", log.stopDefs.size());
 		for (const Stop& s : log.stopDefs) { Open(s.id, s.pos); }
 	}
 	// Retaining blocks are heavy: their foot reaches the ground, or another block below.
@@ -110,14 +112,16 @@ int main(int argc, char** argv)
 		const std::bitset<static_cast<size_t>(kLayers)> day = w.layers;
 		ShowAll(w);
 		int people[2] = {}, walkers[2] = {}, animals = 0;
+		const Drawn drawn(w);
 		for (const Thing& t : w.things)
 		{
 			const bool cat = t.kind == ThingKind::Relic && t.text == "cat";
 			if (!cat && t.kind != ThingKind::Resident && t.kind != ThingKind::LostSpirit && t.kind != ThingKind::Evacuee && t.kind != ThingKind::Chorister) { continue; }
 			const size_t side = t.pos.y < kFarShore ? 0 : 1;
 			++people[side]; walkers[side] += t.path.size() > 1 ? 1 : 0; animals += cat || (t.look >= 20 && t.look <= 22) ? 1 : 0;
-			const std::string bad = Trouble(w, t);
+			const std::string bad = Trouble(w, t), through = bad.empty() ? drawn.Through(w, t) : "";
 			CHECKM(bad.empty(), "%s %s", t.id.c_str(), bad.c_str());
+			CHECKM(through.empty(), "%s %s", t.id.c_str(), through.c_str());
 		}
 		CHECKM(people[0] > 140 && people[1] > 80 && walkers[0] > 70 && walkers[1] > 40 && animals > 12, "%d and %d people, %d and %d of them walk, %d animals", people[0], people[1], walkers[0], walkers[1], animals);
 		w.layers = day;
@@ -128,9 +132,10 @@ int main(int argc, char** argv)
 		const std::bitset<static_cast<size_t>(kLayers)> day = w.layers;
 		ShowAll(w);
 		float metres[2] = {};
+		const Drawn drawn(w);
 		const auto Drive = [&](const std::string& name, const std::vector<Vec3>& way, bool deck = false)
 		{
-			for (const Vec3& p : Stuck(w, way, deck)) { CHECKM(false, "%s is blocked at (%.1f, %.1f) m", name.c_str(), p.x / 100, p.y / 100); }
+			for (const Vec3& p : Stuck(w, way, deck, &drawn)) { CHECKM(false, "%s is blocked at (%.1f, %.1f) m", name.c_str(), p.x / 100, p.y / 100); }
 			for (size_t i = 0; i + 1 < way.size(); ++i) { metres[way[i].y < kFarShore ? 0 : 1] += Dist2D(way[i], way[i + 1]) / kM; }
 		};
 		for (size_t k = 0; k < w.roads.size(); ++k) { Drive("road " + std::to_string(k), w.roads[k]); }

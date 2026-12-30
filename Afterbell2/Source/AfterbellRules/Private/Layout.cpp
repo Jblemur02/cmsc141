@@ -593,7 +593,15 @@ void Maker::White()
 	SetArena(Boss::MuteChoir, 1625.f, -190.f, 20.f, 180.f, 1592.f, -204.f);
 	for (const float s : {-1.f, 1.f}) { for (int i = 0; i < 3; ++i) { w.Put(Piece::Lamp, 1608.f + 14.f * static_cast<float>(i), -190.f + s * 23.f); } }
 	w.Put(Piece::Pagoda, 1530.f, -212.f, 200.f); w.Put(Piece::TeaHouse, 1536.f, -280.f, 90.f); w.Put(Piece::HouseTall, 1473.f, -299.f, 137.f); w.Put(Piece::HouseLow, 1466.f, -262.f, 0.f); w.Put(Piece::HouseLow, 1510.f, -298.f, 90.f); w.Put(Piece::HouseTower, 1490.f, -298.f, 90.f);
-	for (int i = 0; i < 30; ++i) { const float a = rng.R(0.f, 360.f), d = rng.R(20.f, 62.f); const float x = 1500.f + d * std::cos(a * kDeg), y = -250.f + d * std::sin(a * kDeg); if (std::fabs(x - 1500.f) > 9.f && std::fabs(y + 250.f) > 6.f) { w.Put(Piece::SnowDrift, x, y, a, -0.1f, {rng.R(0.6f, 1.4f), 1.f, rng.R(0.5f, 1.f)}); } }
+	for (int i = 0; i < 30; ++i)
+	{
+		const float a = rng.R(0.f, 360.f), d = rng.R(20.f, 62.f);
+		Vec3 p = Vec3(1500.f, -250.f, 0.f) * kM + YawDir(a) * (d * kM);
+		if (std::fabs(p.x / kM - 1500.f) <= 9.f || std::fabs(p.y / kM + 250.f) <= 6.f) { continue; }
+		// The village keeps its roads open: whatever the wind lays there is cleared to the side.
+		for (const std::vector<Vec3>& r : w.roads) { for (size_t k = 0; k + 1 < r.size(); ++k) { Vec3 on, b; const float off = SegSeg(Flat(r[k]), Flat(r[k + 1]), p, p, on, b); if (off < 3.5f * kM && off > 1.f) { p = on + (p - on) * (6.f * kM / off); } } }
+		w.Put(Piece::SnowDrift, p.x / kM, p.y / kM, a, -0.1f, {rng.R(0.6f, 1.4f), 1.f, rng.R(0.5f, 1.f)});
+	}
 	const float crag[5][3] = {{1560.f, -350.f, 40.f}, {1400.f, -170.f, 160.f}, {1690.f, -280.f, 210.f}, {1580.f, -110.f, 300.f}, {1350.f, -320.f, 90.f}};
 	for (int i = 0; i < 5; ++i)
 	{

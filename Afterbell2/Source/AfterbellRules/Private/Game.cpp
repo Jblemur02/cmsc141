@@ -120,9 +120,9 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	duel.Rest();
 	duel.hero.heals += quests.ExtraHeals();
 	duel.hero.act = Act::Free;
-	// Where nothing holds her up any more she wakes at the shrine she rested at, and not at the far end of the world.
+	// Where nothing holds him up any more, or where a wall has come to stand since, he wakes at the shrine he rested at, and not at the far end of the world.
 	Vec3 at = prog.safe; float yaw = prog.safeYaw;
-	if (probe->Ground(at + Vec3(0.f, 0.f, 80.f), 400.f) < -1e8f && !AtRest(at, yaw)) { at = world->start; yaw = world->startYaw; }
+	if ((probe->Ground(at + Vec3(0.f, 0.f, 80.f), 400.f) < -1e8f || !probe->Free(at + Vec3(0.f, 0.f, 30.f), 14.f, 70.f)) && !AtRest(at, yaw)) { at = world->start; yaw = world->startYaw; }
 	Place(at, yaw);
 	phase = Phase::Play; phaseT = 0.f;
 	if (!prog.introSeen) { phase = Phase::Intro; spoke = 0; }
