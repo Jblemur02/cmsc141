@@ -1,9 +1,12 @@
-// Melee weapons of the second shore, and the coin sling: what each of them does that no other does, how it looks and how it sounds.
-#include "Arms.h"
+// The melee weapons of the second shore and the coin sling. Each region has a file of its own.
+#include "ArmsSecond.h"
 
 namespace ab
 {
-void ArmsSecond(ArmBook&)
+void ArmsSecond(ArmBook& b)
 {
+	ArmsReed(b);
+	ArmsOchre(b);
+	ArmsBasalt(b);
 }
 } // namespace ab
