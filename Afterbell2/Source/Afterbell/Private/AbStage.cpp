@@ -505,7 +505,10 @@ void AAbStage::Cues()
 	const ab::Game& G = Host->Core().Game;
 	for (const ab::Event& E : G.events)
 	{
-		Play(ab::Hear(E, G.duel), AbTo::Vec(E.pos));
+		// A blow is up to three sounds at once, which is what tells one weapon from the next.
+		ab::Heard Heard[3];
+		const int32 Count = ab::Layers(E, G.duel, Heard);
+		for (int32 i = 0; i < Count; ++i) { Play(Heard[i], AbTo::Vec(E.pos)); }
 		if (!Book->Presentation) { continue; }
 		if (const TObjectPtr<UNiagaraSystem>* Extra = Book->Presentation->Extra.Find(UAbHost::EventName(E.type)))
 		{

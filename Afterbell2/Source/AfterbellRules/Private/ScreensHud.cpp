@@ -1,4 +1,6 @@
 #include "ab/Screens.h"
+#include "ab/ArmSheet.h"
+#include "ab/Side.h"
 #include "ScreenInk.h"
 #include <cstdio>
 
@@ -233,7 +235,16 @@ void Screens::Bars(const Game& g)
 	}
 	const Weapon now = h.Current(), other = h.drawn ? h.slots[h.active] : h.slots[1 - h.active];
 	canvas.Text(x + 152.f, y - 48.f, 27.f, GetWeapon(now).name, kPaper, Align::Left, Face::Bold, true);
-	if (other != Weapon::Count && other != now) { const float tw = canvas.Measure(GetWeapon(now).name, 27.f, Face::Bold); canvas.Text(x + 172.f + tw, y - 44.f, 21.f, GetWeapon(other).name, kDim, Align::Left, Face::Body, true); }
+	const float named = canvas.Measure(GetWeapon(now).name, 27.f, Face::Bold);
+	DrawArm(canvas, now, x + 170.f + named, y - 48.f, 104.f, 30.f, kPaper.Dim(0.85f));
+	if (const SignMemory& waits = g.duel.memory[static_cast<int>(now)]; waits.armed > 0.f)
+	{
+		// The signature is ready: a line under the name in the colour of the glow on the blade, as long as it still waits.
+		const Hue& c = SheetOf(now).accent.glow;
+		const float top = std::max({c.r, c.g, c.b, 0.1f});
+		canvas.Box(x + 152.f, y - 15.f, named * Clamp01(waits.armed / std::max(waits.armedFor, 0.01f)), 5.f, {0.35f + 0.65f * c.r / top, 0.35f + 0.65f * c.g / top, 0.35f + 0.65f * c.b / top, 1.f});
+	}
+	if (other != Weapon::Count && other != now) { canvas.Text(x + 290.f + named, y - 44.f, 21.f, GetWeapon(other).name, kDim, Align::Left, Face::Body, true); }
 	if (h.awake > 0.f)
 	{
 		const float k = Clamp01(h.awake / std::max(h.awakeMax, 0.1f));
@@ -319,6 +330,12 @@ void Screens::Hud(float dt, Game& g)
 	float sx = 0.f, sy = 0.f;
 	for (const Fighter& f : g.duel.foes)
 	{
+		// Whoever has been pointed out can be followed through walls.
+		if (f.Alive() && !f.IsBoss() && f.reveal > 0.f && Dist(f.pos, g.stride.pos) < 6000.f && Project(g, f.pos + Vec3(0.f, 0.f, f.height * 0.6f), sx, sy))
+		{
+			const float k = Clamp01(f.reveal);
+			canvas.Ring(sx, sy, 15.f, 2.5f, kSky.Dim(0.9f * k), 0.f, 360.f, 4); canvas.Disc(sx, sy, 4.5f, kSky.Dim(k), 4);
+		}
 		if (!f.Alive() || f.IsBoss() || f.kind == Foe::Dummy || (f.hidden && f.reveal <= 0.f) || Dist(f.pos, g.stride.pos) > 3200.f) { continue; }
 		const bool locked = g.lock.id == f.id;
 		if (!locked && f.hp >= f.maxHp && f.guard >= f.maxGuard && f.mark <= 0.f) { continue; }

@@ -153,6 +153,41 @@ std::vector<Weapon> OnShelf(Shelf s)
 	return v;
 }
 
+std::string WeaponList()
+{
+	int real = 0, waits = 0, missing = 0, world = 0, look = 0, sound = 0;
+	for (int i = 0; i < kWeapons; ++i)
+	{
+		const Cover c = CoverOf(static_cast<Weapon>(i));
+		real += c.Works() ? 1 : 0; waits += c.state == Cover::State::Waits ? 1 : 0; missing += c.state == Cover::State::Missing ? 1 : 0;
+		world += c.known ? 0 : 1; look += c.look ? 1 : 0; sound += c.accent ? 1 : 0;
+	}
+	const auto N = [](int n) { return std::to_string(n); };
+	std::string s = "# Weapons\n\nWritten by `tool_weapons` from the tables and the code. Do not edit it by hand.\n\n";
+	s += "Of " + N(kWeapons) + " weapons " + N(real) + " do what their line says, " + N(waits) + " wait for a thing in the world, and " + N(missing) + " still fight like the rest of their family. ";
+	s += N(look) + " have a shape of their own and " + N(sound) + " a colour, a habit and a sound of their own. " + N(world) + " ask the world for something it does not have yet.\n";
+	const auto Table = [&](const char* title, const std::vector<Weapon>& list)
+	{
+		s += std::string("\n## ") + title + "\n\n| Weapon | Family | Region | Source | What it does | State | Asks for | Shape | Accent | Trial |\n|---|---|---|---|---|---|---|---|---|---|\n";
+		static const char* states[] = {"Transforms", "Works", "Waits for the world", "Missing"};
+		for (const Weapon w : list)
+		{
+			const ArmEntry& a = GetArm(w);
+			const Cover c = CoverOf(w);
+			s += std::string("| ") + a.name + " | " + a.family + " | " + GetRegion(a.region).name + " | " + a.source + " | " + a.signature + " | " + states[static_cast<int>(c.state)];
+			s += std::string(" | ") + c.asks + " | " + (c.look ? "own" : "family") + " | " + (c.accent ? "own" : "region") + " | " + (c.trial ? "own" : "family") + " |\n";
+		}
+	};
+	std::vector<Weapon> first, core;
+	for (int i = 0; i < kWeapons; ++i) { const Weapon w = static_cast<Weapon>(i); if (i <= kBosses) { first.push_back(w); } else if (IsRanged(w) && CoreIndex(w) >= 0) { core.push_back(w); } }
+	Table("Refrain and the trophies", first);
+	Table("The first eight bows and guns", core);
+	Table("Melee weapons of the first shore", OnShelf(Shelf::First));
+	Table("Melee weapons of the second shore, and the coin sling", OnShelf(Shelf::Second));
+	Table("Bows, guns and what is thrown", OnShelf(Shelf::Ranged));
+	return s;
+}
+
 bool PlainTrial(Weapon w) { return static_cast<int>(w) > kBosses && !(IsRanged(w) && CoreIndex(w) >= 0) && !SheetOf(w).trial.text && !CoverOf(w).Works(); }
 void SignTrial(Weapon w, WeaponDef& d)
 {

@@ -56,12 +56,13 @@ Forge::Forge(Builder& to, Weapon w) : b(to), weapon(w)
 }
 float Forge::Reach() const
 {
+	const float k = GetFamily(weapon).reach;
 	switch (KinOf(weapon))
 	{
-	case Weapon::TollGlaive: return 150.f; case Weapon::SpindleKnives: return 40.f; case Weapon::BriarSpear: return 136.f; case Weapon::DustFans: return 38.f;
-	case Weapon::RegentSwords: return 87.f; case Weapon::AnchorAxe: return 78.f; case Weapon::CinderMaul: return 87.f; case Weapon::ShardRapier: return 102.f;
-	case Weapon::FrostShield: return 33.f; case Weapon::MasonStaff: return 100.f; case Weapon::OarOfNight: return 134.f; case Weapon::HushBow: return 30.f;
-	default: return 93.f;
+	case Weapon::TollGlaive: return 150.f * k; case Weapon::SpindleKnives: return 40.f * k; case Weapon::BriarSpear: return 136.f * k; case Weapon::DustFans: return 38.f * k;
+	case Weapon::RegentSwords: return 87.f * k; case Weapon::AnchorAxe: return 78.f * k; case Weapon::CinderMaul: return 87.f * k; case Weapon::ShardRapier: return 102.f * k;
+	case Weapon::FrostShield: return 33.f; case Weapon::MasonStaff: return 100.f * k; case Weapon::OarOfNight: return 134.f * k; case Weapon::HushBow: return 30.f;
+	default: return 93.f * k;
 	}
 }
 

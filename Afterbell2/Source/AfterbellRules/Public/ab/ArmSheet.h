@@ -12,7 +12,7 @@ struct Hue { float r = 1.8f, g = 1.4f, b = 4.6f; };
 /** What falls off the blade while it moves. */
 enum class Shed : uint8_t { None, Sparks, Embers, Drops, Petals, Leaves, Snow, Sand, Ink, Glints, Smoke, Count };
 /** One layer of a sound: any sound by its name in Sounds(). */
-struct Tone { const char* sound = ""; float volume = 1.f, pitch = 1.f; };
+struct SoundLayer { const char* sound = ""; float volume = 1.f, pitch = 1.f; };
 /** A small habit of the hand that holds it, repeated while he stands still. */
 struct Habit
 {
@@ -29,8 +29,8 @@ struct Accent
 	float broad = 0.45f;             // share of the blade that leaves it, from the tip
 	float linger = 0.16f;            // seconds until it is gone
 	Shed shed = Shed::None;
-	Tone impact[3];                 // sounded together. An empty one is silent
-	Tone ready, off;                // the signature waits, and goes off
+	SoundLayer impact[3];                 // sounded together. An empty one is silent
+	SoundLayer ready, off;                // the signature waits, and goes off
 	Hue glow;                        // on the blade while the signature waits
 	Habit habit;
 	Vec3 windup;                     // degrees he leans, turns and tilts further back before a blow
@@ -75,6 +75,9 @@ AFTERBELLRULES_API Cover CoverOf(Weapon w);
 AFTERBELLRULES_API std::vector<std::string>& WorldTags();
 /** One plain sentence for the weapon page. Empty when the signature simply works. */
 AFTERBELLRULES_API const char* SignNote(Weapon w);
+
+/** The whole list as a table, for Docs/Weapons.md. `tool_weapons` writes it there. */
+AFTERBELLRULES_API std::string WeaponList();
 
 /** Who fills what: melee of the first shore, melee of the second shore with the coin sling, and the ranged weapons that are not core. */
 enum class Shelf : uint8_t { First, Second, Ranged, Count };

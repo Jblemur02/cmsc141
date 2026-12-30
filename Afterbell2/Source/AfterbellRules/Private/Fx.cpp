@@ -1,4 +1,5 @@
 #include "ab/Fx.h"
+#include "ab/ArmSheet.h"
 
 namespace ab
 {
@@ -37,13 +38,13 @@ Tint BladeTint(Weapon w)
 	case Weapon::CoralBuckler: return {4.6f, 2.0f, 1.9f, 1.f};
 	case Weapon::QuillSaber: return {1.3f, 2.2f, 4.8f, 1.f};
 	case Weapon::BalanceScales: return {5.0f, 3.9f, 1.3f, 1.f};
-	default: return {1.8f, 1.4f, 4.6f, 1.f};
+	default: { const Hue& h = SheetOf(w).accent.trail; return {h.r, h.g, h.b, 1.f}; }
 	}
 }
 Tint ElementTint(Element e) { return e == Element::Fire ? Tint{8.f, 2.6f, 0.5f, 1.f} : e == Element::Frost ? kIce : e == Element::Wind ? Tint{1.6f, 2.8f, 2.2f, 1.f} : Tint{3.4f, 5.4f, 9.f, 1.f}; }
 } // namespace
 
-void Effects::Clear() { motes.clear(); loops.clear(); trails.clear(); bolts.clear(); glare = 0.f; }
+void Effects::Clear() { motes.clear(); loops.clear(); trails.clear(); bolts.clear(); glare = hot = 0.f; }
 float Effects::Flash(Vec3& at, bool* powder) const
 {
 	float best = 0.f;
@@ -243,6 +244,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 			if (e.a >= 0) { Rise(e.pos - up * 30.f, 14, 16.f, ElementTint(static_cast<Element>(e.a))); Hoop(e.pos, 34.f, 8.f, 0.3f, 4.f, ElementTint(static_cast<Element>(e.a)), Norm(e.dir, up)); }
 			else if (e.b) { Hoop(e.pos, 50.f, 10.f, 0.4f, 5.f, kEcho, up); }
 			break;
+		case Ev::Sign: ArmEvent(e, g); break;
 		case Ev::Footstep: Hoop(e.pos + up * 3.f, 8.f, 70.f, 0.7f, 5.f, {1.6f, 2.0f, 2.6f, 1.f}); break;
 		default: break;
 		}
@@ -284,24 +286,31 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		if (b->key == Cast::kHeroKey && b->awake > 0.f) { t->tint = {t->tint.r * 1.8f, t->tint.g * 1.8f, t->tint.b * 1.8f, 1.f}; }
 		Vec3 p, q;
 		b->anim.Blade(p, q);
-		if (t->a.empty() || Dist(t->b.back(), q) > 4.f) { t->a.push_back(Mix(p, q, 0.55f)); t->b.push_back(q); t->age.push_back(0.f); }
+		float broad = 0.45f;
+		t->linger = 0.16f;
+		if (b->key == Cast::kHeroKey && static_cast<int>(g.duel.hero.Current()) > kBosses) { const Accent& a = SheetOf(g.duel.hero.Current()).accent; broad = a.broad; t->linger = a.linger; }
+		if (t->a.empty() || Dist(t->b.back(), q) > 4.f) { t->a.push_back(Mix(p, q, 1.f - broad)); t->b.push_back(q); t->age.push_back(0.f); }
 	}
 	for (size_t i = 0; i < trails.size();)
 	{
 		Trail& t = trails[i];
 		size_t cut = 0;
-		while (cut < t.age.size() && t.age[cut] > 0.16f) { ++cut; }
+		while (cut < t.age.size() && t.age[cut] > t.linger) { ++cut; }
 		if (cut) { const ptrdiff_t c = static_cast<ptrdiff_t>(cut); t.a.erase(t.a.begin(), t.a.begin() + c); t.b.erase(t.b.begin(), t.b.begin() + c); t.age.erase(t.age.begin(), t.age.begin() + c); }
 		if (!t.live && t.age.empty()) { trails[i] = std::move(trails.back()); trails.pop_back(); continue; }
 		++i;
 	}
 
 	const Hero& h = g.duel.hero;
+	const SignMemory& waits = g.duel.memory[static_cast<int>(h.Current())];
+	hot = h.act == Act::Dead ? 0.f : Clamp01(waits.armed / 0.4f);
+	if (hot > 0.f) { hot = 0.f; for (const std::unique_ptr<Body>& b : cast.bodies) { if (b->key == Cast::kHeroKey && b->main != Gear::None && b->fade > 0.2f) { b->anim.Blade(edge[0], edge[1]); hot = Clamp01(waits.armed / 0.4f); } } }
 	drip += dt;
 	while (drip > 0.05f)
 	{
 		drip -= 0.05f;
 		DeltaTick(g, cast);
+		ArmTick(g);
 		if (h.awake > 0.f) { Rise(h.pos, 3, 55.f, BladeTint(h.awakeWeapon)); }
 		if (g.stride.gait == Gait::Cloud) { Puff(h.pos, 1, 30.f, {0.6f, 0.8f, 0.85f, 0.35f}, 60.f); Rise(h.pos, 1, 30.f, kEcho); }
 		if (g.stride.gait == Gait::Slide) { Puff(h.pos, 1, 22.f, kDust, 80.f); }
@@ -409,6 +418,7 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 	}
 	ReedDraw(eye, right, up, g);
 	Delta(eye, right, up, g);
+	ArmDraw(eye, right, up, g);
 	for (const Prop& p : g.duel.props)
 	{
 		if (!p.alive || p.life <= 0.f) { continue; }
@@ -425,8 +435,10 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 		{
 			// Her own arrows are things, not lights: a pale line behind them, and colour only when they carry some.
 			const bool ball = GetRanged(s.arm).style == Style::Musket;
-			const Tint c = s.infused ? ElementTint(s.element) : s.echo ? kEcho : ball ? Tint{5.f, 3.2f, 1.6f, 0.9f} : s.prime ? Tint{1.5f, 1.45f, 1.3f, 0.5f} : Tint{0.75f, 0.74f, 0.7f, 0.34f};
-			Line(s.pos - s.vel * (ball ? 0.022f : 0.045f), s.pos, ball ? 2.4f : s.infused ? 4.f : 1.8f, c, eye);
+			// A bow with an accent of its own colours that line, and `broad` and `linger` draw it wider and longer.
+			const Accent& a = SheetOf(s.arm).accent;
+			const Tint c = s.infused ? ElementTint(s.element) : s.echo ? kEcho : a.own ? Tint{a.trail.r * 0.5f, a.trail.g * 0.5f, a.trail.b * 0.5f, s.prime ? 0.55f : 0.4f} : ball ? Tint{5.f, 3.2f, 1.6f, 0.9f} : s.prime ? Tint{1.5f, 1.45f, 1.3f, 0.5f} : Tint{0.75f, 0.74f, 0.7f, 0.34f};
+			Line(s.pos - s.vel * ((ball ? 0.022f : 0.045f) * (a.own ? a.linger / 0.16f : 1.f)), s.pos, (ball ? 2.4f : s.infused ? 4.f : 1.8f) * (a.own ? a.broad / 0.45f : 1.f), c, eye);
 			if (s.infused || s.echo) { Dot3(Sheet::Glow, s.pos, 15.f, c, right, up); }
 			continue;
 		}
@@ -468,7 +480,7 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 				const Vec3 &p0 = p[w], &p1 = p[i - 1], &p2 = p[i], &p3 = p[z];
 				return (p1 * 2.f + (p2 - p0) * k + (p0 * 2.f - p1 * 5.f + p2 * 4.f - p3) * (k * k) + (p1 * 3.f - p0 - p2 * 3.f + p3) * (k * k * k)) * 0.5f;
 			};
-			const auto Shade = [&](float k) { const float s = Clamp01(1.f - Lerp(t.age[i - 1], t.age[i], k) / 0.16f); return Fade(t.tint, s * s * 0.42f); };
+			const auto Shade = [&](float k) { const float s = Clamp01(1.f - Lerp(t.age[i - 1], t.age[i], k) / t.linger); return Fade(t.tint, s * s * 0.42f); };
 			const int steps = std::clamp(static_cast<int>(Dist(t.b[i - 1], t.b[i]) / 14.f), 1, 6);
 			for (int n = 0; n < steps && quads[1].size() < kQuads[1] * 4; ++n)
 			{

@@ -39,7 +39,7 @@ int main(int argc, char** argv)
 		Duel d; std::set<int> heard;
 		for (int c = 1; c <= static_cast<int>(Cue::Stomp); ++c) { Event e{Ev::Telegraph, {}, {}, -1, c, 0.5f, ""}; const Heard h = Hear(e, d); CHECKM(h.sound >= 0 && heard.insert(h.sound).second, "cue %d", c); }
 		{ const Heard h = Hear(Event{Ev::Unblockable, {}, {}, -1, 1, 0.5f, ""}, d); CHECK(h.sound >= 0 && heard.insert(h.sound).second); }
-		for (int v = 0; v <= static_cast<int>(Ev::Infuse); ++v) { const Ev type = static_cast<Ev>(v); if (type == Ev::FightEnd) { continue; } CHECKM(Hear(Event{type, {}, {}, type == Ev::Bolt ? 1 : -1, 1, 1.f, ""}, d).sound >= 0, "event %d is silent", v); } // a first bolt is covered by the thunder, so its jumps are checked
+		for (int v = 0; v <= static_cast<int>(Ev::Sign); ++v) { const Ev type = static_cast<Ev>(v); if (type == Ev::FightEnd) { continue; } CHECKM(Hear(Event{type, {}, {}, type == Ev::Bolt ? 1 : -1, 1, 1.f, ""}, d).sound >= 0, "event %d is silent", v); } // a first bolt is covered by the thunder, so its jumps are checked
 		for (int v = 0; v < static_cast<int>(Step::Count); ++v) { CHECKM(Hear(StepEvent{static_cast<Step>(v), {}, 0.f}).sound >= 0, "step %d is silent", v); }
 		for (int r = 0; r < static_cast<int>(Region::Count); ++r) { for (const bool boss : {false, true}) { for (const bool danger : {false, true}) { const Score s = ScoreFor(static_cast<Region>(r), false, boss, danger, 0.f); CHECK(s.ambience >= 0 && s.music >= 0 && Sounds()[static_cast<size_t>(s.music)].loop); } } for (int k = 0; k < 6; ++k) { CHECK(Footfall(static_cast<Region>(r), 0, 400.f, k > 3).sound >= 0); } }
 		CHECK(ScoreFor(Region::Crownreach, true, false, false, 0.f).music == FindSound("title"));

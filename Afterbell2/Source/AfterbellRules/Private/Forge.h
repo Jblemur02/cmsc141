@@ -42,8 +42,8 @@ struct Edge
  *		f.Tassel(-10.f, 16.f);
  *	}
  *
- * Keep the tip about where the model of the family has it (Forge::Reach says where), so that the cut on the screen is the cut
- * that lands. Shields lie in the plane as well: their middle is his hand.
+ * Forge::Reach() says where the tip belongs. Shields lie in the plane as well, with their middle on his arm at 0; pairs are
+ * drawn once and held twice. Two weapons of one family have to differ from the side: test_signs says by how much.
  */
 struct Forge
 {
@@ -52,7 +52,7 @@ struct Forge
 	Mat wood, back, metal, wrap, trim;   // of its region. Change them before drawing
 
 	Forge(Builder& to, Weapon w);
-	/** Where the tip of the family's own model lies. */
+	/** Where the tip has to lie for the cut on the screen to be the cut that lands. A few cm more or less do not show. */
 	float Reach() const;
 
 	/** A wound handle. */

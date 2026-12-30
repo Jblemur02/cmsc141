@@ -1,4 +1,6 @@
 #include "ab/Screens.h"
+#include "ab/ArmSheet.h"
+#include "ab/Side.h"
 #include "ScreenInk.h"
 #include <cstdio>
 
@@ -558,6 +560,7 @@ void Screens::TrophyPage(Game& g)
 		const bool own = g.prog.Owns(wp);
 		const char* worn = g.prog.slots[0] == wp ? "Slot 1" : (g.prog.slots[1] == wp ? "Slot 2" : (g.prog.ranged == wp ? "Ranged" : ""));
 		if (Button(300 + i, 90.f, 130.f + 60.f * static_cast<float>(n), 520.f, 53.f, own || onlyRanged ? GetWeapon(wp).name : GetBoss(static_cast<Boss>(i - 1)).name, own ? worn : onlyRanged ? "Not found" : "Undefeated", pick == i, !own)) { pick = i; }
+		if (own) { DrawArm(canvas, wp, 372.f, 140.f + 60.f * static_cast<float>(n), 118.f, 33.f, pick == i ? kPaper : kBronze.Dim(0.85f)); }
 		if (focus == 300 + i) { pick = i; }
 	}
 	if (sheets > 1)
@@ -573,9 +576,11 @@ void Screens::TrophyPage(Game& g)
 	float y = 156.f;
 	if (!g.prog.Owns(wp) && IsRanged(wp) && !IsTrophy(wp))
 	{
+		DrawArm(canvas, wp, tx + tw - 330.f, y - 8.f, 330.f, 66.f, kBronze);
 		canvas.Text(tx, y, 44.f, GetWeapon(wp).name, kPaper, Align::Left, Face::Title); y += 62.f;
 		y += RangedLines(g, wp, tx, y, tw);
 		y += canvas.Para(tx, y, tw, 25.f, GetWeapon(wp).text, kPaper) + 18.f;
+		if (const char* note = SignNote(wp); *note) { y += canvas.Para(tx, y - 12.f, tw, 23.f, note, kRed); }
 		canvas.Text(tx, y, 25.f, "Where", kBronze, Align::Left, Face::Bold); y += 36.f;
 		y += canvas.Para(tx, y, tw, 25.f, std::string(GetArm(wp).source) + ", " + GetRegion(GetArm(wp).region).name, kDim);
 		if (*AlsoFrom(wp)) { canvas.Para(tx, y + 6.f, tw, 25.f, AlsoFrom(wp), kDim); }
@@ -592,10 +597,12 @@ void Screens::TrophyPage(Game& g)
 	}
 	const WeaponDef& d = GetWeapon(wp);
 	Mastery& m = g.prog.mastery[pick];
+	DrawArm(canvas, wp, tx + tw - 330.f, y - 8.f, 330.f, 66.f, kBronze);
 	canvas.Text(tx, y, 44.f, d.name, kPaper, Align::Left, Face::Title); y += 60.f;
 	const bool fires = IsRanged(wp);
 	if (fires) { y += RangedLines(g, wp, tx, y, tw); }
 	y += canvas.Para(tx, y, tw, 25.f, d.text, fires ? kPaper : kDim) + 12.f;
+	if (const char* note = SignNote(wp); *note) { y += canvas.Para(tx, y - 6.f, tw, 23.f, note, kRed) + 6.f; }
 	canvas.Text(tx, y, 25.f, std::string("Awakening: ") + d.awakening, kSky, Align::Left, Face::Bold); y += 46.f;
 	float bx = tx;
 	for (int s = 0; s < 3; ++s)
@@ -674,7 +681,9 @@ void Screens::GearPage(Game& g)
 		if (wp == Weapon::Count) { canvas.Para(tx, y, tw, 25.f, "Each guardian leaves a weapon behind.", kDim); return; }
 		const int rank = k.edge[static_cast<int>(wp)];
 		canvas.Text(tx, y, 42.f, GetWeapon(wp).name + Rank(rank), kPaper, Align::Left, Face::Title); y += 62.f;
+		DrawArm(canvas, wp, tx, y - 6.f, tw, 78.f, kBronze); y += 88.f;
 		y += canvas.Para(tx, y, tw, 25.f, GetWeapon(wp).text, kDim) + 20.f;
+		if (const char* note = SignNote(wp); *note) { y += canvas.Para(tx, y - 12.f, tw, 23.f, note, kRed); }
 		if (Improve(rank, Whole(k.Bite(wp)) + " damage", Whole(k.Bite(wp) + 0.03f), k.CanHone(wp))) { g.Hone(wp); }
 		Hint("Smiths and shrines improve what you carry. Garrison strongboxes hold silver, salvage and ingots.");
 		return;

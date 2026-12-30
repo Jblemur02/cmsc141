@@ -16,6 +16,7 @@ struct SignMemory
 	int foe = -1;                    // somebody to remember, by id
 	Vec3 at, dir;                    // and a place
 	int off = 0;                     // how often it has gone off since he was last hurt in this fight
+	int row = 0;                     // free for a trial of its own. It starts over as `off` does
 	int kept = 0;                    // the only number that outlasts a rest and goes into the save
 };
 

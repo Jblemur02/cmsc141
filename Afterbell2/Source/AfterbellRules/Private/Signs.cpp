@@ -350,7 +350,7 @@ void SignRun::Forget(Duel& d, bool all)
 	for (Fighter& f : d.foes) { f.pinned = f.dazed = f.unarmed = f.slow = 0.f; }
 	if (all) { d.signHand = Weapon::Count; d.given = HeroInput(); }
 }
-void SignRun::Broken(Duel& d) { for (SignMemory& m : d.memory) { m.off = 0; } }
+void SignRun::Broken(Duel& d) { for (SignMemory& m : d.memory) { m.off = m.row = 0; } }
 
 void SignRun::Before(Duel& d, HeroInput& in)
 {

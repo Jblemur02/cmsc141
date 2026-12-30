@@ -60,6 +60,7 @@ void Game::ApplyLoadout()
 		h.masteryDone[i] = m.Done(static_cast<Weapon>(i));
 		h.altFinisher[i] = h.masteryDone[i] && m.alternate;
 		h.modifier[i] = h.masteryDone[i] ? m.modifier : 0;
+		duel.memory[i].kept = m.kept;
 	}
 	for (int i = 0; i < 4; ++i)
 	{
@@ -303,6 +304,7 @@ void Game::Drain()
 {
 	events.swap(duel.events);
 	duel.events.clear();
+	for (int i = 0; i < kWeapons; ++i) { prog.mastery[i].kept = duel.memory[i].kept; }
 	for (const Event& e : events)
 	{
 		switch (e.type)
@@ -1266,6 +1268,7 @@ void Game::Tick(float dt, const Pad& pad)
 	stride.landDamage = 0.f;
 	duel.raining = here == Region::Crownreach || here == Region::DrownedHarbor;
 	duel.freezing = here == Region::WhiteCrown; duel.scorching = here == Region::AshSteps;
+	duel.country = here;
 	duel.Step(dt, hi);
 	if (stride.braced) { duel.hero.push = duel.hero.push * 0.2f; }
 	if (hero.act != Act::Free && !owned && !stride.Riding()) { stride.yaw = hero.yaw; }
