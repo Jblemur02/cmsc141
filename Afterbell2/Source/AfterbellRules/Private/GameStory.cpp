@@ -44,7 +44,7 @@ void Game::SetDown(bool gently)
 	if (!gently && s.fragile)
 	{
 		// Broken: there is another where it came from.
-		work.lies.erase(item); save.spot = {}; save.along = 0; world->ReturnThing(world->ThingIndex(item));
+		work.lies.erase(item); save.lies.erase(item); world->ReturnThing(world->ThingIndex(item));
 		notes.push_back({NoteKind::Denied, d->name, s.trouble.empty() ? std::string("It broke. There is another where you found it.") : s.trouble});
 		events.push_back({Ev::PropBroken, stride.pos, {}, 0, 0, 0.f, "item"});
 		return;
@@ -53,9 +53,9 @@ void Game::SetDown(bool gently)
 	const float z = probe->Ground(p + Vec3(0.f, 0.f, 90.f), 500.f);
 	p = z > -1e8f && z > WaterLevel(p) - 40.f && probe->Free({p.x, p.y, z + 20.f}, 24.f, 60.f) ? Vec3(p.x, p.y, z) : stride.pos;
 	// Over open water or empty air it would be gone, so it goes back.
-	if (probe->Ground(p + Vec3(0.f, 0.f, 90.f), 500.f) < WaterLevel(p) - 40.f) { work.lies.erase(item); save.spot = {}; save.along = 0; world->ReturnThing(world->ThingIndex(item)); notes.push_back({NoteKind::Toast, d->name, "The water has carried it back to where it was."}); return; }
+	if (probe->Ground(p + Vec3(0.f, 0.f, 90.f), 500.f) < WaterLevel(p) - 40.f) { work.lies.erase(item); save.lies.erase(item); world->ReturnThing(world->ThingIndex(item)); notes.push_back({NoteKind::Toast, d->name, "The water has carried it back to where it was."}); return; }
 	work.lies[item] = p; world->MoveThing(world->ThingIndex(item), p, stride.yaw);
-	save.spot = p; save.along = static_cast<int>(std::find(s.targets.begin(), s.targets.end(), item) - s.targets.begin()) + 1;
+	save.lies[item] = p;
 	steps.push_back({Step::Dismount, p});
 }
 
@@ -65,9 +65,9 @@ bool Game::WorkCarry(const QuestDef& d, const QuestStep& s, float)
 	QuestSave& save = *quests.State(d.id);
 	if (!work.on)
 	{
-		// After a load the last thing he set down lies where he left it.
+		// After a load everything he has set down lies where he left it.
 		work.on = true;
-		if (save.along > 0 && save.along <= static_cast<int>(s.targets.size()) && Len2D(save.spot) > 0.f) { const std::string& item = s.targets[static_cast<size_t>(save.along) - 1]; work.lies[item] = save.spot; world->MoveThing(world->ThingIndex(item), save.spot, 0.f); }
+		for (const std::string& item : s.targets) { const auto at = save.lies.find(item); if (at != save.lies.end() && !save.got.count(item) && item != quests.hands) { work.lies[item] = at->second; world->MoveThing(world->ThingIndex(item), at->second, 0.f); } }
 	}
 	if (quests.handsFor != d.id || !s.fragile) { return false; }
 	for (const StepEvent& e : steps) { if (e.type == Step::HardLand || e.type == Step::Roll || e.type == Step::PerfectRoll || (e.type == Step::Land && e.v > 900.f)) { SetDown(false); return false; } }
@@ -83,7 +83,12 @@ bool Game::WorkEscort(const QuestDef& d, const QuestStep& s, float dt)
 	QuestRun& work = quests.Run(d);
 	QuestSave& save = *quests.State(d.id);
 	const int id = kEscort + IndexOf(quests, d), last = static_cast<int>(s.way.size()) - 1;
-	if (work.pos.empty()) { work.pos = {s.way[static_cast<size_t>(std::clamp(save.along, 0, last))]}; work.vel = {Vec3()}; work.hp = 100.f; work.hurt = false; }
+	if (work.pos.empty())
+	{
+		// Begun again from a milestone, and he stands there, wherever he was seen last.
+		work.pos = {s.way[static_cast<size_t>(std::clamp(save.along, 0, last))]}; work.vel = {Vec3()}; work.hp = 100.f; work.hurt = false;
+		world->MoveThing(world->ThingIndex(s.who), work.pos[0], DirYaw(s.way[1] - s.way[0]));
+	}
 	Vec3& at = work.pos[0];
 	const Vec3 before = at;
 	const float gap = Dist(at, stride.pos);
@@ -121,11 +126,22 @@ bool Game::WorkEscort(const QuestDef& d, const QuestStep& s, float dt)
 		// He goes when the road is quiet and Ren is with him, and not faster than Ren can follow.
 		if (gap < 1700.f && work.t > 0.8f) { to = Flat(s.way[static_cast<size_t>(std::min(save.along + 1, last))] - at); pace = kWalkPace * (gap > 1200.f ? 0.7f : 1.f); }
 	}
-	if (pace > 0.f && Len(to) > 30.f) { at = Tread(at, to, std::min(pace * dt, Len(to))); }
+	const float left = Len(to), step = std::min(pace * dt, left);
+	if (near_) { work.left = 1e9f; work.stuck = 0.f; }
+	else if (pace > 0.f && work.stuck >= 0.f) { if (left < work.left - 40.f) { work.left = left; work.stuck = 0.f; } else if ((work.stuck += dt) > 5.f) { work.stuck = -3.f; } }
+	if (work.stuck < 0.f && step > 0.f)
+	{
+		// He has found no way round, and nobody's errand may end at the corner of a wall. For three seconds he goes straight on, whatever stands there.
+		const Vec3 q = at + Norm(to) * step;
+		const float z = probe->Ground(q + Vec3(0.f, 0.f, 150.f), 900.f);
+		at = {q.x, q.y, z > -1e8f ? std::max(z, WaterLevel(q) - 60.f) : at.z};
+		work.stuck = std::min(0.f, work.stuck + dt); work.left = left;
+	}
+	else if (left > 30.f && step > 0.f) { at = Tread(at, to, step); }
 	self->pos = at;
-	if (Dist2D(at, before) > 0.f || !world->moved.count(world->ThingIndex(s.who))) { world->MoveThing(world->ThingIndex(s.who), at, Dist2D(at, before) > 0.f ? DirYaw(at - before) : DirYaw(s.way[1] - s.way[0])); }
+	if (Dist2D(at, before) > 0.f) { world->MoveThing(world->ThingIndex(s.who), at, DirYaw(at - before)); }
 	work.vel[0] = dt > 0.f ? (at - before) * (1.f / dt) : Vec3();
-	if (!near_ && save.along < last && Dist2D(at, s.way[static_cast<size_t>(save.along) + 1]) < 160.f) { ++save.along; if (save.along < last) { wantSave = true; } }
+	if (!near_ && save.along < last && Dist2D(at, s.way[static_cast<size_t>(save.along) + 1]) < 160.f) { ++save.along; work.left = 1e9f; if (save.along < last) { wantSave = true; } }
 	if (self->hp <= 0.f)
 	{
 		// He is not lost. He has run back to the last place where he felt safe, and that costs the way between.
@@ -392,7 +408,7 @@ void Game::CityNoise(float dt)
 
 // --- What he can do with it -----------------------------------------------------------------------------------------
 
-bool Game::StoryPrompt()
+bool Game::StoryPrompt(float& best)
 {
 	const auto By = [&](const Vec3& p, float reach) { return Dist2D(p, stride.pos) < reach && std::fabs(p.z - stride.pos.z) < 280.f; };
 	if (!quests.hands.empty())
@@ -418,43 +434,43 @@ bool Game::StoryPrompt()
 		prompt = {Verb::Drop, -1, "Set down: " + (t ? t->name : std::string("it"))};
 		return true;
 	}
-	float best = 1e9f;
+	// It counts like the lamps and wheels of a quest: before a person at the same distance, and not before what is right in front of him.
+	const auto Offer = [&](Verb v, int i, const Vec3& at, const std::string& say)
+	{
+		const float score = Dist2D(at, stride.pos) - 120.f;
+		if (By(at, std::max(kArm, world->things[static_cast<size_t>(i)].reach)) && score < best) { best = score; prompt = {v, i, say}; }
+	};
 	for (const QuestDef& d : quests.defs)
 	{
 		const QuestStep* s = quests.Current(d.id);
-		if (!s) { continue; }
-		if ((s->goal == Goal::Carry || (s->goal == Goal::Decide && !s->targets.empty())) && !Riding())
+		if (!s || (s->goal != Goal::Carry && s->goal != Goal::Decide)) { continue; }
+		for (const std::string& id : s->targets)
 		{
-			for (const std::string& id : s->targets)
-			{
-				const int i = world->ThingIndex(id);
-				if (i < 0 || quests.State(d.id)->got.count(id)) { continue; }
-				Vec3 at = world->things[static_cast<size_t>(i)].pos;
-				quests.Lies(id, at);
-				const float r = Dist2D(at, stride.pos);
-				if (By(at, std::max(kArm, world->things[static_cast<size_t>(i)].reach)) && r < best) { best = r; prompt = {Verb::Lift, i, "Take up: " + world->things[static_cast<size_t>(i)].name}; }
-			}
+			const int i = world->ThingIndex(id);
+			if (i < 0 || quests.State(d.id)->got.count(id)) { continue; }
+			Vec3 at = world->things[static_cast<size_t>(i)].pos;
+			quests.Lies(id, at);
+			Offer(Verb::Lift, i, at, "Take up: " + world->things[static_cast<size_t>(i)].name);
 		}
-		if (s->goal == Goal::Decide && s->targets.empty())
-		{
-			const ChoiceDef* c = quests.Choice(s->choice);
-			for (int k = 0; c && k < 2; ++k)
-			{
-				const int i = world->ThingIndex(c->side[k].target);
-				if (i < 0) { continue; }
-				const Vec3 at = ThingPos(static_cast<size_t>(i));
-				const float r = Dist2D(at, stride.pos);
-				if (By(at, std::max(kArm, world->things[static_cast<size_t>(i)].reach)) && r < best) { best = r; prompt = {Verb::Decide, i, c->side[k].act}; }
-			}
-		}
-		if (s->goal == Goal::Wait && best > 1e8f && !Riding() && !quests.Until(s->until) && By(s->at, s->reach > 0.f ? s->reach : 600.f))
-		{
-			static const char* const words[][2] = {{"low-tide", "Wait for low water"}, {"high-tide", "Wait for high water"}, {"dusk", "Wait until dusk"}, {"night", "Wait until night"}, {"dawn", "Wait until morning"}, {"calm", "Wait for the wind to drop"}, {"wind", "Wait for the wind"}};
-			const char* say = "Wait"; for (const auto& w : words) { if (s->until == w[0]) { say = w[1]; } }
-			prompt = {Verb::Sit, static_cast<int>(IndexOf(quests, d)), say};
-		}
+		const ChoiceDef* c = s->goal == Goal::Decide && s->targets.empty() ? quests.Choice(s->choice) : nullptr;
+		for (int k = 0; c && k < 2; ++k) { const int i = world->ThingIndex(c->side[k].target); if (i >= 0) { Offer(Verb::Decide, i, ThingPos(static_cast<size_t>(i)), c->side[k].act); } }
 	}
-	return prompt.verb != Verb::None;
+	return false;
+}
+
+/** To sit down and wait, where there is nothing else to do. People and shrines within the same few steps come first. */
+void Game::SitPrompt()
+{
+	if (Riding()) { return; }
+	for (const QuestDef& d : quests.defs)
+	{
+		const QuestStep* s = quests.Current(d.id);
+		if (!s || s->goal != Goal::Wait || quests.Until(s->until) || Dist2D(s->at, stride.pos) >= (s->reach > 0.f ? s->reach : 600.f) || std::fabs(s->at.z - stride.pos.z) >= 280.f) { continue; }
+		static const char* const words[][2] = {{"low-tide", "Wait for low water"}, {"high-tide", "Wait for high water"}, {"dusk", "Wait until dusk"}, {"night", "Wait until night"}, {"dawn", "Wait until morning"}, {"calm", "Wait for the wind to drop"}, {"wind", "Wait for the wind"}};
+		const char* say = "Wait"; for (const auto& w : words) { if (s->until == w[0]) { say = w[1]; } }
+		prompt = {Verb::Sit, IndexOf(quests, d), say};
+		return;
+	}
 }
 
 bool Game::StoryUse()
@@ -463,6 +479,7 @@ bool Game::StoryUse()
 	{
 	case Verb::Lift:
 	{
+		if (Riding()) { StepDown(); if (Riding()) { return true; } }
 		const std::string id = world->things[static_cast<size_t>(prompt.thing)].id;
 		for (const QuestDef& d : quests.defs)
 		{
@@ -484,7 +501,7 @@ bool Game::StoryUse()
 		quests.hands.clear(); quests.handsFor.clear();
 		if (!d) { return true; }
 		QuestSave& save = *quests.State(d->id);
-		save.spot = {}; save.along = 0;
+		save.lies.erase(item);
 		steps.push_back({Step::Dismount, stride.pos});
 		quests.Got(*d, item);
 		const Thing& t = world->things[static_cast<size_t>(prompt.thing)];

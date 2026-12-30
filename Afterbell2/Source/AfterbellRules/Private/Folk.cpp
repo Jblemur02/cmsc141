@@ -83,6 +83,13 @@ std::string QuestLog::Speech(const Thing& t)
 	if (!first->once.empty()) { prog->facts.insert(first->once); return first->lines[0]; }
 	return *lines[(from + turns[key]++) % lines.size()];
 }
+std::string QuestLog::Aside(const Thing& t, const std::string& quest, const std::string& text)
+{
+	const FolkRule* own = Rule(t);
+	if (!own || own->who != t.id) { return text; }
+	const size_t at = own->when.find(":" + quest), end = at == std::string::npos ? at : at + 1 + quest.size();
+	return at != std::string::npos && (end == own->when.size() || own->when[end] == '=' || own->when[end] == ' ') ? Speech(t) : text;
+}
 const FolkTalk* QuestLog::TalkOf(const std::string& about) const { for (const FolkTalk& t : folk.talks) { if (t.about == about && !t.lines.empty() && Holds(t.when)) { return &t; } } return nullptr; }
 /** The next line of an exchange. Whoever walks away begins again. */
 std::string QuestLog::Turn(const std::string& who, const FolkTalk& say, bool& last)
@@ -157,16 +164,18 @@ void QuestLog::Decide(const std::string& choice, int side)
 }
 bool QuestLog::Held(const std::string& encounter) const
 {
+	bool named = false;
 	for (const QuestDef& d : defs)
 	{
-		for (size_t i = 0; i < d.steps.size(); ++i)
+		for (const QuestStep& s : d.steps)
 		{
-			const QuestStep& s = d.steps[i];
 			if (std::find(s.foes.begin(), s.foes.end(), encounter) == s.foes.end()) { continue; }
-			if (Current(d.id) != &s) { return true; }
-			return s.goal == Goal::Hunt && State(d.id)->got.size() < s.targets.size();   // it is somewhere else until the last sign is read
+			// Several steps may name the same ones, and any of them brings them out. A quarry is somewhere else until its last sign is read.
+			if (Current(d.id) == &s && !(s.goal == Goal::Hunt && State(d.id)->got.size() < s.targets.size())) { return false; }
+			named = true;
 		}
 	}
+	if (named) { return true; }
 	for (const ChoiceDef& c : choices) { for (const ChoiceSide& s : c.side) { if (std::find(s.wake.begin(), s.wake.end(), encounter) != s.wake.end()) { return Chosen(c.id) != s.id; } } }
 	return false;
 }

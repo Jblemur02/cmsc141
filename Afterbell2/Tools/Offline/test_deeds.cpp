@@ -31,6 +31,14 @@ void Bench(QuestLog& q, const World&)
 	Add("try-water", {Decide("which", "Turn one of the two wheels", "try-gates")});
 	Add("try-letter", {Decide("whom", "Give the letter to one of the two", "try-hand", "try-page")});
 	Add("try-ask", {Go("go", "Go to the well", P(60.f, 0.f), 500.f)}, "try-owner");
+	q.folk.Say("try-owner", "at:try-ask=go", {"Still here? The well is that way."});
+	{ QuestStep tell; tell.goal = Goal::Talk; tell.id = "tell"; tell.text = "Tell the child"; tell.targets = {"try-child"}; Add("try-tell", {tell}); }
+	q.folk.Say("try-child", "at:try-tell=tell", {"Nothing looked back? Then who was singing?"});
+	Add("try-gift", {Carry("give", "Bring the box to the keeper", {"try-box"}, "try-keeper")});
+	q.folk.Say("try-keeper", "done:try-gift", {"For me? It rattles."});
+	Add("try-again", {Hunt("hunt", "Follow the same two men", {"try-sign-1"}, "try-ambush", "Gone.")});
+	// A real corner, the only one on the game's roads that nobody walking by feel gets round: the step up to the shrine in the Vale.
+	Add("try-corner", {Escort("walk", "Walk with the driver to the shrine", "try-walker", {OnLand(225.f, 825.f), OnLand(250.f, 900.f)}, {}, "Hurt.")});
 	q.folk.Ask("try-ask", {"You have the look of somebody who asks.", "My well is dry. It was wet when I bought it.", "Go and look down it. Tell me what looks back."});
 
 	ChoiceDef c; c.id = "try-gates"; c.quest = "try-water"; c.title = "Two gates can hold, not three"; c.question = "There is water for the market or for the terraces. Not for both.";
@@ -78,6 +86,8 @@ struct Try : Rig
 	void Fresh() { g.NewGame(); g.SkipIntro(); g.view = {}; d.invincible = true; g.quests.Learn("hint-hands"); g.quests.Learn("hint-fragile"); Teleport(P(-40.f, -20.f)); Run(0.5f); said.clear(); }
 	bool Reload() { const std::string t = g.SaveText(); std::string e; const bool ok = g.LoadGame(t, "", e) && g.SaveText() == t; d.invincible = true; Run(0.3f); return ok; }
 	void Begin(const char* quest) { g.quests.Start(quest); g.prog.tracked = quest; Run(0.2f); }
+	/** From the last save the game itself asked for, as after a crash. */
+	bool Crash() { std::string e; const bool ok = g.LoadGame(slot, "", e); d.invincible = true; Run(0.3f); return ok; }
 	int Got(const char* quest) { const QuestSave* s = g.quests.State(quest); return s ? static_cast<int>(s->got.size()) : -1; }
 	bool Told(const char* what) const { for (const Note& n : said) { if (n.b.find(what) != std::string::npos || n.a.find(what) != std::string::npos) { return true; } } return false; }
 	int Out(const char* encounter) const { int n = 0; for (const Fighter& f : g.duel.foes) { n += f.Alive() && f.encounter >= 0 && world.encounters[static_cast<size_t>(f.encounter)].id == encounter ? 1 : 0; } return n; }
@@ -97,7 +107,7 @@ void Carrying(Try& r)
 	const float empty = Pace();
 	CHECK(r.Touch("try-jar", Verb::Lift) && g.quests.hands == "try-jar");
 	const float full = Pace();
-	CHECKM(full < empty * 0.85f && full > 200.f && g.quests.hands == "try-jar", "%.0f cm/s with the jar and %.0f without", full, empty);
+	CHECKM(full < empty * 0.55f && full > 200.f && g.quests.hands == "try-jar", "%.0f cm/s with the jar and %.0f without", full, empty);
 	// Seen in his hands, and nowhere else. Both of them are at it, and not where they hang when he carries nothing.
 	const auto Pose = [&](Cast& c) { r.Run(0.5f); for (int i = 0; i < 90; ++i) { r.Tick(); c.Tick(1.f / 60.f, g); } return c.Find(Cast::kHeroKey); };
 	const auto Ahead = [&](const Body* b, Joint j) { return b ? Dot(b->anim.World(j).pos - g.stride.pos, YawDir(g.stride.yaw)) : -1e9f; };
@@ -112,15 +122,38 @@ void Carrying(Try& r)
 	{ Cast e; const Body* o = Pose(e); CHECKM(o && !o->pose.bears && std::max(Ahead(o, Joint::HandL), Ahead(o, Joint::HandR)) < std::min(left, right), "empty, they are %.0f and %.0f cm ahead", Ahead(o, Joint::HandL), Ahead(o, Joint::HandR)); }
 	const Vec3 lies = r.world.FindThing("try-jar")->pos;
 	CHECKM(Dist2D(lies, g.stride.pos) < 150.f && Dist2D(lies, jar) > 1000.f && r.Reload() && Dist2D(r.world.FindThing("try-jar")->pos, lies) < 20.f && Dist2D(g.quests.Markers("try-carry")[0], lies) < 20.f, "%s", "the jar does not lie where he left it");
+	// Both of them set down in two places are both still there, and the one that breaks does not take the other along.
+	CHECK(r.Touch("try-box", Verb::Lift)); r.Teleport(P(-50.f, 25.f)); r.Run(0.3f); CHECK(r.Press(Verb::Drop)); r.Run(0.2f); const Vec3 other = r.world.FindThing("try-box")->pos;
+	CHECKM(Dist2D(other, P(-50.f, 25.f)) < 150.f && r.Reload() && Dist2D(r.world.FindThing("try-box")->pos, other) < 20.f && Dist2D(r.world.FindThing("try-jar")->pos, lies) < 20.f, "%s", "of two things only one lies where he left it");
 	// A hard fall breaks it, and there is another where it stood.
 	CHECK(r.Touch("try-jar", Verb::Lift)); r.said.clear();
 	r.Teleport(g.stride.pos + Vec3(0.f, 0.f, 1500.f)); r.Run(2.5f);
 	CHECKM(g.quests.hands.empty() && r.Told("In pieces") && Dist2D(r.world.FindThing("try-jar")->pos, jar) < 20.f && r.Got("try-carry") == 0, "%s", "the fall does not break it");
-	CHECK(g.phase == Phase::Play);
+	CHECK(g.phase == Phase::Play && r.Reload() && Dist2D(r.world.FindThing("try-box")->pos, other) < 20.f);
 	// The saddle: it is put down, not dropped.
 	CHECK(r.Touch("try-jar", Verb::Lift)); r.said.clear();
 	for (int k = 0; k < 4 && !g.Riding(); ++k) { Pad p; p.mount = true; r.Tick(p); r.Run(2.f); if (g.steed.Out() && !g.Riding()) { r.Go(g.steed.pos, 6.f, [&] { return g.steed.Near(g.stride.pos); }); } }
 	CHECKM(g.Riding() && g.quests.hands.empty() && !r.Told("In pieces"), "%s", "both hands are full, and he rides"); { Pad p; p.mount = true; r.Tick(p); r.Run(1.f); }
+	// From the saddle he gets down to take it. A thing to carry is nothing that can be used from up there.
+	CHECK(r.Touch("try-jar", Verb::Lift) && r.Press(Verb::Drop)); r.Run(0.3f); { Pad p; for (int k = 0; k < 4 && !g.Riding(); ++k) { p.mount = true; r.Tick(p); r.Run(2.f); if (g.steed.Out() && !g.Riding()) { r.Go(g.steed.pos, 6.f, [&] { return g.steed.Near(g.stride.pos); }); } } }
+	{ const Vec3 it = r.world.FindThing("try-jar")->pos; r.Go(it, 20.f, [&] { return Dist2D(g.stride.pos, it) < 170.f; }, 0.4f); r.Run(0.5f); } CHECKM(g.Riding() && g.prompt.verb == Verb::Lift, "in the saddle the prompt is '%s'", g.prompt.text.c_str());
+	CHECK(r.Press(Verb::Lift)); r.Run(0.5f); CHECK(!g.Riding() && g.quests.hands == "try-jar");
+	// No short cut over the map with it, and none back to a guardian.
+	g.prog.shrines.insert("shrine-ochre"); g.prog.AwardBoss(Boss::Bellkeeper);
+	for (int k = 0; k < 2; ++k)
+	{
+		if (g.quests.hands.empty()) { CHECK(r.Touch("try-jar", Verb::Lift)); r.Run(0.2f); } const Vec3 from = g.stride.pos;
+		CHECK(k ? g.Rematch(Boss::Bellkeeper) : g.Travel("shrine-ochre")); r.Run(0.5f);
+		CHECKM(Dist2D(from, g.stride.pos) > 10000.f && g.quests.hands.empty() && Dist2D(r.world.FindThing("try-jar")->pos, from) < 500.f, "%.0f m away, with '%s' in his hands", Dist2D(from, g.stride.pos) / 100, g.quests.hands.c_str());
+	}
+	// One blow is enough.
+	r.Teleport(P(-40.f, -20.f)); r.Run(0.5f);
+	CHECK(r.Touch("try-jar", Verb::Lift)); r.said.clear();
+	{ r.d.invincible = false; const int foe = r.d.AddFoe(Foe::Watchman, g.stride.pos + Vec3(200.f, 0.f, 0.f), 180.f, 900, 1.f); for (int i = 0; i < 60 * 20 && !g.quests.hands.empty(); ++i) { r.Tick(); } CHECKM(g.quests.hands.empty() && r.Told("In pieces") && Dist2D(r.world.FindThing("try-jar")->pos, jar) < 20.f, "%s", "a blow does not break it"); if (Fighter* f = r.d.Find(foe)) { f->hp = 0.f; } r.d.ClearFoes(900); r.d.invincible = true; r.Run(6.f); }
+	// Over deep water it is not lost, and does not lie on the bottom.
+	CHECK(r.Touch("try-jar", Verb::Lift)); { Vec3 sea; for (float e = 0.f; e < 3000.f && Len2D(sea) < 1.f; e += 20.f) { if (World::Height(0.f, 14000.f + e * 100.f) < -600.f) { sea = {0.f, 14000.f + e * 100.f, 0.f}; } } r.Teleport(sea); }
+	r.Run(1.f); CHECK(g.stride.gait == Gait::Swim && g.quests.hands == "try-jar"); r.said.clear();
+	CHECK(r.Press(Verb::Drop)); r.Run(0.2f); CHECKM(r.Told("carried it back") && Dist2D(r.world.FindThing("try-jar")->pos, jar) < 20.f, "%s", "it is at the bottom of the strait"); r.Teleport(P(-40.f, -20.f)); r.Run(1.f);
 	// On foot with the stick, all the way.
 	CHECK(r.Touch("try-jar", Verb::Lift) && r.Go(r.world.FindThing("try-table")->pos, 40.f, [&] { return g.prompt.verb == Verb::Place; }) && r.Press(Verb::Place));
 	r.Run(0.2f); CHECKM(r.Got("try-carry") == 1 && r.Reload() && r.Got("try-carry") == 1 && !g.ThingShown(static_cast<size_t>(r.world.ThingIndex("try-jar"))), "%d on the table", r.Got("try-carry"));
@@ -128,7 +161,24 @@ void Carrying(Try& r)
 	CHECK(r.Touch("try-box", Verb::Lift));
 	r.Teleport(r.world.FindThing("try-table")->pos + Vec3(150.f, 0.f, 0.f)); CHECK(r.Press(Verb::Place)); r.Run(0.2f);
 	CHECK(g.quests.Current("try-carry") && g.quests.Current("try-carry")->id == "after");
-	std::printf("  %.0f cm/s with full hands, %.0f without\n", full, empty);
+	// Given to a person, and he has something to say about it.
+	r.Fresh(); r.Begin("try-gift"); CHECK(r.Touch("try-box", Verb::Lift)); r.said.clear();
+	r.Teleport(r.world.FindThing("try-keeper")->pos + Vec3(120.f, 0.f, 0.f)); CHECK(r.Press(Verb::Place)); r.Run(0.2f); CHECK(g.quests.Done("try-gift") && r.Told("It rattles"));
+	// No wall with full hands. A house in Crownreach that he climbs without is the measure.
+	const auto Climbs = [&](const Vec3& from, const Vec3& way) { r.Teleport(from, DirYaw(way)); r.Run(0.2f); bool up = false; for (int i = 0; i < 150; ++i) { Pad p; p.move = way; p.jump = i % 40 == 20; p.jumpHeld = true; r.Tick(p); up = up || g.stride.gait == Gait::Climb || g.stride.gait == Gait::Ledge || g.stride.gait == Gait::Mantle; } return up; };
+	r.Fresh(); r.Begin("try-gift"); int walls = 0;
+	for (float north = -100.f; north < 100.f && walls < 2; north += 20.f)
+	{
+		for (const float side : {90.f, -90.f})
+		{
+			const Vec3 from = OnLand(north, 0.f), way = YawDir(side);
+			if (!r.world.Ray(from + Vec3(0.f, 0.f, 120.f), from + way * 1200.f + Vec3(0.f, 0.f, 120.f)).hit || !Climbs(from, way)) { continue; }
+			++walls; r.Teleport(P(-40.f, -20.f)); CHECK(r.Touch("try-box", Verb::Lift)); const bool up = Climbs(from, way);
+			CHECKM(!up && g.quests.hands == "try-box", "with the box he %s at %.0f m", up ? "climbs" : "does not climb, but has lost it", north); r.Teleport(P(-40.f, -20.f)); r.Run(0.2f); r.Press(Verb::Drop); r.Run(0.2f);
+		}
+	}
+	CHECKM(walls > 0, "%s", "no wall to try it on");
+	std::printf("  %.0f cm/s with full hands, %.0f without. %d walls\n", full, empty, walls);
 }
 
 void Ordering(Try& r)
@@ -138,6 +188,13 @@ void Ordering(Try& r)
 	CHECK(r.Touch("try-wheel-1", Verb::Use) && r.Got("try-order") == 1); r.said.clear();
 	CHECK(r.Touch("try-wheel-3", Verb::Use)); r.Run(0.2f); CHECKM(r.Got("try-order") == 0 && r.Told("fall back"), "%d after a wrong one", r.Got("try-order"));
 	CHECK(r.Touch("try-wheel-1", Verb::Use) && r.Touch("try-wheel-2", Verb::Use) && r.Reload() && r.Got("try-order") == 2);
+	// The letter somebody has set down beside a wheel hides the wheel only from the side where it lies.
+	r.Begin("try-letter"); const Vec3 wheel = r.world.FindThing("try-wheel-3")->pos;
+	CHECK(r.Touch("try-page", Verb::Lift)); r.Teleport(wheel + Vec3(-160.f, 0.f, 0.f), 0.f); r.Run(0.2f); CHECK(r.Press(Verb::Drop)); r.Run(0.3f);
+	const Vec3 page = r.world.FindThing("try-page")->pos;
+	r.Teleport(wheel + Vec3(80.f, 0.f, 0.f)); r.Run(0.3f); CHECKM(g.prompt.verb == Verb::Use, "at the wheel the prompt is '%s', and the letter lies %.0f cm away", g.prompt.text.c_str(), Dist2D(page, g.stride.pos));
+	r.Teleport(wheel + Vec3(20.f, 0.f, 0.f)); r.Run(0.3f); CHECKM(Dist2D(page, g.stride.pos) < 228.f && g.prompt.verb == Verb::Use, "on the wheel the prompt is '%s', and the letter lies %.0f cm away", g.prompt.text.c_str(), Dist2D(page, g.stride.pos));
+	r.Teleport(page); r.Run(0.3f); CHECKM(g.prompt.verb == Verb::Lift, "on the letter the prompt is '%s'", g.prompt.text.c_str());
 	CHECK(r.Touch("try-wheel-3", Verb::Use) && g.quests.Done("try-order"));
 }
 
@@ -159,7 +216,11 @@ void Escorting(Try& r)
 	// The cart rolls behind him, and he is drawn walking.
 	{ r.Tick(); Cast c; c.Tick(1.f / 60.f, g); bool cart = false; for (const Model& m : c.models) { cart = cart || (m.mesh == static_cast<int>(Piece::Cart) && !m.gear && Dist2D(m.pos, Him()) < 500.f); } CHECK(cart && c.Find(Cast::kThingKey + r.world.ThingIndex("try-walker"))); }
 	// Taken up again in the middle: from the last milestone, not from the beginning.
+	CHECKM(r.Crash() && Along() == 2, "the last save has him at milestone %d", Along());
 	CHECK(r.Reload() && Along() == 2); r.Run(0.3f); CHECKM(Dist2D(Him(), P(0.f, 0.f)) < 400.f, "after a reload he stands at (%.1f, %.1f)", Him().x / 100 + 1200.f, Him().y / 100 - 2880.f);
+	// Ren falls beside him on the way. Whoever comes back finds him at the milestone, and not standing where he was seen last with nothing more to say.
+	r.Teleport(P(-3.f, 3.f)); { const int foe = r.d.AddFoe(Foe::Watchman, P(-9.f, 3.f), 0.f, 900, 1.f); CHECK(Beside(10.f, [&] { return Dist2D(Him(), P(0.f, 0.f)) > 250.f; })); r.d.invincible = false; for (int i = 0; i < 60 * 60 && g.phase == Phase::Play; ++i) { g.duel.hero.hp = std::min(g.duel.hero.hp, 0.5f); r.Tick(); if (Fighter* f = r.d.Find(foe)) { f->hp = 50.f; } } }
+	{ const float off = Dist2D(Him(), P(0.f, 0.f)); for (int i = 0; i < 600 && g.phase == Phase::Dead; ++i) { r.Tick(); } r.d.invincible = true; r.Tick(); r.Tick(); CHECKM(off > 200.f && Along() == 2 && Dist2D(Him(), P(0.f, 0.f)) < 60.f && Dist2D(Him(), g.quests.Markers("try-escort")[0]) < 60.f, "he was seen %.1f m from the milestone, and now %.1f m", off / 100, Dist2D(Him(), P(0.f, 0.f)) / 100); }
 	// Two men behind a rise want the cart. Nobody helps him, so he runs, is hurt, and goes back, and the quest stays.
 	r.said.clear();
 	r.Teleport(P(-3.f, 3.f));
@@ -173,6 +234,16 @@ void Escorting(Try& r)
 	const auto Fought = [&] { if (r.Foes()) { r.Weaken(); r.Fight(); } return g.quests.Done("try-escort"); };
 	CHECKM(Beside(120.f, Fought), "he does not arrive: milestone %d, %d in his way", Along(), r.Out("try-ambush"));
 	CHECK(g.duel.allies.empty() && r.Reload() && g.quests.Done("try-escort"));
+	// The same two men may be wanted by another quest as well.
+	CHECK(g.quests.Held("try-ambush")); r.Begin("try-again"); CHECK(g.quests.Held("try-ambush") && r.Touch("try-sign-1", Verb::Use) && !g.quests.Held("try-ambush"));
+	// They come for the quest, and go with it.
+	r.Teleport(P(-30.f, 9.f)); r.Run(1.f); const int here = r.Out("try-ambush"); g.prog.quests.erase("try-again"); r.Run(1.f); CHECKM(here == 2 && r.Out("try-ambush") == 0, "%d wait by the road, and %d of them with nobody left to wait for", here, r.Out("try-ambush"));
+	// What hurt him heals on the road, and no corner holds him for ever.
+	r.Fresh(); r.Begin("try-corner"); r.Teleport(OnLand(225.f, 822.f)); r.Run(0.3f);
+	for (Ally& a : g.duel.allies) { a.hp = 40.f; }
+	float t1 = 0.f, health = 0.f; for (; t1 < 90.f && g.quests.Active("try-corner"); t1 += 1.f / 60.f) { g.stride.pos = Him() + Vec3(-160.f, 0.f, 10.f); g.stride.vel = {}; g.placed = true; r.Tick(); for (const Ally& a : g.duel.allies) { if (a.hunted) { health = a.hp; } } }
+	CHECKM(g.quests.Done("try-corner") && t1 < 60.f, "after %.0f s he stands %.1f m from the shrine", t1, Dist2D(Him(), OnLand(250.f, 900.f)) / 100); CHECKM(health > 90.f, "he arrives with %.0f of 100", health);
+	std::printf("  the corner takes him %.0f s\n", t1);
 	std::printf("  he walks %.0f cm/s, and was down to %.0f of 100 before he ran\n", speed, worst);
 }
 
@@ -219,9 +290,16 @@ void Defending(Try& r)
 	// The keeper has to live. When nobody stands in front of him, he does not.
 	r.said.clear(); r.Teleport(P(28.f, 0.f)); const float left = r.time;
 	const int other = r.d.AddFoe(Foe::Dummy, P(50.f, 50.f), 0.f, 900, 1.f);   // somebody who has nothing to do with it, and is still there when it is over
-	 for (int i = 0; i < 60 * 150 && !r.Told("lost for now"); ++i) { for (Fighter& f : r.d.foes) { f.hp = std::max(f.hp, 50.f); } r.Tick(); }
+	int upon = 0; for (int i = 0; i < 60 * 150 && !r.Told("lost for now"); ++i) { for (Fighter& f : r.d.foes) { f.hp = std::max(f.hp, 50.f); } r.Tick(); if (i == 60 * 15) { for (const Fighter& f : g.duel.foes) { upon += f.encounter < 0 && Dist2D(f.pos, P(2.f, 2.f)) < 600.f ? 1 : 0; } } }
+	CHECKM(upon == 2, "%d of two are after the keeper, and Ren stands nearer to them", upon);
 	CHECKM(r.Told("lost for now") && r.Got("try-defend") == 1 && Alive() == 0, "%s", "the keeper cannot be hurt"); CHECK(r.d.Find(other)); const float lasts = r.time - left;
+	CHECKM(lasts > 20.f && lasts < 60.f, "alone the keeper lasts %.0f s", lasts);
 	r.Teleport(P(3.f, 0.f)); r.Run(4.f); Wave(2); CHECK(r.Got("try-defend") == 2);
+	// Beaten himself, he finds two waves won and the third still to come, and it is told to him again.
+	r.Run(4.f); CHECK(Alive() == 2); r.d.invincible = false; for (int i = 0; i < 60 * 60 && g.phase == Phase::Play; ++i) { g.duel.hero.hp = std::min(g.duel.hero.hp, 0.5f); r.Tick(); }
+	CHECK(g.phase == Phase::Dead); for (int i = 0; i < 600 && g.phase == Phase::Dead; ++i) { r.said.clear(); r.Tick(); }
+	r.d.invincible = true; CHECK(g.phase == Phase::Play && Alive() == 0 && r.Got("try-defend") == 2);
+	r.Teleport(P(3.f, 0.f)); r.Run(4.f); CHECKM(Alive() == 2 && r.Told("They are coming"), "%d come after his death", Alive());
 	Wave(3); r.Run(0.5f); CHECKM(g.quests.Done("try-defend") && g.duel.allies.empty(), "%d waves, and it is not over", r.Got("try-defend"));
 	std::printf("  alone the keeper lasts %.0f s\n", lasts);
 }
@@ -250,7 +328,7 @@ void Herding(Try& r)
 	CHECKM(g.extras.size() == 5 && Dist2D(Mid(), grass) < 900.f, "%zu mules", g.extras.size());
 	{ Cast c; c.Tick(1.f / 60.f, g); int n = 0; for (const auto& b : c.bodies) { n += b->steed && b->seen ? 1 : 0; } CHECKM(n >= 5, "%d of them are seen", n); }
 	// On foot they hardly mind him. That is what the saddle is for.
-	const Vec3 was = Mid(); r.Go(Mid(), 10.f, [] { return false; }, 0.6f); const float foot = Dist2D(was, Mid());
+	const Vec3 was = Mid(); r.Go(Mid(), 10.f, [] { return false; }, 0.6f); const float foot = Dist2D(was, Mid()); CHECKM(foot < 900.f, "on foot he moves them %.0f cm in ten seconds", foot);
 	CHECK(Mount());
 	CHECKM(Drive(60.f, [&] { return Dist2D(Mid(), pen) < 7000.f; }), "after a minute they are still %.0f m from the pen", Dist2D(Mid(), pen) / 100);
 	const Vec3 half = Mid();
@@ -264,7 +342,11 @@ void Herding(Try& r)
 	const bool some = Drive(150.f, [&] { return r.Got("try-herd") >= 2; }); CHECKM(some, "%d in the pen", r.Got("try-herd"));
 	const int in_ = r.Got("try-herd"); CHECK(r.Reload() && (in_ <= r.Got("try-herd") || g.quests.Done("try-herd")));
 	if (!g.quests.Done("try-herd")) { r.Teleport(Mid() + Norm(Flat(Mid() - pen)) * 1200.f); r.Run(0.3f); CHECK(Mount()); CHECKM(Drive(150.f, [&] { return g.quests.Done("try-herd"); }), "%d in the pen", r.Got("try-herd")); }
-	std::printf("  %.0f s from the grass to the pen, %d mules in at the reload. On foot they moved %.0f cm in ten seconds\n", r.time - t0, in_, foot);
+	const float all = r.time - t0;
+	// Whoever is in stays in: one that has been pushed out walks back by himself.
+	r.Fresh(); r.Begin("try-herd"); g.quests.State("try-herd")->got.insert("head-0"); CHECK(r.Reload()); r.Teleport(P(-90.f, -60.f)); r.Run(0.2f);
+	{ QuestRun& run = g.quests.runs["try-herd"]; CHECK(run.pos.size() == 5 && Dist2D(run.pos[0], pen) < 900.f); run.pos[0] = pen + Vec3(1800.f, 0.f, 0.f); r.Run(12.f); CHECKM(Dist2D(run.pos[0], pen) < 900.f && r.Got("try-herd") == 1, "he stands %.0f cm from the middle of the pen", Dist2D(run.pos[0], pen)); }
+	std::printf("  %.0f s from the grass to the pen, %d mules in at the reload. On foot they moved %.0f cm in ten seconds\n", all, in_, foot);
 }
 
 void Waiting(Try& r)
@@ -284,7 +366,10 @@ void Waiting(Try& r)
 		CHECK(r.Reload()); if (u == "low-tide") { for (int i = 0; i < 60 * 600 && !g.tideHigh; ++i) { r.Tick(); } }
 		// Somewhere else it can be as late as it likes.
 		r.Run(1.f); CHECK(g.quests.Active(quest));
-		Blow(); r.Teleport(P(0.f, 0.f)); r.Tick();
+		if (u == "dusk" || u == "night" || u == "dawn") { const float was = g.Hour(); g.SetHour(u == "dusk" ? 19.f : u == "night" ? 22.f : 6.f); r.Run(0.5f); CHECKM(g.quests.Active(quest), "%s has come for him forty metres away", until); g.SetHour(was); r.Tick(); }
+		// Beside the keeper there is somebody to talk to. That he could sit down here as well does not come first.
+		Blow(); r.Teleport(P(2.f, 0.8f)); r.Tick(); CHECKM(g.quests.Done(quest) || g.prompt.verb == Verb::Talk, "%s: beside the keeper the prompt is '%s'", until, g.prompt.text.c_str());
+		Blow(); r.Teleport(P(-3.f, 0.f)); r.Tick();
 		if (g.quests.Done(quest)) { continue; }                       // it came by itself, which is allowed
 		CHECKM(r.Press(Verb::Sit), "%s: he cannot sit down for it, the prompt is '%s'", until, g.prompt.text.c_str());
 		const float t0 = r.time; for (int i = 0; i < 60 * 20 && !g.quests.Done(quest); ++i) { r.Tick(); }
@@ -325,7 +410,9 @@ void Choosing(Try& r)
 		CHECK(r.Touch(wheel[k], Verb::Decide)); r.Teleport(P(-60.f, 0.f)); r.Run(0.3f); CHECK(g.asking.choice.empty());
 		CHECK(r.Touch(wheel[k], Verb::Decide)); g.Answer(true); r.Run(0.3f);
 		CHECKM(g.quests.Chosen("try-gates") == side[k] && g.quests.Chosen("try-gates", side[k]) && g.quests.Holds(std::string("chose:try-gates=") + side[k]) && g.quests.Done("try-water") && r.Told("The wheel turns"), "'%s' is chosen", g.quests.Chosen("try-gates").c_str());
+		if (k == 1) { r.Run(2.5f); CHECKM(Dist2D(r.world.FindThing("try-child")->pos, P(20.f, 30.f)) < 100.f, "%s", "the child is gone before his eyes"); }
 		// It cannot be taken back.
+		CHECKM(r.Crash() && g.quests.Chosen("try-gates") == side[k], "%s", "the last save has not heard of it");
 		CHECK(!r.Touch(wheel[1 - k], Verb::Decide)); g.quests.Decide("try-gates", 1 - k); CHECK(g.quests.Chosen("try-gates") == side[k]);
 		CHECK(r.Reload() && g.quests.Chosen("try-gates") == side[k]);
 		r.Teleport(P(-90.f, -90.f)); r.Run(1.5f);                  // nobody changes his place while he looks
@@ -343,10 +430,11 @@ void Choosing(Try& r)
 	for (int k = 0; k < 2; ++k)
 	{
 		CHECK(g.LoadGame(before, "", error)); r.Run(0.3f); r.said.clear(); r.Begin("try-letter"); r.Shown("try-letter");
+		const size_t page = static_cast<size_t>(r.world.ThingIndex("try-page")); CHECKM(g.ThingShown(page), "%s", "nobody can see the letter");
 		const char* const who[] = {"try-keeper", "try-walker"}, * const id[] = {"keeper", "walker"};
 		CHECK(!r.Touch(who[k], Verb::Decide));                      // with empty hands there is nothing to decide
 		CHECK(r.Touch("try-page", Verb::Lift) && r.Reload() && g.quests.hands.empty() && r.Touch("try-page", Verb::Lift));
-		CHECK(g.quests.Markers("try-letter").size() == 2);
+		CHECK(g.quests.Markers("try-letter").size() == 2 && !g.ThingShown(page) && r.Press(Verb::Drop)); r.Run(0.2f); CHECK(g.ThingShown(page) && r.Touch("try-page", Verb::Lift)); r.Run(0.2f);
 		r.Teleport(r.world.FindThing(who[k])->pos + Vec3(120.f, 0.f, 0.f)); CHECK(r.Press(Verb::Decide) && g.asking.side == k); g.Answer(true); r.Run(0.2f);
 		CHECK(g.quests.Chosen("try-hand") == id[k] && g.quests.hands.empty() && g.quests.Done("try-letter") && r.Told(k ? "in his hat" : "reads it twice"));
 	}
@@ -361,6 +449,9 @@ void Speaking(Try& r)
 	CHECK(Say("try-owner").rfind("My well", 0) == 0 && Say("try-child") == "Is it always this flat?");
 	CHECK(Say("try-owner").rfind("You have the look", 0) == 0 && Say("try-owner").rfind("My well", 0) == 0 && !g.quests.State("try-ask"));
 	CHECK(Say("try-owner").rfind("Go and look", 0) == 0 && g.quests.Active("try-ask") && !g.quests.Talking("try-owner"));
+	// In the middle of it he has a line of his own, and so has somebody who is only being told something.
+	{ const std::string mid = Say("try-owner"); CHECKM(mid == "Still here? The well is that way.", "in the middle he says '%s'", mid.c_str()); }
+	r.Begin("try-tell"); { const std::string told = Say("try-child"); CHECKM(told.rfind("Nothing looked back", 0) == 0 && g.quests.Done("try-tell"), "told, she says '%s'", told.c_str()); }
 	r.Teleport(P(60.f, 0.f)); r.Run(0.3f); CHECK(g.quests.Done("try-ask"));
 	// Afterwards two lines take turns, and at night a third one comes in between and the others are not lost.
 	const std::string one = Say("try-keeper"), two = Say("try-keeper"), three = Say("try-keeper"); CHECKM(one != two && one == three, "'%s', '%s', '%s'", one.c_str(), two.c_str(), three.c_str());

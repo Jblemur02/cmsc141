@@ -97,6 +97,8 @@ void QuestLog::Mend()
 		s->step = std::clamp(at, 0, last);
 		s->at = d.steps[static_cast<size_t>(s->step)].id;
 	}
+	// The bells may have been rung before there was a gate to tell of it.
+	if (prog->FarBells() >= 5) { prog->facts.insert("far-gates"); }
 	if (!prog->tracked.empty() && !Active(prog->tracked)) { prog->tracked = Active("last-ferry") ? "last-ferry" : ""; }
 	// Whoever has met the Ferryman before there was a far shore still has a boat to pay for.
 	if (Def("boat-owes") && (prog->ending != Ending::None || prog->Has(Boss::LastFerryman)) && !Fact("ledger-home")) { Start("boat-owes"); }
@@ -145,7 +147,7 @@ void QuestLog::Advance(const QuestDef& d)
 	if (handsFor == d.id) { hands.clear(); handsFor.clear(); }
 	runs.erase(d.id);
 	++s.step;
-	s.got.clear(); s.at.clear(); s.spot = {}; s.along = 0;
+	s.got.clear(); s.at.clear(); s.spot = {}; s.along = 0; s.lies.clear();
 	changed = true;
 	if (s.step < static_cast<int>(d.steps.size()))
 	{
@@ -196,7 +198,7 @@ void QuestLog::Settle()
 {
 	for (const QuestDef& d : defs)
 	{
-		for (int guard = 0; guard < 12; ++guard)
+		for (size_t guard = 0; guard <= d.steps.size(); ++guard)
 		{
 			const QuestStep* s = Current(d.id);
 			if (!s) { break; }
@@ -212,11 +214,20 @@ bool QuestLog::Wants(const Thing& t) const
 	for (const QuestDef& d : defs)
 	{
 		const QuestStep* s = Current(d.id);
-		if (!s || (s->goal != Goal::Use && s->goal != Goal::Talk && s->goal != Goal::Deliver && s->goal != Goal::Order && s->goal != Goal::Hunt && s->goal != Goal::Carry)) { continue; }
+		if (!s || (s->goal != Goal::Use && s->goal != Goal::Talk && s->goal != Goal::Deliver && s->goal != Goal::Order && s->goal != Goal::Hunt)) { continue; }
 		if (s->goal == Goal::Deliver && timed != d.id) { continue; }
 		// Signs show one after the other: nobody sees the third before the second has told him where to look.
 		if (s->goal == Goal::Hunt) { const size_t next = State(d.id)->got.size(); if (next < s->targets.size() && s->targets[next] == t.id) { return true; } continue; }
-		for (const std::string& id : s->targets) { if (id == t.id) { return State(d.id)->got.count(id) == 0; } }
+		for (const std::string& id : s->targets) { if (id == t.id && State(d.id)->got.count(id) == 0) { return true; } }
+	}
+	return Lifts(t.id);
+}
+bool QuestLog::Lifts(const std::string& thing) const
+{
+	for (const QuestDef& d : defs)
+	{
+		const QuestStep* s = Current(d.id);
+		if (s && (s->goal == Goal::Carry || s->goal == Goal::Decide) && !State(d.id)->got.count(thing) && std::find(s->targets.begin(), s->targets.end(), thing) != s->targets.end()) { return true; }
 	}
 	return false;
 }
@@ -229,7 +240,7 @@ std::string QuestLog::Talk(const Thing& t)
 	{
 		const QuestStep* s = Current(d.id);
 		if (!s || (s->goal != Goal::Talk && s->goal != Goal::Deliver)) { continue; }
-		if (s->targets[0] == t.id && (s->goal != Goal::Deliver || timed == d.id)) { Advance(d); Settle(); return t.text; }
+		if (s->targets[0] == t.id && (s->goal != Goal::Deliver || timed == d.id)) { const std::string say = Aside(t, d.id, t.text); Advance(d); Settle(); return say; }
 	}
 	const QuestDef* d = ByGiver(t.id);
 	if (!d) { return t.id == "path-keeper" && !Done("warm-bread") ? "Nothing comes up the pass any more. Not even bread." : t.text; }
@@ -251,7 +262,7 @@ std::string QuestLog::Talk(const Thing& t)
 		notes.push_back({NoteKind::Hint, s->goal == Goal::Race ? "Go!" : "The bread is warm", s->text});
 	}
 	if (s && s->goal == Goal::Guide && !spiritOut) { spirit = At("blind-spirit"); spiritOut = true; notes.push_back({NoteKind::Hint, "Whistle", "Press interact away from people to whistle. The spirit walks toward what it hears within 25 m."}); }
-	return fresh || !s ? t.text : std::string(s->text) + ".";
+	return fresh || !s ? t.text : Aside(t, d->id, std::string(s->text) + ".");
 }
 
 bool QuestLog::Use(const Thing& t, bool tideHigh)
@@ -300,7 +311,7 @@ void QuestLog::Beaten(Boss) { Settle(); }
 void QuestLog::BellRung()
 {
 	if (Active("last-ferry") && prog->OuterBells() == 5) { notes.push_back({NoteKind::Title, "Five bells answer", "The seal on the Hanging Court has broken."}); }
-	if (prog->FarBells() == 5 && prog->facts.insert("far-gates").second) { notes.push_back({NoteKind::Title, "Five bells answer", "Two gates are opening, one in the Basalt March and one on the Mirror Coast."}); }
+	if (prog->FarBells() == 5 && prog->facts.insert("far-gates").second) { notes.push_back({NoteKind::Title, "Five bells answer", "The gates to the lake are opening, in the Basalt March and on the Mirror Coast."}); }
 	changed = true;
 	Settle();
 }

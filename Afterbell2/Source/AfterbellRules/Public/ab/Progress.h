@@ -25,8 +25,8 @@ struct Mastery
 	bool Done(Weapon w) const { return foes >= kMasteryFoes && counter && TrialDone(w); }
 };
 
-/** `at` is the id of the step he is on, so a quest can gain steps later without moving anybody. The last two are for steps that move something: where it was left, and how far along it is. */
-struct QuestSave { int step = 0; bool done = false; std::set<std::string> got; std::string at; Vec3 spot; int along = 0; };
+/** `at` is the id of the step he is on, so a quest can gain steps later without moving anybody. The last three are for steps that move something: where a herd was left, how far somebody has come along his road, and where things were set down. */
+struct QuestSave { int step = 0; bool done = false; std::set<std::string> got; std::string at; Vec3 spot; int along = 0; std::map<std::string, Vec3> lies; };
 struct Pin { Vec3 pos; int kind = 0; };
 enum class Ending : uint8_t { None, KeepMemories, TakeSister };
 

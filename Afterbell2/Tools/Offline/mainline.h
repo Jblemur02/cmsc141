@@ -86,9 +86,9 @@ inline void FarHalf(Rig& r)
 	Ring(r, Boss::LockWarden, "bell-delta"); Ring(r, Boss::CopperHerdsman, "bell-ochre"); Ring(r, Boss::PillarBearer, "bell-basalt");
 	CHECK(At(r, "far-bells") && Reload(r) && g.quests.Line(kMain).find("(3/5)") != std::string::npos && Shut());
 	Ring(r, Boss::WaxNotary, "bell-orchard");
-	CHECK(Shut() && !Tells(r, "Two gates are opening"));
+	CHECK(Shut() && !Tells(r, "The gates to the lake are opening"));
 	Ring(r, Boss::ReefKnight, "bell-mirror");
-	CHECK(!Shut() && r.world.layers.test(static_cast<size_t>(Layer::StillwaterOpen)) && Tells(r, "Two gates are opening"));
+	CHECK(!Shut() && r.world.layers.test(static_cast<size_t>(Layer::StillwaterOpen)) && Tells(r, "The gates to the lake are opening"));
 	CHECK(At(r, "stillwater") && Reload(r) && !Shut());
 	r.Teleport(r.world.FindThing("shrine-stillwater")->pos + Vec3(300.f, 0.f, 0.f)); r.Run(0.5f);
 	CHECK(At(r, "clerks"));
@@ -97,6 +97,8 @@ inline void FarHalf(Rig& r)
 	// The manifest is not there to be read before he has found out where to look.
 	Win(r, Boss::Archivist);
 	CHECK(At(r, "archive") && !g.ThingShown(static_cast<size_t>(r.world.ThingIndex("note-manifest"))));
+	// The ferry would take him home now, but with nothing to show it settles nothing.
+	CHECK(r.Touch("return-ferry", Verb::Use)); r.Run(0.5f); CHECK(World::RegionAt(g.stride.pos) == Region::HangingCourt && !g.quests.Fact("ledger-home") && At(r, "archive") && !g.BossReady(Boss::LastFerryman));
 	Archive(r);
 	CHECK(At(r, "manifest") && Reload(r));
 	CHECKM(!Tells(r, kName), "%s", "her name is said before the manifest is read");

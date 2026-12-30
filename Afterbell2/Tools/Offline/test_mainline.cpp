@@ -205,7 +205,7 @@ void Gates()
 	CHECK(r.Touch("gate-clerk-basalt", Verb::Talk) && Tells(r, "five bells of this shore"));
 	r.said.clear();
 	Ring(r, Boss::ReefKnight, "bell-mirror");
-	CHECK(At(r, "stillwater") && Tells(r, "Two gates are opening"));
+	CHECK(At(r, "stillwater") && Tells(r, "The gates to the lake are opening"));
 	CHECK(g.quests.Markers(kMain).size() == 2);
 	for (int again = 0; again < 2; ++again)
 	{
@@ -214,6 +214,10 @@ void Gates()
 	}
 	r.said.clear();
 	CHECK(r.Touch("gate-clerk-mirror", Verb::Talk) && Tells(r, "Five bells"));
+	// The same five bells, rung before there were gates to tell of them, and a step whose number is that of an older story.
+	g.prog.facts.erase("far-gates"); g.prog.quests[kMain].step = 1; r.said.clear();
+	std::string error; CHECK(g.prog.quests[kMain].at == "clerks" && g.LoadGame(g.SaveText(), "", error) && At(r, "clerks")); r.Run(0.3f);
+	CHECK(r.Touch("gate-clerk-basalt", Verb::Talk) && g.quests.Fact("far-gates")); CHECKM(!Tells(r, "Closed for counting"), "%s", "the clerk stands beside an open gate and says that it is shut");
 }
 
 /** Out to the paper barge and home with the box, with nothing but the stick and one button. */

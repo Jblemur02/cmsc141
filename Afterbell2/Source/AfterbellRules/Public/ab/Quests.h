@@ -79,6 +79,7 @@ struct QuestRun
 	float t = 0.f, away = 0.f, hp = 100.f;
 	int wave = -1;
 	bool on = false, hurt = false;
+	float left = 1e9f, stuck = 0.f;      // the nearest he has been to his next milestone, and for how long he has come no nearer
 };
 
 enum class NoteKind : uint8_t { Toast, Title, Quest, QuestDone, Reward, Talk, Denied, Save, Hint, Choice, Ending };
@@ -127,6 +128,8 @@ public:
 	void Start(const std::string& id);
 	/** True when a thing should show an interaction prompt because of a quest. */
 	bool Wants(const Thing& t) const;
+	/** A thing that a step asks him to take in both hands. */
+	bool Lifts(const std::string& thing) const;
 	/** Returns what the resident says, and moves the quest along. */
 	std::string Talk(const Thing& t);
 	/** Uses a lamp, winch, vent, relic or chorister. Returns false when nothing needed it. */
@@ -170,6 +173,8 @@ public:
 	/** Read already, but it says something else now. */
 	bool Rewritten(const Thing& t) const;
 	const FolkRule* Rule(const Thing& t) const;
+	/** What somebody says in the middle of a quest: a rule of his own that names it, or `text`. */
+	std::string Aside(const Thing& t, const std::string& quest, const std::string& text);
 	/** A text that is not a thing's own: what a rule for this id says now, or `text`. */
 	std::string Wording(const std::string& id, const std::string& text) const { for (const FolkRule& r : folk.rules) { if (r.who == id && !r.lines.empty() && Holds(r.when)) { return r.lines[0]; } } return text; }
 	std::string Name(const Thing& t) const;

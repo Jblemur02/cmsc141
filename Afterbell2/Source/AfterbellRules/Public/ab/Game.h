@@ -238,7 +238,9 @@ private:
 	std::string Voice(const Thing& t) const;
 	// GameStory.cpp: what the longer steps, decisions, stalls and changed places need.
 	void Story(float dt);
-	bool StoryPrompt();
+	/** True when both hands are full and nothing else can be done. `best` is how near the thing is that he could take up or decide on. */
+	bool StoryPrompt(float& best);
+	void SitPrompt();
 	bool StoryUse();
 	void PlaceFolk(bool now);
 	void Hails();

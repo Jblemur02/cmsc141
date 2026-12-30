@@ -82,7 +82,7 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 		o.Set("foes", m.foes).Set("counter", m.counter).Set("best", m.best).Set("modifier", m.modifier).Set("alternate", m.alternate);
 		mastery.Set(GetWeapon(static_cast<Weapon>(i)).id, o);
 	}
-	for (const auto& [id, q] : p.quests) { Json o = Json::Object(); o.Set("step", q.step).Set("done", q.done).Set("got", Names(q.got)); if (!q.at.empty()) { o.Set("at", q.at); } if (Len2D(q.spot) > 0.f) { o.Set("spot", Point(q.spot)); } if (q.along) { o.Set("along", q.along); } quests.Set(id, o); }
+	for (const auto& [id, q] : p.quests) { Json o = Json::Object(); o.Set("step", q.step).Set("done", q.done).Set("got", Names(q.got)); if (!q.at.empty()) { o.Set("at", q.at); } if (Len2D(q.spot) > 0.f) { o.Set("spot", Point(q.spot)); } if (q.along) { o.Set("along", q.along); } if (!q.lies.empty()) { Json lies = Json::Object(); for (const auto& [item, at] : q.lies) { lies.Set(item, Point(at)); } o.Set("lies", lies); } quests.Set(id, o); }
 	for (const Pin& pin : p.pins) { Json o = Json::Object(); o.Set("pos", Point(pin.pos)).Set("kind", pin.kind); pins.Push(o); }
 	for (const std::string& id : book.SaveIds()) { skills.Push(id); }
 	j.Set("slots", weapons).Set("arts", arts).Set("mastery", mastery).Set("quests", quests).Set("tracked", p.tracked).Set("pins", pins).Set("skills", skills);
@@ -158,6 +158,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 		s.step = std::clamp(q["step"].I(), 0, 31); s.done = q["done"].B(); ReadNames(q["got"], s.got);
 		if (Plain(q["at"].S())) { s.at = q["at"].S(); }
 		s.spot = ReadPoint(q["spot"]); s.along = std::clamp(q["along"].I(), 0, 999);
+		for (const auto& [item, at] : q["lies"].Fields()) { if (Plain(item) && s.lies.size() < 16) { s.lies[item] = ReadPoint(at); } }
 		p.quests[id] = s;
 	}
 	p.tracked = j["tracked"].S().substr(0, 48);

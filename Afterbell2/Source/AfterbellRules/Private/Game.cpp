@@ -232,6 +232,7 @@ bool Game::Travel(const std::string& id)
 	for (const Stop& s : Stops())
 	{
 		if (id != s.id) { continue; }
+		SetDown(true);   // what has to be carried is carried on foot
 		travelTo = s.pos; travelYaw = s.yaw;
 		travelling = true;
 		atShrine.clear();
@@ -270,6 +271,7 @@ bool Game::BossReady(Boss b) const
 bool Game::Rematch(Boss b)
 {
 	if (!prog.Has(b) || !CanAct("You cannot leave yet")) { return false; }
+	SetDown(true);
 	rematch = static_cast<int>(b);
 	const Arena& a = world->arenas[static_cast<int>(b)];
 	travelTo = a.gate; travelYaw = DirYaw(a.pos - a.gate);
@@ -662,14 +664,14 @@ void Game::FindPrompt()
 {
 	prompt = Prompt();
 	if (phase != Phase::Play || (stride.Busy() && stride.gait != Gait::Swim) || duel.hero.act == Act::Dead) { return; }
+	float best = 1e9f;
 	// In the water he can take hold of something, or let it go, and nothing else.
-	if (stride.gait == Gait::Swim) { if (!choosing && !declined && !duel.InFight() && !trial.On()) { StoryPrompt(); } return; }
+	if (stride.gait == Gait::Swim) { if (!choosing && !declined && !duel.InFight() && !trial.On()) { StoryPrompt(best); } return; }
 	if (choosing || declined) { prompt = {Verb::Choose, -1, "Answer the Ferryman"}; return; }
 	if (duel.InFight() || duel.boss.Active() || trial.On()) { return; }
 	if (load >= 0) { prompt = {Verb::Drop, -1, InReeds(stride.pos) ? "Hide the body" : "Set the body down"}; return; }
-	if (StoryPrompt()) { return; }
-	if (CampPrompt() || CarPrompt()) { return; }
-	float best = 1e9f;
+	if (StoryPrompt(best)) { return; }
+	if (prompt.verb == Verb::None && (CampPrompt() || CarPrompt())) { return; }
 	for (const Fighter& f : duel.foes)
 	{
 		const float d = Dist(f.pos, stride.pos);
@@ -701,6 +703,7 @@ void Game::FindPrompt()
 		const float score = d + (v == Verb::Asleep ? 400.f : 0.f) + (v == Verb::Talk && t.text.empty() ? 150.f : 0.f) - (v == Verb::Use ? 120.f : 0.f);
 		if (v != Verb::None && score < best) { best = score; prompt = {v, static_cast<int>(i), say}; }
 	}
+	if (prompt.verb == Verb::None) { SitPrompt(); }
 	if (prompt.verb == Verb::None && quests.Active("blind-spirit") && Dist2D(quests.spirit, stride.pos) < 6000.f) { prompt = {Verb::Whistle, -1, "Whistle"}; }
 }
 
