@@ -427,6 +427,8 @@ int Layers(const Event& e, const Duel& d, Heard (&out)[3])
 	const Weapon w = d.hero.Current();
 	const auto Add = [&](const Heard& h) { if (h.sound >= 0 && n < 3) { out[n++] = h; } };
 	Add(Hear(e, d));
+	// A bow, a sling and a throw sound as they leave. A gun does it with its report, and there the weapon is only named for his own.
+	if (e.type == Ev::Loose || (e.type == Ev::Report && e.a >= 0)) { if (n > 0) { Add(Struck(SheetOf(static_cast<Weapon>(std::clamp(e.a, 0, kWeapons - 1))).accent.release, 0)); } return n; }
 	if (n == 0 || e.type != Ev::Hit || (e.b & 2) || static_cast<int>(w) <= kBosses) { return n; }
 	for (int i = 1; i < 3; ++i) { Add(Struck(SheetOf(w).accent.impact[i], e.b)); }
 	return n;
