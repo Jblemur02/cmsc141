@@ -358,7 +358,9 @@ public:
 	int AddFoe(Foe kind, const Vec3& pos, float yaw, int encounter, float scale = 1.f);
 	int StartBoss(Boss b, const Vec3& pos, float yaw, const Vec3& centre, float arena, bool rematch, float scale = 1.f);
 	void EndBoss();
-	void ClearFoes(int encounter = -1);
+	static constexpr int kEveryone = -1;
+	/** Removes one group, or everyone. A guardian who has just fallen must stay to be seen when only the practice posts are cleared. */
+	void ClearFoes(int encounter = kEveryone);
 	void Rest();                     // refills at a shrine
 	/** After a defeat or a fight that was broken off: nothing aimed, nothing half loaded, and her arrows gathered up. */
 	void StandDown();

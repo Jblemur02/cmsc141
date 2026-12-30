@@ -151,9 +151,13 @@ class Human:
             for f in range(2, 6):
                 for k, deg in ((1, 62), (2, 78), (3, 48)):
                     self.bend(f"finger{f}-{k}.{s}", across, deg * amount * (-1 if s == "L" else 1) * (0.9 + 0.05 * f))
-            along = self.tail[f"finger2-1.{s}"] - self.head[f"wrist.{s}"]
-            for k, deg in ((1, 26), (2, 30), (3, 38)):
-                self.bend(f"finger1-{k}.{s}", along * 0.5 + across, deg * amount * (-1 if s == "L" else 1))
+            # The thumb closes from the other side: off the palm, over the handle, and its tip onto the fingers.
+            unit = lambda x: x / np.linalg.norm(x)
+            down = unit(self.head[f"finger3-1.{s}"] - self.head[f"wrist.{s}"]); side = unit(across - down * (across @ down)); palm = np.cross(side, down) * (-1 if s == "L" else 1)
+            for k, (i, j, n) in ((1, (.30, .72, .62)), (2, (-.22, .86, .46)), (3, (-.55, .72, -.42))):
+                now = unit(self.tail[f"finger1-{k}.{s}"] - self.head[f"finger1-{k}.{s}"]); goal = unit(side * i + down * j + palm * n); turn = np.cross(now, goal)
+                if np.linalg.norm(turn) > 1e-4:
+                    self.bend(f"finger1-{k}.{s}", unit(turn), np.degrees(np.arctan2(np.linalg.norm(turn), now @ goal)) * min(amount, 1.0))
 
     def frames(self):
         """Rest frames of the game's fifteen main joints: X forward, limbs along -Z. Also the lengths between them."""

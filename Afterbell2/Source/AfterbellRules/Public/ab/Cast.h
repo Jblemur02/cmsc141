@@ -53,6 +53,8 @@ public:
 	static constexpr int kGhostKey = 1000000;
 	static constexpr float kFar = 9000.f;
 	static constexpr int kMostThings = 40;
+	static constexpr float kChainRun = 72.f; // length of one piece of anchor chain
+	static constexpr float kChainLies = 6.f; // seconds a broken one stays on the ground
 	std::vector<std::unique_ptr<Body>> bodies;
 	std::vector<Model> models;
 	/** Hooves that came down in the last Tick. */
@@ -62,12 +64,14 @@ public:
 	Cast() = default;
 	Cast(const Cast&) = delete;
 	Cast& operator=(const Cast&) = delete;
-	void Clear() { bodies.clear(); models.clear(); hooves.clear(); ghosts = 0; }
+	void Clear() { bodies.clear(); models.clear(); hooves.clear(); shackles.clear(); ghosts = 0; }
 	/** Call after Game::Tick with that frame's events still in place. */
 	void Tick(float dt, const Game& g);
 	const Body* Find(int key) const;
 	/** Two-sided cloth triangles for a scarf, in world space. */
 	static void Cloth(const Ribbon& r, MeshPart& out);
+	/** Adds an iron chain of the given length that hangs between two points and lies on the floor where it is slack. */
+	static void Chain(const Vec3& from, const Vec3& to, float length, float floor, int key, std::vector<Model>& out);
 
 private:
 	Body& Take(int key, Look look);
@@ -79,5 +83,8 @@ private:
 	void Reed(const Game& g);
 	void Delta(const Game& g);
 	int ghosts = 0;
+	/** A chain of the Keel Eater: where it hangs, and for how long it has been broken. */
+	struct Shackle { int post = 0; Vec3 from, ring; float t = 0.f; bool seen = false; };
+	std::vector<Shackle> shackles;
 };
 } // namespace ab

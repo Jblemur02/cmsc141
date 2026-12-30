@@ -7,7 +7,10 @@ from dress import Piece, norm, normals, smooth
 MAIN = ["Pelvis", "Chest", "Head", "ArmL", "ForeL", "HandL", "ArmR", "ForeR", "HandR", "LegL", "ShinL", "FootL", "LegR", "ShinR", "FootR"]
 HALF = ["Waist", "Neck", "ShoulderL", "ShoulderR", "ElbowL", "ElbowR", "WristL", "WristR", "HipL", "HipR", "KneeL", "KneeR", "AnkleL", "AnkleR"]
 BONES = MAIN + HALF
-B = {n: i for i, n in enumerate(BONES)}
+# Guardians have more: two further pairs of arms, a jaw, two lids on the chest and a tail, then the half bones of those arms.
+MORE = [f"{n}{s}{k}" for k in (2, 3) for s in "LR" for n in ("Arm", "Fore", "Hand")] + ["Jaw", "LidL", "LidR", "Tail1", "Tail2", "Tail3"]
+ALL = BONES + MORE + [f"{n}{s}{k}" for k in (2, 3) for n in ("Shoulder", "Elbow", "Wrist") for s in "LR"]
+B = {n: i for i, n in enumerate(ALL)}
 
 
 def body_weights(t, frames):
@@ -19,7 +22,7 @@ def body_weights(t, frames):
         g["Leg" + s] = own(f"upperleg01.{s}", [f"lowerleg01.{s}"]); g["Shin" + s] = own(f"lowerleg01.{s}", [f"foot.{s}"]); g["Foot" + s] = h.children(f"foot.{s}"); g["Blade" + s] = [f"shoulder01.{s}"]
     g["Head"] = h.children("neck03"); g["Neck"] = ["neck01", "neck02"]
     used = [b for v in g.values() for b in v]; g["Torso"] = [b for b in h.rig if b not in used]
-    names, w = h.matrix(g); w = {n: w[:, i] for i, n in enumerate(names)}; out = np.zeros((len(h.v), len(BONES))); v = h.v
+    names, w = h.matrix(g); w = {n: w[:, i] for i, n in enumerate(names)}; out = np.zeros((len(h.v), len(ALL if getattr(t, "more", None) else BONES))); v = h.v
     H = h.head; chest = frames["Chest"][0][2]; z = v[:, 2]
     up, low = smooth(z, chest + .0, chest + .11), 1 - smooth(z, chest - .11, chest - .0); mid = np.clip(1 - up - low, 0, 1)
     body = w["Torso"]
@@ -46,8 +49,10 @@ def body_weights(t, frames):
 
 def follow(piece, t, frames, W, tree, ids):
     n = len(piece.v)
+    if getattr(piece, "bones", None) is not None:
+        return piece.bones  # the maker has set them itself
     if piece.follow in B:
-        w = np.zeros((n, len(BONES))); w[:, B[piece.follow]] = 1; return w
+        w = np.zeros((n, W.shape[1])); w[:, B[piece.follow]] = 1; return w
     d, i = tree.query(piece.v, k=10)
     k = 1 / (d + .004) ** 2; k /= k.sum(1, keepdims=True)
     w = np.einsum("ij,ijk->ik", k, W[ids[i]])
@@ -62,7 +67,7 @@ def follow(piece, t, frames, W, tree, ids):
         # Every plate moves as one.
         g = piece.group; m = np.zeros((g.max() + 1, w.shape[1])); np.add.at(m, g, w); return (m / np.bincount(g)[:, None])[g]
     # Cloth between two limbs would tear apart along the line where the nearest limb changes.
-    return dress.iron(w, piece.f, np.ones(n), 24) if piece.mat != "skin" and not piece.mat.startswith("Skin_") and n > 400 else w
+    return dress.iron(w, piece.f, np.ones(n), getattr(piece, "calm", 24)) if piece.mat != "skin" and not piece.mat.startswith("Skin_") and n > 400 else w
 
 
 def lighter(piece, ratio):
@@ -75,7 +80,55 @@ def lighter(piece, ratio):
     e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); v = np.array([p.co for p in e.vertices]); f = [list(p.vertices) for p in e.polygons]; uv = None
     if piece.uv is not None:
         a = np.zeros(len(e.loops) * 2, np.float32); e.uv_layers[0].data.foreach_get("uv", a); a = a.reshape(-1, 2); uv = [a[p.loop_start:p.loop_start + p.loop_total] for p in e.polygons]
-    bpy.data.objects.remove(o); return Piece(piece.name, v, f, piece.mat, piece.follow, uv, 1.0)
+    bpy.data.objects.remove(o); p = Piece(piece.name, v, f, piece.mat, piece.follow, uv, 1.0); return carry(piece, p)
+
+
+def carry(piece, p):
+    """Shade, weights and grain of a lighter copy come from the nearest points of the piece it was made from."""
+    from scipy.spatial import cKDTree
+    if hasattr(piece, "grain"):
+        p.grain = piece.grain
+    if hasattr(piece, "tone") or hasattr(piece, "bones"):
+        i = cKDTree(piece.v).query(p.v)[1]
+        for k in ("tone", "bones"):
+            if hasattr(piece, k):
+                setattr(p, k, getattr(piece, k)[i])
+    return p
+
+
+def farther(piece, L, ratio):
+    """A piece as it is drawn at the L-th distance. Paint is not thinned, only lifted, because the plate under it loses its exact shape, and it is left out where nobody could see it."""
+    paint = getattr(piece, "paint", 0)
+    if L < getattr(piece, "after", 0):  # a simple stand-in for something finer that is only drawn near by
+        return None
+    if paint and L:
+        if L > paint:
+            return None
+        return carry(piece, Piece(piece.name, piece.v + normals(piece.v, piece.f) * .003 * L, piece.f, piece.mat, piece.follow, piece.uv))
+    p = lighter(piece, min(1.0, piece.keep * ratio) if L == 0 or len(piece.f) < 60 else max(.04, piece.keep * ratio)); span = getattr(piece, "span", 0)
+    return finer(p, span * (1.0, 2.0, 4.0)[min(L, 2)]) if span else p
+
+
+def finer(p, longest):
+    """Cuts every edge that is longer than `longest`. Thinning turns a smooth shin into a few long triangles from knee to ankle, and those neither bend nor take shade."""
+    T = [q for f in p.f for q in ([list(f)] if len(f) == 3 else [[f[0], f[k], f[k + 1]] for k in range(1, len(f) - 1)])]; v = p.v; keep = {k: getattr(p, k) for k in ("tone", "bones") if hasattr(p, k)}
+    for _ in range(6):
+        T = np.asarray(T); e = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); u, back = np.unique(e, axis=0, return_inverse=True); back = back.reshape(-1); far = np.linalg.norm(v[u[:, 0]] - v[u[:, 1]], axis=1) > longest
+        if not far.any():
+            break
+        new = np.full(len(u), -1); new[far] = len(v) + np.arange(far.sum()); c = u[far]; v = np.concatenate([v, .5 * (v[c[:, 0]] + v[c[:, 1]])]); keep = {k: np.concatenate([x, .5 * (x[c[:, 0]] + x[c[:, 1]])]) for k, x in keep.items()}; M = new[back].reshape(3, -1).T; out = []
+        for (a, b, c), (x, y, z) in zip(T.tolist(), M.tolist()):
+            for _ in range(2):  # turn it until the cut edges come first
+                if (x < 0 and (y >= 0 or z >= 0)) or (x >= 0 and y < 0 and z >= 0):
+                    a, b, c, x, y, z = b, c, a, y, z, x
+            out += [[a, b, c]] if x < 0 else [[a, x, c], [x, b, c]] if y < 0 else [[x, b, y], [a, x, y], [a, y, c]] if z < 0 else [[a, x, z], [x, b, y], [z, y, c], [x, y, z]]
+        T = out
+    q = Piece(p.name, v, [list(map(int, f)) for f in T], p.mat, p.follow, None, p.keep)
+    for k, x in keep.items():
+        setattr(q, k, x)
+    if hasattr(p, "grain"):
+        q.grain = p.grain
+    return q
 
 
 def box_uv(piece, scale=1.0):
@@ -106,25 +159,28 @@ def build(name, t, pieces, folder, ratios=(1.0,), uv_scale=5.0, extra=None):
     frames = t.h.frames(); W = body_weights(t, frames)
     ids = np.unique(np.concatenate([np.unique([i for q in t.body_f for i in q]), t.ids])); tree = cKDTree(t.h.v[ids]); lods = []
     for L, ratio in enumerate(ratios):
-        ps = [lighter(p, min(1.0, p.keep * ratio) if L == 0 or len(p.f) < 60 else max(.04, p.keep * ratio)) for p in pieces]
+        ps = [q for q in (farther(p, L, ratio) for p in pieces) if q is not None and q.f]
         shade = dress.occlusion(ps) if L == 0 else [np.ones(len(p.v)) for p in ps]
+        if L == 0:  # fur and leaves let light through
+            shade = [a + (1 - a) * getattr(p, "light", 0) for p, a in zip(ps, shade)]
         if L == 0:
             first = (np.concatenate([p.v for p in ps]), np.concatenate(shade)); near = cKDTree(first[0])
         else:
             shade = [first[1][near.query(p.v)[1]] for p in ps]
         sheets = {}
         for p, ao in zip(ps, shade):
-            pack(sheets, p, ao, follow(p, t, frames, W, tree, ids), p.uv if p.uv is not None else box_uv(p, uv_scale))
+            pack(sheets, p, ao * getattr(p, "tone", 1.0), follow(p, t, frames, W, tree, ids), p.uv if p.uv is not None else box_uv(p, getattr(p, "grain", uv_scale)))
         lods.append(sheets)
     bind = []
-    for m in MAIN:
-        p, r = frames[m]; x, z = r[0] * [1, -1, 1], r[2] * [1, -1, 1]; bind.append((p * [100, -100, 100], x, np.cross(z, x), z))
+    more = getattr(t, "more", None) or {}
+    for m in MAIN + (MORE if more else []):
+        p, r = frames[m] if m in frames else more[m]; x, z = r[0] * [1, -1, 1], r[2] * [1, -1, 1]; bind.append((p * [100, -100, 100], x, np.cross(z, x), z))
     write(name, folder, bind, lods); return frames
 
 
 def pack(sheets, piece, shade, weights, uv):
     """Adds a piece to the sheet of its material. `weights` holds one column per bone."""
-    n = normals(piece.v, piece.f); s = sheets.setdefault(piece.mat, Sheet()); top = np.argsort(-weights, 1)[:, :4]; tw = np.take_along_axis(weights, top, 1); tw = tw / tw.sum(1, keepdims=True); bw = np.floor(tw * 255 + .5).astype(int); bw[:, 0] += 255 - bw.sum(1)
+    n = normals(piece.v, piece.f); s = sheets.setdefault(piece.mat, Sheet()); top = np.argsort(-weights, 1)[:, :4]; tw = np.take_along_axis(weights, top, 1); tw = tw / tw.sum(1, keepdims=True); bw = np.floor(tw * 255 + .5).astype(int); bw[:, 0] += 255 - bw.sum(1); top = np.where(bw > 0, top, top[:, :1])
     for q, c in zip(piece.f, uv):
         r = [s.add((id(piece), i, round(float(c[k][0]), 4), round(float(c[k][1]), 4)), (piece.v[i], n[i], c[k], shade[i], top[i], bw[i])) for k, i in enumerate(q)]
         for k in range(1, len(r) - 1):

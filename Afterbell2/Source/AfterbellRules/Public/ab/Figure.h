@@ -23,7 +23,8 @@ constexpr int kLooks = static_cast<int>(Look::Count);
 enum class Joint : uint8_t
 {
 	Pelvis, Chest, Head, ArmL, ForeL, HandL, ArmR, ForeR, HandR, LegL, ShinL, FootL, LegR, ShinR, FootR, Grip, GripL, Back, Tail,
-	ArmL2, ForeL2, HandL2, ArmR2, ForeR2, HandR2, ArmL3, ForeL3, HandL3, ArmR3, ForeR3, HandR3, Count
+	ArmL2, ForeL2, HandL2, ArmR2, ForeR2, HandR2, ArmL3, ForeL3, HandL3, ArmR3, ForeR3, HandR3,
+	Jaw, LidL, LidR, Tail1, Tail2, Tail3, Count
 };
 constexpr int kJoints = static_cast<int>(Joint::Count);
 AFTERBELLRULES_API const char* JointName(Joint j);
@@ -35,7 +36,7 @@ enum class Gear : uint8_t
 #include "ab/Arms.inc"
 #undef AB_ARM
 	WatchSword, Halberd, Sling, Censer, TowerShield, Hook, Halo, Arrow, Bolt, Dart, Pebble, Ramrod, Quiver, BoltCase, ShotPouch,
-	ReefPike, Ledger, Count, None = Count
+	ReefPike, Ledger, MasonHammer, MasonChisel, AnchorChain, Count, None = Count
 };
 constexpr int kGears = static_cast<int>(Gear::Count);
 
@@ -58,6 +59,10 @@ struct FigureDef
 	bool scarf = false, halo = false;
 	bool mount = false;            // moved by a HorseRig instead of an Animator
 	bool modelled = false;         // drawn as one skinned body. `parts` then only holds what is added to it.
+	bool giant = false;            // that body has the longer skeleton: more arms, a jaw, two lids on the chest and a tail
+	Vec3 more[2] = {{-6.f, -3.f, 5.f}, {-6.f, -7.f, -11.f}}; // where the upper and lower arm pairs start, from the shoulder. Y points outward
+	Vec3 jaw, lid, tail;           // hinges: of the jaw on the head, of the right lid on the chest, and where a tail leaves the pelvis
+	float links[3] = {0.f, 0.f, 0.f}; // lengths of the tail
 	std::array<KitMesh, kJoints> parts;
 	size_t Triangles() const { size_t n = 0; for (const KitMesh& k : parts) { n += k.Triangles(); } return n; }
 };
@@ -111,6 +116,8 @@ struct PoseInput
 	Way way = Way::None;           // of a takedown
 	Aiming aim;
 	int stance = 0;                // of a guardian who shows what he will allow
+	float vent = 0.f;              // how far the lids stand open
+	bool lefty = false;            // the left hand strikes: with its own blade when there are two, or else the weapon goes over to it
 };
 AFTERBELLRULES_API PoseInput PoseOf(const Hero& h, const Stride& s);
 AFTERBELLRULES_API PoseInput PoseOf(const Fighter& f, const BossFight* boss = nullptr);
@@ -120,6 +127,13 @@ constexpr int kMainBones = 15, kBones = 29;
 AFTERBELLRULES_API const char* BoneName(int i);
 /** Fills the bones after the first fifteen from the fifteen. Used for the pose a body was modelled in and for every pose after it. */
 AFTERBELLRULES_API void HalfBones(std::array<Frame3, kBones>& bones);
+/** A guardian's skeleton begins with the same 29 and goes on: twelve for two more pairs of arms, jaw, lids and tail, then the half bones of those arms. A file holds the first 33 that are joints. */
+constexpr int kGiantMain = 33, kGiantBones = 59;
+AFTERBELLRULES_API void HalfBones(std::array<Frame3, kGiantBones>& bones);
+/** The joint that moves a bone, or Count for a half bone. */
+AFTERBELLRULES_API Joint BoneJoint(int bone);
+/** The bone that a joint in a file belongs to. */
+constexpr int GiantBone(int inFile) { return inFile < kMainBones ? inFile : inFile + (kBones - kMainBones); }
 
 /** A strip of cloth that trails behind its anchor. World space. */
 struct AFTERBELLRULES_API Ribbon
@@ -138,13 +152,14 @@ struct Stance
 	Vec3 hip, pelvis, chest, head;          // offset, then angles as pitch, yaw, roll
 	Vec3 hand[2], foot[2];                  // left, right
 	Vec3 blade, edge, blade2;
+	Vec3 rein[2];                           // where the thumb of a hand that holds a rein points. As long as the hand is closed: 0 to 1
 	Vec3 whole;                             // turns the entire figure about its middle
 	float toe[2] = {0.f, 0.f};
 	float elbow = 0.f, elbowL = 0.f;        // 0 hangs, 1 lifted
 	float knees = 0.f;                      // 1 round the ribs of a horse
 	float join = 0.f;                       // left hand sits on the shaft
 	float pivot = 90.f, lift = 0.f;
-	float lefty = 0.f, slide = 0.f;         // 1 hangs the weapon from the left hand, held this far along it
+	float lefty = 0.f, slide = 0.f;         // 1 when the left hand leads and has the weapon, held this far along it
 };
 
 /** Turns rules state into joint frames. One per visible character. Frames are relative to the feet, X forward. */
@@ -156,10 +171,16 @@ public:
 	float scale = 1.f;
 	int footfalls = 0;               // grows each time a foot lands
 
-	void Reset(Look l) { look = l; fresh = true; phase = 0.f; }
+	void Reset(Look l) { look = l; fresh = true; phase = mouth = lids = 0.f; for (float& w : whip) { w = 0.f; } for (Broken& b : loose) { b = {}; } }
 	void Tick(float dt, const PoseInput& in, const IWorldProbe* probe = nullptr);
 	/** Frame of a joint in the world. */
 	Frame3 World(Joint j) const;
+	/** All bones of a modelled guardian in the world. */
+	void Bones(std::array<Frame3, kGiantBones>& out) const;
+	/** True while the lower halves of an arm pair lie on the ground or fly back. 0 is the main pair, 1 the upper and 2 the lower. */
+	bool Shed(int pair) const { return pair >= 0 && pair < 3 && loose[static_cast<size_t>(pair * 2)].away; }
+	/** Where a rein enters a fist: under the little finger. */
+	Vec3 Rein(bool left) const;
 	/** Ends of the main blade, for trails. */
 	void Blade(Vec3& a, Vec3& b) const;
 	Look Who() const { return look; }
@@ -171,6 +192,9 @@ private:
 	Stance Want(const PoseInput& in, const FigureDef& d, float& rate);
 	Stance Rest(const PoseInput& in, const FigureDef& d) const;
 	void Strike(Stance& s, const PoseInput& in, const FigureDef& d) const;
+	void More(float dt, const PoseInput& in, const FigureDef& d);
+	void Fall(float dt, const PoseInput& in, const FigureDef& d, const IWorldProbe* probe);
+	void Drag(float dt, const PoseInput& in, const FigureDef& d);
 	void Limb(const Vec3& a, const Vec3& target, float l0, float l1, const Vec3& pole, Joint upper, Joint lower, Joint end, const Vec3& fwd, bool leg);
 
 	Look look = Look::Ren;
@@ -183,6 +207,13 @@ private:
 	float swingT = 9.f;
 	float facing = 0.f;
 	Gear held = Gear::None, stowed = Gear::None;
+	/** A forearm that broke off, in the world. */
+	struct Broken { bool away = false, down = false; float back = 0.f, t = 0.f; Vec3 pos, vel, spin; Mat3 m, hand; };
+	std::array<Broken, 6> loose;
+	float mouth = 0.f, lids = 0.f, whip[3] = {0.f, 0.f, 0.f}, drag[3] = {0.f, 0.f, 0.f}; // drag: where the links of a tail point, in the world
+	Vec3 claw[4], point[4];                 // hands of the further arms and the blades in them, measured from the chest
+	Vec3 elbow[6];                          // to which side each arm bends
+	float elbowMost = 360.f;                // degrees an elbow may swing in this frame
 };
 /** Length of a held thing from the hand to its tip. */
 AFTERBELLRULES_API float GearReach(Gear g);
