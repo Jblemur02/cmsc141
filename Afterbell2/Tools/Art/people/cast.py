@@ -20,10 +20,12 @@ EAST, SOUTH, WEST = (.10, .84, .06), (.45, .45, .10), (.15, .35, .50)
 class Outfit:
     """A body, its measurements, and the growing list of what it wears."""
 
-    def __init__(self, size, left=.35, right=1.0, arms=16, **kw):
+    def __init__(self, size, left=.35, right=1.0, arms=16, limbs=None, **kw):
         self.h = h = human.Human(size, **kw)
         for s in "LR":
             h.bend(f"upperarm01.{s}", (1, 0, 0), -arms if s == "L" else arms)
+        if limbs:  # upper arm, fore arm, half the width between the shoulders
+            h.arms(*limbs)
         h.hands(left, right); self.t = t = dress.Tailor(h); self.H = H = h.head; self.out = []; self.hidden = []
         self.waist = H["spine04"][2] + .015; self.skin = h.v[np.unique([i for q in t.body_f for i in q])]; self.k = size / 1.83
         self.arm, self.leg = limb(t, "arm"), limb(t, "leg"); self.torso = (h.v[:, 2] < H["neck01"][2] - .02) & (self.arm < -5) & (self.leg < -5)

@@ -9,8 +9,15 @@ HALF = ["Waist", "Neck", "ShoulderL", "ShoulderR", "ElbowL", "ElbowR", "WristL",
 BONES = MAIN + HALF
 # Guardians have more: two further pairs of arms, a jaw, two lids on the chest and a tail, then the half bones of those arms.
 MORE = [f"{n}{s}{k}" for k in (2, 3) for s in "LR" for n in ("Arm", "Fore", "Hand")] + ["Jaw", "LidL", "LidR", "Tail1", "Tail2", "Tail3"]
-ALL = BONES + MORE + [f"{n}{s}{k}" for k in (2, 3) for n in ("Shoulder", "Elbow", "Wrist") for s in "LR"]
+# Last of all eight that swing: bells, pans, strips of cloth. A figure that uses none of them has no Hang1 in `more`, and its file ends before them.
+HANG = [f"Hang{i + 1}" for i in range(8)]
+ALL = BONES + MORE + [f"{n}{s}{k}" for k in (2, 3) for n in ("Shoulder", "Elbow", "Wrist") for s in "LR"] + HANG
 B = {n: i for i, n in enumerate(ALL)}
+
+
+def bones_of(t):
+    """The bones the skin of `t` may hang from."""
+    more = getattr(t, "more", None); return ALL if more and "Hang1" in more else ALL[:-len(HANG)] if more else BONES
 
 
 def body_weights(t, frames):
@@ -22,7 +29,7 @@ def body_weights(t, frames):
         g["Leg" + s] = own(f"upperleg01.{s}", [f"lowerleg01.{s}"]); g["Shin" + s] = own(f"lowerleg01.{s}", [f"foot.{s}"]); g["Foot" + s] = h.children(f"foot.{s}"); g["Blade" + s] = [f"shoulder01.{s}"]
     g["Head"] = h.children("neck03"); g["Neck"] = ["neck01", "neck02"]
     used = [b for v in g.values() for b in v]; g["Torso"] = [b for b in h.rig if b not in used]
-    names, w = h.matrix(g); w = {n: w[:, i] for i, n in enumerate(names)}; out = np.zeros((len(h.v), len(ALL if getattr(t, "more", None) else BONES))); v = h.v
+    names, w = h.matrix(g); w = {n: w[:, i] for i, n in enumerate(names)}; out = np.zeros((len(h.v), len(bones_of(t)))); v = h.v
     H = h.head; chest = frames["Chest"][0][2]; z = v[:, 2]
     up, low = smooth(z, chest + .0, chest + .11), 1 - smooth(z, chest - .11, chest - .0); mid = np.clip(1 - up - low, 0, 1)
     body = w["Torso"]
@@ -173,13 +180,14 @@ def build(name, t, pieces, folder, ratios=(1.0,), uv_scale=5.0, extra=None):
         lods.append(sheets)
     bind = []
     more = getattr(t, "more", None) or {}
-    for m in MAIN + (MORE if more else []):
-        p, r = frames[m] if m in frames else more[m]; x, z = r[0] * [1, -1, 1], r[2] * [1, -1, 1]; bind.append((p * [100, -100, 100], x, np.cross(z, x), z))
+    for m in MAIN + (MORE if more else []) + (HANG if "Hang1" in more else []):
+        p, r = frames[m] if m in frames else more.get(m, frames["Chest"]); x, z = r[0] * [1, -1, 1], r[2] * [1, -1, 1]; bind.append((p * [100, -100, 100], x, np.cross(z, x), z))
     write(name, folder, bind, lods); return frames
 
 
 def pack(sheets, piece, shade, weights, uv):
     """Adds a piece to the sheet of its material. `weights` holds one column per bone."""
+    few = len(ALL) - len(HANG); weights = weights[:, :few] if weights.shape[1] > few and not weights[:, few:].any() else weights
     n = normals(piece.v, piece.f); s = sheets.setdefault(piece.mat, Sheet()); top = np.argsort(-weights, 1)[:, :4]; tw = np.take_along_axis(weights, top, 1); tw = tw / tw.sum(1, keepdims=True); bw = np.floor(tw * 255 + .5).astype(int); bw[:, 0] += 255 - bw.sum(1); top = np.where(bw > 0, top, top[:, :1])
     for q, c in zip(piece.f, uv):
         r = [s.add((id(piece), i, round(float(c[k][0]), 4), round(float(c[k][1]), 4)), (piece.v[i], n[i], c[k], shade[i], top[i], bw[i])) for k, i in enumerate(q)]

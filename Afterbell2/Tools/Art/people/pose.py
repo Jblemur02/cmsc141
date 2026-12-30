@@ -41,12 +41,13 @@ def halves(m):
     for s in "LR": add(at("Leg" + s)[1], "Shin" + s)
     for s in "LR": add(at("Shin" + s)[1], "Foot" + s)
     if len(m) > 15:
-        out += m[15:]; at = lambda n: out[person.B[n]]
+        few = 15 + len(person.MORE); out += m[15:few]; at = lambda n: out[person.B[n]]
         for k in "23":
             for s in "LR": add(at("Chest")[1], f"Arm{s}{k}")
             for s in "LR": add(at(f"Arm{s}{k}")[1], f"Fore{s}{k}")
             for s in "LR":
                 f = at(f"Fore{s}{k}")[1]; y = f[:, 0] * (-1 if s == "R" else 1); add(np.stack([np.cross(y, f[:, 2]), y, f[:, 2]], 1), f"Hand{s}{k}")
+        out += m[few:] + [m[1]] * (len(person.ALL) - len(out) - len(m[few:]))  # those that swing. Where the file has none of them, the chest stands in
     return out
 
 
@@ -84,7 +85,7 @@ if __name__ == "__main__":
         g = f[count]; a, b = g[0] - g[1] * 12, g[0] + g[1] * 95
         for at, colour, v, k in gear:
             q = f[at]; made.append(look.mesh("held", (q[0] + v @ q[1:]) * [.01, -.01, .01], k.tolist(), tones.setdefault(colour, look.plain(f"held{len(tones)}", colour, .45, .3)), smooth=False))
-        if not gear:
+        if not os.path.exists(bones + ".gear"):  # nobody said what is held. An empty file means empty hands
             q = np.array([a + (g[2] * y + g[3] * z) for a in (a, b) for y, z in ((-1.3, -.4), (1.3, -.4), (1.3, .4), (-1.3, .4))]) * [.01, -.01, .01]
             made.append(look.mesh("blade", q, [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]], mats[lods[detail][0][0]]))
         path = f"{out[:-4]}_{word[0]}.png"; near = [float(x) for x in os.environ.get("NEAR", "").split(",") if x]; look.shoot(path, views=views, at=tuple(near[:3]) if near else (0, 0, 1.05 if big else .92), dist=near[3] if near else 6.6 if big else 4.4, size=(1000, 1100) if only and len(only) == 1 else (560, 640) if big else (480, 640)); shots.append((path, made))

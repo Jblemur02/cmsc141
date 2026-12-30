@@ -24,6 +24,17 @@ def moved(p, R, at, to, follow=None):
 
 
 SIDES = str.maketrans("LR", "RL")
+GIANT, RICH = (1.0, .25, .085), (.93, .215, .075)  # shares of the triangles near, further off and far away
+BACK = (-26, 0, 46)  # kBackAt in Figure.h: where the joint Back sits on the chest
+
+
+def num(x):
+    """A number the way C++ writes it."""
+    s = "%.2f" % x; s = s.rstrip("0"); return s + ("0f" if s.endswith(".") else "f")
+
+
+def cpp(v):
+    return "{%s}" % ", ".join(num(x) for x in v)
 
 
 def other(name):
@@ -41,19 +52,76 @@ def mirror(pieces):
     for p in pieces:
         q = Piece(p.name, p.v * [1, -1, 1], [f[::-1] for f in p.f], p.mat, other(p.follow), [u[::-1] for u in p.uv] if p.uv is not None else None, p.keep); q.__dict__.update({k: x for k, x in p.__dict__.items() if k not in q.__dict__})
         if hasattr(p, "bones"):
-            q.bones = p.bones[:, [person.B[other(n)] for n in person.ALL]]
+            q.bones = p.bones[:, [person.B[other(n)] for n in person.ALL[:p.bones.shape[1]]]]
         out.append(q)
     return out
 
 
 class Colossus(Outfit):
-    """An outfit for a body with more bones than a person: further arms, a jaw, two lids and a tail."""
+    """An outfit for a body with more bones than a person: further arms, a jaw, two lids, a tail, and up to eight things that swing."""
 
-    def __init__(self, size, left=1.0, right=1.0, arms=16, **kw):
-        super().__init__(size, left, right, arms, **kw); self.F = f = self.h.frames(); self.t.more = m = {}
+    def __init__(self, size, left=1.0, right=1.0, arms=16, limbs=None, **kw):
+        super().__init__(size, left, right, arms, limbs, **kw); self.F = f = self.h.frames(); self.t.more = m = {}; self.notes, self.ends = [], []
         # Bones a body does not use rest where they do no harm.
         for n in person.MORE:
             m[n] = f["Head"] if n == "Jaw" else f["Chest"] if n.startswith("Lid") else f["Pelvis"] if n.startswith("Tail") else f[n[:-1]]
+
+    # Hinges and hooks. The rules measure in centimetres from a joint, X forward, Y to the RIGHT, Z up. These take the rules' numbers and
+    # give back points of the sculpture. `rules` prints what Guardians/NAME.inc must say, and test_bodies checks that it does.
+
+    def joint(self, name):
+        """Where a joint is and its axes as rows. Back and Tail are places on the chest and the pelvis."""
+        p, r = self.F[{"Back": "Chest", "Tail": "Pelvis"}.get(name, name)]; return (p + np.array(BACK) * [.01, -.01, .01] @ r if name == "Back" else p), r
+
+    def place(self, name, at):
+        """The rules' point `at` on a joint, as a point of the sculpture in metres."""
+        p, r = self.joint(name); return p + (np.asarray(at, float) * [.01, -.01, .01]) @ r
+
+    def local(self, name, point):
+        """The other way round: a point of the sculpture as the rules want it."""
+        p, r = self.joint(name); return np.round((np.asarray(point, float) - p) @ r.T * [100, -100, 100], 2).tolist()
+
+    def jaw(self, at):
+        """Hinge of the lower jaw on the head. Pieces that follow "Jaw" open with it. Returns the hinge."""
+        p = self.place("Head", at); self.t.more["Jaw"] = (p, self.F["Head"][1]); self.notes.append("d.jaw = %s;" % cpp(at)); return p
+
+    def lids(self, at, left="Chest", right=None, axis=(0, 0, 1), turn=118, rattle=0, shut=0):
+        """Two things that open: doors, ears, shutters, fingers. `at` is the hinge of the RIGHT one on its joint, the left one is its mirror image. Pieces
+        follow "LidL" and "LidR". `axis` and the angles are only for the rules: `turn` from the way it is modelled to open, `shut` to closed. Returns the hinges, left and right."""
+        right = right or left; m = self.t.more; l = np.array(at, float) * [1, -1, 1]; m["LidL"] = (self.place(left, l), self.joint(left)[1]); m["LidR"] = (self.place(right, at), self.joint(right)[1])
+        self.notes.append("d.lidOn[0] = Joint::%s; d.lidOn[1] = Joint::%s; d.lid = %s; d.lidAxis = %s; d.lidTurn = %s; d.lidShut = %s; d.lidRattle = %s;" % (left, right, cpp(at), cpp(axis), num(turn), num(shut), num(rattle))); return m["LidL"][0], m["LidR"][0]
+
+    def hang(self, on, at, length, air=1, out=(0, 0, 0), clear=0):
+        """Something that swings from a hook at `at` on the joint `on` and is `length` centimetres long. Returns its bone, Hang1 to Hang8, the hook and the
+        end, which hangs straight under it. Model it hanging down, and let the piece follow that bone."""
+        top = self.place(on, at); return self._hook("Hang(d, Joint::%s, %s, %s, %s, %s, %s);" % (on, cpp(at), num(length), num(air), cpp(out), num(clear)), top, self.joint(on)[1], length)
+
+    def below(self, above, length, air=1, clear=0):
+        """The next link under `above`, which is a bone given by hang or below: the lower half of a long cloth, or of a chain."""
+        i = person.HANG.index(above); return self._hook("Below(d, %d, %s, %s, %s);" % (i, num(length), num(air), num(clear)), self.ends[i], self.t.more[above][1], length)
+
+    def _hook(self, note, top, axes, length):
+        if len(self.ends) == len(person.HANG):
+            raise ValueError("no more than eight things can swing")
+        name = person.HANG[len(self.ends)]; self.t.more[name] = (top, aim((0, 0, -1), axes[0])); self.ends.append(top - [0, 0, length * .01]); self.notes.append(note); return name, top, self.ends[-1]
+
+    def fingers(self, piece, side, soft=1):
+        """Weights for a hand whose four fingers are a lid: they follow it from the knuckles on, the palm and the thumb follow the hand. Model the hand half open: these fingers do not bend."""
+        h = self.h; own = [b for i in range(2, 6) for b in h.children(f"finger{i}-1.{side}")]; names, w = h.matrix({"on": own, "off": [b for b in h.rig if b not in own]}); near = cKDTree(h.v).query(piece.v)[1]; k = w[near, names.index("on")] / np.maximum(w[near].sum(1), 1e-9)
+        k = dress.iron(np.stack([k, 1 - k], 1), piece.f, np.ones(len(k)), soft)[:, 0] if soft else k; piece.bones = np.zeros((len(k), len(person.ALL))); piece.bones[:, person.B["Lid" + side]] = k; piece.bones[:, person.B["Hand" + side]] = 1 - k; return piece
+
+    def only(self, piece, *parts):
+        """Weights taken from these parts of the body alone: torso, armL, foreL, handL, legL, shinL, footL and the same with R. Without it a belly, a
+        wide coat or a load on the back hangs from the arm that happens to be beside it, and flies up like a wing when the arm is raised."""
+        t = self.t; ids = t.ids[np.isin(t.part, parts)]; W = person.body_weights(t, self.F)[ids]; d, i = cKDTree(t.h.v[ids]).query(piece.v, k=10); k = 1 / (d + .004) ** 2; w = np.einsum("ij,ijk->ik", k / k.sum(1, keepdims=True), W[i])
+        w = np.pad(w, ((0, 0), (0, len(person.ALL) - w.shape[1]))); piece.bones = dress.iron(w, piece.f, np.ones(len(w)), 24); return piece
+
+    def done(self):
+        """What a look returns, after telling what the rules have to say about it."""
+        self.rules(); return self.t, merge(self.out), None, None
+
+    def rules(self):
+        print("Guardians/NAME.inc, inside Shape:", *self.notes, sep="\n\t\t", flush=True)
 
     def limb(self, a, b, heights, clouds=None, fwd=(1, 0, 0), pad=0.0, reach=.14, near=.02, ease=3):
         """The outside of a limb between two joints, for plates."""
