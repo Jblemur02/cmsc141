@@ -57,8 +57,8 @@ void BroadImpact(RangedCall& c)
 	if (Twin(c) || !f || !f->Alive() || !SignCall::Shielded(*f) || f->bare > 0.f) { return; }
 	const Vec3 way = Norm(Flat(c.shot->vel));
 	if (std::fabs(Wrap180(DirYaw(-way) - f->yaw)) > 75.f) { return; }      // from behind there is no shield to catch
-	c.Bare(*f, 2.6f * c.Mod(1.f));
-	c.Stagger(*f, 0.5f, 12.f);
+	c.Bare(*f, 2.3f * c.Mod(1.f));
+	c.Stagger(*f, 0.5f, 6.f);
 	c.Play("finish_wood", c.at, 0.8f);
 	Fighter* next = nullptr;
 	float least = 520.f;
@@ -318,7 +318,7 @@ void GullImpact(RangedCall& c)
 		if (c.normal.z < 0.6f || done >= kSkips || c.shot->vel.z < -0.9f * Len2D(c.shot->vel) || !OverWater(c, c.at)) { return; }
 		Shot s;
 		s.pos = c.at + Vec3(0.f, 0.f, 9.f); s.vel = Flat(c.shot->vel) * 0.9f + Vec3(0.f, 0.f, 230.f); s.fall = 900.f;
-		s.damage = c.shot->damage; s.guard = c.shot->guard; s.push = c.shot->push; s.pull = c.shot->pull; s.life = 1.6f; s.radius = 14.f; s.mark = kSent | (done + 1u);
+		s.damage = c.shot->damage * 0.65f; s.guard = c.shot->guard; s.push = c.shot->push; s.pull = c.shot->pull; s.life = 1.6f; s.radius = 14.f; s.mark = kSent | (done + 1u);     // the water keeps some of it, and the second blow brings it back
 		// It keeps low and goes for whoever stands in front of it.
 		for (const Fighter& f : c.duel.foes)
 		{
@@ -331,7 +331,8 @@ void GullImpact(RangedCall& c)
 	}
 	if (done == 0u) { return; }
 	// Up off the water into his ribs, and down again on his head.
-	c.Ring(c.foe->pos, c.foe, 0.32f, 60.f, 9.f * c.Mod(1.f), 14.f, "gull");
+	const float plate = SignCall::Shielded(*c.foe) && c.foe->bare <= 0.f && !c.foe->Open() ? 0.35f : 1.f;      // a helmet takes as much of a stone as a shield
+	c.Ring(c.foe->pos, c.foe, 0.32f, 60.f, 4.5f * plate * c.Mod(1.f), 6.f, "gull");
 	c.GoOff(c.at, c.foe);
 	if (Body(c)) { c.Trial(++c.Mem().row); }
 }

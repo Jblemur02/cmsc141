@@ -1,5 +1,6 @@
 // Bows, guns and thrown weapons after the first eight: every scene with and without what the weapon does. See arms.h and far.h.
 #include "far.h"
+#include "ab/Gear.h"
 using namespace ab;
 using namespace far;
 
@@ -8,6 +9,7 @@ namespace
 using Scene = std::function<float(Yard&)>;
 int gScenes = 0;
 bool gTold[kWeapons] = {};
+bool gModded[kWeapons] = {};      // its own modifier has made a difference in one of its scenes
 /** The same scene twice. The art gives at least `least` more than the weapon does without it, shows that it is ready, and goes off. */
 Pair<float> Art(Weapon w, const char* what, float least, const Scene& scene, bool cue = true)
 {
@@ -20,6 +22,16 @@ Pair<float> Art(Weapon w, const char* what, float least, const Scene& scene, boo
 	CHECKM(offs > 0, "%s never goes off: %s", GetArm(w).name, what);
 	CHECKM(!cue || cues > 0, "%s shows nothing beforehand: %s", GetArm(w).name, what);
 	++gScenes; gTold[static_cast<int>(w)] = true;
+	// Honed to the last rank it is the same art, and with the modifier that speaks of the art it is more of it.
+	{ Wardrobe best_; best_.edge[static_cast<int>(w)] = static_cast<int8_t>(kTopRank); Yard y(w); y.d.gear = &best_; const float v = scene(y); y.d.gear = nullptr; CHECKM(v >= r.off + least && y.Offs() > 0, "%s: %s %.2f when honed", GetArm(w).name, what, v); }
+	for (int m = 0; m < 2; ++m)
+	{
+		if (GetWeapon(w).mods[m].effect != ModEffect::Sign) { continue; }
+		Yard y(w); y.d.hero.masteryDone[static_cast<int>(w)] = true; y.d.hero.modifier[static_cast<int>(w)] = m + 1;
+		const float v = scene(y);
+		CHECKM(v >= r.off + least && y.Offs() > 0, "%s: %s %.2f with %s", GetArm(w).name, what, v, GetWeapon(w).mods[m].name);
+		if (std::fabs(v - r.on) > 0.01f || y.Offs() != offs) { gModded[static_cast<int>(w)] = true; }
+	}
 	return r;
 }
 /** The same with something that must not happen. */
@@ -31,6 +43,16 @@ void Not(Weapon w, const char* what, const Scene& scene)
 	++gScenes;
 }
 
+/** What its own modifier says, for those whose scenes above do not measure it: the same twice, without and with it. */
+void More(Weapon w, const char* what, float share, const Scene& scene)
+{
+	float v[2] = {};
+	for (int m = 0; m < 2; ++m) { Yard y(w); y.d.hero.masteryDone[static_cast<int>(w)] = true; y.d.hero.modifier[static_cast<int>(w)] = m; v[m] = scene(y); }
+	const Modifier& mod = GetWeapon(w).mods[0];
+	std::printf("  %-16s %-52s %8.2f without %8.2f   %s\n", GetArm(w).name, what, v[1], v[0], mod.name);
+	CHECKM(mod.effect == ModEffect::Sign && v[1] >= v[0] * (1.f + share) + 0.01f, "%s: %s %.2f, without %s %.2f", GetArm(w).name, what, v[1], mod.name, v[0]);
+	gModded[static_cast<int>(w)] = true;
+}
 void Shortbows()
 {
 	Art(Weapon::RoofSparrow, "harm from a quick shot after a roll, at 24 m", 10.f, [](Yard& y) {
@@ -80,7 +102,7 @@ void Shortbows()
 		y.in.loose = false; y.Run(1.2f);
 		return y.Lost(id);
 	};
-	Art(Weapon::Ternwing, "harm from the top of a jump, at 24 m", 8.f, [&](Yard& y) { return Leap(y, true); });
+	Art(Weapon::Ternwing, "harm from the top of a jump, at 24 m", 7.f, [&](Yard& y) { return Leap(y, true); });
 	Not(Weapon::Ternwing, "a shot from the ground", [](Yard& y) { const int id = Post(y, Foe::Halberdier, 900.f); PointAt(y, id); Shoot(y, 0.f, 0.5f); return 0.f; });
 }
 
@@ -259,7 +281,7 @@ void Slings()
 		const int id = Post(y, Foe::Halberdier, 1500.f); Still(y, id); PointAt(y, Vec3(800.f, 0.f, 0.f)); Shoot(y, 0.f, 2.4f);
 		return y.Lost(id);
 	};
-	Art(Weapon::GullsLuck, "harm from a stone skipped over water", 20.f, [&](Yard& y) { return Gull(y, true); });
+	Art(Weapon::GullsLuck, "harm from a stone skipped over water", 12.f, [&](Yard& y) { return Gull(y, true); });
 	Not(Weapon::GullsLuck, "a stone into the dust", [&](Yard& y) { return Gull(y, false); });
 
 	const auto Scout = [](Yard& y, bool into) {
@@ -331,7 +353,7 @@ void Knives()
 	Art(Weapon::Mourner, "a rope of the world is quieted", 1.f, [&](Yard& y) { StandIn w; w.Add("alarm_rope", {900.f, 0.f, 150.f}); y.d.things = &w; y.world.boxes.push_back({{900.f, -40.f, 0.f}, {920.f, 40.f, 400.f}}); PointAt(y, Vec3(900.f, 0.f, 150.f)); Shoot(y, 0.f, 0.6f); y.d.things = nullptr; return static_cast<float>(w.used.size()); });
 
 	const auto Crane = [](Yard& y, float wait) { const int id = Post(y, Foe::Watchman, 900.f); Still(y, id); PointAt(y, id); Shoot(y, 0.f, wait); PointAt(y, id); Shoot(y, 0.f, 3.f); return y.Lost(id); };
-	Art(Weapon::PaperCrane, "harm from two blades, the second circling first", 4.f, [&](Yard& y) { return Crane(y, 0.4f); });
+	Art(Weapon::PaperCrane, "harm from two blades, the second circling first", 2.5f, [&](Yard& y) { return Crane(y, 0.4f); });
 	Not(Weapon::PaperCrane, "a spot that has been forgotten", [&](Yard& y) { Crane(y, 9.f); return 0.f; });
 }
 
@@ -354,6 +376,8 @@ void Discs()
 	Not(Weapon::PottersWheel, "a hand that waits until it is back", [&](Yard& y) { Juggle(y, -1.f); return 0.f; });
 	Not(Weapon::PottersWheel, "a hand that is too early", [&](Yard& y) { Juggle(y, 0.45f); return 0.f; });
 
+	More(Weapon::PottersWheel, "catches of a hand that is a quarter second early", 0.5f, [&](Yard& y) { Juggle(y, 0.24f); return static_cast<float>(y.Offs()); });
+
 	const auto Slide = [](Yard& y, bool low, bool snow) {
 		y.d.freezing = snow; const int id = Post(y, Foe::Bulwark, 800.f); y.Of(id).guard = y.Of(id).maxGuard = 1e6f; y.in.aim = true;
 		if (low) { PointAt(y, Vec3(430.f, 0.f, 0.f)); } else { PointAt(y, id); } Shoot(y, 0.f, 0.32f);
@@ -375,12 +399,42 @@ void Discs()
 	Art(Weapon::MoonPool, "harm by the reflection on its way back", 6.f, [&](Yard& y) { return Moon(y, true, false); });
 	Not(Weapon::MoonPool, "dry ground", [&](Yard& y) { Moon(y, false, false); return 0.f; });
 }
+
+/** How long something lasts, looked at for `seconds`. */
+float Lasts(Yard& y, float seconds, const std::function<bool()>& is) { float t = 0.f; for (int i = 0; i < static_cast<int>(seconds * 60.f); ++i) { y.Tick(); if (is()) { t += 1.f / 60.f; } } return t; }
+/** Until it has gone off, and no longer. */
+bool Off(Yard& y, float seconds = 3.f) { for (int i = 0; i < static_cast<int>(seconds * 60.f) && y.Offs() == 0; ++i) { y.Tick(); } return y.Offs() > 0; }
+bool Lies(const Yard& y, int kind) { return std::any_of(y.d.marks.begin(), y.d.marks.end(), [&](const GroundMark& m) { return m.arm == y.arm && m.kind == kind; }); }
+
+void Modifiers()
+{
+	More(Weapon::RoofSparrow, "seconds the hand is steady after a roll", 0.4f, [](Yard& y) { y.Dodge({0.f, 1.f, 0.f}, 0.f); return Lasts(y, 4.f, [&] { return y.Mem().armed > 0.f; }); });
+	More(Weapon::Ternwing, "seconds of stillness at the top of a jump", 0.35f, [](Yard& y) { y.Jump(); return Lasts(y, 2.f, [&] { return y.Mem().armed > 0.f; }); });
+	More(Weapon::CinderKite, "seconds the embers glow", 0.3f, [](Yard& y) { y.in.aimPitch = 45.f; Shoot(y); return Lasts(y, 9.f, [&] { return Lies(y, 1); }); });
+	More(Weapon::Updraft, "seconds he is stunned from above", 0.3f, [](Yard& y) {
+		y.world.boxes.push_back({{620.f, -260.f, 0.f}, {660.f, 260.f, 290.f}}); const int id = Post(y, Foe::Watchman, 1000.f); y.Of(id).pinned = 30.f; y.Of(id).cool = 999.f; PointAt(y, id); Shoot(y, 0.1f);
+		return Lasts(y, 3.f, [&] { return y.Of(id).act == Act::Stagger; }); });
+	More(Weapon::RooksNest, "seconds the nest calls", 0.3f, [](Yard& y) { const int id = Post(y, Foe::Watchman, 900.f); y.Of(id).errand = true; y.Of(id).goal = {900.f, 4000.f, 0.f}; y.Run(0.3f); Snatch(y, 0.9f, 0.f, id); return Off(y) ? y.Mem().clock[0] : 0.f; });
+	More(Weapon::FinalWitness, "seconds it stays ready after a rescue", 0.4f, [](Yard& y) {
+		y.d.allies.push_back({}); y.d.allies.back().pos = {600.f, 0.f, 0.f}; y.d.allies.back().hp = 100.f; const int id = Post(y, Foe::Watchman, 750.f); y.Of(id).cool = 999.f; y.Run(0.1f); Still(y, id); y.Tick(); return y.Mem().armed; });
+	More(Weapon::FarShore, "arrows from the ferry", 0.2f, [](Yard& y) { Still(y, Post(y, Foe::Watchman, 1200.f)); y.in.aimPitch = 45.f; Shoot(y); size_t n = 0; Lasts(y, 3.f, [&] { n = std::max(n, y.d.shots.size()); return false; }); return static_cast<float>(n); });
+	More(Weapon::HindsLeap, "seconds the ribbon flies", 0.4f, [](Yard& y) { const int id = Post(y, Foe::Watchman, 900.f); Still(y, id); y.Jump(); y.Run(1.f); Shoot(y, 0.f, 0.3f, id); return y.Mem().clock[0]; });
+	More(Weapon::Broadside, "seconds the shield is aside", 0.3f, [](Yard& y) { const int id = Post(y, Foe::Bulwark, 900.f); Still(y, id); Shoot(y, 0.f, 0.2f, id); return y.Of(id).bare; });
+	More(Weapon::Oasis, "cm that he is washed away four steps from the burst", 0.5f, [](Yard& y) { const int id = Post(y, Foe::Watchman, 900.f, 400.f); Still(y, id); const Vec3 was = y.Of(id).pos; PointAt(y, Vec3(900.f, 0.f, 0.f)); Shoot(y, 0.f, 1.f); return Dist2D(was, y.Of(id).pos); });
+	More(Weapon::SaltWind, "seconds a veiled one shows five steps from the burst", 0.5f, [](Yard& y) { const int id = Post(y, Foe::Veiled, 900.f, 540.f); Still(y, id); PointAt(y, Vec3(900.f, 0.f, 0.f)); Shoot(y, 0.f, 0.8f); return y.Of(id).reveal; });
+	More(Weapon::Minnow, "steps of the scout", 0.3f, [](Yard& y) { PointAt(y, Vec3(800.f, 0.f, 0.f)); Shoot(y); float most = 0.f; Lasts(y, 2.f, [&] { most = std::max(most, static_cast<float>(y.Mem().count)); return false; }); return most; });
+	More(Weapon::GutterStar, "seconds somebody 18 m from the miss looks for it", 0.5f, [](Yard& y) { const int id = Post(y, Foe::Watchman, 700.f, 1800.f); y.Of(id).cool = 999.f; PointAt(y, Vec3(700.f, 0.f, 0.f)); Shoot(y, 0.f, 0.4f); return y.Of(id).dazed; });
+	More(Weapon::AirLoom, "threads over twelve steps", 0.5f, [](Yard& y) { for (const float e : {-625.f, 625.f}) { PointAt(y, Vec3(700.f, e, 0.f)); Shoot(y, 0.f, 0.6f); } return static_cast<float>(y.Offs()); });
+	More(Weapon::BlackGlass, "seconds the splinters lie", 0.3f, [](Yard& y) { PointAt(y, Vec3(700.f, 0.f, 0.f)); Shoot(y); return Lasts(y, 11.f, [&] { return Lies(y, 1); }); });
+	More(Weapon::PaperCrane, "harm to somebody five steps from the spot", 0.5f, [](Yard& y) { PointAt(y, Vec3(800.f, 0.f, 0.f)); Shoot(y, 0.f, 0.5f); const int id = Post(y, Foe::Watchman, 800.f, 560.f); Still(y, id); PointAt(y, Vec3(800.f, 0.f, 100.f)); Shoot(y, 0.f, 3.f); return y.Lost(id); });
+	More(Weapon::BlueVein, "harm at the end of a slide over dry ground", 0.5f, [](Yard& y) { const int id = Post(y, Foe::Watchman, 1250.f); Still(y, id); PointAt(y, Vec3(400.f, 0.f, 0.f)); Shoot(y, 0.f, 2.f); return y.Lost(id); });
+}
 } // namespace
 
 int main()
 {
-	Shortbows(); Longbows(); Greatbows(); Crossbows(); Slings(); Knives(); Discs();
-	for (const Weapon w : OnShelf(Shelf::Ranged)) { CHECKM(gTold[static_cast<int>(w)], "nothing is tested about %s", GetArm(w).name); }
+	Shortbows(); Longbows(); Greatbows(); Crossbows(); Slings(); Knives(); Discs(); Modifiers();
+	for (const Weapon w : OnShelf(Shelf::Ranged)) { CHECKM(gTold[static_cast<int>(w)], "nothing is tested about %s", GetArm(w).name); CHECKM(gModded[static_cast<int>(w)], "the modifier of %s makes no difference anywhere", GetArm(w).name); }
 	std::printf("  %d scenes\n", gScenes);
 	return Done("arms_far");
 }

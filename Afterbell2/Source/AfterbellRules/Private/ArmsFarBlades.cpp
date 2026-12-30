@@ -159,25 +159,25 @@ void MournImpact(RangedCall& c)
 
 // ---- Paper Crane: a folded blade circles a marked spot before descending ----
 
-constexpr float kRing = 165.f, kUp = 330.f;
+constexpr float kRing = 165.f, kUp = 330.f, kWait = 2.2f, kFall = 1.f;     // it circles while its life runs from the one to the other
 constexpr uint32_t kCircles = 1u, kDives = 2u;
 Vec3 CraneSpot(const RangedCall& c) { const Fighter* f = c.Mem().foe >= 0 ? c.duel.Find(c.Mem().foe) : nullptr; return f && f->Alive() ? f->pos : c.Mem().at; }
 void CraneLoose(RangedCall& c)
 {
 	if (!c.Armed()) { return; }
 	c.shot->mark = kCircles; c.shot->fall = 0.f;
-	if (c.real) { c.Mem().armed = 0.f; c.Mem().clock[0] = 1.2f; }
+	c.shot->life = kWait;
+	if (c.real) { c.Mem().armed = 0.f; }
 }
 void CraneTick(RangedCall& c)
 {
 	Flying(c, [&c](Shot& s) {
 		if (!(s.mark & kCircles) || s.ammo == Ammo::None) { return; }
-		SignMemory& m = c.Mem();
 		const Vec3 spot = CraneSpot(c), out = Flat(s.pos - spot);
 		const float r = Len2D(out);
-		if (r > kRing * 1.8f) { m.clock[0] = 1.2f; }
-		s.life = std::max(s.life, 0.5f); s.fall = 0.f;
-		if (m.clock[0] > 0.f)
+		if (r > kRing * 1.8f && s.flown < c.def.reach * 1.5f) { s.life = kWait; }
+		s.fall = 0.f;
+		if (s.life > kFall)
 		{
 			// Round and round, over their heads, while they look up at it.
 			const Vec3 round = YawRight(DirYaw(out)), in = Norm(out) * (kRing - r);
@@ -189,8 +189,7 @@ void CraneTick(RangedCall& c)
 		}
 		Fighter* f = c.Nearest(spot, 460.f * c.Mod(1.f));
 		s.mark = kDives;
-		s.vel = Norm((f ? Chest(*f) : spot) - s.pos) * 2700.f; s.damage *= 1.45f * c.Mod(1.f, ModEffect::SignForce); s.guard *= 2.f; s.life = 1.f;
-		if (f) { c.Bare(*f, 0.4f); }     // no shield is held up that high
+		s.vel = Norm((f ? Chest(*f) : spot) - s.pos) * 2700.f; s.damage *= 1.15f * c.Mod(1.f, ModEffect::SignForce); s.guard *= 1.5f; s.life = 1.f;     // from the side it has just come round to, which is seldom that of his shield
 		c.GoOff(s.pos, f);
 	});
 }
@@ -198,6 +197,8 @@ void CraneImpact(RangedCall& c)
 {
 	if (Twin(c)) { return; }
 	if (c.shot->mark & kDives) { if (Body(c)) { c.Trial(++c.Mem().row); } return; }
+	// One crane at a time: while it is up there the others are only paper.
+	for (const Shot& s : c.duel.shots) { if (s.hero && s.arm == c.weapon && (s.mark & kCircles)) { return; } }
 	SignMemory& m = c.Mem();
 	m.at = c.at; m.foe = c.foe && !c.killed ? c.foe->id : -1;
 	c.Arm(8.f);
@@ -235,7 +236,7 @@ void WheelDraw(RangedCall& c)
 
 // ---- Blue Vein: the disc slides along frozen ground beneath a high guard ----
 
-constexpr uint32_t kSlides = 1u, kFelt = 2u;
+constexpr uint32_t kSlides = 1u, kFelt = 2u, kUnder = 4u;
 void VeinTick(RangedCall& c)
 {
 	const Foresight* p = Sight(c);
@@ -244,8 +245,13 @@ void VeinTick(RangedCall& c)
 		if (!(s.mark & kSlides) || s.home) { return; }
 		const float g = c.Floor(s.pos + Vec3(0.f, 0.f, 50.f), 220.f);
 		if (g > -1e8f) { s.pos.z = g + 13.f; s.vel.z = 0.f; }
-		// The shield is up where the last disc came from.
-		for (Fighter& f : c.duel.foes) { if (f.Alive() && SignCall::Shielded(f) && Dist2D(f.pos, s.pos) < f.radius + 90.f) { c.Bare(f, 0.1f); } }
+		// The shield is up where the last disc came from. Once cut he holds it low for a moment, and the next one has to wait for that.
+		for (Fighter& f : c.duel.foes)
+		{
+			if (!f.Alive() || !SignCall::Shielded(f) || Dist2D(f.pos, s.pos) >= f.radius + 90.f) { continue; }
+			if (!(s.mark & kUnder)) { if (c.Mem().clock[1] > 0.f) { continue; } s.mark |= kUnder; c.Mem().clock[1] = 3.5f; }
+			c.Bare(f, 0.1f);
+		}
 	});
 }
 void VeinLoose(RangedCall& c) { if (c.real) { c.Mem().dir = Norm(Flat(c.shot->vel)); } }
@@ -327,7 +333,7 @@ void MoonTick(RangedCall& c)
 		for (uint32_t i = 0; i < n; ++i)
 		{
 			Shot r = s;
-			r.home = false; r.mark = kSent | i; r.damage *= 0.62f; r.guard *= 0.62f; r.life = 2.4f; r.last = -1; r.pierce = 9; r.fall = 0.f; r.infused = false; r.gain = 0; r.mend = 0.f; r.prime = false;
+			r.home = false; r.mark = kSent | i; r.damage *= 0.5f; r.guard *= 0.5f; r.life = 2.4f; r.last = -1; r.pierce = 9; r.fall = 0.f; r.infused = false; r.gain = 0; r.mend = 0.f; r.prime = false;
 			r.vel = YawDir(DirYaw(to) + (i ? 45.f : -45.f)) * c.def.speed;
 			c.Send(r);
 		}

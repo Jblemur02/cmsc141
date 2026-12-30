@@ -19,7 +19,7 @@ void SparrowTick(RangedCall& c)
 {
 	SignMemory& m = c.Mem();
 	if (c.Ren().act == Act::Dodge || (c.in.traversing && !c.in.hanging)) { m.step = 1; return; }
-	if (m.step == 1 && !c.in.airborne) { m.step = 0; c.Arm((High(c) ? 1.8f : 1.1f) * c.Mod(1.f)); }
+	if (m.step == 1 && !c.in.airborne) { m.step = 0; c.Arm((High(c) ? 2.f : 1.4f) * c.Mod(1.f)); }
 }
 void SparrowDraw(RangedCall& c) { if (c.Armed()) { c.rate = 1.9f; c.settle = 0.05f; c.firm = c.snap = true; } }
 void SparrowLoose(RangedCall& c)
@@ -159,12 +159,13 @@ void TernTick(RangedCall& c)
 	const float climb = (z - m.at.z) / std::max(m.value, 0.001f);
 	m.at = c.Ren().pos; m.value = 0.f;
 	if (climb > 260.f) { m.step = 1; }
-	if (m.step == 1 && climb <= 260.f) { m.step = 2; c.Arm(0.5f * c.Mod(1.f)); }
+	// He is on the ground again half a second after the top, so a longer moment has to begin on the way up.
+	if (m.step == 1 && climb <= 260.f + 800.f * (c.Mod(1.f) - 1.f)) { m.step = 2; c.Arm(0.5f * c.Mod(1.f)); }
 }
 void TernDraw(RangedCall& c)
 {
 	if (!c.in.airborne || (!c.Armed() && c.Mem().clock[0] <= 0.f)) { return; }
-	c.rate = 1.9f; c.settle = 0.04f; c.firm = c.snap = true;
+	c.rate = 1.6f; c.settle = 0.04f; c.firm = c.snap = true;
 }
 void TernLoose(RangedCall& c)
 {
@@ -367,7 +368,7 @@ void WitnessLoose(RangedCall& c)
 void WitnessImpact(RangedCall& c)
 {
 	if (!(c.shot->mark & 1u) || Twin(c) || !c.foe || c.killed) { return; }
-	if (!c.Trip(*c.foe, 2.4f)) { c.Stagger(*c.foe, 1.1f, 14.f); }
+	if (!c.Trip(*c.foe, 2.4f)) { c.Stagger(*c.foe, 1.1f, 8.f); }
 	c.Push(*c.foe, c.foe->pos - c.Ren().pos, 500.f);
 	c.GoOff(c.at, c.foe);
 	if (Body(c)) { c.Trial(++c.Mem().row); }
@@ -421,7 +422,7 @@ void ShadeImpact(RangedCall& c) { if ((c.shot->mark & 2u) && !Twin(c) && Body(c)
 
 // ---- Far Shore: a fully drawn signal shot calls a friendly ferry to a marked pier ----
 
-constexpr float kSignal = 28.f;
+constexpr float kSignal = 28.f, kAnswer = 4200.f;
 /** Whom the ferry shall answer: the one he has his eye on, or the ground in front of him. */
 Vec3 ShoreSpot(const RangedCall& c, int& id)
 {
@@ -454,13 +455,20 @@ void ShoreTick(RangedCall& c)
 {
 	SignMemory& m = c.Mem();
 	if (Aims(c) && c.in.aimPitch > kSignal && c.Aim().pull >= kFull) { Ready(c, 0.3f); }
-	Flying(c, [](Shot& s) { if ((s.mark & 1u) && !(s.mark & kSent) && s.vel.z < 700.f) { s.landed = true; s.life = 0.f; } });
+	Flying(c, [&](Shot& s) {
+		if (!(s.mark & kSent)) { if ((s.mark & 1u) && s.vel.z < 700.f) { s.landed = true; s.life = 0.f; } return; }
+		// They shoot at a man who walks, so each holds a little ahead of him until the last few steps.
+		const Fighter* f = c.duel.Find(m.foe);
+		if (!f || !f->Alive() || Dist(f->pos, s.pos) < 380.f) { return; }
+		const Vec3 lane = YawRight(DirYaw(s.vel)) * ((static_cast<float>(s.mark & 15u) - 4.f) * 11.f);
+		s.vel = Norm(Chest(*f) + Flat(f->vel) * (Dist(f->pos, s.pos) / kAnswer) + lane - s.pos) * kAnswer;
+	});
 	if (m.step != 1 || m.clock[0] > 0.f) { return; }
 	m.step = 0;
 	WorldThing pier;
 	const bool called = c.Ask("pier", m.at, 6000.f, pier) && c.Use(pier, Norm(c.Ren().pos - pier.pos));
 	const Fighter* f = c.duel.Find(m.foe);
-	const Vec3 at = f && f->Alive() ? Chest(*f) : m.at + Vec3(0.f, 0.f, 90.f);
+	const Vec3 at = f && f->Alive() ? Chest(*f) + Flat(f->vel) * (2300.f / kAnswer) : m.at + Vec3(0.f, 0.f, 90.f);     // where he will be when they arrive
 	if (called) { c.Play("bell", pier.pos, 0.6f); }
 	// The people on the ferry answer from the side, all at once and low over the field.
 	const float line = DirYaw(at - c.Ren().pos);
@@ -472,7 +480,7 @@ void ShoreTick(RangedCall& c)
 		const float k = static_cast<float>(i) - 0.5f * static_cast<float>(n - 1);
 		const Vec3 lane = YawDir(line) * (k * 17.f) + Vec3(0.f, 0.f, c.Random(-20.f, 20.f));
 		Shot s;
-		s.pos = from + YawDir(line) * (k * 95.f); s.vel = Norm(at + lane - s.pos) * 4200.f; s.damage = 15.f; s.guard = 8.f; s.life = 1.4f; s.radius = 8.f; s.wait = 0.03f * std::fabs(k); s.push = 60.f; s.mark = kSent;
+		s.pos = from + YawDir(line) * (k * 95.f); s.vel = Norm(at + lane - s.pos) * kAnswer; s.damage = 15.f; s.guard = 8.f; s.life = 1.4f; s.radius = 8.f; s.wait = 0.03f * std::fabs(k); s.push = 60.f; s.mark = kSent | static_cast<uint32_t>(std::min(i + 1, 15));
 		c.Send(s);
 	}
 	c.Play("volley", from, 1.2f);
