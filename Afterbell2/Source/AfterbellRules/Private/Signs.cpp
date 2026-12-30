@@ -295,6 +295,8 @@ uint32_t SignCall::Under() const
 	const RayHit h = duel.probe->Ray(duel.hero.pos + Vec3(0.f, 0.f, 40.f), duel.hero.pos - Vec3(0.f, 0.f, 60.f));
 	return h.hit ? h.tags : 0u;
 }
+RayHit SignCall::Trace(const Vec3& from, const Vec3& to) const { return duel.probe ? duel.probe->Ray(from, to) : RayHit(); }
+float SignCall::Floor(const Vec3& from, float drop) const { return duel.probe ? duel.probe->Ground(from, drop) : from.z; }
 bool SignCall::Ask(const char* tag, const Vec3& at, float reach, WorldThing& out) const
 {
 	ThingAsk q;

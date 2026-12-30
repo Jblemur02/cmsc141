@@ -24,7 +24,7 @@ int main(int argc, char** argv)
 			const Event& e = b.log[at];
 			if (e.type == Ev::Footstep || (e.type == Ev::Swing && argc <= 4)) { continue; }
 			const Fighter* f = b.d.Find(b.d.boss.fighter);
-			std::printf("%6.2f %-12s a=%d b=%d v=%.1f %-24s  hp %.0f guard %.0f ch %d | boss %.0f g %.0f gap %.0f\n", static_cast<double>(t), names[static_cast<int>(e.type)], e.a, e.b, static_cast<double>(e.v), e.tag, static_cast<double>(b.d.hero.hp), static_cast<double>(b.d.hero.guard), b.d.hero.charges, static_cast<double>(f ? f->hp : 0), static_cast<double>(f ? f->guard : 0), static_cast<double>(f ? Dist2D(f->pos, b.d.hero.pos) - f->radius : 0));
+			std::printf("%6.2f %-12s a=%d b=%d v=%.1f %-24s  hp %.0f guard %.0f ch %d | boss %.0f g %.0f gap %.0f\n", static_cast<double>(t), static_cast<size_t>(e.type) < std::size(names) ? names[static_cast<size_t>(e.type)] : "later", e.a, e.b, static_cast<double>(e.v), e.tag, static_cast<double>(b.d.hero.hp), static_cast<double>(b.d.hero.guard), b.d.hero.charges, static_cast<double>(f ? f->hp : 0), static_cast<double>(f ? f->guard : 0), static_cast<double>(f ? Dist2D(f->pos, b.d.hero.pos) - f->radius : 0));
 		}
 	}
 }

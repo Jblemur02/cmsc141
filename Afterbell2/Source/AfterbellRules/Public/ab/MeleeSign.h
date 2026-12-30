@@ -18,7 +18,7 @@ struct AFTERBELLRULES_API MeleeCall : SignCall
 	Move* move = nullptr;
 	float power = 1.f, rate = 1.f;   // times the damage, and how fast it runs
 	int combo = 0;                   // which light of the row, 1 to 3. 0 for everything else
-	bool heavy = false, finisher = false, plunge = false, sprint = false, mounted = false;
+	bool heavy = false, finisher = false, plunge = false, sprint = false, mounted = false;   // the third light of a row is a finisher too
 	bool counter = false;            // within the moment after a parry
 	float held = 0.f;                // seconds the button was held before it
 	bool perfect = false;            // a heavy let go on the flash, or a parry in the first half of its window

@@ -118,7 +118,7 @@ struct Borrow
 {
 	ab::ArmSheet& sheet;
 	ab::ArmSheet was;
-	explicit Borrow(ab::Weapon w) : sheet(const_cast<ab::ArmSheet&>(ab::SheetOf(w))), was(sheet) { sheet.sign = ab::MeleeSign(); }
+	explicit Borrow(ab::Weapon w) : sheet(const_cast<ab::ArmSheet&>(ab::SheetOf(w))), was(sheet) { sheet.sign = ab::MeleeSign(); sheet.shot = ab::RangedSign(); }
 	~Borrow() { sheet = was; }
 	Borrow(const Borrow&) = delete;
 	Borrow& operator=(const Borrow&) = delete;

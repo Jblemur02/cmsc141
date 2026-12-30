@@ -79,6 +79,21 @@ void Asked()
 		Yard y(kProbe); y.Light(2); y.in.heavy = y.in.heavyHeld = true; y.Run(1.f); const bool still = y.seen[Ev::Swing] == 3 && y.d.hero.act == Act::Attack && y.d.hero.t < 0.1f; y.in.heavyHeld = false; y.Run(1.3f);
 		CHECKM(still && y.d.hero.act != Act::Attack, "%.2f", static_cast<double>(y.d.hero.t));
 	}
+	{
+		// What kind of swing it is.
+		const auto Kind = [](const std::function<void(Yard&)>& play) { Borrow b(kProbe); gSeen = {}; b.sheet.sign.swing = [](MeleeCall& c) { Saw(c.plunge ? "plunge" : c.mounted ? "mounted" : c.finisher && c.heavy ? "finisher" : c.heavy ? "heavy" : c.sprint ? "sprint" : c.counter ? "counter" : c.combo == 1 ? "one" : c.combo == 2 ? "two" : c.combo == 3 && c.finisher ? "three" : "none"); }; Yard y(kProbe); y.in.lock = y.Put(Foe::Watchman, 170.f, 0.f, true, false, 9000.f); play(y); return gSeen.order; };
+		const auto Is = [&](const char* what, const std::function<void(Yard&)>& play) { const std::string got = Kind(play); CHECKM(got == what, "'%s' and not '%s'", got.c_str(), what); };
+		Is("one two three ", [](Yard& y) { y.Light(3); }); Is("one two finisher ", [](Yard& y) { y.Light(2); y.Heavy(0.05f); }); Is("heavy ", [](Yard& y) { y.Heavy(0.3f); });
+		Is("mounted ", [](Yard& y) { y.in.mounted = true; y.reins = false; y.in.pace = 900.f; y.Light(1, 0.3f); });
+		Is("sprint ", [](Yard& y) { y.Learn(Ability::DrawCut); y.in.sprinting = true; y.Light(1, 0.3f); });
+		Is("counter ", [](Yard& y) { y.Learn(Ability::ReturnStroke); y.Parry(y.in.lock, SF_None, 0.05f); y.in.guardHeld = false; y.Light(1, 0.3f); });
+	}
+	{
+		// Ranged rows: every slice in his hands, somebody in what it left behind, and nothing at all while it is muted.
+		const Weapon bow = Weapon::StreetShortbow; Borrow b(bow); gSeen = {}; b.sheet.shot.tick = [](RangedCall& c) { ++gSeen.n["tick"]; if (c.duel.marks.empty() && c.Mem().step++ == 0) { c.Patch({400.f, 0.f, 0.f}, 90.f, 9.f); c.Arm(); } }; b.sheet.shot.cross = [](RangedCall& c) { Saw("cross"); c.GoOff(c.foe->pos, c.foe); };
+		{ const Mute quiet(bow); Yard y(bow); y.Run(0.3f); CHECK(gSeen.n["tick"] == 0 && y.d.marks.empty()); }
+		Yard y(bow); y.Run(0.2f); const int id = y.Put(Foe::Watchman, 900.f); y.Run(0.1f); CHECK(gSeen.n["tick"] > 10 && y.Mem().armed > 0.f && gSeen.n["cross"] == 0); y.Of(id).pos.x = 400.f; y.Run(0.2f); CHECK(gSeen.n["cross"] == 1 && y.Offs() == 1 && y.Mem().armed <= 0.f); y.d.Rest(); CHECK(y.d.marks.empty() && y.Mem().step == 0);
+	}
 	// Off the guard, off the blade, out of the way.
 	const auto Kept = [](bool (*block)(MeleeCall&)) { Borrow b(kProbe); b.sheet.sign.block = block; Yard y(kProbe); const int id = y.Put(Foe::Watchman, 170.f); y.Block(id); return std::pair<float, int>(y.d.hero.guard, y.seen[Ev::Block]); };
 	{ const auto all = Kept([](MeleeCall& c) { CHECK(c.foe && c.blow && !c.shot && Len(c.dir) > 0.9f); return true; }), some = Kept([](MeleeCall& c) { c.blow->guard *= 0.5f; return false; }), none = Kept(nullptr); CHECKM(all.first > some.first && some.first > none.first && all.second == 1 && none.second == 1, "%.1f %.1f %.1f", static_cast<double>(all.first), static_cast<double>(some.first), static_cast<double>(none.first)); }
@@ -200,6 +215,8 @@ void Verbs()
 	{ Hand y; const int id = y.Put(Foe::Copy, 200.f); CHECK(!y.Call().Trip(y.Of(id), 1.f) && !y.Call().Pin(y.Of(id), 1.f)); }
 	// Where he can be put: before a wall, before an edge, behind somebody, and never into him.
 	{ Hand y; y.world.boxes.push_back({{300.f, -400.f, 0.f}, {340.f, 400.f, 400.f}}); CHECK(y.Call().Step({600.f, 0.f, 0.f}, 0.2f)); y.Run(0.3f); CHECKM(y.d.hero.pos.x < 290.f && y.d.hero.pos.x > 180.f, "%.0f", static_cast<double>(y.d.hero.pos.x)); }
+	{ struct Beam : FlatWorld { RayHit Ray(const Vec3& a, const Vec3& b) const override { RayHit h = FlatWorld::Ray(a, b); if (h.hit && std::fabs(h.pos.y) < 30.f) { h.tags |= ST_Beam; } return h; } } beam; Hand y; y.d.Bind(&y.book, &beam); CHECK((y.Call().Under() & ST_Beam) != 0); y.d.hero.pos.y = 90.f; CHECK((y.Call().Under() & ST_Beam) == 0); }
+	{ Hand y; y.world.boxes.push_back({{300.f, -400.f, 0.f}, {340.f, 400.f, 400.f}}); const RayHit h = y.Call().Trace({0.f, 0.f, 100.f}, {900.f, 0.f, 100.f}); CHECK(h.hit && std::fabs(h.pos.x - 300.f) < 1.f && h.normal.x < -0.9f && !y.Call().Trace({0.f, 0.f, 100.f}, {200.f, 0.f, 100.f}).hit && y.Call().Floor({0.f, 0.f, 100.f}) == 0.f && y.Call().Floor({0.f, 0.f, 900.f}, 300.f) < -1e8f); }
 	{ struct Cliff : FlatWorld { float Ground(const Vec3& p, float drop) const override { return p.x > 250.f ? -1e9f : FlatWorld::Ground(p, drop); } } cliff; Hand y; y.d.Bind(&y.book, &cliff); CHECK(y.Call().Step({600.f, 0.f, 0.f}, 0.2f)); y.Run(0.3f); CHECKM(y.d.hero.pos.x <= 250.f && y.d.hero.pos.x > 150.f, "%.0f", static_cast<double>(y.d.hero.pos.x)); }
 	{ Hand y; const int id = y.Put(Foe::Watchman, 250.f); CHECK(y.Call().Round(y.Of(id), 180.f, 0.25f, 40.f)); y.Run(0.4f); CHECKM(y.d.hero.pos.x > y.Of(id).pos.x + 60.f && std::fabs(y.d.hero.pos.y) < 60.f && y.Far(id) > y.Of(id).radius + y.d.hero.radius - 1.f, "%.0f %.0f", static_cast<double>(y.d.hero.pos.x), static_cast<double>(y.d.hero.pos.y)); }
 	{ Hand y; const int id = y.Put(Foe::Watchman, 250.f); y.world.boxes.push_back({{330.f, -400.f, 0.f}, {360.f, 400.f, 400.f}}); y.Call().Round(y.Of(id), 180.f, 0.25f, 40.f); y.Run(0.4f); CHECKM(y.d.hero.pos.x < 330.f, "through the wall to %.0f", static_cast<double>(y.d.hero.pos.x)); }

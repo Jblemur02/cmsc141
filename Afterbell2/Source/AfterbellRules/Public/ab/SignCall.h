@@ -131,6 +131,10 @@ struct AFTERBELLRULES_API SignCall
 	bool Sun() const;
 	/** The SurfaceTag bits under his feet: ST_Beam, ST_Wire. */
 	uint32_t Under() const;
+	/** What solid thing lies between two points: `pos`, `normal`, `dist` and `tags`. No `hit` when there is none. */
+	RayHit Trace(const Vec3& from, const Vec3& to) const;
+	/** How high the ground lies below a place, or -1e9 when there is none within `drop`. Two of these tell a slope or a ledge. */
+	float Floor(const Vec3& from, float drop = 400.f) const;
 
 	// ---- The world. Nothing may depend on an answer: without one the weapon simply fights.
 	/** Is there a thing with this tag near this place, and may the weapon use it now? */
