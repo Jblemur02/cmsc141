@@ -96,7 +96,7 @@ void CaravanLook(Forge& f)
 
 // ---- Long Road: build momentum on horseback and spend it on a single pass ----
 
-/** A second and a half of gallop is all the weight the lance can carry. A run on foot brings half of that. */
+/** A second and a half of gallop is all the weight the lance can carry. A run on foot brings half of that: enough for one long step, not for a ride through a whole row of men. */
 void RoadTick(MeleeCall& c)
 {
 	SignMemory& m = c.Mem();
@@ -105,7 +105,7 @@ void RoadTick(MeleeCall& c)
 	const bool rides = c.in.mounted && c.in.pace > 500.f, runs = !c.in.mounted && c.in.sprinting && Len2D(c.in.move) > 0.5f && went < 200.f;
 	const float cap = c.in.mounted ? 1.f : 0.5f;
 	if (rides) { m.value = std::min(1.f, m.value + c.dt * c.in.pace / 1900.f / 1.5f * c.Mod(1.f)); }
-	else if (runs) { m.value = std::max(m.value, std::min(cap, m.value + c.dt * 0.45f * c.Mod(1.f))); }
+	else if (runs) { m.value = std::max(m.value, std::min(cap, m.value + c.dt * 0.62f * c.Mod(1.f))); }
 	else if (c.Ren().act != Act::Attack) { m.value = std::max(0.f, m.value - c.dt * 1.2f); }
 	if (m.value >= cap - 0.01f) { c.Arm(0.45f); }
 }
@@ -123,8 +123,8 @@ void RoadSwing(MeleeCall& c)
 	}
 	else
 	{
-		Recast(p, "long_road_pass", Clip::Charge, 0.92f, 0.74f, 560.f);
-		p.strikes = {ThrustOf(0.14f, 0.46f, 330.f, 62.f, f * 0.85f, 30.f, SF_Heavy, 700.f)};
+		Recast(p, "long_road_pass", Clip::Charge, 0.80f, 0.60f, 560.f);
+		p.strikes = {ThrustOf(0.14f, 0.46f, 330.f, 62.f, f * 1.3f, 60.f, SF_Heavy, 350.f)};
 	}
 	m.value = 0.f;
 	c.GoOff(Ahead(c, 160.f, c.in.mounted ? 190.f : 110.f), c.foe);

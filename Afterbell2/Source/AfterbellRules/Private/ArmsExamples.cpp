@@ -117,7 +117,7 @@ void MillraceSwing(MeleeCall& c)
 	for (int i = 0; i < 2; ++i)
 	{
 		Strike s = first;
-		s.t0 = first.t1 + 0.03f + 0.11f * static_cast<float>(i); s.t1 = s.t0 + 0.08f; s.damage *= 0.70f; s.guard *= 1.2f; s.push = i ? 200.f : 20.f;
+		s.t0 = first.t1 + 0.03f + 0.11f * static_cast<float>(i); s.t1 = s.t0 + 0.08f; s.damage *= 1.6f; s.guard *= 1.8f; s.push = i ? 200.f : 20.f;
 		if (i == 0) { std::swap(s.a0, s.a1); }
 		m.strikes.push_back(s);
 	}
@@ -125,6 +125,8 @@ void MillraceSwing(MeleeCall& c)
 	c.Mem().value = 0.f;
 	c.GoOff(c.Ren().pos + YawDir(c.Ren().yaw) * 110.f + Vec3(0.f, 0.f, 110.f), c.foe);
 }
+/** Whatever turns climbs over the edge of a shield. */
+void MillraceStrike(MeleeCall& c) { const Hero& h = c.Ren(); if (h.act == Act::Attack && h.mv && std::string(h.mv->id) == "millrace_roll") { c.bare = true; } }
 void MillraceLook(Forge& f)
 {
 	const float x = 19.f, r = 15.f;
@@ -170,7 +172,7 @@ void ArmsExamples(ArmBook& b)
 	{
 		// Its trial and its modifiers are the family's.
 		ArmSheet& s = b.Of(Weapon::Millrace);
-		s.sign.tick = MillraceTick; s.sign.swing = MillraceSwing; s.sign.asks = "current";
+		s.sign.tick = MillraceTick; s.sign.swing = MillraceSwing; s.sign.strike = MillraceStrike; s.sign.asks = "current";
 		s.look = MillraceLook;
 		s.accent.own = true;
 		s.accent.trail = {0.8f, 2.4f, 3.3f}; s.accent.broad = 0.95f; s.accent.linger = 0.20f; s.accent.shed = Shed::Drops;

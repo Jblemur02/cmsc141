@@ -21,6 +21,12 @@ void BlueSpindle()
 	{ Yard y(Weapon::BlueSpindle); const int id = Guardian(y, 230.f); const int phase = y.d.boss.phase; y.Parry(id); y.Light(1, 0.3f); CHECK(y.Of(id).reveal > 25.f && y.d.boss.phase == phase); }
 }
 
+void Millrace()
+{
+	// Whether it goes off is settled in test_signs. Here: what turns climbs over a shield, and the first bite of a wheel that stands still does not.
+	const std::function<float(Yard&)> shield = [](Yard& y) { y.d.hero.wading = true; y.in.move = {0.f, 1.f, 0.f}; y.Run(1.8f); y.in.move = {}; y.d.hero.wading = false; const int id = y.d.AddFoe(Foe::Bulwark, y.d.hero.pos + Vec3(170.f, 0.f, 0.f), 180.f, 7); y.whole[id] = y.Of(id).hp = y.Of(id).maxHp = 2000.f; y.Of(id).elite = y.Of(id).aware = true; y.Of(id).cool = 999.f; y.in.lock = id; y.d.hero.yaw = 0.f; y.Light(1, 0.6f); return y.Lost(id); };
+	const auto r = Twice<float>(Weapon::Millrace, shield); CHECKM(r.off < 15.f && r.on > r.off * 4.f, "%.0f and %.0f", Dbl(r.off), Dbl(r.on));
+}
 void Lockjaw()
 {
 	// He backs away, faster than he walks.
@@ -30,6 +36,8 @@ void Lockjaw()
 	const std::function<float(Yard&)> near_ = [&](Yard& y) { return y.Far(Scene(y, 160.f)); };
 	const auto n = Twice<float>(Weapon::Lockjaw, near_); CHECKM(n.on < n.off - 40.f, "%.0f and %.0f cm away", Dbl(n.off), Dbl(n.on));
 	{ Yard y(Weapon::Lockjaw); Scene(y, 160.f); CHECK(y.Beats(Beat::Ready) == 1 && y.Offs() == 1 && y.Best() == 1); }
+	const std::function<float(Yard&)> strong = [](Yard& y) { const int id = Elite(y, 210.f, Foe::Bulwark); y.in.lock = id; y.in.light = true; for (int i = 0; i < 12; ++i) { if (y.Offs() == 0) { y.Of(id).push = {160.f, 0.f, 0.f}; } y.Tick(); } return y.Of(id).bare; };
+	const auto e = Twice<float>(Weapon::Lockjaw, strong); CHECKM(e.off <= 0.f && e.on > 0.5f, "%.1f and %.1f s", Dbl(e.off), Dbl(e.on));
 	{ Yard y(Weapon::Lockjaw); const int id = y.Put(Foe::Watchman, 210.f, 0.f, true, false, 900.f); y.in.lock = id; y.Of(id).pinned = 9.f; y.Light(1, 0.05f); CHECK(y.Offs() == 0 && y.Of(id).act != Act::Reel); }
 	// Further off with the long bar.
 	float got[2] = {}; for (const int m : {0, 1}) { got[m] = Chosen<float>(Weapon::Lockjaw, m, [](Yard& y) { const int id = y.Put(Foe::Watchman, 330.f, 0.f, true, false, 900.f); y.in.lock = -1; for (int i = 0; i < 4; ++i) { y.Of(id).push = {120.f, 0.f, 0.f}; y.Tick(); } return static_cast<float>(y.Beats(Beat::Ready)); }); } CHECK(got[0] == 0.f && got[1] == 1.f);
@@ -338,7 +346,7 @@ void ColumnBreak()
 
 int main()
 {
-	BlueSpindle(); Lockjaw(); Egret(); TeethOfTheWeir(); Rainsong(); RiceKnife(); TwinBanks();
+	BlueSpindle(); Millrace(); Lockjaw(); Egret(); TeethOfTheWeir(); Rainsong(); RiceKnife(); TwinBanks();
 	WellDiver(); CaravanGuard(); LongRoad(); DuneWolf(); BrassMirage(); Sandglass();
 	QuarryTooth(); TripHammer(); RiftLine(); AnvilSong(); Liftmaster(); StoneHeart(); FaultReader(); ColumnBreak();
 	return Done("arms_second");

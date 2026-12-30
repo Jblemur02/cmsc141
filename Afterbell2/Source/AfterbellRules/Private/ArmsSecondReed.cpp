@@ -64,6 +64,7 @@ void JawHit(MeleeCall& c)
 		if (c.Ask("gate", f.pos, 700.f, gate)) { c.Use(gate, Norm(Flat(gate.pos - f.pos))); c.Push(f, gate.pos - f.pos, 1500.f); f.yaw = DirYaw(gate.pos - f.pos); }
 		else { c.Pull(f, 150.f); f.yaw = DirYaw(f.pos - c.Ren().pos); }
 	}
+	else { c.Bare(f, 0.9f); c.Stagger(f, 0.f, 10.f); }      // nobody turns a strong man round, but his shield goes with the hook
 	Done(c, f.pos + Vec3(0.f, 0.f, 120.f), &f);
 }
 void JawLook(Forge& f)

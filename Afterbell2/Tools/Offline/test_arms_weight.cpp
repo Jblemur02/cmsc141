@@ -11,22 +11,23 @@ namespace
 // Meet: a cut of his own into the blow. Spell: it is a shot of fire, and he parries that. Read: round the first one, and a cut into the lifted arm of the next.
 // Trade: he does not mind it at all.
 enum class Answer { Parry, Block, Dodge, Meet, Spell, Read, Trade };
-enum Where { Dry = 0, Water = 1, Rain = 2, Walls = 4, Pair = 8, Cast = 16, Dust = 32, Saddle = 64 };
+enum Where { Dry = 0, Water = 1, Rain = 2, Walls = 4, Pair = 8, Cast = 16, Dust = 32, Saddle = 64, Leaves = 128, Spirits = 256, Far = 512 };
+// Leaves: he gives ground when Ren comes back at him. Spirits: every round one walks up from behind. Far: a second man stands a long way off.
 // The row: L light, C one after a pause, H heavy, h heavy drawn back for half a second, t heavy the moment it can be, q a feint and a cut, J a jump and a cut, P a jump and a plunge, S sheathe, K light held down,
-// s stand still, o the other man, if there is one, b dodge on the spot, E the pincer. Several rows are tried, and the best one counts.
+// s stand still, r run round him until it is armed, o the other man, if there is one, b dodge on the spot, E the pincer. Several rows are tried, and the best one counts.
 struct Plan { Weapon w; Answer answer; const char* row; int where; };
 const char* const kAny = "LLLH/HLLL/LLL/hLLL/HLL/hLL/h";
 const char* const kDeep = "LLLH/HLLL/hLLL/HLL/hLL/h";      // for what begins with a heavy blow
 const Plan kPlans[] = {
-	{Weapon::BlueSpindle, Answer::Parry, kAny, Dry}, {Weapon::Lockjaw, Answer::Parry, kAny, Dry}, {Weapon::Egret, Answer::Parry, "LLLHs/LLs/LLLs/sLLH", Water}, {Weapon::Millrace, Answer::Parry, kAny, Water},
+	{Weapon::BlueSpindle, Answer::Parry, kAny, Dry}, {Weapon::Lockjaw, Answer::Parry, kAny, Leaves}, {Weapon::Egret, Answer::Parry, "LLLHs/LLs/LLLs/sLLH", Water}, {Weapon::Millrace, Answer::Parry, "rLLL/rHLL/rLLLH/LLLHr/LLLr/HLLr/LLLHLLLr", Water},
 	{Weapon::TeethOfTheWeir, Answer::Block, kAny, Water}, {Weapon::Rainsong, Answer::Parry, kAny, Rain}, {Weapon::RiceKnife, Answer::Parry, "hLLL/hLL/h", Dry}, {Weapon::TwinBanks, Answer::Parry, kAny, Pair},
-	{Weapon::WellDiver, Answer::Parry, kDeep, Dry}, {Weapon::CaravanGuard, Answer::Block, kAny, Pair}, {Weapon::LongRoad, Answer::Parry, kAny, Dry}, {Weapon::LongRoad, Answer::Trade, "LLL/HLL/HHH/LHL", Saddle}, {Weapon::DuneWolf, Answer::Dodge, kAny, Dust}, {Weapon::BrassMirage, Answer::Parry, kAny, Dry},
+	{Weapon::WellDiver, Answer::Parry, kDeep, Dry}, {Weapon::CaravanGuard, Answer::Block, kAny, Pair}, {Weapon::LongRoad, Answer::Parry, "rLLL/rHLL/rLLLH/rhLL/LLLHr/LLLr/HLLr/LLLHLLLr", Dry}, {Weapon::LongRoad, Answer::Trade, "LLL/HLL/HHH/LHL", Saddle}, {Weapon::DuneWolf, Answer::Dodge, kAny, Dust}, {Weapon::BrassMirage, Answer::Parry, kAny, Dry},
 	{Weapon::Sandglass, Answer::Dodge, "bLLLH/bHLLL/bLLL/bhLLL/bhh", Dry}, {Weapon::QuarryTooth, Answer::Trade, kDeep, Dry}, {Weapon::TripHammer, Answer::Parry, "Htt/HttLLL/htt/httLLL/httH", Dry}, {Weapon::RiftLine, Answer::Parry, "HoHL/HoHLLL/hoh/hohL", Pair},
 	{Weapon::AnvilSong, Answer::Meet, kAny, Dry}, {Weapon::Liftmaster, Answer::Parry, kAny, Dry}, {Weapon::StoneHeart, Answer::Block, kAny, Dry}, {Weapon::FaultReader, Answer::Parry, "hLLL/hLL/h", Dry},
 	{Weapon::ColumnBreak, Answer::Parry, kAny, Walls}, {Weapon::PlumRain, Answer::Parry, "LLLLLLJLLLLL/LLLHJLLLLLLL/hJhhhh/hhJhhh/LLLJLLLLLLLL", Dry}, {Weapon::SapTap, Answer::Parry, kDeep, Dry}, {Weapon::BriarRose, Answer::Parry, "LLLK/LKH/LLLHLK/hLK/LKhh", Dry},
 	{Weapon::MemoryLeaf, Answer::Parry, kAny, Dry}, {Weapon::PrunersMoon, Answer::Parry, kDeep, Dry}, {Weapon::Honeycomb, Answer::Parry, "hLLL/hLL/h", Dry}, {Weapon::BloodPlum, Answer::Dodge, "SLLLH/SHLLL/SLLL/Shh", Dry},
-	{Weapon::Quicksilver, Answer::Parry, "qLL/qH/LLq/q/qh", Dry}, {Weapon::BeaconGlass, Answer::Parry, "hLLL/hLL/h", Walls}, {Weapon::MirrorGuard, Answer::Spell, kAny, Dry}, {Weapon::LighthouseKey, Answer::Parry, kAny, Dry},
-	{Weapon::FoamRunner, Answer::Dodge, kAny, Water}, {Weapon::SilverThread, Answer::Parry, "HELLL/HLLLE/HELL", Pair}, {Weapon::NightWatch, Answer::Parry, kDeep, Dry}, {Weapon::BrokenYoke, Answer::Parry, kDeep, Dry},
+	{Weapon::Quicksilver, Answer::Parry, "qLL/qH/LLq/q/qh", Dry}, {Weapon::BeaconGlass, Answer::Parry, "hLLL/hLL/h", Walls}, {Weapon::MirrorGuard, Answer::Spell, kAny, Dry}, {Weapon::LighthouseKey, Answer::Parry, kDeep, Far},
+	{Weapon::FoamRunner, Answer::Dodge, kAny, Water}, {Weapon::SilverThread, Answer::Parry, "HELLL/HLLLE/HELL", Pair}, {Weapon::NightWatch, Answer::Parry, kDeep, Spirits}, {Weapon::BrokenYoke, Answer::Parry, kDeep, Dry},
 	{Weapon::Bookbinder, Answer::Parry, kAny, Cast}, {Weapon::PaleMargin, Answer::Read, kAny, Dry}, {Weapon::DebtCollector, Answer::Block, kDeep, Dry}, {Weapon::Boatwright, Answer::Parry, kDeep, Dry},
 };
 std::vector<std::string> Rows(const char* rows) { std::vector<std::string> v(1); for (const char* c = rows; *c; ++c) { if (*c == '/') { v.emplace_back(); } else { v.back() += *c; } } return v; }
@@ -37,11 +38,12 @@ struct Fight
 	int id = -1, other = -1;
 	float t = 0.f, end = 0.f;
 	bool tells = false;
+	float leaving = 0.f, had = 0.f;      // for so long he still gives ground, and what he had lost when he began to
 	size_t told = 0;
 	explicit Fight(Weapon w) : y(w) {}
 
 	Fighter& Him() { return y.Of(id); }
-	void Go(float seconds) { for (float k = 0.f; k < seconds - 0.001f; k += 1.f / 60.f) { if (id >= 0) { Him().cool = 999.f; } if (other >= 0) { y.Of(other).cool = 999.f; } y.Tick(); t += 1.f / 60.f; if (tells) { Tell(); } } }
+	void Go(float seconds) { for (float k = 0.f; k < seconds - 0.001f; k += 1.f / 60.f) { if (id >= 0) { Him().cool = 999.f; } if (other >= 0) { y.Of(other).cool = 999.f; } if (leaving > 0.f) { leaving = y.Lost(id) > had ? 0.f : leaving - 1.f / 60.f; Him().push = Norm(Flat(Him().pos - y.d.hero.pos)) * 160.f; } y.Tick(); t += 1.f / 60.f; if (tells) { Tell(); } } }
 	bool Busy() const { const Hero& h = y.d.hero; return h.act == Act::Charge || (h.act == Act::Attack && h.mv && h.t < h.mv->chainAt) || h.act == Act::Pincer || h.act == Act::Sheathe || h.act == Act::Dodge; }
 	void Done(float most = 2.f) { for (float k = 0.f; k < most && Busy(); k += 1.f / 60.f) { Go(1.f / 60.f); } }
 	bool Room(float need) const { return t + need < end; }
@@ -71,7 +73,7 @@ struct Fight
 	void Stroke(char c)
 	{
 		const bool leaps = c == 'L' && y.Mem().armed > 0.f && (y.arm == Weapon::DuneWolf || y.arm == Weapon::FoamRunner);
-		if (c != 't' && c != 's' && c != 'o' && c != 'K' && c != 'b' && !leaps) { Near(); }
+		if (c != 't' && c != 's' && c != 'o' && c != 'K' && c != 'b' && c != 'r' && !leaps) { Near(); }
 		switch (c)
 		{
 		case 'L': Light(); break;
@@ -83,6 +85,16 @@ struct Fight
 		case 'S': y.in.sheathe = true; Go(1.f / 60.f); Done(); break;
 		case 'K': y.in.light = y.in.lightHeld = true; for (int i = 0; i < 240 && t < end - 0.3f && (i < 24 || y.Mem().step == 2); ++i) { Go(1.f / 60.f); } y.in.lightHeld = false; Go(0.05f); break;
 		case 's': Done(); Go(0.65f); break;
+		case 'r':
+		{
+			// Round him in a circle, close enough to be back at once, until the weapon has what it wants. The plain one runs as long.
+			Done();
+			if (y.Mem().armed > 0.2f) { break; }
+			y.in.lock = -1; y.in.sprinting = true;
+			for (int i = 0; i < 78 && y.Mem().armed <= 0.2f && t < end - 0.05f; ++i) { const Vec3 in = Flat(Him().pos - y.d.hero.pos); y.in.move = Norm(YawRight(DirYaw(in)) + Norm(in) * Clamp((Len2D(in) - 200.f) / 60.f, -0.8f, 0.8f)); Go(1.f / 60.f); }
+			y.in.move = {}; y.in.sprinting = false; y.in.lock = id;
+			break;
+		}
 		case 'b': if (y.Mem().armed > 0.f) { y.in.dodge = true; Go(0.2f); Done(); } break;
 		case 'o': if (other >= 0) { std::swap(id, other); } break;
 		case 'P': y.Jump(); Go(0.12f); y.in.heavy = true; Go(0.05f); for (int i = 0; i < 90 && y.in.airborne; ++i) { Go(1.f / 60.f); } Done(); break;
@@ -99,7 +111,7 @@ struct Fight
 		y.Strikes(id, t0);
 		if (other >= 0 && (p.where & Pair) && y.arm == Weapon::TwinBanks) { y.Strikes(other, t0 + 0.65f); }
 		const Answer how = p.answer == Answer::Read ? y.Mem().armed > 0.f ? Answer::Meet : Answer::Dodge : p.answer;
-		const float before = how == Answer::Parry || p.answer == Answer::Read ? 0.08f : how == Answer::Block ? 0.45f : how == Answer::Dodge ? 0.08f : 0.28f;
+		const float before = how == Answer::Parry || p.answer == Answer::Read ? 0.08f : how == Answer::Block ? 0.45f : how == Answer::Dodge ? 0.08f : p.answer == Answer::Meet ? 0.42f : 0.28f;      // a cut takes three tenths to arrive, and has to be there before his does
 		if (how == Answer::Trade) { return; }
 		if (p.answer == Answer::Read && how == Answer::Meet) { Go(0.1f); Light(); }      // and what still comes he parries
 		// His arm may be slowed.
@@ -122,6 +134,7 @@ struct Fight
 		else { id = y.Put(whom ? Foe::Bulwark : p.where & Cast ? Foe::Chanter : Foe::Watchman, 230.f); }
 		Him().hp = Him().maxHp = y.whole[id] = kMuch;
 		if (p.where & Pair) { other = y.Put(Foe::Watchman, 200.f, 260.f, true, false, kMuch); }
+		if (p.where & (Spirits | Far)) { other = y.Put(p.where & Far ? Foe::Watchman : Foe::Husk, p.where & Far ? 1100.f : -900.f, 0.f, true, false, kMuch); }
 		y.d.hero.wading = (p.where & Water) != 0; y.d.raining = (p.where & Rain) != 0; if (p.where & Dust) { y.d.country = Region::OchreExpanse; }
 		size_t at = 0;
 		while (t < 60.f)
@@ -146,9 +159,11 @@ struct Fight
 			}
 			Hero& h = y.d.hero;
 			h.hp = 100.f; Him().cool = 999.f;
-			if (other >= 0) { Fighter& o = y.Of(other); o.cool = 999.f; if (o.act == Act::Free) { o.pos = y.arm == Weapon::CaravanGuard ? h.pos - YawDir(h.yaw) * 190.f : Him().pos + YawRight(h.yaw) * 190.f; } }
+			if (other >= 0) { Fighter& o = y.Of(other); o.cool = 999.f; if (p.where & (Spirits | Far)) { o.pos = h.pos + YawDir(h.yaw) * (p.where & Far ? 1100.f : -900.f); } else if (o.act == Act::Free) { o.pos = y.arm == Weapon::CaravanGuard ? h.pos - YawDir(h.yaw) * 190.f : Him().pos + YawRight(h.yaw) * 190.f; } }
 			Near();
 			if (Him().act == Act::Free) { Meets(p, 0.75f); }
+			if (p.where & Spirits) { y.Of(other).pos = h.pos - YawDir(h.yaw) * 230.f; }
+			if (p.where & Leaves) { leaving = 0.7f; had = y.Lost(id); }
 			at = 0;
 			while (Room(0.45f)) { Stroke(row[at]); at = (at + 1) % row.size(); if (h.act == Act::Free) { Go(1.f / 60.f); } }
 			Done();
