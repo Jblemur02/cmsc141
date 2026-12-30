@@ -11,7 +11,7 @@ namespace ab
  * Conditions are short texts: words with a space between them, all of which have to hold. A ! in front turns a word round.
  *   done:<quest>  active:<quest>  past:<quest>=<step>  at:<quest>=<step>  chose:<choice>=<side>  open:<choice>
  *   freed:<outpost>  beaten:<guardian>  rung:<region>  note:<discovery>  fact:<fact>
- *   night  dusk  rain  tide  ending:none|any|take|keep
+ *   night  dusk  dawn  rain  tide  calm  wind  ending:none|any|take|keep
  * An empty condition always holds.
  */
 

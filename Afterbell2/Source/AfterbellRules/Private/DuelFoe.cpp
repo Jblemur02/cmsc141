@@ -497,7 +497,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 
 	// Somebody who is led along a road is easier prey than Ren, if he is nearer.
 	bool prey = false;
-	for (const Ally& a : allies) { if (a.hunted && a.hp > 0.f && !f.IsBoss() && Dist(a.pos, f.pos) < std::min(wantDist, 1500.f)) { want3 = Flat(a.pos - f.pos); wantDist = Len2D(want3); prey = true; } }
+	for (const Ally& a : allies) { if (a.hunted && a.hp > 0.f && !f.IsBoss() && Dist(a.pos, f.pos) < std::min(wantDist, a.scent)) { want3 = Flat(a.pos - f.pos); wantDist = Len2D(want3); prey = true; } }
 
 	switch (f.act)
 	{

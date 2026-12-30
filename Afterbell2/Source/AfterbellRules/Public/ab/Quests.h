@@ -105,6 +105,7 @@ public:
 
 	std::vector<ChoiceDef> choices;
 	std::vector<StallGood> goods;
+	std::vector<void (*)(QuestLog&, const World&)> more; // chapters that somebody else brings, bound after the game's own. The tests try every kind of step that way
 	FolkBook folk;
 	std::map<std::string, QuestRun> runs;
 	std::string hands, handsFor;         // the thing he carries, and its quest

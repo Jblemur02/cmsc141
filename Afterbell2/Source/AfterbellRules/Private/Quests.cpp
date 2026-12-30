@@ -79,6 +79,7 @@ void QuestLog::Bind(const World* w, Progress* p, const IWorldProbe* pr)
 		{"pass-cairn", "Path-keeper's Cairn", OnLand(1124.f, -140.f, 0.1f), 0.f}, {"bridge-head", "The Bridge Head", OnLand(1070.f, 896.f, 0.1f), 180.f}};
 	// Chapters, their choices and what people say. Each has a file of its own; add a line here for a new one.
 	FolkLines(*this, *w);
+	for (const auto chapter : more) { chapter(*this, *w); }
 	Mend();
 }
 

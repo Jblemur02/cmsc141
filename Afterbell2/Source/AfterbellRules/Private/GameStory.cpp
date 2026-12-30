@@ -149,7 +149,7 @@ bool Game::WorkDefend(const QuestDef& d, const QuestStep& s, float dt)
 	const QuestSave& save = *quests.State(d.id);
 	const int id = kEscort + IndexOf(quests, d), waves = static_cast<int>(s.waves.size());
 	const float gap = Dist2D(stride.pos, s.at);
-	const auto Leave = [&] { duel.ClearFoes(kDefend); duel.allies.erase(std::remove_if(duel.allies.begin(), duel.allies.end(), [id](const Ally& a) { return a.id == id; }), duel.allies.end()); };
+	const auto Leave = [&] { duel.foes.erase(std::remove_if(duel.foes.begin(), duel.foes.end(), [](const Fighter& f) { return f.encounter == kDefend; }), duel.foes.end()); duel.allies.erase(std::remove_if(duel.allies.begin(), duel.allies.end(), [id](const Ally& a) { return a.id == id; }), duel.allies.end()); };
 	if (!work.on)
 	{
 		if (gap > s.reach || std::fabs(stride.pos.z - s.at.z) > 900.f || duel.boss.Active() || trial.On()) { return false; }
@@ -158,19 +158,23 @@ bool Game::WorkDefend(const QuestDef& d, const QuestStep& s, float dt)
 	}
 	Ally* self = nullptr;
 	for (Ally& a : duel.allies) { if (a.id == id) { self = &a; } }
-	if (!s.who.empty() && !self) { const Thing* t = world->FindThing(s.who); duel.allies.push_back({id, t ? t->pos : s.at, 140.f, true}); self = &duel.allies.back(); }
+	if (!s.who.empty() && !self) { const Thing* t = world->FindThing(s.who); duel.allies.push_back({id, t ? t->pos : s.at, 140.f, true}); self = &duel.allies.back(); self->scent = 6000.f; }
 	work.away = gap > s.reach * 1.7f ? work.away + dt : 0.f;
 	if (work.away > 6.f) { Leave(); quests.Fail(d, "You left. They have taken what they wanted and will be back. Go there to try again."); return false; }
 	if (self && self->hp <= 0.f) { Leave(); quests.Fail(d, "They got through. Go back and hold it from that wave on."); return false; }
 	int alive = 0;
+	bool fallen = false;
 	for (Fighter& f : duel.foes)
 	{
-		if (f.encounter != kDefend || !f.Alive()) { continue; }
+		if (f.encounter != kDefend) { continue; }
+		if (!f.Alive()) { fallen = true; continue; }
 		++alive;
 		// They have come for this place, so they do not give up and go home.
 		f.home = s.at; if (!f.aware) { duel.Rouse(f); }
 	}
 	if (alive > 0) { work.hurt = true; return false; }
+	// Gone without a body: he has travelled away and come back, and nobody was beaten. The same ones come again.
+	if (work.hurt && !fallen) { work.hurt = false; work.t = 3.f; }
 	if (work.hurt)
 	{
 		work.hurt = false; work.t = 3.f;
@@ -272,7 +276,8 @@ bool Game::WorkHerd(const QuestDef& d, const QuestStep& s, float dt)
 
 void Game::Story(float dt)
 {
-	quests.hour = hour; quests.tide = tideHigh; quests.gust = WindForce(); quests.rain = duel.raining ? 1.f : 0.f;
+	// The wind pushes only on the heights, but a gust goes over the low country at the same time, and a step may wait for it anywhere.
+	quests.hour = hour; quests.tide = tideHigh; quests.gust = std::max(WindForce(), gustT < 0.f ? 0.7f * std::sin(Clamp01(-gustT / 2.2f) * 3.14159f) : 0.f); quests.rain = duel.raining ? 1.f : 0.f;
 	// Set down before anything that needs both hands. A blow counts, and a ledge, and the saddle. He can swim with it.
 	if (!quests.hands.empty() && (Riding() || (stride.Busy() && stride.gait != Gait::Swim) || (duel.hero.act != Act::Free && duel.hero.act != Act::Heal))) { SetDown(duel.hero.act != Act::Stagger && duel.hero.act != Act::GuardBroken && duel.hero.act != Act::Dead); }
 	extras.clear();
