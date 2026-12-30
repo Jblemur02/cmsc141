@@ -157,14 +157,14 @@ static void Roads()
 	CHECKM(m.g.crossings.size() > 10, "%zu crossings", m.g.crossings.size());
 	{ // Hoofprint: the prints leave the crossing by the arm that leads to the nearest garrison, until somebody else rides past.
 		size_t at = 0; for (size_t i = 0; i < m.g.crossings.size(); ++i) { if (Dist2D(m.g.crossings[i].pos, Vec3(94000.f, 64000.f, 0.f)) < Dist2D(m.g.crossings[at].pos, Vec3(94000.f, 64000.f, 0.f))) { at = i; } }
-		const Crossing c = m.g.crossings[at]; const Vec3 stand(c.pos.x + 100.f, c.pos.y, c.pos.z + 40.f);
+		const Crossroad c = m.g.crossings[at]; const Vec3 stand(c.pos.x + 100.f, c.pos.y, c.pos.z + 40.f);
 		const auto way = [&](Meadow& w) { Vec3 sum; for (const Vec3& p : w.g.prints) { if (Dist2D(p, c.pos) < 2500.f) { sum += Flat(p - c.pos); } } return Len(sum) > 1.f ? Norm(sum) : Vec3(); };
 		const auto r = Two<Vec3>(Ability::Hoofprint, stand, 0.f, [&](Meadow& w) { w.Wait(1.2f); return way(w); }); CHECKM(Len(r.first) < 0.1f, "prints without the skill"); CHECK(Len(r.second) > 0.9f && m.Said("Hoofprints"));
 		const Outpost* o = &m.world.outposts[0]; for (const Outpost& k : m.world.outposts) { if (Dist2D(k.pos, c.pos) < Dist2D(o->pos, c.pos)) { o = &k; } }
 		Vec3 best = c.arms[0]; for (const Vec3& a : c.arms) { if (Dot(a, Norm(Flat(o->pos - c.pos))) > Dot(best, Norm(Flat(o->pos - c.pos)))) { best = a; } } CHECKM(Dot(best, r.second) > 0.97f, "they lead %.0f and the garrison lies %.0f", D(DirYaw(r.second)), D(DirYaw(o->pos - c.pos)));
 		std::printf("  Hoofprint: prints lead %.0f degrees\n", D(DirYaw(r.second)));
 		for (const Vec3& a : c.arms) { m.g.Rode(c.pos + a * 300.f, a); m.Wait(0.8f); CHECKM(Dot(way(m), a) > 0.97f, "after a rider to %.0f they lead %.0f", D(DirYaw(a)), D(DirYaw(way(m)))); }
-		for (const Crossing& k : m.g.crossings) { m.Shift(k.pos + Vec3(0.f, 0.f, 40.f)); m.Wait(0.6f); int n = 0; for (const Vec3& p : m.g.prints) { n += Dist2D(p, k.pos) < 2500.f ? 1 : 0; } CHECKM(n >= 3, "%d prints at the crossing %.0f %.0f", n, D(k.pos.x), D(k.pos.y)); m.d.foes.clear(); }
+		for (const Crossroad& k : m.g.crossings) { m.Shift(k.pos + Vec3(0.f, 0.f, 40.f)); m.Wait(0.6f); int n = 0; for (const Vec3& p : m.g.prints) { n += Dist2D(p, k.pos) < 2500.f ? 1 : 0; } CHECKM(n >= 3, "%d prints at the crossing %.0f %.0f", n, D(k.pos.x), D(k.pos.y)); m.d.foes.clear(); }
 		m.Shift(P(0.f, 0.f)); m.Wait(0.8f); CHECK(m.g.prints.empty()); }
 	{ // Old Maps: a found note, the end of a road nobody sees, a moment to compare.
 		CHECKM(m.g.buried.size() >= 4, "%zu buried roads", m.g.buried.size());

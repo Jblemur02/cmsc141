@@ -1,5 +1,6 @@
 #include "ab/Game.h"
 #include "RangedWorld.h"
+#include "ab/FarPlan.h"
 #include <cstdio>
 
 namespace ab
@@ -27,10 +28,11 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 	live.assign(w->encounters.size(), {});
 	posts.assign(w->outposts.size(), {});
 	FindWays();
-	lamps.clear(); reeds.clear(); lampPost.clear();
+	lamps.clear(); reeds.clear(); lampPost.clear(); masts.clear();
 	for (const Placement& i : w->items)
 	{
 		if (i.piece == Piece::Reeds) { reeds.push_back(i.pos); }
+		if (i.piece == Piece::WindMast) { masts.push_back(i); masts.back().pos.z += 1452.f * i.scale.z; }
 		else if (i.piece == Piece::LanternPost) { lamps.push_back(i.pos + YawDir(i.yaw) * 62.f + Vec3(0.f, 0.f, 262.f)); }
 		else if (i.piece == Piece::Torch || i.piece == Piece::LampLit || i.piece == Piece::BrazierLit) { lamps.push_back(i.pos + Vec3(0.f, 0.f, 290.f)); }
 		if (lampPost.size() < lamps.size()) { lampPost.push_back(i.piece == Piece::LanternPost); }
@@ -148,8 +150,11 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	duel.hero.heals += MoreDoses();
 	duel.hero.act = Act::Free;
 	MarksReset();
-	const bool good = probe->Ground(prog.safe + Vec3(0.f, 0.f, 80.f), 400.f) > -1e8f;
-	Place(good ? Roomy(prog.safe) : world->start, good ? prog.safeYaw : world->startYaw);
+	// Where nothing holds him up any more he wakes at the shrine he rested at, and not at the far end of the world.
+	Vec3 at = prog.safe; float yaw = prog.safeYaw;
+	if (probe->Ground(at + Vec3(0.f, 0.f, 80.f), 400.f) > -1e8f) { at = Roomy(at); }
+	else if (!AtRest(at, yaw)) { at = world->start; yaw = world->startYaw; }
+	Place(at, yaw);
 	sky = Sky();
 	FetchRoads();
 	phase = Phase::Play; phaseT = 0.f;
@@ -395,6 +400,7 @@ void Game::Drain()
 				GiveXp(500, GetBoss(b).name);
 				// A quiet place to try it at once: the arena, two practice posts and a full set of charges.
 				postBoss = true; postPos = world->arenas[e.a].pos;
+				if (b == kCrossingOpens) { Say(NoteKind::Hint, "The crossing is open", "North of the yard his gate has come unlocked. The old aqueduct leads over the strait to the second shore."); }
 				duel.ClearFoes(kDummies);
 				for (const float s : {-1.f, 1.f}) { Vec3 p = postPos + YawRight(world->arenas[e.a].yaw) * (s * 260.f); p.z = probe->Ground(p + Vec3(0.f, 0.f, 150.f), 500.f); if (p.z > -1e8f) { duel.AddFoe(Foe::Dummy, p, world->arenas[e.a].yaw, kDummies); } }
 				duel.Rest();
@@ -668,20 +674,37 @@ std::string Game::Voice(const Thing& t) const
 {
 	if (prog.ending == Ending::TakeSister && t.region == Region::Crownreach) { return "Sorry. Have we met? There is a lamp here I do not remember lighting."; }
 	if (!t.text.empty()) { return t.text; }
+	if (FarShore(t.region) && t.look < 20)
+	{
+		static const char* far[kRegions - kShoreRegions][4] = {
+			{"Eels up, prices down. Enjoy it while the gates hold.", "Step where the boards are dark. The pale ones are new, and nobody trusts them yet.", "My mother hung a lantern here. I hang two. It is not a contest.", "When the levee bell rings, leave the pots."},
+			{"Shade is free until noon. After that we talk.", "Read the flags before you read the map.", "The salt counts everybody. It has not been wrong yet.", "Water first, then news. That is the order here."},
+			{"If the rope hums, step off. If it stops humming, run.", "We have been selling this hole for a hundred years, and it is still ours.", "The rock pays in the morning and collects at night.", "They dug down to find the noise. It moved."},
+			{"That tree was my neighbor. He blooms better than he spoke.", "Eat what falls. Never ask whose it was.", "Do not carve here. It grows back with your hand in it.", "A root came up in the kitchen. We set it a place."},
+			{"Look at the pans, not into them.", "Low water is short. Count out loud.", "We whitewash every spring. The sea prefers the old color.", "You will see more of yourself here than you came for."},
+			{"Fold it once more. It floats longer with a straight keel.", "There is no wind on the lake. Nobody remembers sending it away.", "Fares are due before boarding. Boarding is due eventually.", "Keep your voice down near the shelves. The names sleep lightly."}};
+		return far[static_cast<int>(t.region) - kShoreRegions][static_cast<size_t>(&t - world->things.data()) % 4]; // neighbors say different things
+	}
 	static const char* lines[] = {"Three tolls tonight. It is usually one.", "Keep off the bridge until the watch has passed.", "I set out a second cup. Habit.", "They say the ferry only stops for people who are missed.",
 		"Mind the wet tiles.", "The Bellkeeper used to nod to us.", "Paper boats at the canal, if you have a name to write."};
 	if (t.look >= 20) { return "It looks at you, then at the river."; }
 	return lines[static_cast<size_t>(Hash2(static_cast<int>(t.pos.x), static_cast<int>(t.pos.y)) * 6.99f)];
 }
 
-Vec3 Game::ThingPos(size_t i) const
+Vec3 Game::ThingWay(size_t i) const
 {
 	const Thing& t = world->things[i];
 	if (t.id == "blind-spirit" && quests.spiritOut) { return quests.spirit; }
 	if (i < folk.size() && folk[i].mood != Folk::Mood::Stroll) { return folk[i].pos; }
 	if (t.path.size() < 2) { return t.pos; }
 	const float len = std::max(Dist2D(t.path[0], t.path[1]), 1.f), walk = std::fmod(static_cast<float>(std::fmod(clock, 36000.0)) * 95.f + 777.f * static_cast<float>(i), len * 2.f);
-	Vec3 p = Mix(t.path[0], t.path[1], walk > len ? 2.f - walk / len : walk / len);
+	return Mix(t.path[0], t.path[1], walk > len ? 2.f - walk / len : walk / len);
+}
+Vec3 Game::ThingPos(size_t i) const
+{
+	Vec3 p = ThingWay(i);
+	const Thing& t = world->things[i];
+	if (t.path.size() < 2 || (t.id == "blind-spirit" && quests.spiritOut) || (i < folk.size() && folk[i].mood != Folk::Mood::Stroll)) { return p; }
 	const float z = Dist2D(p, stride.pos) < 6000.f ? probe->Ground(p + Vec3(0.f, 0.f, 160.f), 500.f) : -1e9f;
 	if (z > -1e8f) { p.z = z; }
 	return p;
@@ -714,7 +737,7 @@ void Game::FindPrompt()
 	if (choosing) { prompt = {Verb::Choose, -1, "Answer the Ferryman"}; return; }
 	if (duel.InFight() || duel.boss.Active() || trial.On()) { return; }
 	if (load >= 0) { prompt = {Verb::Drop, -1, InReeds(stride.pos) ? "Hide the body" : "Set the body down"}; return; }
-	if (CampPrompt() || MeetPrompt()) { return; }
+	if (CampPrompt() || CarPrompt() || MeetPrompt()) { return; }
 	float best = RoadPrompt();
 	if (best < 0.f) { return; }
 	for (const Fighter& f : duel.foes)
@@ -726,10 +749,9 @@ void Game::FindPrompt()
 	for (size_t i = 0; i < world->things.size(); ++i)
 	{
 		const Thing& t = world->things[i];
-		if (t.reach <= 0.f || std::fabs(t.pos.x - stride.pos.x) > 3200.f || std::fabs(t.pos.y - stride.pos.y) > 3200.f || !ThingShown(i)) { continue; }
-		const Vec3 p = ThingPos(i);
-		const float d = Dist2D(p, stride.pos);
-		if (d > t.reach || std::fabs(p.z - stride.pos.z) > 260.f) { continue; }
+		if (t.reach <= 0.f || !Near(t, stride.pos, 3200.f) || !ThingShown(i)) { continue; }
+		const float d = Dist2D(ThingWay(i), stride.pos);
+		if (d > t.reach || std::fabs(ThingPos(i).z - stride.pos.z) > 260.f) { continue; }
 		Verb v = Verb::None;
 		std::string say;
 		switch (t.kind)
@@ -743,6 +765,7 @@ void Game::FindPrompt()
 		case ThingKind::Supply: v = Verb::Take; say = "Gather herbs"; break;
 		case ThingKind::Source: for (int e = 0; e < kElements; ++e) { if (t.text == GetElement(static_cast<Element>(e)).id && !prog.Has(static_cast<Element>(e))) { v = Verb::Wake; say = t.name; } } break;
 		case ThingKind::TrialStone: v = Verb::Trial; say = "Begin: " + t.name; break;
+		case ThingKind::Berth: v = Verb::Use; say = "Board: " + t.name; break;
 		default: if (quests.Wants(t)) { v = Verb::Use; say = t.name; } break;
 		}
 		const float score = d + (v == Verb::Asleep ? 400.f : 0.f) + (v == Verb::Talk && t.text.empty() ? 150.f : 0.f) - (v == Verb::Use ? 120.f : 0.f);
@@ -779,6 +802,7 @@ void Game::Interact()
 	if (prompt.verb == Verb::Cut || prompt.verb == Verb::Key || prompt.verb == Verb::Open) { CampUse(); return; }
 	if (RoadUse()) { return; }
 	if (prompt.verb == Verb::Asleep && CampPrompt()) { Say(NoteKind::Denied, prompt.text); return; }
+	if (prompt.verb == Verb::Use && prompt.thing < -1) { Release(-2 - prompt.thing); return; }
 	const Thing& t = world->things[static_cast<size_t>(prompt.thing)];
 	// Talking, reading and gathering work from the saddle. Kneeling does not.
 	if (Riding() && (prompt.verb == Verb::Rest || prompt.verb == Verb::Pray || prompt.verb == Verb::Trial || prompt.verb == Verb::Ring)) { StepDown(); if (Riding()) { return; } }
@@ -809,7 +833,7 @@ void Game::Interact()
 	case Verb::Survey: prog.lookouts.insert(t.id); GiveXp(100, t.name.c_str()); Say(NoteKind::Toast, "Map updated", "The land around this lookout is drawn."); wantSave = true; break;
 	case Verb::Ring:
 		prog.bells |= 1u << static_cast<int>(t.region);
-		Say(NoteKind::Title, t.name, prog.OuterBells() < 5 ? std::to_string(prog.OuterBells()) + " of 5 bells answer." : "It can be heard across the river.");
+		Say(NoteKind::Title, t.name, FarShore(t.region) ? (prog.FarBells() < 5 ? std::to_string(prog.FarBells()) + " of 5 bells answer on this shore." : "It can be heard across the strait.") : prog.OuterBells() < 5 ? std::to_string(prog.OuterBells()) + " of 5 bells answer." : "It can be heard across the river.");
 		GiveXp(200, "Bell restored");
 		quests.BellRung();
 		ApplyWorld();
@@ -826,6 +850,7 @@ void Game::Interact()
 		break;
 	}
 	case Verb::Use:
+		if (t.kind == ThingKind::Berth) { Board(t); break; }
 		if (quests.Use(t, tideHigh) && (t.kind == ThingKind::Winch || t.kind == ThingKind::Vent))
 		{
 			const int silver = RepairYield(30);
@@ -848,6 +873,18 @@ void Game::Interact()
 	}
 }
 
+/** The ferry home. It leaves when both guardians of its shore have paid, and it only knows one way. */
+void Game::Board(const Thing& t)
+{
+	const Thing* to = world->FindThing(t.text);
+	int owed = 0; for (const Boss b : GetRegion(t.region).bosses) { owed += prog.Has(b) ? 0 : 1; }
+	if (owed > 0 || !to) { Say(NoteKind::Denied, t.name, owed == 1 ? "It departs when full. One fare is still owed." : "It departs when full. Two fares are still owed."); return; }
+	if (steed.Out()) { StepDown(); if (Riding()) { return; } }
+	travelTo = to->pos + YawDir(to->yaw) * 260.f; travelYaw = to->yaw + 180.f;
+	travelling = true;
+	Say(NoteKind::Title, t.name, "Nobody rows. Nobody has to be told where to.");
+}
+
 void Game::StartTrial(const Thing& t)
 {
 	if (t.text.rfind("field-", 0) == 0) { StartField(t); return; }
@@ -862,6 +899,13 @@ void Game::StartTrial(const Thing& t)
 	if (trial.race)
 	{
 		if (t.id == "trial-crags") { trial.course = {OnLand(222.f, 960.f), OnLand(205.f, 1000.f), OnLand(196.f, 1050.f), OnLand(222.f, 1020.f), OnLand(250.f, 985.f), OnLand(237.f, 940.f)}; trial.limit = 60.f; }
+		else if (const auto own = std::find_if(world->routes.begin(), world->routes.end(), [&t](const Route& r) { return r.id == t.id; }); own != world->routes.end())
+		{
+			// A way of its own: every mark of the route is a flag. Time to run it, to climb what rises, and to look about once, unless the route knows better.
+			trial.course.assign(own->way.begin() + 1, own->way.end()); trial.limit = 30.f;
+			for (size_t i = 0; i + 1 < own->way.size(); ++i) { trial.limit += Dist2D(own->way[i], own->way[i + 1]) / 320.f + std::max(0.f, own->way[i + 1].z - own->way[i].z) / 90.f; }
+			if (own->limit > 0.f) { trial.limit = own->limit; }
+		}
 		else { const Route& r = world->routes[2]; trial.course = {r.way[2], r.way[3], r.way[4], r.way[5]}; trial.limit = 120.f; }
 	}
 	else { trial.limit = 240.f; }
@@ -915,13 +959,20 @@ void Game::Trials(float dt)
 	if ((trial.gap -= dt) > 0.f) { return; }
 	trial.gap = 1.6f;
 	if (trial.wave >= 3) { End(true, ""); return; }
-	static const Foe waves[6][3][3] = {
+	static const Foe waves[kRegions][3][3] = {
 		{{Foe::Watchman, Foe::Watchman, Foe::Count}, {Foe::Halberdier, Foe::Slinger, Foe::Watchman}, {Foe::Bulwark, Foe::Watchman, Foe::Count}},
 		{{Foe::Hound, Foe::Hound, Foe::Count}, {Foe::Veiled, Foe::Slinger, Foe::Hound}, {Foe::Veiled, Foe::Veiled, Foe::Chanter}},
 		{{Foe::Husk, Foe::Husk, Foe::Husk}, {Foe::Halberdier, Foe::Slinger, Foe::Husk}, {Foe::Bulwark, Foe::Husk, Foe::Husk}},
 		{{Foe::Chanter, Foe::Husk, Foe::Count}, {Foe::Halberdier, Foe::Halberdier, Foe::Count}, {Foe::Bulwark, Foe::Chanter, Foe::Count}},
 		{{Foe::Watchman, Foe::Chanter, Foe::Count}, {Foe::Veiled, Foe::Veiled, Foe::Count}, {Foe::Bulwark, Foe::Slinger, Foe::Veiled}},
-		{{Foe::Veiled, Foe::Halberdier, Foe::Count}, {Foe::Bulwark, Foe::Chanter, Foe::Count}, {Foe::Bulwark, Foe::Bulwark, Foe::Count}}};
+		{{Foe::Veiled, Foe::Halberdier, Foe::Count}, {Foe::Bulwark, Foe::Chanter, Foe::Count}, {Foe::Bulwark, Foe::Bulwark, Foe::Count}},
+		// The second shore: the same soldiers, one more of them each time.
+		{{Foe::Watchman, Foe::Slinger, Foe::Watchman}, {Foe::Veiled, Foe::Slinger, Foe::Slinger}, {Foe::Bulwark, Foe::Veiled, Foe::Slinger}},
+		{{Foe::Hound, Foe::Hound, Foe::Watchman}, {Foe::Halberdier, Foe::Slinger, Foe::Halberdier}, {Foe::Bulwark, Foe::Halberdier, Foe::Slinger}},
+		{{Foe::Husk, Foe::Husk, Foe::Watchman}, {Foe::Bulwark, Foe::Husk, Foe::Slinger}, {Foe::Bulwark, Foe::Bulwark, Foe::Chanter}},
+		{{Foe::Hound, Foe::Hound, Foe::Hound}, {Foe::Veiled, Foe::Chanter, Foe::Hound}, {Foe::Halberdier, Foe::Veiled, Foe::Chanter}},
+		{{Foe::Slinger, Foe::Watchman, Foe::Slinger}, {Foe::Halberdier, Foe::Halberdier, Foe::Slinger}, {Foe::Bulwark, Foe::Halberdier, Foe::Slinger}},
+		{{Foe::Watchman, Foe::Watchman, Foe::Chanter}, {Foe::Veiled, Foe::Veiled, Foe::Watchman}, {Foe::Bulwark, Foe::Veiled, Foe::Chanter}}};
 	static const Foe powder[3][3] = {{Foe::Husk, Foe::Husk, Foe::Count}, {Foe::Watchman, Foe::Musketeer, Foe::Count}, {Foe::Musketeer, Foe::Bulwark, Foe::Husk}};
 	int k = 0;
 	for (const Foe kind : trial.powder ? powder[trial.wave] : waves[static_cast<int>(t->region)][trial.wave])
@@ -1069,17 +1120,17 @@ void Game::MountUp()
 	if (h.act == Act::Guard || h.act == Act::Attack || Aiming()) { h.act = Act::Free; h.t = 0.f; h.mv = nullptr; }
 	h.vel = h.push = {};
 	h.warping = true; h.warpFrom = stride.pos; h.warpTo = at; h.warpT = 0.f; h.warpSpan = prog.wardrobe.Two(ArmorSet::Dunehide) ? 0.24f : 0.38f; h.warpArc = 0.f;
-	const Vec3 run = RunningStart();
+	const Vec3 rush = RunningStart();
 	const float facing = steed.yaw;
 	swing = 0.f; homeT = 0.f; prog.post.clear();
-	if (Len(run) > 1.f)
+	if (Len(rush) > 1.f)
 	{
 		// She comes round while Ren swings up, and is already moving when the seat is found.
-		swingTo = DirYaw(run); swing = Wrap180(swingTo - facing); h.warpSpan = std::min(h.warpSpan, 0.22f + std::fabs(swing) * 0.0008f);
+		swingTo = DirYaw(rush); swing = Wrap180(swingTo - facing); h.warpSpan = std::min(h.warpSpan, 0.22f + std::fabs(swing) * 0.0008f);
 	}
 	steed.state = Ride::Ridden; steed.t = 0.f; steed.marked = false; steed.vel = {};
 	// The jump perk is about height, and height goes with the square of the speed.
-	stride.Saddle(at, Wrap180(facing + swing), m.canter, m.gallop * (1.f + Perk(PerkKind::LongGallop)), m.turn * (1.f + Perk(PerkKind::LightRein)), m.jump * std::sqrt(1.f + Perk(PerkKind::HighGirth)), run, steed.who);
+	stride.Saddle(at, Wrap180(facing + swing), m.canter, m.gallop * (1.f + Perk(PerkKind::LongGallop)), m.turn * (1.f + Perk(PerkKind::LightRein)), m.jump * std::sqrt(1.f + Perk(PerkKind::HighGirth)), rush, steed.who);
 	stride.pos = h.warpFrom;
 	dry = at;
 	lock.Release();
@@ -1168,7 +1219,7 @@ void Game::Steeds(float dt)
 				for (size_t i = 0; i < world->things.size(); ++i)
 				{
 					const Thing& t = world->things[i];
-					if (t.kind == ThingKind::Resident && t.look < 20 && folk[i].mood != Folk::Mood::Part && std::fabs(t.pos.x - stride.pos.x) < 3000.f && std::fabs(t.pos.y - stride.pos.y) < 3000.f && Dist(ThingPos(i), stride.pos) < 800.f) { ++n; }
+					if (t.kind == ThingKind::Resident && t.look < 20 && folk[i].mood != Folk::Mood::Part && Near(t, stride.pos, 900.f) && Dist(ThingPos(i), stride.pos) < 800.f) { ++n; }
 				}
 				crowd = n >= 3 ? 540.f : 1e9f;
 			}
@@ -1195,12 +1246,16 @@ void Game::Weather(float dt)
 {
 	if (!tideHigh && tideLeft > 20.f && tideLeft - dt <= 20.f && here == Region::DrownedHarbor && (footing.on == Going::Shallow || footing.on == Going::Mud)) { Say(NoteKind::Hint, "The tide is turning", "The shallows drown in twenty seconds."); }
 	tideLeft -= dt;
+	// The Low-Water Ring keeps its name: for a duel in the cove the sea turns back, and stays back.
+	const bool pans = here == Region::MirrorCoast && World::TideShare(stride.pos.x, stride.pos.y) > 0.5f;
+	if (pans && duel.boss.Active()) { tideLeft = tideHigh ? 0.f : std::max(tideLeft, 20.f); }
 	if (tideLeft <= 0.f)
 	{
 		tideHigh = !tideHigh;
 		tideLeft = tideHigh ? kHighTide : kLowTide;
 		if (tideHigh) { quests.TideRose(); }
 		if (Dist2D(stride.pos, World::Centre(Region::DrownedHarbor)) < 40000.f) { Say(NoteKind::Toast, tideHigh ? "The tide is in" : "The tide is out", tideHigh ? "The docks are awash for a minute." : "The dock lamps can be lit."); }
+		else if (pans) { Say(NoteKind::Toast, tideHigh ? "The tide is in" : "The tide is out", tideHigh ? "The pans are under water for a minute." : "The sand can be walked for a minute and a half."); }
 		world->SetLayer(Layer::TideHigh, tideHigh);
 	}
 	// Gusts sweep the high places. Grounded or braced, Ren keeps their feet.
@@ -1209,6 +1264,16 @@ void Game::Weather(float dt)
 	const float a = static_cast<float>(static_cast<int>(clock / 11.0)) * 77.f;
 	if (gustT < 0.f && high) { const float k = std::sin(Clamp01(-gustT / 2.2f) * 3.14159f); wind = YawDir(a) * (620.f * k); }
 	else { wind = {}; }
+	vane = a;
+	if (here == Region::OchreExpanse)
+	{
+		// The desert wind keeps hours: five and a half seconds of calm, three and a half of storm, and it comes from three quarters in turn.
+		const double turn = clock / 9.0;
+		const float t = static_cast<float>(turn - std::floor(turn)) * 9.f;
+		vane = kDesertWinds[static_cast<int>(std::floor(turn)) % 3];
+		if (t >= 5.5f && t - dt < 5.5f) { duel.events.push_back({Ev::PropHit, stride.pos, {}, 0, 0, stride.pos.z > kDesertHigh ? 1.f : 0.35f, "gust"}); }
+		if (t > 5.5f && stride.pos.z > kDesertHigh) { wind = YawDir(vane) * (kDesertGale * std::min(1.f, 2.4f * std::sin((t - 5.5f) / 3.5f * 3.14159f))); }
+	}
 	if (gustT < -2.2f) { gustT = 8.8f; }
 	if (stride.braced) { wind = {}; }
 }
@@ -1216,7 +1281,7 @@ void Game::Weather(float dt)
 float Game::WaterLevel(const Vec3& p) const
 {
 	const float base = World::WaterAt(p.x, p.y);
-	return tideHigh && base < 1.f ? base + kTideRise * World::TideShare(p.x) : base;
+	return tideHigh && base < 1.f ? base + kTideRise * World::TideShare(p.x, p.y) : base;
 }
 
 bool Game::MapSeen(const Vec3& p) const
@@ -1238,6 +1303,16 @@ Vec3 Game::Ferry() const
 	return Mix(world->ferryFrom, world->ferryTo, Smooth(0.f, 150.f, t));
 }
 
+bool Game::AtRest(Vec3& p, float& yaw) const
+{
+	const Thing* s = world->FindThing(prog.rest);
+	if (!s) { return false; }
+	p = s->pos + YawDir(s->yaw) * 260.f; yaw = s->yaw + 180.f;
+	const float z = probe->Ground(p + Vec3(0.f, 0.f, 200.f), 900.f);
+	if (z > -1e8f) { p.z = z; }
+	return true;
+}
+
 void Game::Respawn()
 {
 	const int fell = lastBoss;
@@ -1255,9 +1330,8 @@ void Game::Respawn()
 	stride.landDamage = 0.f;
 	Vec3 p = prog.safe;
 	float yaw = prog.safeYaw;
-	const Thing* s = world->FindThing(prog.rest);
 	if (fell >= 0) { const Arena& a = world->arenas[fell]; p = a.gate; yaw = DirYaw(a.pos - a.gate); if (prog.Has(a.boss)) { rematch = fell; } }
-	else if (s) { p = s->pos + YawDir(s->yaw) * 260.f; yaw = s->yaw + 180.f; }
+	else { AtRest(p, yaw); }
 	const float z = probe->Ground(p + Vec3(0.f, 0.f, 200.f), 900.f);
 	if (z > -1e8f) { p.z = z; }
 	lastBoss = -1;
@@ -1318,6 +1392,8 @@ void Game::Tick(float dt, const Pad& pad)
 	si.water = WaterLevel(stride.pos);
 	if (World::Height(stride.pos.x, stride.pos.y) > si.water) { si.water = -1e9f; }
 	si.wind = wind;
+	// A gale carries nobody faster than it blows itself.
+	if (Len(wind) > 700.f) { si.wind = wind * Clamp01((kDesertSpeed - Dot(stride.vel, Norm(wind))) / 200.f); }
 	si.stand = hero.act != Act::Free && hero.act != Act::Guard && hero.act != Act::Slay && hero.act != Act::Heal && !Aiming();
 	if (riding && Aiming()) { si.move = Rein(si.move); }
 	if (load >= 0) { si.sprint = si.jump = si.drop = false; }
@@ -1341,7 +1417,7 @@ void Game::Tick(float dt, const Pad& pad)
 		if (stride.gait != Gait::Roll) { stride.vel = {}; }
 		placed = true;
 	}
-	else { if (swing != 0.f) { stride.yaw = swingTo; swing = 0.f; } stride.Tick(dt, si); }
+	else { Haul(dt); if (swing != 0.f) { stride.yaw = swingTo; swing = 0.f; } stride.Tick(dt, si); }
 	if (riding && stride.reins.pivot > 0.f && lock.id < 0 && std::fabs(pad.turn) < 0.01f) { lens.yaw = Wrap180(lens.yaw + Wrap180(stride.reins.way - lens.yaw) * (1.f - std::exp(-3.5f * dt))); }
 	for (const StepEvent& e : stride.events)
 	{
@@ -1415,6 +1491,7 @@ void Game::Tick(float dt, const Pad& pad)
 	world->MuteLoose(kWallKey, kWallKey + 9, false);
 	if (stride.braced) { duel.hero.push = duel.hero.push * 0.2f; }
 	if (hero.act != Act::Free && !owned && !stride.Riding()) { stride.yaw = hero.yaw; }
+	Stand(dt);
 	MoveFoes(dt);
 	Bodies();
 	Steeds(dt);
@@ -1441,7 +1518,7 @@ void Game::Tick(float dt, const Pad& pad)
 		if (pad.interact && !hi.reload) { Interact(); }
 		const Region now = World::RegionAt(stride.pos);
 		if (now != here) { if (here != Region::Count && !duel.InFight()) { Say(NoteKind::Title, GetRegion(now).name, GetRegion(now).tagline); } here = now; }
-		if ((safeT -= dt) <= 0.f) { safeT = 2.f; if (SafeGround() && (stride.gait == Gait::Ground || (stride.Riding() && steed.state == Ride::Ridden)) && World::RegionAt(stride.pos) == here && world->LooseUnder(stride.pos) < 0) { prog.safe = stride.pos; prog.safeYaw = stride.yaw; } }
+		if ((safeT -= dt) <= 0.f) { safeT = 2.f; if (SafeGround() && aboard < 0 && (stride.gait == Gait::Ground || (stride.Riding() && steed.state == Ride::Ridden)) && World::RegionAt(stride.pos) == here && world->LooseUnder(stride.pos) < 0) { prog.safe = stride.pos; prog.safeYaw = stride.yaw; } }
 		if ((saveT += dt) > 90.f && SafeGround()) { saveT = 0.f; wantSave = true; }
 	}
 	for (Note& n : quests.notes) { notes.push_back(std::move(n)); }

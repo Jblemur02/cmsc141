@@ -50,7 +50,7 @@ inline int Bring(Rig& r, Band b, float gap = 15000.f, bool facing = true, int sk
 					if (loop || still)
 					{
 						bool ok = false;
-						for (int k = 0; k < 24 && !ok; ++k) { me = from + YawDir(15.f * static_cast<float>(k)) * gap; me.z = r.world.MeshHeight(me.x, me.y); ok = Traffic::Stand(r.world, me) && Good(me, from) && (event || !r.world.Ray(me + Vec3(0.f, 0.f, 170.f), from + Vec3(0.f, 0.f, 150.f)).hit); }
+						for (int k = 0; k < 24 && !ok; ++k) { me = from + YawDir(15.f * static_cast<float>(k)) * gap; me.z = r.world.MeshHeight(me.x, me.y); Vec3 on = me + Norm(Flat(from - me)) * 2800.f; on.z = r.world.MeshHeight(on.x, on.y); ok = Traffic::Stand(r.world, me) && Good(me, from) && (event ? Traffic::Walkable(r.world, me, on) : !r.world.Ray(me + Vec3(0.f, 0.f, 170.f), from + Vec3(0.f, 0.f, 150.f)).hit); }
 						if (!ok) { continue; }
 					}
 					if (!Good(me, from) || skip-- > 0) { continue; }
@@ -95,7 +95,12 @@ inline bool Meet(Rig& r, int i, float gap = 11600.f)
 	Party& p = P(r, i);
 	const float len = r.g.roads.Length(p), s = p.at + static_cast<float>(p.way) * gap;
 	if (s < 0.f || s > len) { p.way = -p.way; }
+	// On a short way the group would already be in sight wherever he stood. Then it starts from the far end.
+	const bool brief = len < 1.5f * gap;
+	if (brief) { p.at = p.way > 0 ? 0.f : len; p.pos = r.g.roads.Spot(p, p.at); }
 	const Vec3 me = r.g.roads.Spot(p, Clamp(p.at + static_cast<float>(p.way) * gap, 0.f, len));
-	Busy(r); r.Teleport(me, DirYaw(p.pos - me)); p.shy = false; p.wait = 0.f;
+	Busy(r);
+	// Nobody steps out of thin air in front of him, so on a short way he looks at the fields beside it.
+	r.Teleport(me, DirYaw(p.pos - me) + (brief ? 75.f : 0.f)); p.shy = false; p.wait = 0.f;
 	return Wait(r, i, 60.f);
 }

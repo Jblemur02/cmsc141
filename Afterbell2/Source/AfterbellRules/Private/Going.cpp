@@ -1,4 +1,5 @@
 #include "ab/Going.h"
+#include "FarLand.h"
 
 namespace ab
 {
@@ -44,7 +45,9 @@ Going GoingAt(const Vec3& p, uint32_t tags, float water)
 	switch (World::GroundMat(p.x, p.y, land, up))
 	{
 	case Mat::Cobble: case Mat::Earth: return Going::Road;
+	case Mat::RedEarth: return FarTread(p.x / kM, p.y / kM, 0.f) == Mat::Count ? Going::Firm : Going::Road;      // the desert and its tracks are one colour
 	case Mat::Sand: return Going::Sand;
+	case Mat::Mud: return Going::Mud;
 	case Mat::Snow: case Mat::Ice: return Going::Snow;
 	default: return Going::Firm;
 	}
@@ -59,13 +62,14 @@ Stuff StuffAt(const Vec3& p, uint32_t tags, float water)
 	if (tags & ST_Scree) { return Stuff::Stone; }
 	if (tags & (ST_Sand | ST_Shallow)) { return Stuff::Sand; }
 	const float land = World::Height(p.x, p.y);
-	if (p.z > land + 45.f) { return World::RegionAt(p) == Region::DrownedHarbor ? Stuff::Wood : Stuff::Stone; }        // planks there, paving everywhere else
+	if (p.z > land + 45.f) { const Region r = World::RegionAt(p); return r == Region::DrownedHarbor || r == Region::ReedDelta ? Stuff::Wood : Stuff::Stone; }        // planks there, paving everywhere else
 	const float up = Norm({World::Height(p.x - 120.f, p.y) - World::Height(p.x + 120.f, p.y), World::Height(p.x, p.y - 120.f) - World::Height(p.x, p.y + 120.f), 240.f}).z;
 	switch (World::GroundMat(p.x, p.y, land, up))
 	{
-	case Mat::Cobble: case Mat::Rock: case Mat::Basalt: case Mat::Ice: return Stuff::Stone;
+	case Mat::Cobble: case Mat::Rock: case Mat::RedRock: case Mat::Basalt: case Mat::Ice: return Stuff::Stone;
 	case Mat::Sand: return Stuff::Sand;
-	case Mat::Snow: return Stuff::Snow;
+	case Mat::Mud: return Stuff::Mud;
+	case Mat::Snow: case Mat::Salt: return Stuff::Snow;      // both are a crust that breaks
 	default: return Stuff::Soft;
 	}
 }

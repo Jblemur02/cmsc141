@@ -175,7 +175,7 @@ bool Game::BuyMusket()
 	return true;
 }
 
-/** Powder is heard a long way off. In a garrison it sends the runner to his bell, whether or not anybody has seen her. */
+/** Powder is heard a long way off. In a garrison it sends the runner to his bell, whether or not anybody has seen him. */
 void Game::HearShot(const Event& e)
 {
 	for (size_t i = 0; i < posts.size(); ++i) { if (posts[i].out && Dist2D(world->outposts[i].pos, e.pos) < world->outposts[i].radius * 0.5f + e.v) { posts[i].scare = 14.f; } }

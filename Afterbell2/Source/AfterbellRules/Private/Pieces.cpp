@@ -1,4 +1,5 @@
 #include "Sculpt.h"
+#include "Carpentry.h"
 #include "ab/World.h"
 #include <functional>
 
@@ -1387,6 +1388,22 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::Snare, "Snare", SnarePiece); Put(Piece::SnareCut, "SnareCut", SnareCutPiece); Put(Piece::TrailMark, "TrailMark", TrailMarkPiece);
 		Put(Piece::Lamp, "Lamp", [](B& b) { LampOf(b, false); }); Put(Piece::LampLit, "LampLit", [](B& b) { LampOf(b, true); });
 		AddDeltaPieces(Put);
+		Put(Piece::StiltHouse, "StiltHouse", StiltHousePiece); Put(Piece::ReedHall, "ReedHall", ReedHallPiece); Put(Piece::Boardwalk, "Boardwalk", BoardwalkPiece); Put(Piece::SluiceGate, "SluiceGate", SluiceGatePiece);
+		Put(Piece::WaterMill, "WaterMill", WaterMillPiece); Put(Piece::MarketBarge, "MarketBarge", MarketBargePiece); Put(Piece::LanternRaft, "LanternRaft", LanternRaftPiece); Put(Piece::NetRack, "NetRack", NetRackPiece);
+		Put(Piece::Tent, "Tent", TentPiece); Put(Piece::ShadeSail, "ShadeSail", ShadeSailPiece); Put(Piece::WindMast, "WindMast", WindMastPiece); Put(Piece::WindFlag, "WindFlag", WindFlagPiece);
+		Put(Piece::RockArch, "RockArch", RockArchPiece); Put(Piece::Hoodoo, "Hoodoo", HoodooPiece); Put(Piece::SaltHeap, "SaltHeap", SaltHeapPiece); Put(Piece::WellSweep, "WellSweep", WellSweepPiece);
+		Put(Piece::QuarryHouse, "QuarryHouse", QuarryHousePiece); Put(Piece::Derrick, "Derrick", DerrickPiece); Put(Piece::LiftFrame, "LiftFrame", LiftFramePiece); Put(Piece::LiftCar, "LiftCar", LiftCarPiece);
+		Put(Piece::LiftRope, "LiftRope", LiftRopePiece); Put(Piece::BasaltColumns, "BasaltColumns", BasaltColumnsPiece); Put(Piece::BlockStack, "BlockStack", BlockStackPiece); Put(Piece::ChainBridge, "ChainBridge", ChainBridgePiece);
+		Put(Piece::CrossingSpan, "CrossingSpan", [](B& b) { CrossingSpanPiece(b, false); }); Put(Piece::CrossingSlope, "CrossingSlope", [](B& b) { CrossingSpanPiece(b, true); }); Put(Piece::CrossingStub, "CrossingStub", [](B& b) { CrossingStubPiece(b, -1.f); }); Put(Piece::CrossingStump, "CrossingStump", [](B& b) { CrossingStubPiece(b, 1.f); });
+		Put(Piece::CrossingPier, "CrossingPier", CrossingPierPiece);
+		Put(Piece::CrossingGate, "CrossingGate", CrossingGatePiece); Put(Piece::CrossingLeaf, "CrossingLeaf", CrossingLeafPiece); Put(Piece::Willow, "Willow", WillowPiece); Put(Piece::Palm, "Palm", PalmPiece);
+		// The second shore, east.
+		Put(Piece::NameTree, "NameTree", NameTreePiece); Put(Piece::FruitTree, "FruitTree", FruitTreePiece); Put(Piece::GreatTree, "GreatTree", GreatTreePiece); Put(Piece::RootBridge, "RootBridge", RootBridgePiece); Put(Piece::RootRamp, "RootRamp", RootRampPiece);
+		Put(Piece::RootColumn, "RootColumn", RootColumnPiece); Put(Piece::TreeHouse, "TreeHouse", TreeHousePiece); Put(Piece::NameWall, "NameWall", NameWallPiece); Put(Piece::SapPress, "SapPress", SapPressPiece);
+		Put(Piece::Lighthouse, "Lighthouse", LighthousePiece); Put(Piece::LighthouseRuin, "LighthouseRuin", LighthouseRuinPiece); Put(Piece::SaltMirror, "SaltMirror", SaltMirrorPiece); Put(Piece::TideHall, "TideHall", TideHallPiece); Put(Piece::TideArcade, "TideArcade", TideArcadePiece);
+		Put(Piece::CliffWalk, "CliffWalk", CliffWalkPiece); Put(Piece::SaltCones, "SaltCones", SaltConesPiece); Put(Piece::LimeHouse, "LimeHouse", LimeHousePiece);
+		Put(Piece::Terminal, "Terminal", TerminalPiece); Put(Piece::PaperBoats, "PaperBoats", PaperBoatsPiece); Put(Piece::PaperBarge, "PaperBarge", PaperBargePiece); Put(Piece::Archive, "Archive", ArchivePiece); Put(Piece::ArchiveTower, "ArchiveTower", ArchiveTowerPiece);
+		Put(Piece::FareGate, "FareGate", FareGatePiece); Put(Piece::PageLines, "PageLines", PageLinesPiece); Put(Piece::LakeLamp, "LakeLamp", LakeLampPiece); Put(Piece::Causeway, "Causeway", CausewayPiece); Put(Piece::LakeHouse, "LakeHouse", LakeHousePiece);
 	}
 	return list[static_cast<int>(p)];
 }
@@ -1427,4 +1444,18 @@ const KitMesh& GetPiece(Piece p)
 	return kit[static_cast<int>(p)];
 }
 KitMesh MakeFine(Piece p) { return Make(p, true); }
+
+// The same parts for the pieces that live in other files.
+namespace kit
+{
+void Plinth(Builder& b, float hx, float hy, float top, Mat m) { ab::Plinth(b, hx, hy, top, m); }
+void Storey(Builder& b, float hx, float hy, float z0, float h, bool door, bool shopfront) { ab::Storey(b, hx, hy, z0, h, door, shopfront); }
+void Skirt(Builder& b, float hx, float hy, float z, float out, float drop) { ab::Skirt(b, hx, hy, z, out, drop); }
+void Posts(Builder& b, float hx, float hy, float z0, float z1, int nx, int ny, float r) { ab::Posts(b, hx, hy, z0, z1, nx, ny, r); }
+void Window(Builder& b, const Vec3& c, const Vec3& out, float w, float h, bool lit) { ab::Window(b, c, out, w, h, lit); }
+void Rail(Builder& b, const Vec3& a, const Vec3& c, bool solid) { ab::Rail(b, a, c, solid); }
+void Grow(Builder& b, Rng& r, const Vec3& from, const Vec3& dir, float len, float rad, int depth, Mat bark, Mat leaf, const Vec3& heart) { ab::Grow(b, r, from, dir, len, rad, depth, bark, leaf, heart); }
+void Roots(Builder& b, Rng& r, Mat bark, float rad, float z) { ab::Roots(b, r, bark, rad, z); }
+void Fire(Builder& b, Mat m, const Vec3& at, float wide, float tall) { ab::Fire(b, m, at, wide, tall); }
+} // namespace kit
 } // namespace ab

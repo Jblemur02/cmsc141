@@ -109,10 +109,13 @@ struct Rig
 	}
 	void Teleport(const ab::Vec3& at, float yaw = 0.f) { g.travelTo = at; g.travelYaw = yaw; g.travelling = true; g.Arrive(); }
 	bool Foes() const { for (const ab::Fighter& f : g.duel.foes) { if (f.Alive() && f.kind != ab::Foe::Dummy && (f.aware || f.IsBoss())) { return true; } } return false; }
+	/** Over the edge of a stair and hanging from it: up again, as a player would. */
+	void Hoist() { for (int k = 0; k < 90 && (g.stride.gait == ab::Gait::Ledge || g.stride.Scripted()); ++k) { ab::Pad p; p.move = -g.stride.wall; Tick(p); } }
 	/** Walks a planned path. Fights whatever wakes up on the way. */
 	bool Walk(const ab::Vec3& goal, float seconds, float reach = 170.f, float cell = 100.f)
 	{
 		using namespace ab;
+		Hoist();
 		Nav nav{world};
 		nav.cell = cell;
 		std::vector<Vec3> path;
@@ -130,6 +133,7 @@ struct Rig
 			{
 				if (Dist(g.stride.pos, mark) < 60.f)
 				{
+					Hoist();
 					const Vec3 into = Norm(Flat((i < path.size() ? path[i] : goal) - g.stride.pos));
 					bool found = false;
 					for (const Vec3& away : {Vec3(-into.y, into.x, 0.f), Vec3(into.y, -into.x, 0.f), into * -1.f})

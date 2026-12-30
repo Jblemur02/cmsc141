@@ -722,7 +722,7 @@ void Duel::BossTick(Fighter& f, float dt)
 	const float turn = (f.boss == Boss::SnowMarshal ? 80.f : (f.giant ? 150.f : 260.f)) * FarB::Turn(*this, f) * dt;
 	f.yaw += Clamp(Wrap180(DirYaw(to) - f.yaw), -turn, turn);
 	const Vec3 dir = Norm(to);
-	if (gap > d.preferred + 60.f) { f.vel = dir * (boss.hunt > 0.f ? std::max(d.speed * 1.5f, 640.f) : d.speed); }
+	if (gap > d.preferred + 60.f) { f.vel = dir * (boss.hunt > 0.f ? std::max(d.speed * 1.5f, 640.f * Clamp(boss.radius / 1500.f, 1.f, 1.75f)) : d.speed); }   // the wider the ground, the longer his stride after an archer
 	else if (gap < d.preferred * 0.45f && d.preferred > 600.f) { f.vel = dir * -d.speed; }
 	else { f.vel = Vec3(-dir.y, dir.x, 0.f) * (d.speed * 0.35f * f.strafe); if (rng.P(dt * 0.5f)) { f.strafe = -f.strafe; } }
 	const Vec3 out = Flat(f.pos - boss.centre);

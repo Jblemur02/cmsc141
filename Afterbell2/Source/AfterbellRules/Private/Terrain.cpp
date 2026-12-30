@@ -85,7 +85,7 @@ const Side& SideRoad(int i);
 Side NearRoad(int k);
 float Terrace(int i)
 {
-	static const std::array<float, kSpots> t = [] { std::array<float, kSpots> v{}; for (int k = 0; k < kSpots; ++k) { const Side s = NearRoad(k); const float most = 0.42f * std::hypot(s.x1 - s.x0, s.y1 - s.y0); v[static_cast<size_t>(k)] = std::clamp(Land(Spot(k).x, Spot(k).y, false), s.z0 - most, s.z0 + most); } return v; }();
+	static const std::array<float, kShoreSpots> t = [] { std::array<float, kShoreSpots> v{}; for (int k = 0; k < kShoreSpots; ++k) { const Side s = NearRoad(k); const float most = 0.42f * std::hypot(s.x1 - s.x0, s.y1 - s.y0); v[static_cast<size_t>(k)] = std::clamp(Land(Spot(k).x, Spot(k).y, false), s.z0 - most, s.z0 + most); } return v; }();
 	return t[static_cast<size_t>(i)];
 }
 float CoastLine(float y) { return -1395.f + 90.f * std::sin(y * 0.0042f + 0.6f) - 0.00006f * y * y; }
@@ -107,7 +107,7 @@ Side NearRoad(int k)
 }
 const Side& SideRoad(int i)
 {
-	static const std::array<Side, kSpots> t = [] { std::array<Side, kSpots> v{}; for (int k = 0; k < kSpots; ++k) { v[static_cast<size_t>(k)] = NearRoad(k); v[static_cast<size_t>(k)].z1 = Terrace(k); } return v; }();
+	static const std::array<Side, kShoreSpots> t = [] { std::array<Side, kShoreSpots> v{}; for (int k = 0; k < kShoreSpots; ++k) { v[static_cast<size_t>(k)] = NearRoad(k); v[static_cast<size_t>(k)].z1 = Terrace(k); } return v; }();
 	return t[static_cast<size_t>(i)];
 }
 
@@ -128,6 +128,7 @@ float Land(float x, float y, bool terraced)
 	// Rim of the world.
 	const float rim = std::max(std::fabs(x), std::fabs(y));
 	if (x > -1300.f) { h += Smooth(1820.f, 2040.f, rim) * 190.f * (0.6f + n); }
+	if (y > 1790.f && x > 600.f && x < 1160.f) { h = std::min(h, FarCleft(x, y)); }
 
 	// Sea and river.
 	const float coast = CoastLine(y);
@@ -149,7 +150,7 @@ float Land(float x, float y, bool terraced)
 	float camp = 0.f;
 	if (terraced)
 	{
-		for (int i = 0; i < kSpots; ++i)
+		for (int i = 0; i < kShoreSpots; ++i)
 		{
 			const SiteSpot& s = Spot(i);
 			const float r = SpotRadius(s.size), dx = std::fabs(x - s.x), dy = std::fabs(y - s.y);
@@ -182,7 +183,7 @@ float Land(float x, float y, bool terraced)
 	}
 	if (terraced)
 	{
-		for (int i = 0; i < kSpots; ++i)
+		for (int i = 0; i < kShoreSpots; ++i)
 		{
 			const Side& s = SideRoad(i);
 			if (x < std::min(s.x0, s.x1) - 18.f || x > std::max(s.x0, s.x1) + 18.f || y < std::min(s.y0, s.y1) - 18.f || y > std::max(s.y0, s.y1) + 18.f) { continue; }
@@ -201,18 +202,24 @@ float Land(float x, float y, bool terraced)
 }
 } // namespace
 
+constexpr float kStrait = 200.f; // metres in which the rim of the first shore falls to the sea
+
 float World::Height(float cx, float cy)
 {
 	const float x = cx / kM, y = cy / kM;
-	// The rim of the first shore falls to the strait within three hundred metres.
+	// The rim of the first shore falls to the strait within two hundred metres.
 	constexpr float shore = kFarShore / kM;
-	if (y >= shore + 300.f) { return FarHeight(x, y) * kM; }
-	const float h = y <= shore ? Land(x, y, true) : Lerp(Land(x, y, true), FarHeight(x, y), Smooth(shore, shore + 300.f, y));
+	if (y >= shore + kStrait) { return FarHeight(x, y) * kM; }
+	const float h = y <= shore ? Land(x, y, true) : Lerp(Land(x, y, true), FarHeight(x, y), Smooth(shore, shore + kStrait, y));
 	const int pool = PoolAt(x, y);
 	return (pool >= 0 ? std::min(h, PoolLevel(pool) - 2.1f) : h) * kM;
 }
 
-Lane SpotLane(int i) { const Side& s = SideRoad(i); return {Vec3(s.x0, s.y0, s.z0) * kM, Vec3(s.x1, s.y1, s.z1) * kM}; }
+Lane SpotLane(int i)
+{
+	if (i >= kShoreSpots) { return FarLane(i - kShoreSpots); }
+	const Side& s = SideRoad(i); return {Vec3(s.x0, s.y0, s.z0) * kM, Vec3(s.x1, s.y1, s.z1) * kM};
+}
 
 void RoadLines(std::vector<std::vector<Vec3>>& out)
 {
@@ -243,10 +250,10 @@ Region World::RegionAt(const Vec3& p)
 {
 	// The Court floats over Cedar Vale and White Crown, so height decides there.
 	if (Dist2D(p, Centre(Region::HangingCourt)) < 420.f * kM) { return Region::HangingCourt; }
-	const bool beyond = p.y > kFarShore;
-	Region best = beyond ? Region::ReedDelta : Region::Crownreach;
+	if (p.y > kFarShore) { return FarRegion(p.x / kM, p.y / kM); }
+	Region best = Region::Crownreach;
 	float d = 1e12f;
-	for (int i = beyond ? kShoreRegions : 0; i < (beyond ? kRegions : kShoreRegions); ++i)
+	for (int i = 0; i < kShoreRegions; ++i)
 	{
 		const float e = Dist2D(p, Centre(static_cast<Region>(i))) - (i == 0 ? 160.f * kM : 0.f);
 		if (e < d) { d = e; best = static_cast<Region>(i); }
@@ -257,7 +264,7 @@ Region World::RegionAt(const Vec3& p)
 Mat World::GroundMat(float cx, float cy, float cz, float up)
 {
 	const float x = cx / kM, y = cy / kM, z = cz / kM;
-	if (cy > kFarShore) { return FarGround(x, y, z, up); }
+	if (cy > kFarShore + kStrait * kM) { return FarGround(x, y, z, up); }
 	const float n = Fbm(x * 0.03f, y * 0.03f, 3, 91u);
 	if (City(x, y) > 0.97f) { return Mat::Cobble; }
 	for (const Road& r : kRoads)
@@ -271,7 +278,7 @@ Mat World::GroundMat(float cx, float cy, float cz, float up)
 		}
 	}
 	// Bare trodden ground inside a garrison.
-	for (int i = 0; i < kSpots; ++i)
+	for (int i = 0; i < kShoreSpots; ++i)
 	{
 		const SiteSpot& s = Spot(i);
 		const float r = SpotRadius(s.size) - 5.f + n * 7.f;
@@ -502,7 +509,8 @@ Thing& World::AddThing(ThingKind k, const std::string& id, const std::string& na
 const char* LayerName(Layer l)
 {
 	static const char* names[kLayers] = {"Always", "RoofShut", "RoofOpen", "DocksDark", "DocksLit", "TideHigh", "FurnaceBlocked", "FurnaceClear", "ChoirLost", "ChoirFound",
-		"BridgeFallen", "BridgeRaised", "CourtSealed", "CourtOpen", "CityBefore", "CityForgets", "FerryGone", "Mill", "MillFixed", "BrazierCold", "BrazierLit", "SnareSet", "SnareCut", "BeaconDark", "BeaconLit"};
+		"BridgeFallen", "BridgeRaised", "CourtSealed", "CourtOpen", "CityBefore", "CityForgets", "FerryGone", "Mill", "MillFixed", "BrazierCold", "BrazierLit", "SnareSet", "SnareCut", "BeaconDark", "BeaconLit",
+		"CrossingShut", "CrossingOpen"};
 	return names[static_cast<int>(l)];
 }
 } // namespace ab

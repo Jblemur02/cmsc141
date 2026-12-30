@@ -231,13 +231,16 @@ bool Game::MayShow(const Party& p, const Vec3& at, bool foes) const
 	}
 	else if (with >= 3) { return false; }
 	// It is not enough that the middle of the group is out of sight. Robbers lie well to the side of it, and a cart rolls behind.
-	Vec3 dir;
+	Vec3 dir, mid = at;
 	roads.Spot(p, p.at, &dir);
+	if (!Firm(mid, 34.f)) { mid = at; }
 	int k = 0;
 	for (const Member& m : p.men)
 	{
 		if (!m.alive || m.away) { continue; }
-		const Vec3 q = Station(p, m, k++, at, dir * static_cast<float>(p.way));
+		// Where he will really stand: a step to the side of a rock can bring him into view.
+		Vec3 q = Station(p, m, k++, mid, dir * static_cast<float>(p.way));
+		if (!Firm(q, 32.f)) { q = mid; }
 		const float far = Dist2D(q, stride.pos);
 		if (far < kNear || (far < kPlain && InSight(q))) { return false; }
 	}
@@ -792,7 +795,7 @@ void Game::Omens(float dt)
 /** Whoever passes a crossing on a horse, or walks one before a cart, leaves prints there that Hoofprint can read. */
 void Game::Riders()
 {
-	const auto Pass = [this](const Vec3& at, const Vec3& dir) { for (const Crossing& c : crossings) { if (Dist2D(c.pos, at) < 900.f) { Rode(c.pos + dir * 300.f, dir); } } };
+	const auto Pass = [this](const Vec3& at, const Vec3& dir) { for (const Crossroad& c : crossings) { if (Dist2D(c.pos, at) < 900.f) { Rode(c.pos + dir * 300.f, dir); } } };
 	Vec3 dir;
 	for (const Party& p : roads.parties)
 	{
@@ -1034,16 +1037,22 @@ void Game::Travellers(float dt, const Pad& pad)
 		if (!p.on || p.duty == Duty::Gone) { continue; }
 		const float d = Dist2D(p.pos, stride.pos);
 		if (d > kFold) { p.shy = false; continue; }
-		if (d < kNear) { p.shy = true; continue; }
-		if (!look || p.shy || d > kOut || p.Alive(false) == 0) { continue; }
-		const bool foes = GetBand(p.band).foes || (p.duty == Duty::Halt && p.Alive(true) > 0);
-		if (MayShow(p, p.pos, foes)) { Show(i); }
-		else if (foes) { p.held = 0.3f; }
+		if (d < kNear) { p.shy = true; }
 	}
 	bool done = !here_.empty();
 	for (size_t i = 0; i < roads.errands.size();) { Carry(i, dt); if (roads.errands[i].camp == -2) { roads.errands.erase(roads.errands.begin() + static_cast<std::ptrdiff_t>(i)); done = true; } else { ++i; } }
 	// A night may have begun while he was on his way.
 	if (done) { DealRoads(false); }
+	// Newcomers last: a group that was beaten or a messenger who was stopped a moment ago has earned its rest by now.
+	for (size_t i = 0; look && i < roads.parties.size(); ++i)
+	{
+		Party& p = roads.parties[i];
+		const float d = Dist2D(p.pos, stride.pos);
+		if (p.out || !p.on || p.duty == Duty::Gone || p.shy || d > kOut || p.Alive(false) == 0) { continue; }
+		const bool foes = GetBand(p.band).foes || (p.duty == Duty::Halt && p.Alive(true) > 0);
+		if (MayShow(p, p.pos, foes)) { Show(i); }
+		else if (foes) { p.held = 0.3f; }
+	}
 	Wheels(dt);
 	Omens(dt);
 	Prints(dt);

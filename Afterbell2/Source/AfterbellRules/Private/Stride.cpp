@@ -418,10 +418,10 @@ void Stride::WallRunTick(float dt, const StrideInput& in)
 }
 
 /** Leaves a wall over its top edge. */
-bool Stride::TopOut(float up)
+bool Stride::TopOut(float up, float along)
 {
 	Vec3 edge;
-	if (!FindTop(pos, -wall, 96.f, 236.f + up, edge)) { return false; }
+	if (!FindTop(pos + Vec3(wall.y, -wall.x, 0.f) * along, -wall, 96.f, 236.f + up, edge)) { return false; }
 	const Vec3 stand = Vec3(edge.x, edge.y, edge.z) - wall * 12.f;
 	if (!probe->Free(stand + Vec3(0.f, 0.f, 10.f), kRadius - 8.f, 150.f)) { return false; }
 	vel = {};
@@ -581,6 +581,8 @@ void Stride::LedgeTick(float dt, const StrideInput& in)
 	if (up > 0.6f && t > 0.22f)
 	{
 		if (TopOut(40.f)) { return; }
+		// A bollard or a post stands right above his hands: up beside it.
+		for (const float along : {35.f, -35.f, 65.f, -65.f}) { if (TopOut(0.f, along)) { return; } }
 		// Too shallow to stand on: put a foot on it and carry on up the face above.
 		const Vec3 above(pos.x, pos.y, ledge.z + 90.f);
 		const RayHit w = probe->Ray(above, above - wall * (kRadius + 110.f));

@@ -397,6 +397,14 @@ static void WorldMap(Desk& d)
 	CHECK(map);
 	const size_t pins = g.prog.pins.size(); d.Click(420.f, 800.f); CHECKM(g.prog.pins.size() == pins + 1, "%d pins", static_cast<int>(g.prog.pins.size()));
 	d.Idle(); s.Press("Remove this pin"); d.Idle(); CHECK(g.prog.pins.size() == pins);
+	// Everything is everything: the names of all twelve lands stand on the page, left of the panel.
+	s.Press("Show everything"); d.Idle();
+	for (int i = 0; i < kRegions; ++i)
+	{
+		bool on = false;
+		for (const Canvas::Cmd& c : s.canvas.cmds) { on = on || (c.kind == Canvas::Kind::Text && c.text == GetRegion(static_cast<Region>(i)).name && c.x > 60.f && c.x < 1920.f - 430.f - 60.f && c.y > 92.f && c.y < 1040.f); }
+		CHECKM(on, "%s is not on the whole map", GetRegion(static_cast<Region>(i)).name);
+	}
 	s.Home(Page::None);
 	const std::vector<uint8_t> px = Screens::MapPicture(128); CHECK(px.size() == 128u * 256u * 4u);
 	int blue = 0; for (size_t i = 0; i < px.size(); i += 4) { blue += px[i + 2] > px[i] + 10 ? 1 : 0; } CHECKM(blue > 400 && blue < 22000, "%d water cells", blue);

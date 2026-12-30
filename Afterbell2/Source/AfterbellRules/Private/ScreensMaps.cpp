@@ -38,6 +38,11 @@ std::vector<uint8_t> Screens::MapPicture(int size)
 				case Mat::Sand: k = {0.62f, 0.56f, 0.43f}; break;
 				case Mat::Rock: case Mat::Stone: case Mat::StoneDark: k = {0.48f, 0.47f, 0.44f}; break;
 				case Mat::Cobble: k = {0.58f, 0.53f, 0.45f}; break;
+				case Mat::StoneMoss: k = {0.42f, 0.45f, 0.36f}; break;
+				case Mat::Salt: k = {0.78f, 0.76f, 0.71f}; break;
+				case Mat::RedEarth: k = {0.56f, 0.38f, 0.26f}; break;
+				case Mat::RedRock: k = {0.52f, 0.32f, 0.22f}; break;
+				case Mat::Mud: k = {0.34f, 0.32f, 0.25f}; break;
 				default: k = {0.50f, 0.44f, 0.34f}; break;
 				}
 				k = k * light;
@@ -52,7 +57,8 @@ std::vector<uint8_t> Screens::MapPicture(int size)
 void Screens::MapPage(float dt, Game& g)
 {
 	const float panel = 430.f, mw = w - panel, cx = mw * 0.5f, cy = 586.f;
-	const float low = 960.f / 4096.f;
+	constexpr float south = kMapSouth / kM, north = kMapNorth / kM, west = kMapWest / kM, east = kMapEast / kM;
+	const float low = std::min(960.f / (north - south), mw / (east - west)); // both shores on one page
 	if (mapZoom <= 0.f) { mapX = g.stride.pos.x / kM; mapY = g.stride.pos.y / kM; mapZoom = 0.62f; }
 	const float zoomBy = in->wheel * 0.18f + (in->gamepad ? in->zoom * dt * 1.8f : 0.f);
 	if (zoomBy != 0.f && (in->gamepad || in->px < mw))
@@ -74,7 +80,6 @@ void Screens::MapPage(float dt, Game& g)
 		dragX = in->px; dragY = in->py;
 		if (!held) { dragging = false; tap = dragged <= 6.f; }
 	}
-	constexpr float south = kMapSouth / kM, north = kMapNorth / kM, west = kMapWest / kM, east = kMapEast / kM;
 	mapX = Clamp(mapX, south, north); mapY = Clamp(mapY, west, east);
 	const auto sx = [&](const Vec3& p) { return cx + (p.y / kM - mapY) * mapZoom; };
 	const auto sy = [&](const Vec3& p) { return cy - (p.x / kM - mapX) * mapZoom; };
@@ -160,6 +165,7 @@ void Screens::MapPage(float dt, Game& g)
 		else if (t.kind == ThingKind::Lookout) { const bool on = g.prog.lookouts.count(t.id) > 0; put({t.id, t.name, on ? "Lookout. Surveyed." : "Lookout. Climb it to reveal the land around it.", t.pos, false}, [&](float x, float y) { canvas.Disc(x, y, 9.f, kNight.Dim(0.85f), 3); canvas.Ring(x, y, 9.f, 2.f, on ? kPaper : kBronze, 0.f, 360.f, 3); }); }
 		else if (t.kind == ThingKind::RegionBell) { const bool on = g.prog.Rung(t.region); put({t.id, t.name, on ? "Its bell answers." : "Defeat a guardian of this region, then ring it.", t.pos, false}, [&](float x, float y) { canvas.Disc(x, y, 11.f, on ? kBronze : kNight); canvas.Ring(x, y, 11.f, 2.f, kBronze); canvas.Box(x - 1.5f, y + 9.f, 3.f, 6.f, kBronze); }); }
 		else if (t.kind == ThingKind::HiddenShrine && g.prog.hidden.count(t.id) && mapZoom > 0.5f) { put({t.id, t.name, "One skill point, already claimed.", t.pos, false}, [&](float x, float y) { canvas.Disc(x, y, 4.f, kSky); }); }
+		else if (t.kind == ThingKind::Berth) { put({t.id, t.name, "A boat to the Hanging Court. It departs when both guardians of this shore have paid.", t.pos, false}, [&](float x, float y) { canvas.Disc(x, y, 10.f, kNight.Dim(0.85f)); canvas.Ring(x, y - 3.f, 8.f, 2.5f, kBronze, 90.f, 180.f); canvas.Box(x - 1.f, y - 9.f, 2.f, 8.f, kBronze); }); }
 		else if (t.kind == ThingKind::TrialStone) { const char* field = FieldNote(t.text); put({t.id, t.name, field ? std::string("Field trial. ") + field : t.text, t.pos, false}, [&](float x, float y) { canvas.Disc(x, y, 8.f, kNight.Dim(0.9f), 6); canvas.Ring(x, y, 8.f, 2.f, g.prog.trials.count(t.id) ? kTeal : kDim, 0.f, 360.f, 6); }); }
 	}
 	for (const Buried& b : g.buried) { if (!g.prog.buried.count(b.id) && g.book.Has(Ability::OldMaps) && g.Mapped(b)) { put({b.id, "A road that is not there", "Your old map shows a way from here. Stand on the spot and compare.", b.way[0], false}, [&](float x, float y) { canvas.Ring(x, y, 9.f, 2.5f, kTeal, clock * 40.f, 230.f); }); } }
@@ -221,7 +227,7 @@ void Screens::MapPage(float dt, Game& g)
 		if (show.id == mapPick && show.id.rfind("pin:", 0) == 0) { if (Button(12, tx, y, tw, 58.f, "Remove this pin")) { const size_t i = static_cast<size_t>(std::atoi(show.id.c_str() + 4)); if (i < g.prog.pins.size()) { g.prog.pins.erase(g.prog.pins.begin() + static_cast<ptrdiff_t>(i)); g.wantSave = true; } mapPick.clear(); } }
 	}
 	if (Button(13, tx, 900.f, tw, 54.f, "Center on Ren")) { mapX = g.stride.pos.x / kM; mapY = g.stride.pos.y / kM; }
-	if (Button(14, tx, 962.f, tw, 54.f, "Show everything")) { mapZoom = low; mapX = mapY = 0.f; }
+	if (Button(14, tx, 962.f, tw, 54.f, "Show everything")) { mapZoom = low; mapX = (south + north) * 0.5f; mapY = (west + east) * 0.5f; }
 	canvas.Text(40.f, 1036.f, 21.f, in->gamepad ? "Left stick moves, triggers zoom, A picks" : "Drag to move, wheel to zoom", kPaper, Align::Left, Face::Body, true);
 }
 } // namespace ab

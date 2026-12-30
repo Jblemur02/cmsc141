@@ -714,6 +714,8 @@ void Traffic::Deal(int forNight, const std::set<std::string>& freed, const std::
 						if ((road && q.ridge) || (hill && !q.ridge)) { continue; }
 						fit.push_back(static_cast<int>(l));
 					}
+					// Where the camp has no road of its own its merchant takes the roads of the region.
+					if (any.empty() && p.camp >= 0 && !GetBand(b).foes) { for (size_t l = 0; l < lanes.size(); ++l) { if (lanes[l].region == region && !lanes[l].loop && lanes[l].camp < 0 && !lanes[l].ridge) { fit.push_back(static_cast<int>(l)); } } any = fit; }
 					// On every third night they swap the roads for the hills.
 					if (fit.empty() || (forNight % 3 == 2 && b != Band::Courier && b != Band::Escort && GetBand(b).foes)) { fit = any; }
 					p.lane = fit.empty() ? -1 : fit[static_cast<size_t>(forNight + (p.extra ? 1 : 0) + static_cast<int>(i)) % fit.size()];

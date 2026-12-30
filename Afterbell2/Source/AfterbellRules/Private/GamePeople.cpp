@@ -10,12 +10,12 @@ constexpr float kMind = 90.f * kM;       // residents are looked after this near
 constexpr float kLighting = 17.4f;       // the hour at which the keepers set out
 constexpr float kDouse = 6.2f;           // and at which they put the lamps out again
 constexpr float kKeeperPace = 135.f, kKeeperStop = 1.6f;
-/** How often it rains, for each region. Regions beyond the list get a middling sky. */
+constexpr float kShift = 4.8f * Sky::kHour * kKeeperPace;   // one man's round: he has been everywhere shortly after ten
+/** How often it rains, for each region. The desert gets a shower now and then, the lake has little weather to speak of. */
 float Wetness(Region r)
 {
-	static constexpr float wet[] = {0.50f, 0.52f, 0.60f, 0.24f, 0.46f, 0.40f};
-	const size_t i = static_cast<size_t>(r);
-	return i < sizeof(wet) / sizeof(wet[0]) ? wet[i] : 0.44f;
+	static constexpr float wet[kRegions] = {0.50f, 0.52f, 0.60f, 0.24f, 0.46f, 0.40f, 0.58f, 0.20f, 0.22f, 0.48f, 0.44f, 0.32f};
+	return wet[r < Region::Count ? static_cast<int>(r) : 0];
 }
 } // namespace
 
@@ -34,7 +34,7 @@ bool Game::Soft(const Vec3& p) const
 {
 	if (std::fabs(p.z - world->MeshHeight(p.x, p.y)) > 24.f || World::Height(p.x, p.y) < WaterLevel(p) + 6.f) { return false; }
 	const Mat m = World::GroundMat(p.x, p.y, p.z, 1.f);
-	return m == Mat::Earth || m == Mat::Snow || m == Mat::Sand;
+	return m == Mat::Earth || m == Mat::Snow || m == Mat::Sand || m == Mat::Mud || m == Mat::Salt || m == Mat::RedEarth;
 }
 
 float Game::Muffle() const
@@ -228,12 +228,12 @@ void Game::PlanKeepers()
 	lampOn.assign(lamps.size(), {-1, 0.f});
 	// Post lanterns in a street make one man's work: always on to the nearest one he can walk to.
 	std::vector<int> open;
-	std::vector<Vec3> foot(lamps.size());
+	std::vector<Vec3> under(lamps.size());
 	for (size_t i = 0; i < lamps.size(); ++i)
 	{
 		if (!lampPost[i]) { continue; }
 		Vec3 p = lamps[i] - Vec3(0.f, 0.f, 262.f);
-		for (int k = 0; k < 9; ++k) { Vec3 q = p + YawDir(45.f * static_cast<float>(k)) * (k ? 90.f : 0.f); if (Traffic::Stand(*world, q)) { foot[i] = q; open.push_back(static_cast<int>(i)); break; } }
+		for (int k = 0; k < 9; ++k) { Vec3 q = p + YawDir(45.f * static_cast<float>(k)) * (k ? 90.f : 0.f); if (Traffic::Stand(*world, q)) { under[i] = q; open.push_back(static_cast<int>(i)); break; } }
 	}
 	while (!open.empty())
 	{
@@ -242,7 +242,7 @@ void Game::PlanKeepers()
 		std::vector<std::pair<int, float>> hung;
 		int now = open.front();
 		open.erase(open.begin());
-		way.push_back(foot[static_cast<size_t>(now)]); at.push_back(0.f);
+		way.push_back(under[static_cast<size_t>(now)]); at.push_back(0.f);
 		for (;;)
 		{
 			// He stops under it for a moment, which counts as a stretch of the way.
@@ -251,11 +251,12 @@ void Game::PlanKeepers()
 			hung.push_back({now, s});
 			int best = -1;
 			float low = 7000.f;
-			for (size_t k = 0; k < open.size(); ++k) { const float d = Dist2D(foot[static_cast<size_t>(open[k])], way.back()); if (d < low) { low = d; best = static_cast<int>(k); } }
+			if (s > kShift) { break; }           // the rest of the street is the next man's
+			for (size_t k = 0; k < open.size(); ++k) { const float d = Dist2D(under[static_cast<size_t>(open[k])], way.back()); if (d < low) { low = d; best = static_cast<int>(k); } }
 			if (best < 0) { break; }
 			const int next = open[static_cast<size_t>(best)];
 			std::vector<Vec3> leg;
-			const Vec3 from = way.back(), to = foot[static_cast<size_t>(next)];
+			const Vec3 from = way.back(), to = under[static_cast<size_t>(next)];
 			if (Traffic::Walkable(*world, from, to)) { leg = {from, to}; }
 			else if (!Traffic::Thread(*world, from, to, 100.f, leg)) { break; }
 			for (size_t k = 1; k < leg.size(); ++k) { at.push_back(at.back() + Dist2D(way.back(), leg[k])); way.push_back(leg[k]); }

@@ -4,6 +4,7 @@
 #include "ab/Sound.h"
 #include <chrono>
 #include <cstring>
+#include <functional>
 #include <map>
 using namespace ab;
 
@@ -649,14 +650,15 @@ static void Watch(Rig& r, Diary& d, float dt)
 		d.near += Dist2D(f.pos, g.stride.pos) < 5900.f ? 1 : 0;
 	}
 }
-static bool Saddle(Rig& r)
+/** `each` runs after every frame, so that a diary misses nothing while he waits for his horse. */
+static bool Saddle(Rig& r, const std::function<void()>& each = [] {})
 {
 	for (int go = 0; go < 3 && !r.g.Riding(); ++go)
 	{
 		Pad call; call.mount = true;
-		if (!r.g.steed.Near(r.g.stride.pos)) { r.Tick(call); }
-		for (int k = 0; k < 300 && !r.g.steed.Near(r.g.stride.pos); ++k) { Pad p; if (r.g.steed.Out()) { p.move = Norm(Flat(r.g.steed.pos - r.g.stride.pos)); } r.Tick(p); }
-		r.Tick(call); r.Run(0.7f);
+		if (!r.g.steed.Near(r.g.stride.pos)) { r.Tick(call); each(); }
+		for (int k = 0; k < 300 && !r.g.steed.Near(r.g.stride.pos); ++k) { Pad p; if (r.g.steed.Out()) { p.move = Norm(Flat(r.g.steed.pos - r.g.stride.pos)); } r.Tick(p); each(); }
+		r.Tick(call); each(); for (int k = 0; k < 42; ++k) { r.Tick(); each(); }
 	}
 	return r.g.Riding();
 }
@@ -674,6 +676,7 @@ static void Rides(int part)
 	for (int n = 0; n < part; ++n) { r.g.NewNight(); }
 	Diary d;
 	const float dt = 1.f / 60.f;
+	const auto Look_ = [&] { Watch(r, d, dt); };
 	std::map<int, float> spent;
 	float saddle = 0.f;
 	int jumps = 0;
@@ -688,7 +691,7 @@ static void Rides(int part)
 			size_t i = 1;
 			float still = 0.f;
 			int tries = 0;
-			Saddle(r);
+			Saddle(r, Look_);
 			float best = 1e9f;
 			while (i < way.size())
 			{
@@ -700,14 +703,14 @@ static void Rides(int part)
 				// A slinger on a roof cannot be reached from the road. After a minute on one stretch she rides on.
 				if (i != bend || k != road) { bend = i; road = k; scrap = 0.f; }
 				if (brave && r.Foes() && scrap < 60.f) { r.Fight(); Watch(r, d, dt); Peace_(); brawl += dt; scrap += dt; still = 0.f; best = 1e9f; continue; }
-				if (brave && !r.g.Riding() && !r.d.InFight()) { Saddle(r); }
+				if (brave && !r.g.Riding() && !r.d.InFight()) { Saddle(r, Look_); }
 				Pad p;
 				p.move = Norm(Flat(way[i] - r.g.stride.pos));
 				p.turn = Clamp(Wrap180(DirYaw(p.move) - r.g.lens.yaw), -4.f, 4.f);
 				r.Tick(p);
 				Watch(r, d, dt); Peace_();
 				spent[static_cast<int>(World::RegionAt(r.g.stride.pos))] += dt; saddle += r.g.Riding() ? dt : 0.f;
-				if (Dist2D(r.g.stride.pos, way[i]) < 420.f) { ++i; still = 0.f; tries = 0; best = 1e9f; if (!r.g.Riding()) { Saddle(r); } continue; }
+				if (Dist2D(r.g.stride.pos, way[i]) < 420.f) { ++i; still = 0.f; tries = 0; best = 1e9f; if (!r.g.Riding()) { Saddle(r, Look_); } continue; }
 				const float left = Dist2D(r.g.stride.pos, way[i]);
 				if (left < best - 200.f) { best = left; still = 0.f; }
 				if ((still += dt) > 4.f)
@@ -715,7 +718,7 @@ static void Rides(int part)
 					// Stuck at a gap or a gate: go on behind it, as somebody who knows the way would.
 					Vec3 q = Mix(r.g.stride.pos, way[i], std::min(1.f, 4000.f / std::max(left, 1.f)));
 					q.z = r.world.MeshHeight(q.x, q.y);
-					r.Teleport(q, DirYaw(way[i] - q)); Saddle(r); ++jumps;
+					r.Teleport(q, DirYaw(way[i] - q)); Saddle(r, Look_); ++jumps;
 					best = 1e9f;
 					if (Dist2D(q, way[i]) < 450.f || ++tries > 12) { ++i; tries = 0; }
 					still = 0.f;

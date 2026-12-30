@@ -207,7 +207,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		case Ev::Art: if (e.a >= 0) { Hoop(e.pos + up * 6.f, 20.f, std::max(e.v, 90.f), 0.45f, 10.f, kViolet); Rise(Len2D(e.dir) > 1.f ? e.dir : e.pos, 18, 60.f, kViolet); } else if (e.v > 0.f) { Hoop(e.pos + up * 6.f, 16.f, e.v, 0.4f, 7.f, kEcho); } break;
 		case Ev::Mark: Hoop(mid, 70.f, 24.f, 0.4f, 6.f, kViolet, up); break;
 		case Ev::Reveal: case Ev::HymnBreak: Hoop(mid, 20.f, 200.f, 0.5f, 10.f, kViolet, up); break;
-		case Ev::PropHit: Sparks(e.pos, up, 14, kSpark, 700.f, 6.f); break;
+		case Ev::PropHit: if (e.tag == std::string_view("gust")) { break; } Sparks(e.pos, up, 14, kSpark, 700.f, 6.f); break;
 		case Ev::PropBroken: Sparks(mid, up, 40, kSpark, 1100.f, 8.f); Puff(e.pos + up * 60.f, 12, 70.f, kDust, 260.f); break;
 		case Ev::Expose: Hoop(mid, 40.f, 180.f, 0.6f, 8.f, kGold, up); break;
 		case Ev::Eruption: case Ev::Floor: Rise(e.pos, 46, 130.f, {7.f, 2.2f, 0.5f, 1.f}); Puff(e.pos, 10, 80.f, {0.16f, 0.13f, 0.12f, 0.5f}, 300.f); break;
@@ -617,9 +617,12 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 	// Weather lives in a box around the camera and wraps, so it costs the same everywhere.
 	const Region r = World::RegionAt(g.stride.pos);
 	const bool snow = r == Region::WhiteCrown, ash = r == Region::AshSteps, leaf = r == Region::Crownreach || r == Region::CedarVale;
-	const int n = static_cast<int>((snow ? 420.f : (ash ? 260.f : (leaf ? 70.f : 110.f))) * density);
+	const bool delta = r == Region::ReedDelta, sand = r == Region::OchreExpanse, grit = r == Region::BasaltMarch;
+	const bool petal = r == Region::OrchardOfNames, spray = r == Region::MirrorCoast, scrap = r == Region::StillwaterReach;
+	const int n = static_cast<int>((snow ? 420.f : (ash || sand ? 260.f : (leaf || scrap ? 70.f : 110.f))) * density);
 	const float box = snow ? 1800.f : 2600.f;
-	const Vec3 drift = (snow ? Vec3(120.f, 160.f, -190.f) : (ash ? Vec3(40.f, 60.f, 70.f) : (leaf ? Vec3(60.f, 90.f, -70.f) : Vec3(20.f, 14.f, 10.f)))) + g.wind * 0.6f;
+	const Vec3 drift = (snow ? Vec3(120.f, 160.f, -190.f) : (ash ? Vec3(40.f, 60.f, 70.f) : sand ? YawDir(g.WindYaw()) * 1300.f : (leaf || petal ? Vec3(60.f, 90.f, -70.f) : grit ? Vec3(30.f, 18.f, -26.f) : spray ? Vec3(110.f, -150.f, 26.f) : scrap ? Vec3(-26.f, 34.f, -38.f) : Vec3(20.f, 14.f, 10.f)))) + (sand ? Vec3() : g.wind * 0.6f);
+	const Vec3 blow = YawDir(g.WindYaw());
 	for (int i = 0; i < n; ++i)
 	{
 		const uint32_t k = static_cast<uint32_t>(i);
@@ -631,6 +634,13 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 		if (snow) { Dot3(Sheet::Smoke, p, 2.6f + 2.2f * Hash(k + 9u), {0.92f, 0.95f, 1.f, 0.85f * fade}, right, up); }
 		else if (ash) { if (i % 3) { Dot3(Sheet::Smoke, p, 3.2f, {0.20f, 0.18f, 0.17f, 0.8f * fade}, right, up); } else { Dot3(Sheet::Glow, p, 3.f, {5.f, 1.6f, 0.4f, fade}, right, up); } }
 		else if (leaf) { const float spin = clock * 2.f + static_cast<float>(i); Dot3(Sheet::Smoke, p, 5.f, r == Region::Crownreach ? Tint{0.62f, 0.16f, 0.06f, 0.95f * fade} : Tint{0.22f, 0.34f, 0.10f, 0.9f * fade}, right * std::cos(spin), up * (0.5f + 0.5f * std::sin(spin * 0.7f)) + right * (0.4f * std::sin(spin))); }
+		else if (delta) { const float beat = std::sin(clock * 1.1f + static_cast<float>(i) * 2.3f); if (beat > 0.2f) { Dot3(Sheet::Glow, p, 3.4f, {1.9f, 2.2f, 0.5f, 0.8f * fade * beat}, right, up); } } // fireflies
+		else if (sand) { const float force = Clamp01(g.WindForce()); if (force > 0.02f) { Line(p, p + blow * (90.f + 60.f * Hash(k + 5u)), 1.6f, {0.86f, 0.60f, 0.38f, 0.42f * fade * force}, eye); } } // sand runs with the wind, and only then
+		else if (grit) { Dot3(Sheet::Smoke, p, 2.2f, {0.30f, 0.30f, 0.32f, 0.5f * fade}, right, up); }
+		// Petals over the Orchard, spray with the sun in it on the Coast, and at Stillwater scraps of paper that turn as they come down.
+		else if (petal) { const float spin = clock * 1.6f + static_cast<float>(i); Dot3(Sheet::Smoke, p, 3.6f, i % 4 ? Tint{0.95f, 0.88f, 0.84f, 0.9f * fade} : Tint{0.88f, 0.52f, 0.50f, 0.9f * fade}, right * std::cos(spin), up * (0.4f + 0.6f * std::sin(spin * 0.8f)) + right * (0.4f * std::sin(spin))); }
+		else if (spray) { if (i % 5) { Dot3(Sheet::Smoke, p, 2.2f, {0.90f, 0.94f, 0.96f, 0.45f * fade}, right, up); } else { Dot3(Sheet::Glow, p, 2.f, {1.6f, 1.7f, 1.7f, 0.7f * fade * Clamp01(std::sin(clock * 3.f + static_cast<float>(i)))}, right, up); } }
+		else if (scrap) { const float spin = clock * 1.2f + static_cast<float>(i) * 1.7f; Dot3(Sheet::Smoke, p, 5.5f, {0.86f, 0.82f, 0.72f, 0.95f * fade}, right * std::cos(spin), up * (0.35f + 0.65f * std::fabs(std::sin(spin * 0.6f)))); }
 		else { Dot3(Sheet::Glow, p, 2.4f, {0.5f, 0.9f, 1.0f, 0.5f * fade}, right, up); }
 	}
 }

@@ -55,7 +55,7 @@ static void Hoofprints()
 			if (!q.on || q.lane < 0 || q.duty != Duty::Walk || r.g.roads.lanes[static_cast<size_t>(q.lane)].loop) { continue; }
 			const bool horse = q.band == Band::Escort || std::any_of(q.men.begin(), q.men.end(), [](const Member& m) { return m.rider; });
 			if ((horse ? rode : walked) >= (horse ? 4 : 2)) { continue; }
-			for (const Crossing& c : r.g.crossings)
+			for (const Crossroad& c : r.g.crossings)
 			{
 				float s = 0.f, best = 1e9f;
 				const float len = r.g.roads.Length(q);

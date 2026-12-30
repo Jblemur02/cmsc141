@@ -1,5 +1,6 @@
 #include "ab/Quests.h"
 #include "RangedWorld.h"
+#include "ab/FarPlan.h"
 #include <cstdio>
 
 namespace ab
@@ -344,6 +345,7 @@ void QuestLog::Apply(World& w) const
 	Both(Layer::RoofOpen, Layer::RoofShut, key && (key->done || key->step > 0));
 	Both(Layer::CourtOpen, Layer::CourtSealed, prog->OuterBells() >= 5);
 	Both(Layer::BrazierLit, Layer::BrazierCold, prog->Has(Element::Fire));
+	Both(Layer::CrossingOpen, Layer::CrossingShut, prog->Has(kCrossingOpens));
 	Both(Layer::CityForgets, Layer::CityBefore, prog->ending == Ending::TakeSister);
 	w.SetLayer(Layer::FerryGone, prog->ending != Ending::None);
 }

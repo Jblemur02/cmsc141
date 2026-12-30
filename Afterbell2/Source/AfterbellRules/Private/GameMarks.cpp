@@ -178,7 +178,7 @@ void Game::MarksReady(const Pad& pad)
 	for (size_t i = 0; i < world->things.size(); ++i)
 	{
 		const Thing& t = world->things[i];
-		if ((t.kind == ThingKind::Resident || t.kind == ThingKind::Evacuee || t.kind == ThingKind::Chorister || t.kind == ThingKind::LostSpirit) && std::fabs(t.pos.x - stride.pos.x) < 3000.f && std::fabs(t.pos.y - stride.pos.y) < 3000.f && ThingShown(i)) { duel.bystanders.push_back(ThingPos(i)); }
+		if ((t.kind == ThingKind::Resident || t.kind == ThingKind::Evacuee || t.kind == ThingKind::Chorister || t.kind == ThingKind::LostSpirit) && Near(t, stride.pos, 3000.f) && ThingShown(i)) { duel.bystanders.push_back(ThingPos(i)); }
 	}
 }
 

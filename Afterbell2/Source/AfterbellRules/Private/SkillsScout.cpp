@@ -49,7 +49,7 @@ bool Game::SoftGround() const
 	const Vec3& at = stride.pos;
 	if (std::fabs(at.z - World::Height(at.x, at.y)) > 40.f) { return false; }
 	const Mat m = World::GroundMat(at.x, at.y, at.z, stride.floorNormal.z);
-	return m == Mat::Earth || m == Mat::Grass || m == Mat::Sand || m == Mat::Snow;
+	return m == Mat::Earth || m == Mat::Grass || m == Mat::Sand || m == Mat::Snow || m == Mat::Mud || m == Mat::Salt || m == Mat::RedEarth;
 }
 
 /** Crossings and buried roads follow from the map, so a new shore brings its own. */
@@ -62,7 +62,7 @@ void Game::FindWays()
 	{
 		for (const Vec3& p : {line.front(), line.back()})
 		{
-			Crossing c;
+			Crossroad c;
 			c.pos = p;
 			for (const std::vector<Vec3>& other : lines)
 			{
@@ -75,7 +75,7 @@ void Game::FindWays()
 					if (std::none_of(c.arms.begin(), c.arms.end(), [&arm](const Vec3& a) { return Dot(a, arm) > 0.94f; })) { c.arms.push_back(arm); }
 				}
 			}
-			if (c.arms.size() < 3 || std::any_of(crossings.begin(), crossings.end(), [&p](const Crossing& k) { return Dist2D(k.pos, p) < 800.f; })) { continue; }
+			if (c.arms.size() < 3 || std::any_of(crossings.begin(), crossings.end(), [&p](const Crossroad& k) { return Dist2D(k.pos, p) < 800.f; })) { continue; }
 			crossings.push_back(c);
 		}
 	}
@@ -131,7 +131,7 @@ void Game::Waymarks()
 	if (book.Has(Ability::Hoofprint)) { for (size_t i = 0; i < crossings.size(); ++i) { if (Dist2D(crossings[i].pos, me) < kCross && std::fabs(World::Height(me.x, me.y) - me.z) < 300.f) { now = static_cast<int>(i); } } }
 	if (now >= 0)
 	{
-		const Crossing& c = crossings[static_cast<size_t>(now)];
+		const Crossroad& c = crossings[static_cast<size_t>(now)];
 		// Someone was seen to ride by. Otherwise it was the courier of the nearest garrison, who rides home at dusk.
 		const Rider* last = nullptr;
 		for (const Rider& r : riders) { if (Dist2D(r.at, c.pos) < 1500.f && clock - r.when < 600.0 && (!last || r.when > last->when)) { last = &r; } }
@@ -299,13 +299,13 @@ void Game::Exits()
 	{
 		const RayHit w = probe->Ray(chest, chest + YawDir(10.f * static_cast<float>(i)) * 2600.f);
 		if (!w.hit || std::fabs(w.normal.z) > 0.35f || (w.tags & (ST_NoClimb | ST_Wire | ST_Hot))) { continue; }
-		const Vec3 n = Norm(Flat(w.normal)), foot = w.pos + n * 45.f, in = w.pos - n * 50.f;
-		const float g = probe->Ground(foot + Vec3(0.f, 0.f, 20.f), 400.f), top = probe->Ground({in.x, in.y, stride.pos.z + kClimb + 60.f}, kClimb + 60.f), rise = top - g;
+		const Vec3 n = Norm(Flat(w.normal)), heel = w.pos + n * 45.f, in = w.pos - n * 50.f;
+		const float g = probe->Ground(heel + Vec3(0.f, 0.f, 20.f), 400.f), top = probe->Ground({in.x, in.y, stride.pos.z + kClimb + 60.f}, kClimb + 60.f), rise = top - g;
 		if (g < -1e8f || std::fabs(g - stride.pos.z) > 220.f || top < -1e8f || rise < 150.f || rise > ((w.tags & ST_Rough) ? kClimb : 250.f)) { continue; }
 		// Room to go up along the wall, and to stand at the end of it.
-		if (!probe->Free({in.x, in.y, top + 14.f}, 30.f, 160.f) || probe->Ray(foot, {foot.x, foot.y, top + 60.f}).hit) { continue; }
+		if (!probe->Free({in.x, in.y, top + 14.f}, 30.f, 160.f) || probe->Ray(heel, {heel.x, heel.y, top + 60.f}).hit) { continue; }
 		const float cost = w.dist + rise * 0.5f;
-		if (cost < low) { low = cost; scout.base = {foot.x, foot.y, g}; scout.top = {w.pos.x, w.pos.y, top}; scout.exitT = 6.f; }
+		if (cost < low) { low = cost; scout.base = {heel.x, heel.y, g}; scout.top = {w.pos.x, w.pos.y, top}; scout.exitT = 6.f; }
 	}
 }
 } // namespace ab

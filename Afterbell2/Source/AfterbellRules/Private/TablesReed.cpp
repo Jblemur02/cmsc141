@@ -171,7 +171,7 @@ void AddReedBosses(std::vector<BossDef>& b)
 			{Bm("basket_snap", Clip::Thrust, Cue::TwoTaps, 1.50f, 60.f, 240.f, {Thr(0.76f, 0.86f, 680.f, 40.f, 19.f, 30.f)}), 240.f, 820.f, 2.4f, 0},
 			{Bm("basket_coil", Clip::Overhead, Cue::RaisedArms, 1.90f, 0.f, 220.f, {DiscS(1.04f, 1.18f, 380.f, 210.f, 24.f, 40.f, U | H)}), 160.f, 760.f, 1.6f, 0},
 			{Bm("basket_skim", Clip::Spin, Cue::Crouch, 1.80f, 0.f, 60.f, {RingS(0.92f, 1.42f, 80.f, 700.f, 72.f, 14.f, 24.f, L)}), 0.f, 640.f, 1.5f, 0},
-			{Bm("basket_darts", Clip::Throw, Cue::Fan, 1.50f, 0.f, 260.f, {ShotS(0.72f, 5, 10.f, 1800.f, 10.f, 11.f)}), 380.f, 2400.f, 2.0f, 0},
+			{Bm("basket_darts", Clip::Throw, Cue::Fan, 1.50f, 0.f, 260.f, {ShotS(0.72f, 5, 10.f, 2000.f, 14.f, 14.f)}), 380.f, 4200.f, 2.0f, 0},
 			{Bm("basket_dance", Clip::Spin, Cue::RaisedElbow, 2.50f, 260.f, 240.f, {Arc(0.62f, 0.76f, 120.f, -90.f, 460.f, 12.f, 16.f), Arc(1.02f, 1.16f, -120.f, 90.f, 460.f, 12.f, 16.f), Arc(1.48f, 1.66f, 180.f, -180.f, 480.f, 18.f, 26.f, H)}), 0.f, 560.f, 2.2f, 1},
 			{Bm("basket_weave", Clip::Raise, Cue::Inhale, 1.25f, 0.f, 200.f, {DiscS(1.10f, 1.18f, 0.f, 170.f, 5.f, 10.f, 0)}), 0.f, 0.f, 0.f, 0},
 			{Bm("basket_spring", Clip::Plunge, Cue::Dive, 1.80f, 760.f, 260.f, {DiscS(1.04f, 1.18f, 60.f, 240.f, 25.f, 44.f, U | H)}), 0.f, 0.f, 0.f, 0}}});
@@ -211,7 +211,7 @@ void AddReedBosses(std::vector<BossDef>& b)
 		1700.f, 340.f, 120.f, 340.f, 430.f, true, 380.f, 1.0f,
 		{{Bm("listener_rake", Clip::SlashR, Cue::DrawBack, 1.70f, 220.f, 220.f, {Arc(0.64f, 0.78f, 100.f, -70.f, 400.f, 15.f, 22.f), Arc(1.02f, 1.16f, -100.f, 70.f, 400.f, 16.f, 24.f)}), 0.f, 480.f, 3.f, 0},
 			{Bm("listener_pick", Clip::HeavyDown, Cue::RaisedArms, 1.75f, 60.f, 190.f, {DiscS(0.96f, 1.08f, 260.f, 190.f, 24.f, 42.f, U | H)}), 0.f, 560.f, 2.0f, 0},
-			{Bm("listener_lunge", Clip::Thrust, Cue::Crouch, 1.80f, 860.f, 200.f, {Thr(0.90f, 1.10f, 340.f, 90.f, 21.f, 36.f, H, 420.f)}), 340.f, 2000.f, 2.4f, 0},
+			{Bm("listener_lunge", Clip::Thrust, Cue::Crouch, 1.80f, 1040.f, 200.f, {Thr(0.90f, 1.10f, 340.f, 90.f, 21.f, 36.f, H, 420.f)}), 340.f, 3200.f, 2.4f, 0},
 			{Bm("listener_sweep", Clip::HeavySweep, Cue::RaisedElbow, 1.75f, 40.f, 150.f, {Arc(0.86f, 1.06f, 165.f, -165.f, 430.f, 18.f, 32.f)}), 0.f, 460.f, 2.0f, 0},
 			{Bm("listener_drum", Clip::HeavyDown, Cue::Stomp, 1.90f, 0.f, 80.f, {RingS(0.98f, 1.52f, 80.f, 780.f, 78.f, 16.f, 28.f, L)}), 0.f, 740.f, 1.4f, 0},
 			{Bm("listener_flurry", Clip::Thrust, Cue::TwoTaps, 2.40f, 420.f, 220.f, {Thr(0.70f, 0.80f, 380.f, 70.f, 12.f, 16.f), Thr(1.08f, 1.18f, 390.f, 70.f, 12.f, 16.f), Thr(1.50f, 1.62f, 410.f, 76.f, 17.f, 26.f)}), 0.f, 620.f, 2.2f, 1},

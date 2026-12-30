@@ -132,7 +132,7 @@ private:
 	bool TryWallRun(const StrideInput& in);
 	bool TryBar(const Vec3& dir);
 	bool TryHook(const StrideInput& in);
-	bool TopOut(float up);
+	bool TopOut(float up, float along = 0.f);
 	bool Eave();
 	bool FindTop(const Vec3& at, const Vec3& into, float lo, float hi, Vec3& edge) const;
 	void Warp(const Vec3& to, float arc, float seconds, Gait g);

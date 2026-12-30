@@ -398,7 +398,7 @@ void Screens::Hud(float dt, Game& g)
 	Powers(g, ty);
 	if (g.trial.On() && !g.trial.field) { const Thing* t = g.world->FindThing(g.trial.id); const std::string name = t ? t->name : "Trial"; if (g.trial.limit > 0.f) { timer(g.trial.race ? name + ", flag " + Num(static_cast<int>(g.trial.mark) + 1) + " of " + Num(static_cast<int>(g.trial.course.size())) : name + ", wave " + Num(std::max(g.trial.wave, 1)) + " of 3", g.trial.limit - g.trial.t); } }
 	if (!g.quests.timed.empty()) { const QuestDef* d = g.quests.Def(g.quests.timed); timer(d ? d->name : "", g.quests.limit - g.quests.clock); }
-	if (World::RegionAt(g.stride.pos) == Region::DrownedHarbor && !g.duel.boss.Active()) { canvas.Text(w * 0.5f, ty, 23.f, (g.tideHigh ? "High water. Turns in " : "Low water. Turns in ") + Clock(g.tideLeft), g.tideHigh ? kSky : kDim, Align::Centre, Face::Bold, true); }
+	if ((World::RegionAt(g.stride.pos) == Region::DrownedHarbor || (g.stride.pos.y > kFarShore && World::TideShare(g.stride.pos.x, g.stride.pos.y) > 0.5f)) && !g.duel.boss.Active()) { canvas.Text(w * 0.5f, ty, 23.f, (g.tideHigh ? "High water. Turns in " : "Low water. Turns in ") + Clock(g.tideLeft), g.tideHigh ? kSky : kDim, Align::Centre, Face::Bold, true); }
 
 	if (const Outpost* o = g.CampHere())
 	{

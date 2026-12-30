@@ -41,6 +41,7 @@ struct Post
 	float toll = 0.f, relief = 0.f, wait = 0.f;
 	float scare = 0.f;                   // seconds in which a shot nearby is reason enough to ring
 	int runner = -1, alive = 0, aware = 0;
+	std::vector<Vec3> way;               // his way to the rope, round tents, racks and walls. The last step comes first.
 };
 
 /** What the skills of Scout know at the moment, for the overlay. */
@@ -59,7 +60,7 @@ struct Scouting
 	float stepT = 0.f, lookT = 0.f;
 };
 /** A place where three ways or more meet. */
-struct Crossing { Vec3 pos; std::vector<Vec3> arms; };
+struct Crossroad { Vec3 pos; std::vector<Vec3> arms; };
 /** A way that no map shows any more. It ends at a shrine that is hard to find. */
 struct Buried { std::string id; Region region = Region::Crownreach; std::vector<Vec3> way; int thing = -1; };
 /** Somebody who sells: the trader of a freed outpost, or a merchant or a caravan on the road. All of them trade alike. */
@@ -201,6 +202,18 @@ public:
 	Vec3 travelTo;
 	float travelYaw = 0.f;
 	Vec3 wind;                           // current gust
+	/** Where the next gust in this region will blow, or the one that is blowing. Flags show it. */
+	float WindYaw() const { return vane; }
+	/** How hard it blows, 0..1. */
+	float WindForce() const { return Clamp01(Len(wind) / 900.f); }
+	/** A car of World::carriers: where its deck is and how fast it goes. */
+	struct Car { int carrier = 0; Vec3 pos, vel; float yaw = 0.f; };
+	std::vector<Car> cars;
+	std::vector<Placement> masts;        // where a flag flies, and how big it is
+	/** The car she stands on, or -1. While it is set, the rules own her position. */
+	int Aboard() const { return aboard; }
+	/** Lets off the brake of a waiting carrier. False while it is on its way. */
+	bool Release(int carrier);
 	bool tideHigh = false;
 	float tideLeft = 100.f;
 	std::vector<Vec3> prints;            // visible tracks to a bounty
@@ -219,7 +232,7 @@ public:
 	bool InReeds(const Vec3& p) const;
 	std::vector<Post> posts;             // one per outpost
 	Scouting scout;
-	std::vector<Crossing> crossings;
+	std::vector<Crossroad> crossings;
 	std::vector<Buried> buried;          // at most one per region
 	/** Anything that rides past calls this now and then, so that its prints can be read. */
 	void Rode(const Vec3& at, const Vec3& dir);
@@ -365,6 +378,7 @@ public:
 	/** What the map shows: circles in x and y, with their radius in z. */
 	std::vector<Vec3> MapEyes() const;
 	Vec3 ThingPos(size_t i) const;       // residents walk
+	Vec3 ThingWay(size_t i) const;       // the same without asking for the ground under them
 	bool ThingShown(size_t i) const;
 	Vec3 Ferry() const;
 	float WaterLevel(const Vec3& p) const;
@@ -426,6 +440,8 @@ private:
 	void Place(const Vec3& p, float yaw);
 	/** Only Ren, a few steps away. What stands about her stays. */
 	void SetDown(const Vec3& p, float yaw);
+	/** In front of the shrine she rested at last. False when there is none. */
+	bool AtRest(Vec3& p, float& yaw) const;
 	void ApplyLoadout();
 	void ApplyWorld();
 	void Say(NoteKind k, std::string a, std::string b = {}) { notes.push_back({k, std::move(a), std::move(b)}); }
@@ -439,6 +455,7 @@ private:
 	void Rest(const Thing& t);
 	void Trials(float dt);
 	void StartTrial(const Thing& t);
+	void Board(const Thing& t);
 	void Tracks(float dt);
 	void Weather(float dt);
 	void Wheel(float dt, const Pad& pad);
@@ -489,6 +506,9 @@ private:
 	void HearShot(const Event& e);
 	void Frame(const Pad& pad, LensInput& li);
 	Vec3 Rein(const Vec3& move) const;
+	void Haul(float dt);
+	void Stand(float dt);
+	bool CarPrompt();
 	float hush = 0.f;                    // seconds in which her steps make no sound
 	void Man(size_t i);
 	void Liberate(size_t i);
@@ -595,6 +615,11 @@ private:
 	int rematch = -1, lastBoss = -1, spoke = 0;
 	Region here = Region::Count;
 	Vec3 brush;                          // gentle push away from bodies
+	std::vector<float> run;              // how far along its line each carrier is
+	std::vector<int> bound;              // which way it goes: 1, -1, or 0 while it waits
+	int aboard = -1;
+	Vec3 foot;                           // where she stands on it, in its own axes
+	float vane = 0.f;
 	bool postBoss = false;
 	Vec3 postPos;
 	Vec3 dry;                            // the last place a ridden horse stood with dry feet

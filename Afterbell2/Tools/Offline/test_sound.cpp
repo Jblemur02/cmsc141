@@ -113,6 +113,21 @@ int main(int argc, char** argv)
 				}
 			}
 		}
+		// The three eastern lands of the second shore have air, music and ground that no other land uses, and a new tune is not an old one at another speed.
+		std::set<int> used;
+		for (const Region r : {Region::OrchardOfNames, Region::MirrorCoast, Region::StillwaterReach})
+		{
+			const Score walk = ScoreFor(r, false, false, false, 0.f), fight = ScoreFor(r, false, false, true, 0.f), guardian = ScoreFor(r, false, true, true, 0.f);
+			for (const int id : {walk.ambience, walk.music, fight.music, guardian.music}) { CHECKM(id >= 0 && used.insert(id).second, "%s borrows its music", GetRegion(r).name); }
+			for (int o = 0; o < 6; ++o) { const Score other = ScoreFor(static_cast<Region>(o), false, false, false, 0.f); CHECKM(other.ambience != walk.ambience && other.music != walk.music, "%s sounds like another land", GetRegion(r).name); }
+			std::set<int> feet; for (int k = 0; k < 9; ++k) { feet.insert(Footfall(r, 0, 400.f, false).sound); }
+			CHECKM(feet.size() == 3, "%s has %zu steps", GetRegion(r).name, feet.size());
+			for (const int id : feet) { CHECKM(used.insert(id).second, "%s borrows its ground", GetRegion(r).name); }
+			// Loud and quiet parts stay within a few steps of each other, so nothing jumps out of a loop.
+			const std::vector<float> tune = RenderSound(walk.music, rate); const size_t two = static_cast<size_t>(rate) * 2; float least = 1.f, most = 0.f;
+			for (size_t a = 0; a + two <= tune.size(); a += two) { const float v = Rms(std::vector<float>(tune.begin() + static_cast<std::ptrdiff_t>(a), tune.begin() + static_cast<std::ptrdiff_t>(a + two))); least = std::min(least, v); most = std::max(most, v); }
+			CHECKM(least > 0.03f && most < 0.36f && most < least * 6.f, "%s walks between %.3f and %.3f", GetRegion(r).name, static_cast<double>(least), static_cast<double>(most));
+		}
 	}
 	return Done("sound");
 }

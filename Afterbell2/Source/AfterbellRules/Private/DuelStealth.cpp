@@ -62,9 +62,11 @@ void Duel::Stroll(Fighter& f, const Vec3& to, float speed, float dt)
 {
 	const Vec3 d = Flat(to - f.pos);
 	if (Dist2D(f.pos, f.was) > 0.6f) { f.stuck = 0.f; f.was = f.pos; }
-	else if ((f.stuck += dt) > 0.35f) { f.stuck = 0.f; if (f.detour > 0.f) { f.strafe = -f.strafe; } f.detour = 0.9f; }
+	else if ((f.stuck += dt) > 0.35f) { f.stuck = 0.f; if (f.detour > 0.f) { f.strafe = -f.strafe; f.snag = std::min(f.snag + 1.f, 4.f); } f.detour = 0.9f; }
+	f.snag = std::max(0.f, f.snag - 0.25f * dt);
 	float course = DirYaw(d);
-	if (f.detour > 0.f) { f.detour -= dt; course += 75.f * f.strafe; }
+	// Whoever has a message to bring and is still caught turns away further each time, until he is out of the corner.
+	if (f.detour > 0.f) { f.detour -= dt; course += (75.f + (f.errand ? 22.f * std::floor(f.snag) : 0.f)) * f.strafe; }
 	const float off = Wrap180(course - f.yaw);
 	f.yaw += Clamp(off, -260.f * dt, 260.f * dt);
 	if (std::fabs(off) < 70.f) { f.vel = YawDir(f.yaw) * speed; }
