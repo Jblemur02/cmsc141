@@ -98,8 +98,8 @@ void TongueLook(Forge& f)
 
 /** The hilt flashes after 0.70 seconds and for 0.20. */
 void SplitTick(MeleeCall& c) { const Hero& h = c.Ren(); Gleam(c, h.act == Act::Charge && !c.in.airborne && h.t > 0.55f && h.t < 0.88f); }
-void SplitSwing(MeleeCall& c) { c.Mem().step = c.heavy && c.perfect && !c.plunge ? 1 : 0; }
-void SplitStrike(MeleeCall& c) { if (c.Mem().step == 1) { c.bare = true; c.blow->guard *= 1.5f; } }
+void SplitSwing(MeleeCall& c) { c.Mem().step = c.heavy && c.perfect && !c.plunge ? 1 : 0; if (c.Mem().step == 1) { c.power *= 1.15f; } }
+void SplitStrike(MeleeCall& c) { if (c.Mem().step == 1) { c.bare = true; } }
 /** Let go on the flash it does not stop at stone, and what it cuts flies on. */
 void SplitHit(MeleeCall& c)
 {
@@ -107,7 +107,7 @@ void SplitHit(MeleeCall& c)
 	if (!c.killed)
 	{
 		c.Bare(*c.foe, Pick(c, 1, 1.5f));
-		if (SignCall::Movable(*c.foe)) { c.Trip(*c.foe, 1.1f); }
+		if (SignCall::Movable(*c.foe)) { c.Trip(*c.foe, 0.6f); }
 	}
 	const Vec3 way = c.dir;
 	c.GoOff(c.at, c.foe); TrialRow(c, c.foe);
@@ -202,7 +202,7 @@ void FlintCut(MeleeCall& c)
 {
 	if (!c.heavy || c.plunge) { return; }
 	const Vec3 at = c.Ren().pos + c.dir * 80.f + Vec3(0.f, 0.f, 120.f);
-	Splinters(c, at, c.dir, 5, 80.f, 2.5f, 260.f, SF_Fire);
+	Splinters(c, at, c.dir, 5, 80.f, 1.5f, 260.f);
 	const float wide = Pick(c, 1, 700.f);
 	int torn = 0;
 	const Fighter* first = nullptr;
@@ -304,7 +304,7 @@ void NeedleSwing(MeleeCall& c)
 {
 	if (!c.heavy || c.plunge || c.mounted || !InSmoke(c)) { return; }
 	Move& m = *c.move;
-	m.lunge += 260.f;
+	m.lunge += 260.f; c.power *= 1.25f;
 	const Vec3 here = c.Ren().pos;
 	c.Tell(Ev::EchoSpawn, here, YawDir(c.Ren().yaw), -1, 1, 1.8f);
 	GroundMark& shape = c.Patch(here, 46.f, 2.2f);

@@ -80,9 +80,9 @@ void SapLook(Forge& f)
 	f.Bands(-14.f, 14.f, 3, 3.f, f.wrap);
 	for (int i = 0; i < 5; ++i)
 	{
-		const float x = r * 0.56f + 11.f * static_cast<float>(i), d = i % 2 ? -1.f : 1.f;
+		const float x = r * 0.46f + 10.f * static_cast<float>(i), d = i % 2 ? -1.f : 1.f;
 		const float u = (x / r + 0.92f) / 1.82f, y = 3.f - 5.f * std::sin(u * 5.2f) + 4.f * u;       // on the bark, not beside it
-		f.Place([](Forge& p) { p.b.Tube(p.wood, {0.f, 0.f, 0.f}, {8.f, 0.f, 0.f}, 0.9f, 0.6f, 6, false, false); p.Flat(Mat::Leaf, {{6.f, 0.f}, {11.f, 3.4f}, {18.f, 3.f}, {25.f, 0.f}, {18.f, -3.f}, {11.f, -3.4f}}, 0.4f); }, x, y, d * 48.f);
+		f.Place([](Forge& p) { p.b.Tube(p.wood, {0.f, 0.f, 0.f}, {8.f, 0.f, 0.f}, 0.9f, 0.6f, 6, false, false); p.Flat(Mat::StoneMoss, {{6.f, 0.f}, {11.f, 3.4f}, {18.f, 3.f}, {25.f, 0.f}, {18.f, -3.f}, {11.f, -3.4f}}, 0.4f); }, x, y, d * 48.f);
 	}
 	f.Spike(f.wood, {r * 0.20f, 1.f, 0.f}, {r * 0.34f, -13.f, 0.f}, 1.4f);
 	f.Knob(Mat::Gold, {r * 0.20f, 3.f, 0.f}, 2.2f);
@@ -131,7 +131,7 @@ void ForkLook(Forge& f)
 	Edge b; b.from = 6.f; b.length = r - 14.f; b.bend = 13.f; b.wide = 1.6f; b.end = 1.3f; b.side = -1.f;
 	f.Blade(a); f.Blade(b);
 	f.Knob(f.trim, {-10.f, 0.f, 0.f}, 2.2f);
-	f.Tassel(-10.f, 11.f, Mat::Leaf);
+	f.Tassel(-10.f, 11.f, Mat::StoneMoss);
 }
 
 // ---- Pilgrim's Reed: a held guard emits a note that reveals approaching spirits ----
@@ -320,7 +320,7 @@ bool BranchPress(MeleeCall& c)
 	if (!c.Round(*f, right > 0.f ? far_ : -far_, 0.30f, 26.f)) { return false; }
 	Move flank = c.def.light[2];
 	flank.id = "branch_flank"; flank.clip = right > 0.f ? Clip::SlashL : Clip::SlashR; flank.total = 0.72f; flank.chainAt = 0.54f; flank.cancelAt = 0.50f; flank.lunge = 0.f;
-	flank.strikes = {ArcOf(0.31f, 0.43f, right > 0.f ? -90.f : 90.f, right > 0.f ? 90.f : -90.f, 300.f, c.def.light[2].strikes[0].damage * 1.1f, 20.f, SF_None, 80.f)};
+	flank.strikes = {ArcOf(0.31f, 0.43f, right > 0.f ? -90.f : 90.f, right > 0.f ? 90.f : -90.f, 300.f, c.def.light[2].strikes[0].damage * 0.65f, 10.f, SF_None, 80.f)};
 	h.yaw = DirYaw(f->pos - h.pos);
 	if (!c.Swing(flank, false)) { return true; }
 	c.Grace(0.32f);

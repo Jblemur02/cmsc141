@@ -6,8 +6,15 @@ namespace ab
 {
 namespace
 {
-/** These three live from the falling cut, so whoever carries one can make it, with or without Rainfall. */
-bool Falling(MeleeCall& c) { return c.button == Button::Heavy && c.in.airborne && c.Fall(); }
+/** These three live from the falling cut, so whoever carries one can make it. Without Rainfall it is only a part of one. */
+bool Falling(MeleeCall& c)
+{
+	if (c.button != Button::Heavy || !c.in.airborne) { return false; }
+	const bool lent = c.Fall();
+	c.Mem().count = lent ? 1 : 0;
+	return lent;
+}
+void Lent(MeleeCall& c, float part) { if (c.plunge && c.Mem().count == 1) { c.power *= part; } }
 
 // ---- Kite Tail: a falling attack redirects once toward a ledge within reach ----
 
@@ -64,6 +71,9 @@ void KiteCut(MeleeCall& c)
 	if (m.step > 0 && c.hits > 0 && m.foe >= 0) { TrialRow(c, c.foe); }
 	m.step = 0;
 }
+void KiteSwing(MeleeCall& c) { Lent(c, 0.8f); }
+/** What floats in does not fall so hard. */
+void KiteStrike(MeleeCall& c) { if (c.plunge && c.Mem().step > 0) { c.blow->damage *= 0.75f; } }
 bool KitePress(MeleeCall& c) { if (c.button == Button::Heavy && c.in.airborne) { c.Mem().step = 0; } return Falling(c); }
 /** In the air the ribbon already pulls. */
 void KiteTick(MeleeCall& c) { Gleam(c, c.in.airborne && !c.in.traversing && !c.in.mounted && c.Mem().step == 0 && c.Ren().act != Act::Attack && c.Floor(c.Ren().pos + Vec3(0.f, 0.f, 20.f), 70.f) < -1e8f); }
@@ -239,6 +249,7 @@ void ArchLook(Forge& f)
 		for (int i = 0; i <= 12; ++i) { const float a = kPi * static_cast<float>(i) / 12.f; o.push_back({x + d * std::sin(a) * 15.f, std::cos(a) * 15.f}); }
 		for (int i = 12; i >= 0; --i) { const float a = kPi * static_cast<float>(i) / 12.f; o.push_back({x + d * std::sin(a) * 9.5f, std::cos(a) * 9.5f}); }
 		f.Flat(f.back, o, 1.8f);
+		f.b.Tube(f.back, {x, -13.f, 0.f}, {x, 13.f, 0.f}, 1.5f, 1.5f, 8, false, true);      // the springers
 		f.Knob(f.trim, {x, 0.f, 0.f}, 3.4f);
 	}
 	f.Bands(-12.f, 12.f, 4, 2.4f, f.wrap);
@@ -250,10 +261,10 @@ void ArchLook(Forge& f)
 
 bool SkyPress(MeleeCall& c) { return Falling(c); }
 void SkyTick(MeleeCall& c) { Gleam(c, c.in.airborne && !c.in.traversing && !c.in.mounted && (c.Ren().act == Act::Free || c.Ren().act == Act::Charge) && c.Floor(c.Ren().pos + Vec3(0.f, 0.f, 20.f), 70.f) < -1e8f); }
-/** The shaft bends, and then it does not want to be bent any more. */
+/** The shaft bends, and then it does not want to be bent any more. Whoever leans against it with the stick stays where he is. */
 void SkyCut(MeleeCall& c)
 {
-	if (!c.plunge || !c.Step(c.Ren().pos - c.dir * Pick(c, 1, 430.f), 0.42f, 120.f)) { return; }
+	if (!c.plunge || Dot(Flat(c.in.move), c.dir) > 0.5f || !c.Step(c.Ren().pos - c.dir * Pick(c, 1, 430.f), 0.42f, 120.f)) { return; }
 	c.Grace(0.48f);
 	c.Mem().clock[0] = 1.3f;
 	c.Play("string_deep", c.at, 1.1f);
@@ -263,9 +274,10 @@ void SkyCut(MeleeCall& c)
 /** With all of that between them, the first thrust afterwards measures the whole distance back. */
 void SkySwing(MeleeCall& c)
 {
+	Lent(c, 0.8f);
 	if (c.Mem().clock[0] <= 0.f || c.plunge || c.mounted || c.heavy) { return; }
 	c.Mem().clock[0] = 0.f;
-	c.move->id = "sky_return"; c.move->lunge += 260.f;
+	c.move->id = "sky_return"; c.move->lunge += 260.f; c.power *= 1.5f;
 	for (Strike& s : c.move->strikes) { if (s.shape == Shape::Thrust) { s.reach *= 1.15f; } }
 }
 void SkyLook(Forge& f)
@@ -284,6 +296,7 @@ void SkyLook(Forge& f)
 // ---- Falling Seal: a plunge lands a second pulse on the floor immediately below ----
 
 bool SealPress(MeleeCall& c) { return Falling(c); }
+void SealSwing(MeleeCall& c) { Lent(c, 0.45f); }
 void SealFall(MeleeCall& c) { c.Arm(0.25f); }
 /** Through the boards and on to whoever is down there. Where there is only earth, the earth gives it back. */
 void SealCut(MeleeCall& c)
@@ -294,7 +307,7 @@ void SealCut(MeleeCall& c)
 	const bool storey = below > -1e8f && below < here.z - 120.f;
 	const Vec3 at = storey ? Vec3(here.x, here.y, below) : here;
 	const float wide = Pick(c, 1, 300.f), bite = c.def.plunge.strikes.empty() ? 30.f : c.def.plunge.strikes.back().damage;
-	c.Ring(at, nullptr, storey ? 0.18f : 0.34f, wide, bite * (storey ? 0.8f : 0.38f), 26.f, "falling");
+	c.Ring(at, nullptr, storey ? 0.18f : 0.5f, wide, bite * (storey ? 0.8f : 0.22f) * (c.Mem().count == 1 ? 0.7f : 1.f), storey ? 26.f : 4.f, "falling");
 	GroundMark& m = c.Patch(here, wide * 0.5f, 1.1f);
 	m.shines = true;
 	const Fighter* f = c.Nearest(at, wide);
@@ -310,7 +323,7 @@ void SealHammerLook(Forge& f)
 	f.Flat(f.trim, {{r - 27.f, -20.f}, {r - 15.f, -20.f}, {r - 15.f, -13.f}, {r - 27.f, -13.f}}, 7.f);
 	f.Flat(Mat::RobeRed, {{r - 30.f, 13.f}, {r - 12.f, 13.f}, {r - 10.f, 20.f}, {r - 32.f, 20.f}}, 8.f);
 	for (int i = 0; i < 3; ++i) { const float x = r - 28.f + 6.5f * static_cast<float>(i); f.Flat(Mat::RobeRed, {{x, 20.f}, {x + 3.4f, 20.f}, {x + 3.4f, 24.f}, {x, 24.f}}, 6.f); }
-	f.Hoop(f.trim, r + 0.f, 0.f, 7.5f, 1.4f);
+	f.Hoop(f.trim, r - 2.f, 0.f, 7.5f, 1.4f);
 	f.Tassel(-46.f, 20.f, Mat::RobeRed);
 }
 } // namespace
@@ -319,7 +332,7 @@ void ArmsCourt(ArmBook& b)
 {
 	{
 		ArmSheet& s = b.Of(Weapon::KiteTail);
-		s.sign.fall = KiteFall; s.sign.cut = KiteCut; s.sign.press = KitePress; s.sign.tick = KiteTick;
+		s.sign.fall = KiteFall; s.sign.cut = KiteCut; s.sign.press = KitePress; s.sign.tick = KiteTick; s.sign.swing = KiteSwing; s.sign.strike = KiteStrike;
 		s.look = KiteLook;
 		Light(s, {1.4f, 3.0f, 3.0f}, 0.90f, 0.34f, Shed::Petals, {1.4f, 3.8f, 3.8f});
 		Sounds(s, {"hit_wind", 0.80f, 1.55f}, {"hit_steel", 0.40f, 1.65f}, {}, {"hook", 0.35f, 1.50f}, {"swing_light", 0.90f, 1.40f});
@@ -364,7 +377,7 @@ void ArmsCourt(ArmBook& b)
 	}
 	{
 		ArmSheet& s = b.Of(Weapon::FallingSeal);
-		s.sign.press = SealPress; s.sign.fall = SealFall; s.sign.cut = SealCut;
+		s.sign.press = SealPress; s.sign.swing = SealSwing; s.sign.fall = SealFall; s.sign.cut = SealCut;
 		s.look = SealHammerLook;
 		Light(s, {4.0f, 1.2f, 1.0f}, 0.36f, 0.18f, Shed::Petals, {5.6f, 1.3f, 1.0f});
 		Sounds(s, {"hit_iron", 0.95f, 0.70f}, {"hit_wax", 0.45f, 0.85f}, {}, {"cage", 0.40f, 1.40f}, {"ground", 0.95f, 0.70f});

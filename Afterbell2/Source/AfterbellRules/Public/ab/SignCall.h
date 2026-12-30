@@ -141,7 +141,7 @@ struct AFTERBELLRULES_API SignCall
 	bool Ask(const char* tag, const Vec3& at, float reach, WorldThing& out) const;
 	/** Uses it. False when the world will not have it after all. */
 	bool Use(const WorldThing& t, const Vec3& dir = {});
-	/** Begins a falling cut, also for somebody who has not learned Rainfall: some weapons live from it. False on the ground, or in the middle of something. */
+	/** Begins a falling cut for somebody who has not learned Rainfall, because some weapons live from it. False on the ground, in the middle of something, and for whoever can do it himself. */
 	bool Fall();
 
 private:

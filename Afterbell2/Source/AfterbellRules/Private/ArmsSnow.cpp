@@ -294,7 +294,7 @@ void ColdHit(MeleeCall& c)
 	const Vec3 at = c.foe->pos;
 	c.GoOff(c.at, c.foe); TrialRow(c, c.foe);
 	if (!c.killed) { c.Stagger(*c.foe, 0.5f, 10.f); }
-	c.Blast(at, 190.f, 20.f, 14.f, 120.f);
+	c.Blast(at, 190.f, 26.f, 14.f, 120.f);
 	// The cold comes last: a burst would have used it up again.
 	for (Fighter& f : c.duel.foes) { if (f.Alive() && f.act != Act::Dormant && Dist(f.pos, at) < 260.f) { c.Chill(f, 4.f); } }
 	Splinters(c, at + c.dir * 60.f + Vec3(0.f, 0.f, 110.f), c.dir, 4, 60.f, 7.f, 520.f, SF_Frost);

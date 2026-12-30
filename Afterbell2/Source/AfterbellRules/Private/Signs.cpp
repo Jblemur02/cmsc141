@@ -316,7 +316,7 @@ bool SignCall::Fall()
 {
 	Hero& h = duel.hero;
 	const bool open = h.act == Act::Free || h.act == Act::Guard || (h.act == Act::Attack && h.mv && !h.heavyMove && h.t >= h.mv->chainAt);
-	if (!in.airborne || in.mounted || in.traversing || h.warping || duel.plunging || !open) { return false; }
+	if (!in.airborne || in.mounted || in.traversing || h.warping || duel.plunging || !open || duel.Has(Ability::Rainfall)) { return false; }
 	if (!real) { return true; }
 	duel.HeroEnter(Act::Charge, 9.f);
 	duel.plunging = true; duel.plungePillar = false;

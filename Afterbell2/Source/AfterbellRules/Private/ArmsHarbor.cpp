@@ -174,8 +174,8 @@ void LeadSwing(MeleeCall& c)
 	for (const Strike& s : m.strikes) { bite += s.damage; guard += s.guard; reach = std::max(reach, s.shape == Shape::Disc ? s.a0 + s.reach : s.reach); flags |= s.flags & SF_Finisher; }
 	reach = std::min(reach, 300.f);
 	const float t0 = m.strikes.front().t0;
-	m.id = "lead_two"; m.clip = Clip::HeavySweep; m.total = t0 + 0.98f; m.chainAt = t0 + 0.76f; m.cancelAt = m.total;
-	m.strikes = {ArcOf(t0, t0 + 0.14f, 110.f, -110.f, reach, bite * 0.46f, guard * 0.5f, flags, 60.f), ArcOf(t0 + 0.42f, t0 + 0.56f, -110.f, 110.f, reach * 1.08f, bite * 0.54f, guard * 0.5f, flags, 320.f)};
+	m.id = "lead_two"; m.clip = Clip::HeavySweep; m.total = t0 + 0.86f; m.chainAt = t0 + 0.62f; m.cancelAt = m.total;
+	m.strikes = {ArcOf(t0, t0 + 0.14f, 110.f, -110.f, reach, bite * 0.56f, guard * 0.6f, flags, 60.f), ArcOf(t0 + 0.34f, t0 + 0.47f, -110.f, 110.f, reach * 1.08f, bite * 0.64f, guard * 0.6f, flags, 320.f)};
 }
 bool Between(const MeleeCall& c) { const Hero& h = c.Ren(); return In(c, "lead_two") && h.t > h.mv->strikes[0].t0 && h.t < h.mv->strikes[1].t0 - 0.05f; }
 /** The button is his while the lead is out there, and no other heavy may come of it. */
@@ -195,7 +195,7 @@ void LeadStrike(MeleeCall& c)
 {
 	if (!Returns(c)) { return; }
 	c.Mem().foe = c.foe->act == Act::Attack ? c.foe->id : c.Mem().foe;
-	c.blow->damage *= 1.f + 0.5f * std::min(1.f, c.Mem().value); c.blow->guard *= 2.f;
+	c.blow->damage *= 1.f + 0.9f * std::min(1.f, c.Mem().value); c.blow->guard *= 2.f;
 }
 void LeadHit(MeleeCall& c)
 {
@@ -258,7 +258,7 @@ void EelLook(Forge& f)
 			top.push_back({x, y + w}); low.push_back({x, y - w});
 		}
 		for (size_t k = low.size(); k-- > 0;) { top.push_back(low[k]); }
-		f.Flat(i == 1 ? Mat::Weeds : Mat::Leaf, top, 0.5f);
+		f.Flat(i == 1 ? Mat::ClothTeal : Mat::StoneMoss, top, 0.5f);
 	}
 }
 
@@ -283,7 +283,7 @@ void WallTick(MeleeCall& c)
 	m.clock[0] = grand ? 2.6f : 0.8f;
 	const bool goes = c.Push(*f, ahead, Pick(c, 1, 1100.f));
 	if (!Took(*f, goes)) { return; }
-	if (goes && !grand) { c.Trip(*f, 0.7f); }
+	if (goes && !grand) { c.Trip(*f, 0.5f); }
 	c.GoOff(f->pos + Vec3(0.f, 0.f, 90.f), f); TrialRow(c, f);
 }
 /** Nothing that comes through the air or over the ground moves him back. */
