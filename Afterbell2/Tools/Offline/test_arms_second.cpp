@@ -205,6 +205,9 @@ void Sandglass()
 	{ Yard y(Weapon::Sandglass); const auto p = Scene(y, {-1.f, 0.f, 0.f}, true); CHECK(y.Offs() == 0 && p.second > 200.f); }     // with a direction it is a dodge like any other
 	const std::function<float(Yard&)> lasts = [](Yard& y) { const int id = y.Put(Foe::Watchman, 200.f, 0.f, true, false, 900.f); y.in.lock = id; y.Strikes(id, 0.40f); y.Run(0.32f); y.Dodge({0.f, 1.f, 0.f}, 0.f); float t = 0.f; while ((y.Mem().armed > 0.f || t < 0.3f) && t < 9.f) { y.Tick(); t += 1.f / 60.f; } return t; };
 	const Three t = Thrice(Weapon::Sandglass, lasts); CHECKM(t.off < 0.4f && t.on > 2.5f && t.more > 4.5f, "%.1f, %.1f and %.1f s", Dbl(t.off), Dbl(t.on), Dbl(t.more));
+	// A strong man keeps his eyes on him, but he has struck where nobody was, and his shield went with the blow.
+	const std::function<float(Yard&)> strong = [](Yard& y) { const int id = Elite(y, 200.f, Foe::Bulwark); y.in.lock = id; y.Strikes(id, 0.40f); y.Run(0.32f); y.Dodge({0.f, 1.f, 0.f}, 0.4f); y.Dodge({}, 0.1f); return y.Of(id).bare > 0.f ? y.Of(id).maxGuard - y.Of(id).guard : 0.f; };
+	const auto e = Twice<float>(Weapon::Sandglass, strong); CHECKM(e.off <= 0.f && e.on > 20.f, "%.0f and %.0f", Dbl(e.off), Dbl(e.on));
 }
 
 // ---- Basalt March ----

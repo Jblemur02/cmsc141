@@ -99,7 +99,7 @@ void EgretSwing(MeleeCall& c)
 	Move& m = *c.move;
 	const float force = c.heavy ? 1.5f : 1.f, slow = c.heavy ? 1.25f : 1.f, f = c.def.light[0].strikes[0].damage;
 	Recast(m, "egret_step", Clip::Thrust, 0.86f * slow, 0.62f * slow, 340.f + 180.f * c.Mod(1.f));
-	m.strikes = {ThrustOf(0.10f * slow, 0.20f * slow, 350.f, 42.f, f * 1.0f * force, 14.f * force, SF_None, 30.f), ThrustOf(0.34f * slow, 0.46f * slow, 430.f, 48.f, f * 1.35f * force, 22.f * force, SF_Heavy, 380.f)};
+	m.strikes = {ThrustOf(0.10f * slow, 0.20f * slow, 350.f, 42.f, f * 1.12f * force, 14.f * force, SF_None, 30.f), ThrustOf(0.34f * slow, 0.46f * slow, 430.f, 48.f, f * 1.5f * force, 22.f * force, SF_Heavy, 380.f)};
 	c.Mem().value = 0.f;
 	Done(c, Ahead(c, 120.f, 110.f), c.foe);
 }
@@ -145,7 +145,7 @@ bool WeirBlock(MeleeCall& c)
 	if (c.foe && !c.shot)
 	{
 		// Whatever came at him goes on past him, with the man behind it.
-		c.Stagger(*c.foe, 0.8f, 8.f);
+		c.Stagger(*c.foe, 0.8f, 18.f);
 		c.Push(*c.foe, side + c.dir * 0.5f, 1300.f * c.Mod(1.f));
 	}
 	Done(c, Ahead(c, 90.f, 90.f), c.foe);

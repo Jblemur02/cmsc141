@@ -160,14 +160,15 @@ void MarginStrike(MeleeCall& c)
 	m.value = 0.f;
 	if (!c.Armed() || c.foe->id != m.foe || !SignCall::Winding(*c.foe)) { return; }
 	m.value = 1.f;
-	c.blow->guard += Strong(*c.foe) ? 16.f : 22.f;
+	c.bare = true;                       // he knows where the shield is not
+	c.blow->guard += Strong(*c.foe) ? 26.f : 22.f;
 }
 void MarginHit(MeleeCall& c)
 {
 	SignMemory& m = c.Mem();
 	if (m.value < 1.f || c.foe->id != m.foe) { return; }
 	m.value = 0.f; m.foe = -1; m.count = 0;
-	if (!c.killed && SignCall::Movable(*c.foe)) { c.Disarm(*c.foe, 1.f); }
+	if (!c.killed && SignCall::Movable(*c.foe)) { c.Trip(*c.foe, 0.9f); }      // as good as a parry: he had answered before the question
 	c.Lift();
 	Done(c, c.at, c.foe);
 }
@@ -202,7 +203,7 @@ void DebtStrike(MeleeCall& c)
 	SignMemory& m = c.Mem();
 	m.step = 0;
 	if (!c.heavy || c.plunge || !c.Armed() || c.foe->id != m.foe) { return; }
-	const float share = c.foe->IsBoss() ? 0.45f : c.foe->elite ? 0.8f : 1.1f;
+	const float share = c.foe->IsBoss() ? 0.65f : c.foe->elite ? 0.8f : 1.1f;
 	c.blow->guard += m.value * share * c.Mod(1.f);
 	m.step = 1; m.value = 0.f; m.foe = -1;
 }

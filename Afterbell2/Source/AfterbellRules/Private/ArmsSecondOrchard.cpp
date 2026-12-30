@@ -21,8 +21,8 @@ void PlumTick(MeleeCall& c)
 	GroundMark& g = c.Patch(h.pos, 190.f + 30.f * many, c.Mod(3.f));
 	g.hides = true; g.high = 230.f;
 	Done(c, h.pos + Vec3(0.f, 0.f, 140.f), c.Nearest(h.pos, 300.f));
-	// Nobody who stands in it sees where he came down.
-	for (Fighter& f : c.duel.foes) { if (f.Alive() && f.act != Act::Dormant && !Strong(f) && Dist2D(f.pos, h.pos) < 340.f + f.radius) { c.Daze(f, 0.9f); } }
+	// Nobody who stands in it sees where he came down. A strong man guesses, with his shield on the wrong side.
+	for (Fighter& f : c.duel.foes) { if (f.Alive() && f.act != Act::Dormant && Dist2D(f.pos, h.pos) < 340.f + f.radius) { if (Strong(f)) { c.Bare(f, 0.9f); c.Stagger(f, 0.f, 10.f); } else { c.Daze(f, 0.9f); } } }
 }
 void PlumLook(Forge& f)
 {
@@ -101,7 +101,7 @@ void RoseHold(MeleeCall& c)
 		if (!SignCall::Movable(*f))
 		{
 			// Too strong to be held. It costs him his footing, and Ren nothing.
-			c.Stagger(*f, 0.f, 14.f);
+			c.Stagger(*f, 0.f, 30.f);
 			Done(c, f->pos + Vec3(0.f, 0.f, 90.f), f);
 			RoseLoose(c);
 			m.clock[0] = 3.f;
@@ -113,7 +113,7 @@ void RoseHold(MeleeCall& c)
 	if (m.value <= 0.f) { RoseLoose(c); return; }
 	c.Arm(0.12f);
 	c.Pin(*f, 0.10f);
-	if (m.clock[1] <= 0.f) { m.clock[1] = 0.45f; c.Hurt(*f, 6.f, 7.f, false); }
+	if (m.clock[1] <= 0.f) { m.clock[1] = 0.45f; c.Hurt(*f, 10.f, 8.f, false); }
 }
 void RoseTick(MeleeCall& c)
 {
@@ -259,7 +259,7 @@ bool BloodPress(MeleeCall& c)
 	Move m = c.def.light[2];
 	const float force = c.def.heavy.strikes.back().damage, reach = 340.f * c.Mod(1.f);
 	Recast(m, "plum_sheathe", Clip::HeavySweep, 0.70f, 0.50f, 0.f);
-	m.strikes = {ArcOf(0.10f, 0.22f, 100.f, 260.f, reach, force * 0.95f, 32.f, SF_Heavy, 260.f)};
+	m.strikes = {ArcOf(0.10f, 0.22f, 100.f, 260.f, reach, force * 1.5f, 48.f, SF_Heavy, 260.f)};
 	if (!c.Swing(m, true)) { return false; }
 	c.Ren().yaw = DirYaw(c.Ren().pos - f->pos);
 	Done(c, c.Ren().pos - YawDir(c.Ren().yaw) * 110.f + Vec3(0.f, 0.f, 110.f), f);

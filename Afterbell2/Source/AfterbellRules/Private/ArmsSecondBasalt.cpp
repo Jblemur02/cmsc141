@@ -31,8 +31,8 @@ void ToothSwing(MeleeCall& c) { if (c.Armed() && !c.plunge && !c.heavy) { c.move
 bool ToothBlock(MeleeCall& c)
 {
 	if (!c.Armed()) { return false; }
-	c.blow->push = 0.f; c.blow->guard *= 0.6f;
-	if (c.foe && !c.shot) { c.Stagger(*c.foe, 0.6f, 9.f); }
+	c.blow->push = 0.f; c.blow->guard *= 0.75f;
+	if (c.foe && !c.shot) { c.Stagger(*c.foe, 0.35f, 10.f); }
 	Holds(c, c.at, c.foe);
 	return false;
 }
@@ -219,7 +219,7 @@ bool LiftPress(MeleeCall& c)
 	Move kick = c.def.light[2];
 	const float force = c.def.light[2].strikes[0].damage;
 	Recast(kick, "lift_kick", Clip::SlashUp, 0.66f, 0.50f, 0.f);
-	kick.strikes = {DiscOf(0.19f, 0.28f, 80.f, 110.f, force * 1.05f, 30.f, SF_Launch, 60.f)};
+	kick.strikes = {DiscOf(0.19f, 0.28f, 80.f, 110.f, force * 1.2f, 30.f, SF_Launch, 60.f)};
 	if (!c.Swing(kick, false)) { return false; }
 	Done(c, f->pos + Vec3(0.f, 0.f, 130.f), f);
 	return true;
@@ -274,7 +274,7 @@ bool HeartBlock(MeleeCall& c)
 {
 	if (c.Mem().step != 1) { return false; }
 	c.blow->push = 0.f; c.blow->guard *= 0.5f;
-	if (c.foe && !c.shot) { c.Stagger(*c.foe, 0.7f, 12.f); }
+	if (c.foe && !c.shot) { c.Stagger(*c.foe, 0.7f, 20.f); }
 	Holds(c, c.at, c.foe);
 	return false;
 }

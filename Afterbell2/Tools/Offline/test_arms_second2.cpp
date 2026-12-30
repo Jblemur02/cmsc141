@@ -14,6 +14,7 @@ void PlumRain()
 	{ Yard y(Weapon::PlumRain); Scene(y, true); CHECKM(y.Beats(Beat::Ready) == 1 && y.Offs() == 1 && y.Best() == 1 && y.d.marks.size() == 1 && y.d.marks[0].hides, "%d %d", y.Beats(Beat::Ready), y.Offs()); }
 	{ Yard y(Weapon::PlumRain); Scene(y, false); CHECK(y.Beats(Beat::Ready) == 0 && y.Offs() == 0 && y.d.marks.empty()); }      // a jump is no cut
 	{ Yard y(Weapon::PlumRain); y.in.lock = y.Put(Foe::Watchman, 170.f, 0.f, true, false, 900.f); y.Light(3, 0.2f); CHECK(y.Offs() == 0); }
+	{ Yard y(Weapon::PlumRain); const int id = Elite(y, 240.f, Foe::Bulwark); y.in.lock = id; y.Jump(); y.Run(0.15f); y.in.light = true; y.Tick(); for (int i = 0; i < 200 && y.in.airborne; ++i) { y.Tick(); } y.Run(0.1f); CHECK(y.Offs() == 1 && y.Of(id).dazed <= 0.f && y.Of(id).bare > 0.f); }      // a strong man only holds his shield the wrong way
 	// Somebody who has not noticed him does not notice him now.
 	const std::function<float(Yard&)> doubt = [](Yard& y) { y.Jump(); y.Run(0.15f); y.in.light = true; y.Tick(); for (int i = 0; i < 200 && y.in.airborne; ++i) { y.Tick(); } y.in.crouched = true; y.in.seen = 0.6f; const int id = y.Put(Foe::Watchman, 600.f, 0.f, false); y.Run(1.5f); return y.Of(id).aware ? 1.f : y.Of(id).doubt; };
 	const auto d = Twice<float>(Weapon::PlumRain, doubt); CHECKM(d.off > 0.3f && d.on < 0.05f, "doubt %.2f and %.2f", Dbl(d.off), Dbl(d.on));

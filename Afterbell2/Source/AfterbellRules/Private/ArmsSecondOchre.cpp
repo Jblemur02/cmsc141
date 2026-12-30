@@ -171,7 +171,7 @@ bool WolfPress(MeleeCall& c)
 	Move m = c.def.light[2];
 	const float force = c.def.light[0].strikes[0].damage;
 	Recast(m, "dune_wolf_leap", Clip::Overhead, 0.60f, 0.44f, 0.f);
-	m.strikes = {ThrustOf(0.23f, 0.29f, 170.f, 80.f, force * 1.45f, 11.f, SF_None, 20.f), ThrustOf(0.31f, 0.38f, 180.f, 80.f, force * 1.45f, 13.f, SF_None, 160.f)};
+	m.strikes = {ThrustOf(0.23f, 0.29f, 170.f, 80.f, force * 1.6f, 13.f, SF_None, 20.f), ThrustOf(0.31f, 0.38f, 180.f, 80.f, force * 1.6f, 15.f, SF_None, 160.f)};
 	c.Daze(*f, 0.7f);
 	if (!c.Swing(m, false)) { return false; }
 	c.Ren().yaw = DirYaw(f->pos - land);
@@ -256,8 +256,12 @@ bool GlassPress(MeleeCall& c)
 	c.Stop();
 	c.Grace(0.32f);
 	Done(c, left + Vec3(0.f, 0.f, 90.f), c.duel.Find(m.foe));
-	// Whoever was about to strike him there strikes at sand.
-	for (Fighter& f : c.duel.foes) { if (f.Alive() && f.aware && !Strong(f) && Dist2D(f.pos, left) < 260.f) { c.Daze(f, 0.6f); } }
+	// Whoever was about to strike him there strikes at sand. A strong man does not lose sight of him, only his balance.
+	for (Fighter& f : c.duel.foes)
+	{
+		if (!f.Alive() || !f.aware || f.act == Act::Dormant || Dist2D(f.pos, left) > 440.f) { continue; }
+		if (Strong(f)) { c.Bare(f, 0.9f); c.Stagger(f, 0.f, 30.f); } else { c.Daze(f, 0.6f); }
+	}
 	c.Lift();
 	return true;
 }

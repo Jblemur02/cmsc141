@@ -60,10 +60,11 @@ int GlassLeg(MeleeCall& c, const Vec3& a, const Vec3& b, bool banked, std::vecto
 		const Vec3 to = Flat(f.pos - a);
 		const float along = Dot(to, way);
 		if (!f.Alive() || f.act == Act::Dormant || along < 0.f || along > far + f.radius || Len(to - way * along) > f.radius + 28.f || std::fabs(a.z - 110.f - f.pos.z) > 260.f) { continue; }
+		const bool again = std::find(lit.begin(), lit.end(), f.id) != lit.end();
 		lit.push_back(f.id);
 		c.Reveal(f, 10.f);
 		if (f.kind == Foe::Copy) { c.Grace(0.03f); c.Hurt(f, 1.f, 0.f, false); continue; }     // it bursts out there, where it frightens nobody
-		c.Hurt(f, banked ? 17.f : 10.f, banked ? 15.f : 8.f, false);
+		c.Hurt(f, again ? 3.f : banked ? 17.f : 6.f, again ? 2.f : banked ? 15.f : 5.f, false);
 		n += f.kind == Foe::Dummy || !banked ? 0 : 1;
 	}
 	return n;
@@ -246,8 +247,8 @@ bool FoamPress(MeleeCall& c)
 	const float wide = c.Mod(1.f), force = c.def.light[0].strikes[0].damage;
 	// Low, past his knees, and the wave goes the same way.
 	Move m = c.def.light[1];
-	Recast(m, "foam_low", Clip::Spin, 0.62f, 0.46f, 0.f);
-	m.strikes = {ArcOf(0.07f, 0.15f, 100.f, -100.f, 240.f * wide, force * 1.25f, 12.f, SF_Low, 40.f), ArcOf(0.19f, 0.28f, 110.f, 250.f, 260.f * wide, force * 1.25f, 14.f, SF_Low, 40.f)};
+	Recast(m, "foam_low", Clip::Spin, 0.58f, 0.40f, 0.f);
+	m.strikes = {ArcOf(0.07f, 0.15f, 100.f, -100.f, 240.f * wide, force * 2.2f, 24.f, SF_Low, 40.f), ArcOf(0.19f, 0.28f, 110.f, 250.f, 260.f * wide, force * 2.2f, 28.f, SF_Low, 40.f)};
 	if (!c.Swing(m, false)) { return false; }
 	h.yaw = DirYaw(way);
 	if (!c.Round(*f, 180.f, 0.24f, 0.f)) { c.Step(f->pos - way * (f->radius + h.radius + 20.f), 0.16f, 0.f); }
@@ -270,7 +271,7 @@ void FoamLook(Forge& f)
 		const float x = 26.f + 18.f * static_cast<float>(i), y = 2.f + 3.2f * static_cast<float>(i);
 		f.Flat(Mat::Porcelain, {{x - 9.f, y - 1.f}, {x + 8.f, y + 1.f}, {x + 3.f, y - 6.f}, {x - 5.f, y - 11.f}, {x - 13.f, y - 9.f}, {x - 6.f, y - 7.f}}, 1.6f);
 	}
-	f.Tassel(-10.f, 11.f, Mat::ClothBlue);
+	f.Tassel(-7.f, 11.f, Mat::ClothBlue);
 }
 
 // ---- Silver Thread: trace a thin mark that redirects the next echo to that point ----
