@@ -661,7 +661,26 @@ void GravelPiece(B& b)
 	for (int i = 0; i < 90; ++i)
 	{
 		const float d = 95.f * std::pow(r.F(), 0.8f), s = r.P(0.07f) ? r.R(3.6f, 5.6f) : r.R(0.9f, 2.8f);
-		b.Boulder(r.P(0.2f) ? Mat::StoneDark : Mat::Stone, YawDir(r.R(0.f, 360.f)) * d + Vec3(0.f, 0.f, s * 0.1f), {s * r.R(1.f, 1.7f), s, s * r.R(0.28f, 0.5f)}, static_cast<uint32_t>(i) + 3u, s > 3.4f ? 10 : 6, s > 3.4f ? 7 : 4);
+		const Mat m = r.P(0.2f) ? Mat::StoneDark : Mat::Stone;
+		const Vec3 at = YawDir(r.R(0.f, 360.f)) * d, half(s * r.R(1.f, 1.7f), s, s * r.R(0.28f, 0.5f));
+		if (s > 3.4f) { b.Boulder(m, at + Vec3(0.f, 0.f, s * 0.1f), half, static_cast<uint32_t>(i) + 3u, 8, 5); continue; }
+		// Half a million of these lie about, so a chip is only what shows of it: a flat broken head and five sides that go into the ground.
+		const float turn = r.R(0.f, 360.f), lean = r.R(-0.12f, 0.12f), top = half.z * 1.1f, tile = GetMat(m).tile;
+		Vec3 head[5], foot[5];
+		for (int k = 0; k < 5; ++k)
+		{
+			const Vec3 to = YawDir(72.f * static_cast<float>(k) + r.R(-20.f, 20.f)) * r.R(0.78f, 1.f), q = YawDir(turn) * (to.x * half.x) + YawRight(turn) * (to.y * half.y);
+			head[k] = at + q * r.R(0.62f, 0.82f) + Vec3(0.f, 0.f, top * (1.f + lean * to.x) + s * 0.1f); foot[k] = at + q - Vec3(0.f, 0.f, s * 0.16f);
+		}
+		const auto T = [&](const Vec3& q) { return Vec2(q.x / tile, q.y / tile); };
+		const auto Round = [&](const Vec3& q, float up) { return Norm(Flat(q - at) + Vec3(0.f, 0.f, up)); };
+		for (int k = 0; k < 5; ++k)
+		{
+			const int n = (k + 1) % 5;
+			b.Put(m, {foot[k], foot[n], head[n]}, {Round(foot[k], s * 0.2f), Round(foot[n], s * 0.2f), Round(head[n], s)}, {T(foot[k]), T(foot[n]), T(head[n])});
+			b.Put(m, {foot[k], head[n], head[k]}, {Round(foot[k], s * 0.2f), Round(head[n], s), Round(head[k], s)}, {T(foot[k]), T(head[n]), T(head[k])});
+			if (k > 0 && k < 4) { b.Put(m, {head[0], head[k], head[k + 1]}, {Round(head[0], s * 3.f), Round(head[k], s * 3.f), Round(head[k + 1], s * 3.f)}, {T(head[0]), T(head[k]), T(head[k + 1])}); }
+		}
 	}
 }
 /** Paving stones that frost and roots have lifted. */
@@ -696,7 +715,7 @@ void KarstPiece(B& b)
 {
 	Rng r(77u);
 	b.SolidHull({{-3300.f, -3000.f, -3000.f}, {3300.f, -3000.f, -3000.f}, {3300.f, 3000.f, -3000.f}, {-3300.f, 3000.f, -3000.f}, {-1500.f, -1400.f, 15500.f}, {1500.f, -1400.f, 15500.f}, {1500.f, 1400.f, 15500.f}, {-1500.f, 1400.f, 15500.f}});
-	constexpr int kSeg = 144, kRings = 120;
+	const int kSeg = b.fine ? 144 : 48, kRings = b.fine ? 120 : 40;
 	const float tall = 19500.f;
 	// One stout tower with lower shoulders grown against it. Sheer sides, rounded heads, and no two sides alike.
 	struct Lobe { Vec2 at; float foot, head, top; };
@@ -785,7 +804,9 @@ void Grow(B& b, Rng& r, const Vec3& from, Vec3 dir, float len, float rad, int de
 		p += dir * (len / static_cast<float>(n));
 		path.push_back({p, rad * Lerp(1.f, end, static_cast<float>(i) / static_cast<float>(n))});
 	}
-	b.Limb(bark, path, rad > 14.f ? 18 : rad > 5.f ? 10 : rad > 1.6f ? 6 : 4);
+	// A bare tree is hundreds of twigs. They keep their way, with fewer points and sides on it.
+	if (leaf == Mat::Count && depth < 2) { b.Limb(bark, {path[0], path[2], path.back()}, rad > 5.f ? 6 : 4); }
+	else { b.Limb(bark, path, rad > 14.f ? 18 : rad > 5.f ? 10 : rad > 1.6f ? 6 : 3); }
 	if (depth <= 1 && leaf != Mat::Count)
 	{
 		for (int i = 0; i < 5; ++i)

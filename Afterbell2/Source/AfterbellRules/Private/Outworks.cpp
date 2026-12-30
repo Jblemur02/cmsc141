@@ -385,7 +385,7 @@ void CoveredCartPiece(B& b)
 		for (int i = 0; i < cols; ++i)
 		{
 			const float u = static_cast<float>(i) / static_cast<float>(cols - 1), a = kPi * static_cast<float>(j) / static_cast<float>(rows - 1), sag = 5.f * std::fabs(std::sin(u * kPi * 4.f)) * (0.4f + 0.6f * std::sin(a)) + 3.f * (Fbm(u * 9.f, a * 3.f, 3, 91u) - 0.5f);
-			pos.push_back({-186.f + 332.f * u, std::cos(a) * (84.f - sag), 126.f + std::pow(std::sin(a), 0.72f) * (118.f - sag)});
+			pos.push_back({-186.f + 332.f * u, std::cos(a) * (84.f - sag), 126.f + std::pow(std::max(0.f, std::sin(a)), 0.72f) * (118.f - sag)});
 			uv.push_back({u * 332.f / 40.f, static_cast<float>(j) * 11.f / 40.f});
 		}
 	}
@@ -394,7 +394,7 @@ void CoveredCartPiece(B& b)
 	for (int k = 0; k < 5; ++k)
 	{
 		std::vector<B::Knot> hoop;
-		for (int j = 0; j <= 14; ++j) { const float a = kPi * static_cast<float>(j) / 14.f; hoop.push_back({Vec3(-180.f + 80.f * static_cast<float>(k), std::cos(a) * 82.f, 124.f + std::pow(std::sin(a), 0.72f) * 114.f), 2.4f}); }
+		for (int j = 0; j <= 14; ++j) { const float a = kPi * static_cast<float>(j) / 14.f; hoop.push_back({Vec3(-180.f + 80.f * static_cast<float>(k), std::cos(a) * 82.f, 124.f + std::pow(std::max(0.f, std::sin(a)), 0.72f) * 114.f), 2.4f}); }
 		b.Limb(Mat::WoodDark, hoop, 6);
 	}
 	Box3(b, {-120.f, 20.f, 96.f}, {34.f, 34.f, 28.f}, 6.f, true);
@@ -491,7 +491,7 @@ void SkiffPiece(B& b)
 			const float u = -1.f + 2.f * static_cast<float>(i) / static_cast<float>(cols - 1), a = -90.f + 180.f * static_cast<float>(j) / static_cast<float>(rows - 1);
 			const float w = 78.f * std::pow(std::max(0.f, 1.f - std::pow(std::fabs(u), 2.6f)), 0.6f) + 6.f, rim = 46.f + 34.f * u * u * std::fabs(u);
 			const float s = std::sin(a * kDeg), c = std::cos(a * kDeg);
-			pos.push_back({u * 300.f, w * (s >= 0.f ? 1.f : -1.f) * std::pow(std::fabs(s), 0.6f), rim - (rim + 28.f * (1.f - u * u)) * std::pow(c, 0.7f)});
+			pos.push_back({u * 300.f, w * (s >= 0.f ? 1.f : -1.f) * std::pow(std::fabs(s), 0.6f), rim - (rim + 28.f * (1.f - u * u)) * std::pow(std::max(0.f, c), 0.7f)});
 			uv.push_back({static_cast<float>(i) * 0.17f, static_cast<float>(j) * 0.2f});
 		}
 	}
