@@ -288,6 +288,10 @@ void Places(Rig& r)
 			CHECKM(r.Touch(t.id, Verb::Asleep) && !g.prog.Rung(t.region), "%s rings too early", t.id.c_str());
 			g.prog.AwardBoss(GetRegion(t.region).bosses[0]); r.Run(0.2f);
 			CHECKM(r.Touch(t.id, Verb::Ring) && g.prog.Rung(t.region), "%s does not ring", t.id.c_str());
+			// The bells of the shore are counted without the one at Stillwater, which waits for all the others.
+			int others = 0; for (const Thing& b : r.world.things) { others += b.kind == ThingKind::RegionBell && FarShore(b.region) && b.region != Region::StillwaterReach ? 1 : 0; }
+			const std::string said = std::to_string(g.prog.FarBells()) + " of " + std::to_string(others) + " bells answer on this shore.";
+			CHECKM(r.Said(NoteKind::Title, said) > 0, "nobody says '%s' at %s", said.c_str(), t.id.c_str());
 		}
 	}
 	std::printf("  %d shrines, %d lookouts, %d notes\n", prayed, seen, notes);
@@ -339,7 +343,31 @@ void Folk(Rig& r)
 		seen += cast.Find(Cast::kThingKey + id) ? 1 : 0;
 	}
 	CHECKM(near_ > 60 && seen == near_, "in sight for %d of %d seconds", seen, near_);
+	// The lantern rafts are seen from the hills, more than a kilometre away, and do not go out while they drift off.
+	{
+		int off = 0, lost = 0;
+		r.Teleport(OnLand(-778.f, 3004.f)); r.Tick(); cast.Tick(1.f / 60.f, r.g);
+		for (const Game::Car& car : r.g.cars)
+		{
+			if (r.world.carriers[static_cast<size_t>(car.carrier)].id != "lantern-line") { continue; }
+			const float d = Dist2D(car.pos, r.g.stride.pos);
+			if (d > 155000.f) { continue; }
+			bool drawn = false;
+			for (const Model& m : cast.models) { drawn = drawn || (!m.gear && m.mesh == static_cast<int>(Piece::LanternRaft) && Dist2D(m.pos, car.pos) < 200.f); }
+			off += d > 70000.f ? 1 : 0; lost += drawn ? 0 : 1;
+		}
+		CHECKM(off > 0 && lost == 0, "%d rafts far off, %d of them not drawn", off, lost);
+	}
 	for (const auto& l : heard) { CHECKM(l.second.size() == 1, "said in %zu lands: %s", l.second.size(), l.first.c_str()); }
+	// A deer crosses a hump on its hooves, near her and far from her, and not through the hill.
+	const size_t deer = static_cast<size_t>(r.world.ThingIndex("deer-01")); const Vec3 lawn = r.world.things[deer].path[0];
+	for (const float away : {20.f, 72.f})
+	{
+		r.Teleport(OnLand(lawn.x / kM, lawn.y / kM - away));
+		float low = 0.f, high = 0.f;
+		for (int i = 0; i < 60 * 45; ++i) { r.Tick(); if (i % 6 == 0) { const Vec3 at = r.g.ThingPos(deer); const float h = World::Height(at.x, at.y); low = std::min(low, at.z - h); high = std::max(high, at.z - h); } }
+		CHECKM(low > -25.f && high < 45.f, "the deer walks %.0f cm in the ground and %.0f cm over it, seen from %.0f m", -low, high, away);
+	}
 }
 } // namespace
 

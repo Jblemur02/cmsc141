@@ -125,9 +125,9 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	duel.Rest();
 	duel.hero.heals += quests.ExtraHeals();
 	duel.hero.act = Act::Free;
-	// Where nothing holds her up any more she wakes at the shrine she rested at, and not at the far end of the world.
+	// Where nothing holds him up any more, or where a wall has come to stand since, he wakes at the shrine he rested at, and not at the far end of the world.
 	Vec3 at = prog.safe; float yaw = prog.safeYaw;
-	if (probe->Ground(at + Vec3(0.f, 0.f, 80.f), 400.f) < -1e8f && !AtRest(at, yaw)) { at = world->start; yaw = world->startYaw; }
+	if ((probe->Ground(at + Vec3(0.f, 0.f, 80.f), 400.f) < -1e8f || !probe->Free(at + Vec3(0.f, 0.f, 30.f), 14.f, 70.f)) && !AtRest(at, yaw)) { at = world->start; yaw = world->startYaw; }
 	Place(at, yaw);
 	PlaceFolk(true);
 	phase = Phase::Play; phaseT = 0.f;
@@ -634,6 +634,8 @@ Vec3 Game::ThingPos(size_t i) const
 	Vec3 p = ThingWay(i);
 	const Thing& t = world->things[i];
 	if (t.path.size() < 2 || (t.id == "blind-spirit" && quests.spiritOut)) { return p; }
+	// The way runs straight from end to end, so a hump between them would swallow whoever crosses it.
+	p.z = std::max(p.z, World::Height(p.x, p.y));
 	const float z = Dist2D(p, stride.pos) < 6000.f ? probe->Ground(p + Vec3(0.f, 0.f, 160.f), 500.f) : -1e9f;
 	if (z > -1e8f) { p.z = z; }
 	return p;
@@ -763,7 +765,7 @@ void Game::Interact()
 	case Verb::Survey: prog.lookouts.insert(t.id); GiveXp(100, t.name.c_str()); Say(NoteKind::Toast, "Map updated", "The land around this lookout is drawn."); wantSave = true; break;
 	case Verb::Ring:
 		prog.bells |= 1u << static_cast<int>(t.region);
-		Say(NoteKind::Title, t.name, FarShore(t.region) ? (prog.FarBells() < 5 ? std::to_string(prog.FarBells()) + " of 5 bells answer on this shore." : "It can be heard across the strait.") : prog.OuterBells() < 5 ? std::to_string(prog.OuterBells()) + " of 5 bells answer." : "It can be heard across the river.");
+		Say(NoteKind::Title, t.name, FarShore(t.region) ? (prog.FarBells() < kShoreRegions - 1 ? std::to_string(prog.FarBells()) + " of " + std::to_string(kShoreRegions - 1) + " bells answer on this shore." : "It can be heard across the strait.") : prog.OuterBells() < kShoreRegions - 1 ? std::to_string(prog.OuterBells()) + " of " + std::to_string(kShoreRegions - 1) + " bells answer." : "It can be heard across the river.");
 		GiveXp(200, "Bell restored");
 		quests.BellRung();
 		ApplyWorld();

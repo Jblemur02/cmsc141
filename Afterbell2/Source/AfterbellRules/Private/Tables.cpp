@@ -177,7 +177,7 @@ std::vector<WeaponDef> MakeWeapons()
 		{{"Plumb Line", "Reach grows by 12%", ModEffect::Reach, 1.12f},
 			{"Capstone", "Finishers deal 18% more", ModEffect::FinisherDamage, 1.18f}}, "stone", 45.f, 2});
 	w.push_back({"oar_of_night", "Oar of Night", "Return Tide", "The Ferryman's oar. It remembers where you stood, and can put you back once.",
-		"Rewind eight metres and land the returning cut", 1, "Far Shore",
+		"Rewind eight meters and land the returning cut", 1, "Far Shore",
 		{Mv("oar_l1", Clip::SlashR, 0.64f, 0.40f, 0.37f, 70.f, {Arc(0.19f, 0.32f, 110.f, -90.f, 320.f, 26.f, 15.f)}),
 			Mv("oar_l2", Clip::SlashL, 0.62f, 0.39f, 0.36f, 70.f, {Arc(0.17f, 0.30f, -110.f, 90.f, 320.f, 27.f, 15.f)}),
 			Mv("oar_l3", Clip::Overhead, 0.88f, 0.66f, 0.54f, 120.f, {Arc(0.28f, 0.42f, 70.f, -70.f, 340.f, 40.f, 26.f, SF_Finisher, 320.f)})},

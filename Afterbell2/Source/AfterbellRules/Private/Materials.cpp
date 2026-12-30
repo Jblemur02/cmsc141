@@ -67,6 +67,7 @@ const MatDef& GetMat(Mat m)
 		{"RedRock", 0.300f, 0.140f, 0.075f, 0.90f, 0.f, 0.f, Pattern::Ground, 800.f, false},
 		{"Mud", 0.070f, 0.058f, 0.042f, 0.42f, 0.f, 0.f, Pattern::Ground, 400.f, false},
 		{"Blossom", 0.720f, 0.430f, 0.460f, 0.80f, 0.f, 0.f, Pattern::Foliage, 100.f, true},
+		{"Granite", 0.285f, 0.280f, 0.255f, 0.82f, 0.f, 0.f, Pattern::Ground, 260.f, false}, // hewn and carved stone, without joints
 	};
 	static_assert(sizeof(defs) / sizeof(defs[0]) == static_cast<size_t>(kMats));
 	return defs[static_cast<int>(m)];
@@ -75,9 +76,10 @@ const MatDef& GetMat(Mat m)
 const PaintDef& GetPaint(Mat m)
 {
 	// Sets named Plain, Cloth and Paper are mid grey, so their tints are about twice the colour they give.
+	// The pictures of laid stone are darker than the stone is meant to be, and rain darkens them again: without a tint, walls and gates come out black.
 	static const PaintDef defs[kMats] = {
 		{"Tile", 1.f, 1.f, 1.f}, {"Tile", 1.15f, 1.12f, 1.08f}, {"Timber", 1.f, 1.f, 1.f}, {"TimberRed", 1.f, 1.f, 1.f}, {"Plaster", 1.f, 1.f, 1.f}, {"Paper", 1.6f, 0.042f, 0.016f},
-		{"Blocks", 1.f, 1.f, 1.f}, {"BlocksMoss", 1.f, 1.f, 1.f}, {"BlocksDark", 1.f, 1.f, 1.f}, {"Slabs", 1.f, 1.f, 1.f},
+		{"Blocks", 1.45f, 1.42f, 1.38f}, {"BlocksMoss", 1.40f, 1.40f, 1.25f}, {"BlocksDark", 1.30f, 1.29f, 1.27f}, {"Slabs", 1.f, 1.f, 1.f},
 		{"Cloth", 0.42f, 0.035f, 0.030f}, {"Cloth", 0.030f, 0.300f, 0.290f}, {"Cloth", 0.82f, 0.72f, 0.56f}, {"Cloth", 0.10f, 0.16f, 0.30f},
 		{"Bronze", 1.f, 1.f, 1.f}, {"Plain", 1.45f, 0.95f, 0.34f}, {"Paper", 1.6f, 0.62f, 0.14f}, {"Earth", 1.f, 1.f, 1.f}, {"Grass", 1.f, 1.f, 1.f},
 		{"Leaves", 0.30f, 0.62f, 0.26f}, {"Leaves", 0.62f, 0.085f, 0.045f}, {"Bark", 1.f, 1.f, 1.f}, {"Bark", 1.8f, 1.8f, 1.75f},
@@ -88,7 +90,7 @@ const PaintDef& GetPaint(Mat m)
 		{"Cloth", 0.36f, 0.030f, 0.030f}, {"Plain", 0.11f, 0.095f, 0.090f}, {"Plain", 1.25f, 1.15f, 0.98f}, {"Plain", 1.0f, 1.02f, 1.06f}, {"Plain", 0.96f, 0.62f, 0.43f}, {"Cloth", 0.30f, 0.29f, 0.28f}, {"Bark", 2.2f, 1.9f, 1.5f},
 		{"Paper", 0.42f, 0.35f, 0.27f}, {"Paper", 1.5f, 0.016f, 0.007f}, {"Needles", 1.f, 1.f, 1.f}, {"Weeds", 1.f, 1.f, 1.f}, {"Plain", 2.f, 0.52f, 0.06f}, {"Plain", 0.16f, 1.24f, 1.8f},
 		{"Snow", 0.94f, 0.88f, 0.80f}, {"Earth", 2.1f, 1.30f, 0.85f}, {"Rock", 1.60f, 0.82f, 0.50f}, {"Earth", 0.60f, 0.64f, 0.66f},
-		{"Leaves", 1.25f, 0.78f, 0.82f},
+		{"Leaves", 1.25f, 0.78f, 0.82f}, {"Rock", 2.9f, 2.78f, 2.6f},
 	};
 	static_assert(sizeof(defs) / sizeof(defs[0]) == static_cast<size_t>(kMats));
 	return defs[static_cast<int>(m)];

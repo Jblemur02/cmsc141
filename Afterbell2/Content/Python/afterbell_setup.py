@@ -351,13 +351,28 @@ LAND = RIPPLE + """float2 Metres = UV * 5.0;
 float3 V = normalize(Toward);
 float4 Far = Texture2DSample(Noise, SHARED, Metres / 61.0);
 float4 Mid = Texture2DSample(Noise, SHARED, Metres / 13.0 + 0.37);
+// Taken from above, this noise would run down a rock wall in stripes. There it is taken from the side.
+float3 G = normalize(Normal);
+float Wall = saturate((0.86 - G.z) * 5.0);
+float4 Fold = 0.5;
+BRANCH if (Wall > 0.0)
+{
+  float2 Qx = float2(Here.y, -Here.z) / 100.0, Qy = float2(Here.x, -Here.z) / 100.0;
+  float Turned = saturate((abs(G.x) - abs(G.y)) * 4.0 + 0.5);
+  Far = lerp(Far, lerp(Texture2DSample(Noise, SHARED, Qy / 61.0), Texture2DSample(Noise, SHARED, Qx / 61.0), Turned), Wall);
+  Mid = lerp(Mid, lerp(Texture2DSample(Noise, SHARED, Qy / 13.0), Texture2DSample(Noise, SHARED, Qx / 13.0), Turned), Wall);
+  // Slow bends for the layers of the rock.
+  Fold = lerp(Texture2DSampleLevel(Noise, SHARED, Qy / 370.0, 4.0), Texture2DSampleLevel(Noise, SHARED, Qx / 370.0, 4.0), Turned);
+}
 float3 Weights = pow(max(Colour.rgb, 0.0), 2.2);
 // The vertices stand two metres apart. Noise frays the borders between them.
 float Fray = Mid.r * 0.45 + Mid.g * 0.25 + Far.b * 0.30 - 0.5;
 float Paved = Weights.r, Grass = saturate((Colour.g - 0.5 + Fray * 0.9) * 2.6 + 0.5), Rock = saturate((Colour.b - 0.5 - Fray * 0.9) * 3.0 + 0.5), Snow = saturate((Share - 0.5 + Fray * 0.9) * 4.0 + 0.5);
 Grass *= 1.0 - Paved;
 float Coast = saturate((170.0 - Here.z) / 60.0) * (1.0 - Paved);
-float Ash = saturate((520.0 - length(Here.xy / 100.0 - float2(380.0, -1260.0))) / 130.0);
+float Crater = length(Here.xy / 100.0 - float2(380.0, -1260.0)), Ash = saturate((520.0 - Crater) / 130.0);
+// The same ash falls thinner on the hills around. Bare green there would turn yellow in the orange light of the Ash Steps.
+float Dust = saturate((1120.0 - Crater) / 420.0) * 0.8;
 // Beyond the strait the same pictures carry other ground, by place: red desert, black quarry, mud under the reeds, and salt where there would be snow.
 // The shapes follow FarLand.cpp, which also gives the vertices their weights.
 float2 Spot = Here.xy / 100.0;
@@ -366,6 +381,20 @@ float Red = South * (1.0 - March), Black = South * March;
 float Reed = Beyond * saturate((Spot.x + 560.0) / 40.0) * saturate((740.0 - Spot.x) / 60.0) * saturate((3230.0 - Spot.y) / 60.0) * saturate((900.0 - Here.z) / 400.0);
 float Dune = Red * saturate((470.0 - length((Spot - float2(-1600.0, 2780.0)) * float2(0.9, 0.8))) / 60.0), Strand = Beyond * saturate((560.0 - length(Spot - float2(150.0, 5450.0))) / 40.0) * saturate((3060.0 - Here.z) / 40.0);
 float3 One = 1.0, Soil = lerp(lerp(lerp(One, float3(2.1, 1.30, 0.85), Red), float3(0.55, 0.52, 0.52), Black), float3(0.60, 0.64, 0.66), Reed), Cliff = lerp(lerp(One, float3(1.60, 0.82, 0.50), Red), float3(0.40, 0.38, 0.38), Black), Beach = lerp(One, float3(0.34, 0.33, 0.33), Black);
+// Whatever the vertices say, a wall is bare rock: earth and grass would smear on it.
+float Sheer = saturate((0.62 - G.z) * 6.0) * (1.0 - Paved);
+Rock = max(Rock, Sheer); Grass *= 1.0 - Sheer; Snow *= 1.0 - Sheer;
+// Rock lies in beds: a face, a ledge on top of it, and the shadow where the next bed rises. Broad beds show from afar, thin ones from near.
+float Climb = (Here.z + Here.x * 0.07 - Here.y * 0.05) / 100.0 + (Fold.r - 0.5) * 13.0 + (Far.r - 0.5) * 3.4 + (Mid.g - 0.5) * 0.9, Fine = saturate(1.5 - Depth / 24000.0);
+float2 Bed = float2(Climb / 17.0 + 0.42 * sin(Climb * 0.13), Climb / 3.1 + Fold.g * 2.0), Lies = frac(Bed), Part = float2(1.0, Fine) * Wall * Rock * (1.0 - 0.7 * Black);
+float2 Shelf = smoothstep(float2(0.70, 0.66), float2(0.82, 0.86), Lies) * Part, Foot = (1.0 - smoothstep(float2(0.0, 0.0), float2(0.16, 0.22), Lies)) * Part;
+float2 Tone = frac(sin(floor(Bed) * float2(12.9898, 78.233)) * 43758.5453);
+float Beds = lerp(1.0, lerp(0.80, 1.20, Tone.x) * lerp(1.0, lerp(0.88, 1.12, Tone.y), Fine), Part.x) * (1.0 - 0.42 * Foot.x) * (1.0 - 0.30 * Foot.y) * (1.0 + 0.22 * Shelf.x);
+// Snow stays on the ledges of the high mountains, and grass on those of the low ones.
+float Cold = saturate((Here.z / 100.0 - 240.0 - (Far.b - 0.5) * 60.0) / 14.0) * (1.0 - Beyond) * (1.0 - Ash);
+float Held = max(Shelf.x, Shelf.y * 0.45) * saturate(Fold.b * 1.8 + Tone.x * 1.1 - 1.0 + (Far.g - 0.5) * 1.6 + (Mid.r - 0.5) * 0.8) * saturate((G.z - 0.08) * 6.0);
+float White = Cold * saturate(Held * 1.7 - 0.25), Green = (1.0 - Cold) * (1.0 - Red) * (1.0 - Black) * (1.0 - Ash) * saturate(Held * 1.5 - 0.3) * saturate(Far.g * 3.0 - 0.9);
+Snow = max(Snow, White); Grass = max(Grass, Green); Rock *= 1.0 - max(White, Green);
 Coast = max(Coast * (1.0 - Reed) * (1.0 - Beyond * Snow), max(Dune, Strand) * (1.0 - Grass) * (1.0 - Paved));
 float2 A = Metres / 6.0;
 float Close = saturate(1.0 - Depth / 2600.0);
@@ -391,13 +420,16 @@ C5 *= lerp(One, float3(0.94, 0.88, 0.80), Beyond);
 float3 C6 = Texture2DSample(SandC, SHARED, E).rgb, M6 = Texture2DSample(SandM, SHARED, E).rgb; float2 N6 = UnpackNormalMap(Texture2DSample(SandN, SHARED, E)).xy;
 C6 *= Beach;
 // Rock faces are painted from the side as well, so cliffs do not smear.
-float3 G = normalize(Normal), Face = pow(abs(G), 4.0); Face /= Face.x + Face.y + Face.z;
+float3 Face = pow(abs(G), 4.0); Face /= Face.x + Face.y + Face.z;
 float2 Px = float2(Here.y, -Here.z) / 800.0, Py = float2(Here.x, -Here.z) / 800.0, Pz = Metres / 8.0;
 float3 C4 = Texture2DSample(RockC, SHARED, Px).rgb * Face.x + Texture2DSample(RockC, SHARED, Py).rgb * Face.y + Texture2DSample(RockC, SHARED, Pz).rgb * Face.z;
 C4 *= Cliff;
 float3 M4 = Texture2DSample(RockM, SHARED, Px).rgb * Face.x + Texture2DSample(RockM, SHARED, Py).rgb * Face.y + Texture2DSample(RockM, SHARED, Pz).rgb * Face.z;
 float2 Nx = UnpackNormalMap(Texture2DSample(RockN, SHARED, Px)).xy, Ny = UnpackNormalMap(Texture2DSample(RockN, SHARED, Py)).xy, Nz = UnpackNormalMap(Texture2DSample(RockN, SHARED, Pz)).xy;
 float3 Turn4 = float3(0, Nx.x, -Nx.y) * Face.x + float3(Ny.x, 0, -Ny.y) * Face.y + float3(Nz, 0) * Face.z;
+// A ledge looks up, and the face below it out.
+C4 *= Beds;
+Turn4 += float3(0, 0, 1.2) * max(Shelf.x, Shelf.y * 0.8) + float3(G.xy, 0) * (0.45 * Part.x);
 // Worn streets lose their stones to mud in places, and grass gives way to earth.
 float Lost = saturate((Far.g * 0.6 + Mid.r * 0.55 - 0.66) * 7.0);
 float W1 = Paved * (1.0 - Lost * 0.92), W3 = Grass * saturate(1.25 - Lost * 0.7), W4 = Rock, W5 = Snow, W6 = Coast * 1.4, W2 = max(0.0, 1.0 - Paved - Grass - Rock - Snow) + Paved * Lost + Grass * Lost * 0.5;
@@ -413,12 +445,13 @@ float Off = saturate((Depth - 2500.0) / 9000.0);
 BRANCH if (Off > 0.0)
 {
   float3 Big = Texture2DSample(RockC, SHARED, Px * 0.23).rgb * Face.x + Texture2DSample(RockC, SHARED, Py * 0.23).rgb * Face.y + Texture2DSample(RockC, SHARED, Pz * 0.23).rgb * Face.z;
-  Big *= Cliff;
+  Big *= Cliff * Beds;
   float3 Turf = Texture2DSample(GrassC, SHARED, E * 0.19).rgb * float3(0.90, 1.12, 0.72);
   C = lerp(C, C1 * W1 + C2 * W2 + Turf * W3 + (Big * 0.7 + C4 * 0.3) * W4 + C5 * W5 + C6 * W6, Off * 0.85);
 }
 C *= lerp(0.72, 1.22, Far.r) * lerp(0.86, 1.12, Mid.g);
-C = lerp(C, dot(C, float3(0.3, 0.6, 0.1)) * float3(0.42, 0.37, 0.36), Ash * (1.0 - W5));
+C = lerp(C, dot(C, float3(0.3, 0.6, 0.1)) * float3(0.86, 0.84, 0.86), Dust * (1.0 - W5));
+C = lerp(C, dot(C, float3(0.3, 0.6, 0.1)) * lerp(0.42, 0.50, Dust) * float3(1.0, 0.88, 0.86), Ash * (1.0 - W5));
 float Soaked = max(Wet, Reed * W2 * 0.8) * (1.0 - W5) * (1.0 - W3 * 0.55) * saturate(G.z * 1.3);
 float Pool = Puddle * saturate((G.z - 0.955) * 40.0) * (W1 + W2) * saturate((Mid.b * 0.75 + Far.b * 0.85 - 0.60 - M.b * 0.8) * 8.0);
 float2 Rings = 0;

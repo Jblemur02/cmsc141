@@ -45,6 +45,7 @@ static void Quests(Rig& r, bool walkAll)
 			const Vec3 at = path[std::min(i, path.size() - 1)];
 			if (r.Foes()) { r.Clear(120.f); continue; }
 			if (Dist2D(g.stride.pos, at) > 150.f && !r.Walk(at, 30.f, 120.f)) { ++i; continue; }
+			if (g.prompt.verb != Verb::Whistle && i + 1 < path.size()) { ++i; r.Tick(); continue; } // someone stands here to be spoken to: whistle a few steps further on
 			r.Press(Verb::Whistle);
 			for (int k = 0; k < 400 && Dist2D(g.quests.spirit, at) > 300.f && g.quests.calling > 0.f; ++k) { r.Tick(); }
 			if (Dist2D(g.quests.spirit, at) < 420.f) { i += 14; }
@@ -89,7 +90,7 @@ static void Quests(Rig& r, bool walkAll)
 	const std::vector<Stop> stops = g.Stops();
 	CHECKM(stops.size() == 4, "%zu stops", stops.size());
 	// A fight can lead her under a roof with a foe on it, whom nobody here can reach. Then she goes back to the stop, out of its sight.
-	for (const Stop& s : stops) { const Vec3 here = g.stride.pos; r.Clear(60.f); if (Dist2D(here, g.stride.pos) > 1000.f) { r.Teleport(here); } r.Run(5.f); CHECKM(g.Travel(s.id), "cannot travel to %s", s.id); r.Tick(); r.Run(1.f); CHECKM(g.stride.grounded && Dist2D(g.stride.pos, s.pos) < 700.f, "%s drops you %.0f cm away", s.id, Dist2D(g.stride.pos, s.pos)); }
+	for (const Stop& s : stops) { const Vec3 here = g.stride.pos; r.Clear(60.f); if (Dist2D(here, g.stride.pos) > 1000.f) { r.Teleport(here); } r.Run(6.f); CHECKM(g.Travel(s.id), "cannot travel to %s", s.id); r.Tick(); r.Run(1.f); CHECKM(g.stride.grounded && Dist2D(g.stride.pos, s.pos) < 700.f, "%s drops you %.0f cm away", s.id, Dist2D(g.stride.pos, s.pos)); }
 	const int xp = g.prog.level * 100000 + g.prog.xp;
 	g.quests.Start("three-cats"); r.Touch("asha", Verb::Talk); r.Run(0.5f);
 	CHECK(g.prog.level * 100000 + g.prog.xp == xp);
@@ -128,7 +129,7 @@ int main(int argc, char** argv)
 			for (const Ability a : {Ability::DrawCut, Ability::Lantern, Ability::Sidewinder, Ability::ReturnStroke, Ability::SecondBreath, Ability::BlueShift, Ability::ThreadStep, Ability::CloudWalk, Ability::LastWord}) { if (!g.book.Has(a) && g.book.CheapestRoute(g.graph.NodeOf(a), g.prog.BossCount()).legal && g.book.CheapestRoute(g.graph.NodeOf(a), g.prog.BossCount()).Cost() <= g.Unspent()) { g.BuyRoute(g.graph.NodeOf(a)); } }
 			r.Run(5.f);
 			const int reg = static_cast<int>(GetBoss(b).region);
-			if (!g.prog.Rung(static_cast<Region>(reg))) { CHECKM(r.Touch(bells[reg], Verb::Ring), "cannot ring %s", bells[reg]); }
+			if (!g.prog.Rung(static_cast<Region>(reg))) { CHECKM(r.Touch(bells[reg], Verb::Ring), "cannot ring %s", bells[reg]); const int n = g.prog.OuterBells(); CHECKM(r.Said(NoteKind::Title, n < 5 ? std::to_string(n) + " of 5 bells answer." : "It can be heard across the river.") == 1, "bell %d is not counted", n); }
 			CHECK(Reload(r));
 		}
 		CHECKM(g.book.Has(Ability::ThreadStep) && g.book.Has(Ability::CloudWalk), "flight should be affordable by six victories");

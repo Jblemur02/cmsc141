@@ -339,9 +339,10 @@ void Maker::Crownreach()
 	Person("sen", "Sen, grandmother", -40.f, -98.f, 2, "Your sister used to steal my plums. I left the window open tonight.");
 	for (int i = 0; i < 44; ++i)
 	{
-		// Residents walk loops on real streets.
-		static constexpr float lanes[6] = {-2.6f, 2.8f, -45.f, -120.f, 130.f, 84.f};
-		const float x = lanes[i % 6], y0 = -86.f + 5.1f * static_cast<float>(i), y1 = Clamp(y0 + 24.f + static_cast<float>(i % 5) * 7.f, -90.f, 134.f);
+		// Residents walk loops on real streets, inside the lamps and round the carts and the trial stone.
+		static constexpr float lanes[6] = {-2.6f, 2.2f, -45.f, -120.f, 130.f, 81.f};
+		const float aside = i == 2 ? 0.8f : i == 6 || i == 36 ? 1.6f : i == 13 || i == 19 ? -1.8f : 0.f;
+		const float x = lanes[i % 6] + aside, y0 = -86.f + 5.1f * static_cast<float>(i), y1 = Clamp(y0 + 24.f + static_cast<float>(i % 5) * 7.f, -90.f, 134.f);
 		char id[24];
 		std::snprintf(id, sizeof(id), "crowd-%02d", i);
 		Thing& t = w.AddThing(ThingKind::Resident, id, i % 11 == 10 ? "Street cat" : "Resident", Region::Crownreach, OnLand(x, Clamp(y0, -90.f, 130.f)), 90.f);
@@ -373,7 +374,7 @@ void Maker::Cedar()
 	keep = {{215.f, 285.f, 870.f, 930.f}, {305.f, 375.f, 978.f, 1042.f}, {98.f, 162.f, 1008.f, 1072.f}};
 	Travel("shrine-cedar", "Cedar Shrine", 250.f, 886.f, 180.f);
 	Bell("bell-cedar", "Bell of the Vale", 272.f, 918.f);
-	w.Put(Piece::TeaHouse, 226.f, 916.f, 90.f); w.Put(Piece::HouseLow, 262.f, 860.f, 180.f); w.Put(Piece::HouseLow, 238.f, 858.f, 0.f); w.Put(Piece::Pagoda, 292.f, 878.f, 180.f);
+	w.Put(Piece::TeaHouse, 226.f, 916.f, 90.f); w.Put(Piece::HouseLow, 262.f, 860.f, 180.f); w.Put(Piece::HouseLow, 223.f, 861.f, 0.f); w.Put(Piece::Pagoda, 292.f, 878.f, 180.f);
 	for (int i = 0; i < 7; ++i) { const float t = static_cast<float>(i); w.Put(Piece::Torii, 250.f + 12.f * t, 932.f + 9.5f * t, 38.f); }
 	for (int i = 0; i < 6; ++i) { const float t = static_cast<float>(i); w.Put(Piece::Torii, 232.f - 14.f * t, 936.f + 15.f * t, 133.f); }
 
@@ -405,7 +406,8 @@ void Maker::Cedar()
 	Person("orla", "Orla, miller", 214.f, 662.f, 3, "The rope over the gorge gave way. Bring me the hook from the crag and I will string it again.");
 	Person("hunter", "Vale hunter", 246.f, 872.f, 4, "There is a hound out there with nine bells on its collar. Follow fresh prints and end it.");
 	Person("cedar-monk", "Cedar monk", 256.f, 910.f, 2, "The king charges what it hates. Stand before a dead tree and be hated.");
-	for (int i = 0; i < 8; ++i) { char id[24]; std::snprintf(id, sizeof(id), "deer-%02d", i); Thing& t = w.AddThing(ThingKind::Resident, id, "Deer", w.building, OnLand(200.f + 24.f * static_cast<float>(i), 770.f + 12.f * static_cast<float>(i % 3)), 0.f); t.look = 21; t.reach = 0.f; t.path = {t.pos, OnLand(210.f + 24.f * static_cast<float>(i), 800.f)}; }
+	constexpr float past[8] = {0.f, 0.f, 0.f, 0.8f, 8.7f, -0.8f, 0.3f, 0.f}; // round a cedar here and a crag there
+	for (int i = 0; i < 8; ++i) { char id[24]; std::snprintf(id, sizeof(id), "deer-%02d", i); Thing& t = w.AddThing(ThingKind::Resident, id, "Deer", w.building, OnLand(200.f + 24.f * static_cast<float>(i) + past[i], 770.f + 12.f * static_cast<float>(i % 3)), 0.f); t.look = 21; t.reach = 0.f; t.path = {t.pos, OnLand(210.f + 24.f * static_cast<float>(i) + past[i], 800.f)}; }
 	Thing& blind = w.AddThing(ThingKind::LostSpirit, "blind-spirit", "Blind spirit", w.building, OnLand(196.f, 760.f), 0.f, "guide");
 	blind.path = {OnLand(250.f, 880.f)};
 	w.AddThing(ThingKind::Relic, "mill-hook", "Iron rope hook", w.building, OnLand(158.f, 962.f), 0.f, "hook");
@@ -480,7 +482,7 @@ void Maker::Harbor()
 	Person("mara", "Mara, dockmaster", -1236.f, 214.f, 3, "Light the five tide lamps while the water is out. When the sea comes back it takes the flame.");
 	Person("net-mender", "Net mender", -1222.f, 206.f, 2, "Three name boards are still out there on the wrecks. The families would pay to bury something.");
 	Person("harbor-boy", "Harbor boy", -1210.f, 246.f, 5, "She has six arms! Three pairs! Break one pair before she throws again.");
-	for (int i = 0; i < 9; ++i) { char id[24]; std::snprintf(id, sizeof(id), "dockhand-%02d", i); Thing& t = w.AddThing(ThingKind::Resident, id, i % 4 == 3 ? "Gull" : "Dockhand", w.building, OnLand(-1200.f - 6.f * static_cast<float>(i), 204.f + 5.f * static_cast<float>(i)), 0.f); t.look = i % 4 == 3 ? 22 : i % 6; t.path = {t.pos, t.pos + Vec3(0.f, 1600.f, 0.f)}; t.path[1].z = World::Height(t.path[1].x, t.path[1].y); t.reach = 160.f; }
+	for (int i = 0; i < 9; ++i) { char id[24]; std::snprintf(id, sizeof(id), "dockhand-%02d", i); Thing& t = w.AddThing(ThingKind::Resident, id, i % 4 == 3 ? "Gull" : "Dockhand", w.building, OnLand(-1200.f - 6.f * static_cast<float>(i) + (i == 4 ? 3.2f : i == 5 ? -1.2f : 0.f), 204.f + 5.f * static_cast<float>(i)), 0.f); t.look = i % 4 == 3 ? 22 : i % 6; t.path = {t.pos, t.pos + Vec3(0.f, 1600.f, 0.f)}; t.path[1].z = World::Height(t.path[1].x, t.path[1].y); t.reach = 160.f; }
 	const Vec3 boards[3] = {OnLand(-1312.f, 232.f), Vec3(-1398.f, 214.2f, 1.66f) * kM, OnLand(-1318.f, 284.f)};
 	for (int i = 0; i < 3; ++i) { char id[16]; std::snprintf(id, sizeof(id), "board-%d", i + 1); w.AddThing(ThingKind::Relic, id, "Ship's name board", w.building, boards[i], 0.f, "board"); }
 	Discovery("note-harbor", "Water line", OnLand(-1240.f, 300.f), "Salt marks the fortress wall in rings. The highest is fresh.");
@@ -500,7 +502,7 @@ void Maker::Ash()
 	w.building = Region::AshSteps;
 	keep = {{270.f, 440.f, -1235.f, -1065.f}, {400.f, 462.f, -1292.f, -1228.f}, {205.f, 266.f, -1264.f, -1204.f}};
 	Travel("shrine-ash", "Cinder Shrine", 350.f, -1126.f, 90.f);
-	Bell("bell-ash", "Bell of the Ash Steps", 326.f, -1142.f);
+	Bell("bell-ash", "Bell of the Ash Steps", 322.f, -1134.f);
 	// Stepped city: retaining blocks climb away from the plaza, joined by stairs.
 	for (int i = 0; i < 4; ++i)
 	{
@@ -509,7 +511,8 @@ void Maker::Ash()
 		{
 			const float y = -1180.f + 21.f * static_cast<float>(k);
 			const Vec3 at((x + 6.f) * kM, y * kM, (120.f + up) * kM);
-			w.PutAt(Piece::Terrace, at, 0.f, {1.f, 1.f, 1.f});
+			w.PutAt(Piece::Terrace, at, 0.f, {1.f, 1.05f, 1.f}); // side by side without a slot to fall into
+			if (i > 1) { w.PutAt(Piece::Terrace, at - Vec3(0.f, 0.f, 900.f), 0.f, {1.f, 1.05f, 1.f}); } // the ground stays level while the steps climb: the upper ones stand on a second block
 			if (k != 1) { w.PutAt(k == 0 ? (i % 2 ? Piece::HouseTall : Piece::HouseTower) : Piece::HouseLow, at + Vec3(280.f, k == 0 ? -250.f : 280.f, -30.f), 180.f); }
 			else { w.PutAt(Piece::LanternPost, at + Vec3(-300.f, 480.f, 0.f), 0.f); }
 		}
@@ -565,7 +568,7 @@ void Maker::Ash()
 	Person("ash-widow", "Soot-marked widow", 366.f, -1140.f, 2, "The Saint floods his own floor when the vents stay shut. Break a vent before it climbs to your knees.");
 	const float ev[4][2] = {{290.f, -1168.f}, {336.f, -1190.f}, {380.f, -1108.f}, {286.f, -1116.f}};
 	for (int i = 0; i < 4; ++i) { char id[16]; std::snprintf(id, sizeof(id), "evacuee-%d", i + 1); Thing& t = w.AddThing(ThingKind::Evacuee, id, "Trapped worker", w.building, OnLand(ev[i][0], ev[i][1]), 0.f, "Go? Go where? ...The shrine. Yes."); t.path = {OnLand(352.f, -1120.f)}; t.look = i; }
-	for (int i = 0; i < 6; ++i) { char id[24]; std::snprintf(id, sizeof(id), "miner-%02d", i); Thing& t = w.AddThing(ThingKind::Resident, id, "Miner", w.building, OnLand(334.f + 7.f * static_cast<float>(i), -1146.f + 3.f * static_cast<float>(i % 3)), 0.f); t.look = i % 6; t.path = {t.pos, OnLand(334.f + 7.f * static_cast<float>(i), -1130.f)}; t.reach = 160.f; }
+	for (int i = 0; i < 6; ++i) { char id[24]; std::snprintf(id, sizeof(id), "miner-%02d", i); const float x = i == 5 ? 358.5f : 334.f + 7.f * static_cast<float>(i); Thing& t = w.AddThing(ThingKind::Resident, id, "Miner", w.building, OnLand(x, -1146.f + 3.f * static_cast<float>(i % 3)), 0.f); t.look = i % 6; t.path = {t.pos, OnLand(x, -1130.f)}; t.reach = 160.f; }
 	Discovery("note-ash", "A sealed ledger", OnLand(312.f, -1130.f), "Ore out, coin in, names struck through. The last page lists the furnaces as staff.");
 
 	Fight("ash-road", "Ash road raiders", OnLand(110.f, -600.f), {Foe::Halberdier, Foe::Slinger, Foe::Watchman}, 16.f);
@@ -589,8 +592,16 @@ void Maker::White()
 	w.Put(Piece::Monastery, 1662.f, -190.f, 180.f, -1.2f);
 	SetArena(Boss::MuteChoir, 1625.f, -190.f, 20.f, 180.f, 1592.f, -204.f);
 	for (const float s : {-1.f, 1.f}) { for (int i = 0; i < 3; ++i) { w.Put(Piece::Lamp, 1608.f + 14.f * static_cast<float>(i), -190.f + s * 23.f); } }
-	w.Put(Piece::Pagoda, 1530.f, -212.f, 200.f); w.Put(Piece::TeaHouse, 1536.f, -280.f, 90.f); w.Put(Piece::HouseTall, 1470.f, -278.f, 0.f); w.Put(Piece::HouseLow, 1466.f, -262.f, 0.f); w.Put(Piece::HouseLow, 1510.f, -298.f, 90.f); w.Put(Piece::HouseTower, 1490.f, -298.f, 90.f);
-	for (int i = 0; i < 30; ++i) { const float a = rng.R(0.f, 360.f), d = rng.R(20.f, 62.f); const float x = 1500.f + d * std::cos(a * kDeg), y = -250.f + d * std::sin(a * kDeg); if (std::fabs(x - 1500.f) > 9.f && std::fabs(y + 250.f) > 6.f) { w.Put(Piece::SnowDrift, x, y, a, -0.1f, {rng.R(0.6f, 1.4f), 1.f, rng.R(0.5f, 1.f)}); } }
+	w.Put(Piece::Pagoda, 1530.f, -212.f, 200.f); w.Put(Piece::TeaHouse, 1536.f, -280.f, 90.f); w.Put(Piece::HouseTall, 1473.f, -299.f, 137.f); w.Put(Piece::HouseLow, 1466.f, -262.f, 0.f); w.Put(Piece::HouseLow, 1510.f, -298.f, 90.f); w.Put(Piece::HouseTower, 1490.f, -298.f, 90.f);
+	for (int i = 0; i < 30; ++i)
+	{
+		const float a = rng.R(0.f, 360.f), d = rng.R(20.f, 62.f);
+		Vec3 p = Vec3(1500.f, -250.f, 0.f) * kM + YawDir(a) * (d * kM);
+		if (std::fabs(p.x / kM - 1500.f) <= 9.f || std::fabs(p.y / kM + 250.f) <= 6.f) { continue; }
+		// The village keeps its roads open: whatever the wind lays there is cleared to the side.
+		for (const std::vector<Vec3>& r : w.roads) { for (size_t k = 0; k + 1 < r.size(); ++k) { Vec3 on, b; const float off = SegSeg(Flat(r[k]), Flat(r[k + 1]), p, p, on, b); if (off < 3.5f * kM && off > 1.f) { p = on + (p - on) * (6.f * kM / off); } } }
+		w.Put(Piece::SnowDrift, p.x / kM, p.y / kM, a, -0.1f, {rng.R(0.6f, 1.4f), 1.f, rng.R(0.5f, 1.f)});
+	}
 	const float crag[5][3] = {{1560.f, -350.f, 40.f}, {1400.f, -170.f, 160.f}, {1690.f, -280.f, 210.f}, {1580.f, -110.f, 300.f}, {1350.f, -320.f, 90.f}};
 	for (int i = 0; i < 5; ++i)
 	{
@@ -664,15 +675,21 @@ void Maker::Court()
 
 	// Below: the broken aqueduct and the winches that raise the bridge.
 	Travel("shrine-court", "Aqueduct Shrine", 940.f, 654.f, -90.f);
-	Bell("bell-court", "Bell under the Court", 922.f, 652.f);
-	const float winch[3][3] = {{926.f, 622.f, 40.f}, {956.f, 620.f, 130.f}, {972.f, 652.f, 200.f}};
+	Bell("bell-court", "Bell under the Court", 922.f, 663.f);
+	const float winch[3][3] = {{926.f, 622.f, 40.f}, {951.7f, 616.6f, 130.f}, {972.f, 652.f, 200.f}};
 	for (int i = 0; i < 3; ++i) { char id[16]; std::snprintf(id, sizeof(id), "winch-%d", i + 1); w.Put(Piece::Winch, winch[i][0], winch[i][1], winch[i][2], 0.f, {1.2f, 1.2f, 1.2f}); w.AddThing(ThingKind::Winch, id, "Bridge winch", w.building, OnLand(winch[i][0], winch[i][1] + 1.9f), winch[i][2]); }
 	for (int i = 0; i < 16; ++i)
 	{
 		const float x = 620.f + 40.f * static_cast<float>(i), g = World::Height(x * kM, 566.f * kM) / kM;
 		if (g > 172.f || g < 96.f || i == 5 || i == 9 || i == 10) { continue; }
 		w.PutAt(Piece::Aqueduct, At(x, 566.f, 146.f), 0.f);
-		if (g < 142.f) { w.PutAt(Piece::Terrace, At(x - 17.f, 566.f, 143.f), 0.f, {0.36f, 0.32f, (143.f - g + 4.f) / 9.f}); }
+		if (g < 142.f)
+		{
+			// The pillar stands 17 m from the middle of its span, and its foot reaches the lowest ground below it.
+			float low = g;
+			for (int k = 0; k < 9; ++k) { low = std::min(low, World::Height((x - 17.f + 3.6f * static_cast<float>(k / 3 - 1)) * kM, (566.f + 3.2f * static_cast<float>(k % 3 - 1)) * kM) / kM); }
+			w.PutAt(Piece::Terrace, At(x - 17.f, 566.f, 143.f), 0.f, {0.36f, 0.32f, (143.f - low + 4.f) / 9.f});
+		}
 	}
 	w.Put(Piece::ArchRuin, 958.f, 664.f, 30.f); w.Put(Piece::ArchRuin, 916.f, 634.f, 100.f); w.Put(Piece::HouseLow, 968.f, 636.f, 150.f);
 	Look("look-court", "Bridge Head", At(1062.f, 906.f, 298.f));

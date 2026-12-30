@@ -178,7 +178,7 @@ void Screens::SkillsPage(float dt, Game& g)
 	canvas.Box(px, 92.f, panel, 988.f, Ink{0.045f, 0.07f, 0.078f, 0.98f});
 	canvas.Text(tx, 112.f, 54.f, Num(points), points > 0 ? kSky : kPaper, Align::Left, Face::Title);
 	canvas.Text(tx + 24.f + canvas.Measure(Num(points), 54.f, Face::Title), 136.f, 24.f, points == 1 ? "point to spend" : "points to spend", kDim);
-	canvas.Text(tx, 184.f, 23.f, Num(g.book.Count()) + " of 600 learned", kDim);
+	canvas.Text(tx, 184.f, 23.f, Num(g.book.Count()) + " of " + Num(static_cast<int>(g.graph.Nodes().size())) + " learned", kDim);
 	float y = 236.f;
 	if (node >= 0)
 	{

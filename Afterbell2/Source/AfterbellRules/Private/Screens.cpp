@@ -349,15 +349,15 @@ void Screens::SystemPage(Game& g)
 	const auto line = [&](const char* a, const std::string& b) { canvas.Text(x + 36.f, ty, 25.f, a, kDim); canvas.Text(x + pw - 36.f, ty, 25.f, b, kPaper, Align::Right, Face::Bold); ty += 44.f; };
 	line("Time played", Num(static_cast<int>(g.prog.seconds / 3600.0)) + " h " + Num(static_cast<int>(g.prog.seconds / 60.0) % 60) + " min");
 	line("Level", Num(g.prog.level) + (g.prog.level < kMaxLevel ? "   (" + Num(g.prog.xp) + " of " + Num(g.XpNext()) + " to the next)" : ""));
-	line("Skills learned", Num(g.book.Count()) + " of 600   (" + Num(g.Unspent()) + " to spend)");
-	line("Trophies", Num(g.prog.BossCount()) + (g.prog.bosses >> kShoreBosses ? " of 24" : " of 12"));
+	line("Skills learned", Num(g.book.Count()) + " of " + Num(static_cast<int>(g.graph.Nodes().size())) + "   (" + Num(g.Unspent()) + " to spend)");
+	line("Trophies", Num(g.prog.BossCount()) + " of " + Num(kBosses));
 	int rung = 0; for (int i = 0; i < kRegions; ++i) { rung += g.prog.Rung(static_cast<Region>(i)) ? 1 : 0; }
-	line("Bells rung", Num(rung) + (g.prog.Has(Boss::GateSculptor) ? " of 12" : " of 6"));
+	line("Bells rung", Num(rung) + " of " + Num(kRegions));
 	line("Hidden shrines", Num(static_cast<int>(g.prog.hidden.size())) + " of " + Num(kHiddenShrines));
 	int done = 0; for (const QuestDef& d : g.quests.defs) { done += g.quests.Done(d.id) ? 1 : 0; }
 	line("Quests finished", Num(done) + " of " + Num(static_cast<int>(g.quests.defs.size())));
 	int mastered = 0; for (int i = 0; i < kWeapons; ++i) { mastered += g.prog.mastery[i].Done(static_cast<Weapon>(i)) ? 1 : 0; }
-	line("Weapons mastered", Num(mastered) + " of 13");
+	line("Weapons mastered", Num(mastered) + " of " + Num(kWeapons));
 	line("Deaths", Num(g.prog.deaths));
 	Hint(in->gamepad ? "B resumes" : "Esc resumes");
 }
@@ -473,7 +473,7 @@ void Screens::ShrinePage(Game& g)
 	if (row(2, "Trophies and loadout", std::string(GetWeapon(g.duel.hero.slots[0]).name))) { Open(Page::Trophies); return; }
 	if (row(3, "Spirit arts")) { Open(Page::Arts); return; }
 	if (row(4, "Travel", Num(static_cast<int>(g.Stops().size())) + " places")) { Open(Page::Travel); return; }
-	if (row(5, "Face a boss again", Num(g.prog.BossCount()) + (g.prog.bosses >> kShoreBosses ? " of 24" : " of 12"), g.prog.BossCount() == 0)) { Open(Page::Rematch); return; }
+	if (row(5, "Face a boss again", Num(g.prog.BossCount()) + " of " + Num(kBosses), g.prog.BossCount() == 0)) { Open(Page::Rematch); return; }
 	if (row(6, "Save now", "Slot " + Num(slot + 1))) { wants.push_back({Want::Save, slot}); }
 	if (row(7, "Leave the shrine") || back) { back = false; g.atShrine.clear(); Home(Page::None); wants.push_back({Want::Unpause, 0}); }
 }
@@ -565,7 +565,7 @@ void Screens::TrophyPage(Game& g)
 		if (done) { canvas.Disc(tx + 13.f, y + 15.f, 6.f, kTeal); }
 		canvas.Text(tx + 40.f, y, 25.f, text, done ? kPaper : kDim); canvas.Text(tx + tw, y, 25.f, side, done ? kTeal : kDim, Align::Right, Face::Bold); y += 42.f;
 	};
-	goal(m.foes >= kMasteryFoes, "Finish five foes with its heavy attack", Num(std::min(m.foes, kMasteryFoes)) + " of 5");
+	goal(m.foes >= kMasteryFoes, "Finish foes with its heavy attack", Num(std::min(m.foes, kMasteryFoes)) + " of " + Num(kMasteryFoes));
 	goal(m.counter, "Counter an elite with it", m.counter ? "Done" : "");
 	goal(m.TrialDone(wp), d.trial, m.TrialDone(wp) ? "Done" : "Best " + Num(m.best) + " of " + Num(d.trialGoal));
 	y += 14.f;
@@ -674,7 +674,7 @@ void Screens::GearPage(Game& g)
 	std::snprintf(now, sizeof(now), "%.1f%%", static_cast<double>(mine * 100.f)); std::snprintf(then, sizeof(then), "%.1f%%", static_cast<double>(Wardrobe::Guard(set, part, rank + 1) * 100.f));
 	if (Improve(rank, now, then, k.CanRaise(set, part))) { g.Raise(set, part); }
 	const int n = k.Count(set);
-	canvas.Text(tx, y, 30.f, d.name, kPaper, Align::Left, Face::Title); canvas.Text(tx + tw, y + 4.f, 24.f, Num(n) + " of 4 worn", kDim, Align::Right); y += 46.f;
+	canvas.Text(tx, y, 30.f, d.name, kPaper, Align::Left, Face::Title); canvas.Text(tx + tw, y + 4.f, 24.f, Num(n) + " of " + Num(kGearSlots) + " worn", kDim, Align::Right); y += 46.f;
 	canvas.Text(tx, y, 25.f, "2", n >= 2 ? kTeal : kFaint, Align::Left, Face::Bold); y += canvas.Para(tx + 36.f, y, tw - 36.f, 25.f, d.two, n >= 2 ? kPaper : kDim) + 10.f;
 	canvas.Text(tx, y, 25.f, "4", n >= 4 ? kTeal : kFaint, Align::Left, Face::Bold); canvas.Para(tx + 36.f, y, tw - 36.f, 25.f, d.four, n >= 4 ? kPaper : kDim);
 	Hint("Smiths and shrines improve what you carry. Garrison strongboxes hold silver, salvage and ingots.");

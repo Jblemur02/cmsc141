@@ -30,7 +30,7 @@ void Arch(B& b, Mat m, const Vec3& foot, float half, float spring, float top, fl
 {
 	const float rise = half * 1.25f;
 	const int n = b.fine ? 14 : 5;
-	const auto At = [&](float t) { const float a = t * kPi; return Vec3(-std::cos(a) * half, 0.f, spring + std::pow(std::sin(a), 0.72f) * rise); };
+	const auto At = [&](float t) { const float a = t * kPi; return Vec3(-std::cos(a) * half, 0.f, spring + std::pow(std::max(0.f, std::sin(a)), 0.72f) * rise); };
 	const auto To = [&](float y, float x, float z) { return foot + (along ? Vec3(y, x, z) : Vec3(x, y, z)); };
 	for (int i = 0; i < n; ++i)
 	{

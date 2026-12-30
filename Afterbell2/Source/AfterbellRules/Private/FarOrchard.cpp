@@ -150,7 +150,7 @@ void Terrace(FarField& f)
 	// Roots break out of the terrace on both sides and dive again. They lie outside the ring where she fights.
 	for (const float s : {-1.f, 1.f}) { for (const float a : {52.f, 104.f}) { const Vec3 q = p.pos + YawDir(p.yaw + s * a) * (p.radius + 260.f); f.w.PutAt(Piece::RootBridge, OnLand(q.x / kM, q.y / kM, 0.2f), Wrap180(p.yaw + s * a + 90.f), {0.55f, 1.f, 1.9f}); } }
 	for (const float s : {-1.f, 1.f}) { const Vec3 q = p.pos + YawDir(p.yaw + s * 17.f) * (p.radius + 150.f); f.w.PutAt(Piece::NameWall, OnLand(q.x / kM, q.y / kM), Wrap180(p.yaw + s * 60.f)); const Vec3 t = p.pos + YawDir(p.yaw + s * 80.f) * (p.radius - 120.f); f.w.PutAt(Piece::Torch, OnLand(t.x / kM, t.y / kM)); }
-	f.Discovery("note-grafts", "A graft with two names", p.gate + Vec3(0.f, 0.f, -10.f), "Two branches on one stem, tied with grey hair. The tablet has been turned over and used again.");
+	f.Discovery("note-grafts", "A graft with two names", p.gate + Vec3(0.f, 0.f, -10.f), "Two branches on one stem, tied with gray hair. The tablet has been turned over and used again.");
 }
 
 void Country(FarField& f)

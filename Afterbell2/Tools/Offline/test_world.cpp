@@ -1,8 +1,10 @@
 // The map: everything stands on something, and every main objective can be walked to.
 #include "check.h"
 #include "nav.h"
+#include "ways.h"
 #include "ab/FarPlan.h"
 #include "ab/Progress.h"
+#include "ab/Quests.h"
 #include <cstdlib>
 #include <initializer_list>
 #include <map>
@@ -58,6 +60,31 @@ int main(int argc, char** argv)
 		}
 		for (const Thing& o : w.things) { if (&o != &t && t.kind == ThingKind::HiddenShrine && o.kind == ThingKind::HiddenShrine) { CHECKM(Dist(o.pos, t.pos) > (FarShore(t.region) || FarShore(o.region) ? 6000.f : 800.f), "%s and %s are too close", o.id.c_str(), t.id.c_str()); } }
 	}
+	// Whoever travels must arrive in the open, not below a floor or a retaining block.
+	{
+		const auto Open = [&](const std::string& id, const Vec3& at)
+		{
+			const float g = w.Ground(at + Vec3(0.f, 0.f, 60.f), 300.f);
+			CHECKM(std::fabs(g - at.z) < 40.f && w.Free({at.x, at.y, g + 14.f}, 34.f, 1500.f), "the travel stop %s lies at %.0f, ground %.0f, or has something over it", id.c_str(), at.z, g);
+		};
+		QuestLog log; Progress none;
+		log.Bind(&w, &none, &w);
+		CHECKM(log.stopDefs.size() >= 4, "%zu travel stops", log.stopDefs.size());
+		for (const Stop& s : log.stopDefs) { Open(s.id, s.pos); }
+	}
+	// Retaining blocks are heavy: their foot reaches the ground, or another block below.
+	for (const Placement& p : w.items)
+	{
+		if (p.piece != Piece::Terrace) { continue; }
+		const float foot = p.pos.z - 900.f * p.scale.z;
+		float gap = 0.f;
+		for (int i = 0; i < 25; ++i)
+		{
+			const Vec3 q = p.pos + (YawDir(p.yaw) * (p.scale.x * static_cast<float>(i / 5 - 2)) + YawRight(p.yaw) * (p.scale.y * static_cast<float>(i % 5 - 2))) * 480.f;
+			gap = std::max(gap, foot - std::max(w.Ground({q.x, q.y, foot + 100.f}, 3000.f), World::Height(q.x, q.y)));
+		}
+		CHECKM(gap < 20.f, "the retaining block at %.0f %.0f %.1f hangs %.0f cm over the ground", p.pos.x / kM, p.pos.y / kM, p.pos.z / kM, gap);
+	}
 	for (const Encounter& e : w.encounters) { const float g = w.Ground(e.pos + Vec3(0.f, 0.f, 60.f), 400.f); CHECKM(std::fabs(g - e.pos.z) < 40.f, "encounter %s at %.0f, ground %.0f", e.id.c_str(), e.pos.z, g); }
 	for (const Arena& a : w.arenas)
 	{
@@ -80,63 +107,59 @@ int main(int argc, char** argv)
 		CHECKM(over < h + 60.f && w.Free({i.pos.x, i.pos.y, h + 20.f}, 30.f, 100.f), "reeds at (%.0f, %.0f) m grow in a building", i.pos.x / 100, i.pos.y / 100);
 	}
 	CHECKM(reeds > 700, "%d beds of reeds on the second shore", reeds);
-	// Its people stand and stroll on dry, open ground: not through a brazier, a heap of salt or a tent.
-	int people = 0;
-	for (const Thing& t : w.things)
-	{
-		if (t.kind != ThingKind::Resident || t.pos.y < kFarShore) { continue; }
-		++people;
-		const Vec3 from = t.path.size() > 1 ? t.path[0] : t.pos, to = t.path.size() > 1 ? t.path[1] : t.pos;
-		int in = 0; Vec3 at;
-		for (int k = 0; k <= 60; ++k)
-		{
-			const Vec3 q = Mix(from, to, static_cast<float>(k) / 60.f);
-			const float g = w.Ground(q + Vec3(0.f, 0.f, 160.f), 500.f);
-			if (g < -1e8f || World::WaterAt(q.x, q.y) > g || !w.Free({q.x, q.y, g + 14.f}, 30.f, 164.f)) { ++in; at = q; }
-		}
-		CHECKM(in == 0, "%s walks through something %d times of 61, last at (%.1f, %.1f) m", t.id.c_str(), in, at.x / 100, at.y / 100);
-	}
-	CHECKM(people > 80, "%d people on the second shore", people);
-	// Nothing stands in the way on its roads. A horse needs two lanes' width of the four metres round the middle, whatever it has to go round.
+	// People and animals of both shores stand and stroll on dry, open ground, whatever the story has put up and however high the tide.
 	if (shard == 0)
 	{
-		// Twice: with the gates to the lake shut, when each of them has to close its road, and with the gates open.
+		const std::bitset<static_cast<size_t>(kLayers)> day = w.layers;
+		ShowAll(w);
+		int people[2] = {}, walkers[2] = {}, animals = 0;
+		const Drawn drawn(w);
+		for (const Thing& t : w.things)
+		{
+			const bool cat = t.kind == ThingKind::Relic && t.text == "cat";
+			if (!cat && t.kind != ThingKind::Resident && t.kind != ThingKind::LostSpirit && t.kind != ThingKind::Evacuee && t.kind != ThingKind::Chorister) { continue; }
+			const size_t side = t.pos.y < kFarShore ? 0 : 1;
+			++people[side]; walkers[side] += t.path.size() > 1 ? 1 : 0; animals += cat || (t.look >= 20 && t.look <= 22) ? 1 : 0;
+			const std::string bad = Trouble(w, t), through = bad.empty() ? drawn.Through(w, t) : "";
+			CHECKM(bad.empty(), "%s %s", t.id.c_str(), bad.c_str());
+			CHECKM(through.empty(), "%s %s", t.id.c_str(), through.c_str());
+		}
+		CHECKM(people[0] > 140 && people[1] > 80 && walkers[0] > 70 && walkers[1] > 40 && animals > 12, "%d and %d people, %d and %d of them walk, %d animals", people[0], people[1], walkers[0], walkers[1], animals);
+		w.layers = day;
+	}
+	// Nothing stands in the way on the roads of either shore, nor on the side roads of the garrisons and the bridge over the first river.
+	if (shard == 0)
+	{
+		const std::bitset<static_cast<size_t>(kLayers)> day = w.layers;
+		ShowAll(w);
+		// The gates to the lake are the one thing that may shut a road, and each of them has to: five roads, and only at the gate itself.
 		std::vector<Vec3> gates;
 		for (const Placement& m : w.items) { if (m.layer == Layer::StillwaterShut) { gates.push_back(m.pos); } }
-		for (const bool open : {false, true})
+		std::set<size_t> shut;
+		for (size_t k = 0; k < w.roads.size(); ++k)
 		{
-			w.SetLayer(Layer::StillwaterOpen, open); w.SetLayer(Layer::StillwaterShut, !open);
-			std::set<size_t> shut;
-			int metres = 0;
-			for (size_t k = 0; k < w.roads.size(); ++k)
+			for (const Vec3& p : Stuck(w, w.roads[k]))
 			{
-				const std::vector<Vec3>& road = w.roads[k];
-				for (size_t i = 0; i + 1 < road.size(); ++i)
-				{
-					if (road[i].y < kFarShore) { continue; }
-					const int n = std::max(1, static_cast<int>(Dist2D(road[i], road[i + 1]) / 100.f));
-					const Vec3 across = YawRight(DirYaw(road[i + 1] - road[i]));
-					for (int j = 0; j <= n; ++j)
-					{
-						const Vec3 p = Mix(road[i], road[i + 1], static_cast<float>(j) / static_cast<float>(n));
-						int run = 0, best = 0;
-						for (int o = -5; o <= 5; ++o)
-						{
-							const Vec3 q = p + across * (40.f * static_cast<float>(o));
-							const float g = w.Ground({q.x, q.y, std::max(p.z, World::Height(q.x, q.y)) + 170.f}, 600.f);
-							run = g > -1e8f && w.Free({q.x, q.y, g + 55.f}, 62.f, 150.f) ? run + 1 : 0; best = std::max(best, run);
-						}
-						++metres;
-						bool gate = false;
-						for (const Vec3& m : gates) { gate = gate || Dist2D(m, p) < 700.f; }
-						if (best < 4 && gate && !open) { shut.insert(k); continue; }
-						CHECKM(best >= 4, "road %zu is blocked at (%.1f, %.1f) m, gates %s", k, p.x / 100, p.y / 100, open ? "open" : "shut");
-					}
-				}
+				bool gate = false;
+				for (const Vec3& m : gates) { gate = gate || Dist2D(m, p) < 700.f; }
+				CHECKM(gate, "road %zu is blocked at (%.1f, %.1f) m, away from any gate", k, p.x / 100, p.y / 100);
+				shut.insert(k);
 			}
-			CHECKM(metres > 20000, "%d m of road looked at", metres);
-			CHECKM(open || shut.size() == 5u, "%zu roads to the lake are shut", shut.size());
 		}
+		CHECKM(shut.size() == 5u, "%zu roads to the lake are shut", shut.size());
+		w.SetLayer(Layer::StillwaterShut, false);
+		float metres[2] = {};
+		const Drawn drawn(w);
+		const auto Drive = [&](const std::string& name, const std::vector<Vec3>& way, bool deck = false)
+		{
+			for (const Vec3& p : Stuck(w, way, deck, &drawn)) { CHECKM(false, "%s is blocked at (%.1f, %.1f) m", name.c_str(), p.x / 100, p.y / 100); }
+			for (size_t i = 0; i + 1 < way.size(); ++i) { metres[way[i].y < kFarShore ? 0 : 1] += Dist2D(way[i], way[i + 1]) / kM; }
+		};
+		for (size_t k = 0; k < w.roads.size(); ++k) { Drive("road " + std::to_string(k), w.roads[k]); }
+		for (const Outpost& o : w.outposts) { if (o.road.size() > 2) { Drive("the lane of " + o.name, {o.road[1], o.road[2]}); } }
+		Drive("the river bridge", {w.roads[2].back(), w.roads[3].front()}, true);
+		CHECKM(metres[0] > 9000.f && metres[1] > 20000.f, "%.0f and %.0f m of road looked at", metres[0], metres[1]);
+		w.layers = day;
 		// The bridges as well, bank to bank and back again: no step a horse would balk at, and nothing across the planks.
 		for (int s = 0; s < kFarSpans; ++s)
 		{

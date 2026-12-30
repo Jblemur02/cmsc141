@@ -69,7 +69,12 @@ bool AAbTile::Build(const UAbCatalogue& Book, const ab::World& Map, int32 InX, i
 		Set->SetStaticMesh(Mesh);
 		Set->SetCollisionProfileName(Kit.solids.empty() ? UCollisionProfile::NoCollision_ProfileName : UCollisionProfile::BlockAll_ProfileName);
 		const float Size = ab::Len(Kit.hi - Kit.lo);
-		if (Size < 500.f && I < static_cast<int32>(ab::Piece::WeedTuft)) { Set->SetCullDistances(FMath::RoundToInt32(Size * 40.f), FMath::RoundToInt32(FMath::Max(Size * 55.f, 6000.f))); }
+		if (Size < 500.f && I < static_cast<int32>(ab::Piece::WeedTuft))
+		{
+			// Small things go when they are about seven pixels high. Whatever glows is seen much farther than its size.
+			const float Reach = Kit.glows.empty() ? 1.f : 2.f;
+			Set->SetCullDistances(FMath::RoundToInt32(Size * 120.f * Reach), FMath::RoundToInt32(FMath::Max(Size * 150.f, 9000.f) * Reach));
+		}
 		Set->RegisterComponent();
 		Set->AddInstances(Where[I], false, false);
 		Sets.Add(Set);

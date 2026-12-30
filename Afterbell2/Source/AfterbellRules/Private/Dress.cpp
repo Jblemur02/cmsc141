@@ -18,16 +18,18 @@ void World::Dress(int cx, int cy, std::vector<Placement>& out) const
 			const float x = x0 + (static_cast<float>(i) + r.F()) * step, y = y0 + (static_cast<float>(j) + r.F()) * step;
 			const float roll = r.F(), pick = r.F(), yaw = r.R(0.f, 360.f), size = r.R(0.75f, 1.25f);
 			const float z = MeshHeight(x, y);
-			if (z < WaterAt(x, y) + 25.f) { continue; }
+			if (z < WaterAt(x, y) + 25.f || Ground({x, y, z + 80.f}, 90.f) > z + 2.f) { continue; } // nothing grows in water, nor through a floor
 			const float slope = Norm({MeshHeight(x - 100.f, y) - MeshHeight(x + 100.f, y), MeshHeight(x, y - 100.f) - MeshHeight(x, y + 100.f), 200.f}).z;
 			const Mat m = GroundMat(x, y, z, slope);
 			const Vec3 at(x, y, z);
 			const auto Lay = [&](Piece p, float k) { out.push_back({p, at, yaw, {k, k, k}, Layer::Always, Region::Crownreach}); };
 			const float damp = Fbm(x * damp0, y * damp0, 3, 301u), wear = Fbm(x * wear0 + 40.f, y * wear0, 3, 302u);
-			if (y > kFarShore && m != Mat::Cobble)
+			// Where feet, hooves and wheels go beyond the strait nothing grows and nothing is left lying: roads, crossings, yards, arenas and the middle of paved courts.
+			const bool trodden = y > kFarShore && (FarTread(x / kM, y / kM, Fbm(x / kM * 0.03f, y / kM * 0.03f, 3, 91u)) != Mat::Count || (m == Mat::Cobble && Free(at + Vec3(0.f, 0.f, 16.f), 85.f, 170.f)));
+			if (y > kFarShore && (trodden || m != Mat::Cobble))
 			{
 				// Beyond the strait every region has its own litter, and nobody sweeps.
-				if (Ground(at + Vec3(0.f, 0.f, 80.f), 90.f) > z + 7.f || !Free(at + Vec3(0.f, 0.f, 16.f), 10.f, 90.f)) { continue; } // nor does anything grow through a floor
+				if (!Free(at + Vec3(0.f, 0.f, 16.f), 10.f, 90.f)) { continue; }
 				const Region land = m == Mat::Earth || m == Mat::Grass || m == Mat::Sand ? RegionAt(at) : Region::Count;
 				float tufts = 0.f, weeds = 0.f, stones = 0.02f, scraps = 0.f, stone = 1.4f;
 				switch (m)
@@ -40,9 +42,10 @@ void World::Dress(int cx, int cy, std::vector<Placement>& out) const
 				case Mat::StoneMoss: weeds = 0.20f; stones = 0.05f; break;
 				case Mat::Sand: stones = 0.03f; scraps = land == Region::OchreExpanse ? 0.f : 0.004f; break;
 				case Mat::Grass: tufts = (land == Region::BasaltMarch ? 0.12f : 0.30f) + 0.6f * Smooth(0.36f, 0.56f, damp); stones = 0.012f; scraps = land == Region::OrchardOfNames ? 0.02f : 0.f; break;
-				case Mat::Earth: tufts = FarTread(x / kM, y / kM, 0.f) == Mat::Count ? 0.14f * damp : 0.f; stones = land == Region::BasaltMarch ? 0.12f : 0.06f; scraps = land == Region::BasaltMarch || land == Region::ReedDelta ? 0.f : 0.01f; break; // nothing grows where carts go
+				case Mat::Earth: tufts = 0.14f * damp; stones = land == Region::BasaltMarch ? 0.12f : 0.06f; scraps = land == Region::BasaltMarch || land == Region::ReedDelta ? 0.f : 0.01f; break;
 				default: break;
 				}
+				if (trodden) { tufts = weeds = scraps = 0.f; stones *= 0.6f; }
 				if (roll < tufts) { Lay(Piece::GrassTuft, size * (0.8f + 0.5f * pick)); }
 				else if (roll < tufts + weeds) { Lay(Piece::WeedTuft, size * (m == Mat::Mud ? 1.6f : 1.f)); }
 				else if (roll > 1.f - stones) { Lay(Piece::Gravel, size * stone); }
