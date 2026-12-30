@@ -17,7 +17,8 @@ bool Progress::AwardBoss(Boss b)
 {
 	if (b == Boss::Count || Has(b)) { return false; }
 	bosses |= 1u << static_cast<int>(b);
-	if (slots[1] == Weapon::Count) { slots[1] = TrophyOf(b); }
+	if (IsRanged(TrophyOf(b)) && ranged == Weapon::Count) { ranged = TrophyOf(b); }
+	else if (slots[1] == Weapon::Count) { slots[1] = TrophyOf(b); }
 	return true;
 }
 
@@ -25,16 +26,18 @@ bool Progress::Grant(Weapon w)
 {
 	if (w == Weapon::Count || w == Weapon::Refrain || IsTrophy(w) || Owns(w)) { return false; }
 	arms.set(static_cast<size_t>(w));
+	if (IsRanged(w) && ranged == Weapon::Count) { ranged = w; }
 	return true;
 }
 
 bool Progress::Equip(int slot, Weapon w)
 {
-	if (slot < 0 || slot > 1 || !Owns(w)) { return false; }
-	const int other = 1 - slot;
-	if (slots[other] == w) { slots[other] = slots[slot]; }
-	slots[slot] = w;
+	if (slot < 0 || slot > 2 || !Owns(w) || !FitsSlot(slot, w)) { return false; }
+	const Weapon was = Slot(slot);
+	for (int s = 0; s < 3; ++s) { if (s != slot && Slot(s) == w) { Slot(s) = was != Weapon::Count && FitsSlot(s, was) ? was : Weapon::Count; } }
+	Slot(slot) = w;
 	if (slots[0] == Weapon::Count) { std::swap(slots[0], slots[1]); }
+	if (slots[0] == Weapon::Count) { slots[0] = Weapon::Refrain; }
 	return true;
 }
 
@@ -192,6 +195,10 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	Json edges = Json::Object();
 	for (int i = 0; i < kWeapons; ++i) { if (p.wardrobe.edge[i] > 0) { edges.Set(GetWeapon(static_cast<Weapon>(i)).id, static_cast<int>(p.wardrobe.edge[i])); } }
 	j.Set("edges", edges);
+	Json pouch = Json::Object(), undone = Json::Object();
+	for (int i = 1; i < kAmmos; ++i) { if (p.quiver.count[i] > 0) { pouch.Set(GetAmmo(static_cast<Ammo>(i)).id, p.quiver.count[i]); } }
+	for (int i = 0; i < kWeapons; ++i) { if (p.quiver.undone[i] > 0) { undone.Set(GetWeapon(static_cast<Weapon>(i)).id, static_cast<int>(p.quiver.undone[i])); } }
+	j.Set("ranged", p.ranged == Weapon::Count ? "" : GetWeapon(p.ranged).id).Set("pouch", pouch).Set("undone", undone).Set("lure", p.quiver.lure).Set("left", p.quiver.left);
 	j.Set("silver", p.wardrobe.silver).Set("salvage", p.wardrobe.salvage).Set("ingots", p.wardrobe.ingots);
 	GearOut(j, p.wardrobe, p);
 	Json parties = Json::Object(), errands = Json::Array(), alerts = Json::Object();
@@ -247,8 +254,18 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	}
 	Weapon want[2] = {Weapon::Refrain, Weapon::Count};
 	for (size_t s = 0; s < 2 && s < j["slots"].Items().size(); ++s) { for (int i = 0; i < kWeapons; ++i) { if (j["slots"].Items()[s].S() == GetWeapon(static_cast<Weapon>(i)).id && p.Owns(static_cast<Weapon>(i))) { want[s] = static_cast<Weapon>(i); } } }
+	// The ranged slot came later: a bow that an older save carries in one of the others moves over.
+	for (int i = 0; i < kWeapons; ++i) { const Weapon w = static_cast<Weapon>(i); if (j["ranged"].S() == GetWeapon(w).id && p.Owns(w) && FitsSlot(2, w)) { p.ranged = w; } }
+	for (Weapon& w : want) { if (w != Weapon::Count && !FitsSlot(0, w)) { if (p.ranged == Weapon::Count) { p.ranged = w; } w = Weapon::Count; } if (w == p.ranged) { w = Weapon::Count; } }
+	if (want[0] == Weapon::Count) { std::swap(want[0], want[1]); }
+	if (want[0] == Weapon::Count) { want[0] = Weapon::Refrain; }
 	p.slots[0] = want[0];
 	p.slots[1] = want[1] == want[0] ? Weapon::Count : want[1];
+	for (int i = 1; i < kAmmos; ++i) { p.quiver.count[i] = std::clamp(j["pouch"][GetAmmo(static_cast<Ammo>(i)).id].I(), 0, 99); }
+	// Her bow never counted its arrows before there were pouches, so it comes with a practice set.
+	if (const Ammo a = GetRanged(p.ranged).ammo; !j["pouch"].IsObject() && a != Ammo::None) { p.quiver.Of(a) = GetAmmo(a).training; }
+	for (int i = 0; i < kWeapons; ++i) { p.quiver.undone[i] = static_cast<uint8_t>(std::clamp(j["undone"][GetWeapon(static_cast<Weapon>(i)).id].I(), 0, GetRanged(static_cast<Weapon>(i)).stages)); }
+	p.quiver.lure = j["lure"].B(); p.quiver.left = j["left"].B();
 	for (size_t a = 0; a < 4 && a < j["arts"].Items().size(); ++a) { const int v = j["arts"].Items()[a].I(-1); p.arts[a] = v >= 0 && v < 10 ? v : -1; }
 	for (const auto& [id, q] : j["quests"].Fields())
 	{

@@ -72,7 +72,7 @@ void Game::Tell(Omen what, const Vec3& at)
 	// Behind a wall or a hill it is softer.
 	const bool wall = probe->Ray(stride.pos + Vec3(0.f, 0.f, 160.f), near).hit;
 	events.push_back({Ev::Omen, what == Omen::Birds && far < 14000.f ? at : near, dir, static_cast<int>(what), wall ? 1 : 0, far / kM, kOmens[static_cast<int>(what)]});
-	for (Sign& s : signs) { if (s.what == what && s.t < 4.f) { s.at = at; s.metres = far / kM; return; } }
+	for (Herald& s : signs) { if (s.what == what && s.t < 4.f) { s.at = at; s.metres = far / kM; return; } }
 	signs.push_back({what, at, far / kM, 0.f});
 	if (signs.size() > 5) { signs.erase(signs.begin()); }
 }
@@ -752,8 +752,8 @@ void Game::Wheels(float dt)
 
 void Game::Omens(float dt)
 {
-	for (Sign& s : signs) { s.t += dt; }
-	signs.erase(std::remove_if(signs.begin(), signs.end(), [](const Sign& s) { return s.t > 6.f; }), signs.end());
+	for (Herald& s : signs) { s.t += dt; }
+	signs.erase(std::remove_if(signs.begin(), signs.end(), [](const Herald& s) { return s.t > 6.f; }), signs.end());
 	for (Hearsay& h : hearsay) { h.left -= dt; }
 	hearsay.erase(std::remove_if(hearsay.begin(), hearsay.end(), [](const Hearsay& h) { return h.left <= 0.f; }), hearsay.end());
 	glims.clear();

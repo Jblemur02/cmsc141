@@ -269,6 +269,15 @@ static void Stalls()
 	CHECKM((r.g.Wares(s)[1].price - ware) * sign > 0 && (r.g.Offers(s)[1].price - scrap) * sign > 0, "%.2f and then %.2f", D(before), D(after));
 	CHECK(r.g.Offers(s)[3].text == "Ask for news"); CHECK(r.g.Deal(s, 3) && r.g.Rate(s) == after);
 	CHECK(r.g.TakeWork(s) && w.contract.On() && w.contract.from == o.id && !r.g.TakeWork(s));
+	// Arrows lie beside the cloth and follow the same rate. One talk opens one page, not two.
+	const auto Arrows = [&](const Stall& at)
+	{
+		const AmmoDef& d = GetAmmo(Ammo::Arrow);
+		r.g.prog.quiver.Of(Ammo::Arrow) = 0; const int silver = w.silver, price = r.g.Price(Ammo::Arrow);
+		CHECKM(price == std::max(1, static_cast<int>(static_cast<float>(d.price) * r.g.Rate(at) + 0.5f)), "%d silver for %d arrows at %.2f", price, d.lot, D(r.g.Rate(at)));
+		CHECK(r.g.atStall.empty() && r.g.Buy(Ammo::Arrow) && r.g.prog.quiver.Of(Ammo::Arrow) == d.lot && w.silver == silver - price);
+	};
+	Arrows(s);
 	r.g.LeaveStall(); CHECK(r.g.atTrader.empty());
 
 	// On the road: one prompt for one person, the same page, and the work is paid for here as well.
@@ -285,7 +294,7 @@ static void Stalls()
 	CHECK(!r.g.PayWork()); const int paid = w.silver;
 	CHECK(r.g.TakeWork(s) && w.contract.from == P(r, i).id);
 	const std::vector<Ware> v = r.g.Wares(s); w.silver = 9000;
-	CHECK(r.g.Buy(s, 2) && r.g.Wares(s)[2].sold && w.silver == 9000 - v[2].price); w.silver = paid;
+	CHECK(r.g.Buy(s, 2) && r.g.Wares(s)[2].sold && w.silver == 9000 - v[2].price); Arrows(s); w.silver = paid;
 	r.g.LeaveStall(); CHECK(r.g.barter < 0);
 
 	// The keys: he stands in front of her, and there is exactly one thing to press for him.
@@ -301,6 +310,7 @@ static void Stalls()
 	Begin(r); r.g.roads.Deal(0, {}, {}, {});
 	const int f = Bring(r, Band::Walkers, 11500.f);
 	CHECK(f >= 0 && Wait(r, f, 60.f) && Greet(r, f)); CHECK(r.g.atTrader.empty() && !r.g.StallHere().Open() && r.g.Offers().size() == 3);
+	w.silver = 500; r.g.prog.quiver.Of(Ammo::Arrow) = 0; CHECK(!r.g.Buy(Ammo::Arrow) && w.silver == 500);
 	// Between the trader of an outpost and a merchant beside him the nearer one is meant, and one only.
 	Begin(r); Free(r, 0); Alone(r, -1);
 	int m = -1; for (size_t k = 0; k < r.g.roads.parties.size(); ++k) { if (r.g.roads.parties[k].band == Band::Merchant) { m = static_cast<int>(k); } }

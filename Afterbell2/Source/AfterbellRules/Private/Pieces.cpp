@@ -1378,6 +1378,7 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::CrateStack, "CrateStack", CrateStackPiece); Put(Piece::CoveredCart, "CoveredCart", CoveredCartPiece); Put(Piece::Armory, "Armory", ArmoryPiece); Put(Piece::Scaffold, "Scaffold", ScaffoldPiece);
 		Put(Piece::Chest, "Chest", [](B& b) { ChestPiece(b, false); }); Put(Piece::ChestOpen, "ChestOpen", [](B& b) { ChestPiece(b, true); }); Put(Piece::Skiff, "Skiff", SkiffPiece);
 		Put(Piece::Lamp, "Lamp", [](B& b) { LampOf(b, false); }); Put(Piece::LampLit, "LampLit", [](B& b) { LampOf(b, true); });
+		AddDeltaPieces(Put);
 	}
 	return list[static_cast<int>(p)];
 }

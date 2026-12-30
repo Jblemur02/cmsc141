@@ -15,7 +15,7 @@ void Screens::Captions(const Game& g)
 	int shown = 0;
 	for (size_t n = g.signs.size(); n-- > 0 && shown < 3;)
 	{
-		const Sign& s = g.signs[n];
+		const Herald& s = g.signs[n];
 		const float a = Clamp01(s.t * 6.f) * Clamp01((5.f - s.t) * 1.5f);
 		if (a <= 0.f) { continue; }
 		++shown;

@@ -18,7 +18,6 @@ Rarity Tier(Rng& dice, Rarity least)
 	return static_cast<Rarity>(std::max(r, static_cast<int>(least)));
 }
 /** A price in whole silver, and never for nothing. */
-int Asked(int full, float rate) { return std::max(1, static_cast<int>(static_cast<float>(full) * rate + 0.5f)); }
 const char* KindName(FindKind k) { return k == FindKind::Charm ? "charm" : k == FindKind::Saddle ? "saddle" : "pouch"; }
 } // namespace
 

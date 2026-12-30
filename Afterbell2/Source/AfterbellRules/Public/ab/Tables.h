@@ -49,7 +49,7 @@ AFTERBELLRULES_API const ElementDef& GetElement(Element e);
 constexpr float kInfuseTime = 6.f;      // seconds a cast stays on the blade
 constexpr int kElementMastery = 10;     // encounters won with it before it deepens
 
-enum class Foe : uint8_t { Watchman, Halberdier, Slinger, Chanter, Hound, Bulwark, Veiled, Husk, Singer, Copy, Dummy, Boss, Count };
+enum class Foe : uint8_t { Watchman, Halberdier, Slinger, Chanter, Hound, Bulwark, Veiled, Husk, Singer, Copy, Dummy, Boss, Musketeer, Count };
 
 /** Timing and feel. The Unreal data asset overrides these at start-up. */
 struct Tuning
@@ -115,7 +115,7 @@ enum class Cue : uint8_t
 enum class Clip : uint8_t
 {
 	Idle, SlashR, SlashL, SlashUp, SlashDown, Spin, Thrust, HeavyDown, HeavySweep, Overhead, Throw, Cast,
-	Bow, Plunge, Punch, Raise, Ring, Charge, Count
+	Bow, Plunge, Punch, Raise, Ring, Charge, Musket, Count
 };
 
 struct Move

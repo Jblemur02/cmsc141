@@ -107,7 +107,7 @@ bool Screens::Button(int id, float x, float y, float bw, float h, std::string_vi
 	else if (on) { canvas.Box(x, y, 5.f, h, kBronze); }
 	float s = std::min(25.f, h * 0.52f);
 	// A long label and a long note share the row. With large text both give way until they fit beside each other.
-	if (!side.empty()) { s *= std::min(1.f, (bw - 54.f) / std::max(1.f, canvas.Measure(label, s, Face::Bold) + canvas.Measure(side, s * 0.86f))); }
+	if (!side.empty()) { s *= Clamp((bw - 54.f) / std::max(1.f, canvas.Measure(label, s, Face::Bold) + canvas.Measure(side, s * 0.86f)), 0.6f, 1.f); }
 	const float ty = y + (h - s * canvas.textScale * 1.2f) * 0.5f;
 	canvas.Text(x + 22.f, ty, s, label, dead ? kFaint : kPaper, Align::Left, on || lit ? Face::Bold : Face::Body);
 	if (!side.empty()) { canvas.Text(x + bw - 18.f, ty + s * 0.08f, s * 0.86f, side, dead ? kFaint : kDim, Align::Right); }
@@ -195,6 +195,7 @@ void Screens::Frame(float dt, Game& g, Prefs& p, const UiInput& input, float asp
 			if (g.choosing && (key(Bind::Interact) || g.prompt.verb == Verb::Choose) && !g.duel.InFight()) { Open(Page::Choice); }
 			else if (!g.atShrine.empty()) { Open(Page::Shrine); }
 			else if (!g.atTrader.empty()) { Open(Page::Trade); }
+			else if (!g.atStall.empty()) { Open(Page::Supply); }
 			// Browsers keep Escape for themselves while they hold the mouse, so a streamed game also pauses with P unless P does something else.
 			else if (key(Bind::Pause) || (streamed && input.Has("P") && std::find(std::begin(p.key), std::end(p.key), "P") == std::end(p.key))) { Open(Page::System); Sound("ui_ok"); }
 			else if (key(Bind::Skills)) { Open(Page::Skills); Sound("ui_ok"); }
@@ -228,6 +229,7 @@ void Screens::Frame(float dt, Game& g, Prefs& p, const UiInput& input, float asp
 			case Page::Rematch: RematchPage(g); break;
 			case Page::Choice: ChoicePage(g); break;
 			case Page::Credits: CreditsPage(); break;
+			case Page::Supply: SupplyPage(g); break;
 			default: break;
 			}
 			if (back && Now() == now && capture < 0) { Back(); }
@@ -361,7 +363,7 @@ void Screens::SystemPage(Game& g)
 	int done = 0; for (const QuestDef& d : g.quests.defs) { done += g.quests.Done(d.id) ? 1 : 0; }
 	line("Quests finished", Num(done) + " of " + Num(static_cast<int>(g.quests.defs.size())));
 	int mastered = 0; for (int i = 0; i < kWeapons; ++i) { mastered += g.prog.mastery[i].Done(static_cast<Weapon>(i)) ? 1 : 0; }
-	line("Weapons mastered", Num(mastered) + " of 13");
+	line("Weapons mastered", Num(mastered) + " of " + Num(kWeapons));
 	line("Deaths", Num(g.prog.deaths));
 	Hint(in->gamepad ? "B resumes" : "Esc resumes");
 }
@@ -540,31 +542,51 @@ void Screens::TrophyPage(Game& g)
 	if (Tabs()) { return; }
 	// Refrain and the guardians of the near shore, then whatever else is in hand, thirteen to a sheet.
 	std::vector<int> list;
-	for (int i = 0; i <= kShoreBosses; ++i) { list.push_back(i); }
-	for (int i = kShoreBosses + 1; i < kWeapons; ++i) { if (g.prog.Owns(static_cast<Weapon>(i))) { list.push_back(i); } }
+	// The other list holds what is fired and thrown: the eight that everybody can find, and whatever else turned up.
+	if (onlyRanged)
+	{
+		for (int i = 0; i < kWeapons; ++i) { const Weapon r = static_cast<Weapon>(i); if (IsRanged(r) && (CoreIndex(r) >= 0 || g.prog.Owns(r))) { list.push_back(i); } }
+		std::stable_sort(list.begin(), list.end(), [&g](int a, int b) { return g.prog.Owns(static_cast<Weapon>(a)) && !g.prog.Owns(static_cast<Weapon>(b)); });
+	}
+	else
+	{
+		for (int i = 0; i <= kShoreBosses; ++i) { list.push_back(i); }
+		for (int i = kShoreBosses + 1; i < kWeapons; ++i) { if (g.prog.Owns(static_cast<Weapon>(i))) { list.push_back(i); } }
+	}
 	constexpr int rows = 13;
 	const int sheets = (static_cast<int>(list.size()) + rows - 1) / rows;
 	sheet = std::clamp(sheet, 0, sheets - 1);
-	if (std::find(list.begin(), list.end(), pick) == list.end()) { pick = 0; }
+	if (std::find(list.begin(), list.end(), pick) == list.end()) { pick = list.front(); }
 	for (int n = 0; n < rows && n + sheet * rows < static_cast<int>(list.size()); ++n)
 	{
 		const int i = list[static_cast<size_t>(n + sheet * rows)];
 		const Weapon wp = static_cast<Weapon>(i);
 		const bool own = g.prog.Owns(wp);
-		const char* worn = g.prog.slots[0] == wp ? "Slot 1" : (g.prog.slots[1] == wp ? "Slot 2" : "");
-		if (Button(300 + i, 90.f, 130.f + 64.f * static_cast<float>(n), 520.f, 56.f, own ? GetWeapon(wp).name : GetBoss(static_cast<Boss>(i - 1)).name, own ? worn : "Undefeated", pick == i, !own)) { pick = i; }
+		const char* worn = g.prog.slots[0] == wp ? "Slot 1" : (g.prog.slots[1] == wp ? "Slot 2" : (g.prog.ranged == wp ? "Ranged" : ""));
+		if (Button(300 + i, 90.f, 130.f + 60.f * static_cast<float>(n), 520.f, 53.f, own || onlyRanged ? GetWeapon(wp).name : GetBoss(static_cast<Boss>(i - 1)).name, own ? worn : onlyRanged ? "Not found" : "Undefeated", pick == i, !own)) { pick = i; }
 		if (focus == 300 + i) { pick = i; }
 	}
 	if (sheets > 1)
 	{
-		if (Button(290, 90.f, 966.f, 250.f, 48.f, "Previous", "", false, sheet == 0) && sheet > 0) { --sheet; pick = list[static_cast<size_t>(sheet * rows)]; return; }
-		if (Button(291, 360.f, 966.f, 250.f, 48.f, "Next", Num(sheet + 1) + " of " + Num(sheets), false, sheet == sheets - 1) && sheet < sheets - 1) { ++sheet; pick = list[static_cast<size_t>(sheet * rows)]; return; }
+		if (Button(290, 90.f, 914.f, 250.f, 48.f, "Previous", "", false, sheet == 0) && sheet > 0) { --sheet; pick = list[static_cast<size_t>(sheet * rows)]; return; }
+		if (Button(291, 360.f, 914.f, 250.f, 48.f, "Next", Num(sheet + 1) + " of " + Num(sheets), false, sheet == sheets - 1) && sheet < sheets - 1) { ++sheet; pick = list[static_cast<size_t>(sheet * rows)]; return; }
 	}
+	if (Button(292, 90.f, 968.f, 520.f, 48.f, onlyRanged ? "All weapons" : "Ranged weapons", {}, onlyRanged)) { onlyRanged = !onlyRanged; sheet = 0; pick = onlyRanged && g.prog.ranged != Weapon::Count ? static_cast<int>(g.prog.ranged) : 0; return; }
 	const float x = 670.f, pw = w - x - 90.f;
-	Panel(x, 130.f, pw, 860.f, 0.75f);
+	Panel(x, 130.f, pw, 886.f, 0.75f);
 	const Weapon wp = static_cast<Weapon>(pick);
 	const float tx = x + 40.f, tw = pw - 80.f;
 	float y = 156.f;
+	if (!g.prog.Owns(wp) && IsRanged(wp) && !IsTrophy(wp))
+	{
+		canvas.Text(tx, y, 44.f, GetWeapon(wp).name, kPaper, Align::Left, Face::Title); y += 62.f;
+		y += RangedLines(g, wp, tx, y, tw);
+		y += canvas.Para(tx, y, tw, 25.f, GetWeapon(wp).text, kPaper) + 18.f;
+		canvas.Text(tx, y, 25.f, "Where", kBronze, Align::Left, Face::Bold); y += 36.f;
+		y += canvas.Para(tx, y, tw, 25.f, std::string(GetArm(wp).source) + ", " + GetRegion(GetArm(wp).region).name, kDim);
+		if (*AlsoFrom(wp)) { canvas.Para(tx, y + 6.f, tw, 25.f, AlsoFrom(wp), kDim); }
+		return;
+	}
 	if (!g.prog.Owns(wp))
 	{
 		const BossDef& b = GetBoss(static_cast<Boss>(pick - 1));
@@ -577,12 +599,18 @@ void Screens::TrophyPage(Game& g)
 	const WeaponDef& d = GetWeapon(wp);
 	Mastery& m = g.prog.mastery[pick];
 	canvas.Text(tx, y, 44.f, d.name, kPaper, Align::Left, Face::Title); y += 60.f;
-	y += canvas.Para(tx, y, tw, 25.f, d.text, kDim) + 12.f;
+	const bool fires = IsRanged(wp);
+	if (fires) { y += RangedLines(g, wp, tx, y, tw); }
+	y += canvas.Para(tx, y, tw, 25.f, d.text, fires ? kPaper : kDim) + 12.f;
 	canvas.Text(tx, y, 25.f, std::string("Awakening: ") + d.awakening, kSky, Align::Left, Face::Bold); y += 46.f;
-	for (int s = 0; s < 2; ++s)
+	float bx = tx;
+	for (int s = 0; s < 3; ++s)
 	{
-		const bool here = g.prog.slots[s] == wp;
-		if (Button(200 + s, tx + 320.f * static_cast<float>(s), y, 300.f, 54.f, s ? "Equip in slot 2" : "Equip in slot 1", here ? "Worn" : "", here)) { if (!here) { g.Equip(s, wp); } }
+		if (!FitsSlot(s, wp)) { continue; }
+		const bool here = g.prog.Slot(s) == wp;
+		static const char* into[3] = {"Equip in slot 1", "Equip in slot 2", "Ranged slot"};
+		if (Button(200 + s, bx, y, 300.f, 54.f, into[s], here ? "Worn" : "", here)) { if (!here) { g.Equip(s, wp); } }
+		bx += 320.f;
 	}
 	y += 84.f;
 	canvas.Text(tx, y, 30.f, "Mastery", kPaper, Align::Left, Face::Title); y += 46.f;
@@ -592,15 +620,15 @@ void Screens::TrophyPage(Game& g)
 		if (done) { canvas.Disc(tx + 13.f, y + 15.f, 6.f, kTeal); }
 		canvas.Text(tx + 40.f, y, 25.f, text, done ? kPaper : kDim); canvas.Text(tx + tw, y, 25.f, side, done ? kTeal : kDim, Align::Right, Face::Bold); y += 42.f;
 	};
-	goal(m.foes >= kMasteryFoes, "Finish five foes with its heavy attack", Num(std::min(m.foes, kMasteryFoes)) + " of 5");
-	goal(m.counter, "Counter an elite with it", m.counter ? "Done" : "");
+	goal(m.foes >= kMasteryFoes, fires ? "Defeat five foes with full, steady shots or unheard" : "Finish five foes with its heavy attack", Num(std::min(m.foes, kMasteryFoes)) + " of 5");
+	goal(m.counter, fires ? "Hit an elite while they wind up a blow" : "Counter an elite with it", m.counter ? "Done" : "");
 	goal(m.TrialDone(wp), d.trial, m.TrialDone(wp) ? "Done" : "Best " + Num(m.best) + " of " + Num(d.trialGoal));
 	y += 14.f;
 	const bool done = m.Done(wp);
 	canvas.Text(tx, y, 30.f, "Final modifier", done ? kPaper : kFaint, Align::Left, Face::Title);
 	canvas.Text(tx + tw, y + 6.f, 22.f, done ? "Pick one" : "Unlocked by mastery", kDim, Align::Right); y += 46.f;
 	for (int k = 0; k < 2; ++k) { if (Button(210 + k, tx, y, tw, 54.f, d.mods[k].name, d.mods[k].text, done && m.modifier == k + 1, !done)) { g.SetModifier(wp, m.modifier == k + 1 ? 0 : k + 1); } y += 62.f; }
-	if (Button(220, tx, y, tw, 54.f, std::string("Alternate finisher: ") + d.altFinisher, done ? (m.alternate ? "On" : "Off") : "", done && m.alternate, !done)) { g.SetAlternate(wp, !m.alternate); }
+	if (Button(220, tx, y, tw, 54.f, std::string(fires ? "Alternate shot: " : "Alternate finisher: ") + d.altFinisher, done ? (m.alternate ? "On" : "Off") : "", done && m.alternate, !done)) { g.SetAlternate(wp, !m.alternate); }
 	Hint("Loadouts change at shrines, or where you have just won a trophy.");
 }
 void Screens::ArtsPage(Game& g)

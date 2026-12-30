@@ -34,6 +34,8 @@ struct QuestDef
 	std::vector<std::string> quiet;      // encounters that no longer appear
 	std::string stop;                    // unlocked travel stop
 	int heals = 0;                       // extra healing charges
+	Weapon gift = Weapon::Count;         // handed over at the end, with what it needs
+	int rounds = 0;
 };
 
 enum class NoteKind : uint8_t { Toast, Title, Quest, QuestDone, Reward, Talk, Denied, Save, Hint, Choice, Ending };
@@ -48,6 +50,7 @@ public:
 	std::vector<Note> notes;             // drained by the game
 	int xpEarned = 0;                    // drained by the game
 	bool changed = false;                // world layers need another look
+	std::vector<std::string> finished;   // drained by the game, which hands over the gifts
 
 	// Live, unsaved state of timed steps. A reload restarts them.
 	std::string timed;                   // quest that owns the clock

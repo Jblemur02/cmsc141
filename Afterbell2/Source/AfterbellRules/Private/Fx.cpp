@@ -14,6 +14,12 @@ Tint BladeTint(Weapon w)
 	switch (w)
 	{
 	case Weapon::Refrain: return {2.2f, 3.0f, 3.2f, 1.f};
+	case Weapon::SluiceFork: return {0.8f, 2.6f, 3.4f, 1.f};
+	case Weapon::ReedWhip: return {2.4f, 3.0f, 1.0f, 1.f};
+	case Weapon::LedgerBow: return {3.6f, 2.9f, 1.5f, 1.f};
+	case Weapon::HerdCrook: return {4.8f, 2.3f, 1.0f, 1.f};
+	case Weapon::BasaltRam: return {3.0f, 2.2f, 1.5f, 1.f};
+	case Weapon::HollowPicks: return {2.6f, 2.0f, 3.2f, 1.f};
 	case Weapon::TollGlaive: return {4.2f, 2.6f, 1.0f, 1.f};
 	case Weapon::SpindleKnives: return {3.2f, 2.4f, 3.6f, 1.f};
 	case Weapon::BriarSpear: return {1.6f, 3.4f, 1.5f, 1.f};
@@ -25,16 +31,25 @@ Tint BladeTint(Weapon w)
 	case Weapon::FrostShield: return kIce;
 	case Weapon::HushBow: return {3.4f, 3.2f, 2.6f, 1.f};
 	case Weapon::MasonStaff: return {3.2f, 2.8f, 2.0f, 1.f};
+	case Weapon::PruningHook: return {2.4f, 3.6f, 1.2f, 1.f};
+	case Weapon::SealBlade: return {6.2f, 1.7f, 0.9f, 1.f};
+	case Weapon::SunLance: return {6.4f, 5.2f, 2.8f, 1.f};
+	case Weapon::CoralBuckler: return {4.6f, 2.0f, 1.9f, 1.f};
+	case Weapon::QuillSaber: return {1.3f, 2.2f, 4.8f, 1.f};
+	case Weapon::BalanceScales: return {5.0f, 3.9f, 1.3f, 1.f};
 	default: return {1.8f, 1.4f, 4.6f, 1.f};
 	}
 }
+Tint ElementTint(Element e) { return e == Element::Fire ? Tint{8.f, 2.6f, 0.5f, 1.f} : e == Element::Frost ? kIce : e == Element::Wind ? Tint{1.6f, 2.8f, 2.2f, 1.f} : Tint{3.4f, 5.4f, 9.f, 1.f}; }
 } // namespace
 
-void Effects::Clear() { motes.clear(); loops.clear(); trails.clear(); bolts.clear(); sheet = 0.f; }
-float Effects::Flash(Vec3& at) const
+void Effects::Clear() { motes.clear(); loops.clear(); trails.clear(); bolts.clear(); sheet = glare = 0.f; }
+float Effects::Flash(Vec3& at, bool* powder) const
 {
 	float best = 0.f;
+	if (powder) { *powder = false; }
 	for (const Bolt& b : bolts) { if (b.rough > 100.f) { continue; } const float k = (1.f - b.age / b.life) * Clamp01(b.wide / 7.f); if (k > best) { best = k; at = Mix(b.a, b.b, 0.8f); } }
+	if (glare * 0.8f > best) { best = glare * 0.8f; at = glareAt; if (powder) { *powder = true; } }
 	return softFlash ? best * 0.25f : best;
 }
 void Effects::Sparks(const Vec3& at, const Vec3& dir, int n, const Tint& c, float speed, float size)
@@ -55,6 +70,19 @@ void Effects::Puff(const Vec3& at, int n, float size, const Tint& c, float speed
 		const Vec3 b = Ball();
 		m.p = at + b * (size * 0.25f); m.v = Vec3(b.x, b.y, std::fabs(b.z) * 0.6f) * (speed * Rand(0.4f, 1.f));
 		m.life = Rand(0.35f, 0.8f); m.size = size * Rand(0.6f, 1.1f); m.grow = size * 1.6f; m.drag = 3.f; m.c = c; m.sheet = Sheet::Smoke;
+		motes.push_back(m);
+	}
+}
+/** Powder smoke. It leaves with the shot, stops within a pace, and then goes where the air goes. */
+void Effects::Smoke(const Vec3& at, const Vec3& dir, int n, float size)
+{
+	for (int i = 0; i < n && motes.size() < 1100; ++i)
+	{
+		Mote m;
+		const float k = Rand();
+		m.p = at + dir * (Rand(0.f, 30.f) * size) + Ball() * (6.f * size); m.v = dir * (Rand(40.f, 620.f) * size) + Ball() * (70.f * size);
+		m.life = Rand(1.8f, 4.2f); m.size = size * Rand(9.f, 20.f); m.grow = size * Rand(16.f, 34.f); m.drag = 4.2f; m.fall = -9.f; m.drift = Rand(0.5f, 1.f);
+		m.c = {0.52f + 0.16f * k, 0.51f + 0.16f * k, 0.49f + 0.16f * k, 0.30f}; m.sheet = Sheet::Smoke;
 		motes.push_back(m);
 	}
 }
@@ -130,6 +158,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 	for (const Event& e : g.events)
 	{
 		const Vec3 mid = e.pos + Vec3(0.f, 0.f, 110.f);
+		if (ReedEvent(e, g) || DeltaEvent(e)) { continue; }
 		switch (e.type)
 		{
 		case Ev::Hit: Sparks(e.pos.z > g.stride.pos.z + 60.f ? e.pos : mid, e.dir, e.b ? 26 : 16, kSpark, 900.f, 5.f); break;
@@ -214,6 +243,27 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 			}
 			break;
 		case Ev::Bang: Sparks(e.pos, e.dir, 20, {9.f, 5.f, 1.6f, 1.f}, 1100.f, 6.f); Puff(e.pos + e.dir * 40.f, 9, 26.f, {0.62f, 0.62f, 0.60f, 0.5f}, 220.f); break;
+		case Ev::Report:
+		{
+			// Fire from the pan and from the muzzle, then smoke that the wind takes away.
+			const Vec3 way = Norm(e.dir, {1.f, 0.f, 0.f});
+			glare = 1.f; glareAt = e.pos;
+			Sparks(e.pos + way * 10.f, way, softFlash ? 14 : 34, {9.f, 4.4f, 1.2f, softFlash ? 0.6f : 1.f}, 1500.f, 5.f);
+			if (!softFlash) { Mote m; m.p = e.pos + way * 24.f; m.life = 0.07f; m.size = 74.f; m.c = {12.f, 6.5f, 2.2f, 1.f}; motes.push_back(m); }
+			Smoke(e.pos, way, 26, 1.f); Smoke(e.pos - way * 62.f + up * 6.f, up, 7, 0.55f);
+			break;
+		}
+		case Ev::Loose: if (static_cast<Style>(e.b) == Style::Tube) { Puff(e.pos, 1, 8.f, {0.6f, 0.62f, 0.62f, 0.12f}, 60.f); } break;
+		case Ev::Load: if (e.b == 0 && (e.a < 0 || GetRanged(static_cast<Weapon>(std::clamp(e.a, 0, kWeapons - 1))).style == Style::Musket)) { Puff(e.pos + up * 30.f + e.dir * 30.f, 2, 7.f, {0.10f, 0.10f, 0.11f, 0.4f}, 40.f); } break;
+		case Ev::Stick:
+			if (e.b == 0) { Puff(e.pos + e.dir * 3.f, 3, 9.f, {kDust.r, kDust.g, kDust.b, 0.4f}, 90.f); Sparks(e.pos, e.dir, 5, {2.6f, 2.0f, 1.4f, 1.f}, 380.f, 3.f); }
+			else if (e.b == 2) { Hoop(e.pos, 4.f, 26.f, 0.22f, 2.f, {2.4f, 2.6f, 2.6f, 0.8f}, Norm(e.dir, up)); }
+			else if (e.b == 3) { Sparks(e.pos, e.dir, 9, kSpark, 520.f, 3.f); }
+			break;
+		case Ev::Infuse:
+			if (e.a >= 0) { Rise(e.pos - up * 30.f, 14, 16.f, ElementTint(static_cast<Element>(e.a))); Hoop(e.pos, 34.f, 8.f, 0.3f, 4.f, ElementTint(static_cast<Element>(e.a)), Norm(e.dir, up)); }
+			else if (e.b) { Hoop(e.pos, 50.f, 10.f, 0.4f, 5.f, kEcho, up); }
+			break;
 		case Ev::Footstep: Hoop(e.pos + up * 3.f, 8.f, 70.f, 0.7f, 5.f, {1.6f, 2.0f, 2.6f, 1.f}); break;
 		default: break;
 		}
@@ -276,6 +326,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 	while (drip > 0.05f)
 	{
 		drip -= 0.05f;
+		DeltaTick(g, cast);
 		if (h.awake > 0.f) { Rise(h.pos, 3, 55.f, BladeTint(h.awakeWeapon)); }
 		if (g.stride.gait == Gait::Cloud) { Puff(h.pos, 1, 30.f, {0.6f, 0.8f, 0.85f, 0.35f}, 60.f); Rise(h.pos, 1, 30.f, kEcho); }
 		if (g.stride.gait == Gait::Slide) { Puff(h.pos, 1, 22.f, kDust, 80.f); }
@@ -292,12 +343,14 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		for (const std::unique_ptr<Body>& b : cast.bodies) { if (b->veil == Veil::Pale && Rand() < 0.35f) { Rise(b->pose.pos, 1, 30.f, {0.9f, 1.8f, 2.0f, 0.7f}); } }
 	}
 
+	glare = std::max(0.f, glare - dt / 0.11f);
+	const Vec3 air = g.wind * 0.6f + Vec3(34.f, 52.f, 6.f);
 	for (size_t i = 0; i < motes.size();)
 	{
 		Mote& m = motes[i];
 		m.age += dt;
 		if (m.age >= m.life) { m = motes.back(); motes.pop_back(); continue; }
-		m.v.z -= m.fall * dt; m.v *= std::exp(-m.drag * dt); m.p += m.v * dt; m.size += m.grow * dt;
+		m.v.z -= m.fall * dt; m.v *= std::exp(-m.drag * dt); m.p += (m.v + air * (m.drift * Clamp01(m.age * 2.f))) * dt; m.size += m.grow * dt;
 		++i;
 	}
 	for (size_t i = 0; i < bolts.size();) { bolts[i].age += dt; if (bolts[i].age >= bolts[i].life) { bolts[i] = bolts.back(); bolts.pop_back(); } else { ++i; } }
@@ -417,6 +470,8 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 			}
 		}
 	}
+	ReedDraw(eye, right, up, g);
+	Delta(eye, right, up, g);
 	for (const Prop& p : g.duel.props)
 	{
 		if (!p.alive || p.life <= 0.f) { continue; }
@@ -429,11 +484,30 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 	for (const Shot& s : g.duel.shots)
 	{
 		if (s.lure) { Dot3(Sheet::Glow, s.pos, 5.f, {0.30f, 0.30f, 0.28f, 0.8f}, right, up); continue; }
+		if (s.wait > 0.f) { continue; }
+		if (s.hero && s.arm != Weapon::Count && !s.wave)
+		{
+			// Her own arrows are things, not lights: a pale line behind them, and colour only when they carry some.
+			const bool ball = GetRanged(s.arm).style == Style::Musket;
+			const Tint c = s.infused ? ElementTint(s.element) : s.echo ? kEcho : ball ? Tint{5.f, 3.2f, 1.6f, 0.9f} : s.prime ? Tint{1.5f, 1.45f, 1.3f, 0.5f} : Tint{0.75f, 0.74f, 0.7f, 0.34f};
+			Line(s.pos - s.vel * (ball ? 0.022f : 0.045f), s.pos, ball ? 2.4f : s.infused ? 4.f : 1.8f, c, eye);
+			if (s.infused || s.echo) { Dot3(Sheet::Glow, s.pos, 15.f, c, right, up); }
+			continue;
+		}
 		const Tint t = (s.flags & SF_Unblockable) ? kDanger : (s.hero ? (s.echo ? kEcho : BladeTint(g.duel.hero.Current())) : (s.spirit ? kViolet : kGold));
 		if (s.wave) { const Vec3 side = YawRight(DirYaw(s.vel)) * s.radius; Line(s.pos - side + lift, s.pos + side + lift, 26.f, t, eye); Line(s.pos - side * 0.7f - s.vel * 0.05f + lift, s.pos + side * 0.7f - s.vel * 0.05f + lift, 14.f, Fade(t, 0.5f), eye); continue; }
 		Dot3(Sheet::Glow, s.pos, std::max(s.radius * 1.3f, 16.f), t, right, up);
 		Line(s.pos - s.vel * 0.07f, s.pos, std::max(s.radius * 0.5f, 5.f), Fade(t, 0.7f), eye);
 	}
+	// The match on a soldier's lock. It brightens until the shot, so that it can be seen from far off when to step aside.
+	for (const Fighter& f : g.duel.foes)
+	{
+		if (f.kind != Foe::Musketeer || f.act != Act::Attack || !f.mv || f.t >= f.mv->FirstHit()) { continue; }
+		const float k = Clamp01(f.t / std::max(f.mv->FirstHit(), 0.05f));
+		const Vec3 lock = f.pos + Vec3(0.f, 0.f, f.height * 0.80f) + YawDir(f.yaw) * 42.f + YawRight(f.yaw) * 10.f;
+		Dot3(Sheet::Glow, lock, 5.f + 17.f * k * k, {9.f, 3.2f, 0.7f, 0.5f + 0.5f * k}, right, up);
+	}
+	if (g.duel.hero.infuse > 0.f && g.duel.hero.act == Act::Aim) { Dot3(Sheet::Glow, g.duel.hero.pos + Vec3(0.f, 0.f, g.Riding() ? 236.f : 142.f) + YawDir(g.duel.hero.yaw) * 62.f, 13.f + 3.f * std::sin(clock * 11.f), ElementTint(g.duel.hero.infused), right, up); }
 	// The unblockable warning is used for nothing else: two broken vermilion hoops, upright, turning against each other
 	// and closing until the blow lands. It follows the attack itself, so it is right at any speed and any setting.
 	for (const Fighter& f : g.duel.foes)

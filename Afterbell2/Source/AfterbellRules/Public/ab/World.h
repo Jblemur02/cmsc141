@@ -66,6 +66,7 @@ struct Encounter
 	std::vector<Foe> foes;
 	std::vector<Vec3> path;               // patrols
 	bool rescue = false;
+	std::string quest{};                  // only out while this quest is running
 };
 /** From a lookout with 8 defenders to a fortress with 22. */
 enum class Camp : uint8_t { Lookout, Supply, Checkpoint, Fortress };
@@ -91,6 +92,7 @@ struct Arena
 	Vec3 pos;
 	float radius = 1500.f, yaw = 0.f;
 	Vec3 gate;                            // where the player respawns nearby
+	bool Open() const { return Dist2D(gate, pos) > 1.f; } // false until somebody has built it into the land
 };
 struct Sway { Vec3 a, b; };               // cable end points
 struct Route { const char* id; const char* name; std::vector<Vec3> way; };
@@ -166,6 +168,7 @@ public:
 	Thing& AddThing(ThingKind k, const std::string& id, const std::string& name, Region r, const Vec3& pos, float yaw = 0.f, const std::string& text = {});
 	Region building = Region::Crownreach;
 	void BuildOutposts();
+	void BuildRanged();                   // who teaches, sells and carries what is fired
 };
 /** Vec3 in metres with height taken from the terrain plus a lift. */
 AFTERBELLRULES_API Vec3 OnLand(float mx, float my, float lift = 0.f);

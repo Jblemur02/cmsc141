@@ -59,6 +59,29 @@ struct Desk
 		}
 		return n;
 	}
+	/** Two different texts must not lie on top of each other. */
+	int Crossed(const char* where) const
+	{
+		struct Span { float x0, x1, y0, y1; const std::string* text; };
+		std::vector<Span> all;
+		for (const Canvas::Cmd& c : s.canvas.cmds)
+		{
+			if (c.kind != Canvas::Kind::Text || c.ink.a < 0.15f || c.text.empty()) { continue; }
+			const float tw = ruler.Width(c.text, c.size, c.face), x0 = c.align == Align::Left ? c.x : (c.align == Align::Right ? c.x - tw : c.x - tw * 0.5f);
+			all.push_back({x0, x0 + tw, c.y + c.size * 0.18f, c.y + c.size * 0.95f, &c.text});
+		}
+		int n = 0;
+		for (size_t i = 0; i < all.size(); ++i)
+		{
+			for (size_t j = i + 1; j < all.size(); ++j)
+			{
+				const Span &a = all[i], &b = all[j];
+				if (*a.text == *b.text || std::min(a.x1, b.x1) - std::max(a.x0, b.x0) < 3.f || std::min(a.y1, b.y1) - std::max(a.y0, b.y0) < 4.f) { continue; }
+				if (n++ < 2) { std::printf("  %s: '%s' over '%s'\n", where, a.text->c_str(), b.text->c_str()); }
+			}
+		}
+		return n;
+	}
 };
 
 static void Menus(Desk& d)
@@ -447,6 +470,17 @@ static void Road(Desk& d)
 			CHECKM(d.Outside(true) == 0 && d.Crossed(100.f, 1060.f) == 0, "scale %.2f, shape %.2f: %d outside, %d crossed", static_cast<double>(scale), static_cast<double>(shape), d.Outside(true), d.Crossed(100.f, 1060.f));
 		}
 	}
+	// His arrows are one door further, and the way back leads to the cloth.
+	for (const float scale : {0.9f, 1.f, 1.3f})
+	{
+		for (const float shape : {21.f / 9.f, 16.f / 9.f, 4.f / 3.f})
+		{
+			d.prefs.Set(Opt::TextScale, scale); d.aspect = shape; s.Press("Arrows, bolts and shot"); d.Idle(6);
+			CHECK(s.Now() == Page::Supply && d.Shows(g.PasserName(merchant).c_str()) && d.Shows("77 silver") && d.Shows("Back to the cloth"));
+			CHECKM(d.Outside(true) == 0 && d.Crossed("supply") == 0, "supplies, scale %.2f, shape %.2f", static_cast<double>(scale), static_cast<double>(shape));
+			d.Key("Escape"); CHECK(s.Now() == Page::Trade && g.barter == merchant);
+		}
+	}
 	d.prefs.Set(Opt::TextScale, 1.f); d.aspect = 16.f / 9.f; d.Idle(2);
 	d.Key("Escape"); CHECK(s.Now() == Page::None && g.barter < 0 && g.atTrader.empty());
 	g.barter = farmer;
@@ -492,10 +526,164 @@ static void Road(Desk& d)
 	s.Home(Page::None); d.wants.clear();
 }
 
+/** What stands round the middle of the screen, as a set of small cells. */
+static std::set<int> Mark(const Desk& d)
+{
+	std::set<int> o;
+	const float cx = 540.f * d.aspect;
+	for (const Canvas::Cmd& c : d.s.canvas.cmds) { if (c.kind == Canvas::Kind::Mesh) { for (const auto& v : c.v) { const float x = v.x - cx, y = v.y - 540.f; if (std::fabs(x) < 110.f && std::fabs(y) < 95.f) { o.insert(static_cast<int>(std::floor(x / 5.f)) * 1000 + static_cast<int>(std::floor(y / 5.f))); } } } }
+	return o;
+}
+/** The reticle, the pouch, the stall and the ranged slot. */
+static void Shooting(Desk& d)
+{
+	Rig& r = d.r; Game& g = r.g; Screens& s = d.s;
+	g.NewGame(); g.SkipIntro(); g.view = {}; r.Run(0.3f);
+	g.prog.called = true;
+	const auto Own = [&](Weapon w) { g.prog.Grant(w); g.atShrine = "here"; CHECK(g.Equip(2, w)); g.atShrine.clear(); for (int& n : g.prog.quiver.count) { n = 5; } g.prog.quiver.undone[static_cast<int>(w)] = 0; };
+	const auto Aim = [&](Weapon w, float settle)
+	{
+		r.Teleport(OnLand(300.f, 100.f), 0.f); g.duel.foes.clear(); Own(w);
+		Pad p; p.ranged = true; r.Tick(p); p.ranged = false; r.Run(0.3f);
+		p.guard = true; for (float t = 0.f; t < 1.f; t += 1.f / 60.f) { g.lens.pitch = 14.f; r.Tick(p); }
+		p.light = p.lightHeld = Pulls(GetRanged(w).style); r.Tick(p); p.light = false; for (float t = 0.f; t < settle; t += 1.f / 60.f) { g.lens.pitch = 14.f; r.Tick(p); }
+		s.Home(Page::None); d.Idle(4);
+		return p;
+	};
+	// One reticle for each family.
+	std::vector<std::pair<Style, std::set<int>>> marks;
+	for (int k = 1; k < kStyles; ++k)
+	{
+		Weapon w = Weapon::Count;
+		for (int i = 0; i < kWeapons && w == Weapon::Count; ++i) { if (GetRanged(static_cast<Weapon>(i)).style == static_cast<Style>(k) && !IsTrophy(static_cast<Weapon>(i))) { w = static_cast<Weapon>(i); } }
+		if (w == Weapon::Count) { g.prog.AwardBoss(Boss::MuteChoir); w = Weapon::HushBow; }
+		Aim(w, 2.4f);
+		CHECKM(g.Aiming() && d.Outside(true) == 0, "%s", GetWeapon(w).name);
+		marks.push_back({static_cast<Style>(k), Mark(d)});
+		const Ammo a = GetRanged(w).ammo;
+		CHECKM(d.Shows(GetWeapon(w).name) && (a == Ammo::None ? d.Shows("In hand") : d.Shows("5") && d.Shows(("of " + std::to_string(g.duel.Room(a))).c_str())), "%s: ammunition is not shown", GetWeapon(w).name);
+	}
+	for (size_t i = 0; i < marks.size(); ++i)
+	{
+		CHECKM(marks[i].second.size() > 6, "%s has no reticle", StyleName(marks[i].first));
+		for (size_t j = i + 1; j < marks.size(); ++j)
+		{
+			size_t same = 0; for (const int c : marks[i].second) { same += marks[j].second.count(c); }
+			const size_t all = marks[i].second.size() + marks[j].second.size() - same;
+			CHECKM(same * 10 < all * 7, "%s and %s share a reticle (%zu of %zu cells)", StyleName(marks[i].first), StyleName(marks[j].first), same, all);
+		}
+	}
+	// It says what will happen, and it opens up when she moves.
+	Pad p = Aim(Weapon::WatchCrossbow, 1.4f);
+	const int id = g.duel.AddFoe(Foe::Watchman, g.stride.pos + YawDir(g.lens.yaw) * 1200.f, 0.f, -1);
+	for (int i = 0; i < 40; ++i) { const Fighter* f = g.duel.Find(id); const Vec3 to = f->pos + Vec3(0.f, 0.f, 105.f) - g.lens.eye; g.lens.yaw = DirYaw(to); g.lens.pitch = std::atan2(to.z, Len2D(to)) / kDeg; r.Tick(p); }
+	d.Idle(4);
+	CHECKM(g.duel.foresight.foe == id && d.Shows(FateText(g.duel.foresight.fate)) && *FateText(g.duel.foresight.fate), "fate %d", static_cast<int>(g.duel.foresight.fate));
+	const auto Wide = [&] { float far_ = 0.f; for (const int c : Mark(d)) { const int x = static_cast<int>(std::floor(static_cast<float>(c) / 1000.f + 0.5f)); far_ = std::max(far_, std::fabs(static_cast<float>(x) * 5.f)); } return far_; };
+	g.duel.ClearFoes(); for (int i = 0; i < 90; ++i) { r.Tick(p); }
+	d.Idle(4); const float still = Wide();
+	p.move = YawRight(g.lens.yaw); for (int i = 0; i < 40; ++i) { r.Tick(p); }
+	d.Idle(4); const float walks = Wide(); p.move = {};
+	CHECKM(walks > still + 4.f, "reticle %.0f px standing, %.0f walking", static_cast<double>(still), static_cast<double>(walks));
+	// Empty and unloaded are said in words, and the stages of the reload have names.
+	p.light = true; r.Tick(p); p.light = false; for (int i = 0; i < 40; ++i) { r.Tick(p); }
+	d.Idle(4); CHECK(d.Shows("4") && d.Shows("to load"));
+	p.reload = true; r.Tick(p); p.reload = false; for (int i = 0; i < 10; ++i) { r.Tick(p); }
+	d.Idle(4); CHECKM(d.Shows(GetRanged(Weapon::WatchCrossbow).part[0]), "%s", GetRanged(Weapon::WatchCrossbow).part[0]);
+	r.Run(3.f);
+
+	// Names, numbers and keys stay apart at every text size, with either set of hints.
+	for (const float size : {0.9f, 1.f, 1.3f})
+	{
+		for (int pad = 0; pad < 2; ++pad)
+		{
+			d.prefs.Set(Opt::TextScale, size); d.pad = pad == 1;
+			for (const Weapon w : {Weapon::StreetShortbow, Weapon::HushBow, Weapon::WatchCrossbow, Weapon::RainBell, Weapon::ShepherdsSling, Weapon::CourierKnives})
+			{
+				if (w == Weapon::HushBow) { g.prog.AwardBoss(Boss::MuteChoir); }
+				Aim(w, 0.5f); g.notes.clear(); d.Idle(3);
+				CHECKM(d.Crossed(GetWeapon(w).name) == 0 && d.Outside(true) == 0, "%s, text %.1f, %s", GetWeapon(w).name, static_cast<double>(size), pad ? "gamepad" : "keyboard");
+			}
+			for (const Page p : {Page::Keys, Page::Supply}) { g.atStall = p == Page::Supply ? "gunsmith" : ""; s.Home(p); d.Idle(3); CHECKM(d.Crossed("page") == 0, "page %d, text %.1f, %s", static_cast<int>(p), static_cast<double>(size), pad ? "gamepad" : "keyboard"); g.atStall.clear(); s.Home(Page::None); }
+		}
+	}
+	d.prefs.Reset(); d.pad = false; d.wants.clear();
+
+	// The stall: a bundle costs what it says, and a full pouch or an empty purse buys nothing.
+	g.duel.ClearFoes(); Own(Weapon::GateMusket); g.prog.quiver.Of(Ammo::Shot) = 0; g.prog.wardrobe.silver = 40;
+	g.atStall = "gunsmith"; s.Home(Page::Supply); d.Idle(4);
+	const int n = g.Bundle(Ammo::Shot), price = g.Price(Ammo::Shot);
+	CHECK(d.Shows("40 silver") && d.Outside(true) == 0 && n > 0 && price > 0);
+	s.Press((std::to_string(n) + " " + GetAmmo(Ammo::Shot).plural).c_str()); d.Idle(3);
+	CHECKM(g.prog.quiver.Of(Ammo::Shot) == n && g.prog.wardrobe.silver == 40 - price, "%d shot, %d silver", g.prog.quiver.Of(Ammo::Shot), g.prog.wardrobe.silver);
+	g.prog.wardrobe.silver = 0; d.Idle(2);
+	s.Press((std::to_string(g.Bundle(Ammo::Shot)) + " " + GetAmmo(Ammo::Shot).plural).c_str()); d.Idle(3);
+	CHECK(g.prog.quiver.Of(Ammo::Shot) == n);
+	s.Press("Leave"); d.Idle(3);
+	CHECK(s.Now() == Page::None && g.atStall.empty() && d.Wanted(Want::Unpause));
+
+	// The weapon page: a list of its own, family, rounds, what it does, where the missing ones are, and the third slot.
+	g.NewGame(); g.SkipIntro(); g.view = {}; r.Run(0.3f);
+	Own(Weapon::YewLongbow); g.prog.Grant(Weapon::StreetShortbow); g.atShrine = "here";
+	s.Open(Page::System); d.Idle(3); s.Open(Page::Trophies); d.Idle(3); s.Press("Ranged weapons"); d.Idle(3);
+	CHECK(d.Shows("Yew Longbow") && d.Shows("Street Shortbow") && !d.Shows("Toll Glaive") && d.Shows("All weapons"));
+	s.Press("Street Shortbow"); d.Idle(3);
+	CHECK(d.Shows("Shortbow") && d.Shows("Arrows, 5 of") && d.Shows(GetWeapon(Weapon::StreetShortbow).text) && d.Shows("Mastery"));
+	s.Press("Ranged slot"); d.Idle(3);
+	CHECKM(g.prog.ranged == Weapon::StreetShortbow && g.duel.hero.ranged == Weapon::StreetShortbow, "%s", "the button does not fill the third slot");
+	s.Press("Road Carbine"); d.Idle(3);
+	CHECK(d.Shows("Where") && d.Shows("Caravan escort") && d.Shows("Black Crucible") && !d.Shows("Mastery") && d.Outside(true) == 0);
+	s.Press("All weapons"); d.Idle(3); CHECK(d.Shows("Toll Glaive") || d.Shows("The Bellkeeper"));
+	g.atShrine.clear(); s.Home(Page::None);
+}
+
+/** Under and over a guardian's bar: his name, what has just been said, and the word for what his own rule is doing. None of it lies on a bar. */
+static void Guardian(Desk& d)
+{
+	Game& g = d.r.g;
+	g.NewGame(); g.SkipIntro(); g.choosing = false; d.s.Home(Page::None);
+	for (const float size : {1.f, 1.3f})
+	{
+		d.prefs.Set(Opt::TextScale, size);
+		for (int b = 0; b < kBosses; ++b)
+		{
+			g.duel.StartBoss(static_cast<Boss>(b), g.stride.pos + Vec3(900.f, 0.f, 0.f), 180.f, {}, 2400.f, false);
+			g.duel.boss.line = "Strike the foot he stands on";
+			for (int mode = 0; mode < 4; ++mode)
+			{
+				g.duel.boss.lineT = 3.f; g.duel.delta.mode = mode; g.duel.delta.lit = 1; g.duel.delta.passes = 3; g.duel.delta.cut = 1; g.duel.delta.tide = 0.6f;
+				d.Idle(2);
+				int on = 0, words = 0;
+				for (const Canvas::Cmd& t : d.s.canvas.cmds)
+				{
+					const float tw = d.ruler.Width(t.text, t.size, t.face), x0 = t.align == Align::Left ? t.x : (t.align == Align::Right ? t.x - tw : t.x - tw * 0.5f);
+					if (t.kind != Canvas::Kind::Text || t.y < 740.f || t.y > 960.f || x0 < 440.f || x0 + tw > 1480.f) { continue; }
+					++words;
+					// Letters hang a fifth of their size below the line, and what is lower than a tray is a bar.
+					for (const Canvas::Cmd& m : d.s.canvas.cmds)
+					{
+						for (size_t k = 0; k + 5 < m.i.size(); k += 3)
+						{
+							// Boxes only: two triangles over four corners in a row.
+							const uint32_t q = m.i[k];
+							if (m.i[k + 1] != q + 1 || m.i[k + 2] != q + 2 || m.i[k + 3] != q || m.i[k + 4] != q + 2 || m.i[k + 5] != q + 3) { continue; }
+							const UiVertex &a = m.v[q], &z = m.v[q + 2];
+							on += z.x - a.x > 60.f && z.y > a.y && z.y - a.y < 30.f && a.x < x0 + tw && z.x > x0 && a.y < t.y + t.size * 1.16f && z.y > t.y + t.size * 0.2f;
+						}
+					}
+				}
+				CHECKM(words >= 3 && on == 0, "%s, text %.1f, state %d: %d of %d pieces of text lie on a bar", GetBoss(static_cast<Boss>(b)).name, static_cast<double>(size), mode, on, words);
+			}
+			g.duel.EndBoss(); g.duel.ClearFoes(-1);
+		}
+	}
+	d.prefs.Reset();
+}
+
 int main()
 {
 	Desk d;
-	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Show(d); OtherSave(d); Road(d);
+	Menus(d); SkillMap(d); WorldMap(d); Settings(d); Hands_(d); Guardian(d); Show(d); Shooting(d); OtherSave(d); Road(d);
 	for (const std::string& id : d.sounds) { bool found = false; for (const SoundDef& s : Sounds()) { found = found || id == s.id; } CHECKM(found, "no sound called %s", id.c_str()); }
 	return Done("screens");
 }

@@ -1,12 +1,13 @@
 // Poses. Blades follow the same angles as the hit windows, so what is seen is what lands.
 #include "ab/Figure.h"
+#include "PoseRanged.h"
 
 namespace ab
 {
 namespace
 {
 constexpr int kStanceFloats = static_cast<int>(sizeof(Stance) / sizeof(float));
-static_assert(sizeof(Stance) == sizeof(float) * (12 * 3 + 8));
+static_assert(sizeof(Stance) == sizeof(float) * (12 * 3 + 10));
 Stance Blend(const Stance& a, const Stance& b, float t)
 {
 	Stance r;
@@ -60,9 +61,14 @@ bool Shieldy(Gear g) { return GripOf(g) == Gear::FrostShield; }
 Rot R(const Vec3& v) { return {v.x, v.y, v.z}; }
 Vec3 Flip(const Vec3& v) { return {v.x, -v.y, v.z}; }
 
+#include "FigureDelta.inc"
+#include "FigureReed.inc"
+
 /** How each weapon is carried when nothing is happening. */
 void Carry(Stance& s, Gear g, bool upright)
 {
+	if (ReedCarry(s, g, upright) || DeltaCarry(s, g)) { return; }
+	if (StyleOf(g) != Style::None) { CarryRanged(s, StyleOf(g), upright); return; }
 	switch (GripOf(g))
 	{
 	case Gear::Refrain: s.hand[1] = {9.f, 27.f, -20.f}; s.blade = {0.52f, 0.30f, -0.80f}; s.edge = {0.8f, 0.2f, 0.5f}; break;
@@ -78,7 +84,6 @@ void Carry(Stance& s, Gear g, bool upright)
 	case Gear::CinderMaul: s.hand[1] = {16.f, 17.f, -10.f}; s.blade = {0.50f, 0.52f, -0.70f}; s.edge = {0.6f, -0.6f, 0.f}; s.join = -30.f; break;
 	case Gear::ShardRapier: s.hand[1] = {37.f, 10.f, 20.f}; s.blade = {0.97f, -0.05f, 0.18f}; s.edge = {0.f, 1.f, 0.2f}; s.hand[0] = {-20.f, -22.f, 22.f}; s.elbowL = 0.5f; break;
 	case Gear::FrostShield: s.hand[1] = {31.f, 6.f, 15.f}; s.blade = {0.95f, 0.2f, 0.f}; s.edge = {0.f, 0.f, 1.f}; s.hand[0] = {14.f, -22.f, -6.f}; break;
-	case Gear::HushBow: s.hand[0] = {22.f, -22.f, -8.f}; s.blade = {0.86f, -0.2f, -0.45f}; s.edge = {0.4f, 0.2f, 0.9f}; s.hand[1] = {12.f, 18.f, -4.f}; break;
 	case Gear::MasonStaff: s.hand[1] = {25.f, 13.f, 16.f}; s.blade = {0.06f, 0.42f, 0.90f}; s.edge = {1.f, 0.f, 0.f}; s.join = -34.f; break;
 	case Gear::OarOfNight: s.hand[1] = {12.f, 21.f, 25.f}; s.blade = {-0.72f, 0.30f, 0.60f}; s.edge = {0.f, 1.f, 0.f}; s.join = -30.f; break;
 	case Gear::Halberd: if (upright) { s.hand[1] = {16.f, 34.f, 16.f}; s.blade = {0.02f, 0.05f, 1.f}; s.edge = {1.f, 0.f, 0.f}; } else { s.hand[1] = {-4.f, 18.f, 4.f}; s.blade = {0.90f, -0.1f, 0.42f}; s.edge = {0.f, 0.f, 1.f}; s.join = 40.f; } break;
@@ -209,12 +214,14 @@ PoseInput PoseOf(const Hero& h, const Stride& st)
 	p.armed = st.gait != Gait::Climb && st.gait != Gait::Ledge && st.gait != Gait::Mantle && st.gait != Gait::Swing && st.gait != Gait::Swim;
 	p.low = st.crouched; p.gentle = h.gentle; p.way = h.act == Act::Slay ? h.way : Way::None;
 	p.main = static_cast<Gear>(static_cast<int>(h.Current())); p.off = OffHandOf(h.Current()); p.hands = GetWeapon(h.Current()).hands;
+	p.aim = {GetRanged(h.Current()).style, h.act == Act::Aim ? h.aim.raise : 0.f, h.aim.pull, h.aim.look, h.aim.sinceShot, h.aim.part, h.aim.span > 0.f ? h.aim.load / h.aim.span : 0.f};
+	const bool shoots = h.act == Act::Aim || h.act == Act::Reload;
 	if (st.Riding())
 	{
 		// She faces where the horse does and turns at the waist to strike. The blade stays put away until then.
 		p.yaw = st.yaw; p.grounded = true; p.low = st.reins.low;
-		p.twist = h.act == Act::Attack || h.act == Act::Cast || h.act == Act::Charge ? Clamp(Wrap180(h.yaw - st.yaw), -75.f, 75.f) : 0.f;
-		p.armed = h.act == Act::Attack || h.act == Act::Charge || h.act == Act::Guard;
+		p.twist = h.act == Act::Attack || h.act == Act::Cast || h.act == Act::Charge ? Clamp(Wrap180(h.yaw - st.yaw), -75.f, 75.f) : shoots ? Wrap180(h.yaw - st.yaw) : 0.f;
+		p.armed = h.act == Act::Attack || h.act == Act::Charge || h.act == Act::Guard || shoots;
 	}
 	return p;
 }
@@ -225,7 +232,17 @@ PoseInput PoseOf(const Fighter& f, const BossFight* boss)
 	p.pos = f.pos; p.vel = f.vel; p.yaw = f.yaw; p.act = f.act; p.t = f.t; p.hold = f.hold; p.move = f.act == Act::Attack ? f.mv : nullptr;
 	p.carried = f.carried;
 	p.grounded = !f.airborne; p.main = d.main; p.off = d.off; p.hands = d.hands;
-	if (boss && f.IsBoss()) { for (int i = 0; i < 3; ++i) { p.arms[i] = boss->arm[i]; } }
+	if (boss && f.IsBoss()) { for (int i = 0; i < 3; ++i) { p.arms[i] = boss->arm[i]; } p.stance = boss->pose; }
+	if (f.kind == Foe::Musketeer && !f.IsBoss())
+	{
+		p.main = Gear::GateMusket; p.off = Gear::None; p.hands = 2; p.aim.style = Style::Musket;
+		if (f.act == Act::Attack && f.mv && f.mv->clip == Clip::Musket)
+		{
+			const float shot = f.mv->FirstHit();
+			p.act = Act::Aim; p.move = nullptr; p.aim.up = Smooth(0.f, 0.38f, f.t) * (1.f - Smooth(f.mv->total - 0.2f, f.mv->total, f.t)); p.aim.since = f.t > shot ? f.t - shot : 9.f; p.aim.pitch = f.lift;
+		}
+		else if (f.act == Act::Reload) { const float q = Clamp01(f.t / std::max(f.hold, 0.1f)) * 3.999f; p.aim.stage = static_cast<int>(q); p.aim.load = q - std::floor(q); }
+	}
 	return p;
 }
 
@@ -289,7 +306,9 @@ Stance Animator::Rest(const PoseInput& in, const FigureDef& d) const
 	}
 	if (in.off == Gear::TowerShield) { s.hand[0] = {34.f, -16.f, 2.f}; s.blade2 = {1.f, -0.1f, 0.f}; }
 	if (in.off == Gear::FrostShield) { s.hand[0] = {34.f, -14.f, 12.f}; s.blade2 = {0.2f, 1.f, 0.f}; }
+	DeltaOff(s, in.off);
 	if (boss) { s.foot[0].y -= 5.f; s.foot[1].y += 5.f; }
+	if (in.act == Act::Free || in.act == Act::Attack) { DeltaStance(s, in.stance); }
 	if (in.talking) { s.hand[1] = Vec3(24.f, 16.f + 5.f * std::sin(clock * 3.1f), 6.f + 6.f * std::sin(clock * 4.3f)); s.head.x = 3.f * std::sin(clock * 2.7f); }
 	return s;
 }
@@ -305,7 +324,7 @@ void Animator::Strike(Stance& s, const PoseInput& in, const FigureDef& d) const
 	{
 		const float w = Smooth(0.f, first * 0.72f, in.t);
 		s = Blend(rest, Cut(rest, m, m.strikes[0], -0.16f, in, 0), w);
-		if (m.cue != Cue::None) { Warn(s, m.cue, Smooth(0.f, first * 0.35f, in.t) * (1.f - Smooth(first * 0.72f, first * 0.97f, in.t)), in.t, first, in); }
+		if (m.cue != Cue::None && in.stance != 6) { Warn(s, m.cue, Smooth(0.f, first * 0.35f, in.t) * (1.f - Smooth(first * 0.72f, first * 0.97f, in.t)), in.t, first, in); }
 		return;
 	}
 	if (in.t >= last)
@@ -360,7 +379,8 @@ Stance Animator::Want(const PoseInput& in, const FigureDef& d, float& rate)
 		const Vec3 l{-sw + 4.f, -24.f, Lerp(-20.f, 0.f, run) - sw * 0.25f * run}, r{sw + 4.f, 24.f, Lerp(-20.f, 0.f, run) + sw * 0.25f * run};
 		const float armed = in.armed && in.main != Gear::None ? 1.f : 0.f;
 		s.hand[0] = Mix(s.hand[0], l, go * (s.join != 0.f || in.off != Gear::None ? 0.25f : 1.f));
-		if (armed > 0.f && look == Look::Ren)
+		if (in.armed && in.aim.style != Style::None && look == Look::Ren) { RunRanged(s, in.aim.style, go * run, sw); }
+		else if (armed > 0.f && look == Look::Ren)
 		{
 			// The blade trails behind a sprint instead of pointing at the ground.
 			const float w = go * run;
@@ -440,10 +460,11 @@ Stance Animator::Want(const PoseInput& in, const FigureDef& d, float& rate)
 	const float h01 = in.hold > 0.f ? Clamp01(in.t / in.hold) : 0.f;
 	switch (in.act)
 	{
+	case Act::Aim: case Act::Reload: if (in.aim.style != Style::None) { AimPose(s, in, clock, go); rate = in.act == Act::Reload ? 20.f : 34.f; } break;
 	case Act::Attack: if (in.move) { const Vec3 f0 = s.foot[0], f1 = s.foot[1]; Strike(s, in, d); if (go > 0.6f && look != Look::Ren) { s.foot[0] = Mix(s.foot[0], f0, 0.5f); s.foot[1] = Mix(s.foot[1], f1, 0.5f); } rate = 46.f; } break;
 	case Act::Charge: s.hip.z -= 14.f; s.chest = {-6.f, 40.f, 0.f}; s.head = {0.f, -44.f, 0.f}; s.hand[1] = {-24.f, 28.f, 34.f}; s.blade = {-0.62f, 0.35f, 0.70f}; s.edge = {0.3f, 0.f, 0.9f}; s.hand[0] = {30.f, -12.f, 22.f}; s.foot[0] = {28.f, -15.f, 0.f}; s.foot[1] = {-32.f, 18.f, 0.f}; s.join = in.hands == 2 ? 30.f : 0.f; if (Shieldy(in.main)) { s.blade = {0.7f, 0.7f, 0.f}; s.edge = {0.f, 0.f, 1.f}; } rate = 14.f; if (!in.grounded) { s.hand[1] = {8.f, 10.f, 66.f}; s.hand[0] = {8.f, -8.f, 66.f}; s.blade = {0.3f, 0.f, -0.95f}; s.join = 0.f; s.foot[0] = {20.f, -12.f, 44.f}; s.foot[1] = {-14.f, 12.f, 30.f}; } break;
 	case Act::Guard: s.hip.z -= 7.f; s.pelvis.y = 20.f; s.chest = {-5.f, 4.f, 0.f}; s.head = {0.f, -24.f, 0.f}; if (go < 0.3f) { s.foot[0] = {20.f, -14.f, 0.f}; s.foot[1] = {-20.f, 17.f, 0.f}; }
-		if (in.main == Gear::FrostShield) { s.hand[1] = {38.f, 2.f, 18.f}; s.blade = {0.03f, 1.f, 0.f}; s.edge = {0.f, 0.f, 1.f}; }
+		if (Shieldy(in.main)) { s.hand[1] = {38.f, 2.f, 18.f}; s.blade = {0.03f, 1.f, 0.f}; s.edge = {0.f, 0.f, 1.f}; }
 		else if (in.hands == 2) { s.hand[1] = {30.f, 16.f, 14.f}; s.blade = {0.05f, -0.72f, 0.68f}; s.edge = {1.f, 0.f, 0.f}; s.join = in.main == Gear::BriarSpear ? 34.f : -34.f; }
 		else if (in.hands == 3) { s.hand[1] = {36.f, -4.f, 26.f}; s.hand[0] = {38.f, 4.f, 22.f}; s.blade = {0.2f, -0.7f, 0.68f}; s.blade2 = {0.2f, 0.7f, 0.68f}; s.edge = {1.f, 0.f, 0.f}; }
 		else { s.hand[1] = {33.f, 15.f, 14.f}; s.blade = {0.16f, -0.66f, 0.73f}; s.edge = {1.f, 0.f, 0.2f}; s.hand[0] = {27.f, -14.f, 24.f}; }
@@ -539,6 +560,7 @@ void Animator::Sit(Stance& s, const PoseInput& in, const FigureDef& d, float w) 
 	{
 		if (i == 1 && busy) { continue; }
 		if (i == 0 && in.act == Act::Heal) { continue; }
+		if ((in.act == Act::Aim || in.act == Act::Reload) && (i == 1 || in.aim.style != Style::Thrown)) { continue; }
 		const Vec3 rein = Local(h.On(HB::Neck1, S.horn + Vec3(17.f, i ? 7.f : -7.f, 17.f)));
 		s.hand[i] = Mix(s.hand[i], rein - chest, w);
 	}
@@ -568,13 +590,14 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 	J(Joint::Back) = {chest.m, chest.Apply({-26.f, 0.f, 46.f})};
 	J(Joint::Tail) = {pelvis.m, pelvis.Apply({-14.f, 0.f, 0.f})};
 
-	const bool bow = GripOf(held) == Gear::HushBow;
+	const bool bow = HeldLikeBow(StyleOf(held));
 	// Put away: light blades hang at the hip, long ones cross the back.
 	const auto Stow = [&] {
-		const Gear kin = GripOf(stowed);
+		if (StyleOf(stowed) != Style::None) { bool hip = false; const Frame3 f = StowRanged(StyleOf(stowed), hip); const Frame3& on = hip ? pelvis : chest; J(Joint::Grip) = J(Joint::GripL) = {on.m * f.m, on.Apply(f.pos)}; return; }
+		const Gear kin = stowed == Gear::BalanceScales ? stowed : GripOf(stowed); // too wide for a hip
 		const bool light = kin == Gear::Refrain || kin == Gear::SpindleKnives || kin == Gear::DustFans || kin == Gear::RegentSwords || kin == Gear::ShardRapier || kin == Gear::WatchSword || kin == Gear::Hook;
 		if (light) { J(Joint::Grip) = {pelvis.m * Hold({-0.80f, -0.16f, -0.52f}, {0.f, 0.f, 1.f}), pelvis.Apply({14.f, -19.f, 12.f})}; J(Joint::GripL) = {pelvis.m * Hold({-0.80f, 0.16f, -0.52f}, {0.f, 0.f, 1.f}), pelvis.Apply({14.f, 19.f, 12.f})}; }
-		else { J(Joint::Grip) = {chest.m * Hold({0.f, 0.52f, kin == Gear::HushBow ? 0.f : 0.85f}, kin == Gear::FrostShield ? Vec3(-0.2f, 0.85f, -0.52f) : Vec3(-1.f, 0.f, 0.f)), chest.Apply({-19.f, 0.f, 20.f})}; J(Joint::GripL) = J(Joint::Grip); }
+		else { J(Joint::Grip) = {chest.m * Hold({0.f, 0.52f, 0.85f}, kin == Gear::FrostShield ? Vec3(-0.2f, 0.85f, -0.52f) : Vec3(-1.f, 0.f, 0.f)), chest.Apply({-19.f, 0.f, 20.f})}; J(Joint::GripL) = J(Joint::Grip); }
 	};
 	// Legs.
 	for (int i = 0; i < 2; ++i)
@@ -607,7 +630,7 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 	if (!bow)
 	{
 		if (held != Gear::None && !Shieldy(held)) { Fist(Joint::HandR, grip.x, false); }
-		J(Joint::Grip) = {grip, J(Joint::HandR).Apply(palm)};
+		J(Joint::Grip) = {grip, J(Joint::HandR).Apply(palm) - grip.x * (s.slide * (1.f - s.lefty))};
 	}
 	Vec3 left = chest.pos + s.hand[0];
 	if (s.join != 0.f && !bow)
@@ -618,11 +641,12 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 	}
 	Limb(shoulderL, left, p.upper, p.fore, Pole(-1.f, s.elbowL), Joint::ArmL, Joint::ForeL, Joint::HandL, {}, false);
 	Open(Joint::HandL, true);
-	if (std::fabs(s.join) > 12.f) { Fist(Joint::HandL, grip.x, true); }
+	if (std::fabs(s.join) > 12.f || s.lefty > 0.5f) { Fist(Joint::HandL, grip.x, true); }
+	if (s.lefty > 0.f && !bow) { J(Joint::Grip).pos = Mix(J(Joint::Grip).pos, J(Joint::HandL).Apply(palm) - grip.x * s.slide, s.lefty); }
 	if (bow) { Fist(Joint::HandL, grip.y, true); J(Joint::Grip) = {grip, J(Joint::HandL).Apply(palm)}; J(Joint::GripL) = {Hold(J(Joint::Grip).pos - J(Joint::HandR).Apply(palm), {0.f, 1.f, 0.f}), J(Joint::HandR).Apply(palm)}; }
 	else
 	{
-		const Mat3 g2 = d.off == Gear::TowerShield ? Hold(s.blade2, {0.f, 1.f, 0.f}) : Hold(s.blade2, d.off == Gear::FrostShield ? Vec3(0.f, 0.f, 1.f) : Vec3(-s.edge.x, s.edge.y, -s.edge.z) * -1.f);
+		const Mat3 g2 = d.off == Gear::TowerShield || d.off == Gear::Ledger ? Hold(s.blade2, {0.f, 1.f, 0.f}) : Hold(s.blade2, d.off == Gear::FrostShield || d.off == Gear::CoralBuckler ? Vec3(0.f, 0.f, 1.f) : Vec3(-s.edge.x, s.edge.y, -s.edge.z) * -1.f);
 		J(Joint::GripL) = {g2, J(Joint::HandL).Apply(palm)};
 	}
 	if (held == Gear::None && stowed != Gear::None) { Stow(); }

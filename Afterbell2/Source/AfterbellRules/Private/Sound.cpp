@@ -144,13 +144,21 @@ const std::vector<Partial> kStone = {{1.f, 1.f, 0.035f}, {1.71f, 0.7f, 0.03f}, {
 const std::vector<Partial> kChina = {{1.f, 0.8f, 0.10f}, {2.31f, 0.7f, 0.12f}, {3.9f, 0.5f, 0.09f}, {6.1f, 0.35f, 0.06f}, {8.3f, 0.2f, 0.04f}};
 const std::vector<Partial> kGlass = {{1.f, 0.6f, 0.22f}, {2.76f, 0.7f, 0.26f}, {5.4f, 0.45f, 0.18f}, {8.9f, 0.25f, 0.1f}};
 const std::vector<Partial> kString = {{1.f, 1.f, 0.12f}, {2.f, 0.5f, 0.09f}, {3.f, 0.3f, 0.06f}};
+// Green wood that gives, warm wax, a branch of coral, a sheaf of paper, a purse.
+const std::vector<Partial> kSap = {{1.f, 1.f, 0.09f}, {1.42f, 0.6f, 0.07f}, {2.2f, 0.35f, 0.03f}, {3.7f, 0.15f, 0.015f}};
+const std::vector<Partial> kWax = {{1.f, 1.f, 0.05f}, {1.31f, 0.8f, 0.04f}, {1.9f, 0.25f, 0.02f}};
+const std::vector<Partial> kCoral = {{1.f, 0.7f, 0.03f}, {1.83f, 0.8f, 0.045f}, {3.3f, 0.6f, 0.03f}, {5.6f, 0.4f, 0.02f}, {7.1f, 0.3f, 0.015f}};
+const std::vector<Partial> kPaper = {{1.f, 0.5f, 0.02f}, {2.2f, 0.4f, 0.015f}, {4.7f, 0.3f, 0.012f}};
+const std::vector<Partial> kCoin = {{1.f, 0.5f, 0.30f}, {1.47f, 0.7f, 0.34f}, {2.09f, 0.6f, 0.26f}, {2.56f, 0.4f, 0.22f}, {3.6f, 0.3f, 0.14f}};
 const std::vector<Family>& Families()
 {
 	static const std::vector<Family> f = {
 		{"steel", 1320.f, 1.f, 0.55f, 3600.f, 0.55f, &kBlade}, {"bronze", 415.f, 1.3f, 0.8f, 1500.f, 0.3f, &kBronze}, {"wire", 2350.f, 0.7f, 0.25f, 6200.f, 0.7f, &kBlade},
 		{"wood", 290.f, 1.f, 0.7f, 1200.f, 0.45f, &kWood}, {"wind", 620.f, 0.5f, 0.2f, 2400.f, 1.5f, &kString}, {"porcelain", 1650.f, 1.f, 0.4f, 4800.f, 0.5f, &kChina},
 		{"iron", 235.f, 0.8f, 1.1f, 900.f, 0.4f, &kBronze}, {"stone", 175.f, 1.f, 1.3f, 700.f, 0.8f, &kStone}, {"glass", 2100.f, 1.f, 0.2f, 7400.f, 0.4f, &kGlass},
-		{"ice", 980.f, 0.8f, 0.8f, 5200.f, 0.7f, &kGlass}, {"string", 340.f, 1.f, 0.5f, 2600.f, 0.35f, &kString}, {"water", 132.f, 1.6f, 1.f, 1000.f, 1.8f, &kString}};
+		{"ice", 980.f, 0.8f, 0.8f, 5200.f, 0.7f, &kGlass}, {"string", 340.f, 1.f, 0.5f, 2600.f, 0.35f, &kString}, {"water", 132.f, 1.6f, 1.f, 1000.f, 1.8f, &kString},
+		{"sap", 208.f, 1.1f, 0.6f, 1700.f, 1.0f, &kSap}, {"wax", 118.f, 1.2f, 1.4f, 480.f, 0.5f, &kWax}, {"coral", 760.f, 1.1f, 0.9f, 3100.f, 1.2f, &kCoral},
+		{"paper", 540.f, 0.4f, 0.15f, 5600.f, 1.9f, &kPaper}, {"coin", 2780.f, 1.2f, 0.5f, 6600.f, 0.3f, &kCoin}};
 	return f;
 }
 const char* const kCues[] = {"none", "elbow", "taps", "lowbell", "crouch", "inhale", "arms", "draw", "chant", "dive", "scrape", "flash", "fan", "stomp"};
@@ -233,6 +241,7 @@ void Weather(Mix1& m, int land)
 }
 
 struct Item { SoundDef def; float seconds; float peak; void (*make)(Mix1&, int); int arg; };
+#include "SoundReed.inc"
 std::vector<Item> MakeItems()
 {
 	std::vector<Item> v;
@@ -364,6 +373,25 @@ std::vector<Item> MakeItems()
 	One("horn", 2.8f, 0.7f, [](Mix1& m, int) { for (int k = 1; k < 7; ++k) { const float f = 147.f * static_cast<float>(k), a = 0.6f / static_cast<float>(k); Tone(m, 0.f, 0.5f, f * 0.96f, f, a, 0.f, 0.06f); Tone(m, 0.48f, 1.7f, f * 1.335f, f * 1.33f, a, 0.9f, 0.05f, 0.004f, 5.f); } Room(m, 0.7f, 2.2f); });
 	One("storm", 5.5f, 0.85f, [](Mix1& m, int) { Hiss(m, 0.f, 5.f, 260.f, 60.f, 0.6f, 1.f, 0, 1.3f); for (int i = 0; i < 9; ++i) { const float t = 0.38f * static_cast<float>(i) * m.rng.R(0.5f, 1.3f); Hiss(m, t, 1.2f, m.rng.R(170.f, 420.f), 70.f, 0.7f, m.rng.R(0.4f, 1.f), 1); Tone(m, t, 0.9f, m.rng.R(44.f, 66.f), 30.f, 0.5f, 0.4f, 0.04f); } Room(m, 0.5f, 3.f); });
 	One("musket", 1.9f, 0.97f, [](Mix1& m, int) { Hiss(m, 0.f, 0.05f, 6000.f, 1800.f, 0.7f, 1.6f, 0, 0.006f); Tone(m, 0.f, 0.35f, 150.f, 38.f, 1.4f, 0.07f); Hiss(m, 0.f, 0.9f, 1300.f, 240.f, 0.7f, 1.f, 0, 0.11f); Hiss(m, 0.24f, 0.8f, 700.f, 200.f, 0.7f, 0.35f, 0, 0.2f); Room(m, 0.7f, 2.4f); });
+	// Bows, crossbows and muskets. Wood under load, a string let go, iron catching, powder, and one shot that carries for miles.
+	One("string_pull", 0.5f, 0.32f, [](Mix1& m, int) { for (int i = 0; i < 9; ++i) { Hiss(m, 0.045f * static_cast<float>(i) * m.rng.R(0.85f, 1.15f), 0.03f, 520.f + 45.f * static_cast<float>(i), 380.f, 6.f, 0.4f + 0.06f * static_cast<float>(i), 0, 0.012f); } Tone(m, 0.f, 0.42f, 118.f, 156.f, 0.25f, 0.f, 0.12f); });
+	One("string_loose", 0.5f, 0.7f, [](Mix1& m, int) { Modes(m, 0.f, 196.f, kString, 1.f, 0.7f); Hiss(m, 0.f, 0.03f, 2600.f, 1200.f, 1.2f, 1.f, 0, 0.007f); Hiss(m, 0.02f, 0.2f, 3400.f, 1300.f, 2.6f, 0.4f, 0, 0.06f); Tone(m, 0.f, 0.12f, 140.f, 90.f, 0.6f, 0.03f); });
+	One("string_deep", 0.75f, 0.82f, [](Mix1& m, int) { Modes(m, 0.f, 98.f, kString, 1.f, 1.1f); Hiss(m, 0.f, 0.035f, 1900.f, 800.f, 1.f, 1.f, 0, 0.009f); Hiss(m, 0.02f, 0.4f, 2400.f, 700.f, 2.2f, 0.5f, 0, 0.11f); Tone(m, 0.f, 0.3f, 88.f, 52.f, 1.f, 0.06f); });
+	One("latch", 0.45f, 0.8f, [](Mix1& m, int) { Hiss(m, 0.f, 0.012f, 4200.f, 2600.f, 1.f, 1.f, 0, 0.003f); Modes(m, 0.f, 1320.f, kBronze, 0.35f, 0.14f); Modes(m, 0.012f, 165.f, kWood, 1.f, 0.8f); Modes(m, 0.012f, 247.f, kString, 0.7f, 0.6f); Tone(m, 0.012f, 0.12f, 150.f, 70.f, 0.8f, 0.03f); });
+	One("winding", 0.75f, 0.5f, [](Mix1& m, int) { for (int i = 0; i < 7; ++i) { const float t = 0.09f * static_cast<float>(i); Modes(m, t, 1650.f + 60.f * static_cast<float>(i), kBronze, 0.5f, 0.06f); Hiss(m, t, 0.012f, 3600.f, 2400.f, 1.2f, 0.5f, 0, 0.003f); } for (int i = 0; i < 6; ++i) { Hiss(m, 0.1f * static_cast<float>(i), 0.1f, 340.f + 40.f * static_cast<float>(i), 420.f, 5.f, 0.5f, 1); } });
+	One("bolt_seat", 0.35f, 0.45f, [](Mix1& m, int) { Hiss(m, 0.f, 0.16f, 1500.f, 2100.f, 3.f, 0.5f, 1); Modes(m, 0.17f, 720.f, kWood, 0.9f, 1.f); Hiss(m, 0.17f, 0.012f, 3200.f, 2200.f, 1.f, 0.6f, 0, 0.003f); });
+	One("powder", 0.7f, 0.32f, [](Mix1& m, int) { Hiss(m, 0.f, 0.02f, 2100.f, 1500.f, 2.f, 0.8f, 0, 0.005f); Hiss(m, 0.08f, 0.52f, 4600.f, 6200.f, 1.6f, 0.5f, 1); for (int i = 0; i < 26; ++i) { Hiss(m, 0.1f + 0.018f * static_cast<float>(i), 0.012f, m.rng.R(3200.f, 7600.f), 3000.f, 2.f, 0.35f, 0, 0.003f); } });
+	One("ball", 0.4f, 0.45f, [](Mix1& m, int) { for (int i = 0; i < 5; ++i) { Modes(m, 0.055f * static_cast<float>(i), 880.f - 90.f * static_cast<float>(i), kBronze, 0.55f, 0.08f); } Tone(m, 0.24f, 0.1f, 180.f, 110.f, 0.7f, 0.03f); });
+	One("ram", 0.75f, 0.5f, [](Mix1& m, int) { for (int i = 0; i < 3; ++i) { const float t = 0.24f * static_cast<float>(i); Hiss(m, t, 0.13f, 1300.f, 2100.f, 3.f, 0.6f, 1); Modes(m, t + 0.12f, 420.f + 40.f * static_cast<float>(i), kWood, 0.9f, 0.9f); Tone(m, t + 0.12f, 0.09f, 150.f, 90.f, 0.8f, 0.025f); } });
+	One("ready", 0.35f, 0.6f, [](Mix1& m, int) { Modes(m, 0.f, 1480.f, kBronze, 0.5f, 0.10f); Modes(m, 0.075f, 1110.f, kBronze, 0.8f, 0.13f); Hiss(m, 0.075f, 0.014f, 3800.f, 2600.f, 1.f, 0.9f, 0, 0.003f); Tone(m, 0.075f, 0.08f, 190.f, 120.f, 0.5f, 0.02f); });
+	One("report", 2.6f, 0.98f, [](Mix1& m, int) { Hiss(m, 0.f, 0.05f, 3600.f, 1200.f, 0.6f, 0.5f, 0, 0.012f); Hiss(m, 0.045f, 0.5f, 2600.f, 260.f, 0.6f, 1.6f, 0, 0.05f); Tone(m, 0.045f, 0.7f, 120.f, 34.f, 1.6f, 0.13f); Hiss(m, 0.10f, 2.2f, 620.f, 120.f, 0.7f, 0.5f, 0, 0.5f); for (int i = 1; i < 4; ++i) { Hiss(m, 0.24f * static_cast<float>(i) * m.rng.R(0.9f, 1.2f), 0.4f, 900.f, 240.f, 0.8f, 0.34f / static_cast<float>(i), 0, 0.09f); } Room(m, 0.55f, 2.6f); });
+	One("whirl", 0.55f, 0.32f, [](Mix1& m, int) { for (int i = 0; i < 3; ++i) { Hiss(m, 0.17f * static_cast<float>(i), 0.2f, 420.f, 760.f, 3.f, 0.8f, 1); } });
+	One("blow", 0.3f, 0.36f, [](Mix1& m, int) { Hiss(m, 0.f, 0.06f, 900.f, 2600.f, 1.2f, 1.f, 0, 0.02f); Hiss(m, 0.02f, 0.2f, 2800.f, 4200.f, 3.f, 0.4f, 0, 0.05f); });
+	One("stick", 0.45f, 0.62f, [](Mix1& m, int) { Modes(m, 0.f, 230.f, kWood, 1.f, 0.7f); Hiss(m, 0.f, 0.02f, 1800.f, 700.f, 1.f, 1.f, 0, 0.005f); Tone(m, 0.01f, 0.36f, 62.f, 58.f, 0.35f, 0.1f, 0.01f, 0.3f, 24.f); });
+	One("clatter", 0.6f, 0.45f, [](Mix1& m, int) { float t = 0.f; for (int i = 0; i < 6; ++i) { Modes(m, t, m.rng.R(1300.f, 2300.f), i % 2 ? kWood : kBronze, 0.8f / (1.f + 0.5f * static_cast<float>(i)), i % 2 ? 1.f : 0.16f); Hiss(m, t, 0.012f, 3600.f, 2400.f, 1.f, 0.4f, 0, 0.003f); t += 0.12f / (1.f + 0.4f * static_cast<float>(i)); } });
+	One("dry", 0.2f, 0.4f, [](Mix1& m, int) { Hiss(m, 0.f, 0.012f, 3400.f, 2200.f, 1.f, 1.f, 0, 0.003f); Modes(m, 0.f, 940.f, kBronze, 0.5f, 0.06f); });
+	One("gather", 0.35f, 0.38f, [](Mix1& m, int) { Hiss(m, 0.f, 0.12f, 1200.f, 2000.f, 2.f, 0.6f, 1); for (int i = 0; i < 3; ++i) { Modes(m, 0.1f + 0.05f * static_cast<float>(i), 820.f + 130.f * static_cast<float>(i), kWood, 0.7f, 0.8f); } });
+	ReedSounds(v);
 	return v;
 }
 const std::vector<Item>& Items() { static const std::vector<Item> v = MakeItems(); return v; }
@@ -395,6 +423,7 @@ Heard Hear(const Event& e, const Duel& d)
 	const Weapon w = d.hero.Current();
 	const WeaponDef& def = GetWeapon(w);
 	const float size = def.hands == 2 ? 0.84f : (def.hands == 3 ? 1.18f : 1.f);
+	{ Heard own; own.sound = ReedHeard(e, own.volume, own.pitch); if (own.sound >= 0) { return own; } }
 	switch (e.type)
 	{
 	case Ev::Swing: return e.b ? H("swing_heavy", 0.8f, size) : H("swing_light", 0.7f, size);
@@ -419,12 +448,13 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::HealStart: return H("cue_fan", 0.4f, 1.2f, true);
 	case Ev::HealDone: return H("heal", 0.9f, 1.f, true);
 	case Ev::Art: return H("art", 0.85f);
-	case Ev::Mark: return H("mark", 0.7f);
+	case Ev::Mark: return e.tag == std::string_view("page") ? H("hit_paper", 0.8f, 1.1f) : H("mark", 0.7f);
 	case Ev::Reveal: return H("reveal", 0.8f);
 	case Ev::PropHit: return H("hit_stone", 0.8f);
 	case Ev::PropBroken: return H("break");
 	case Ev::Expose: return H("expose", 1.f, 1.f, true);
-	case Ev::Floor: case Ev::Eruption: return H("ground");
+	case Ev::Floor: return H("ground");
+	case Ev::Eruption: return e.tag == std::string_view("growth") ? H("finish_sap", 0.85f) : e.tag == std::string_view("windfall") ? H("finish_sap", 0.85f, 0.82f) : H("ground");
 	case Ev::Footstep: return e.tag == std::string_view("armor") ? H("swap", 0.35f, 0.62f) : e.tag == std::string_view("boots") ? H("step_stone_a", 0.5f, 0.8f) : H("step_tile_a", 1.f, 1.5f);
 	case Ev::CopyBurst: return H("hit_glass", 0.9f, 0.8f);
 	case Ev::HymnBreak: return H("finish_glass", 0.9f, 0.7f);
@@ -454,7 +484,7 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::Found: return H("found", 0.8f);
 	case Ev::Slay: return H("takedown", 0.7f, e.tag == std::string_view("knock") ? 0.85f : 1.f);
 	case Ev::Toss: return H("toss", 0.6f);
-	case Ev::Clack: return H("clack", 0.9f);
+	case Ev::Clack: return e.tag == std::string_view("coin") ? H("hit_coin", 0.7f, e.b ? 1.25f : 1.f) : H("clack", 0.9f);
 	case Ev::Alarm: return H("alarm", 1.f);
 	case Ev::Omen:
 	{
@@ -468,6 +498,36 @@ Heard Hear(const Event& e, const Duel& d)
 	}
 	case Ev::Thunder: return e.a > 0 ? H("storm", Clamp(1.15f - e.v / 2600.f, 0.45f, 1.f), Clamp(1.12f - e.v / 6000.f, 0.8f, 1.1f), true) : Heard{};
 	case Ev::Bang: return H("musket", 1.f);
+	case Ev::Nock:
+		switch (static_cast<Style>(e.b)) { case Style::Shortbow: return H("string_pull", 0.6f, 1.3f); case Style::Bow: return H("string_pull", 0.7f, 1.05f); case Style::Longbow: return H("string_pull", 0.8f, 0.82f); case Style::Greatbow: return H("string_pull", 0.9f, 0.66f); case Style::Sling: return H("whirl", 0.8f); default: return H("toss", 0.3f, 1.4f); }
+	case Ev::Loose:
+		switch (static_cast<Style>(e.b))
+		{
+		case Style::Shortbow: return H("string_loose", 0.7f, 1.15f);
+		case Style::Bow: return H("string_loose", 0.8f, 0.95f);
+		case Style::Longbow: return H("string_deep", 0.85f, 1.1f);
+		case Style::Greatbow: return H("string_deep", 1.f, 0.84f);
+		case Style::Crossbow: return H("latch", 0.9f);
+		case Style::Musket: return {}; // the report says it all
+		case Style::Sling: return H("toss", 0.8f, 0.8f);
+		case Style::Tube: return H("blow", 0.8f);
+		case Style::Chakram: return H("swing_light", 0.8f, 0.8f);
+		default: return H("toss", 0.8f, 1.2f);
+		}
+	case Ev::Report: return H("report", 1.f, e.a < 0 ? 1.f : e.a == static_cast<int>(Weapon::RoadCarbine) ? 1.14f : e.a == static_cast<int>(Weapon::RainBell) ? 0.94f : 0.88f);
+	case Ev::Stick: return e.b == 3 ? H("clatter", 0.6f) : e.b == 2 ? H("stick", 0.6f, 1.5f) : H("stick", e.b ? 0.5f : 0.8f, e.b ? 0.8f : 1.f);
+	case Ev::Load:
+	{
+		if (e.b == 9) { return H("ready", 0.8f); }
+		const RangedDef* r = e.a >= 0 && e.a < kWeapons ? &GetRanged(static_cast<Weapon>(e.a)) : nullptr;
+		if (r && r->style == Style::Crossbow) { return e.b == 0 ? H("winding", 0.8f) : H("bolt_seat", 0.8f); }
+		if (r && r->style != Style::Musket) { return H("gather", 0.6f); }
+		const char* const parts[] = {"powder", "ball", "ram", "powder"};
+		return H(parts[std::clamp(e.b, 0, 3)], 0.8f, e.b == 3 ? 1.4f : 1.f);
+	}
+	case Ev::Dry: return e.b == 0 ? H("dry", 0.9f) : H("dry", 0.5f, 0.7f);
+	case Ev::Pick: return H("gather", 0.7f, e.a == static_cast<int>(Ammo::None) ? 1.3f : 1.f);
+	case Ev::Infuse: return e.a < 0 ? H("bell", 0.35f, e.b ? 1.5f : 1.1f) : H("mark", 0.6f, 0.9f + 0.12f * static_cast<float>(e.a));
 	default: return {};
 	}
 }

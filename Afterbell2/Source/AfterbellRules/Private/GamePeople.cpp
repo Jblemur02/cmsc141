@@ -224,7 +224,7 @@ void Game::People(float dt)
 
 void Game::PlanKeepers()
 {
-	rounds.clear(); roundAt.clear(); keepers.clear();
+	circuits.clear(); roundAt.clear(); keepers.clear();
 	lampOn.assign(lamps.size(), {-1, 0.f});
 	// Post lanterns in a street make one man's work: always on to the nearest one he can walk to.
 	std::vector<int> open;
@@ -263,8 +263,8 @@ void Game::PlanKeepers()
 			now = next;
 		}
 		if (hung.size() < 3) { continue; }       // a lonely lamp is somebody's own
-		for (const std::pair<int, float>& h : hung) { lampOn[static_cast<size_t>(h.first)] = {static_cast<int>(rounds.size()), h.second}; }
-		rounds.push_back(std::move(way)); roundAt.push_back(std::move(at));
+		for (const std::pair<int, float>& h : hung) { lampOn[static_cast<size_t>(h.first)] = {static_cast<int>(circuits.size()), h.second}; }
+		circuits.push_back(std::move(way)); roundAt.push_back(std::move(at));
 	}
 }
 
@@ -283,7 +283,7 @@ float Game::LampGlow(size_t lamp) const
 void Game::Keepers(float dt)
 {
 	const float walked = (prog.hour - kLighting) * Sky::kHour * kKeeperPace;
-	for (size_t i = 0; i < rounds.size(); ++i)
+	for (size_t i = 0; i < circuits.size(); ++i)
 	{
 		const float len = roundAt[i].back();
 		const auto it = std::find_if(keepers.begin(), keepers.end(), [i](const Passer& q) { return q.party == static_cast<int>(i); });
@@ -293,7 +293,7 @@ void Game::Keepers(float dt)
 			if (!due) { continue; }
 			// He appears round a corner, or far away, and never in front of her nose.
 			size_t hint = 0;
-			const Vec3 at = Traffic::Along(rounds[i], roundAt[i], Clamp(walked, 0.f, len), hint);
+			const Vec3 at = Traffic::Along(circuits[i], roundAt[i], Clamp(walked, 0.f, len), hint);
 			const float d = Dist2D(at, stride.pos);
 			if (d > kMind || (d < 6000.f && InSight(at)) || d < 1500.f) { continue; }
 			Passer q;
@@ -308,7 +308,7 @@ void Game::Keepers(float dt)
 		q.t += dt;
 		if (q.mood == Passer::Mood::Cower) { q.vel = {}; if (q.t > 5.f) { q.mood = Passer::Mood::Go; } continue; }
 		size_t hint = 0;
-		const Vec3 goal = Traffic::Along(rounds[i], roundAt[i], Clamp(walked, 0.f, len), hint);
+		const Vec3 goal = Traffic::Along(circuits[i], roundAt[i], Clamp(walked, 0.f, len), hint);
 		const float gap = Dist2D(goal, q.pos);
 		if (gap < 20.f) { q.vel = {}; continue; }
 		Tread(q.pos, q.yaw, q.vel, goal, gap > 200.f ? 240.f : kKeeperPace * 1.15f, 300.f, 28.f, dt);

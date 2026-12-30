@@ -1,6 +1,7 @@
 // Bodies, clothes and weapons, built from the same primitives as the city.
 #include "ab/Figure.h"
 #include "ab/World.h"
+#include "PoseRanged.h"
 
 namespace ab
 {
@@ -323,8 +324,12 @@ void Handle(Builder& b, Mat m, float x0, float x1, float r) { Rod(b, m, {x0, 0.f
 void Shaft(Builder& b, Mat m, float x0, float x1, float r) { Rod(b, m, {x0, 0.f, 0.f}, {x1, 0.f, 0.f}, r, r, 10); for (float x = x0 + 14.f; x < x1; x += 34.f) { Rod(b, Mat::Bronze, {x, 0.f, 0.f}, {x + 2.6f, 0.f, 0.f}, r + 0.7f, r + 0.7f, 10); } }
 void Tassel(Builder& b, float x) { Rod(b, Mat::ClothRed, {x, 0.f, -1.f}, {x, 0.6f, -13.f}, 0.5f, 0.5f, 5); b.Ball(Mat::ClothRed, {x, 0.6f, -14.f}, {1.6f, 1.6f, 1.8f}, 7, 5); Loft(b, Mat::ClothRed, {{-14.f, 1.f, 1.f, x, 0.6f}, {-19.f, 2.2f, 2.2f, x, 0.8f}, {-29.f, 2.8f, 2.8f, x, 1.f}}, 10, 5, 0.25f); }
 
+#include "FiguresDelta.inc"
+
+bool ReedGear(Gear g, Builder& b);
 void MakeGear(Gear g, Builder& b)
 {
+	if (ReedGear(g, b) || DeltaGear(g, b) || MakeRanged(g, b)) { return; }
 	switch (GripOf(g))
 	{
 	case Gear::Refrain:
@@ -371,10 +376,6 @@ void MakeGear(Gear g, Builder& b)
 		b.Lathe(Mat::ArmorDark, {0.f, 0.f, 0.f}, {{0.01f, 9.f}, {16.f, 7.f}, {32.f, 1.f}, {33.f, -1.f}, {30.f, -2.f}, {0.01f, 3.f}}, 24); Wrap(b, Mat::Steel, 0.f, 32.5f, 32.5f, 1.5f, 24, 0.f); b.Lathe(Mat::Ice, {0.f, 0.f, 0.6f}, {{0.01f, 13.f}, {6.f, 10.f}, {10.f, 7.4f}}, 8);
 		for (int i = 0; i < 6; ++i) { const float a = 60.f * static_cast<float>(i) * kDeg; Rod(b, Mat::Ice, {std::cos(a) * 11.f, std::sin(a) * 11.f, 8.4f}, {std::cos(a) * 30.f, std::sin(a) * 30.f, 3.f}, 1.4f, 0.4f, 6); }
 		break;
-	case Gear::HushBow:
-		for (const float s : {-1.f, 1.f}) { Vec3 last{0.f, 0.f, 0.f}; for (int i = 1; i <= 9; ++i) { const float u = static_cast<float>(i) / 9.f; const Vec3 p{9.f * std::sin(u * 3.f) - 15.f * u * u, s * 78.f * u, 0.f}; Rod(b, i > 7 ? Mat::Mask : Mat::WoodDark, last, p, 2.1f - 1.3f * u, 1.9f - 1.3f * u, 7); last = p; } Rod(b, Mat::Ivory, last, {-15.f, 0.f, 0.f}, 0.2f, 0.2f, 4); }
-		Handle(b, Mat::Ivory, -3.f, 3.f, 2.4f); b.Ball(Mat::Bronze, {2.f, 40.f, 3.f}, {2.f, 2.f, 2.4f}, 8, 6);
-		break;
 	case Gear::MasonStaff:
 		Shaft(b, Mat::WoodDark, -88.f, 82.f, 2.2f); for (const float s : {-1.f, 1.f}) { Plate(b, Mat::Stone, {s * 90.f, 0.f, 0.f}, {10.f, 7.f, 7.f}); Plate(b, Mat::Bronze, {s * 82.f, 0.f, 0.f}, {2.f, 7.8f, 7.8f}); }
 		break;
@@ -388,7 +389,6 @@ void MakeGear(Gear g, Builder& b)
 	case Gear::TowerShield: Loft(b, Mat::Bronze, {{-58.f, 5.f, 26.f}, {-50.f, 9.f, 33.f}, {0.f, 11.f, 36.f}, {50.f, 9.f, 33.f}, {60.f, 4.f, 24.f}}, 20, 0, 0.f, -82.f, 82.f); Loft(b, Mat::ArmorDark, {{-46.f, 11.f, 29.f}, {0.f, 13.f, 32.f}, {46.f, 11.f, 29.f}}, 18, 0, 0.f, -60.f, 60.f); b.Ball(Mat::Bronze, {13.f, 0.f, 0.f}, {5.f, 8.f, 8.f}, 12, 8); break;
 	case Gear::Hook: Handle(b, Mat::Leather, -10.f, 8.f, 1.5f); { std::vector<Vec3> l; std::vector<float> h; for (int i = 0; i <= 12; ++i) { const float a = (190.f - 20.f * static_cast<float>(i)) * kDeg; l.push_back({28.f + std::cos(a) * 20.f, std::sin(a) * 16.f + 6.f, 0.f}); h.push_back(2.4f * (1.f - static_cast<float>(i) / 13.f)); } BladeStrip(b, Mat::Steel, l, h, 0.8f); } break;
 	case Gear::Halo: Disc(b, 38.f); Tip(b); for (MeshPart& p : b.parts) { for (Vec3& v : p.pos) { v.z += 20.f; } } break;
-	case Gear::Arrow: Rod(b, Mat::WoodDark, {-6.f, 0.f, 0.f}, {66.f, 0.f, 0.f}, 0.6f, 0.6f, 6); Curved(b, Mat::Steel, 66.f, 9.f, 0.f, 1.8f, 0.4f, 0.5f, 4); break;
 	default: break;
 	}
 }
@@ -412,6 +412,8 @@ void Animal(FigureDef& d, Mat hide, float len, float girth, float leg, float nec
 	for (const Joint j : {Joint::ForeL, Joint::ForeR, Joint::ShinL, Joint::ShinR}) { With(d, j, [&](Builder& b) { Loft(b, hide, {{2.f, girth * 0.18f, girth * 0.17f}, {-leg * 0.42f, girth * 0.11f, girth * 0.1f}, {-leg * 0.5f, girth * 0.12f, girth * 0.12f}}, 8); b.Ball(hide, {girth * 0.08f, 0.f, -leg * 0.48f}, {girth * 0.22f, girth * 0.15f, girth * 0.1f}, 8, 6); }); }
 	With(d, Joint::Tail, [&](Builder& b) { Rod(b, hide, {0.f, 0.f, 0.f}, {-tail * 0.5f, 0.f, tail * 0.1f}, girth * 0.16f, girth * 0.13f, 8); Rod(b, hide, {-tail * 0.5f, 0.f, tail * 0.1f}, {-tail, 0.f, tail * 0.5f}, girth * 0.13f, girth * 0.04f, 8); });
 }
+
+#include "FiguresReed.inc"
 
 std::vector<FigureDef> MakeFigures()
 {
@@ -524,13 +526,9 @@ std::vector<FigureDef> MakeFigures()
 		With(d, Joint::Head, [](Builder& b) { b.Ball(Mat::Ink, {0.f, 0.f, 16.f}, {9.f, 7.8f, 11.f}, 12, 9); for (const float s : {-1.f, 1.f}) { b.Ball(Mat::SpiritViolet, {8.4f, s * 3.2f, 16.6f}, {0.8f, 1.2f, 0.6f}, 7, 5); } });
 		Extra(d, Joint::Pelvis, [](Builder& b) { b.Lantern({10.f, 21.f, 2.f}, 0.34f); });
 	}
+	ReedFigures(Def);
+	DeltaFigures(Def);
 	for (const Measured& m : kPeople) { all[static_cast<size_t>(m.look)].p = m.p; }
-	// Until each has a body of its own, the guardians of the far shore borrow one.
-	{
-		const std::pair<Look, Look> lent[] = {{Look::LockWarden, Look::SnowMarshal}, {Look::BasketMaker, Look::SilkWidow}, {Look::SandAuditor, Look::MothOracle}, {Look::CopperHerdsman, Look::Bulwark}, {Look::PillarBearer, Look::KilnSaint}, {Look::CaveListener, Look::Husk},
-			{Look::Graftmother, Look::AntlerKing}, {Look::WaxNotary, Look::Chanter}, {Look::Lensmaker, Look::GlassDancer}, {Look::ReefKnight, Look::Bellkeeper}, {Look::Archivist, Look::LastFerryman}, {Look::KeeperOfFares, Look::MuteChoir}};
-		for (const auto& [to, from] : lent) { all[static_cast<size_t>(to)] = all[static_cast<size_t>(from)]; }
-	}
 	for (FigureDef& d : all) { for (KitMesh& m : d.parts) { m.id = d.id; Bound(m); } }
 	return all;
 }
@@ -544,7 +542,7 @@ const KitMesh& GetGear(Gear g)
 #define AB_ARM(Code, ...) #Code,
 #include "ab/Arms.inc"
 #undef AB_ARM
-			"WatchSword", "Halberd", "Sling", "Censer", "TowerShield", "Hook", "Halo", "Arrow"};
+			"WatchSword", "Halberd", "Sling", "Censer", "TowerShield", "Hook", "Halo", "Arrow", "Bolt", "Dart", "Pebble", "Ramrod", "Quiver", "BoltCase", "ShotPouch", "ReefPike", "Ledger"};
 		std::vector<KitMesh> v(static_cast<size_t>(kGears));
 		for (int i = 0; i < kGears; ++i) { Builder b; MakeGear(static_cast<Gear>(i), b); KitMesh& m = v[static_cast<size_t>(i)]; m.id = names[i]; m.parts = std::move(b.parts); Bound(m); }
 		return v;
@@ -561,7 +559,7 @@ Look LookOf(Foe f)
 {
 	switch (f)
 	{
-	case Foe::Watchman: return Look::Watchman; case Foe::Halberdier: return Look::Halberdier; case Foe::Slinger: return Look::Slinger; case Foe::Chanter: return Look::Chanter;
+	case Foe::Watchman: case Foe::Musketeer: return Look::Watchman; case Foe::Halberdier: return Look::Halberdier; case Foe::Slinger: return Look::Slinger; case Foe::Chanter: return Look::Chanter;
 	case Foe::Hound: return Look::Hound; case Foe::Bulwark: return Look::Bulwark; case Foe::Veiled: return Look::Veiled; case Foe::Husk: return Look::Husk;
 	case Foe::Singer: return Look::Singer; case Foe::Copy: return Look::MothOracle; default: return Look::Dummy;
 	}

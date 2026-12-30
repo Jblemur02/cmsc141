@@ -1,4 +1,5 @@
 #include "ab/Prefs.h"
+#include "ab/RangedSign.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -14,7 +15,7 @@ const OptDef& GetOpt(Opt o)
 		{"fov", "Field of view", "Vertical angle in degrees. 62 is the intended framing.", OptGroup::Camera, 62.f, 50.f, 80.f, 1.f, {}},
 		{"shake", "Camera shake", "Zero turns it off.", OptGroup::Camera, 1.f, 0.f, 1.5f, 0.1f, {}},
 		{"blur", "Motion blur", "Zero turns it off.", OptGroup::Camera, 0.3f, 0.f, 1.f, 0.1f, {}},
-		{"flash", "Soft flashes", "Removes the bright flash on a perfect parry. Sparks and sound stay.", OptGroup::Comfort, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}},
+		{"flash", "Soft flashes", "Removes the bright flash of a perfect parry and of gunpowder. Sparks, smoke and sound stay.", OptGroup::Comfort, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}},
 		{"text", "Text size", "Scales all interface text.", OptGroup::Comfort, 1.f, 0.9f, 1.3f, 0.05f, {}},
 		{"prompts", "Key hints", "Show the buttons beside prompts and arts.", OptGroup::Comfort, 1.f, 0.f, 1.f, 1.f, {"Off", "On"}},
 		{"parry", "Wider parry", "Adds 100 ms to the parry window. Useful when playing through a browser.", OptGroup::Comfort, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}},
@@ -28,7 +29,10 @@ const OptDef& GetOpt(Opt o)
 		{"cap", "Frame rate limit", "", OptGroup::Graphics, 2.f, 0.f, 4.f, 1.f, {"30", "60", "120", "144", "None"}},
 		{"weather", "Weather particles", "Snow, ash and leaves. Combat cues are never reduced.", OptGroup::Graphics, 1.f, 0.f, 1.f, 0.1f, {}},
 		{"captions", "Captions for sounds", "Writes down hoofbeats, bells, howling and other sounds that warn of somebody on the road.", OptGroup::Comfort, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}},
-		{"bearings", "Direction of sounds", "Marks the direction of those sounds round the middle of the screen.", OptGroup::Comfort, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}}};
+		{"bearings", "Direction of sounds", "Marks the direction of those sounds round the middle of the screen.", OptGroup::Comfort, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}},
+		{"aimspeed", "Aiming speed", "How far the view turns while a bow or a musket is up, as a share of the normal speed.", OptGroup::Camera, 0.7f, 0.2f, 1.5f, 0.05f, {}},
+		{"shoulder", "Aiming shoulder", "The side the view starts on. The heavy attack key changes sides while a ranged weapon is out.", OptGroup::Camera, 0.f, 0.f, 1.f, 1.f, {"Right", "Left"}},
+		{"assist", "Aim assist", "Draws a near miss onto a foe, slows the stick over one, and turns to a locked foe as the weapon comes up.", OptGroup::Comfort, 1.f, 0.f, 2.f, 1.f, {"Off", "Light", "Full"}}};
 	return t[static_cast<int>(o)];
 }
 const BindDef& GetBind(Bind b)
@@ -36,18 +40,19 @@ const BindDef& GetBind(Bind b)
 	static const BindDef t[kBinds] = {
 		{"forward", "Move forward", "W", "", "Left stick"}, {"back", "Move back", "S", "", "Left stick"}, {"left", "Move left", "A", "", "Left stick"}, {"right", "Move right", "D", "", "Left stick"},
 		{"sprint", "Sprint, wall run", "LeftShift", "Gamepad_LeftThumbstick", ""}, {"jump", "Jump, climb, fly", "SpaceBar", "Gamepad_FaceButton_Bottom", ""},
-		{"slide", "Crouch, slide, drop", "LeftControl", "", "Dodge while sprinting, guard and dodge to crouch"}, {"dodge", "Dodge, air dash", "C", "Gamepad_FaceButton_Right", ""},
-		{"light", "Light attack", "LeftMouseButton", "Gamepad_RightShoulder", ""}, {"guard", "Guard, parry", "RightMouseButton", "Gamepad_LeftShoulder", ""},
-		{"lock", "Lock on", "MiddleMouseButton", "Gamepad_RightThumbstick", ""}, {"heavy", "Heavy attack", "F", "Gamepad_RightTrigger", ""},
+		{"slide", "Crouch, slide, drop", "LeftControl", "", "Dodge at a sprint, or with guard"}, {"dodge", "Dodge, air dash", "C", "Gamepad_FaceButton_Right", ""},
+		{"light", "Light attack, loose", "LeftMouseButton", "Gamepad_RightShoulder", ""}, {"guard", "Guard, parry, aim", "RightMouseButton", "Gamepad_LeftShoulder", ""},
+		{"lock", "Lock on", "MiddleMouseButton", "Gamepad_RightThumbstick", ""}, {"heavy", "Heavy attack, other shoulder", "F", "Gamepad_RightTrigger", ""},
 		{"echo", "Spend a charge", "E", "Gamepad_LeftTrigger", ""}, {"awaken", "Awaken", "Q", "", "Guard and charge together"},
-		{"swap", "Swap weapon", "X", "Gamepad_FaceButton_Top", ""}, {"interact", "Interact", "R", "Gamepad_FaceButton_Left", ""},
+		{"swap", "Swap weapon", "X", "Gamepad_FaceButton_Top", ""}, {"interact", "Interact, reload", "R", "Gamepad_FaceButton_Left", ""},
 		{"heal", "Heal", "H", "", "Interact, out of reach"},
 		{"art1", "Spirit art 1", "One", "Gamepad_DPad_Up", ""}, {"art2", "Spirit art 2", "Two", "Gamepad_DPad_Right", ""}, {"art3", "Spirit art 3", "Three", "Gamepad_DPad_Down", ""}, {"art4", "Spirit art 4", "Four", "Gamepad_DPad_Left", ""},
 		{"skills", "Skill map", "K", "", "From the pause menu"}, {"map", "Map", "M", "Gamepad_Special_Left", ""}, {"pause", "Pause", "Escape", "Gamepad_Special_Right", ""},
 		{"sheathe", "Sheathe", "Y", "", "Guard and swap together"}, {"next", "Next target", "MouseScrollUp", "", "Flick the right stick"}, {"prev", "Previous target", "MouseScrollDown", "", "Flick the right stick"},
 		{"mount", "Horse. Hold to choose", "V", "", "Guard and interact together"}, {"element", "Element. Hold to choose", "T", "", "Guard and heavy together"},
-		{"takedown", "Takedown. Hold to spare", "G", "", "Interact behind a guard, heavy attack while riding"}, {"lure", "Throw a stone", "B", "", "Guard and lock on together"},
-		{"gear", "Gear", "I", "", "From the pause menu"}};
+		{"takedown", "Takedown. Hold to spare", "G", "", "Interact at his back, heavy when riding"}, {"lure", "Throw a stone", "B", "", "Guard and lock on together"},
+		{"gear", "Gear", "I", "", "From the pause menu"}, {"ranged", "Ranged weapon", "Z", "", "Guard, then sprint"},
+		{"reload", "Reload, whatever stands near", "N", "", "Interact while aiming"}};
 	return t[static_cast<int>(b)];
 }
 std::string KeyLabel(const std::string& key)
@@ -84,6 +89,7 @@ void Prefs::Apply(ViewOptions& v) const
 {
 	v.sensitivity = Get(Opt::Sensitivity); v.padSensitivity = Get(Opt::PadSensitivity); v.shake = Get(Opt::Shake); v.motionBlur = Get(Opt::MotionBlur); v.fov = Get(Opt::Fov);
 	v.invertY = On(Opt::InvertY); v.holdPrompts = On(Opt::HoldPrompts); v.slowParry = On(Opt::SlowParry);
+	v.aimSpeed = Get(Opt::AimSpeed); v.aimAssist = Get(Opt::AimAssist) * 0.5f; v.leftShoulder = On(Opt::Shoulder);
 	Tune().parryExtra = On(Opt::SlowParry) ? 0.100f : 0.f;
 }
 std::string Prefs::Encode() const
@@ -134,6 +140,7 @@ void Prefs::Decode(std::string_view text)
 
 Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 {
+	const bool aiming = g.Aiming(), armed = IsRanged(g.duel.hero.Current());
 	const auto on = [&](Bind b) { return h.down[static_cast<int>(b)]; };
 	const auto hit = [&](Bind b) { const int i = static_cast<int>(b); return h.hit[i] || (h.down[i] && !was[i]); };
 	Pad out;
@@ -146,6 +153,12 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 	const auto curve = [](float v) { return v * (0.35f + 0.65f * v * v); };
 	out.turn = h.mouseX * 0.09f * p.Get(Opt::Sensitivity) + curve(h.lookX) * 210.f * dt * p.Get(Opt::PadSensitivity);
 	out.look = (h.mouseY * 0.09f * p.Get(Opt::Sensitivity) + curve(h.lookY) * 150.f * dt * p.Get(Opt::PadSensitivity)) * inv;
+	if (aiming)
+	{
+		// Finer while she aims, and finer still for a stick that has found somebody.
+		const float fine = p.Get(Opt::AimSpeed) * (h.gamepad && g.duel.foresight.foe >= 0 ? 1.f - 0.22f * p.Get(Opt::AimAssist) : 1.f);
+		out.turn *= fine; out.look *= fine;
+	}
 
 	out.sprint = on(Bind::Sprint);
 	out.jump = hit(Bind::Jump); out.jumpHeld = on(Bind::Jump);
@@ -159,6 +172,7 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 	out.heal = hit(Bind::Heal); out.interact = hit(Bind::Interact);
 	for (int i = 0; i < 4; ++i) { if (hit(static_cast<Bind>(static_cast<int>(Bind::Art1) + i))) { out.art = i; } }
 	out.takedown = hit(Bind::Takedown); out.takedownHeld = on(Bind::Takedown); out.lure = hit(Bind::Lure);
+	out.ranged = hit(Bind::Ranged); out.reload = hit(Bind::Reload);
 	out.cycle = (hit(Bind::CycleNext) ? 1 : 0) - (hit(Bind::CyclePrev) ? 1 : 0);
 	// A tap acts on release, holding opens the wheel.
 	const auto Hold = [&](bool down, bool press, float& held, bool& tap, int wheel)
@@ -168,7 +182,7 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 		if (down) { if (held >= kWheelHold) { out.wheel = wheel; } return; }
 		if (held >= 0.f) { tap = held < kWheelHold; held = -1.f; }
 	};
-	const bool chord = h.gamepad && on(Bind::Guard), callPad = chord && on(Bind::Interact), castPad = chord && on(Bind::Heavy);
+	const bool chord = h.gamepad && on(Bind::Guard), callPad = chord && !aiming && on(Bind::Interact), castPad = chord && on(Bind::Heavy);
 	Hold(on(Bind::Mount) || callPad, hit(Bind::Mount) || (callPad && hit(Bind::Interact)), mountHeld, out.mount, 2);
 	Hold(on(Bind::Element) || castPad, hit(Bind::Element) || (castPad && hit(Bind::Heavy)), elementHeld, out.cast, 1);
 	if (callPad) { out.interact = false; }
@@ -179,11 +193,22 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 	{
 		const bool wall = g.stride.OnWall(), slides = out.sprint && g.stride.gait == Gait::Ground && Len2D(g.stride.vel) > 450.f && !g.duel.InFight();
 		if (out.dodge && (wall || slides || (chord && !g.duel.InFight()))) { out.dodge = false; out.slide = true; }
+		if (chord && hit(Bind::Sprint)) { out.ranged = true; out.sprint = false; }
+		if (aiming)
+		{
+			// Aiming with the left hand on the guard button, the usual pairs would throw stones and call horses.
+			if (out.lock) { out.lock = false; out.shoulder = true; }
+			if (out.interact) { out.interact = false; out.reload = true; }
+		}
 		if (chord && out.lock && !g.duel.InFight()) { out.lock = false; out.lure = true; }
 		if (out.interact && g.mark.way != Way::None && g.prompt.verb == Verb::None) { out.interact = false; out.takedown = true; }
+		// With nothing in reach the button heals. It loads an empty gun once there is nothing left to heal.
+		const Hero& hero = g.duel.hero;
+		const bool well = hero.heals <= 0 || hero.hp >= hero.MaxHp(g.book) - 0.5f;
+		if (armed && out.interact && g.prompt.verb == Verb::None && well && g.prog.quiver.undone[static_cast<int>(hero.Current())] > 0) { out.interact = false; out.reload = true; }
 		out.takedownHeld = out.takedownHeld || (on(Bind::Interact) && g.duel.hero.act == Act::Slay);
 		if (on(Bind::Dodge) && (wall || g.stride.gait == Gait::Slide)) { out.slideHeld = true; }
-		if (out.guard && out.echo) { out.awaken = true; out.echo = false; }
+		if (out.guard && out.echo && !(aiming && Sign(g.duel.hero.Current()).echo)) { out.awaken = true; out.echo = false; }
 		if (out.guard && out.swap) { out.sheathe = true; out.swap = false; }
 		if (out.interact && g.prompt.verb == Verb::None) { out.interact = false; out.heal = true; }
 		const bool flick = g.lock.id >= 0 && std::fabs(h.lookX) > 0.75f;

@@ -21,6 +21,7 @@ struct Pad
 	int art = -1, cycle = 0;
 	bool mount = false, cast = false, takedown = false, lure = false;   // taps
 	bool takedownHeld = false;
+	bool ranged = false, reload = false, shoulder = false;              // draw or lower the ranged weapon, load it, change sides
 	int wheel = 0;                   // 1 while the element key is held, 2 for the mount key
 	float pointX = 0.f, pointY = 0.f; // pointer movement inside a wheel, right and up
 };
@@ -36,6 +37,7 @@ struct Post
 {
 	bool out = false, rang = false, cut = false, helped = false, captain = true;
 	float toll = 0.f, relief = 0.f, wait = 0.f;
+	float scare = 0.f;                   // seconds in which a shot nearby is reason enough to ring
 	int runner = -1, alive = 0, aware = 0;
 };
 
@@ -67,6 +69,8 @@ struct Stall
 	bool Open() const { return !id.empty(); }
 	int Key() const { return camp >= 0 ? -2 - camp : party; }
 };
+/** A price after what makes this trader cheaper or dearer. */
+inline int Asked(int full, float rate) { return std::max(1, static_cast<int>(static_cast<float>(full) * rate + 0.5f)); }
 /** One thing on a trader's cloth. */
 struct Ware { int def = 0; Rarity rarity = Rarity::Common; int price = 0; bool sold = false; std::string id; Traits traits; };
 constexpr int kParties = 2000;           // encounter ids of groups on the roads start here
@@ -95,7 +99,7 @@ struct Cart
 /** What tells of somebody before he is seen. */
 enum class Omen : uint8_t { Hooves, Birds, Bell, Tracks, Lantern, Howl, Voices, Horn, Thunder, Gun, Count };
 AFTERBELLRULES_API const char* OmenText(Omen o);
-struct Sign { Omen what = Omen::Bell; Vec3 at; float metres = 0.f, t = 0.f; };
+struct Herald { Omen what = Omen::Bell; Vec3 at; float metres = 0.f, t = 0.f; };
 struct Print { Vec3 pos; float yaw = 0.f, wear = 0.f; int kind = 0; };   // kind 0 foot, 1 hoof, 2 paw, 3 wheel. wear 0 fresh, 1 gone
 struct Hearsay { Vec3 pos; float left = 0.f; std::string what; int party = -1; };
 struct Bargain { std::string text; int price = 0; bool can = true; };
@@ -113,11 +117,13 @@ struct Folk
 struct Trial
 {
 	std::string id;
-	bool race = false;
+	bool race = false, powder = false;   // powder: only shots count
 	int wave = 0;
 	float t = 0.f, limit = 0.f, gap = 0.f;
 	size_t mark = 0;
 	std::vector<Vec3> course;
+	Ammo lent = Ammo::None;              // rounds for whoever came without, and how many she had
+	int had = 0;
 	bool On() const { return !id.empty(); }
 };
 
@@ -157,6 +163,7 @@ public:
 	std::vector<StepEvent> steps;        // traversal events of this frame
 	Prompt prompt;
 	std::string atShrine;                // set when a rest opens the shrine menu, cleared by the interface
+	std::string atStall;                 // the same for somebody who sells arrows and shot
 	bool choosing = false;               // the Ferryman's question is open
 	bool placed = false;                 // the rules moved the hero, so the host must follow stride.pos
 	bool wantSave = false;
@@ -249,6 +256,23 @@ public:
 	/** Where a find came from, in words. */
 	std::string Whence(const Find& f) const;
 
+	/** Somebody who sells what flies: smiths, the four stalls of the errands, and every trader and merchant beside his cloth. */
+	bool Sells(const Thing& t) const;
+	/** One bundle, or as much of it as still fits. The price shrinks with it. */
+	int Bundle(Ammo a) const { return std::min(GetAmmo(a).lot, duel.Room(a) - prog.quiver.Of(a)); }
+	/** With a trader or a merchant, whatever makes his other goods cheaper or dearer counts here as well. */
+	int Price(Ammo a) const;
+	bool Buy(Ammo a);
+	static constexpr int kMusketPrice = 260;
+	/** The gunsmith has one more Gate Musket on the wall. */
+	bool MusketForSale() const { return atStall == "gunsmith" && !prog.Owns(Weapon::GateMusket); }
+	bool BuyMusket();
+	/** She owns something that uses it. */
+	bool Uses(Ammo a) const;
+
+	/** A ranged weapon is up, or she is loading one. */
+	bool Aiming() const { return (duel.hero.act == Act::Aim || duel.hero.act == Act::Reload) && IsRanged(duel.hero.Current()); }
+
 	Game() = default;
 	Game(const Game&) = delete;
 	Game& operator=(const Game&) = delete;
@@ -310,7 +334,7 @@ public:
 	bool roaming = true;                 // practice and tests can empty the roads
 	std::vector<Passer> passers;
 	std::vector<Cart> carts;
-	std::vector<Sign> signs;             // heard or seen lately, newest last
+	std::vector<Herald> signs;           // heard or seen lately, newest last
 	std::vector<Print> marks;            // tracks in soft ground near her
 	std::vector<Vec3> glims;             // lanterns carried in the dark
 	std::vector<Hearsay> hearsay;        // what people said, for the map
@@ -391,6 +415,17 @@ private:
 	void Bodies();
 	void PutDown();
 	void Garrison(float dt);
+	void Grip(const Pad& pad, HeroInput& hi);
+	void Provision(const Thing& shrine);
+	void Hand(Weapon w, int rounds, const char* from);
+	void Gifts();
+	void Claims();
+	void TakeBack();
+	void Armory(const Outpost& o);
+	void Rounds(int lots);
+	void HearShot(const Event& e);
+	void Frame(const Pad& pad, LensInput& li);
+	Vec3 Rein(const Vec3& move) const;
 	float hush = 0.f;                    // seconds in which her steps make no sound
 	void Man(size_t i);
 	void Liberate(size_t i);
@@ -465,7 +500,7 @@ private:
 	float washT = 0.f, omenT = 0.f, printT = 0.f, folkT = 0.f, wadeT = 0.f, showT = 0.f;
 	int lastShot = 0, haggled = -1, haggle = 0;
 	int cartId = 1, felled = 0;          // felled: how many fell in this fight
-	std::vector<std::vector<Vec3>> rounds;   // the ways of the lantern keepers
+	std::vector<std::vector<Vec3>> circuits;   // the ways of the lantern keepers
 	std::vector<std::vector<float>> roundAt;
 	std::vector<std::pair<int, float>> lampOn;   // for each lamp its keeper, or -1, and how far along his way it hangs
 	std::vector<bool> lampPost;          // hangs from a street post, so somebody lights it
@@ -485,6 +520,7 @@ private:
 	float mountT = 0.f;                  // a mount key pressed a little early
 	std::vector<Vec3> lamps, reeds;      // from the placed pieces
 	float litT = 0.f, litWant = 0.85f;
+	bool wasDrawn = false;
 	uint32_t castMask = 0u;              // powers that touched someone in this fight
 };
 } // namespace ab

@@ -23,7 +23,7 @@ struct Body
 	Animator anim;
 	PoseInput pose;
 	std::unique_ptr<HorseRig> steed; // a mount's own skeleton
-	Ribbon rein[2];                  // left and right, from the bit to the rider's hands
+	Ribbon rein[2];                  // left and right, from the bit to the rider's hands. Of an archer, the two halves of the string
 	int rider = 0;                   // the key of a stranger in the saddle
 	// Bookkeeping.
 	bool seen = false, fresh = true;
@@ -81,6 +81,12 @@ private:
 	void Strangers(float dt, const Game& g);     // in CastRoads.cpp
 	const HorseRig& Horse(int key, int rider, const Vec3& pos, float yaw, const Vec3& vel, float dt, const Game& g);
 	void Torch(const Body& b);
+	/** Everything about bows, pouches and flying things. After the bodies have moved. */
+	void Ranged(const Game& g);
+	/** The string of a bow in somebody's hands, to `fingers` or to its rest. */
+	void Strung(Body& b, const Vec3* fingers);
+	void Reed(const Game& g);
+	void Delta(const Game& g);
 	int ghosts = 0;
 };
 } // namespace ab

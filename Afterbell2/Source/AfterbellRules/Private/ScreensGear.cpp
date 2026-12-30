@@ -8,8 +8,9 @@ namespace ab
 {
 namespace
 {
-constexpr int kPlaces = kGearSlots + 2 + kPegs;      // four pieces, two weapons, two charms, a saddle, a pouch
-constexpr float kListTop = 150.f;
+constexpr int kHands = 3;                            // two to fight with and one that shoots
+constexpr int kPlaces = kGearSlots + kHands + kPegs; // four pieces, three weapons, two charms, a saddle, a pouch
+constexpr float kListTop = 150.f, kRow = 60.f;
 std::string Num(int n) { return std::to_string(n); }
 std::string Rank(int r) { return r > 0 ? " +" + Num(r) : std::string(); }
 std::string Share(float v) { char b[24]; std::snprintf(b, sizeof(b), "%.1f%%", static_cast<double>(v * 100.f)); return b; }
@@ -40,7 +41,7 @@ std::string Source(const Game& g, ArmorSet s, GearSlot part)
 }
 std::string Source(Weapon w) { return std::string(GetArm(w).source) + ", " + GetRegion(GetArm(w).region).name; }
 /** The place of the page as a peg, or Count for armor and weapons. */
-Peg PegAt(int place) { return place >= kGearSlots + 2 ? static_cast<Peg>(place - kGearSlots - 2) : Peg::Count; }
+Peg PegAt(int place) { return place >= kGearSlots + kHands ? static_cast<Peg>(place - kGearSlots - kHands) : Peg::Count; }
 } // namespace
 
 // --- Pieces of these pages ------------------------------------------------------------------------------------------
@@ -177,10 +178,10 @@ void Screens::GearPage(Game& g)
 	const int side = GearSide();
 	if (navX != 0 && side != gearSide && side == 0) { focus = 100 + pick; }
 	const bool into = navX != 0 && side != gearSide && side == 1;
-	// Ten places on her and in her hands.
+	// Eleven places on her and in her hands.
 	for (int i = 0; i < kPlaces; ++i)
 	{
-		const float y = kListTop + 63.f * static_cast<float>(i);
+		const float y = kListTop + kRow * static_cast<float>(i);
 		std::string over, name;
 		Rarity t = Rarity::Count;
 		if (i < kGearSlots)
@@ -189,10 +190,10 @@ void Screens::GearPage(Game& g)
 			over = SlotName(static_cast<GearSlot>(i));
 			if (s >= 0) { name = GetSet(static_cast<ArmorSet>(s)).piece[i] + Rank(k.rank[s][i]); t = k.Of(static_cast<ArmorSet>(s), static_cast<GearSlot>(i)).rarity; }
 		}
-		else if (i < kGearSlots + 2)
+		else if (i < kGearSlots + kHands)
 		{
-			const Weapon a = g.prog.slots[i - kGearSlots];
-			over = i == kGearSlots ? "First weapon" : "Second weapon";
+			const Weapon a = g.prog.Slot(i - kGearSlots);
+			over = i == kGearSlots ? "First weapon" : i == kGearSlots + 1 ? "Second weapon" : "Ranged weapon";
 			if (a != Weapon::Count) { name = GetWeapon(a).name + Rank(k.edge[static_cast<int>(a)]); t = k.Of(a).rarity; }
 		}
 		else
@@ -201,13 +202,13 @@ void Screens::GearPage(Game& g)
 			over = PegName(p);
 			if (const Find* f = k.FindById(k.hung[static_cast<int>(p)])) { name = f->Def().name + Rank(f->rank); t = f->traits.rarity; }
 		}
-		const bool go = Slab(100 + i, 90.f, y, aw, 58.f, over, name.empty() ? std::string("Empty") : name, "", t, pick == i);
+		const bool go = Slab(100 + i, 90.f, y, aw, kRow - 3.f, over, name.empty() ? std::string("Empty") : name, "", t, pick == i);
 		if ((go || (focus == 100 + i && Steered())) && pick != i) { pick = i; gearItem = -1; gearMode = 0; listTop[0] = 0; }
 	}
 	pick = std::clamp(pick, 0, kPlaces - 1);
 	// What all of it comes to.
 	const Tally sum = k.Sum(g.duel.hero.Current());
-	float ty = kListTop + 63.f * static_cast<float>(kPlaces) + 8.f;
+	float ty = kListTop + kRow * static_cast<float>(kPlaces) + 8.f;
 	const float line = 26.f * canvas.textScale;
 	const auto total = [&](const char* what, const std::string& v) { if (ty + line > 1022.f) { return; } const float vw = canvas.Text(90.f + aw, ty, 20.f, v, kPaper, Align::Right, Face::Bold); canvas.Text(90.f, ty, 20.f, Fit(what, aw - vw - 12.f, 20.f), kDim); ty += line; };
 	total("Taken off every blow", Share(sum.protection)); total("How far blows throw you", Share(sum.push)); total("How far your steps carry", Share(sum.noise));
@@ -233,14 +234,15 @@ void Screens::GearPage(Game& g)
 			}
 		}
 	}
-	else if (pick < kGearSlots + 2)
+	else if (pick < kGearSlots + kHands)
 	{
-		const Weapon a = g.prog.slots[pick - kGearSlots];
+		const int hand = pick - kGearSlots;
+		const Weapon a = g.prog.Slot(hand);
 		worn = a == Weapon::Count ? -1 : static_cast<int>(a);
 		for (int i = 0; i < kWeapons; ++i)
 		{
 			const Weapon b = static_cast<Weapon>(i);
-			if (g.prog.Owns(b)) { list.push_back({i, GetWeapon(b).name + Rank(k.edge[i]), g.prog.slots[0] == b ? "First" : g.prog.slots[1] == b ? "Second" : "", k.Of(b).rarity, true}); }
+			if (g.prog.Owns(b) && FitsSlot(hand, b)) { list.push_back({i, GetWeapon(b).name + Rank(k.edge[i]), g.prog.slots[0] == b ? "First" : g.prog.slots[1] == b ? "Second" : g.prog.ranged == b ? "Ranged" : "", k.Of(b).rarity, true}); }
 		}
 	}
 	else
@@ -268,7 +270,7 @@ void Screens::GearPage(Game& g)
 	if (n == 0)
 	{
 		static const char* const none[3] = {"No charms in the bag. Captains and patrol leaders carry them, and so do strongboxes, guardians and traders.", "No saddles in the bag. Captains and patrol leaders carry them, and so do strongboxes, guardians and traders.", "No pouches in the bag. Captains and patrol leaders carry them, and so do strongboxes, guardians and traders."};
-		canvas.Para(x1, kListTop + 8.f, bw, 23.f, pick >= kGearSlots + 2 ? none[static_cast<int>(KindOf(PegAt(pick)))] : "Nothing yet.", kDim);
+		canvas.Para(x1, kListTop + 8.f, bw, 23.f, pick >= kGearSlots + kHands ? none[static_cast<int>(KindOf(PegAt(pick)))] : "Nothing yet.", kDim);
 	}
 	GearItem(g, x2, w - 90.f - x2, act);
 	Hint(g.AtSmith() ? "Choose a thing again to put it on. A smith raises ranks for silver and salvage, and tiers for a seal and a trial." : "Choose a thing again to put it on. Ranks and tiers are raised at smiths and shrines.");
@@ -281,7 +283,7 @@ void Screens::GearItem(Game& g, float x, float pw, bool act)
 	const float tx = x + 30.f, tw = pw - 60.f, bottom = 1000.f;
 	Panel(x, kListTop, pw, bottom - kListTop, 0.75f);
 	float y = kListTop + 18.f;
-	const bool armor = pick < kGearSlots, weapon = !armor && pick < kGearSlots + 2;
+	const bool armor = pick < kGearSlots, weapon = !armor && pick < kGearSlots + kHands;
 	const GearSlot part = static_cast<GearSlot>(std::clamp(pick, 0, kGearSlots - 1));
 	const Peg peg = PegAt(pick);
 	const Find* f = !armor && !weapon ? k.FindById(static_cast<uint32_t>(std::max(gearItem, 0))) : nullptr;
@@ -338,7 +340,7 @@ void Screens::GearItem(Game& g, float x, float pw, bool act)
 	Weapon was = g.duel.hero.Current(), now = was;
 	bool on = false;
 	if (armor) { on = k.worn[pick] == gearItem; if (on) { with.Doff(part); } else { with.Wear(set, part); } }
-	else if (weapon) { on = g.prog.slots[pick - kGearSlots] == arm; was = g.prog.slots[pick - kGearSlots]; now = arm; }
+	else if (weapon) { was = g.prog.Slot(pick - kGearSlots); on = was == arm; now = arm; }
 	else { on = k.hung[static_cast<int>(peg)] == f->id; if (on) { with.hung[static_cast<int>(peg)] = 0; } else { with.HangUp(f->id, peg); } }
 	if (!(weapon && on) && y + 60.f * canvas.textScale < foot)
 	{
@@ -353,7 +355,7 @@ void Screens::GearItem(Game& g, float x, float pw, bool act)
 	if (weapon)
 	{
 		if (on) { Button(310, tx, by, tw, 50.f, "In your hands", {}, true); return; }
-		if (Button(310, tx, by, tw, 50.f, pick == kGearSlots ? "Take it as your first weapon" : "Take it as your second weapon", why, false, shut) || (act && !shut)) { g.Equip(pick - kGearSlots, arm); }
+		if (Button(310, tx, by, tw, 50.f, pick == kGearSlots ? "Take it as your first weapon" : pick == kGearSlots + 1 ? "Take it as your second weapon" : "Take it as your ranged weapon", why, false, shut) || (act && !shut)) { g.Equip(pick - kGearSlots, arm); }
 		return;
 	}
 	if (armor) { if (Button(310, tx, by, tw, 50.f, on ? "Take it off" : "Wear it", why, false, shut) || (act && !shut)) { g.Wear(set, part, !on); } return; }
@@ -372,7 +374,7 @@ void Screens::GearItem(Game& g, float x, float pw, bool act)
 void Screens::GearSmith(Game& g, float tx, float y, float tw, float end)
 {
 	Wardrobe& k = g.prog.wardrobe;
-	const bool armor = pick < kGearSlots, weapon = !armor && pick < kGearSlots + 2, smith = g.AtSmith();
+	const bool armor = pick < kGearSlots, weapon = !armor && pick < kGearSlots + kHands, smith = g.AtSmith();
 	const GearSlot part = static_cast<GearSlot>(std::clamp(pick, 0, kGearSlots - 1));
 	const ArmorSet set = static_cast<ArmorSet>(armor ? gearItem : 0);
 	const Weapon arm = static_cast<Weapon>(weapon ? gearItem : 0);
@@ -581,6 +583,7 @@ void Screens::TradePage(Game& g)
 		y += 76.f;
 		canvas.Para(tx, y, tw, 20.f, "One piece of work at a time. It counts wherever you do it, but not in a ring of flags.", kDim);
 	}
+	if (Button(2, 370.f, 946.f, 380.f, 56.f, "Arrows, bolts and shot")) { Open(Page::Supply); return; }
 	if (Button(1, 90.f, 946.f, 260.f, 56.f, "Leave") || back) { back = false; g.LeaveStall(); talk = {}; Home(Page::None); wants.push_back({Want::Unpause, 0}); return; }
 	// His last word stays on the page, so that an answer to haggling can be read.
 	Hint(talk.b.empty() || talk.a != o.who ? std::string("Finds go to the bag, or to the shrines when the bag is full.") : Fit(talk.a + ": " + talk.b, all, 22.f));

@@ -387,7 +387,7 @@ void AAbStage::Cloth()
 	ab::MeshPart Teal, Hide;
 	for (const std::unique_ptr<ab::Body>& B : Host->Core().Troupe.bodies)
 	{
-		if (B->steed) { for (const ab::Ribbon& R : B->rein) { ab::Cast::Cloth(R, Hide); } }
+		for (const ab::Ribbon& R : B->rein) { ab::Cast::Cloth(R, Hide); }   // reins of a horse, or the string of a bow
 		if (!ab::GetFigure(B->look).scarf || B->veil != ab::Veil::None) { continue; }
 		for (const ab::Ribbon& R : B->anim.scarf) { ab::Cast::Cloth(R, Teal); }
 	}
@@ -395,14 +395,16 @@ void AAbStage::Cloth()
 	Weave(Reins, ReinPoints, Hide, ab::Mat::Leather);
 }
 
-/** A bolt lights the street for a moment, and everything that mirrors it. */
+/** A bolt or a musket lights the street for a moment, and everything that mirrors it. */
 void AAbStage::Storm()
 {
 	ab::Vec3 At;
-	const float Power = Host->Core().Fx.Flash(At);
+	bool bPowder = false;
+	const float Power = Host->Core().Fx.Flash(At, &bPowder);
 	Spark->SetVisibility(Power > 0.01f);
 	if (Power <= 0.01f) { return; }
 	Spark->SetWorldLocation(AbTo::Vec(At) + FVector(0.0, 0.0, 60.0));
+	Spark->SetLightColor(bPowder ? FLinearColor(1.f, 0.62f, 0.28f) : FLinearColor(0.42f, 0.78f, 1.f));
 	Spark->SetIntensity(Power * 260.f);
 }
 

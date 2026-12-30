@@ -19,6 +19,8 @@ namespace AbTags
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Pincer, "State.Act.Pincer");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Awaken, "State.Act.Awaken");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Sheathe, "State.Act.Sheathe");
+	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Aim, "State.Act.Aim");
+	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Reload, "State.Act.Reload");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Rush, "State.Act.Rush");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Reel, "State.Act.Reel");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Lifted, "State.Act.Lifted");
@@ -58,6 +60,8 @@ namespace AbTags
 		case ab::Act::Pincer: return Act_Pincer;
 		case ab::Act::Awaken: return Act_Awaken;
 		case ab::Act::Sheathe: return Act_Sheathe;
+		case ab::Act::Aim: return Act_Aim;
+		case ab::Act::Reload: return Act_Reload;
 		case ab::Act::Rush: return Act_Rush;
 		case ab::Act::Reel: return Act_Reel;
 		case ab::Act::Lifted: return Act_Lifted;
