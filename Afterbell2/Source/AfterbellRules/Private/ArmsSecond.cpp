@@ -8,5 +8,8 @@ void ArmsSecond(ArmBook& b)
 	ArmsReed(b);
 	ArmsOchre(b);
 	ArmsBasalt(b);
+	ArmsOrchard(b);
+	ArmsMirror(b);
+	ArmsStill(b);
 }
 } // namespace ab

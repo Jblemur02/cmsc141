@@ -24,3 +24,7 @@ inline int Guardian(Yard& y, float north) { y.d.StartBoss(ab::Boss::Bellkeeper, 
 inline int Used(const StandIn& w, const char* tag) { int n = 0; for (const ab::ThingAsk& q : w.used) { n += std::string(q.tag) == tag ? 1 : 0; } return n; }
 /** Holds a guard while somebody strikes, and does not let go of it. */
 inline void Stand(Yard& y, float seconds) { y.in.guard = true; y.in.guardHeld = true; y.Run(seconds); }
+/** He begins the first thing he can do, whatever he would rather have done: a chant, a shot. */
+inline void Begins(Yard& y, int id) { ab::Fighter& f = y.Of(id); f.mv = &ab::GetFoe(f.kind).moves[0]; f.mvIndex = 0; f.act = ab::Act::Attack; f.t = 0.f; f.hold = f.mv->total; f.serial = 95000u + static_cast<uint32_t>(id) + static_cast<uint32_t>(y.log.size()); }
+/** The guard goes up when what flies at him is almost there. */
+inline void ParryShot(Yard& y) { for (int i = 0; i < 200 && !y.d.shots.empty() && ab::Dist2D(y.d.shots[0].pos, y.d.hero.pos) > 150.f; ++i) { y.Tick(); } y.in.guard = y.in.guardHeld = true; y.Tick(); y.Run(0.14f); y.in.guardHeld = false; y.Run(0.1f); }
