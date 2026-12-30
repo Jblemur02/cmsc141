@@ -2,6 +2,7 @@
 #include "ab/Figure.h"
 #include "ab/World.h"
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 using namespace ab;
 static void U(FILE* f, uint32_t v) { std::fwrite(&v, 4, 1, f); }
@@ -40,7 +41,17 @@ int main(int argc, char** argv)
 		// Bone frames of one look in many poses, for Tools/Art/people/pose.py. A guardian of the far shore stands here as if he had his sculpted body already.
 		const std::string who = argc > 3 ? argv[3] : "Ren"; int look = 0;
 		for (int i = 0; i < kLooks; ++i) { if (who == GetFigure(static_cast<Look>(i)).id) { look = i; } }
-		const FigureDef& d = FarGuardian(static_cast<Look>(look)) ? SculptedFigure(static_cast<Look>(look)) : GetFigure(static_cast<Look>(look)); std::FILE* f = std::fopen(argv[1], "w"); if (!f) { return 1; }
+		FigureDef d = FarGuardian(static_cast<Look>(look)) ? SculptedFigure(static_cast<Look>(look)) : GetFigure(static_cast<Look>(look));
+		if (argc > 4)
+		{
+			// A trial body that is not in the game yet brings the measurements that make.py wrote beside it.
+			std::FILE* m = std::fopen(argv[4], "r"); if (!m) { std::printf("no measurements in %s\n", argv[4]); return 1; }
+			std::string text; for (int c = std::fgetc(m); c != EOF; c = std::fgetc(m)) { text += static_cast<char>(c); }
+			std::fclose(m); Proportions& p = d.p; float* const to[12] = {&p.hip, &p.hipW, &p.waist, &p.shoulderZ, &p.shoulderW, &p.neck, &p.upper, &p.fore, &p.thigh, &p.shin, &p.ankle, &p.lean};
+			size_t at = text.find("{Look::" + who + ", {"); if (at == std::string::npos) { std::printf("%s is not measured there\n", who.c_str()); return 1; }
+			at = text.find('{', at + 1); for (float* v : to) { *v = std::strtof(text.c_str() + at + 1, nullptr); at = text.find(',', at + 1); if (at == std::string::npos) { at = text.size() - 1; } }
+		}
+		std::FILE* f = std::fopen(argv[1], "w"); if (!f) { return 1; }
 		const WeaponDef& w = GetWeapon(Weapon::Refrain);
 		const auto Put = [f, &d](const Frame3& x) { const Vec3 p = x.pos * (1.f / d.scale); for (const Vec3& v : {p, x.m.x, x.m.y, x.m.z}) { std::fprintf(f, " %.4f %.4f %.4f", static_cast<double>(v.x), static_cast<double>(v.y), static_cast<double>(v.z)); } };
 		static constexpr Joint places[4] = {Joint::Grip, Joint::GripL, Joint::Back, Joint::Tail};

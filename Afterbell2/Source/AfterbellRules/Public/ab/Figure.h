@@ -84,7 +84,8 @@ struct FigureDef
 	Vec3 jaw, lid, tail;           // hinges: of the jaw on the head, of the right lid, and where a tail leaves the pelvis. The left lid is its mirror image
 	Joint lidOn[2] = {Joint::Chest, Joint::Chest}; // what carries the left and the right lid: furnace doors the chest, ears the head, fingers the hands
 	Vec3 lidAxis{0.f, 0.f, 1.f};   // what the right one turns about, seen from there
-	float lidTurn = 118.f;         // degrees from shut, as modelled, to open
+	float lidTurn = 118.f;         // degrees from the way it is modelled to open
+	float lidShut = 0.f;           // and to shut. Doors are modelled shut. A hand is modelled half open, because its fingers do not bend by themselves
 	float lidRattle = 2.5f;        // degrees it shakes while it stands open
 	std::array<Hanging, kHangs> hang; // filled from the front
 	float links[3] = {0.f, 0.f, 0.f}; // lengths of the tail

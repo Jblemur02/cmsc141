@@ -460,6 +460,7 @@ static void Swings()
 		CHECKM(slant < 24.f && tremble < 0.8f && least > 2.f && most[0] + most[static_cast<size_t>(many) - 1] > 20.f && still < 9.f, "%s: at rest %.0f degrees aslant and trembling by %.2f, swinging at least %.0f, and back within %.1f", d.id, static_cast<double>(slant), static_cast<double>(tremble), static_cast<double>(least), static_cast<double>(still));
 		// All he can do.
 		float deep = 1e9f, into = 0.f, bent = 0.f, loose = 0.f, wide = 0.f; std::string sunk, inside, broad;
+		static constexpr Joint legs[2][3] = {{Joint::LegL, Joint::ShinL, Joint::FootL}, {Joint::LegR, Joint::ShinR, Joint::FootR}}; int near_ = 0, through = 0;
 		const Vec3 floor{-700.f, 400.f, 120.f};
 		Through(l, d, a, floor, [&](const std::string& act, Act)
 		{
@@ -470,10 +471,16 @@ static void Swings()
 				bent = std::max(bent, Askew(f.m)); loose = std::max(loose, Dist(f.pos, hook));
 				if (end.z - floor.z < deep) { deep = end.z - floor.z; sunk = std::string(JointName(HangJoint(i))) + " in " + act; }
 				const float side = -Dot(Way(a, i), on.m.Apply(h.out)); const bool lies = end.z < floor.z + 6.f * d.scale; if (side > into && !lies) { into = side; inside = std::string(JointName(HangJoint(i))) + " in " + act; }
+				// Cloth lies on a lifted knee. How deep its end is in the leg, as a share of the way it should keep. At the end of its hook, or on the floor, it cannot get out of the way.
+				if (h.clear > 0.f && !lies)
+				{
+					for (const Joint (&leg)[3] : legs) { for (int k = 0; k < 2; ++k) { const Vec3 p = a.World(leg[k]).pos, bone = a.World(leg[k + 1]).pos - p, off = end - (p + bone * Clamp01(Dot(end - p, bone) / Dot(bone, bone))); if (++near_ && Len(off) < 0.6f * h.clear * d.scale) { ++through; } } }
+				}
 				const float turn = Off(Way(a, i), on.m.z * -1.f); if (turn > wide + h.most - 75.f && !lies) { wide = turn; broad = std::string(JointName(HangJoint(i))) + " in " + act; }
 			}
 		});
 		CHECKM(deep > 0.f, "%s: nothing that swings goes through the floor (%.1f: %s)", d.id, static_cast<double>(deep), sunk.c_str());
+		if (near_) { CHECKM(through * 200 < near_, "%s: cloth keeps out of his legs (inside in %d of %d)", d.id, through, near_); }
 		CHECKM(into < 0.02f, "%s: nothing swings into his body (%.2f: %s)", d.id, static_cast<double>(into), inside.c_str());
 		CHECKM(bent < 0.01f && loose < 0.1f && wide < 76.f, "%s: it stays on its hooks (%.2f cm, axes %.4f off) and turns no further than %.0f (%s)", d.id, static_cast<double>(loose), static_cast<double>(bent), static_cast<double>(wide), broad.c_str());
 		std::printf("  %s: %d swing, %.0f degrees aslant at rest, %.0f to %.0f at a run, up to %.0f in a fight (%s)\n", d.id, many, static_cast<double>(slant), static_cast<double>(least), static_cast<double>(*std::max_element(most.begin(), most.end())), static_cast<double>(wide), broad.c_str());
@@ -504,15 +511,25 @@ static void Signs()
 	{
 		// The Keeper of Fares: open palms while the coin travels, then two fists. Both hands do the same.
 		Rig r; r.g.NewGame(); r.Run(0.5f); r.d.invincible = true; const Vec3 at = r.g.stride.pos + Vec3(900.f, 0.f, 0.f); r.d.StartBoss(Boss::KeeperOfFares, at, 180.f, at, 1500.f, false); r.d.delta.wait = 0.f;
-		const FigureDef& d = SculptedFigure(Look::KeeperOfFares); Animator a; a.Reset(Look::KeeperOfFares, &d); float open = 180.f, shut = 180.f, odd = 0.f; int mode = 0; float since = 0.f;
-		for (int i = 0; i < 60 * 40 && shut > 90.f; ++i)
+		const FigureDef& d = SculptedFigure(Look::KeeperOfFares); Animator a; a.Reset(Look::KeeperOfFares, &d); float open = 180.f, shut = 0.f, odd = 0.f; int mode = 0; float since = 0.f;
+		// How far the fingers point into the palm, which looks along the hand's -X. Stretched out they go on along the arm, or bend back a little.
+		const auto Into = [&a](Joint lid, Joint hand) { const Vec3 v = a.World(hand).m.Inv(a.World(lid).m.z * -1.f); return std::atan2(-v.x, -v.z) / kDeg; };
+		for (int i = 0; i < 60 * 40 && shut < 1.f; ++i)
 		{
 			r.Tick(); const Fighter* f = r.d.Find(r.d.boss.fighter); if (!f) { break; }
 			if (r.d.delta.mode != mode) { mode = r.d.delta.mode; since = 0.f; } since += 1.f / 60.f;
-			a.Tick(1.f / 60.f, PoseOf(*f, &r.d.boss)); const float now = Turn(a, Joint::LidR, Joint::HandR); odd = std::max(odd, std::fabs(now - Turn(a, Joint::LidL, Joint::HandL)));
-			if (mode == 1 && since > 1.f) { open = std::min(open, now); } if (mode == 2 && since > 1.f && f->act == Act::Free) { shut = now; }
+			a.Tick(1.f / 60.f, PoseOf(*f, &r.d.boss)); const float now = Into(Joint::LidR, Joint::HandR); odd = std::max(odd, std::fabs(now - Into(Joint::LidL, Joint::HandL)));
+			if (mode == 1 && since > 1.f) { open = open > 179.f ? now : std::max(open, now); } if (mode == 2 && since > 1.f && f->act == Act::Free) { shut = now; }
 		}
-		CHECKM(open < 90.f && open > 65.f && shut < 4.f && odd < 0.1f, "his fingers stand at %.0f degrees while the coin travels and at %.0f when he asks", static_cast<double>(open), static_cast<double>(shut));
+		CHECKM(open < -5.f && open > -40.f && shut > 45.f && shut < 90.f && odd < 0.1f, "his fingers bend into the palm by %.0f degrees while the coin travels and at %.0f when he asks", static_cast<double>(open), static_cast<double>(shut));
+	}
+	// What opens goes away from the body behind it: the leaves of the gate to the back, shutters and doors to the front.
+	for (const Look l : {Look::LockWarden, Look::Lensmaker, Look::KilnSaint})
+	{
+		const FigureDef& d = FarGuardian(l) ? SculptedFigure(l) : GetFigure(l); Part p(l); Animator a; a.Reset(l, &d); p.fight.vent = 0.f; Settle(a, p.In(), 1.5f); float way[2] = {0.f, 0.f}, apart[2] = {0.f, 0.f};
+		const auto Edge = [&](int i) { const Frame3 on = a.World(d.lidOn[i]); return on.m.Inv(a.World(i ? Joint::LidR : Joint::LidL).Apply({0.f, (i ? -20.f : 20.f) * d.scale, 0.f}) - on.pos) * (1.f / d.scale); };
+		const Vec3 shut[2] = {Edge(0), Edge(1)}; p.fight.vent = p.fight.floor = 1.f; Settle(a, p.In(), 1.5f); for (int i = 0; i < 2; ++i) { const Vec3 v = Edge(i) - shut[i]; way[i] = l == Look::LockWarden ? -v.x : v.x; apart[i] = i ? v.y : -v.y; }
+		CHECKM(way[0] > 15.f && way[1] > 15.f && apart[0] > 15.f && apart[1] > 15.f, "%s: the edges open by %.0f and %.0f cm away from him and by %.0f and %.0f to the sides", d.id, static_cast<double>(way[0]), static_cast<double>(way[1]), static_cast<double>(apart[0]), static_cast<double>(apart[1]));
 	}
 	// Ears fold back over the skull, on both sides alike.
 	{

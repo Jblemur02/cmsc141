@@ -760,7 +760,7 @@ void Animator::More(float dt, const PoseInput& in, const FigureDef& d)
 	if (Dot(d.lid, d.lid) > 0.f)
 	{
 		lids = Damp(lids, in.act == Act::Dead ? 1.f : Clamp01(in.vent), 5.f, dt);
-		const float turn = d.lidTurn * lids + (lids > 0.05f && in.act != Act::Dead ? d.lidRattle * std::sin(clock * 9.f) * lids : 0.f);
+		const float turn = d.lidShut + (d.lidTurn - d.lidShut) * lids + (lids > 0.05f && in.act != Act::Dead ? d.lidRattle * std::sin(clock * 9.f) * lids : 0.f);
 		const Frame3 left = J(d.lidOn[0]), right = J(d.lidOn[1]);
 		J(Joint::LidR) = {right.m * About(d.lidAxis, turn), right.Apply(d.lid)};
 		J(Joint::LidL) = {left.m * About({d.lidAxis.x, -d.lidAxis.y, d.lidAxis.z}, -turn), left.Apply({d.lid.x, -d.lid.y, d.lid.z})};
@@ -798,7 +798,7 @@ void Animator::Drag(float dt, const PoseInput& in, const FigureDef& d)
 	}
 }
 
-/** The Regent's forearms. When a pair breaks they drop where they are, swords and all, lie there, and fly home when the arms return. */
+/** Turns a wish for a direction into one that is allowed: by the hook, the legs, the body it lies against and the floor. */
 Vec3 Pendulum::Keep(const Hanging& h, const Vec3& want, float length, const Vec3& axis, const Vec3& out, const Around& a) const
 {
 	const bool rests = Dot(out, out) > 0.5f;
@@ -885,6 +885,7 @@ void Animator::Swing(float dt, const PoseInput& in, const FigureDef& d)
 		joints[static_cast<size_t>(HangJoint(i))] = {{turn.Inv(done[n].m.x), turn.Inv(done[n].m.y), turn.Inv(done[n].m.z)}, turn.Inv(at_ - at)};
 	}
 }
+/** The Regent's forearms. When a pair breaks they drop where they are, swords and all, lie there, and fly home when the arms return. */
 void Animator::Fall(float dt, const PoseInput& in, const FigureDef& d, const IWorldProbe* probe)
 {
 	static constexpr Joint set[6][2] = {{Joint::ForeL, Joint::HandL}, {Joint::ForeR, Joint::HandR}, {Joint::ForeL2, Joint::HandL2}, {Joint::ForeR2, Joint::HandR2}, {Joint::ForeL3, Joint::HandL3}, {Joint::ForeR3, Joint::HandR3}};
