@@ -292,57 +292,124 @@ void Rules()
 	Yard y(Weapon::Pendulum); Heard h[3]; CHECK(Layers(Event{Ev::Hit, {}, {}, 1, 0, 1.f, ""}, y.d, h) == 3 && h[0].sound == FindSound("hit_iron") && Layers(Event{Ev::Hit, {}, {}, 1, 1, 1.f, ""}, y.d, h) == 3 && h[0].sound == FindSound("finish_iron") && Layers(Event{Ev::Parry, {}, {}, 1, 0, 1.f, ""}, y.d, h) == 1);
 }
 
-/** Half a minute of everything at once with every weapon that does something. Nothing breaks, nobody is stuck, a guardian stays a guardian. */
+bool gCalm = false;       // the wild weapon below holds still while everything comes to rest
+/** Half a minute of everything at once. Nothing breaks, nobody is stuck, a guardian stays a guardian, and the same buttons give the same fight. */
+void Riot(Weapon w, const char* name)
+{
+	Vec3 last[2]; float left[2] = {};
+	for (int again = 0; again < 2; ++again)
+	{
+		Yard y(w, 5u); StandIn world; world.any = true; y.d.things = &world; y.d.hero.slots[1] = w == Weapon::TollGlaive ? Weapon::Refrain : Weapon::TollGlaive; y.Learn(Ability::Rainfall);
+		y.world.boxes.push_back({{900.f, -900.f, 0.f}, {940.f, 900.f, 400.f}});
+		Rng r(77);
+		for (int round = 0; round < 3; ++round)
+		{
+			y.d.ClearFoes(7); y.d.hero.pos = {};
+			if (round == 2) { y.d.StartBoss(Boss::Bellkeeper, {500.f, 0.f, 0.f}, 180.f, {}, 1200.f, false); }
+			else { for (const Foe k : {Foe::Watchman, Foe::Bulwark, Foe::Slinger, Foe::Halberdier}) { y.Put(k, r.R(250.f, 800.f), r.R(-500.f, 500.f), round == 0, true); } }
+			int phase = y.d.boss.phase;
+			for (int t = 0; t < 600; ++t)
+			{
+				const float u = r.R(0.f, 1.f);
+				y.in.light = u < 0.10f; y.in.lightHeld = r.R(0.f, 1.f) < 0.5f; if (u > 0.10f && u < 0.14f) { y.in.heavy = y.in.heavyHeld = true; } else if (u > 0.95f) { y.in.heavyHeld = false; }
+				if (u > 0.20f && u < 0.22f) { y.in.guard = y.in.guardHeld = true; } else if (u > 0.30f && u < 0.35f) { y.in.guardHeld = false; }
+				y.in.dodge = u > 0.40f && u < 0.42f; y.in.echo = u > 0.50f && u < 0.51f; y.in.swap = u > 0.60f && u < 0.603f; y.in.sheathe = u > 0.70f && u < 0.705f; y.in.awaken = u > 0.80f && u < 0.803f;
+				if (t % 20 == 0) { y.in.move = r.R(0.f, 1.f) < 0.3f ? Vec3() : YawDir(r.R(0.f, 360.f)); y.in.crouched = r.R(0.f, 1.f) < 0.2f; y.in.sprinting = r.R(0.f, 1.f) < 0.2f; y.d.hero.wading = r.R(0.f, 1.f) < 0.5f; y.d.raining = t % 40 == 0; y.d.freezing = t % 60 == 0; }
+				if (r.R(0.f, 1.f) < 0.01f) { y.Jump(); }
+				if (r.R(0.f, 1.f) < 0.02f) { y.Shoots(y.d.hero.pos + YawDir(r.R(0.f, 360.f)) * 800.f, -1, r.R(0.f, 1.f) < 0.5f ? SF_Fire : SF_Frost); }
+				y.d.hero.hp = std::max(y.d.hero.hp, 60.f);
+				const Fighter* b = y.d.Find(y.d.boss.fighter); const float was = b ? b->hp : 0.f;
+				y.Tick();
+				const Hero& h = y.d.hero;
+				if (!std::isfinite(h.pos.x + h.pos.y + h.pos.z + h.hp + h.guard + h.yaw + h.vel.x + h.push.x) || h.pos.z < -1.f || h.pos.z > 1500.f) { CHECKM(false, "%s loses him at %d", name, t); break; }
+				if (h.warping && h.warpTo.x > 902.f && h.warpTo.x < 938.f && std::fabs(h.warpTo.y) < 880.f) { CHECKM(false, "%s puts him into the wall", name); break; }
+				if (y.d.marks.size() > 24) { CHECKM(false, "%s litters", name); break; }
+				b = y.d.Find(y.d.boss.fighter);
+				if (round == 2 && b)
+				{
+					if (y.d.boss.phase > phase + 1 || b->pinned > 0.f || b->dazed > 0.f || b->unarmed > 0.f || b->act == Act::Lifted || was - b->hp > b->maxHp * 0.34f) { CHECKM(false, "%s takes liberties with a guardian", name); break; }
+					phase = y.d.boss.phase;
+				}
+			}
+			if (round == 2) { y.d.StandDown(); }
+			y.d.ClearFoes(-1); y.in = HeroInput(); y.in.lock = -1; gCalm = true; y.Run(3.f); gCalm = false;
+			CHECKM(y.d.hero.act == Act::Free, "%s leaves him in the middle of something (%d)", name, static_cast<int>(y.d.hero.act));
+		}
+		last[again] = y.d.hero.pos; left[again] = y.d.hero.guard;
+	}
+	CHECKM(Dist(last[0], last[1]) < 0.001f && std::fabs(left[0] - left[1]) < 0.001f, "%s does not do the same thing twice", name);
+}
+/** It can end a fight with the pincer like any other. */
+void Closes(Weapon w, const char* name, uint32_t seed = 1u)
+{
+	Yard y(w, seed); const int id = y.Put(Foe::Watchman, 300.f, 0.f, true, false, 20.f); y.Pincer(id); CHECKM(y.Down(id), "%s cannot end a fight with the pincer", name);
+}
 void Storm(int part, int parts)
 {
 	int run = 0;
-	for (int i = kBosses + 1; i < kWeapons; ++i)
-	{
-		const Weapon w = static_cast<Weapon>(i);
-		if (IsRanged(w) || !SheetOf(w).sign.Any() || run++ % parts != part) { continue; }
-		Vec3 last[2]; float hp[2] = {};
-		for (int again = 0; again < 2; ++again)
-		{
-			Yard y(w, 5u); StandIn world; world.any = true; y.d.things = &world; y.d.hero.slots[1] = Weapon::TollGlaive; y.Learn(Ability::Rainfall);
-			y.world.boxes.push_back({{900.f, -900.f, 0.f}, {940.f, 900.f, 400.f}});
-			Rng r(77);
-			for (int round = 0; round < 3; ++round)
-			{
-				y.d.ClearFoes(7); y.d.hero.pos = {};
-				if (round == 2) { y.d.StartBoss(Boss::Bellkeeper, {500.f, 0.f, 0.f}, 180.f, {}, 1200.f, false); }
-				else { for (const Foe k : {Foe::Watchman, Foe::Bulwark, Foe::Slinger, Foe::Halberdier}) { y.Put(k, r.R(250.f, 800.f), r.R(-500.f, 500.f), round == 0, true); } }
-				int phase = y.d.boss.phase; float before = 0.f;
-				for (int t = 0; t < 600; ++t)
-				{
-					const float u = r.R(0.f, 1.f);
-					y.in.light = u < 0.10f; y.in.lightHeld = r.R(0.f, 1.f) < 0.5f; if (u > 0.10f && u < 0.14f) { y.in.heavy = y.in.heavyHeld = true; } else if (u > 0.95f) { y.in.heavyHeld = false; }
-					if (u > 0.20f && u < 0.22f) { y.in.guard = y.in.guardHeld = true; } else if (u > 0.30f && u < 0.35f) { y.in.guardHeld = false; }
-					y.in.dodge = u > 0.40f && u < 0.42f; y.in.echo = u > 0.50f && u < 0.51f; y.in.swap = u > 0.60f && u < 0.603f; y.in.sheathe = u > 0.70f && u < 0.705f; y.in.awaken = u > 0.80f && u < 0.803f;
-					if (t % 20 == 0) { y.in.move = r.R(0.f, 1.f) < 0.3f ? Vec3() : YawDir(r.R(0.f, 360.f)); y.in.crouched = r.R(0.f, 1.f) < 0.2f; y.in.sprinting = r.R(0.f, 1.f) < 0.2f; y.d.hero.wading = r.R(0.f, 1.f) < 0.5f; y.d.raining = t % 40 == 0; y.d.freezing = t % 60 == 0; }
-					if (r.R(0.f, 1.f) < 0.01f) { y.Jump(); }
-					if (r.R(0.f, 1.f) < 0.02f) { y.Shoots(y.d.hero.pos + YawDir(r.R(0.f, 360.f)) * 800.f, -1, r.R(0.f, 1.f) < 0.5f ? SF_Fire : SF_Frost); }
-					y.d.hero.hp = std::max(y.d.hero.hp, 60.f);
-					const Fighter* b = y.d.Find(y.d.boss.fighter); const float was = b ? b->hp : 0.f;
-					y.Tick();
-					const Hero& h = y.d.hero;
-					if (!std::isfinite(h.pos.x + h.pos.y + h.pos.z + h.hp + h.guard + h.yaw + h.vel.x + h.push.x) || h.pos.z < -1.f || h.pos.z > 1500.f) { CHECKM(false, "%s loses him at %d", GetArm(w).name, t); break; }
-					if (h.pos.x > 905.f && h.pos.x < 935.f && std::fabs(h.pos.y) < 880.f && h.warping) { CHECKM(false, "%s puts him into the wall", GetArm(w).name); break; }
-					if (y.d.marks.size() > 24) { CHECKM(false, "%s litters", GetArm(w).name); break; }
-					b = y.d.Find(y.d.boss.fighter);
-					if (round == 2 && b) { if (y.d.boss.phase > phase + 1 || b->pinned > 0.f || b->dazed > 0.f || b->unarmed > 0.f || b->act == Act::Lifted || was - b->hp > b->maxHp * 0.34f) { CHECKM(false, "%s takes liberties with a guardian", GetArm(w).name); break; } phase = y.d.boss.phase; before = was; }
-				}
-				(void)before;
-				if (round == 2) { y.d.StandDown(); } y.d.ClearFoes(7);
-				y.in = HeroInput(); y.in.lock = -1; y.Run(3.f);
-				CHECKM(y.d.hero.act == Act::Free, "%s leaves him in the middle of something (%d)", GetArm(w).name, static_cast<int>(y.d.hero.act));
-			}
-			last[again] = y.d.hero.pos; hp[again] = y.d.hero.guard;
-		}
-		CHECKM(Dist(last[0], last[1]) < 0.001f && std::fabs(hp[0] - hp[1]) < 0.001f, "%s does not do the same thing twice", GetArm(w).name);
-		// It can end a fight with the pincer like any other.
-		Yard y(w); const int id = y.Put(Foe::Watchman, 300.f, 0.f, true, false, 20.f); y.Pincer(id); CHECKM(y.Down(id), "%s cannot end a fight with the pincer", GetArm(w).name);
-	}
+	for (int i = kBosses + 1; i < kWeapons; ++i) { const Weapon w = static_cast<Weapon>(i); if (!IsRanged(w) && SheetOf(w).sign.Any() && run++ % parts == part) { Riot(w, GetArm(w).name); Closes(w, GetArm(w).name); } }
 	std::printf("  %d weapons with an art of their own\n", run);
+}
+
+/** A weapon whose every hook does something wild with whatever is near: no verb may break the game, whoever calls it and when. */
+int gWild = 0;
+void Wild(MeleeCall& c)
+{
+	if (gCalm) { return; }
+	Fighter* f = c.foe ? c.foe : c.Nearest(c.Ren().pos, 900.f);
+	const Vec3 at = c.Ren().pos + YawDir(c.Random(0.f, 360.f)) * c.Random(0.f, 1500.f);
+	WorldThing t;
+	++gWild;
+	switch (static_cast<int>(c.Random(0.f, 30.99f)))
+	{
+	case 0: c.Arm(c.Random(0.1f, 3.f)); break;
+	case 1: c.GoOff(at, f); break;
+	case 2: c.Fade(); break;
+	case 3: if (f) { c.Hurt(*f, 6.f, 6.f, false); } break;
+	case 4: c.Blast(at, 300.f, 6.f, 4.f); break;
+	case 5: c.Ring(at, f, 0.3f, 200.f, 6.f, 4.f, "wild"); break;
+	case 6: { Shot s; s.pos = c.Ren().pos + Vec3(0.f, 0.f, 120.f); s.vel = YawDir(c.Random(0.f, 360.f)) * 1500.f; s.damage = 5.f; s.guard = 2.f; s.life = 1.f; c.Send(s); } break;
+	case 7: if (f) { c.Stagger(*f, 0.4f, 4.f); } break;
+	case 8: if (f) { c.Push(*f, at - f->pos, 1400.f); } break;
+	case 9: if (f) { c.Pull(*f, 900.f); } break;
+	case 10: if (f) { c.Trip(*f, 1.f); } break;
+	case 11: if (f) { c.Disarm(*f, 1.f); } break;
+	case 12: if (f) { c.Pin(*f, 1.f); } break;
+	case 13: if (f) { c.Slow(*f, 1.f); c.Daze(*f, 1.f); } break;
+	case 14: if (f) { c.Bare(*f, 1.f); c.Mark(*f, 2.f); c.Reveal(*f, 2.f); } break;
+	case 15: if (f) { c.Burn(*f, 2.f); c.Chill(*f, 2.f); c.Wet(*f, 2.f); } break;
+	case 16: c.Step(at, 0.2f, 60.f); break;
+	case 17: if (f) { c.Round(*f, c.Random(0.f, 360.f), 0.2f); } break;
+	case 18: c.GuardFor(0.4f); c.Grace(0.1f); break;
+	case 19: c.Guard(4.f); c.Heal(2.f); break;
+	case 20: if (c.Pay(1)) { c.Gain(1); } break;
+	case 21: c.Line(c.Ren().pos, at, 40.f, 2.f).slows = true; break;
+	case 22: { GroundMark& m = c.Patch(at, 200.f, 2.f); m.hides = m.stops = true; m.most = 1; } break;
+	case 23: c.Lift(); break;
+	case 24: if (c.Ask("crank", at, 300.f, t)) { c.Use(t, at); } break;
+	case 25: c.Swing(c.def.light[1], false); break;
+	case 26: c.Swing(c.def.finisher, true, true); break;
+	case 27: c.Stop(); break;
+	case 28: c.Wait(); break;
+	case 29: c.Steer(at, 800.f); c.Walk(0.5f); break;
+	default: c.Sound(at, 900.f); c.Play("clack", at); c.Trial(c.Mem().count++); break;
+	}
+}
+bool WildBool(MeleeCall& c) { Wild(c); return c.Random(0.f, 1.f) < 0.3f; }
+void Chaos()
+{
+	// One of each way to hold a weapon.
+	for (const Weapon w : {Weapon::DockhandsFriend, Weapon::WatchmansRest, Weapon::ForkedPath, Weapon::Eelgrass, Weapon::SeaWall, Weapon::Clinker, Weapon::QuietSummit, Weapon::Rainsong})
+	{
+		Borrow b(w); MeleeSign& s = b.sheet.sign; const int before = gWild;
+		s.swing = s.strike = s.hit = s.cut = s.miss = s.wall = s.clash = s.fall = s.parry = s.evade = s.stance = s.kill = s.swap = s.cross = Wild;
+		s.hold = s.release = s.tick = [](MeleeCall& c) { if (c.Random(0.f, 1.f) < 0.04f) { Wild(c); } };
+		s.press = s.block = s.dodge = s.incoming = s.echo = WildBool; s.pincer = [](MeleeCall& c, int) { Wild(c); };
+		Riot(w, GetArm(w).name); CHECKM(gWild - before > 300, "%d", gWild - before);
+		// Whatever it does while the pincer runs, the pincer runs. Only `echo` may take the button away, and does it knowingly.
+		b.sheet.sign = MeleeSign(); s.strike = s.hit = s.kill = Wild; s.incoming = WildBool; s.pincer = [](MeleeCall& c, int) { Wild(c); };
+		for (uint32_t seed = 1; seed <= 40; ++seed) { Closes(w, GetArm(w).name, seed); }
+	}
 }
 
 void Trials()
@@ -427,5 +494,6 @@ int main(int argc, char** argv)
 	if (part < 0 || part == 0) { Asked(); Forgets(); Verbs(); Trials(); World3(); }
 	if (part < 0 || part == 1) { Rules(); Swinging(); Sealed(); Milling(); }
 	for (int k = 0; k < 2; ++k) { if (part < 0 || part == 2 + k) { Storm(k, 2); } }
+	if (part < 0 || part == 2) { Chaos(); }
 	return Done("signs");
 }

@@ -19,7 +19,7 @@ struct Stage : Rig
 	Vec3 a, b;                       // the ends of the blade
 
 	Stage() { g.NewGame(); g.SkipIntro(); g.view = {}; Run(0.3f); fx.density = 0.f; Teleport(OnLand(300.f, 100.f), 0.f); d.foes.clear(); }
-	void Own(Weapon w) { p = {}; g.prog.Grant(w); g.atShrine = "here"; g.prog.slots[0] = g.prog.slots[1] = Weapon::Refrain; g.prog.ranged = Weapon::Count; CHECKM(g.Equip(IsRanged(w) ? 2 : 0, w), "cannot equip %s", GetArm(w).name); g.atShrine.clear(); if (IsRanged(w)) { d.hero.drawn = true; } fx.Clear(); For(0.2f); }
+	void Own(Weapon w) { p = {}; g.prog.Grant(w); g.atShrine = "here"; g.prog.slots[0] = g.prog.slots[1] = Weapon::Refrain; g.prog.ranged = Weapon::Count; CHECKM(g.Equip(IsRanged(w) ? 2 : 0, w), "cannot equip %s", GetArm(w).name); g.atShrine.clear(); if (IsRanged(w)) { d.hero.drawn = true; for (int& n : g.prog.quiver.count) { n = 6; } } fx.Clear(); For(0.2f); }
 	SignMemory& Mem() { return d.memory[static_cast<int>(d.hero.Current())]; }
 	void Wait(float seconds) { Mem().armed = Mem().armedFor = seconds; }
 	void Step()

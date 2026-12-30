@@ -241,6 +241,7 @@ bool SignCall::Step(const Vec3& to, float seconds, float arc)
 }
 bool SignCall::Round(const Fighter& f, float degrees, float seconds, float arc)
 {
+	if (duel.hero.warping || duel.hero.act == Act::Dead) { return false; }          // a pincer or another step has him
 	const float ring = f.radius + duel.hero.radius + 60.f, here = DirYaw(duel.hero.pos - f.pos);
 	// Straight there when nothing is in the way, otherwise a little nearer to where he stands.
 	for (const float share : {1.f, 0.8f, 0.6f, 0.4f})
@@ -315,8 +316,9 @@ bool SignCall::Use(const WorldThing& t, const Vec3& dir)
 
 bool MeleeCall::Swing(const Move& m, bool isHeavy, bool isFinisher, float times, float speed)
 {
-	const Act a = duel.hero.act;
-	if (!SignRun::Free(duel) && a != Act::Pincer) { return false; }
+	// Out of a pincer only when the echo has had its turn. It ends fights with every weapon.
+	const bool closing = duel.hero.act == Act::Pincer && duel.hero.t >= Tune().pincerTime && duel.pincerHeld != 1 && duel.pincerHeld != 2;
+	if (!SignRun::Free(duel) && !closing) { return false; }
 	const Move next = m;             // it may be the one he is in
 	duel.plunging = false;
 	duel.signAgain = true;
