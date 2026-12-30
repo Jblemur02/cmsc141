@@ -621,7 +621,7 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::Art: return H("art", 0.85f);
 	case Ev::Mark: return H("mark", 0.7f);
 	case Ev::Reveal: return H("reveal", 0.8f);
-	case Ev::PropHit: if (e.tag == std::string_view("lift")) { return H("winch", 0.8f); } if (e.tag == std::string_view("gust")) { return H("gust", 0.9f * e.v, 1.f, true); } if (e.tag == std::string_view("song")) { return H("song", 0.7f); } if (e.tag == std::string_view("bolt")) { return H("bolt", 0.9f); } return H("hit_stone", 0.8f);
+	case Ev::PropHit: if (e.tag == std::string_view("place")) { return {e.a, e.v, 1.f, false}; } if (e.tag == std::string_view("lift")) { return H("winch", 0.8f); } if (e.tag == std::string_view("gust")) { return H("gust", 0.9f * e.v, 1.f, true); } if (e.tag == std::string_view("song")) { return H("song", 0.7f); } if (e.tag == std::string_view("bolt")) { return H("bolt", 0.9f); } return H("hit_stone", 0.8f);
 	case Ev::PropBroken: return H("break");
 	case Ev::Expose: return H("expose", 1.f, 1.f, true);
 	case Ev::Floor: case Ev::Eruption: return H("ground");

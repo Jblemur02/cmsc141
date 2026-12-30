@@ -491,9 +491,23 @@ void World::ReturnThing(int i)
 }
 const char* LayerName(Layer l)
 {
-	static const char* names[kLayers] = {"Always", "RoofShut", "RoofOpen", "DocksDark", "DocksLit", "TideHigh", "FurnaceBlocked", "FurnaceClear", "ChoirLost", "ChoirFound",
+	static const char* names[static_cast<int>(Layer::Own)] = {"Always", "RoofShut", "RoofOpen", "DocksDark", "DocksLit", "TideHigh", "FurnaceBlocked", "FurnaceClear", "ChoirLost", "ChoirFound",
 		"BridgeFallen", "BridgeRaised", "CourtSealed", "CourtOpen", "CityBefore", "CityForgets", "FerryGone", "Mill", "MillFixed", "BrazierCold", "BrazierLit", "CrossingShut", "CrossingOpen",
 		"StillwaterShut", "StillwaterOpen", "CityRemembers"};
-	return names[static_cast<int>(l)];
+	const int i = static_cast<int>(l), own = i - static_cast<int>(Layer::Own);
+	if (own < 0) { return names[i]; }
+	// "OchreExpanse4". The map script cuts the label of a square at its first underscore, so there must be none in here.
+	static const std::vector<std::string> theirs = []
+	{
+		std::vector<std::string> v;
+		for (int r = 0; r < kRegions; ++r)
+		{
+			std::string word;
+			for (const char c : std::string(GetRegion(static_cast<Region>(r)).name)) { if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) { word += c; } }
+			for (int k = 0; k < kOwn; ++k) { v.push_back(word + std::to_string(k)); }
+		}
+		return v;
+	}();
+	return theirs[static_cast<size_t>(own)].c_str();
 }
 } // namespace ab

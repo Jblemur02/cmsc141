@@ -1,6 +1,6 @@
 #pragma once
+#include "ab/Kit.h"
 #include "ab/Tables.h"
-#include "ab/Math.h"
 #include <map>
 #include <string>
 #include <vector>
@@ -29,6 +29,13 @@ struct FolkGuest { std::string who, when; };
 /** What somebody is called while something is true. */
 struct FolkName { std::string who, when, name; };
 
+/** Something that sleeps until `when` holds: the source of an element, a trial stone, a bell, a door. `say` is what he reads instead of the prompt. */
+struct FolkLock { std::string who, when, say; };
+/** What a place sounds like while something is true: `sound` from the sound bank, every so many seconds, for whoever is within `reach`. */
+struct FolkSound { std::string when; Vec3 at; std::string sound; float every = 9.f, reach = 4000.f; };
+/** A piece that turns while something is true, `turn` degrees a second: a mill wheel (upright), sails, or the head of a lighthouse. It stands still, and still stands there, while it is not. */
+struct FolkWheel { std::string when; Piece piece = Piece::Winch; Vec3 at; float yaw = 0.f, turn = 20.f; Vec3 scale{1.f, 1.f, 1.f}; bool upright = false; };
+
 /** Everybody's lines and places. It only holds the tables; QuestLog knows what is true. */
 class AFTERBELLRULES_API FolkBook
 {
@@ -39,6 +46,9 @@ public:
 	std::vector<FolkGuest> guests;
 	std::vector<FolkName> names;
 	std::vector<FolkRule> hails;
+	std::vector<FolkLock> locks;
+	std::vector<FolkSound> sounds;
+	std::vector<FolkWheel> wheels;
 
 	void Say(std::string who, std::string when, std::vector<std::string> lines) { rules.push_back({std::move(who), std::move(when), std::move(lines), {}}); }
 	/** Said one single time. The fact is known afterwards, and until then the rules below wait. */
@@ -49,6 +59,9 @@ public:
 	void Stand(std::string who, std::string when, const Vec3& pos, float yaw, const Vec3& to = {}) { places.push_back({std::move(who), std::move(when), pos, to, yaw}); }
 	void Only(std::string who, std::string when) { guests.push_back({std::move(who), std::move(when)}); }
 	void Call(std::string who, std::string when, std::string name) { names.push_back({std::move(who), std::move(when), std::move(name)}); }
+	void Lock(std::string who, std::string when, std::string say) { locks.push_back({std::move(who), std::move(when), std::move(say)}); }
+	void Sound(std::string when, const Vec3& at, std::string sound, float every, float reach) { sounds.push_back({std::move(when), at, std::move(sound), every, reach}); }
+	void Turn(std::string when, Piece piece, const Vec3& at, float yaw, float turn, bool upright = false, const Vec3& scale = {1.f, 1.f, 1.f}) { wheels.push_back({std::move(when), piece, at, yaw, turn, scale, upright}); }
 };
 /** The word a region goes by in ids and conditions: crownreach, cedar, harbor, ash, white, court, delta, ochre, basalt, orchard, mirror, stillwater. */
 AFTERBELLRULES_API const char* RegionWord(Region r);

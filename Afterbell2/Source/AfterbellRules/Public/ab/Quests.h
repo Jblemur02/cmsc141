@@ -69,6 +69,8 @@ struct QuestDef
 	std::string stop;                    // unlocked travel stop
 	int heals = 0;                       // extra healing charges
 	std::string part;                    // the quest this is a part of. It has no giver, and the journal shows it there
+	std::string when;                    // its giver keeps it to himself until this holds
+	std::string begins;                  // it begins on its own as soon as this holds, for quests that nobody gives: a warning read, a grave found
 };
 /** What a running step needs besides its save. A reload starts it again from there. */
 struct QuestRun
@@ -179,6 +181,8 @@ public:
 	std::string Wording(const std::string& id, const std::string& text) const { for (const FolkRule& r : folk.rules) { if (r.who == id && !r.lines.empty() && Holds(r.when)) { return r.lines[0]; } } return text; }
 	std::string Name(const Thing& t) const;
 	bool Present(const Thing& t) const;
+	/** Why nothing can be done with a thing yet. Null when it is awake. */
+	const FolkLock* Asleep(const Thing& t) const;
 	const FolkPlace* PlaceOf(const Thing& t) const;
 	/** What a stall sells now. */
 	std::vector<StallGood> Stock(const std::string& stall) const;

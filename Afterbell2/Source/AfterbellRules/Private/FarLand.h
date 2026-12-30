@@ -31,6 +31,9 @@ void FarRoads(std::vector<std::vector<Vec3>>& out);
 void FarWild(World& w);
 /** What the main line needs in the world, on both shores. After everything else, so that nothing it finds there has another number than before. */
 void StoryPlaces(World& w);
+/** What the chapter of each region needs, after the main line and in this order. */
+void PlacesCrownreach(World& w); void PlacesCedar(World& w); void PlacesHarbor(World& w); void PlacesAsh(World& w); void PlacesWhite(World& w); void PlacesCourt(World& w);
+void PlacesDelta(World& w); void PlacesOchre(World& w); void PlacesBasalt(World& w); void PlacesOrchard(World& w); void PlacesMirror(World& w); void PlacesStillwater(World& w);
 /** Everything of a region that has a body, and whether one of these stands over a spot. Nobody has reeds in the parlour. */
 std::vector<size_t> SolidItems(const World& w, Region r);
 bool BuiltOver(const World& w, const std::vector<size_t>& near_, float x, float y);

@@ -77,5 +77,6 @@ private:
 	void Item(int key, const std::string& look, const Vec3& at, float yaw);
 	int ghosts = 0;
 	float vane = 0.f, stream = 0.f;      // the flags follow the wind a little late
+	std::vector<float> spun;             // how far the wheels of FolkBook have turned
 };
 } // namespace ab

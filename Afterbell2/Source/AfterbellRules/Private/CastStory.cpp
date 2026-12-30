@@ -26,6 +26,15 @@ void Cast::Story(float dt, const Game& g)
 			Item(kGhostKey - 480000, t->text, me + YawDir(g.stride.yaw) * (wet ? 92.f : 42.f) + Vec3(0.f, 0.f, wet ? 118.f : 88.f), g.stride.yaw);
 		}
 	}
+	const std::vector<FolkWheel>& wheels = g.quests.folk.wheels;
+	spun.resize(wheels.size(), 0.f);
+	for (size_t i = 0; i < wheels.size(); ++i)
+	{
+		const FolkWheel& r = wheels[i];
+		if (Dist2D(r.at, me) > 150000.f) { continue; }
+		if (g.quests.Holds(r.when)) { spun[i] = std::fmod(spun[i] + r.turn * dt, 360.f); }
+		models.push_back({kGhostKey - 490000 - static_cast<int>(i), false, static_cast<int>(r.piece), r.at, {0.f, Wrap180(r.yaw + (r.upright ? 0.f : spun[i])), r.upright ? spun[i] : 0.f}, r.scale, Veil::None});
+	}
 	for (const Game::Extra& e : g.extras)
 	{
 		if (Dist2D(e.pos, me) > kFar) { continue; }

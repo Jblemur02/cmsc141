@@ -159,7 +159,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		case Ev::Art: if (e.a >= 0) { Hoop(e.pos + up * 6.f, 20.f, std::max(e.v, 90.f), 0.45f, 10.f, kViolet); Rise(Len2D(e.dir) > 1.f ? e.dir : e.pos, 18, 60.f, kViolet); } break;
 		case Ev::Mark: Hoop(mid, 70.f, 24.f, 0.4f, 6.f, kViolet, up); break;
 		case Ev::Reveal: case Ev::HymnBreak: Hoop(mid, 20.f, 200.f, 0.5f, 10.f, kViolet, up); break;
-		case Ev::PropHit: if (e.tag == std::string_view("gust") || e.tag == std::string_view("song") || e.tag == std::string_view("bolt")) { break; } Sparks(e.pos, up, 14, kSpark, 700.f, 6.f); break;
+		case Ev::PropHit: if (e.tag == std::string_view("gust") || e.tag == std::string_view("place") || e.tag == std::string_view("song") || e.tag == std::string_view("bolt")) { break; } Sparks(e.pos, up, 14, kSpark, 700.f, 6.f); break;
 		case Ev::PropBroken: Sparks(mid, up, 40, kSpark, 1100.f, 8.f); Puff(e.pos + up * 60.f, 12, 70.f, kDust, 260.f); break;
 		case Ev::Expose: Hoop(mid, 40.f, 180.f, 0.6f, 8.f, kGold, up); break;
 		case Ev::Eruption: case Ev::Floor: Rise(e.pos, 46, 130.f, {7.f, 2.2f, 0.5f, 1.f}); Puff(e.pos, 10, 80.f, {0.16f, 0.13f, 0.12f, 0.5f}, 300.f); break;

@@ -1,11 +1,13 @@
 // The kinds of step a quest can have, each of them won, failed and taken up again after a reload, on an empty plain. Then two decisions and what they leave behind.
 // Last, every quest in the game is read by a checker that knows which ids, conditions and lengths there are.
-//   test_deeds carry | order | escort | hunt | defend | herd | wait | choice | folk | check
+//   test_deeds carry | order | escort | hunt | defend | herd | wait | choice | folk | places | play | check
 #include "../../Source/AfterbellRules/Private/QuestKit.h"
 #include "ab/Cast.h"
-#include "rig.h"
+#include "ab/Sound.h"
+#include "chapter.h"
 #include <cstring>
 #include <functional>
+#include <set>
 using namespace ab;
 
 namespace
@@ -36,6 +38,12 @@ void Bench(QuestLog& q, const World&)
 	q.folk.Say("try-child", "at:try-tell=tell", {"Nothing looked back? Then who was singing?"});
 	Add("try-gift", {Carry("give", "Bring the box to the keeper", {"try-box"}, "try-keeper")});
 	q.folk.Say("try-keeper", "done:try-gift", {"For me? It rattles."});
+	// Two quests that nobody gives: one that its giver keeps to himself, and one that begins with something he learns.
+	Add("try-later", {Go("go", "Go to the well again", P(60.f, 0.f), 500.f)}, "try-owner"); q.defs.back().when = "done:try-ask fact:try-rain";
+	Add("try-found", {Wait("wait", "Wait for the letter", "fact:try-letter", {}, 0.f)}); q.defs.back().begins = "fact:try-warning"; q.defs.back().on = {LayerOf(Region::OchreExpanse, 4)}; q.defs.back().off = {LayerOf(Region::OchreExpanse, 0)};
+	q.folk.Lock("try-stone", "done:try-found", "The stone is cold. Somebody has to bring a letter first");
+	q.folk.Sound("done:try-found", P(0.f, 0.f), "winch", 4.f, 3000.f);
+	q.folk.Turn("done:try-found", Piece::Winch, P(0.f, 6.f), 30.f, 90.f, true); q.folk.Turn("", Piece::Winch, P(0.f, 9.f), 30.f, 45.f);
 	Add("try-again", {Hunt("hunt", "Follow the same two men", {"try-sign-1"}, "try-ambush", "Gone.")});
 	// A real corner, the only one on the game's roads that nobody walking by feel gets round: the step up to the shrine in the Vale.
 	Add("try-corner", {Escort("walk", "Walk with the driver to the shrine", "try-walker", {OnLand(225.f, 825.f), OnLand(250.f, 900.f)}, {}, "Hurt.")});
@@ -67,7 +75,7 @@ void Bench(QuestLog& q, const World&)
 	q.goods.push_back({"try-keeper", "chose:try-gates=terraces", "stones", "Dry clay, thrown by children", 3});
 }
 
-struct Try : Rig
+struct Try : Chapter
 {
 	Try()
 	{
@@ -75,6 +83,7 @@ struct Try : Rig
 		Lay("try-jar", "the jar", P(-20.f, 0.f), "jar"); Lay("try-box", "the box", P(-20.f, 8.f), "box"); Lay("try-table", "the table", P(20.f, 0.f), "table");
 		for (int i = 1; i <= 3; ++i) { Lay(("try-wheel-" + std::to_string(i)).c_str(), "a wheel", P(0.f, 12.f * static_cast<float>(i)), "wheel"); Lay(("try-sign-" + std::to_string(i)).c_str(), "Prints", P(-80.f + 40.f * static_cast<float>(i), 20.f), "tracks"); }
 		Lay("try-page", "the letter", P(-10.f, -10.f), "page");
+		world.AddThing(ThingKind::Source, "try-stone", "A cold stone", Region::OchreExpanse, P(-40.f, 60.f), 0.f, GetElement(Element::Fire).id);
 		const auto Folk = [this](const char* id, const char* name, const Vec3& at) { world.AddThing(ThingKind::Resident, id, name, Region::OchreExpanse, at, 180.f, "..."); };
 		Folk("try-keeper", "The well keeper", P(2.f, 2.f)); Folk("try-walker", "A driver", P(-60.f, 0.f)); Folk("try-child", "A child", P(20.f, 30.f)); Folk("try-guest", "A lamp seller", P(20.f, 36.f)); Folk("try-owner", "The owner of a well", P(-30.f, 50.f));
 		const auto Wait = [this](const char* id, const Vec3& at, std::vector<Foe> foes) { Encounter e; e.id = e.name = id; e.region = Region::OchreExpanse; e.pos = at; e.foes = std::move(foes); world.encounters.push_back(e); };
@@ -86,19 +95,9 @@ struct Try : Rig
 		g.quests.more.push_back(Bench);
 		Fresh();
 	}
-	void Fresh() { g.NewGame(); g.SkipIntro(); g.view = {}; d.invincible = true; g.quests.Learn("hint-hands"); g.quests.Learn("hint-fragile"); Teleport(P(-40.f, -20.f)); Run(0.5f); said.clear(); }
-	bool Reload() { const std::string t = g.SaveText(); std::string e; const bool ok = g.LoadGame(t, "", e) && g.SaveText() == t; d.invincible = true; Run(0.3f); return ok; }
-	void Begin(const char* quest) { g.quests.Start(quest); g.prog.tracked = quest; Run(0.2f); }
-	/** From the last save the game itself asked for, as after a crash. */
-	bool Crash() { std::string e; const bool ok = g.LoadGame(slot, "", e); d.invincible = true; Run(0.3f); return ok; }
-	int Got(const char* quest) { const QuestSave* s = g.quests.State(quest); return s ? static_cast<int>(s->got.size()) : -1; }
-	bool Told(const char* what) const { for (const Note& n : said) { if (n.b.find(what) != std::string::npos || n.a.find(what) != std::string::npos) { return true; } } return false; }
-	int Out(const char* encounter) const { int n = 0; for (const Fighter& f : g.duel.foes) { n += f.Alive() && f.encounter >= 0 && world.encounters[static_cast<size_t>(f.encounter)].id == encounter ? 1 : 0; } return n; }
-	void Weaken() { for (Fighter& f : d.foes) { if (f.kind != Foe::Dummy) { f.hp = std::min(f.hp, 1.f); } } }
-	/** On foot in a straight line, for some seconds or until something is so. */
-	bool Go(const Vec3& to, float seconds, const std::function<bool()>& there = {}, float slow = 1.f) { for (float t = 0.f; t < seconds; t += 1.f / 60.f) { if (there ? there() : Dist2D(g.stride.pos, to) < 60.f) { return true; } Pad p; p.move = Norm(Flat(to - g.stride.pos)) * slow; Tick(p); } return false; }
+	void Fresh() { Chapter::Fresh(P(-40.f, -20.f)); }
 	/** What every step owes the player: a line in the journal, and a place on the map and the compass. */
-	void Shown(const char* quest) { CHECKM(!g.quests.Line(quest).empty() && !g.quests.Markers(quest).empty(), "%s: line '%s', %zu markers", quest, g.quests.Line(quest).c_str(), g.quests.Markers(quest).size()); }
+	void Shown(const char* quest) { CHECKM(Marked(quest), "%s: line '%s', %zu markers", quest, g.quests.Line(quest).c_str(), g.quests.Markers(quest).size()); }
 };
 
 void Carrying(Try& r)
@@ -470,6 +469,51 @@ void Speaking(Try& r)
 	CHECKM(night.size() == 3, "%zu lines at night", night.size());
 }
 
+/** What a chapter can leave in a place without a line of code of its own. */
+void Staying(Try& r)
+{
+	Game& g = r.g;
+	const Layer first = LayerOf(Region::OchreExpanse, 0), last = LayerOf(Region::OchreExpanse, 4);
+	CHECK(static_cast<int>(LayerOf(Region::StillwaterReach, kOwn - 1)) == kLayers - 1 && std::string(LayerName(last)) == "OchreExpanse4");
+	{ std::set<std::string> names; bool plain = true; for (int i = 0; i < kLayers; ++i) { const std::string n = LayerName(static_cast<Layer>(i)); names.insert(n); plain = plain && n.find('_') == std::string::npos; } CHECK(plain && static_cast<int>(names.size()) == kLayers); }
+	const auto On = [&](Layer l) { return r.world.layers.test(static_cast<size_t>(l)); };
+	const auto Beats = [&] { int n = 0; for (int i = 0; i < 60 * 12; ++i) { r.Tick(); for (const Event& e : g.events) { n += e.type == Ev::PropHit && std::string(e.tag) == "place" && e.a == FindSound("winch") && Hear(e, g.duel).sound == FindSound("winch") ? 1 : 0; } } return n; };
+	Cast c; const auto Angle = [&](int i) { for (const Model& m : c.models) { if (m.key == Cast::kGhostKey - 490000 - i) { return i ? m.rot.yaw : m.rot.roll; } } return -999.f; };
+	const auto Turned = [&](int i) { c.Tick(1.f / 60.f, g); const float a = Angle(i); for (int k = 0; k < 30; ++k) { r.Tick(); c.Tick(1.f / 60.f, g); } return a < -900.f ? -999.f : Wrap180(Angle(i) - a); };
+	r.Teleport(P(0.f, -8.f)); r.Tick();
+	CHECK(On(first) && !On(last) && Beats() == 0);
+	{ const float still = Turned(0), goes = Turned(1); CHECKM(still == 0.f && std::fabs(goes - 22.5f) < 1.f, "the wheels turn %.1f and %.1f degrees", still, goes); }
+	// The stone says why it sleeps, and does nothing. It wakes as soon as the quest is done.
+	r.Teleport(P(-40.f, 58.6f)); r.Run(0.3f); CHECKM(g.prompt.verb == Verb::Asleep && g.prompt.text.rfind("The stone is cold", 0) == 0, "at the stone the prompt is '%s'", g.prompt.text.c_str());
+	CHECK(r.Press(Verb::Asleep) && !g.prog.Has(Element::Fire) && r.Told("The stone is cold"));
+	// It begins on its own with what he learns, waits for something that can only be learnt, and changes the place for good.
+	CHECK(!g.quests.State("try-found")); g.quests.Learn("try-warning"); r.Run(1.2f); CHECK(g.quests.Active("try-found") && g.prompt.verb != Verb::Sit); r.Shown("try-found");
+	r.Run(2.f); CHECK(g.quests.Active("try-found")); g.quests.Learn("try-letter"); r.Run(1.2f); CHECK(g.quests.Done("try-found") && !On(first) && On(last));
+	CHECK(r.Reload() && !On(first) && On(last));
+	r.Teleport(P(-40.f, 58.6f)); r.Run(0.3f); CHECKM(r.Press(Verb::Wake) && g.prog.Has(Element::Fire), "%s", "the stone does not wake");
+	r.Teleport(P(0.f, -8.f)); r.Tick(); { const int n = Beats(); CHECKM(n == 3, "%d sounds in twelve seconds", n); }
+	{ const float now = Turned(0); CHECKM(std::fabs(now - 45.f) < 1.5f, "the wheel turns %.1f degrees in half a second", now); }
+	r.Teleport(P(0.f, -45.f)); r.Tick(); CHECK(Beats() == 0);
+	// Somebody with two errands keeps the second to himself until it is time.
+	g.quests.Start("try-ask"); r.Teleport(P(60.f, 0.f)); r.Run(0.3f); CHECK(g.quests.Done("try-ask"));
+	CHECK(r.Touch("try-owner", Verb::Talk) && !g.quests.State("try-later")); g.quests.Learn("try-rain"); CHECK(r.Touch("try-owner", Verb::Talk) && g.quests.Active("try-later"));
+}
+
+/** What plays the chapters for their tests, on every kind of step there is, with both sides of a decision and people who object. */
+void Playing(Try& r)
+{
+	Game& g = r.g;
+	for (const char* quest : {"try-carry", "try-order", "try-escort", "try-hunt", "try-defend", "try-herd", "try-wait-night", "try-wait-calm", "try-ask", "try-tell", "try-gift"})
+	{
+		r.Fresh(); const float t0 = r.time; if (g.quests.Def(quest)->giver.empty()) { r.Begin(quest); }
+		CHECKM(r.Play(quest) && g.quests.Done(quest), "%s cannot be played", quest);
+		std::printf("  %-14s %4.0f s\n", quest, r.time - t0);
+	}
+	for (int side = 0; side < 2; ++side) { r.Fresh(); r.sides["try-gates"] = r.sides["try-hand"] = side; r.Begin("try-water"); CHECK(r.Play("try-water")); r.Begin("try-letter"); CHECK(r.Play("try-letter")); CHECK(g.quests.Chosen("try-gates") == (side ? "terraces" : "market") && g.quests.Chosen("try-hand") == (side ? "walker" : "keeper")); }
+	// It says so when something cannot be done, and does not pretend.
+	r.Fresh(); r.Begin("try-found"); CHECK(!r.Play("try-found") && r.At("try-found") == "wait");
+}
+
 // --- The checker -----------------------------------------------------------------------------------------------------
 
 /** Reads every quest, choice, stall and line, and says what is wrong with them. */
@@ -477,7 +521,7 @@ int Faults(const QuestLog& q, const World& w, bool tell)
 {
 	int n = 0;
 	const auto Bad = [&](const std::string& where, const std::string& what) { ++n; if (tell) { std::printf("  %s: %s\n", where.c_str(), what.c_str()); } };
-	std::set<std::string> fights, camps, names, facts = {"crossed", "far-gates", "ledger-home"};
+	std::set<std::string> fights, camps, names, facts = {"crossed", "far-gates", "ledger-home", "try-rain", "try-letter", "try-warning"};
 	for (const Encounter& e : w.encounters) { fights.insert(e.id); }
 	for (const Outpost& o : w.outposts) { camps.insert(o.id); }
 	const auto Thing_ = [&](const std::string& where, const std::string& id) { if (!w.FindThing(id)) { Bad(where, "there is no thing '" + id + "'"); } };
@@ -531,6 +575,7 @@ int Faults(const QuestLog& q, const World& w, bool tell)
 		if (!d.giver.empty()) { Thing_(here, d.giver); }
 		if (!d.part.empty() && !q.Def(d.part)) { Bad(here, "is part of nothing"); }
 		if (!d.change.empty()) { Text(here, d.change, 170); Name(here, "", "", d.change); } if (!d.thanks.empty()) { Text(here, d.thanks, 170); Name(here, "", "", d.thanks); }
+		When(here, d.when); When(here, d.begins); if (!d.begins.empty() && !d.giver.empty()) { Bad(here, "begins on its own and has a giver"); }
 		if (!d.stop.empty()) { bool good = false; for (const Stop& s : q.stopDefs) { good = good || d.stop == s.id; } if (!good) { Bad(here, "opens a stop that is not there"); } }
 		for (const std::string& e : d.quiet) { Fight(here, e); }
 		std::set<std::string> steps;
@@ -550,7 +595,7 @@ int Faults(const QuestLog& q, const World& w, bool tell)
 			if (s.goal == Goal::Escort) { for (size_t i = 0; i + 1 < s.way.size(); ++i) { if (Dist2D(s.way[i], s.way[i + 1]) > 9000.f) { Bad(at, "has " + std::to_string(static_cast<int>(Dist2D(s.way[i], s.way[i + 1]) / 100)) + " m without a place to try again from"); } } }
 			for (const Vec3& p : s.way) { const float g = w.Ground(p + Vec3(0.f, 0.f, 150.f), 600.f); if (g < -1e8f || std::fabs(g - p.z) > 150.f || World::WaterAt(p.x, p.y) > g + 30.f) { Bad(at, "goes over no ground"); } }
 			if (s.goal == Goal::Defend && (s.waves.empty() || s.reach < 500.f)) { Bad(at, "has nothing to defend"); }
-			if (s.goal == Goal::Wait) { const char* const all[] = {"low-tide", "high-tide", "dusk", "night", "dawn", "calm", "wind"}; bool good = false; for (const char* a : all) { good = good || s.until == a; } if (!good) { Bad(at, "waits for '" + s.until + "'"); } }
+			if (s.goal == Goal::Wait) { if (s.until.empty()) { Bad(at, "waits for nothing"); } When(at, s.until); }
 		}
 	}
 	for (const ChoiceDef& c : q.choices)
@@ -576,6 +621,9 @@ int Faults(const QuestLog& q, const World& w, bool tell)
 	for (const FolkPlace& p : q.folk.places) { Thing_("place of " + p.who, p.who); When("place of " + p.who, p.when); const float g = w.Ground(p.pos + Vec3(0.f, 0.f, 150.f), 600.f); if (g < -1e8f || std::fabs(g - p.pos.z) > 60.f || !w.Free({p.pos.x, p.pos.y, g + 14.f}, 30.f, 164.f)) { Bad("place of " + p.who, "is no place to stand"); } }
 	for (const FolkGuest& g : q.folk.guests) { Thing_("guest " + g.who, g.who); When("guest " + g.who, g.when); }
 	for (const FolkName& f : q.folk.names) { Thing_("name of " + f.who, f.who); When("name of " + f.who, f.when); Text("name of " + f.who, f.name, 34); }
+	for (const FolkLock& l : q.folk.locks) { Thing_("lock on " + l.who, l.who); When("lock on " + l.who, l.when); Text("lock on " + l.who, l.say, 80); }
+	for (const FolkSound& f : q.folk.sounds) { When("sound " + f.sound, f.when); if (FindSound(f.sound) < 0) { Bad("sound " + f.sound, "is not in the bank"); } }
+	for (const FolkWheel& f : q.folk.wheels) { When("a wheel", f.when); }
 	for (const StallGood& g : q.goods) { const std::string here = "stall of " + g.stall; Thing_(here, g.stall); When(here, g.when); Text(here, g.name, 60); if (g.price < 0) { Bad(here, "pays people to take it"); } }
 	return n;
 }
@@ -590,6 +638,7 @@ void Broken(QuestLog& q, const World& w)
 	q.folk.Say("nobody-at-all", "", {"Hm."}); q.folk.Say("try-keeper", "done:no-quest", {"Hm."}); q.folk.Say("try-keeper", "chose:try-gates=river", {"Hm."}); q.folk.Say("try-keeper", "snowing", {"Hm."});
 	q.folk.Say("try-keeper", "", {std::string(200, 'x')}); q.folk.Say("try-keeper", "", {"Rika was here."}); q.folk.Say("try-keeper", "at:last-ferry=nowhere", {"Hm."});
 	q.folk.Ask("try-ask", {"1", "2", "3", "4", "5"});
+	q.folk.Lock("no-such-stone", "", "Shut"); q.folk.Sound("", P(0.f, 0.f), "no-such-sound", 3.f, 900.f); d.id = "worse"; d.when = "done:nothing"; q.defs.push_back(d);
 	ChoiceDef c; c.id = "lonely"; c.quest = "bad"; c.title = "T"; c.question = "Q"; c.side[0] = {"a", "try-wheel-1", "Act", "Text", "", {}, {}, {}, {}, ""}; c.side[1] = {"b", "try-wheel-2", "Act", "Text", "", {}, {}, {}, {}, ""};
 	q.choices.push_back(c);
 }
@@ -605,7 +654,7 @@ void Checking()
 	// The checker itself: the plain has no fault, and everything wrong below is found.
 	Try r; CHECK(Faults(r.g.quests, r.world, true) == 0);
 	r.g.quests.more = {Broken}; r.g.NewGame();
-	const int n = Faults(r.g.quests, r.world, false); CHECKM(n >= 14, "only %d of the faults are found", n);
+	const int n = Faults(r.g.quests, r.world, false); CHECKM(n >= 19, "only %d of the faults are found", n);
 }
 } // namespace
 
@@ -613,7 +662,7 @@ int main(int argc, char** argv)
 {
 	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const char* what = argc > 1 ? argv[1] : "all";
-	const std::pair<const char*, void (*)(Try&)> parts[] = {{"carry", Carrying}, {"order", Ordering}, {"escort", Escorting}, {"hunt", Hunting}, {"defend", Defending}, {"herd", Herding}, {"wait", Waiting}, {"choice", Choosing}, {"folk", Speaking}};
+	const std::pair<const char*, void (*)(Try&)> parts[] = {{"carry", Carrying}, {"order", Ordering}, {"escort", Escorting}, {"hunt", Hunting}, {"defend", Defending}, {"herd", Herding}, {"wait", Waiting}, {"choice", Choosing}, {"folk", Speaking}, {"places", Staying}, {"play", Playing}};
 	for (const auto& [name, part] : parts) { if (!std::strcmp(what, "all") || !std::strcmp(what, name)) { static Try r; r.Fresh(); part(r); } }
 	if (!std::strcmp(what, "all") || !std::strcmp(what, "check")) { Checking(); }
 	return Done("deeds");

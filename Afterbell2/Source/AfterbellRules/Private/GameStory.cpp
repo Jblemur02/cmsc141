@@ -1,5 +1,6 @@
 #include "QuestKit.h"
 #include "ab/Game.h"
+#include "ab/Sound.h"
 #include <cstdio>
 
 // What the longer steps of a quest do in the world: things in his hands, people on the road, herds, waves, decisions, stalls, and a city that has heard about it.
@@ -310,7 +311,7 @@ void Game::Story(float dt)
 		case Goal::Escort: done = WorkEscort(d, *s, dt); break;
 		case Goal::Defend: done = WorkDefend(d, *s, dt); break;
 		case Goal::Herd: done = WorkHerd(d, *s, dt); break;
-		case Goal::Wait: done = quests.Until(s->until) && (s->reach <= 0.f || Dist2D(stride.pos, s->at) < s->reach); break;
+		case Goal::Wait: done = quests.Holds(s->until) && (s->reach <= 0.f || Dist2D(stride.pos, s->at) < s->reach); break;
 		default: break;
 		}
 		if (done) { quests.Finish(d); continue; }
@@ -330,7 +331,7 @@ void Game::Story(float dt)
 		}
 		if (s->goal == Goal::Herd) { for (size_t k = 0; k < work.pos.size() && k < 32; ++k) { Extra e; e.key = key + static_cast<int>(k); e.pos = work.pos[k]; e.vel = work.vel[k]; e.yaw = Len2D(e.vel) > 20.f ? DirYaw(e.vel) : 47.f * static_cast<float>(k); e.look = s->beast ? Look::Deer : LookOf(Mount::Flint); e.mule = s->beast ? -1 : static_cast<int>(k); extras.push_back(e); } }
 	}
-	if ((folkT -= dt) <= 0.f) { folkT = 1.f; PlaceFolk(false); Hails(); }
+	if ((folkT -= dt) <= 0.f) { folkT = 1.f; PlaceFolk(false); Hails(); quests.Tidy(); }
 	if (!asking.choice.empty()) { const ChoiceDef* c = quests.Choice(asking.choice); const Thing* t = c ? world->FindThing(c->side[asking.side].target) : nullptr; if (!t || duel.InFight() || Dist2D(t->pos, stride.pos) > 1200.f + (t->path.size() > 1 ? Dist2D(t->path[0], t->path[1]) : 0.f)) { asking = Doubt(); } }
 	// The Ferryman waits for his answer where he was beaten. Walk away, and the question goes with you.
 	if (prog.Has(Boss::LastFerryman) && prog.ending == Ending::None && !duel.boss.Active())
@@ -341,6 +342,14 @@ void Game::Story(float dt)
 		else if (!declined && !duel.InFight()) { choosing = true; }
 	}
 	CityNoise(dt);
+	// Places that have a voice of their own while something is true.
+	for (size_t i = 0; i < quests.folk.sounds.size(); ++i)
+	{
+		const FolkSound& f = quests.folk.sounds[i];
+		const double every = static_cast<double>(std::max(f.every, 0.5f)), at = clock + 1.7 * static_cast<double>(i);
+		if (Dist(f.at, stride.pos) > f.reach || std::floor(at / every) == std::floor((at - static_cast<double>(dt)) / every) || !quests.Holds(f.when)) { continue; }
+		events.push_back({Ev::PropHit, f.at, {}, FindSound(f.sound), 0, 0.85f, "place"});
+	}
 }
 
 /** Moves people to where they stand now, and takes back what a step has let go of. Nobody jumps while Ren can see it. */
@@ -467,7 +476,9 @@ void Game::SitPrompt()
 		const QuestStep* s = quests.Current(d.id);
 		if (!s || s->goal != Goal::Wait || quests.Until(s->until) || Dist2D(s->at, stride.pos) >= (s->reach > 0.f ? s->reach : 600.f) || std::fabs(s->at.z - stride.pos.z) >= 280.f) { continue; }
 		static const char* const words[][2] = {{"low-tide", "Wait for low water"}, {"high-tide", "Wait for high water"}, {"dusk", "Wait until dusk"}, {"night", "Wait until night"}, {"dawn", "Wait until morning"}, {"calm", "Wait for the wind to drop"}, {"wind", "Wait for the wind"}};
-		const char* say = "Wait"; for (const auto& w : words) { if (s->until == w[0]) { say = w[1]; } }
+		const char* say = nullptr; for (const auto& w : words) { if (s->until == w[0]) { say = w[1]; } }
+		// A step can wait for anything that can be true. What an hour on the ground does not bring about is not offered.
+		if (!say) { continue; }
 		prompt = {Verb::Sit, IndexOf(quests, d), say};
 		return;
 	}

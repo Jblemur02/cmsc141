@@ -702,6 +702,7 @@ void Game::FindPrompt()
 		case ThingKind::Berth: v = Verb::Use; say = "Board: " + t.name; break;
 		default: if (quests.Wants(t)) { v = Verb::Use; say = t.name; } break;
 		}
+		if (const FolkLock* shut = v == Verb::None || v == Verb::Talk ? nullptr : quests.Asleep(t)) { v = Verb::Asleep; say = shut->say; }
 		const float score = d + (v == Verb::Asleep ? 400.f : 0.f) + (v == Verb::Talk && t.text.empty() ? 150.f : 0.f) - (v == Verb::Use ? 120.f : 0.f);
 		if (v != Verb::None && score < best) { best = score; prompt = {v, static_cast<int>(i), say}; }
 	}
@@ -771,7 +772,7 @@ void Game::Interact()
 		ApplyWorld();
 		wantSave = true;
 		break;
-	case Verb::Asleep: Say(NoteKind::Denied, "The bell sleeps", "Defeat one of this region's guardians first."); break;
+	case Verb::Asleep: if (const FolkLock* shut = quests.Asleep(t)) { Say(NoteKind::Denied, t.name, shut->say); break; } Say(NoteKind::Denied, "The bell sleeps", "Defeat one of this region's guardians first."); break;
 	case Verb::Talk:
 	{
 		std::string text = quests.ByGiver(t.id) || quests.Wants(t) || t.id == "path-keeper" ? quests.Talk(t) : quests.Speech(t);

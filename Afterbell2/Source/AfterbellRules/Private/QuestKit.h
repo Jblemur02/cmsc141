@@ -2,14 +2,19 @@
 #include "ab/Quests.h"
 
 /**
- * How to write a quest. Put a chapter in a file of its own (QuestsDelta.cpp, say) as `void DeltaQuests(QuestLog& q, const World& w)`, declare it below and call it at the end of
- * QuestLog::Bind. It adds to q.defs, q.choices, q.folk and q.goods. Give every step an id: a save remembers it, so steps can be added later without harm to anybody.
+ * How to write a quest. Every region has a file of its own for its chapter (QuestsDelta.cpp, say), and one for what the chapter needs in the world (PlacesDelta.cpp). Both are
+ * called already. The first adds to q.defs, q.choices, q.folk and q.goods. Give every step an id: a save remembers it, so steps can be added later without harm to anybody.
  * Things a step names have to stand in the world, as Relic when they are only there while they are wanted. test_deeds checks every id, condition and line.
  */
 namespace ab
 {
 // Chapters, in the order in which they are bound.
 void MainLine(QuestLog& q, const World& w);
+/** One for each region, before FolkLines: what a chapter lets people say comes before what they say anyway. */
+void QuestsCrownreach(QuestLog& q, const World& w); void QuestsCedar(QuestLog& q, const World& w); void QuestsHarbor(QuestLog& q, const World& w);
+void QuestsAsh(QuestLog& q, const World& w); void QuestsWhite(QuestLog& q, const World& w); void QuestsCourt(QuestLog& q, const World& w);
+void QuestsDelta(QuestLog& q, const World& w); void QuestsOchre(QuestLog& q, const World& w); void QuestsBasalt(QuestLog& q, const World& w);
+void QuestsOrchard(QuestLog& q, const World& w); void QuestsMirror(QuestLog& q, const World& w); void QuestsStillwater(QuestLog& q, const World& w);
 void FolkLines(QuestLog& q, const World& w);
 /** Where a step of an old save, which has no name, is now. */
 int OldStep(const QuestDef& d, int step);

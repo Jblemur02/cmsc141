@@ -23,6 +23,7 @@ constexpr float kTideEdge = -1000.f * kM, kTideFade = 100.f * kM; // north of th
 constexpr float kCoveEast = 5000.f * kM, kCoveNorth = 850.f * kM;  // the salt pans of the Mirror Coast lie beyond both of these
 
 /** Parts of the world that quests switch on and off. Each becomes a Data Layer in Unreal. */
+constexpr int kOwn = 8;                   // layers that each region has for its own chapters
 enum class Layer : uint8_t
 {
 	Always, RoofShut, RoofOpen, DocksDark, DocksLit, TideHigh, FurnaceBlocked, FurnaceClear, ChoirLost, ChoirFound,
@@ -30,8 +31,11 @@ enum class Layer : uint8_t
 	CrossingShut, CrossingOpen,
 	StillwaterShut, StillwaterOpen,       // the leaves of the gates on the roads to the lake
 	CityRemembers,                        // what stands in Crownreach when it has kept its memories
-	Count
+	Own,                                  // from here on eight for every region: see LayerOf
+	Count = Own + kRegions * kOwn
 };
+/** The layers a region has for its own chapters. The first four are there until a quest or a choice takes them away, and the last four are not there until one brings them. */
+constexpr Layer LayerOf(Region r, int k) { return static_cast<Layer>(static_cast<int>(Layer::Own) + static_cast<int>(r) * kOwn + k); }
 constexpr int kLayers = static_cast<int>(Layer::Count);
 AFTERBELLRULES_API const char* LayerName(Layer l);
 

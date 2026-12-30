@@ -132,6 +132,7 @@ bool QuestLog::Present(const Thing& t) const
 	for (const FolkGuest& g : folk.guests) { if (g.who != t.id) { continue; } if (Holds(g.when)) { return true; } any = true; }
 	return !any;
 }
+const FolkLock* QuestLog::Asleep(const Thing& t) const { for (const FolkLock& l : folk.locks) { if (l.who == t.id && !Holds(l.when)) { return &l; } } return nullptr; }
 const FolkPlace* QuestLog::PlaceOf(const Thing& t) const { for (const FolkPlace& p : folk.places) { if (p.who == t.id && Holds(p.when)) { return &p; } } return nullptr; }
 
 // --- Decisions ------------------------------------------------------------------------------------------------------

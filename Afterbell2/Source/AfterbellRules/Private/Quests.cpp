@@ -77,7 +77,9 @@ void QuestLog::Bind(const World* w, Progress* p, const IWorldProbe* pr)
 
 	stopDefs = {{"ferry-gate", "Ferry Gate", OnLand(0.f, 138.f, 0.1f), 90.f}, {"upper-step", "The Upper Step", Vec3(447.f, -1148.f, 136.1f) * kM, 180.f},
 		{"pass-cairn", "Path-keeper's Cairn", OnLand(1124.f, -140.f, 0.1f), 0.f}, {"bridge-head", "The Bridge Head", OnLand(1070.f, 896.f, 0.1f), 180.f}};
-	// Chapters, their choices and what people say. Each has a file of its own; add a line here for a new one.
+	// Chapters, their choices and what people say. Each region has a file of its own, and all of them come before what people say anyway.
+	QuestsCrownreach(*this, *w); QuestsCedar(*this, *w); QuestsHarbor(*this, *w); QuestsAsh(*this, *w); QuestsWhite(*this, *w); QuestsCourt(*this, *w);
+	QuestsDelta(*this, *w); QuestsOchre(*this, *w); QuestsBasalt(*this, *w); QuestsOrchard(*this, *w); QuestsMirror(*this, *w); QuestsStillwater(*this, *w);
 	FolkLines(*this, *w);
 	for (const auto chapter : more) { chapter(*this, *w); }
 	Mend();
@@ -110,7 +112,7 @@ const QuestDef* QuestLog::Def(const std::string& id) const { for (const QuestDef
 const QuestDef* QuestLog::ByGiver(const std::string& thing) const
 {
 	const QuestDef* last = nullptr;
-	for (const QuestDef& d : defs) { if (!d.giver.empty() && d.giver == thing) { last = &d; if (!Done(d.id)) { break; } } }
+	for (const QuestDef& d : defs) { if (!d.giver.empty() && d.giver == thing && (State(d.id) || Holds(d.when))) { last = &d; if (!Done(d.id)) { break; } } }
 	return last;
 }
 const QuestStep* QuestLog::Current(const std::string& id) const
@@ -198,6 +200,7 @@ void QuestLog::Settle()
 {
 	for (const QuestDef& d : defs)
 	{
+		if (!d.begins.empty() && !State(d.id) && Holds(d.begins)) { Start(d.id); }
 		for (size_t guard = 0; guard <= d.steps.size(); ++guard)
 		{
 			const QuestStep* s = Current(d.id);
@@ -374,6 +377,7 @@ void QuestLog::Tick(float dt, const Vec3& hero, bool fighting, bool tideHigh)
 void QuestLog::Apply(World& w) const
 {
 	const auto Both = [&w](Layer on, Layer off, bool v) { w.SetLayer(on, v); w.SetLayer(off, !v); };
+	for (int r = 0; r < kRegions; ++r) { for (int k = 0; k < kOwn; ++k) { w.SetLayer(LayerOf(static_cast<Region>(r), k), k < kOwn / 2); } }
 	for (const QuestDef& d : defs)
 	{
 		if (d.kind == QuestKind::Main) { continue; }
