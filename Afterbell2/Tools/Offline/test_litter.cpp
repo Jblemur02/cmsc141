@@ -84,6 +84,21 @@ int main()
 	int yards = 0;
 	for (const Outpost& o : w.outposts) { if (o.pos.y > kFarShore) { ++yards; Clean(o.name, o.pos, o.pos, SpotRadius(o.size) * kM - 520.f); } }
 	CHECKM(yards >= 20, "%d garrisons", yards);
+	// In the open middle of a paved court only loose stones lie about. What the wind brings gathers along the walls.
+	int paved = 0, middle = 0;
+	for (const Outpost& o : w.outposts)
+	{
+		if (o.pos.y < kFarShore) { continue; }
+		const float r = SpotRadius(o.size) * kM + 6000.f;
+		Lay(o.pos - Vec3(r, r, 0.f), o.pos + Vec3(r, r, 0.f));
+		for (const Placement& d : lies)
+		{
+			const float slope = Norm({w.MeshHeight(d.pos.x - 100.f, d.pos.y) - w.MeshHeight(d.pos.x + 100.f, d.pos.y), w.MeshHeight(d.pos.x, d.pos.y - 100.f) - w.MeshHeight(d.pos.x, d.pos.y + 100.f), 200.f}).z;
+			if (World::GroundMat(d.pos.x, d.pos.y, d.pos.z, slope) != Mat::Cobble) { continue; }
+			++paved; middle += Rubbish(d.piece) && w.Free(d.pos + Vec3(0.f, 0.f, 16.f), 85.f, 170.f) ? 1 : 0;
+		}
+	}
+	CHECKM(paved > 40 && middle == 0, "%d things on paved courts, %d tufts and scraps in the middle of them", paved, middle);
 	// And yet the wild land beside them is not bare.
 	Lay(PlotOf(Boss::KeeperOfFares).pos - Vec3(30000.f, 30000.f, 0.f), PlotOf(Boss::KeeperOfFares).pos + Vec3(30000.f, 30000.f, 0.f));
 	int tufts = 0;

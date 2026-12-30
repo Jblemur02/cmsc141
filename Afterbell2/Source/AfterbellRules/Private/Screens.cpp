@@ -584,7 +584,7 @@ void Screens::TrophyPage(Game& g)
 		if (done) { canvas.Disc(tx + 13.f, y + 15.f, 6.f, kTeal); }
 		canvas.Text(tx + 40.f, y, 25.f, text, done ? kPaper : kDim); canvas.Text(tx + tw, y, 25.f, side, done ? kTeal : kDim, Align::Right, Face::Bold); y += 42.f;
 	};
-	goal(m.foes >= kMasteryFoes, "Finish five foes with its heavy attack", Num(std::min(m.foes, kMasteryFoes)) + " of " + Num(kMasteryFoes));
+	goal(m.foes >= kMasteryFoes, "Finish foes with its heavy attack", Num(std::min(m.foes, kMasteryFoes)) + " of " + Num(kMasteryFoes));
 	goal(m.counter, "Counter an elite with it", m.counter ? "Done" : "");
 	goal(m.TrialDone(wp), d.trial, m.TrialDone(wp) ? "Done" : "Best " + Num(m.best) + " of " + Num(d.trialGoal));
 	y += 14.f;

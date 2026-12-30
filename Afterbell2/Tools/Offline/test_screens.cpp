@@ -242,7 +242,13 @@ static void Counts(Desk& d)
 	Of("Hidden shrines", static_cast<int>(g.prog.hidden.size()), shrines); Of("Weapons mastered", mastered, kWeapons);
 	g.atShrine = "shrine-crownreach"; s.Home(Page::Shrine); d.Idle();
 	Of("Face a boss again", g.prog.BossCount(), bosses);
-	g.atShrine.clear(); s.Home(Page::Skills); d.Idle();
+	g.atShrine.clear(); s.Home(Page::Trophies); d.Idle();
+	Of("Finish foes with its heavy attack", std::min(g.prog.mastery[0].foes, kMasteryFoes), kMasteryFoes);
+	const Wardrobe was = g.prog.wardrobe;
+	g.prog.wardrobe.Grant(ArmorSet::NightHeron, GearSlot::Head);
+	s.Home(Page::Gear); d.Idle(); d.Idle();
+	Of(GetSet(ArmorSet::NightHeron).name, g.prog.wardrobe.Count(ArmorSet::NightHeron), static_cast<int>(GearSlot::Count));
+	g.prog.wardrobe = was; s.Home(Page::Skills); d.Idle();
 	CHECKM(d.Shows((std::to_string(g.book.Count()) + " of " + std::to_string(skills) + " learned").c_str()), "the skill page does not count %d skills", skills);
 	s.Home(Page::None); d.Idle();
 }

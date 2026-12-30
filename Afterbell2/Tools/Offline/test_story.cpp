@@ -129,7 +129,7 @@ int main(int argc, char** argv)
 			for (const Ability a : {Ability::DrawCut, Ability::Lantern, Ability::Sidewinder, Ability::ReturnStroke, Ability::SecondBreath, Ability::BlueShift, Ability::ThreadStep, Ability::CloudWalk, Ability::LastWord}) { if (!g.book.Has(a) && g.book.CheapestRoute(g.graph.NodeOf(a), g.prog.BossCount()).legal && g.book.CheapestRoute(g.graph.NodeOf(a), g.prog.BossCount()).Cost() <= g.Unspent()) { g.BuyRoute(g.graph.NodeOf(a)); } }
 			r.Run(5.f);
 			const int reg = static_cast<int>(GetBoss(b).region);
-			if (!g.prog.Rung(static_cast<Region>(reg))) { CHECKM(r.Touch(bells[reg], Verb::Ring), "cannot ring %s", bells[reg]); }
+			if (!g.prog.Rung(static_cast<Region>(reg))) { CHECKM(r.Touch(bells[reg], Verb::Ring), "cannot ring %s", bells[reg]); const int n = g.prog.OuterBells(); CHECKM(r.Said(NoteKind::Title, n < 5 ? std::to_string(n) + " of 5 bells answer." : "It can be heard across the river.") == 1, "bell %d is not counted", n); }
 			CHECK(Reload(r));
 		}
 		CHECKM(g.book.Has(Ability::ThreadStep) && g.book.Has(Ability::CloudWalk), "flight should be affordable by six victories");
