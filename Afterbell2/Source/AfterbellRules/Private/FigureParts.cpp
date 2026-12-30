@@ -1,6 +1,7 @@
 // Bodies, clothes and weapons, built from the same primitives as the city.
 #include "ab/Figure.h"
 #include "ab/World.h"
+#include "Forge.h"
 #include "PoseRanged.h"
 
 namespace ab
@@ -327,7 +328,7 @@ void Tassel(Builder& b, float x) { Rod(b, Mat::ClothRed, {x, 0.f, -1.f}, {x, 0.6
 #include "FiguresDelta.inc"
 
 bool ReedGear(Gear g, Builder& b);
-void MakeGear(Gear g, Builder& b)
+void KinGear(Gear g, Builder& b)
 {
 	if (ReedGear(g, b) || DeltaGear(g, b) || MakeRanged(g, b)) { return; }
 	switch (GripOf(g))
@@ -392,6 +393,7 @@ void MakeGear(Gear g, Builder& b)
 	default: break;
 	}
 }
+void MakeGear(Gear g, Builder& b) { if (!ForgeGear(g, b)) { KinGear(g, b); } }
 void Bound(KitMesh& m)
 {
 	for (MeshPart& p : m.parts) { for (Vec2& v : p.uv) { v.x *= 2.6f; v.y *= 2.6f; } }
@@ -574,6 +576,7 @@ Look LookOf(const Thing& t)
 	if (t.kind == ThingKind::Chorister) { return Look::Town4; }
 	switch (t.look) { case 20: return Look::Cat; case 21: return Look::Deer; case 22: return Look::Gull; case 23: return Look::Shade; default: return static_cast<Look>(static_cast<int>(Look::Town0) + std::clamp(t.look, 0, 5)); }
 }
+void FamilyGear(Gear g, Builder& b) { KinGear(g, b); }
 Gear GripOf(Gear g) { return static_cast<int>(g) < kWeapons ? static_cast<Gear>(KinOf(static_cast<Weapon>(g))) : g; }
 Gear OffHandOf(Weapon w) { return GetWeapon(w).hands == 3 ? static_cast<Gear>(w) : Gear::None; }
 } // namespace ab

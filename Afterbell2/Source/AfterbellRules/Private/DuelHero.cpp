@@ -1,6 +1,7 @@
 // The player's half of a fight: buffer, chains, defence, pincer, awakenings and spirit arts.
 #include "DuelDelta.h"
 #include "Reed.h"
+#include "SignRun.h"
 
 namespace ab
 {
@@ -126,7 +127,9 @@ bool Duel::HeroBegin(const Move& m, const HeroInput& in, bool heavy, bool finish
 	hero.countering = counter;
 	hero.serial = nextSerial++;
 	finisherLanded = false;
-	Emit(Ev::Swing, hero.pos, YawDir(hero.yaw), static_cast<int>(m.clip), heavy ? 1 : 0, m.FirstHit() / rate, m.id);
+	SignRun::Swing(*this, in);
+	const Move& now = hero.custom;
+	Emit(Ev::Swing, hero.pos, YawDir(hero.yaw), static_cast<int>(now.clip), hero.heavyMove ? 1 : 0, now.FirstHit() / hero.rate, now.id);
 	return true;
 }
 
@@ -143,9 +146,11 @@ void Duel::HeroDodge(const HeroInput& in)
 		return;
 	}
 	const bool afterSlash = hero.combo > 0 && hero.comboT < 0.6f, aiming = hero.act == Act::Aim;
+	float dash = 1.f, grace = 0.f;
+	if (SignRun::Dodge(*this, in, dir, dash, grace)) { return; }
 	HeroEnter(Act::Dodge, 0.42f);
-	hero.push = dir * (Tune().dodgeDistance / 0.28f);
-	hero.invuln = Tune().dodgeInvuln;
+	hero.push = dir * (Tune().dodgeDistance / 0.28f * dash);
+	hero.invuln = Tune().dodgeInvuln + grace;
 	hero.sinceDodge = 0.f;
 	hero.custom.id = side && afterSlash ? "side" : "";
 	if (IsRanged(hero.Current())) { RangedDodge(in, side, aiming); }
@@ -206,6 +211,7 @@ bool Duel::Pincer(const HeroInput& in)
 	hero.yaw = DirYaw(f->pos - spot);
 	Emit(Ev::PincerStart, from, f->pos - from, f->id, 0, Tune().pincerTime);
 	Emit(Ev::EchoSpawn, from, Norm(f->pos - from), f->id, 0, Tune().pincerTime);
+	SignRun::Pincer(*this, 0, f, nullptr);
 	return true;
 }
 
@@ -231,6 +237,7 @@ void Duel::StartAwaken()
 	if (tideSet) { AddProp(PropKind::TideMark, hero.pos, 40.f, 180.f, 1.f, hero.awakeMax); }
 	if (hero.awakeWeapon == Weapon::FrostShield) { AddProp(PropKind::Barrier, hero.pos + YawDir(hero.yaw) * 160.f, 210.f, 260.f, 1.f, hero.awakeMax); }
 	Emit(Ev::AwakenStart, hero.pos, YawDir(hero.yaw), static_cast<int>(hero.awakeWeapon), 0, hero.awakeMax, GetWeapon(hero.awakeWeapon).awakening);
+	SignRun::Stance(*this, hero.awakeWeapon, true);
 }
 
 void Duel::EndAwaken(bool chorus)
@@ -259,6 +266,7 @@ void Duel::EndAwaken(bool chorus)
 	}
 	cuts.clear();
 	Emit(Ev::AwakenEnd, hero.pos, {}, static_cast<int>(w), chorus ? 1 : 0);
+	SignRun::Stance(*this, w, false);
 }
 
 void Duel::SilentRain(const Vec3& at, const Shot* from)
@@ -305,17 +313,25 @@ void Duel::HeroStrikes(float t0, float t1)
 		}
 		const float span = std::max(s.t1 - s.t0, 0.001f);
 		const float p0 = Clamp01((t0 - s.t0) / span), p1 = Clamp01((t1 - s.t0) / span);
+		const uint32_t swing = hero.serial;
 		for (Fighter& f : foes)
 		{
 			if (!f.Alive() || f.act == Act::Dormant) { continue; }
 			if (!Touch(s, hero.pos, hero.yaw, p0, p1, reachMul, f.pos, f.radius, f.height)) { continue; }
 			if (!Clear(hero.pos + Vec3(0.f, 0.f, 110.f), f.pos + Vec3(0.f, 0.f, std::min(110.f, f.height * 0.5f)))) { continue; }
 			const float hpBefore = f.hp;
-			const bool open = f.act == Act::GuardBroken;
+			const bool open = f.act == Act::GuardBroken, wasOpen = f.Open(), aware = f.aware;
 			float dmg = hero.power;
 			if (hero.countering) { dmg *= 1.25f * Mul(Stat::CounterDamage) * ModValue(ModEffect::CounterDamage, 1.f); }
 			if (hero.finisherMove) { dmg *= ModValue(ModEffect::FinisherDamage, 1.f); }
-			if (!HurtFoe(f, s, hero.pos, hero.serial, static_cast<int>(i), false, dmg, 1.f)) { continue; }
+			Strike blow = s;
+			const bool fresh = SignRun::Strike(*this, f, blow, dmg, static_cast<int>(i));
+			if (hero.serial != swing) { return; }     // the signature has begun another swing
+			if (!fresh) { continue; }
+			const bool landed = HurtFoe(f, blow, hero.pos, hero.serial, static_cast<int>(i), false, dmg, 1.f);
+			SignRun::Hit(*this, f, blow, !landed, hpBefore, wasOpen, aware);
+			if (hero.serial != swing) { return; }
+			if (!landed) { continue; }
 			finisherLanded = finisherLanded || (s.flags & SF_Finisher) != 0;
 			FarB::Pierce(*this, f, s, hpBefore - f.hp);
 			lastHitFoe = f.id;
@@ -342,8 +358,10 @@ void Duel::HeroStrikes(float t0, float t1)
 		}
 		for (Prop& p : props)
 		{
-			if (p.alive && StrikeProp(p, s, hero.pos, hero.yaw, hero.serial * 8u + static_cast<uint32_t>(i), p0, p1, reachMul)) { lastHitFoe = -1; }
+			if (p.alive && StrikeProp(p, s, hero.pos, hero.yaw, hero.serial * 8u + static_cast<uint32_t>(i), p0, p1, reachMul)) { lastHitFoe = -1; ++signHits; }
 		}
+		SignRun::Wall(*this, s, p1);
+		if (hero.serial != swing) { return; }
 	}
 }
 
@@ -827,7 +845,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	hero.vel = {};
 	hero.control = 0.f;
 	const float t0 = hero.t;
-	hero.t += dt * (hero.act == Act::Attack ? hero.rate : 1.f);
+	hero.t += dt * (hero.act == Act::Attack ? (signWait ? 0.f : hero.rate) : 1.f);
 	switch (hero.act)
 	{
 	case Act::Slay: SlayTick(dt, in); break;
@@ -968,7 +986,8 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 			}
 			if (hero.Current() == Weapon::TollGlaive && hero.heavyMove && finisherLanded && brokeT > 1.f) { GuardUp(ModValue(ModEffect::GuardOnCleanSweep, 0.f)); }
 			if (!hero.heavyMove && hero.combo == 3 && chainHits >= 3 && Has(Ability::ClearMind) && hero.fear > 0) { --hero.fear; }
-			if (hero.heavyMove) { hero.combo = 0; }
+			SignRun::Cut(*this, in);
+			if (hero.heavyMove && hero.t >= lastHit) { hero.combo = 0; }
 		}
 		if (hero.act == Act::Attack && hero.combo == 2 && !hero.heavyMove && Has(Ability::RisingEdge) && lightHold > 0.24f && hero.t >= hero.mv->chainAt)
 		{
@@ -1007,6 +1026,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 			float power = 1.f + 0.8f * Smooth(0.15f, 0.9f, chargeT);
 			float rate = (1.f + Smooth(0.f, 0.5f, chargeT) * 0.5f) / ModValue(ModEffect::FasterHeavy, 1.f);
 			if (borrowed > 0.f) { rate *= 1.8f; borrowed = 0.f; }
+			signFlash = flash;
 			HeroBegin(GetWeapon(hero.Current()).heavy, in, true, false, power, rate);
 			if (flash && Has(Ability::LastWord)) { hero.custom.id = "last_word"; hero.power *= 1.2f; }
 		}
@@ -1036,6 +1056,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 		bool echoLands = heroLands && pincerHeld == 0;
 		if (pincerHeld == 2) { echoLands = hero.t >= pincerLate; if (echoLands) { pincerHeld = 3; } }
 		int landed = 0;
+		const uint32_t dash = hero.serial;
 		if (heroLands && f && f->Alive())
 		{
 			const bool air = in.airborne;
@@ -1043,6 +1064,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 			else { pincerFirst = false; }
 			lastHitFoe = f->id;
 			Emit(Ev::Swing, hero.pos, YawDir(hero.yaw), static_cast<int>(Clip::SlashR), 0, 0.f, "pincer");
+			SignRun::Pincer(*this, 1, f, nullptr);
 		}
 		if (echoLands)
 		{
@@ -1053,10 +1075,12 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 				const int other = PickTarget(echoHome, in.aimYaw, 700.f * Mul(Stat::EchoReach), pincerTarget);
 				if (Fighter* o = Find(other)) { if (std::fabs(Wrap180(DirYaw(o->pos - echoHome) - in.aimYaw)) < 40.f) { g = o; } }
 			}
+			Strike stored = MakeDisc(0.f, 0.f, 0.f, 200.f, 28.f, 18.f, SF_None, 0.f);
+			SignRun::Pincer(*this, 2, g, &stored);
 			if (g && g->Alive())
 			{
 				Emit(Ev::EchoHit, g->pos, Norm(g->pos - echoHome), g->id);
-				if (HurtFoe(*g, MakeDisc(0.f, 0.f, 0.f, 200.f, 28.f, 18.f, SF_None, 0.f), echoHome, nextSerial++, 0, true, 1.f, 1.f))
+				if (HurtFoe(*g, stored, echoHome, nextSerial++, 0, true, 1.f, 1.f))
 				{
 					++landed;
 					if (g == f && pincerFirst)
@@ -1068,6 +1092,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 			}
 			lastPincer = 0.f;
 		}
+		if (hero.serial != dash) { break; }
 		if (hero.t >= hero.hold && pincerHeld != 1 && pincerHeld != 2) { HeroEnter(Act::Free, 0.f); hero.combo = 0; lastPincer = 0.f; }
 		if (hero.t > T + 1.4f) { HeroEnter(Act::Free, 0.f); }
 		break;
@@ -1097,10 +1122,12 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 	{
 		Emit(Ev::Dodged, hero.pos, dir, by ? by->id : -1);
 		if (by) { by->evaded = true; }
+		SignRun::Evade(*this, s, by, shot);
 		return;
 	}
 	const bool facing = std::fabs(Wrap180(DirYaw(from - hero.pos) - hero.yaw)) < 105.f;
-	const bool guarding = hero.act == Act::Guard && facing;
+	const bool guarding = (hero.act == Act::Guard || signGuard > 0.f) && facing;
+	Fighter* const sender = by;
 
 	if (guarding && !unblock && hero.parryT > 0.f)
 	{
@@ -1168,6 +1195,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 			newShots.push_back(w);
 			Emit(Ev::Wave, w.pos, w.vel);
 		}
+		SignRun::Parry(*this, s, dir, sender, shot);
 		return;
 	}
 	parryRow = 0;
@@ -1175,6 +1203,8 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 	if (guarding && !unblock)
 	{
 		if (FarB::Block(*this, s, shot)) { return; }
+		Strike blow = s;
+		if (SignRun::Block(*this, blow, dir, by, shot)) { return; }
 		if (resonant && hero.awake > 0.f && !(s.flags & SF_Heavy))
 		{
 			resonant = false;
@@ -1182,12 +1212,12 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 			Emit(Ev::Block, hero.pos, dir, by ? by->id : -1);
 			return;
 		}
-		hero.guard -= s.guard;
+		hero.guard -= blow.guard;
 		hero.guardDelay = Tune().guardRegenDelay;
 		if (hero.Awake(Weapon::CinderMaul) || hero.Current() == Weapon::CinderMaul) { hero.stored = std::min(hero.stored + s.damage * 1.5f, 160.f); }
 		if (shot) { shot->life = 0.f; }
 		const bool rooted = Has(Ability::IronRoot) && Len2D(input_move) < 0.1f && !(s.flags & SF_Heavy);
-		if (!rooted) { hero.push = dir * s.push * 1.6f; }
+		if (!rooted) { hero.push = dir * blow.push * 1.6f; }
 		if (hero.guard <= 0.f)
 		{
 			hero.guard = 0.f;
@@ -1195,7 +1225,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 			HeroEnter(Act::GuardBroken, Tune().guardBreakStagger);
 			Emit(Ev::GuardBreak, hero.pos, dir, 0);
 		}
-		else { Emit(Ev::Block, hero.pos + Vec3(0.f, 0.f, 120.f), dir, by ? by->id : -1, 0, s.guard); }
+		else { Emit(Ev::Block, hero.pos + Vec3(0.f, 0.f, 120.f), dir, by ? by->id : -1, 0, blow.guard); }
 		return;
 	}
 
@@ -1208,6 +1238,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 	if (hero.awake > 0.f) { dmg *= 0.85f; }
 	if (hero.act == Act::Reload) { dmg /= std::max(hero.mods.guard, 0.1f); }
 	hero.hp -= dmg;
+	SignRun::Broken(*this);
 	pincerRun = 0; fullRow = 0;
 	brokeT = 0.f;
 	if (shot) { shot->life = 0.f; }
@@ -1227,6 +1258,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 		hero.hp = 0.f;
 		EndAwaken(false);
 		HeroEnter(Act::Dead, 0.f);
+		SignRun::Forget(*this, false);
 		Emit(Ev::HeroDown, hero.pos, dir);
 		return;
 	}

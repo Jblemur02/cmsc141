@@ -1,4 +1,4 @@
-#include "ab/Duel.h"
+#include "SignRun.h"
 
 // Being seen, being heard, and what a careful hand can do before either happens.
 namespace ab
@@ -15,7 +15,7 @@ bool Duel::Unaware(const Fighter& f) const { return Takes(f); }
 
 float Duel::Sees(const Fighter& f) const
 {
-	if (hidingHero || seen <= 0.f) { return 0.f; }
+	if (hidingHero || seen <= 0.f || f.dazed > 0.f) { return 0.f; }
 	const Vec3 to = hero.pos - f.pos;
 	const float dist = Len2D(to), up = to.z;
 	const float sight = f.role == Role::Archer || f.role == Role::Musket || f.kind == Foe::Slinger || f.kind == Foe::Musketeer ? 2300.f : f.role == Role::Captain ? 1900.f : 1500.f, reach = sight * seen * (f.mind == Mind::Calm ? 1.f : 1.25f);
@@ -256,6 +256,7 @@ void Duel::SlayTick(float dt, const HeroInput& in)
 			f->asleep = hero.gentle; f->keep = true;
 			Kill(*f, false);
 			if (hero.way == Way::Ledge) { f->pos = hero.pos + YawDir(hero.yaw) * -70.f; }
+			SignRun::Kill(*this, *f, false, hero.way, hero.gentle);
 		}
 		else
 		{

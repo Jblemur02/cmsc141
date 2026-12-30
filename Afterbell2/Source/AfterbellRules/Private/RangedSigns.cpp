@@ -1,41 +1,9 @@
-// What each ranged weapon does that no other does. The first eight are here; every other row may be filled the same way.
+// What each of the first eight ranged weapons does that no other does. The others are in ArmsFar.cpp.
+#include "Arms.h"
 #include "RangedBoss.h"
 
 namespace ab
 {
-void RangedCall::Tell(Ev e, const Vec3& pos, const Vec3& dir, int a, int b, float v, const char* tag) { if (real) { duel.Emit(e, pos, dir, a, b, v, tag); } }
-void RangedCall::Sound(const Vec3& pos, float carries) { if (real) { duel.noises.push_back({pos, carries}); } }
-void RangedCall::Hurt(Fighter& f, float damage, float guard, bool echo)
-{
-	if (!real) { return; }
-	Strike s;
-	s.shape = Shape::Disc; s.reach = 100.f; s.damage = damage; s.guard = guard; s.push = 60.f; s.flags = SF_Spirit;
-	duel.HurtFoe(f, s, duel.hero.pos, duel.nextSerial++, 0, echo, 1.f, 1.f);
-}
-void RangedCall::Stagger(Fighter& f, float seconds, float bossGuard) { if (real) { duel.Shock(f, seconds, bossGuard); } }
-void RangedCall::Send(Shot s)
-{
-	if (!real) { return; }
-	s.id = duel.nextId++; s.serial = duel.nextSerial++; s.hero = true; s.arm = weapon; s.ammo = Ammo::None;
-	duel.newShots.push_back(s);
-}
-void RangedCall::Ring(const Vec3& pos, const Fighter* f, float after, float radius, float damage, float guard, const char* tag)
-{
-	if (!real) { return; }
-	Later l;
-	l.t = after; l.hero = true; l.echo = true; l.target = f ? f->id : -1; l.pos = f ? f->pos : pos; l.yaw = duel.hero.yaw; l.serial = duel.nextSerial++; l.tag = tag; l.clip = Clip::Ring; l.arm = weapon;
-	l.strike.shape = Shape::Disc; l.strike.reach = radius; l.strike.damage = damage; l.strike.guard = guard; l.strike.push = 260.f; l.strike.flags = SF_Heavy; l.strike.z0 = -160.f; l.strike.z1 = 320.f;
-	duel.later.push_back(l);
-}
-bool RangedCall::Pay(int charges)
-{
-	if (duel.hero.charges < charges) { return false; }
-	if (real) { duel.hero.charges -= charges; }
-	return true;
-}
-void RangedCall::Trial(int value) { if (real) { duel.TrialMark(weapon, value); } }
-float RangedCall::Random(float a, float b) { return duel.rng.R(a, b); }
-
 namespace
 {
 constexpr float kGallopPace = 1300.f;
@@ -124,27 +92,18 @@ void RainBellImpact(RangedCall& c)
 	c.Tell(Ev::EchoSpawn, c.foe ? c.foe->pos : c.at, {}, c.foe ? c.foe->id : -1, 0, 0.60f);
 }
 
-std::vector<RangedSign> MakeSigns()
-{
-	std::vector<RangedSign> s(static_cast<size_t>(kWeapons));
-	const auto Of = [&s](Weapon w) -> RangedSign& { return s[static_cast<size_t>(w)]; };
-	{ RangedSign& r = Of(Weapon::StreetShortbow); r.draw = ShortbowDraw; r.loose = ShortbowLoose; r.impact = ShortbowImpact; }
-	{ RangedSign& r = Of(Weapon::YewLongbow); r.loose = LongbowLoose; r.impact = LongbowImpact; }
-	{ RangedSign& r = Of(Weapon::WatchCrossbow); r.dodge = CrossbowDodge; r.loose = CrossbowLoose; r.impact = CrossbowImpact; }
-	{ RangedSign& r = Of(Weapon::CourierKnives); r.impact = KnifeImpact; r.pick = KnifePick; }
-	{ RangedSign& r = Of(Weapon::ShepherdsSling); r.reload = SlingReload; r.impact = SlingImpact; }
-	{ RangedSign& r = Of(Weapon::RoadCarbine); r.draw = CarbineDraw; r.loose = CarbineLoose; r.impact = CarbineImpact; }
-	{ RangedSign& r = Of(Weapon::GateMusket); r.loose = GateLoose; r.impact = GateImpact; }
-	{ RangedSign& r = Of(Weapon::RainBell); r.echo = RainBellEcho; r.loose = RainBellLoose; r.impact = RainBellImpact; }
-	Of(Weapon::LedgerBow).loose = FarShot::LedgerLoose;
-	return s;
-}
 } // namespace
 
-RangedSign& Sign(Weapon w)
+void CoreRanged(ArmBook& b)
 {
-	static std::vector<RangedSign> all = MakeSigns();
-	static RangedSign none;
-	return w < Weapon::Count ? all[static_cast<size_t>(w)] : none;
+	{ RangedSign& r = b.Of(Weapon::StreetShortbow).shot; r.draw = ShortbowDraw; r.loose = ShortbowLoose; r.impact = ShortbowImpact; }
+	{ RangedSign& r = b.Of(Weapon::YewLongbow).shot; r.loose = LongbowLoose; r.impact = LongbowImpact; }
+	{ RangedSign& r = b.Of(Weapon::WatchCrossbow).shot; r.dodge = CrossbowDodge; r.loose = CrossbowLoose; r.impact = CrossbowImpact; }
+	{ RangedSign& r = b.Of(Weapon::CourierKnives).shot; r.impact = KnifeImpact; r.pick = KnifePick; }
+	{ RangedSign& r = b.Of(Weapon::ShepherdsSling).shot; r.reload = SlingReload; r.impact = SlingImpact; }
+	{ RangedSign& r = b.Of(Weapon::RoadCarbine).shot; r.draw = CarbineDraw; r.loose = CarbineLoose; r.impact = CarbineImpact; }
+	{ RangedSign& r = b.Of(Weapon::GateMusket).shot; r.loose = GateLoose; r.impact = GateImpact; }
+	{ RangedSign& r = b.Of(Weapon::RainBell).shot; r.echo = RainBellEcho; r.loose = RainBellLoose; r.impact = RainBellImpact; }
+	b.Of(Weapon::LedgerBow).shot.loose = FarShot::LedgerLoose;
 }
 } // namespace ab

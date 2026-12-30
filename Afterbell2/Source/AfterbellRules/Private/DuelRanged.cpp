@@ -1,5 +1,6 @@
 // Bows, crossbows, muskets and everything thrown: the pull, the aim, the reload, the flight and what is left in the wall.
 #include "RangedBoss.h"
+#include "ab/ArmSheet.h"
 
 namespace ab
 {
@@ -611,7 +612,7 @@ void Duel::ShotLands(Shot& s, Fighter& f, const Contact& c)
 		if (strong && windup) { Emit(Ev::EliteCounter, f.pos, {}, static_cast<int>(s.arm), f.id); }
 		if (landed && s.prime && s.mend > 0.f) { GuardUp(s.mend); }
 		if (landed && s.prime && ModValue(ModEffect::ParryCharge, 0.f) > 0.f && ++primes % 3 == 0) { GainCharge(1); }     // nobody parries with a bow
-		if (landed && s.pull >= kFull && !IsTrophy(s.arm) && CoreIndex(s.arm) < 0) { TrialMark(s.arm, ++fullRow); }
+		if (landed && s.pull >= kFull && PlainTrial(s.arm)) { TrialMark(s.arm, ++fullRow); }
 	}
 	float reach = 130.f;
 	if (Sign(s.arm).impact)
