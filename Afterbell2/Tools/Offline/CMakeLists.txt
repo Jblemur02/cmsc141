@@ -31,7 +31,7 @@ foreach(t ${AB_TESTS})
   target_link_libraries(${n} rules)
   target_compile_definitions(${n} PRIVATE AB_ROOT="${AB_ROOT}")
   # The long ones run in parts, so that ctest --parallel can share them out.
-  if(n STREQUAL "test_world" OR n STREQUAL "test_sound" OR n STREQUAL "test_guardians")
+  if(n STREQUAL "test_world" OR n STREQUAL "test_sound" OR n STREQUAL "test_guardians" OR n STREQUAL "test_signs" OR n STREQUAL "test_arms_shown")
     foreach(part RANGE 3)
       add_test(NAME ${n}_${part} COMMAND ${n} ${part} 4)
     endforeach()

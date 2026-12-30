@@ -25,6 +25,20 @@ std::vector<Vec2> Thick(const SideView& s, float x, float more)
 	Merge(r);
 	return r;
 }
+/** One stretch between two columns: soft above and below, sharp where the next one joins it, so that no seams show. `out` points up across the weapon. */
+void Stretch(Canvas::Cmd& m, const Vec2 (&p)[4], const Vec2& out, const Ink& c)
+{
+	const uint32_t b = static_cast<uint32_t>(m.v.size());
+	const Ink none = c.Dim(0.f);
+	for (int i = 0; i < 4; ++i)
+	{
+		// Corners 0 and 1 lie below, 2 and 3 above.
+		const float s = i < 2 ? -1.f : 1.f;
+		m.v.push_back({p[i].x - out.x * s * 0.35f, p[i].y - out.y * s * 0.35f, c});
+		m.v.push_back({p[i].x + out.x * s * 0.75f, p[i].y + out.y * s * 0.75f, none});
+	}
+	for (const uint32_t k : {0u, 2u, 4u, 0u, 4u, 6u, 0u, 1u, 3u, 0u, 3u, 2u, 4u, 5u, 7u, 4u, 7u, 6u}) { m.i.push_back(b + k); }
+}
 } // namespace
 
 SideView SideOf(const KitMesh& m, float step)
@@ -90,15 +104,18 @@ void DrawArm(Canvas& c, Weapon w, float x, float y, float wide, float high, cons
 	// What is taller than long lies down, as bows do on a rack.
 	const float along = s.hi.x - s.lo.x, across = s.hi.y - s.lo.y;
 	const bool turn = across > along * 1.25f, pair = GetWeapon(w).hands == 3;
-	const float len = turn ? across : along, tall = (turn ? along : across) * (pair ? 1.7f : 1.f), k = std::min(wide / std::max(len, 1.f), high / std::max(tall, 1.f));
+	// Two of a kind lie one behind the other, and round ones side by side.
+	const bool abreast = pair && !turn && along < across * 2.2f;
+	const float len = (turn ? across : along) * (abreast ? 1.75f : 1.f), tall = (turn ? along : across) * (pair && !abreast ? 1.7f : 1.f), k = std::min(wide / std::max(len, 1.f), high / std::max(tall, 1.f));
 	const float cx = x + wide * 0.5f, cy = y + high * 0.5f;
 	// Nothing may vanish in a small picture.
-	const float least = 0.9f;
+	const float least = 1.1f;
+	Canvas::Cmd m;
 	for (int n = pair ? 1 : 0; n >= 0; --n)
 	{
-		const float flip = n ? -1.f : 1.f, off = pair ? (n ? 0.21f : -0.21f) * tall * k : 0.f;
+		const float flip = n ? -1.f : 1.f, off = pair ? (n ? 0.21f : -0.21f) * (abreast ? len : tall) * k : 0.f;
 		const Ink shade = n ? ink.Dim(0.55f) : ink;
-		const auto At = [&](float px, float py) { const float u = (px - (s.lo.x + s.hi.x) * 0.5f) * k, v = (py - (s.lo.y + s.hi.y) * 0.5f) * k; return turn ? Vec2{cx + v, cy - u} : Vec2{cx + u, cy + off + v * flip}; };
+		const auto At = [&](float px, float py) { const float u = (px - (s.lo.x + s.hi.x) * 0.5f) * k, v = (py - (s.lo.y + s.hi.y) * 0.5f) * k; return turn ? Vec2{cx + v, cy - u} : abreast ? Vec2{cx + off * -1.f + u, cy + v * flip} : Vec2{cx + u, cy + off + v * flip}; };
 		for (size_t i = 0; i + 1 < s.runs.size(); ++i)
 		{
 			const float x0 = s.from + s.step * static_cast<float>(i), x1 = x0 + s.step;
@@ -108,10 +125,12 @@ void DrawArm(Canvas& c, Weapon w, float x, float y, float wide, float high, cons
 				{
 					if (a.x > b.y || b.x > a.y) { continue; }
 					const float fat0 = std::max(0.f, least / k - (a.y - a.x)) * 0.5f, fat1 = std::max(0.f, least / k - (b.y - b.x)) * 0.5f;
-					c.Poly({At(x0, a.x - fat0), At(x1 + s.step * 0.1f, b.x - fat1), At(x1 + s.step * 0.1f, b.y + fat1), At(x0, a.y + fat0)}, shade);
+					const Vec2 p[4] = {At(x0, a.x - fat0), At(x1, b.x - fat1), At(x1, b.y + fat1), At(x0, a.y + fat0)};
+					Stretch(m, p, turn ? Vec2{1.f, 0.f} : Vec2{0.f, flip}, shade);
 				}
 			}
 		}
 	}
+	if (!m.i.empty()) { c.cmds.push_back(std::move(m)); }
 }
 } // namespace ab

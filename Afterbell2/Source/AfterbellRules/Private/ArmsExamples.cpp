@@ -77,7 +77,7 @@ void SealLook(Forge& f)
 	f.Grip(-7.f, 6.f, 1.3f);
 	f.Guard(GuardKind::Square, 6.5f, 3.6f);
 	f.metal = Mat::Steel;
-	Edge e; e.from = 8.f; e.length = 38.f; e.wide = 2.1f; e.end = 1.8f; e.tip = Tip::Notch;
+	Edge e; e.from = 6.f; e.length = 40.f; e.wide = 2.1f; e.end = 1.8f; e.tip = Tip::Notch;
 	f.Blade(e);
 	// The stamp, with its cord and the wax still on it.
 	f.Head(HeadKind::Block, -10.f, 4.6f);

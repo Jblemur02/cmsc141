@@ -142,6 +142,18 @@ int main(int argc, char** argv)
 		s.Home(Page::None); s.Open(Page::System); s.Open(Page::Trophies); s.Press("Ranged weapons"); shot("ranged"); s.Press("Road Carbine"); shot("ranged-missing");
 		g.prog.wardrobe.silver = 24; g.atStall = "gunsmith"; s.Home(Page::None); shot("supply"); g.atStall.clear();
 	}
+	// Weapons of the catalogue: one whose art is ready, on the page with its picture, and one that has none yet and says so.
+	{
+		g.duel.ClearFoes(); g.duel.boss = BossFight(); g.prog.ranged = Weapon::Count; r.Teleport(OnLand(300.f, 100.f), 90.f); r.Run(10.f);
+		for (const Weapon w : {Weapon::Pendulum, Weapon::Millrace, Weapon::SealCutter, Weapon::DockhandsFriend, Weapon::HarborRope, Weapon::MirrorGuard}) { g.prog.Grant(w); }
+		g.atShrine = "here"; g.Equip(0, Weapon::Millrace); g.Equip(1, Weapon::Pendulum); r.Run(0.2f);
+		g.duel.hero.charges = 3; g.duel.foes.clear(); { SignMemory& m = g.duel.memory[static_cast<int>(g.duel.hero.Current())]; m.armedFor = 6.f; m.armed = 4.2f; }
+		const int seen = g.duel.AddFoe(Foe::Halberdier, OnLand(300.f, 118.f), 90.f, -1); g.duel.Find(seen)->reveal = 20.f; g.duel.Find(seen)->act = Act::Dormant;
+		g.notes.clear(); s.Home(Page::None); g.atShrine.clear(); shot("arm-hud");
+		const auto press = [&](const char* what) { s.Press(what); UiInput in; for (int i = 0; i < 3; ++i) { s.Frame(0.033f, g, prefs, in, aspect, &ruler); s.wants.clear(); s.sounds.clear(); } };
+		s.Open(Page::System); s.Open(Page::Trophies); press("All weapons"); press("Next"); shot("arms"); s.Press("Pendulum"); shot("arm-pendulum"); s.Press("Dockhand's Friend"); shot("arm-none"); s.Press("Millrace"); shot("arm-millrace");
+		g.atShrine = "here"; s.Home(Page::None); s.Open(Page::System); s.Open(Page::Gear); s.Press("Millrace"); shot("arm-gear"); g.atShrine.clear();
+	}
 	std::fprintf(f, "}}\n");
 	std::fclose(f);
 	const std::vector<uint8_t> px = Screens::MapPicture(1024);
