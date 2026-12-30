@@ -281,6 +281,7 @@ struct BossFight
 	float hunt = 0.f;                // seconds he comes on at a run, after a shot from farther than his arm
 	Vec3 stood, pace;                // where she was a step ago, and how fast she has been walking since
 	int pose = 0;                    // a stance that says what he will allow, see DeltaStance
+	float vent = 0.f;                // how far what opens on his body stands open, for the eye alone: a gate, ears, shutters, fingers. See FarB::Vent
 	bool Active() const { return fighter >= 0; }
 };
 

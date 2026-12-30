@@ -867,7 +867,7 @@ void Duel::BossRules(float dt)
 			p.pos = boss.centre + YawDir(p.yaw) * r;
 		}
 		break;
-	default: ReedRules(*f, dt); FarB::Rules(*this, *f, dt); break;
+	default: ReedRules(*f, dt); FarB::Rules(*this, *f, dt); boss.vent = FarB::Vent(*this, *f); break;
 	}
 }
 

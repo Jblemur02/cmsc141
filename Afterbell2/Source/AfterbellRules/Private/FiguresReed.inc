@@ -138,6 +138,12 @@ bool ReedGear(Gear g, Builder& b)
 	return true;
 }
 
+/** The rest of the Pillar Bearer's pillar, on the end of what he strikes with. */
+void BearerPillar(Builder& b)
+{
+	for (int i = 0; i < 10; ++i) { const float a = 36.f * static_cast<float>(i) * kDeg; Hex(b, i % 2 ? Mat::Basalt : Mat::StoneDark, {24.f + 2.f * static_cast<float>(i % 3), std::cos(a) * 21.f, std::sin(a) * 21.f}, {110.f - 3.f * static_cast<float>(i % 4), std::cos(a) * 21.f, std::sin(a) * 21.f}, 6.8f); }
+	for (const float x : {40.f, 90.f}) { b.Tube(Mat::Bronze, {x, 0.f, 0.f}, {x + 6.f, 0.f, 0.f}, 28.4f, 28.4f, 14, false, true); }
+}
 /** The six bodies. Each has one outline that no other guardian has. */
 template <class D> void ReedFigures(D&& Def)
 {
@@ -298,12 +304,7 @@ template <class D> void ReedFigures(D&& Def)
 		});
 		for (const Joint j : {Joint::ForeL, Joint::ForeR}) { With(d, j, [](Builder& b) { for (int i = 0; i < 6; ++i) { const float a = (60.f * static_cast<float>(i) + 15.f) * kDeg; Hex(b, i % 2 ? Mat::Basalt : Mat::StoneDark, {std::cos(a) * 7.f, std::sin(a) * 7.f, 2.f + static_cast<float>(i % 3)}, {std::cos(a) * 6.4f, std::sin(a) * 6.4f, -20.f - 2.f * static_cast<float>(i % 3)}, 3.8f); } Band(b, Mat::Bronze, -14.f, 11.4f, 11.4f, 1.8f); }); }
 		for (const Joint j : {Joint::ShinL, Joint::ShinR}) { With(d, j, [](Builder& b) { for (int i = 0; i < 6; ++i) { const float a = (60.f * static_cast<float>(i) + 15.f) * kDeg; Hex(b, i % 2 ? Mat::Basalt : Mat::StoneDark, {std::cos(a) * 8.f, std::sin(a) * 8.f, 4.f - static_cast<float>(i % 3)}, {std::cos(a) * 9.f, std::sin(a) * 9.f, -36.f}, 4.6f); } }); }
-		// The rest of the pillar, on the end of what he strikes with.
-		With(d, Joint::Grip, [](Builder& b)
-		{
-			for (int i = 0; i < 10; ++i) { const float a = 36.f * static_cast<float>(i) * kDeg; Hex(b, i % 2 ? Mat::Basalt : Mat::StoneDark, {24.f + 2.f * static_cast<float>(i % 3), std::cos(a) * 21.f, std::sin(a) * 21.f}, {110.f - 3.f * static_cast<float>(i % 4), std::cos(a) * 21.f, std::sin(a) * 21.f}, 6.8f); }
-			for (const float x : {40.f, 90.f}) { b.Tube(Mat::Bronze, {x, 0.f, 0.f}, {x + 6.f, 0.f, 0.f}, 28.4f, 28.4f, 14, false, true); }
-		});
+		With(d, Joint::Grip, BearerPillar);
 	}
 	{ // The Cave Listener: no eyes, two ears like open doors, and arms that reach its ankles.
 		FigureDef& d = Def(Look::CaveListener, "CaveListener", 1.88f); d.p.upper = 37.f; d.p.fore = 37.f; d.p.shoulderW = 20.f; d.p.lean = 8.f; d.p.thigh = 43.f; d.p.shin = 44.f;

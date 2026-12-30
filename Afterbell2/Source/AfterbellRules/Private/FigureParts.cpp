@@ -242,6 +242,19 @@ template <class F> void With(FigureDef& d, Joint j, F&& f) { if (!d.modelled) { 
 struct Measured { Look look; Proportions p; };
 const Measured kPeople[] = {
 #include "People.inc"
+// One file for each of the twelve of the far shore. It is empty until that body has been sculpted.
+#include "People/LockWarden.inc"
+#include "People/BasketMaker.inc"
+#include "People/SandAuditor.inc"
+#include "People/CopperHerdsman.inc"
+#include "People/PillarBearer.inc"
+#include "People/CaveListener.inc"
+#include "People/Graftmother.inc"
+#include "People/WaxNotary.inc"
+#include "People/Lensmaker.inc"
+#include "People/ReefKnight.inc"
+#include "People/Archivist.inc"
+#include "People/KeeperOfFares.inc"
 };
 
 /** Brushed ink on the back of the tunic: an open ring that thins toward its tail. */
@@ -367,10 +380,11 @@ void Turned(Builder& b, Mat m, const Vec3& at, bool across, const std::vector<Ve
 #include "FiguresDelta.inc"
 
 bool ReedGear(Gear g, Builder& b);
+bool GuardianGear(Gear g, Builder& b);
 
 void MakeGear(Gear g, Builder& b)
 {
-	if (ReedGear(g, b) || DeltaGear(g, b) || MakeRanged(g, b)) { return; }
+	if (GuardianGear(g, b) || ReedGear(g, b) || DeltaGear(g, b) || MakeRanged(g, b)) { return; }
 	switch (GripOf(g))
 	{
 	case Gear::Refrain:
@@ -475,8 +489,10 @@ void Animal(FigureDef& d, Mat hide, float len, float girth, float leg, float nec
 }
 
 #include "FiguresReed.inc"
+#include "Guardians.inc"
 
-std::vector<FigureDef> MakeFigures()
+/** The book of figures. `ahead` makes the twelve of the far shore as if every one of them had its sculpted body already. */
+std::vector<FigureDef> MakeFigures(bool ahead)
 {
 	std::vector<FigureDef> all(static_cast<size_t>(kLooks));
 	const auto Def = [&all](Look l, const char* id, float scale) -> FigureDef& { FigureDef& d = all[static_cast<size_t>(l)]; d.id = id; d.scale = scale; for (const Measured& m : kPeople) { if (m.look == l) { d.modelled = true; } } return d; };
@@ -602,12 +618,14 @@ std::vector<FigureDef> MakeFigures()
 	ReedFigures(Def);
 	DeltaFigures(Def);
 	for (const Measured& m : kPeople) { all[static_cast<size_t>(m.look)].p = m.p; }
+	for (int l = static_cast<int>(Look::LockWarden); l <= static_cast<int>(Look::KeeperOfFares); ++l) { FigureDef& d = all[static_cast<size_t>(l)]; if (ahead) { d.modelled = true; } if (d.modelled) { Sculpted(static_cast<Look>(l), d); } }
 	for (FigureDef& d : all) { for (KitMesh& m : d.parts) { m.id = d.id; Bound(m); } }
 	return all;
 }
 } // namespace
 
-const FigureDef& GetFigure(Look l) { static const std::vector<FigureDef> all = MakeFigures(); return all[static_cast<size_t>(l)]; }
+const FigureDef& GetFigure(Look l) { static const std::vector<FigureDef> all = MakeFigures(false); return all[static_cast<size_t>(l)]; }
+const FigureDef& SculptedFigure(Look l) { static const std::vector<FigureDef> all = MakeFigures(true); return all[static_cast<size_t>(l)]; }
 const KitMesh& GetGear(Gear g)
 {
 	static const std::vector<KitMesh> all = [] {
@@ -625,7 +643,7 @@ const KitMesh& GetGear(Gear g)
 float GearReach(Gear g) { const Gear k = GripOf(g); return g == Gear::None ? 0.f : (k == Gear::FrostShield || k == Gear::TowerShield ? 34.f : (k == Gear::HushBow ? 30.f : GetGear(g).hi.x)); }
 const char* JointName(Joint j)
 {
-	static const char* names[kJoints] = {"Pelvis", "Chest", "Head", "ArmL", "ForeL", "HandL", "ArmR", "ForeR", "HandR", "LegL", "ShinL", "FootL", "LegR", "ShinR", "FootR", "Grip", "GripL", "Back", "Tail", "ArmL2", "ForeL2", "HandL2", "ArmR2", "ForeR2", "HandR2", "ArmL3", "ForeL3", "HandL3", "ArmR3", "ForeR3", "HandR3", "Jaw", "LidL", "LidR", "Tail1", "Tail2", "Tail3"};
+	static const char* names[kJoints] = {"Pelvis", "Chest", "Head", "ArmL", "ForeL", "HandL", "ArmR", "ForeR", "HandR", "LegL", "ShinL", "FootL", "LegR", "ShinR", "FootR", "Grip", "GripL", "Back", "Tail", "ArmL2", "ForeL2", "HandL2", "ArmR2", "ForeR2", "HandR2", "ArmL3", "ForeL3", "HandL3", "ArmR3", "ForeR3", "HandR3", "Jaw", "LidL", "LidR", "Tail1", "Tail2", "Tail3", "Hang1", "Hang2", "Hang3", "Hang4", "Hang5", "Hang6", "Hang7", "Hang8"};
 	return names[static_cast<int>(j)];
 }
 Look LookOf(Foe f)

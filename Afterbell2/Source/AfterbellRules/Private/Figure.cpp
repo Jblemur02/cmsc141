@@ -26,6 +26,14 @@ Frame3 Aim(const Vec3& at, const Vec3& down, const Vec3& fwd)
 	f.m.x = Cross(f.m.y, f.m.z);
 	return f;
 }
+/** A turn about any line. */
+Mat3 About(const Vec3& line, float degrees)
+{
+	const Vec3 a = Norm(line, {0.f, 0.f, 1.f});
+	const float s = std::sin(degrees * kDeg), c = std::cos(degrees * kDeg);
+	const auto Turn = [&](const Vec3& v) { return v * c + Cross(a, v) * s + a * (Dot(a, v) * (1.f - c)); };
+	return {Turn({1.f, 0.f, 0.f}), Turn({0.f, 1.f, 0.f}), Turn({0.f, 0.f, 1.f})};
+}
 Mat3 Hold(const Vec3& blade, const Vec3& edge)
 {
 	Mat3 m;
@@ -270,7 +278,7 @@ PoseInput PoseOf(const Fighter& f, const BossFight* boss)
 		for (int i = 0; i < 3; ++i) { p.arms[i] = boss->arm[i]; }
 		p.stance = boss->pose;
 		// The Saint's furnace doors: a crack while he is cool, wide open when the floor burns and while he rests.
-		if (f.boss == Boss::KilnSaint) { p.vent = f.act == Act::Exposed || f.act == Act::Reel || boss->floor > 0.f ? 1.f : Clamp01(boss->heat / 100.f) * 0.55f; }
+		p.vent = f.boss == Boss::KilnSaint ? (f.act == Act::Exposed || f.act == Act::Reel || boss->floor > 0.f ? 1.f : Clamp01(boss->heat / 100.f) * 0.55f) : boss->vent;
 	}
 	if (f.kind == Foe::Musketeer && !f.IsBoss())
 	{
@@ -638,7 +646,7 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 	chest.pos = pelvis.Apply({p.lean, 0.f, p.waist}); chest.m = pelvis.m * Mat3::From(R(s.chest));
 	Frame3& head = J(Joint::Head);
 	head.pos = chest.Apply({0.f, 0.f, p.neck}); head.m = chest.m * Mat3::From(R(s.head));
-	J(Joint::Back) = {chest.m, chest.Apply({-26.f, 0.f, 46.f})};
+	J(Joint::Back) = {chest.m, chest.Apply(kBackAt)};
 	J(Joint::Tail) = {pelvis.m, pelvis.Apply({-14.f, 0.f, 0.f})};
 
 	const bool bow = HeldLikeBow(StyleOf(held));
@@ -737,6 +745,7 @@ void Animator::More(float dt, const PoseInput& in, const FigureDef& d)
 		for (int j = static_cast<int>(Joint::ArmL2); j <= static_cast<int>(Joint::HandR3); ++j) { J(static_cast<Joint>(j)) = chest; }
 	}
 	J(Joint::Jaw) = head; J(Joint::LidL) = J(Joint::LidR) = chest; J(Joint::Tail1) = J(Joint::Tail2) = J(Joint::Tail3) = pelvis;
+	for (int i = 0; i < kHangs; ++i) { J(HangJoint(i)) = chest; }
 	if (!d.giant) { return; }
 	if (Dot(d.jaw, d.jaw) > 0.f)
 	{
@@ -751,9 +760,10 @@ void Animator::More(float dt, const PoseInput& in, const FigureDef& d)
 	if (Dot(d.lid, d.lid) > 0.f)
 	{
 		lids = Damp(lids, in.act == Act::Dead ? 1.f : Clamp01(in.vent), 5.f, dt);
-		const float turn = 118.f * lids + (lids > 0.05f && in.act != Act::Dead ? 2.5f * std::sin(clock * 9.f) * lids : 0.f);
-		J(Joint::LidR) = {chest.m * Mat3::From({0.f, turn, 0.f}), chest.Apply(d.lid)};
-		J(Joint::LidL) = {chest.m * Mat3::From({0.f, -turn, 0.f}), chest.Apply({d.lid.x, -d.lid.y, d.lid.z})};
+		const float turn = d.lidTurn * lids + (lids > 0.05f && in.act != Act::Dead ? d.lidRattle * std::sin(clock * 9.f) * lids : 0.f);
+		const Frame3 left = J(d.lidOn[0]), right = J(d.lidOn[1]);
+		J(Joint::LidR) = {right.m * About(d.lidAxis, turn), right.Apply(d.lid)};
+		J(Joint::LidL) = {left.m * About({d.lidAxis.x, -d.lidAxis.y, d.lidAxis.z}, -turn), left.Apply({d.lid.x, -d.lid.y, d.lid.z})};
 	}
 }
 
@@ -789,6 +799,92 @@ void Animator::Drag(float dt, const PoseInput& in, const FigureDef& d)
 }
 
 /** The Regent's forearms. When a pair breaks they drop where they are, swords and all, lie there, and fly home when the arms return. */
+Vec3 Pendulum::Keep(const Hanging& h, const Vec3& want, float length, const Vec3& axis, const Vec3& out, const Around& a) const
+{
+	const bool rests = Dot(out, out) > 0.5f;
+	const float widest = std::cos(h.most * kDeg), across = std::sqrt(1.f - widest * widest);
+	Vec3 d = Norm(want, axis);
+	// Pressed against something it slides aside. The more squarely it is pressed, the more it stays where it already lay, or it would flutter from one side to the other.
+	const auto Along = [this](const Vec3& v, const Vec3& n, const Vec3& other) { const float into = -Dot(v, n); return Norm(v + n * into + (dir - n * Dot(dir, n)) * (0.6f * std::max(0.f, into)), other); };
+	const Vec3 aside = Norm(rests ? out - axis * Dot(out, axis) : Vec3(0.f, 0.f, -1.f) - axis * -axis.z, std::fabs(axis.x) < 0.9f ? Norm(Vec3(1.f, 0.f, 0.f) - axis * axis.x) : Norm(Vec3(0.f, 1.f, 0.f) - axis * axis.y));
+	// Not further than its hook lets it turn.
+	const auto Narrow = [&] { if (Dot(d, axis) < widest) { d = axis * widest + Along(d, axis, aside) * across; } };
+	Narrow();
+	if (a.clear > 0.f)
+	{
+		// Cloth in front of the legs lies on whichever knee is lifted.
+		for (const Vec3 (&leg)[3] : a.leg)
+		{
+			for (int k = 0; k < 2; ++k)
+			{
+				const Vec3 end = hook + d * length, bone = leg[k + 1] - leg[k];
+				const Vec3 off = end - (leg[k] + bone * Clamp01(Dot(end - leg[k], bone) / std::max(Dot(bone, bone), 1.f)));
+				if (Dot(off, off) >= a.clear * a.clear) { continue; }
+				// Behind the leg means that the leg has gone through: it comes out in front again.
+				const Vec3 way = rests ? Norm(off - out * std::min(0.f, Dot(off, out) * 2.f), out) : Norm(off, axis);
+				d = Norm(end + way * (a.clear - Len(off)) - hook, axis);
+			}
+		}
+		Narrow();
+	}
+	if (rests && Dot(d, out) < 0.f) { d = Along(d, out, Norm(axis - out * Dot(axis, out), {0.f, 0.f, -1.f})); }
+	// Whoever lies on the ground has nothing hanging into it.
+	const float low = std::min(0.98f, (a.floor - hook.z) / std::max(length, 1.f));
+	if (d.z < low) { const Vec3 up{0.f, 0.f, 1.f}; d = Along(d, up, Norm(Flat(out), Norm(Flat(axis), {1.f, 0.f, 0.f}))) * std::sqrt(1.f - low * low) + up * low; }
+	return d;
+}
+void Pendulum::Rest(const Hanging& h, const Vec3& at, float length, const Vec3& axis, const Vec3& out, const Around& a)
+{
+	hook = at; vel = {}; dir = axis; dir = Keep(h, {0.f, 0.f, -1.f}, length, axis, out, a);
+}
+void Pendulum::Tick(float dt, const Hanging& h, const Vec3& at, float length, const Vec3& axis, const Vec3& out, const Around& a, const Vec3& wind)
+{
+	// A short cord turns fast. Small steps of its own keep it the same at every frame rate.
+	const int steps = std::clamp(static_cast<int>(std::ceil(dt * 240.f)), 1, 24);
+	const float each = dt / static_cast<float>(steps), slow = std::exp(-h.air * each);
+	// The rules start and stop a guardian from one frame to the next. Most of that goes straight into what he carries, or every step would throw it to the end of its hook.
+	const Vec3 from = hook, eased = (at - from) * (0.72f / static_cast<float>(steps));
+	for (int i = 1; i <= steps; ++i)
+	{
+		const Vec3 end = hook + dir * length + eased;
+		hook = Mix(from, at, static_cast<float>(i) / static_cast<float>(steps));
+		if (each < 1e-6f) { continue; }
+		vel = wind + (vel - wind) * slow; vel.z -= 980.f * each;
+		const Vec3 free = Norm(end + vel * each - hook, axis);
+		dir = Keep(h, free, length, axis, out, a);
+		vel = (hook + free * length - end) * (1.f / each);
+		// What stops it takes its speed and gives none back: cloth does not bounce off a knee.
+		if (Dist(dir, free) > 1e-4f) { const Vec3 n = Norm(dir - free); vel -= n * std::min(0.f, Dot(vel, n)); }
+		// However hard he is thrown about, nothing on him turns into a rotor.
+		const float fast = Len(vel); if (fast > 1800.f) { vel = vel * (1800.f / fast); }
+	}
+}
+/** Pans, bells, tassels and the ends of long cloth. Each hangs from a joint or from the end of another one. */
+void Animator::Swing(float dt, const PoseInput& in, const FigureDef& d)
+{
+	const Mat3 turn = Mat3::From({0.f, facing, 0.f});
+	Pendulum::Around around;
+	static constexpr Joint legs[2][3] = {{Joint::LegL, Joint::ShinL, Joint::FootL}, {Joint::LegR, Joint::ShinR, Joint::FootR}};
+	for (int i = 0; i < 2; ++i) { for (int k = 0; k < 3; ++k) { around.leg[i][k] = World(legs[i][k]).pos; } }
+	std::array<Frame3, kHangs> done;
+	for (int i = 0; i < kHangs; ++i)
+	{
+		const size_t n = static_cast<size_t>(i);
+		const Hanging& h = d.hang[n];
+		if (h.on == Joint::Count) { break; }
+		const bool link = h.after >= 0 && h.after < i;
+		const Frame3 above = link ? done[static_cast<size_t>(h.after)] : World(h.on);
+		const Vec3 at_ = link ? above.Apply({0.f, 0.f, -d.hang[static_cast<size_t>(h.after)].length * d.scale}) : above.Apply(h.at * d.scale), out = above.m.Apply(h.out);
+		around.clear = h.clear * d.scale; around.floor = in.pos.z + 3.f * d.scale;
+		Pendulum& p = hung[n];
+		const float length = h.length * d.scale, own = clock + 0.7f * static_cast<float>(i);
+		// A jump of the whole figure is not a swing.
+		if (fresh || Dist(at_, p.hook) > 260.f) { p.Rest(h, at_, length, above.m.z * -1.f, out, around); }
+		else { p.Tick(dt, h, at_, length, above.m.z * -1.f, out, around, {16.f * std::sin(own * 1.3f), 13.f * std::cos(own * 0.9f), 0.f}); }
+		done[n] = Aim(at_, p.dir, above.m.x);
+		joints[static_cast<size_t>(HangJoint(i))] = {{turn.Inv(done[n].m.x), turn.Inv(done[n].m.y), turn.Inv(done[n].m.z)}, turn.Inv(at_ - at)};
+	}
+}
 void Animator::Fall(float dt, const PoseInput& in, const FigureDef& d, const IWorldProbe* probe)
 {
 	static constexpr Joint set[6][2] = {{Joint::ForeL, Joint::HandL}, {Joint::ForeR, Joint::HandR}, {Joint::ForeL2, Joint::HandL2}, {Joint::ForeR2, Joint::HandR2}, {Joint::ForeL3, Joint::HandL3}, {Joint::ForeR3, Joint::HandR3}};
@@ -897,7 +993,7 @@ void Animator::Beast(const PoseInput& in, const FigureDef& d)
 
 void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 {
-	const FigureDef& d = GetFigure(look);
+	const FigureDef& d = made ? *made : GetFigure(look);
 	scale = d.scale; held = in.armed ? in.main : Gear::None; stowed = in.main;
 	if (fresh) { lastPos = in.pos; clock = std::fabs(std::fmod(in.pos.x * 0.013f + in.pos.y * 0.017f, 60.f)); }
 	clock += dt;
@@ -955,6 +1051,7 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	for (Frame3& f : joints) { f.pos = (spin.Apply(f.pos - mid) + mid + Vec3(0.f, 0.f, now.lift)) * d.scale; f.m = spin * f.m; }
 	if (d.giant && d.arms > 2) { Fall(dt, in, d, probe); }
 	if (d.giant && d.links[0] > 0.f) { Drag(dt, in, d); }
+	if (d.giant && d.hang[0].on != Joint::Count) { Swing(dt, in, d); }
 
 	if (d.scarf)
 	{
@@ -972,7 +1069,7 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 
 namespace
 {
-constexpr int kArmHalves = kGiantBones - 12, kMoreBones = kBones;
+constexpr int kSwinging = kGiantBones - kHangs, kArmHalves = kSwinging - 12, kMoreBones = kBones;
 /** The three half bones of one arm: shoulder, elbow, wrist. */
 void ArmHalves(Frame3* b, int arm, int to, int step, bool right)
 {
@@ -1006,13 +1103,14 @@ void HalfBones(std::array<Frame3, kGiantBones>& b)
 Joint BoneJoint(int i)
 {
 	if (i < kMainBones) { return static_cast<Joint>(i); }
+	if (i >= kSwinging) { return HangJoint(i - kSwinging); }
 	if (i < kMoreBones || i >= kArmHalves) { return Joint::Count; }
 	return i < kMoreBones + 12 ? static_cast<Joint>(static_cast<int>(Joint::ArmL2) + i - kMoreBones) : static_cast<Joint>(static_cast<int>(Joint::Jaw) + i - kMoreBones - 12);
 }
 const char* BoneName(int i)
 {
 	static const char* halves[kBones - kMainBones] = {"Waist", "Neck", "ShoulderL", "ShoulderR", "ElbowL", "ElbowR", "WristL", "WristR", "HipL", "HipR", "KneeL", "KneeR", "AnkleL", "AnkleR"};
-	static const char* further[kGiantBones - kArmHalves] = {"ShoulderL2", "ShoulderR2", "ElbowL2", "ElbowR2", "WristL2", "WristR2", "ShoulderL3", "ShoulderR3", "ElbowL3", "ElbowR3", "WristL3", "WristR3"};
+	static const char* further[kSwinging - kArmHalves] = {"ShoulderL2", "ShoulderR2", "ElbowL2", "ElbowR2", "WristL2", "WristR2", "ShoulderL3", "ShoulderR3", "ElbowL3", "ElbowR3", "WristL3", "WristR3"};
 	const Joint j = BoneJoint(i);
 	return j != Joint::Count ? JointName(j) : i < kBones ? halves[i - kMainBones] : further[i - kArmHalves];
 }

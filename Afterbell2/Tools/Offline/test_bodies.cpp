@@ -1,5 +1,6 @@
 // The skinned bodies on disk: whole files, the skeleton the rules expect, and skin that holds together in the poses of a fight.
-// Then what only guardians do: arms that break off, a furnace that opens, a jaw, a tail, an anchor chain. And hands on reins.
+// Then what only guardians do: arms that break off, a furnace that opens, a jaw, a tail, things that swing, an anchor chain. And hands on reins.
+// Whoever adds a sculpted guardian changes nothing here: every check runs over all bodies there are.
 #include "ab/Cast.h"
 #include "rig.h"
 #include <algorithm>
@@ -44,7 +45,9 @@ static Skin Read(const std::string& id)
 }
 static size_t Triangles(const std::vector<Sheet>& l) { size_t n = 0; for (const Sheet& q : l) { n += q.idx.size() / 3; } return n; }
 using Pose = std::array<Frame3, kGiantBones>;
-static Pose Bind(const Skin& s) { Pose p; for (int i = 0; i < kGiantMain; ++i) { p[static_cast<size_t>(GiantBone(i))] = s.bind[static_cast<size_t>(i)]; } HalfBones(p); return p; }
+static Pose Bind(const Skin& s) { Pose p; p.fill(s.bind[static_cast<size_t>(Joint::Chest)]); for (size_t i = 0; i < s.bind.size(); ++i) { p[static_cast<size_t>(GiantBone(static_cast<int>(i)))] = s.bind[i]; } HalfBones(p); return p; }
+/** Everyone with a guardian's skeleton and a body on disk. */
+static std::vector<Look> Guardians() { std::vector<Look> all; for (int l = 0; l < kLooks; ++l) { const FigureDef& d = GetFigure(static_cast<Look>(l)); if (d.giant && d.modelled) { all.push_back(static_cast<Look>(l)); } } return all; }
 /** Where the skin lies, the way the engine works it out. In the size of the file. */
 static std::vector<Vec3> Wear(const Sheet& q, const Pose& bind, const Pose& now)
 {
@@ -57,7 +60,7 @@ static Vec3 In(const Frame3& f, const Vec3& p) { return f.Inv(p); }
 
 static void Files()
 {
-	const std::string cloth = ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Import/People/people.json");
+	const std::string room = std::string(AB_ROOT) + "/Content/Afterbell/Import/People/", shared = ReadAll(room + "people.json");
 	for (int l = 0; l < kLooks; ++l)
 	{
 		const FigureDef& d = GetFigure(static_cast<Look>(l));
@@ -65,7 +68,9 @@ static void Files()
 		const Skin s = Read(d.id);
 		CHECKM(s.good, "%s can be read to its last byte", d.id);
 		if (!s.good) { continue; }
-		const int main = d.mount ? kHorseBones : d.giant ? kGiantMain : kMainBones, all = d.mount ? kHorseBones : d.giant ? kGiantBones : kBones;
+		// A guardian on whom nothing swings may leave out the bones for it. One of the far shore brings the surfaces that only he wears.
+		const bool swings = d.giant && d.hang[0].on != Joint::Count; const std::string cloth = shared + (FarGuardian(static_cast<Look>(l)) ? ReadAll(room + "rows/" + d.id + ".json") : "");
+		const int main = d.mount ? kHorseBones : !d.giant ? kMainBones : swings || s.bind.size() > static_cast<size_t>(kGiantFew) ? kGiantMain : kGiantFew, all = d.mount ? kHorseBones : d.giant ? kGiantBones : kBones;
 		CHECKM(static_cast<int>(s.bind.size()) == main, "%s has %zu bones, not %d", d.id, s.bind.size(), main);
 		bool sums = true, bones = true, corners = true, known = true, thinner = true; size_t before = 1u << 30;
 		for (const std::vector<Sheet>& lod : s.lods)
@@ -73,14 +78,14 @@ static void Files()
 			for (const Sheet& q : lod)
 			{
 				const bool own = q.mat == std::string("Skin_") + d.id || q.mat == std::string("Eye_") + d.id;
-				known &= own ? !ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Import/People/T_" + q.mat + "_C.jpg").empty() : cloth.find("\"" + q.mat + "\"") != std::string::npos;
+				known &= own ? !ReadAll(room + "T_" + q.mat + "_C.jpg").empty() : cloth.find("\"" + q.mat + "\"") != std::string::npos;
 				for (size_t i = 0; i < q.pos.size(); ++i) { int sum = 0; for (size_t k = 0; k < 4; ++k) { sum += q.much[i * 4 + k]; bones &= q.which[i * 4 + k] < all; } sums &= sum == 255; }
 				for (const uint32_t i : q.idx) { corners &= i < q.pos.size(); }
 			}
 			thinner &= Triangles(lod) < before; before = Triangles(lod);
 		}
 		CHECKM(sums && bones && corners, "%s: every point hangs from its bones with all its weight", d.id);
-		CHECKM(known, "%s wears only surfaces that people.json describes", d.id); CHECKM(thinner, "%s gets lighter with distance", d.id);
+		CHECKM(known, "%s wears only surfaces that people.json or a row of its own describes", d.id); CHECKM(thinner, "%s gets lighter with distance", d.id);
 		if (!d.giant) { continue; }
 		CHECKM(s.lods.size() >= 3 && Triangles(s.lods[0]) > 80000 && Triangles(s.lods[2]) < 50000 && s.bytes < 9500000, "%s: %zu levels, %zu to %zu triangles, %zu bytes", d.id, s.lods.size(), Triangles(s.lods[0]), Triangles(s.lods.back()), s.bytes);
 	}
@@ -89,10 +94,13 @@ static void Files()
 /** The file and the rules must agree on every hinge, or a jaw would open beside the face. */
 static void Hinges()
 {
-	for (const Look l : {Look::AntlerKing, Look::PorcelainRegent, Look::KeelEater, Look::KilnSaint, Look::GateSculptor})
+	const std::vector<Look> all = Guardians();
+	for (const Look l : {Look::AntlerKing, Look::PorcelainRegent, Look::KeelEater, Look::KilnSaint, Look::GateSculptor}) { CHECKM(std::find(all.begin(), all.end(), l) != all.end(), "%s is a modelled guardian", GetFigure(l).id); }
+	std::string rigid; for (int l = static_cast<int>(Look::LockWarden); l <= static_cast<int>(Look::KeeperOfFares); ++l) { if (!GetFigure(static_cast<Look>(l)).modelled) { rigid += std::string(rigid.empty() ? "" : ", ") + GetFigure(static_cast<Look>(l)).id; } }
+	std::printf("  %zu sculpted guardians. Still built from rigid parts: %s\n", all.size(), rigid.empty() ? "nobody" : rigid.c_str());
+	for (const Look l : all)
 	{
 		const FigureDef& d = GetFigure(l); const Skin s = Read(d.id);
-		CHECKM(d.giant && d.modelled && s.good, "%s is a modelled guardian", d.id);
 		if (!s.good) { continue; }
 		const Pose b = Bind(s);
 		const auto At = [&](Joint j) -> const Frame3& { for (int i = 0; i < kGiantBones; ++i) { if (BoneJoint(i) == j) { return b[static_cast<size_t>(i)]; } } return b[0]; };
@@ -102,16 +110,49 @@ static void Hinges()
 		CHECKM(off < 1.f, "%s: limbs are as long as the rules think (%.2f cm off)", d.id, static_cast<double>(off));
 		off = 0.f;
 		if (Dot(d.jaw, d.jaw) > 0.f) { off = std::max(off, Dist(In(At(Joint::Head), At(Joint::Jaw).pos), d.jaw)); }
-		if (Dot(d.lid, d.lid) > 0.f) { off = std::max({off, Dist(In(At(Joint::Chest), At(Joint::LidR).pos), d.lid), Dist(In(At(Joint::Chest), At(Joint::LidL).pos), {d.lid.x, -d.lid.y, d.lid.z})}); }
+		// Back and Tail are no bones of a body: they are places on the chest and the pelvis.
+		const auto On = [&](Joint j) -> Frame3 { return j == Joint::Back ? Frame3{At(Joint::Chest).m, At(Joint::Chest).Apply(kBackAt)} : j == Joint::Tail ? At(Joint::Pelvis) : At(j); };
+		if (Dot(d.lid, d.lid) > 0.f) { off = std::max({off, Dist(In(On(d.lidOn[1]), At(Joint::LidR).pos), d.lid), Dist(In(On(d.lidOn[0]), At(Joint::LidL).pos), {d.lid.x, -d.lid.y, d.lid.z})}); }
 		if (d.links[0] > 0.f) { off = std::max({off, Dist(In(At(Joint::Pelvis), At(Joint::Tail1).pos), d.tail), std::fabs(Dist(At(Joint::Tail1).pos, At(Joint::Tail2).pos) - d.links[0]), std::fabs(Dist(At(Joint::Tail2).pos, At(Joint::Tail3).pos) - d.links[1])}); }
 		if (d.arms > 2) { for (int k = 0; k < 2; ++k) { off = std::max(off, Dist(In(At(Joint::Chest), At(k ? Joint::ArmR3 : Joint::ArmR2).pos), {d.more[k].x, d.p.shoulderW + d.more[k].y, d.p.shoulderZ + d.more[k].z})); } }
 		CHECKM(off < 1.5f, "%s: hinges sit where the rules turn them (%.2f cm off)", d.id, static_cast<double>(off));
+		off = 0.f; float lean = 0.f;
+		for (int i = 0; i < kHangs && d.hang[static_cast<size_t>(i)].on != Joint::Count; ++i)
+		{
+			const Hanging& h = d.hang[static_cast<size_t>(i)]; const Frame3& f = At(HangJoint(i));
+			off = std::max(off, Dist(f.pos, h.after < 0 ? On(h.on).Apply(h.at) : At(HangJoint(h.after)).Apply({0.f, 0.f, -d.hang[static_cast<size_t>(h.after)].length})));
+			lean = std::max(lean, 1.f - f.m.z.z);
+		}
+		CHECKM(off < 1.5f && lean < 0.002f, "%s: what swings hangs straight down from its hooks (%.2f cm off, %.4f aslant)", d.id, static_cast<double>(off), static_cast<double>(lean));
 		// Its size on screen fits the size it is fought at.
 		float top = 0.f, low = 0.f, wide = 0.f, crown = At(Joint::Head).pos.z * d.scale;
 		for (const Sheet& q : s.lods[0]) { for (const Vec3& p : q.pos) { top = std::max(top, p.z * d.scale); low = std::min(low, p.z * d.scale); wide = std::max(wide, std::fabs(p.y) * d.scale); } }
 		float height = 0.f, radius = 0.f; for (int k = 0; k < kBosses; ++k) { if (LookOf(static_cast<Boss>(k)) == l) { height = GetBoss(static_cast<Boss>(k)).height; radius = GetBoss(static_cast<Boss>(k)).radius; } }
 		CHECKM(top > height * 0.8f && crown < height * 1.02f && low > -8.f && wide > radius * 0.65f, "%s stands %.0f cm tall with the head at %.0f, for a body of %.0f in the rules (lowest %.1f, half width %.0f)", d.id, static_cast<double>(top), static_cast<double>(crown), static_cast<double>(height), static_cast<double>(low), static_cast<double>(wide));
 	}
+}
+
+/** One guardian in a fight that is not simulated: the same way from the rules to the pose as in the game. */
+struct Part
+{
+	Fighter f; BossFight fight; Vec3 pos;
+	Part(Look l) { for (int b = 0; b < kBosses; ++b) { if (LookOf(static_cast<Boss>(b)) == l) { f.boss = fight.id = static_cast<Boss>(b); } } f.kind = Foe::Boss; f.act = Act::Free; }
+	void Do(Act a, float t, float hold = 0.f, const Move* m = nullptr) { f.act = a; f.t = t; f.hold = hold; f.mv = m; }
+	const std::vector<BossMove>& Moves() const { return GetBoss(f.boss).moves; }
+	PoseInput In() const { PoseInput p = PoseOf(f, &fight); p.pos = pos; return p; }
+};
+/** Every pose worth a look: the warning and the blow of each move, the stances only he takes, and all doors open. */
+static std::vector<std::pair<std::string, PoseInput>> Poses(Look l, const FigureDef& d)
+{
+	std::vector<std::pair<std::string, PoseInput>> out; Part p(l);
+	const auto Arms = [&](const PoseInput& in) { Animator a; a.Reset(l, &d); Settle(a, in, 1.2f); std::vector<Vec3> v; for (const Joint j : {Joint::HandL, Joint::HandR, Joint::Grip, Joint::FootL, Joint::FootR}) { v.push_back(a.World(j).pos); v.push_back(a.World(j).m.x * 40.f); } return v; };
+	out.push_back({"idle", p.In()}); const std::vector<Vec3> plain = Arms(p.In());
+	for (p.fight.pose = 1; p.fight.pose < 8; ++p.fight.pose) { const std::vector<Vec3> now = Arms(p.In()); float most = 0.f; for (size_t i = 0; i < now.size(); ++i) { most = std::max(most, Dist(now[i], plain[i])); } if (most > 4.f) { out.push_back({"stance " + std::to_string(p.fight.pose), p.In()}); } }
+	p.fight.pose = 0; if (Dot(d.lid, d.lid) > 0.f) { p.fight.vent = p.fight.floor = 1.f; out.push_back({"open", p.In()}); p.fight.vent = p.fight.floor = 0.f; }
+	p.f.vel = {190.f * d.scale, 0.f, 0.f}; out.push_back({"walk", p.In()}); p.f.vel = {};
+	for (const BossMove& m : p.Moves()) { p.Do(Act::Attack, m.move.FirstHit() * 0.7f, 0.f, &m.move); out.push_back({std::string(m.move.id) + " warning", p.In()}); p.f.t = m.move.FirstHit() + 0.05f; out.push_back({std::string(m.move.id) + " blow", p.In()}); }
+	p.fight.vent = 1.f; p.Do(Act::Exposed, 1.f, 3.f); out.push_back({"exposed", p.In()});
+	return out;
 }
 
 /** The share of edges that grow far beyond their length at rest, in percent. */
@@ -129,16 +170,12 @@ static float Torn(const std::vector<Sheet>& sheets, const Pose& bind, const Pose
 /** Skin that tears or folds shows as edges that grow far beyond their length at rest. */
 static void Stretch()
 {
-	for (const Look l : {Look::AntlerKing, Look::PorcelainRegent, Look::KeelEater, Look::KilnSaint, Look::GateSculptor})
+	for (const Look l : Guardians())
 	{
 		const FigureDef& d = GetFigure(l); const Skin s = Read(d.id);
 		if (!s.good) { continue; }
 		const Pose bind = Bind(s);
-		std::vector<std::pair<std::string, PoseInput>> poses;
-		PoseInput in; in.main = d.main; in.off = d.off; in.hands = d.hands;
-		poses.push_back({"idle", in}); in.vel = {190.f * d.scale, 0.f, 0.f}; poses.push_back({"walk", in}); in.vel = {};
-		for (int b = 0; b < kBosses; ++b) { if (LookOf(static_cast<Boss>(b)) == l) { for (const BossMove& m : GetBoss(static_cast<Boss>(b)).moves) { in.act = Act::Attack; in.move = &m.move; in.t = m.move.FirstHit() * 0.7f; poses.push_back({std::string(m.move.id) + " warning", in}); in.t = m.move.FirstHit() + 0.05f; poses.push_back({std::string(m.move.id) + " blow", in}); } } }
-		in.move = nullptr; in.act = Act::Exposed; in.t = 1.f; in.hold = 3.f; in.vent = 1.f; poses.push_back({"exposed", in});
+		const std::vector<std::pair<std::string, PoseInput>> poses = Poses(l, d);
 		float worst = 0.f, low = 0.f, thin = 0.f; std::string where, deep, afar;
 		for (const auto& p : poses)
 		{
@@ -149,7 +186,7 @@ static void Stretch()
 			for (size_t k = 1; k < s.lods.size(); ++k) { float dummy = 0.f; const float more = Torn(s.lods[k], bind, now, dummy); if (more > thin) { thin = more; afar = p.first + " at level " + std::to_string(k); } }
 		}
 		// The measure must be able to fail: with the bones in the wrong order it has to cry out.
-		{ Animator a; a.Reset(l); Settle(a, poses[0].second, 0.5f); Pose now; a.Bones(now); for (Frame3& f : now) { f.pos = f.pos * (1.f / d.scale); } std::reverse(now.begin(), now.begin() + kGiantMain); float dummy = 0.f; const float bad = Torn(s.lods[0], bind, now, dummy); CHECKM(bad > 0.32f, "%s: a wrong skeleton shows (%.2f%%)", d.id, static_cast<double>(bad)); }
+		{ Animator a; a.Reset(l); Settle(a, poses[0].second, 0.5f); Pose now; a.Bones(now); for (Frame3& f : now) { f.pos = f.pos * (1.f / d.scale); } std::reverse(now.begin(), now.begin() + kGiantFew); float dummy = 0.f; const float bad = Torn(s.lods[0], bind, now, dummy); CHECKM(bad > 0.32f, "%s: a wrong skeleton shows (%.2f%%)", d.id, static_cast<double>(bad)); }
 		CHECKM(worst < 0.22f, "%s: skin holds together in %zu poses (%.2f%% of the edges tear in %s)", d.id, poses.size(), static_cast<double>(worst), where.c_str());
 		CHECKM(thin < 0.7f, "%s: and so do the levels for a distance (%.2f%% in %s)", d.id, static_cast<double>(thin), afar.c_str());
 		CHECKM(low > -8.f, "%s stays above the floor (%.1f in %s)", d.id, static_cast<double>(low), deep.c_str());
@@ -344,57 +381,145 @@ static void Glass()
 	CHECKM(faint < 0.12f && faint > 0.05f && b->fade > 0.98f, "she shows at %.2f while hidden and %.2f when found", static_cast<double>(faint), static_cast<double>(b->fade));
 }
 
-constexpr Look kSculpted[5] = {Look::AntlerKing, Look::PorcelainRegent, Look::KeelEater, Look::KilnSaint, Look::GateSculptor};
 /** How far a frame is from three square axes of length one. Skin on a bone that is not would shear. */
 static float Askew(const Mat3& m) { return std::max({std::fabs(Len(m.x) - 1.f), std::fabs(Len(m.y) - 1.f), std::fabs(Len(m.z) - 1.f), std::fabs(Dot(m.x, m.y)), std::fabs(Dot(m.y, m.z)), std::fabs(Dot(m.z, m.x))}); }
+/** Plays all a guardian can do, move after move, each also cut short, then what is done to him, then his death. `each` sees every frame. */
+template <class F> void Through(Look l, const FigureDef& d, Animator& a, const Vec3& pos, F&& each)
+{
+	Part p(l); p.pos = pos; a.Reset(l, &d);
+	const auto Play = [&](float seconds, const std::string& name) { for (float t = 0.f; t < seconds; t += 1.f / 60.f) { p.f.t += 1.f / 60.f; a.Tick(1.f / 60.f, p.In()); each(name, p.f.act); } };
+	Play(1.f, "idle");
+	for (p.fight.pose = 1; p.fight.pose < 8; ++p.fight.pose) { Play(0.5f, "stance " + std::to_string(p.fight.pose)); }
+	p.fight.pose = 0; p.fight.vent = 1.f; Play(1.f, "opened"); p.fight.vent = 0.f; Play(1.f, "shut again");
+	for (const float pace : {190.f, 420.f}) { p.f.vel = {pace * d.scale, 0.f, 0.f}; for (float t = 0.f; t < 1.5f; t += 1.f / 60.f) { p.pos.x += p.f.vel.x / 60.f; Play(1.f / 120.f, "walk"); } p.f.vel = {}; Play(0.6f, "standing still again"); }
+	for (const BossMove& m : p.Moves())
+	{
+		p.Do(Act::Attack, 0.f, 0.f, &m.move); Play(m.move.total, m.move.id); p.Do(Act::Free, 0.f); Play(0.6f, std::string("after ") + m.move.id);
+		p.Do(Act::Attack, 0.f, 0.f, &m.move); Play((m.move.FirstHit() + m.move.LastHit()) * 0.5f + 0.03f, m.move.id);
+		if (d.arms > 2) { p.fight.arm[1] = 0.f; }
+		p.Do(Act::Exposed, 0.f, 2.f); Play(1.f, std::string(m.move.id) + " cut short"); p.Do(Act::Free, 0.f); for (float& v : p.fight.arm) { v = 1.f; } Play(1.f, "getting up");
+	}
+	for (const Act x : {Act::Stagger, Act::GuardBroken, Act::Reel, Act::Lifted}) { for (float hold = 0.6f; hold < 4.f; hold += 0.37f) { p.Do(x, 0.f, hold); Play(hold, "act " + std::to_string(static_cast<int>(x))); p.Do(Act::Free, 0.f); Play(0.3f, "after it"); } }
+	p.Do(Act::Dead, 0.f); Play(8.f, "death");
+}
 /** Every bone, used or not, stays a real frame close to its body, through all moves, cut short or not, and long after death. */
 static void Sound()
 {
-	for (const Look l : kSculpted)
+	for (const Look l : Guardians())
 	{
-		const FigureDef& d = GetFigure(l); Animator a; a.Reset(l); PoseInput in; in.main = d.main; in.off = d.off; in.hands = d.hands; in.pos = {2000.f, -900.f, 300.f};
-		float bent = 0.f, away = 0.f, step = 0.f, flip = 0.f; std::string crooked, jumpy, flipped, act = "idle"; bool real = true, have = false; Pose last;
-		const auto Play = [&](float seconds, const std::string& name)
+		const FigureDef& d = GetFigure(l); Animator a;
+		float bent = 0.f, away = 0.f, step = 0.f, flip = 0.f; std::string crooked, jumpy, flipped; bool real = true, have = false; Pose last;
+		Through(l, d, a, {2000.f, -900.f, 300.f}, [&](const std::string& act, Act)
 		{
-			act = name;
-			for (float t = 0.f; t < seconds; t += 1.f / 60.f)
+			Pose now; a.Bones(now); const Vec3 at = a.World(Joint::Pelvis).pos;
+			for (int i = 0; i < kGiantBones; ++i)
 			{
-				in.t += 1.f / 60.f; a.Tick(1.f / 60.f, in); Pose now; a.Bones(now);
-				for (int i = 0; i < kGiantBones; ++i)
-				{
-					const Frame3& f = now[static_cast<size_t>(i)]; const float far = Dist(f.pos, in.pos); real &= std::isfinite(far) && std::isfinite(Askew(f.m)); away = std::max(away, far);
-					if (Askew(f.m) > bent) { bent = Askew(f.m); crooked = std::string(BoneName(i)) + " in " + act; }
-				}
-				for (int k = 0; k < (d.arms > 2 ? 6 : 2) && have; ++k)
-				{
-					// A blow may be quick, but an elbow has no business going farther than the shoulder and the hand it hangs between.
-					const Joint upper = k < 2 ? (k ? Joint::ArmR : Joint::ArmL) : static_cast<Joint>(static_cast<int>(Joint::ArmL2) + 3 * (k - 2)); int at = 0; while (BoneJoint(at) != upper) { ++at; }
-					const auto Went = [&](int i) { return Dist(now[static_cast<size_t>(at + i)].pos, last[static_cast<size_t>(at + i)].pos); };
-					if (Went(2) > step) { step = Went(2); jumpy = std::string(BoneName(at + 2)) + " in " + act; }
-					const float more = a.Shed(k / 2) ? 0.f : Went(1) - std::max(Went(0), Went(2)); if (more > flip) { flip = more; flipped = std::string(BoneName(at + 1)) + " in " + act; }
-				}
-				last = now; have = true;
+				const Frame3& f = now[static_cast<size_t>(i)]; const float far = Dist(f.pos, at); real &= std::isfinite(far) && std::isfinite(Askew(f.m)); away = std::max(away, far);
+				if (Askew(f.m) > bent) { bent = Askew(f.m); crooked = std::string(BoneName(i)) + " in " + act; }
 			}
-		};
-		Play(1.f, act);
-		for (int b = 0; b < kBosses; ++b)
-		{
-			if (LookOf(static_cast<Boss>(b)) != l) { continue; }
-			for (const BossMove& m : GetBoss(static_cast<Boss>(b)).moves)
+			for (int k = 0; k < (d.arms > 2 ? 6 : 2) && have; ++k)
 			{
-				in.act = Act::Attack; in.move = &m.move; in.t = 0.f; Play(m.move.total, m.move.id); in.act = Act::Free; in.move = nullptr; in.t = 0.f; Play(0.6f, std::string("after ") + m.move.id);
-				in.act = Act::Attack; in.move = &m.move; in.t = 0.f; Play((m.move.FirstHit() + m.move.LastHit()) * 0.5f + 0.03f, m.move.id);
-				if (d.arms > 2) { in.arms[1] = 0.f; }
-				in.act = Act::Exposed; in.move = nullptr; in.t = 0.f; in.hold = 2.f; Play(1.f, std::string(m.move.id) + " cut short"); in.act = Act::Free; in.t = 0.f; for (float& v : in.arms) { v = 1.f; } Play(1.f, "getting up");
+				// A blow may be quick, but an elbow has no business going farther than the shoulder and the hand it hangs between.
+				const Joint upper = k < 2 ? (k ? Joint::ArmR : Joint::ArmL) : static_cast<Joint>(static_cast<int>(Joint::ArmL2) + 3 * (k - 2)); int first = 0; while (BoneJoint(first) != upper) { ++first; }
+				const auto Went = [&](int i) { return Dist(now[static_cast<size_t>(first + i)].pos, last[static_cast<size_t>(first + i)].pos); };
+				if (Went(2) > step) { step = Went(2); jumpy = std::string(BoneName(first + 2)) + " in " + act; }
+				const float more = a.Shed(k / 2) ? 0.f : Went(1) - std::max(Went(0), Went(2)); if (more > flip) { flip = more; flipped = std::string(BoneName(first + 1)) + " in " + act; }
 			}
-		}
-		for (const Act x : {Act::Stagger, Act::GuardBroken, Act::Reel, Act::Lifted}) { for (float hold = 0.6f; hold < 4.f; hold += 0.37f) { in.act = x; in.t = 0.f; in.hold = hold; Play(hold, "act " + std::to_string(static_cast<int>(x))); in.act = Act::Free; in.t = 0.f; Play(0.3f, "after it"); } }
-		in.act = Act::Dead; in.t = 0.f; Play(8.f, "death");
+			last = now; have = true;
+		});
 		CHECKM(real && away < 900.f, "%s: no bone is lost, the farthest is %.3g cm away", d.id, static_cast<double>(away));
 		CHECKM(bent < 0.01f, "%s: all bones have square axes (%.3f off: %s)", d.id, static_cast<double>(bent), crooked.c_str());
 		CHECKM(step < 105.f, "%s: no hand jumps, the longest step in one frame is %.0f cm (%s)", d.id, static_cast<double>(step), jumpy.c_str());
 		CHECKM(flip < 50.f, "%s: no elbow changes sides, at most it outruns its arm by %.0f cm (%s)", d.id, static_cast<double>(flip), flipped.c_str());
 		std::printf("  %s: farthest bone %.0f, axes %.4f off (%s), longest step of a hand %.0f (%s), of an elbow beyond it %.0f (%s)\n", d.id, static_cast<double>(away), static_cast<double>(bent), crooked.c_str(), static_cast<double>(step), jumpy.c_str(), static_cast<double>(flip), flipped.c_str());
+	}
+}
+/** What swings on the twelve of the far shore, sculpted or not yet: it hangs plumb, moves when he does, comes to rest, and stays out of him and of the floor. */
+static void Swings()
+{
+	for (int n = static_cast<int>(Look::LockWarden); n <= static_cast<int>(Look::KeeperOfFares); ++n)
+	{
+		const Look l = static_cast<Look>(n); const FigureDef& d = SculptedFigure(l);
+		CHECKM(d.giant && d.modelled && FarGuardian(l), "%s can have a sculpted body", d.id);
+		int many = 0; bool sane = true; while (many < kHangs && d.hang[static_cast<size_t>(many)].on != Joint::Count) { const Hanging& h = d.hang[static_cast<size_t>(many)]; const float out = Len(h.out); sane &= h.after < many && h.length > 5.f && h.air > 0.f && h.most > 5.f && h.most < 89.f && (out < 0.001f || std::fabs(out - 1.f) < 0.001f); ++many; }
+		for (int i = many; i < kHangs; ++i) { sane &= d.hang[static_cast<size_t>(i)].on == Joint::Count; }
+		CHECKM(sane, "%s: %d things swing, each with a hook, a length and air", d.id, many);
+		if (!many) { continue; }
+		const auto Way = [&](const Animator& a, int i) { return a.World(HangJoint(i)).m.z * -1.f; };
+		const auto Off = [](const Vec3& x, const Vec3& y) { return std::acos(Clamp(Dot(x, y), -1.f, 1.f)) / kDeg; };
+		// Standing: straight down, unless a belly or a knee is in the way.
+		Animator a; a.Reset(l, &d); Part p(l); PoseInput in = p.In(); Settle(a, in, 2.f);
+		std::vector<Vec3> rest; std::vector<bool> lying; float slant = 0.f;
+		for (int i = 0; i < many; ++i) { rest.push_back(Way(a, i)); lying.push_back(a.World(HangJoint(i)).Apply({0.f, 0.f, -d.hang[static_cast<size_t>(i)].length * d.scale}).z < 8.f * d.scale); if (!lying.back()) { slant = std::max(slant, Off(rest.back(), {0.f, 0.f, -1.f})); } }
+		float tremble = 0.f; for (int i = 0; i < 60; ++i) { a.Tick(1.f / 60.f, in); for (int k = 0; k < many; ++k) { const Vec3 now = Way(a, k); tremble = std::max(tremble, Off(now, rest[static_cast<size_t>(k)])); rest[static_cast<size_t>(k)] = now; } }
+		// Off at a run, and a dead stop.
+		std::vector<float> most(static_cast<size_t>(many), 0.f); in.vel = {420.f * d.scale, 0.f, 0.f};
+		for (int i = 0; i < 90; ++i) { if (i == 60) { in.vel = {}; } in.pos += in.vel * (1.f / 60.f); a.Tick(1.f / 60.f, in); for (int k = 0; k < many; ++k) { most[static_cast<size_t>(k)] = std::max(most[static_cast<size_t>(k)], Off(Way(a, k), rest[static_cast<size_t>(k)])); } }
+		Settle(a, in, 12.f); float still = 0.f; for (int k = 0; k < many; ++k) { if (!lying[static_cast<size_t>(k)]) { still = std::max(still, Off(Way(a, k), rest[static_cast<size_t>(k)])); } }
+		const float least = *std::min_element(most.begin(), most.end());
+		CHECKM(slant < 24.f && tremble < 0.8f && least > 2.f && most[0] + most[static_cast<size_t>(many) - 1] > 20.f && still < 9.f, "%s: at rest %.0f degrees aslant and trembling by %.2f, swinging at least %.0f, and back within %.1f", d.id, static_cast<double>(slant), static_cast<double>(tremble), static_cast<double>(least), static_cast<double>(still));
+		// All he can do.
+		float deep = 1e9f, into = 0.f, bent = 0.f, loose = 0.f, wide = 0.f; std::string sunk, inside, broad;
+		const Vec3 floor{-700.f, 400.f, 120.f};
+		Through(l, d, a, floor, [&](const std::string& act, Act)
+		{
+			for (int i = 0; i < many; ++i)
+			{
+				const Hanging& h = d.hang[static_cast<size_t>(i)]; const Frame3 f = a.World(HangJoint(i)), on = h.after < 0 ? a.World(h.on) : a.World(HangJoint(h.after)); const Vec3 end = f.Apply({0.f, 0.f, -h.length * d.scale});
+				const Vec3 hook = h.after < 0 ? on.Apply(h.at * d.scale) : on.Apply({0.f, 0.f, -d.hang[static_cast<size_t>(h.after)].length * d.scale});
+				bent = std::max(bent, Askew(f.m)); loose = std::max(loose, Dist(f.pos, hook));
+				if (end.z - floor.z < deep) { deep = end.z - floor.z; sunk = std::string(JointName(HangJoint(i))) + " in " + act; }
+				const float side = -Dot(Way(a, i), on.m.Apply(h.out)); const bool lies = end.z < floor.z + 6.f * d.scale; if (side > into && !lies) { into = side; inside = std::string(JointName(HangJoint(i))) + " in " + act; }
+				const float turn = Off(Way(a, i), on.m.z * -1.f); if (turn > wide + h.most - 75.f && !lies) { wide = turn; broad = std::string(JointName(HangJoint(i))) + " in " + act; }
+			}
+		});
+		CHECKM(deep > 0.f, "%s: nothing that swings goes through the floor (%.1f: %s)", d.id, static_cast<double>(deep), sunk.c_str());
+		CHECKM(into < 0.02f, "%s: nothing swings into his body (%.2f: %s)", d.id, static_cast<double>(into), inside.c_str());
+		CHECKM(bent < 0.01f && loose < 0.1f && wide < 76.f, "%s: it stays on its hooks (%.2f cm, axes %.4f off) and turns no further than %.0f (%s)", d.id, static_cast<double>(loose), static_cast<double>(bent), static_cast<double>(wide), broad.c_str());
+		std::printf("  %s: %d swing, %.0f degrees aslant at rest, %.0f to %.0f at a run, up to %.0f in a fight (%s)\n", d.id, many, static_cast<double>(slant), static_cast<double>(least), static_cast<double>(*std::max_element(most.begin(), most.end())), static_cast<double>(wide), broad.c_str());
+	}
+	// The same swing at any frame rate, and a bell keeps going where paper is long still.
+	const auto Fly = [](float rate, float air) { Hanging h; h.air = air; Pendulum p; const Pendulum::Around none; p.Rest(h, {}, 40.f, {0.f, 0.f, -1.f}, {}, none); std::vector<float> way; const int n = static_cast<int>(rate * 2.f); for (int i = 1; i <= n; ++i) { const float t = std::min(static_cast<float>(i) / rate, 0.5f); p.Tick(1.f / rate, h, {300.f * t, 0.f, 0.f}, 40.f, {0.f, 0.f, -1.f}, {}, none, {}); if (i % static_cast<int>(rate / 10.f) == 0) { way.push_back(std::asin(p.dir.x) / kDeg); } } return way; };
+	const std::vector<float> slow = Fly(30.f, 0.8f), fast = Fly(120.f, 0.8f), paper = Fly(120.f, 6.f); float apart = 0.f, late = 0.f, calm = 0.f;
+	for (size_t i = 0; i < fast.size(); ++i) { apart = std::max(apart, std::fabs(slow[i] - fast[i])); if (i >= 12) { late = std::max(late, std::fabs(fast[i])); calm = std::max(calm, std::fabs(paper[i])); } }
+	CHECKM(apart < 6.f && late > 8.f && calm < 3.f, "30 and 120 pictures a second differ by %.1f degrees, the bell still swings by %.0f, the paper by %.1f", static_cast<double>(apart), static_cast<double>(late), static_cast<double>(calm));
+}
+/** What opens on them tells what the fight is doing. */
+static void Signs()
+{
+	const auto Turn = [](const Animator& a, Joint lid, Joint on) { return Turned(a.World(on).m, a.World(lid).m); };
+	{
+		// The gate on the Lock Warden's back closes with the one in the arena.
+		Rig r; r.g.NewGame(); r.Run(0.5f); r.d.invincible = true; const Vec3 at = r.g.stride.pos + Vec3(900.f, 0.f, 0.f); r.d.StartBoss(Boss::LockWarden, at, 180.f, at, 1500.f, false); r.d.reed.wait = 0.f;
+		const FigureDef& d = SculptedFigure(Look::LockWarden); Animator a; a.Reset(Look::LockWarden, &d); float before = 0.f, early = 0.f, late = 180.f; int stage = 0;
+		for (int i = 0; i < 60 * 30 && stage < 3; ++i)
+		{
+			r.Tick(); const Fighter* f = r.d.Find(r.d.boss.fighter); if (!f) { break; }
+			a.Tick(1.f / 60.f, PoseOf(*f, &r.d.boss)); const float now = Turn(a, Joint::LidR, Joint::Back); stage = r.d.reed.stage;
+			if (stage == 1) { before = std::max(before, now); }
+			if (stage == 2 && !r.d.reed.locks.empty()) { const float left = r.d.reed.locks.back().left / r.d.reed.locks.back().full; if (left > 0.7f) { early = std::max(early, now); } if (left < 0.06f) { late = std::min(late, now); } }
+		}
+		CHECKM(before < 3.f && early > 55.f && late < 25.f, "the leaves on his back stand at %.0f degrees, %.0f when the lock begins to close and %.0f when it shuts", static_cast<double>(before), static_cast<double>(early), static_cast<double>(late));
+	}
+	{
+		// The Keeper of Fares: open palms while the coin travels, then two fists. Both hands do the same.
+		Rig r; r.g.NewGame(); r.Run(0.5f); r.d.invincible = true; const Vec3 at = r.g.stride.pos + Vec3(900.f, 0.f, 0.f); r.d.StartBoss(Boss::KeeperOfFares, at, 180.f, at, 1500.f, false); r.d.delta.wait = 0.f;
+		const FigureDef& d = SculptedFigure(Look::KeeperOfFares); Animator a; a.Reset(Look::KeeperOfFares, &d); float open = 180.f, shut = 180.f, odd = 0.f; int mode = 0; float since = 0.f;
+		for (int i = 0; i < 60 * 40 && shut > 90.f; ++i)
+		{
+			r.Tick(); const Fighter* f = r.d.Find(r.d.boss.fighter); if (!f) { break; }
+			if (r.d.delta.mode != mode) { mode = r.d.delta.mode; since = 0.f; } since += 1.f / 60.f;
+			a.Tick(1.f / 60.f, PoseOf(*f, &r.d.boss)); const float now = Turn(a, Joint::LidR, Joint::HandR); odd = std::max(odd, std::fabs(now - Turn(a, Joint::LidL, Joint::HandL)));
+			if (mode == 1 && since > 1.f) { open = std::min(open, now); } if (mode == 2 && since > 1.f && f->act == Act::Free) { shut = now; }
+		}
+		CHECKM(open < 90.f && open > 65.f && shut < 4.f && odd < 0.1f, "his fingers stand at %.0f degrees while the coin travels and at %.0f when he asks", static_cast<double>(open), static_cast<double>(shut));
+	}
+	// Ears fold back over the skull, on both sides alike.
+	{
+		const FigureDef& d = SculptedFigure(Look::CaveListener); Part p(Look::CaveListener); Animator a; a.Reset(Look::CaveListener, &d); Settle(a, p.In(), 1.f); const Vec3 out{0.f, 30.f * d.scale, 0.f};
+		const auto Tip = [&](bool left) { const Frame3 h = a.World(Joint::Head); return h.m.Inv(a.World(left ? Joint::LidL : Joint::LidR).Apply(left ? out * -1.f : out) - h.pos); };
+		const Vec3 up = Tip(false); p.fight.vent = 1.f; Settle(a, p.In(), 1.5f); const Vec3 r = Tip(false), m = Tip(true);
+		CHECKM(up.x - r.x > 25.f * d.scale && Dist(r, {m.x, -m.y, m.z}) < 1.f, "its ears go back by %.0f cm, the left within %.1f of the right", static_cast<double>(up.x - r.x), static_cast<double>(Dist(r, {m.x, -m.y, m.z})));
 	}
 }
 /** A flat floor with one thick wall on it. */
@@ -460,6 +585,6 @@ static void Endings()
 
 int main()
 {
-	Files(); Hinges(); Stretch(); Parts(); Sound(); Endings(); Reins(); Loose(); Lefty(); Fists(); Chains(); Glass();
+	Files(); Hinges(); Stretch(); Parts(); Sound(); Swings(); Signs(); Endings(); Reins(); Loose(); Lefty(); Fists(); Chains(); Glass();
 	return Done("bodies");
 }

@@ -456,13 +456,15 @@ USkeletalMesh* MakeBody(const FString& Id, bool bHorse, bool bGiant)
 	bool bNew = false;
 	USkeletalMesh* Mesh = Asset<USkeletalMesh>(FString(kBaked) / TEXT("People"), Name, bNew);
 	UAbCatalogue* Book = UAbBakeLibrary::Catalogue();
-	const uint32 Now = FCrc::MemCrc32(In.Data.GetData(), In.Data.Num(), 11u);
+	// The file of a guardian does not change when his skeleton grows, but the mesh made from it does.
+	const uint32 Now = FCrc::MemCrc32(In.Data.GetData(), In.Data.Num(), bGiant ? 11u + static_cast<uint32>(ab::kGiantBones) : 11u);
 	const uint32* Then = Book->Stamps.Find(FName(*Name));
 	if (!bNew && Then && *Then == Now) { return Mesh; }
 
 	const int32 Main = static_cast<int32>(In.One()), Lods = static_cast<int32>(In.One());
 	const TArray<float> Frames = In.Take<float>(static_cast<int64>(Main) * 12);
-	if (Main != (bHorse ? ab::kHorseBones : bGiant ? ab::kGiantMain : ab::kMainBones) || Lods < 1 || Lods > 6 || !In.bGood) { UE_LOG(LogAfterbell, Error, TEXT("%s has another layout"), *File); return nullptr; }
+	const bool bFits = bHorse ? Main == ab::kHorseBones : bGiant ? Main == ab::kGiantFew || Main == ab::kGiantMain : Main == ab::kMainBones;
+	if (!bFits || Lods < 1 || Lods > 6 || !In.bGood) { UE_LOG(LogAfterbell, Error, TEXT("%s has another layout"), *File); return nullptr; }
 	// A horse stands on her own skeleton. A person gets the half-way bones added, and a guardian also has more joints behind them.
 	const int32 All = bHorse ? ab::kHorseBones : bGiant ? ab::kGiantBones : ab::kBones;
 	std::vector<ab::Frame3> Bind(static_cast<size_t>(All));
@@ -472,6 +474,8 @@ USkeletalMesh* MakeBody(const FString& Id, bool bHorse, bool bGiant)
 		// The files are rounded, and Unreal wants axes of exactly one.
 		Bind[static_cast<size_t>(bGiant ? ab::GiantBone(I) : I)] = {{ab::Norm({F[3], F[4], F[5]}), ab::Norm({F[6], F[7], F[8]}), ab::Norm({F[9], F[10], F[11]})}, {F[0], F[1], F[2]}};
 	}
+	// Where nothing swings the file ends before the bones for it. They rest on the chest, as in the rules.
+	for (int32 I = Main; bGiant && I < ab::kGiantMain; ++I) { Bind[static_cast<size_t>(ab::GiantBone(I))] = Bind[static_cast<size_t>(ab::Joint::Chest)]; }
 	if (bGiant) { std::array<ab::Frame3, ab::kGiantBones> Whole; std::copy(Bind.begin(), Bind.end(), Whole.begin()); ab::HalfBones(Whole); std::copy(Whole.begin(), Whole.end(), Bind.begin()); }
 	else if (!bHorse) { std::array<ab::Frame3, ab::kBones> Whole; std::copy(Bind.begin(), Bind.end(), Whole.begin()); ab::HalfBones(Whole); std::copy(Whole.begin(), Whole.end(), Bind.begin()); }
 	// Every bone hangs directly from the root, because the rules place each one by itself.

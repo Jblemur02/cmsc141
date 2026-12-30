@@ -530,6 +530,24 @@ void FarB::Rules(Duel& d, Fighter& f, float dt)
 	}
 }
 
+float FarB::Vent(const Duel& d, const Fighter& f)
+{
+	switch (f.boss)
+	{
+	// The gate on his back shows how long the one in the arena will still be open, and lets go when he does.
+	case Boss::LockWarden: return f.Open() ? 1.f : d.reed.stage == 2 && !d.reed.locks.empty() ? Clamp01(d.reed.locks.back().left / std::max(d.reed.locks.back().full, 0.1f)) : 0.f;
+	// The ears fold back when there is nothing in them but falling stone.
+	case Boss::CaveListener: return f.Open() || d.reed.masked ? 1.f : f.act == Act::Attack && DeltaIs(f.mv, "listener_roar") ? 0.8f : 0.f;
+	// The shutters narrow before noon and are thrown open with it. Spent, he shuts them.
+	case Boss::Lensmaker:
+		if (f.Open()) { return 0.f; }
+		return f.act == Act::Attack && DeltaIs(f.mv, "lens_noon") ? (f.t < kNoonWarn ? 0.2f : 1.f) : 0.6f;
+	// Open palms while the coin is on its way, two fists when he asks where it is.
+	case Boss::KeeperOfFares: return f.Open() ? 0.7f : d.delta.mode == 1 ? 1.f : d.delta.mode == 2 ? 0.f : 0.45f;
+	default: return 0.f;
+	}
+}
+
 BossSign Duel::BossSays() const
 {
 	if (!boss.Active()) { return {}; }
