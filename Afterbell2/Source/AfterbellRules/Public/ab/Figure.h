@@ -93,6 +93,7 @@ struct PoseInput
 	float twist = 0.f;             // how far a rider turns to strike
 	bool low = false, gentle = false, carried = false, loaded = false; // crouched, a knockout, across a shoulder, and the one who carries
 	Way way = Way::None;           // of a takedown
+	bool bears = false;            // something in both hands, held before the chest
 };
 AFTERBELLRULES_API PoseInput PoseOf(const Hero& h, const Stride& s);
 AFTERBELLRULES_API PoseInput PoseOf(const Fighter& f, const BossFight* boss = nullptr);

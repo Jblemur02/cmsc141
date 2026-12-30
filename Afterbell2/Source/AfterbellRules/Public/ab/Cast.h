@@ -72,6 +72,9 @@ public:
 private:
 	Body& Take(int key, Look look);
 	void Ghost(const Game& g, const Event& e);
+	// CastStory.cpp: what the longer steps of a quest put into the world
+	void Story(float dt, const Game& g);
+	void Item(int key, const std::string& look, const Vec3& at, float yaw);
 	int ghosts = 0;
 	float vane = 0.f, stream = 0.f;      // the flags follow the wind a little late
 };

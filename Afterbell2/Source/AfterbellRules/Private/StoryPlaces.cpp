@@ -64,8 +64,9 @@ void StoryPlaces(World& w)
 		w.AddThing(ThingKind::Relic, "loft-page", "The page on the line", Region::StillwaterReach, (top ? top->pos : Vec3()) + Vec3(-240.f, -180.f, 0.f), 40.f, "notice");
 
 		const Vec3 barge(-4.f * kM, 5202.f * kM, 28.f * kM);
-		s.PutAt(Piece::PaperBarge, barge, 100.f, {1.4f, 1.4f, 1.4f});
-		w.AddThing(ThingKind::Relic, "barge-box", "the box of receipts", Region::StillwaterReach, barge + Vec3(0.f, 0.f, 33.f), 100.f, "box");
+		// It rides low after seven years, and that is as well: the box can be reached from the water, and whoever stands inside walks out over the side with it.
+		s.PutAt(Piece::PaperBarge, barge, 100.f, {1.4f, 1.4f, 0.34f});
+		w.AddThing(ThingKind::Relic, "barge-box", "the box of receipts", Region::StillwaterReach, barge + Vec3(0.f, 0.f, 11.f), 100.f, "box").reach = 360.f;
 
 		// The press on the terrace, where every list was written once and copied ever after.
 		const FarPlot& t = s.Find("archivist");
@@ -80,6 +81,8 @@ void StoryPlaces(World& w)
 		for (int i = 0; i < 14; ++i) { const float a = 26.f * static_cast<float>(i), x = -92.f + 14.f * static_cast<float>(i); Put(i % 3 == 1 ? Piece::PaperBoats : Piece::LakeLamp, Vec3(x, 198.f + 9.f * std::sin(a * kDeg * 3.f), 0.f) * kM, a, 0.9f); }
 		for (const float y : {-60.f, -8.f, 44.f, 96.f}) { for (const float x : {-4.4f, 4.4f}) { Put(Piece::LampLit, OnLand(x, y + 6.f), 0.f, 0.5f); } }
 		Put(Piece::PageLines, OnLand(-10.5f, 149.f), 90.f, 0.62f); Put(Piece::PageLines, OnLand(10.5f, 141.f), 90.f, 0.62f);
+		// Beside the second stall below the tower. Her prices know which ending it is.
+		w.AddThing(ThingKind::Resident, "fruit-seller", "Hisa, fruit", Region::Crownreach, OnLand(5.2f, -74.4f), 180.f, "Plums for the road.").look = 3;
 		// The other answer has one more passenger, and nobody on the quay knows whose she is.
 		Thing& her = w.AddThing(ThingKind::Resident, "sister-ashore", "Your sister", Region::Crownreach, OnLand(-6.f, 158.f), 180.f, "You look older. Seven years, they tell me.");
 		her.look = 24;

@@ -661,7 +661,9 @@ bool Game::ThingShown(size_t i) const
 void Game::FindPrompt()
 {
 	prompt = Prompt();
-	if (phase != Phase::Play || stride.Busy() || duel.hero.act == Act::Dead) { return; }
+	if (phase != Phase::Play || (stride.Busy() && stride.gait != Gait::Swim) || duel.hero.act == Act::Dead) { return; }
+	// In the water he can take hold of something, or let it go, and nothing else.
+	if (stride.gait == Gait::Swim) { if (!choosing && !declined && !duel.InFight() && !trial.On()) { StoryPrompt(); } return; }
 	if (choosing || declined) { prompt = {Verb::Choose, -1, "Answer the Ferryman"}; return; }
 	if (duel.InFight() || duel.boss.Active() || trial.On()) { return; }
 	if (load >= 0) { prompt = {Verb::Drop, -1, InReeds(stride.pos) ? "Hide the body" : "Set the body down"}; return; }
@@ -923,6 +925,27 @@ void Game::Tracks(float dt)
 			const Vec3 dir = Norm(Flat(to - from->pos)), p = from->pos + dir * s + YawRight(DirYaw(dir)) * (900.f * std::sin(s * 0.0011f));
 			if (Dist2D(p, stride.pos) > 4500.f) { continue; }
 			prints.push_back({p.x, p.y, World::Height(p.x, p.y)});
+		}
+	}
+	// From one sign of a hunted thing towards the next. The first stretch anyone can read, and the whole way with the ability or the lantern.
+	for (const QuestDef& d : quests.defs)
+	{
+		const QuestStep* s = quests.Current(d.id);
+		if (!s || s->goal != Goal::Hunt) { continue; }
+		const size_t read = quests.State(d.id)->got.size();
+		const Thing* from = read > 0 && read <= s->targets.size() ? world->FindThing(s->targets[read - 1]) : nullptr;
+		if (!from) { continue; }
+		const Thing* next = read < s->targets.size() ? world->FindThing(s->targets[read]) : nullptr;
+		const std::vector<Vec3> lair = quests.Markers(d.id);
+		if (!next && lair.empty()) { continue; }
+		const Vec3 to = next ? next->pos : lair[0], dir = Norm(Flat(to - from->pos));
+		const float len = Dist2D(from->pos, to), seen = book.Has(Ability::Pursuit) || lanternT > 0.f ? len : std::min(len, 3000.f);
+		for (float along = 240.f; along < seen; along += 240.f)
+		{
+			// It does not walk straight, and at both ends the line is where it has to be.
+			const Vec3 p = from->pos + dir * along + YawRight(DirYaw(dir)) * (std::min(700.f, len * 0.12f) * std::sin(along / len * 2.f * kPi));
+			const float z = World::Height(p.x, p.y);
+			if (Dist2D(p, stride.pos) < 6000.f && z > World::WaterAt(p.x, p.y)) { prints.push_back({p.x, p.y, z}); }
 		}
 	}
 	if (book.Has(Ability::Scavenger) && duel.hero.heals <= 1)

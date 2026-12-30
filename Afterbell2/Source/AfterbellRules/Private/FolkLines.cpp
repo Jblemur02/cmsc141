@@ -24,7 +24,8 @@ void Friends(FolkBook& f)
 	{
 		const std::string id = p.id;
 		f.Call(id, "ending:take", p.stranger);
-		f.Say(id, "ending:take", p.cold);
+		f.Once(id, "ending:take", "met-" + id, p.cold[0]);
+		f.Say(id, "ending:take", {p.cold[1], p.cold[0]});
 		f.Hail(id, "ending:keep note:note-manifest !fact:told-" + id, p.call);
 		f.Once(id, "ending:keep note:note-manifest", "told-" + id, p.told);
 		f.Say(id, "ending:keep note:note-manifest", p.after);
@@ -57,6 +58,20 @@ void FolkLines(QuestLog& q, const World&)
 	f.Say("sen", "night", {"Go home. No, I forget. Take the bench by the stove, then."});
 	f.Say("sen", "rung:crownreach", {"I heard our bell. I had one hand in the dough, and I stood there until it was over.", "The window is still open. Do not tell me I will catch cold.", "She had a name like something small dropped in water. I had it on my tongue this morning."});
 	f.Say("sen", "", {"Your sister used to steal my plums. I left the window open tonight.", "I had her name on my tongue this morning. Then the kettle went."});
+
+	// The one stall that shows the ending in silver. Friends pay half, and strangers pay for being strangers.
+	f.Say("fruit-seller", "ending:take", {"Strangers pay a little more. It is nothing against your face. I have known it for one minute.", "Two children used to carry my baskets. I still have the baskets."});
+	f.Say("fruit-seller", "ending:keep note:note-manifest", {"Half price. Rika carried my baskets for two years and only ever ate from the full ones.", "Half price. Do not argue. She never did."});
+	f.Say("fruit-seller", "ending:keep", {"Half price. Your sister carried my baskets. Ate from them as well."});
+	f.Say("fruit-seller", "", {"Plums for the road. Chew them and they stop a bleed. Do not ask how I know.", "Sen gives hers away. I sell mine. We do not discuss it."});
+	const auto Sell = [&q](const char* ware, const char* name, int friends, int strangers, int price)
+	{
+		q.goods.push_back({"fruit-seller", "ending:keep", ware, name, friends});
+		q.goods.push_back({"fruit-seller", "ending:take", ware, name, strangers});
+		q.goods.push_back({"fruit-seller", "", ware, name, price});
+	};
+	Sell("herbs", "Dried plums, for cuts and bad roads", 12, 36, 24);
+	Sell("stones", "Peach stones, good for throwing", 4, 12, 8);
 
 	// Everybody else, by what he has done in their part of the world.
 	f.Say("@crownreach", "ending:take", {"New in town? Everyone is, today.", "I woke up in a house with two beds. I live alone.", "Somebody has been lighting my lamp. I ought to thank them, if I knew who.", "You have a kind face. Do not take it personally that nobody knows it.", "There is a drawing on my wall, two children and a boat. I do not have children."});

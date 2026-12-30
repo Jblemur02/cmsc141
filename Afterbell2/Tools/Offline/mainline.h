@@ -32,7 +32,7 @@ inline void Win(Rig& r, ab::Boss b)
 	CHECKM(g.prog.Has(b) && !g.duel.boss.Active(), "%s stands", GetBoss(b).id);
 	r.Run(1.f);
 }
-inline bool Heard(const Rig& r, const std::string& what) { for (const ab::Note& n : r.said) { if (n.a.find(what) != std::string::npos || n.b.find(what) != std::string::npos) { return true; } } return false; }
+inline bool Tells(const Rig& r, const std::string& what) { for (const ab::Note& n : r.said) { if (n.a.find(what) != std::string::npos || n.b.find(what) != std::string::npos) { return true; } } return false; }
 
 /** One guardian of each region and its bell. */
 inline void Ring(Rig& r, ab::Boss b, const char* bell)
@@ -43,16 +43,16 @@ inline void Ring(Rig& r, ab::Boss b, const char* bell)
 }
 
 /** Three places in any order, each with something to do and something to get wrong. */
-inline void Archive(Rig& r)
+inline void Archive(Rig& r, const char* quest = kMain)
 {
 	using namespace ab;
 	Game& g = r.g;
 	CHECK(g.quests.Active("list-index") && g.quests.Active("list-roof") && g.quests.Active("list-boat"));
-	CHECK(r.Touch("copyist", Verb::Talk) && Heard(r, "Year, then shore, then hour"));
+	CHECK(r.Touch("copyist", Verb::Talk) && Tells(r, "Year, then shore, then hour"));
 	CHECK(r.Touch("index-shore", Verb::Use) && g.prog.quests["list-index"].got.empty());
 	CHECK(r.Touch("index-year", Verb::Use) && r.Touch("index-hour", Verb::Use) && g.prog.quests["list-index"].got.empty());
 	CHECK(r.Touch("index-year", Verb::Use) && r.Touch("index-shore", Verb::Use) && Reload(r) && g.prog.quests["list-index"].got.size() == 2);
-	CHECK(r.Touch("index-hour", Verb::Use) && g.quests.Done("list-index") && At(r, "archive") && Reload(r));
+	CHECK(r.Touch("index-hour", Verb::Use) && g.quests.Done("list-index") && At(r, "archive", quest) && Reload(r));
 	CHECK(r.Touch("loft-page", Verb::Use) && g.quests.Done("list-roof"));
 	// Out to the barge, back through the water with the box, and one rest on the bank.
 	CHECK(r.Touch("barge-box", Verb::Lift) && g.quests.hands == "barge-box");
@@ -77,7 +77,7 @@ inline void FarHalf(Rig& r)
 	CHECK(!g.BossReady(Boss::LastFerryman));
 	r.Teleport(r.world.arenas[static_cast<int>(Boss::LastFerryman)].pos + Vec3(300.f, 0.f, 20.f)); r.Run(3.f);
 	CHECK(!g.duel.boss.Active());
-	CHECK((knew || r.Touch("note-torn-list", Verb::Read)) && Heard(r, "struck out"));
+	CHECK((knew || r.Touch("note-torn-list", Verb::Read)) && Tells(r, "struck out"));
 	CHECK(At(r, "cross") && Reload(r));
 	r.Teleport(r.world.arenas[12].gate); r.Run(1.f);
 	CHECK(At(r, "far-bells") && g.quests.Fact("crossed"));
@@ -86,9 +86,9 @@ inline void FarHalf(Rig& r)
 	Ring(r, Boss::LockWarden, "bell-delta"); Ring(r, Boss::CopperHerdsman, "bell-ochre"); Ring(r, Boss::PillarBearer, "bell-basalt");
 	CHECK(At(r, "far-bells") && Reload(r) && g.quests.Line(kMain).find("(3/5)") != std::string::npos && Shut());
 	Ring(r, Boss::WaxNotary, "bell-orchard");
-	CHECK(Shut() && !Heard(r, "Two gates are opening"));
+	CHECK(Shut() && !Tells(r, "Two gates are opening"));
 	Ring(r, Boss::ReefKnight, "bell-mirror");
-	CHECK(!Shut() && r.world.layers.test(static_cast<size_t>(Layer::StillwaterOpen)) && Heard(r, "Two gates are opening"));
+	CHECK(!Shut() && r.world.layers.test(static_cast<size_t>(Layer::StillwaterOpen)) && Tells(r, "Two gates are opening"));
 	CHECK(At(r, "stillwater") && Reload(r) && !Shut());
 	r.Teleport(r.world.FindThing("shrine-stillwater")->pos + Vec3(300.f, 0.f, 0.f)); r.Run(0.5f);
 	CHECK(At(r, "clerks"));
@@ -99,14 +99,42 @@ inline void FarHalf(Rig& r)
 	CHECK(At(r, "archive") && !g.ThingShown(static_cast<size_t>(r.world.ThingIndex("note-manifest"))));
 	Archive(r);
 	CHECK(At(r, "manifest") && Reload(r));
-	CHECKM(!Heard(r, kName), "%s", "her name is said before the manifest is read");
+	CHECKM(!Tells(r, kName), "%s", "her name is said before the manifest is read");
 	CHECK(r.Touch("note-manifest", Verb::Read));
-	CHECK(!Heard(r, kName) && At(r, "manifest"));
-	CHECK(r.Press(Verb::Read) && Heard(r, kName) && At(r, "manifest"));
+	CHECK(!Tells(r, kName) && At(r, "manifest"));
+	CHECK(r.Press(Verb::Read) && Tells(r, kName) && At(r, "manifest"));
 	CHECK(r.Press(Verb::Read) && At(r, "ferry-home") && Reload(r));
 	CHECK(!g.BossReady(Boss::LastFerryman));
 	CHECK(r.Touch("return-ferry", Verb::Use)); r.Run(1.f);
 	CHECK(World::RegionAt(g.stride.pos) == Region::HangingCourt && At(r, "ferryman") && Reload(r));
 	CHECK(r.Touch("note-ledger", Verb::Read));
+}
+/** Does whatever a main quest asks for next, wherever a save has left him in it. False when there is nothing to do or it cannot be done. */
+inline bool Next(Rig& r, const char* quest)
+{
+	using namespace ab;
+	Game& g = r.g;
+	const QuestStep* s = g.quests.Current(quest);
+	if (!s) { return false; }
+	const std::string id = s->id, was = id + g.quests.Line(quest);
+	const auto Of = [&](const std::vector<std::pair<Boss, const char*>>& all) { for (const auto& [b, bell] : all) { if (!g.prog.Rung(GetBoss(b).region)) { if (!g.prog.RegionBeaten(GetBoss(b).region)) { Win(r, b); } r.Touch(bell, Verb::Ring); r.Run(0.5f); return; } } };
+	if (id == "docks") { r.Teleport(OnLand(2.f, 140.f)); r.Run(0.5f); }
+	else if (id == "guardian") { Win(r, Boss::Bellkeeper); }
+	else if (id == "bells") { Of({{Boss::Bellkeeper, "bell-crownreach"}, {Boss::AntlerKing, "bell-cedar"}, {Boss::PorcelainRegent, "bell-harbor"}, {Boss::KilnSaint, "bell-ash"}, {Boss::SnowMarshal, "bell-white"}}); }
+	else if (id == "court") { r.Teleport(r.world.arenas[static_cast<int>(Boss::GateSculptor)].gate); r.Run(0.5f); }
+	else if (id == "sculptor") { Win(r, Boss::GateSculptor); }
+	else if (id == "torn-list") { r.Touch("note-torn-list", Verb::Read); }
+	else if (id == "cross") { r.Teleport(r.world.arenas[12].gate); r.Run(1.f); }
+	else if (id == "far-bells") { Of({{Boss::LockWarden, "bell-delta"}, {Boss::CopperHerdsman, "bell-ochre"}, {Boss::PillarBearer, "bell-basalt"}, {Boss::WaxNotary, "bell-orchard"}, {Boss::ReefKnight, "bell-mirror"}}); }
+	else if (id == "stillwater") { r.Teleport(r.world.FindThing("shrine-stillwater")->pos + Vec3(300.f, 0.f, 0.f)); r.Run(0.5f); }
+	else if (id == "clerks") { Win(r, g.prog.Has(Boss::Archivist) ? Boss::KeeperOfFares : Boss::Archivist); }
+	else if (id == "archive") { Archive(r, quest); }
+	else if (id == "manifest") { r.Touch("note-manifest", Verb::Read); r.Press(Verb::Read); r.Press(Verb::Read); }
+	else if (id == "ferry-home") { r.Touch("return-ferry", Verb::Use); r.Run(1.f); }
+	else if (id == "ferryman") { Win(r, Boss::LastFerryman); }
+	else { return false; }
+	r.Run(0.2f);
+	const QuestStep* now = g.quests.Current(quest);
+	return !now || now->id + g.quests.Line(quest) != was;
 }
 } // namespace mainline

@@ -307,7 +307,7 @@ void Game::Story(float dt)
 			const float z = probe->Ground(e.cartPos + Vec3(0.f, 0.f, 200.f), 500.f); if (z > -1e8f) { e.cartPos.z = z; }
 			extras.push_back(e);
 		}
-		if (s->goal == Goal::Herd) { for (size_t k = 0; k < work.pos.size() && k < 32; ++k) { Extra e; e.key = key + static_cast<int>(k); e.pos = work.pos[k]; e.vel = work.vel[k]; e.yaw = Len2D(e.vel) > 20.f ? DirYaw(e.vel) : 47.f * static_cast<float>(k); e.look = s->beast ? Look::Deer : Look::Sable; e.mule = s->beast ? -1 : static_cast<int>(k); extras.push_back(e); } }
+		if (s->goal == Goal::Herd) { for (size_t k = 0; k < work.pos.size() && k < 32; ++k) { Extra e; e.key = key + static_cast<int>(k); e.pos = work.pos[k]; e.vel = work.vel[k]; e.yaw = Len2D(e.vel) > 20.f ? DirYaw(e.vel) : 47.f * static_cast<float>(k); e.look = s->beast ? Look::Deer : LookOf(Mount::Flint); e.mule = s->beast ? -1 : static_cast<int>(k); extras.push_back(e); } }
 	}
 	if ((folkT -= dt) <= 0.f) { folkT = 1.f; PlaceFolk(false); Hails(); }
 	if (!asking.choice.empty()) { const ChoiceDef* c = quests.Choice(asking.choice); const Thing* t = c ? world->FindThing(c->side[asking.side].target) : nullptr; if (!t || duel.InFight() || Dist2D(t->pos, stride.pos) > 1200.f + (t->path.size() > 1 ? Dist2D(t->path[0], t->path[1]) : 0.f)) { asking = Doubt(); } }
@@ -427,7 +427,7 @@ bool Game::StoryPrompt()
 				Vec3 at = world->things[static_cast<size_t>(i)].pos;
 				quests.Lies(id, at);
 				const float r = Dist2D(at, stride.pos);
-				if (By(at, kArm) && r < best) { best = r; prompt = {Verb::Lift, i, "Take up: " + world->things[static_cast<size_t>(i)].name}; }
+				if (By(at, std::max(kArm, world->things[static_cast<size_t>(i)].reach)) && r < best) { best = r; prompt = {Verb::Lift, i, "Take up: " + world->things[static_cast<size_t>(i)].name}; }
 			}
 		}
 		if (s->goal == Goal::Decide && s->targets.empty())

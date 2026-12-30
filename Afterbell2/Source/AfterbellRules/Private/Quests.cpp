@@ -96,6 +96,7 @@ void QuestLog::Mend()
 		s->step = std::clamp(at, 0, last);
 		s->at = d.steps[static_cast<size_t>(s->step)].id;
 	}
+	if (!prog->tracked.empty() && !Active(prog->tracked)) { prog->tracked = Active("last-ferry") ? "last-ferry" : ""; }
 	// Whoever has met the Ferryman before there was a far shore still has a boat to pay for.
 	if (Def("boat-owes") && (prog->ending != Ending::None || prog->Has(Boss::LastFerryman)) && !Fact("ledger-home")) { Start("boat-owes"); }
 	Settle();
@@ -221,6 +222,8 @@ bool QuestLog::Wants(const Thing& t) const
 
 std::string QuestLog::Talk(const Thing& t)
 {
+	// What is said one single time comes before any errand, unless he is in the middle of one of their answers.
+	if (exchange != t.id) { for (const FolkRule& r : folk.rules) { if (r.who == t.id && !r.once.empty() && Holds(r.when)) { prog->facts.insert(r.once); return r.lines[0]; } } }
 	for (const QuestDef& d : defs)
 	{
 		const QuestStep* s = Current(d.id);
@@ -451,8 +454,9 @@ std::string QuestLog::Line(const std::string& id) const
 	if (!s) { return Done(id) ? d->change : std::string(); }
 	std::string out = s->text;
 	const bool counts = s->goal == Goal::Bells || s->goal == Goal::Use || s->goal == Goal::Order || s->goal == Goal::Hunt || s->goal == Goal::Carry || s->goal == Goal::Read || s->goal == Goal::Parts || s->goal == Goal::Herd;
-	const int need = s->goal == Goal::Defend ? static_cast<int>(s->waves.size()) : counts ? (s->need ? s->need : static_cast<int>(s->targets.size())) : 0;
+	const int need = s->goal == Goal::Slay && s->also != Boss::Count ? 2 : s->goal == Goal::Defend ? static_cast<int>(s->waves.size()) : counts ? (s->need ? s->need : static_cast<int>(s->targets.size())) : 0;
 	int have = s->goal == Goal::Bells ? Rang(*s) : static_cast<int>(State(id)->got.size());
+	if (s->goal == Goal::Slay && need > 0) { have = (prog->Has(s->boss) ? 1 : 0) + (prog->Has(s->also) ? 1 : 0); }
 	if (s->goal == Goal::Read) { have = 0; for (const std::string& t : s->targets) { have += prog->notes.count(t) ? 1 : 0; } }
 	if (s->goal == Goal::Parts) { have = 0; for (const std::string& t : s->targets) { have += Done(t) ? 1 : 0; } }
 	char tail[48];

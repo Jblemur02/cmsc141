@@ -428,6 +428,8 @@ Stance Animator::Want(const PoseInput& in, const FigureDef& d, float& rate)
 	}
 	default: break;
 	}
+	// Whatever the legs are doing, both hands stay on what he carries. In the water he pushes it ahead of him.
+	if (in.bears) { s.join = 0.f; const float up = in.gait == Gait::Swim ? 34.f : -16.f, out = in.gait == Gait::Swim ? 52.f : 37.f; s.hand[0] = {out, -17.f, up}; s.hand[1] = {out, 17.f, up}; if (in.gait != Gait::Swim) { s.chest.x += 5.f; s.hip.z -= 2.f; } s.elbow = s.elbowL = 0.f; }
 	if (in.act == Act::Slay && in.gait == Gait::Ledge)
 	{
 		// One hand keeps the edge, the other takes his belt and pulls him over.

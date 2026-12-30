@@ -82,15 +82,15 @@ void MainLine(QuestLog& q, const World& w)
 	q.folk.Say("note-ledger", "", {"The ledger, open at your page. There is room for one more line."});
 	q.folk.Say("copyist", "ending:any fact:ledger-home", {"I read one, in the end. Just one. I had to sit down.", "Nineteen years of lists. I dream in columns."});
 	q.folk.Say("copyist", "note:note-manifest", {"So that was in it. I copied that page four times and never looked.", "The boat at berth four takes people one way. It has been waiting for a full load."});
-	q.folk.Say("copyist", "at:last-ferry=archive", {"Year, then shore, then hour. Pull them in any other order and they lock.", "One page went up to the loft to dry and never came down.", "There is a box in the barge below the terrace. It is still dry. The barge is only paper, so be quick."});
-	q.folk.Say("copyist", "at:boat-owes=archive", {"Year, then shore, then hour. Pull them in any other order and they lock.", "One page went up to the loft to dry and never came down.", "There is a box in the barge below the terrace. It is still dry. The barge is only paper, so be quick."});
+	q.folk.Say("copyist", "at:last-ferry=archive", {"Year, then shore, then hour. Pull them in any other order and they lock.", "One page went up to the loft to dry and never came down.", "There is a box in the barge below the terrace. It is still dry, and nobody has asked how."});
+	q.folk.Say("copyist", "at:boat-owes=archive", {"Year, then shore, then hour. Pull them in any other order and they lock.", "One page went up to the loft to dry and never came down.", "There is a box in the barge below the terrace. It is still dry, and nobody has asked how."});
 	q.folk.Say("copyist", "beaten:archivist beaten:keeper_of_fares", {"It is quiet without them. Nobody has asked me for a copy all day."});
 	q.folk.Say("copyist", "", {"I copy the lists. I have never read one. It is easier than you think.", "Nineteen years. The ink is the only thing here that changes."});
 	for (const char* gate : {"gate-clerk-basalt", "gate-clerk-mirror"})
 	{
 		q.folk.Say(gate, "fact:ledger-home", {"Nobody has shut it since. I still sweep. It gives the leaves something to do."});
 		q.folk.Say(gate, "fact:far-gates", {"Five bells. It opened by itself. I only stepped aside.", "Straight on to the lake. Keep your voice down near the shelves."});
-		q.folk.Say(gate, "!fact:far-gates", {"Closed for counting. It opens when five bells of this shore agree on the number.", "I do not have a key. There is no keyhole. I sweep."});
+		q.folk.Say(gate, "!fact:far-gates", {"Closed for counting. It opens when five bells of this shore agree on the number.", "I do not have a key. There is no keyhole. I sweep.", "People walk round it. The gate does not mind. I do."});
 	}
 }
 } // namespace ab

@@ -560,6 +560,9 @@ std::vector<Item> MakeItems()
 	}
 	// Wood under load, a drum that lets go, and the desert's wind when it means it.
 	One("winch", 1.8f, 0.7f, [](Mix1& m, int) { Modes(m, 0.f, 210.f, kWood, 0.9f, 1.4f); Modes(m, 0.05f, 415.f, kBronze, 0.25f, 0.6f); for (int i = 0; i < 13; ++i) { Modes(m, 0.22f + 0.11f * static_cast<float>(i), 720.f + 16.f * static_cast<float>(i % 3), kWood, 0.34f, 0.7f); } Hiss(m, 0.2f, 1.4f, 240.f, 330.f, 9.f, 0.9f, 1); });
+	// A city that remembers: two people in the next street hum the ferry song. A city that does not: a bar slides home, and a bolt after it.
+	One("song", 7.6f, 0.62f, [](Mix1& m, int) { const float f[7] = {220.f, 261.6f, 293.7f, 261.6f, 220.f, 196.f, 220.f}, at[7] = {0.05f, 0.85f, 1.55f, 2.9f, 3.65f, 4.4f, 5.15f}, held[7] = {0.9f, 0.8f, 1.5f, 0.85f, 0.85f, 0.9f, 2.0f}; for (int i = 0; i < 7; ++i) { Voices(m, at[i], held[i], f[i], 0.5f, 430.f, 860.f); if (i > 1) { Voices(m, at[i] + 0.06f, held[i], f[i] * 0.5f, 0.28f, 380.f, 700.f); } } Room(m, 0.5f, 2.2f); });
+	One("bolt", 1.5f, 0.75f, [](Mix1& m, int) { Hiss(m, 0.f, 0.34f, 380.f, 620.f, 1.6f, 0.5f, 1); Modes(m, 0.33f, 150.f, kWood, 0.9f, 0.5f); Modes(m, 0.62f, 940.f, kBronze, 0.22f, 0.12f); Modes(m, 0.74f, 205.f, kWood, 0.7f, 0.4f); Room(m, 0.35f, 0.8f); });
 	One("gust", 2.6f, 0.75f, [](Mix1& m, int) { Hiss(m, 0.f, 2.5f, 300.f, 1300.f, 1.f, 1.f, 1); Hiss(m, 0.3f, 2.f, 4200.f, 6400.f, 2.2f, 0.35f, 1); for (int i = 0; i < 9; ++i) { Hiss(m, 0.5f + 0.14f * static_cast<float>(i) * m.rng.R(0.8f, 1.2f), 0.10f, 800.f, 380.f, 1.f, 0.5f, 0, 0.025f); } });
 	return v;
 }
@@ -618,7 +621,7 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::Art: return H("art", 0.85f);
 	case Ev::Mark: return H("mark", 0.7f);
 	case Ev::Reveal: return H("reveal", 0.8f);
-	case Ev::PropHit: if (e.tag == std::string_view("lift")) { return H("winch", 0.8f); } if (e.tag == std::string_view("gust")) { return H("gust", 0.9f * e.v, 1.f, true); } return H("hit_stone", 0.8f);
+	case Ev::PropHit: if (e.tag == std::string_view("lift")) { return H("winch", 0.8f); } if (e.tag == std::string_view("gust")) { return H("gust", 0.9f * e.v, 1.f, true); } if (e.tag == std::string_view("song")) { return H("song", 0.7f); } if (e.tag == std::string_view("bolt")) { return H("bolt", 0.9f); } return H("hit_stone", 0.8f);
 	case Ev::PropBroken: return H("break");
 	case Ev::Expose: return H("expose", 1.f, 1.f, true);
 	case Ev::Floor: case Ev::Eruption: return H("ground");

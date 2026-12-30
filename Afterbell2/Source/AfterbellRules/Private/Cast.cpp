@@ -79,7 +79,7 @@ void Cast::Tick(float dt, const Game& g)
 	{
 		Body& b = Take(kHeroKey, Look::Ren);
 		b.pose = PoseOf(g.duel.hero, g.stride);
-		b.pose.horse = under; b.pose.loaded = g.load >= 0;
+		b.pose.horse = under; b.pose.loaded = g.load >= 0; b.pose.bears = !g.quests.hands.empty();
 		b.main = b.pose.main; b.off = b.pose.off; b.awake = g.duel.hero.awake;
 		b.halo = g.duel.hero.Awake(Weapon::TollGlaive);
 		b.pose.vel = g.stride.vel + g.duel.hero.vel;
@@ -134,7 +134,7 @@ void Cast::Tick(float dt, const Game& g)
 		case ThingKind::Relic:
 			if (t.text == "cat") { if (d < kFar) { close.push_back({d, static_cast<int>(i)}); } }
 			else if (t.text == "hook") { models.push_back({kThingKey + static_cast<int>(i), true, static_cast<int>(Gear::Hook), t.pos + Vec3(0.f, 0.f, 24.f), {-70.f, t.yaw, 0.f}, {1.f, 1.f, 1.f}, Veil::None}); }
-			else if (t.text != "dummy") { models.push_back({kThingKey + static_cast<int>(i), false, static_cast<int>(Piece::Slab), t.pos + Vec3(0.f, 0.f, 46.f), {76.f, t.yaw, 0.f}, {0.16f, 0.32f, 0.20f}, Veil::None}); }
+			else { Item(kGhostKey - 520000 + static_cast<int>(i) * 4, t.text, t.pos, t.yaw); }
 			break;
 		case ThingKind::Supply: models.push_back({kThingKey + static_cast<int>(i), false, static_cast<int>(Piece::CedarSmall), t.pos, {0.f, static_cast<float>(i * 67 % 360), 0.f}, {0.16f, 0.16f, 0.09f}, Veil::None}); break;
 		default: break;
@@ -163,6 +163,7 @@ void Cast::Tick(float dt, const Game& g)
 		b.fade = b.veil == Veil::Pale ? 0.7f : 1.f;
 	}
 
+	Story(dt, g);
 	for (const Event& e : g.events) { if (e.type == Ev::EchoSpawn) { Ghost(g, e); } }
 
 	// Props that the duel creates.
