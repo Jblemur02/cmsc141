@@ -584,7 +584,7 @@ void Screens::TrophyPage(Game& g)
 		if (done) { canvas.Disc(tx + 13.f, y + 15.f, 6.f, kTeal); }
 		canvas.Text(tx + 40.f, y, 25.f, text, done ? kPaper : kDim); canvas.Text(tx + tw, y, 25.f, side, done ? kTeal : kDim, Align::Right, Face::Bold); y += 42.f;
 	};
-	goal(m.foes >= kMasteryFoes, "Finish five foes with its heavy attack", Num(std::min(m.foes, kMasteryFoes)) + " of 5");
+	goal(m.foes >= kMasteryFoes, "Finish five foes with its heavy attack", Num(std::min(m.foes, kMasteryFoes)) + " of " + Num(kMasteryFoes));
 	goal(m.counter, "Counter an elite with it", m.counter ? "Done" : "");
 	goal(m.TrialDone(wp), d.trial, m.TrialDone(wp) ? "Done" : "Best " + Num(m.best) + " of " + Num(d.trialGoal));
 	y += 14.f;
@@ -693,7 +693,7 @@ void Screens::GearPage(Game& g)
 	std::snprintf(now, sizeof(now), "%.1f%%", static_cast<double>(mine * 100.f)); std::snprintf(then, sizeof(then), "%.1f%%", static_cast<double>(Wardrobe::Guard(set, part, rank + 1) * 100.f));
 	if (Improve(rank, now, then, k.CanRaise(set, part))) { g.Raise(set, part); }
 	const int n = k.Count(set);
-	canvas.Text(tx, y, 30.f, d.name, kPaper, Align::Left, Face::Title); canvas.Text(tx + tw, y + 4.f, 24.f, Num(n) + " of 4 worn", kDim, Align::Right); y += 46.f;
+	canvas.Text(tx, y, 30.f, d.name, kPaper, Align::Left, Face::Title); canvas.Text(tx + tw, y + 4.f, 24.f, Num(n) + " of " + Num(kGearSlots) + " worn", kDim, Align::Right); y += 46.f;
 	canvas.Text(tx, y, 25.f, "2", n >= 2 ? kTeal : kFaint, Align::Left, Face::Bold); y += canvas.Para(tx + 36.f, y, tw - 36.f, 25.f, d.two, n >= 2 ? kPaper : kDim) + 10.f;
 	canvas.Text(tx, y, 25.f, "4", n >= 4 ? kTeal : kFaint, Align::Left, Face::Bold); canvas.Para(tx + 36.f, y, tw - 36.f, 25.f, d.four, n >= 4 ? kPaper : kDim);
 	Hint("Smiths and shrines improve what you carry. Garrison strongboxes hold silver, salvage and ingots.");
