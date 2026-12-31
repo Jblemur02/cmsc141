@@ -40,7 +40,8 @@ void Cliffs()
 	if (!r) { return; }
 	// Every gallery is a point on the way, then the flags beyond the last one.
 	std::vector<Vec3> line = {r->way[0]};
-	for (const Placement& p : W->items) { if (p.piece == Piece::CliffWalk) { line.push_back(p.pos); } }
+	// The wreckers have a gallery of their own under the lighthouse, further south. It is no part of this way.
+	for (const Placement& p : W->items) { if (p.piece == Piece::CliffWalk && p.pos.y > 512000.f) { line.push_back(p.pos); } }
 	const size_t decks = line.size();
 	for (const Placement& p : W->items) { if (p.piece == Piece::Quay && p.region == Region::MirrorCoast && Dist2D(p.pos, line.back()) < 1100.f) { line.push_back(p.pos - YawDir(p.yaw) * (50.f * p.scale.x)); } }
 	const size_t stones = line.size() - decks;

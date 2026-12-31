@@ -193,7 +193,7 @@ void Spirit(Shore& r)
 		}
 		CHECK(r.Speaks("tam", side ? "It is a very big quiet" : "I can hear it wipe its feet") && r.Speaks("cedar-monk", side ? "I have not untied them" : "neither of us knew how to stop"));
 		CHECK(r.Speaks("orla", side ? "It was humming" : "I told it the mill was shut"));
-		if (side) { CHECK(r.Speaks("wada", "slept through nine") && !g.quests.Stock("fumi").empty()); r.Teleport(OnLand(366.f, 910.f)); r.Run(1.f); CHECK(r.Out("vale-shapes") == 2);
+		if (side) { CHECK(r.Speaks("wada", "slept through eight") && !g.quests.Stock("fumi").empty()); r.Teleport(OnLand(366.f, 910.f)); r.Run(1.f); CHECK(r.Out("vale-shapes") == 2);
 			r.Hour(19.9f); r.Teleport(OnLand(262.f, 910.f)); const int rung = r.Rings("bell", 9.4f * Sky::kHour); CHECKM(rung == 1, "the bell rings %d times in a night", rung); }
 		else { CHECK(r.Speaks("road-spirit", "bows")); r.Hour(22.f); r.Teleport(OnLand(234.f, 866.f)); r.Run(1.f); const Vec3 a = r.Of("road-spirit").pos; r.Run(6.f); CHECKM(Dist2D(a, g.ThingPos(static_cast<size_t>(r.world.ThingIndex("road-spirit")))) > 200.f, "%s", "it does not walk the road at night"); }
 	}

@@ -38,7 +38,8 @@ static void Extra(World& w)
 	for (int i = 0; i < 4; ++i) { const Element e = static_cast<Element>(4 + i); Bare(w, at[i].x, at[i].y, 12.f); Fieldwork(w, at[i].x, at[i].y, 0.f, 10.f).Source(e, std::string("t-source-") + GetElement(e).id, GetElement(e).where); }
 	// And their fields.
 	static const struct { float x, y, yaw; } field[4] = {{-1112.f, 292.f, 0.f}, {116.f, -512.f, 0.f}, {-1180.f, 58.f, 0.f}, {1540.f, -272.f, 90.f}};
-	for (int i = 0; i < 4; ++i) { const Vec3 mid = OnLand(field[i].x, field[i].y) + YawDir(field[i].yaw) * 1100.f; Bare(w, mid.x / kM, mid.y / kM, 32.f); Fieldwork(w, field[i].x, field[i].y, field[i].yaw, 30.f).Field(static_cast<Element>(4 + i), std::string("Trial of ") + GetElement(static_cast<Element>(4 + i)).name); }
+	// Water has a field of its own in the Reed Delta by now. Two of one element would be six marks for one stone.
+	for (int i = 0; i < 4; ++i) { if (w.FindThing(FieldId(static_cast<Element>(4 + i)))) { continue; } const Vec3 mid = OnLand(field[i].x, field[i].y) + YawDir(field[i].yaw) * 1100.f; Bare(w, mid.x / kM, mid.y / kM, 32.f); Fieldwork(w, field[i].x, field[i].y, field[i].yaw, 30.f).Field(static_cast<Element>(4 + i), std::string("Trial of ") + GetElement(static_cast<Element>(4 + i)).name); }
 }
 
 // --- Hands ------------------------------------------------------------------------------------------------------------
@@ -188,7 +189,8 @@ static void Shortcuts(Rig& r)
 static void Worth(Rig& r)
 {
 	int old = 0, behind = 0;
-	for (const Thing& t : r.world.things) { if (t.kind == ThingKind::Discovery) { (r.g.NoteWorth(t.pos) == 60 ? old : behind)++; } }
+	// The tally of the saplings lies beside a root bank. It is there for whoever comes by, and not behind the bank.
+	for (const Thing& t : r.world.things) { if (t.kind == ThingKind::Discovery && t.id != "note-terrace-count") { (r.g.NoteWorth(t.pos) == 60 ? old : behind)++; } }
 	CHECKM(old >= 8 && behind == 7, "%d old notes, %d behind marks", old, behind);
 }
 

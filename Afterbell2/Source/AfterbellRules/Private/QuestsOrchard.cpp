@@ -176,7 +176,7 @@ void QuestsOrchard(QuestLog& q, const World& w)
 	folk.Say("@orchard", "rain !done:four-hundred-lines", {"When it rains they shine a little. The wax ones. I wish they would not."});
 	folk.Say("@orchard", "freed:root-chapel !done:four-hundred-lines", {"Aurel has the chapel again. He says there is a line for everybody in heaven. We would settle for one down here."});
 	folk.Say("@orchard", "freed:briar-manor !done:four-hundred-lines", {"Vesna made up nineteen beds at the manor. I slept in one. I did not dream of anybody's name."});
-	folk.Say("@orchard", "!done:four-hundred-lines", {"Good day to you. I would tell you my name, but I should have to look it up.", "I greet the wax ones as well. It costs nothing, and one never knows."});
+	folk.Say("@orchard", "!done:four-hundred-lines", {"Good day to you. I would tell you my name, but I should have to look it up.", "I greet the wax ones as well. It costs nothing, and one never knows.", "The harvest is early, or we are late. Nobody has written down which.", "We call the dog Dog. It saves trouble."});
 
 	// --- Weapons of the Orchard -------------------------------------------------------------------------------------------
 	Bounty(q, w, "hooked-moon", land, Weapon::PrunersMoon, "The Hooked Moon",

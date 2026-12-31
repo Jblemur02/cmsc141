@@ -48,6 +48,7 @@ void Bounty(QuestLog& q, const World& w, const char* id, Region r, Weapon prize,
 	for (const Encounter& e : w.encounters) { if (e.id == foe) { s.encounter = foe; name = e.name; } }
 	if (s.encounter.empty() && foe == std::string(GetRegion(r).id) + "-hunter") { s.hunter = foe; name = HunterOf(r); }
 	if (name.empty()) { s.faults.push_back("there is no encounter '" + foe + "'"); name = "the quarry"; }
+	name = name.substr(0, name.find(','));    // "Marten, poacher" is what stands over his head. In a sentence he is Marten
 	s.twist = twist;
 	s.things.push_back(Put(is + "-board", "Take the notice", r, board, "notice"));
 	QuestStep hunt = Make("trail", Goal::Trail, Keep("Follow the trail and end " + Low(name)));

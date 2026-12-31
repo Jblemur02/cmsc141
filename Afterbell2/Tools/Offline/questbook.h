@@ -24,7 +24,7 @@ inline std::string Giver(const ab::World& w, const ab::QuestDef& d)
 {
 	if (const ab::Thing* t = d.giver.empty() ? nullptr : w.FindThing(d.giver)) { return t->name; }
 	if (!d.part.empty()) { return "part of " + d.part; }
-	if (!d.begins.empty()) { return "begins by itself (" + d.begins + ")"; }
+	if (!d.begins.empty()) { return "begins by itself: `" + d.begins + "`"; }
 	if (!d.steps.empty() && d.steps[0].goal == ab::Goal::Trail) { return "whoever finds a sign"; }
 	return "the story";
 }

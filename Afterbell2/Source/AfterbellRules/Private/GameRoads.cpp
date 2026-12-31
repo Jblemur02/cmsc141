@@ -243,7 +243,7 @@ bool Game::MayShow(const Party& p, const Vec3& at, bool foes) const
 		Vec3 q = Station(p, m, k++, mid, dir * static_cast<float>(p.way));
 		if (!Firm(q, 32.f)) { q = mid; }
 		const float far = Dist2D(q, stride.pos);
-		if (far < kNear || (far < kPlain && InSight(q))) { return false; }
+		if (far < kNear || (far < kPlain && InSight(q)) || (far < kBack && std::fabs(Wrap180(DirYaw(q - stride.pos) - lens.yaw)) > 90.f)) { return false; }
 	}
 	if (Wheeled(p) && d < kPlain && InSight(roads.Spot(p, p.at - static_cast<float>(p.way) * (kLag + 160.f)))) { return false; }
 	return d > kPlain || !InSight(at);
