@@ -1,4 +1,4 @@
-#include "QuestKit.h"
+#include "SourceKit.h"
 #include "ab/Sky.h"
 
 // Cedar Vale: a wood that listens. What the deed leaves open is asked by Tam herself, and the other story begins with a man who holds three reeds to his ear.
@@ -52,13 +52,15 @@ void WhatTheBellIsFor(QuestLog& q)
 	f.Say("road-spirit", "", {"It has no eyes to speak of. It turns its face to your steps, and bows.", "It holds out a hand, palm up. There are three knots' worth of rope burn on it, and a little lamp oil."});
 	f.Say("tam", "chose:vale-spirit=keep ending:take", {"You step like somebody I used to know. The road is safe, stranger. Something nice walks on it."});
 	f.Say("tam", "chose:vale-spirit=keep ending:none", {"It goes down to the gorge and comes back before the light. I can hear it wipe its feet.", "I asked it whether it minds. It rang the bell. I have decided that this was a no."});
-	f.Say("cedar-monk", "chose:vale-spirit=keep ending:none", {"Nobody lost this week. I sweep the road behind it. It leaves no dust, so it is quick work.", "I put rice out for it. It puts the rice back into the pot. We have an understanding."});
+	f.Once("cedar-monk", "chose:vale-spirit=keep ending:none", "heard-monk-keep", "Not one lost this week. It bowed to me at the gate this morning, and I bowed, and then neither of us knew how to stop.");
+	f.Say("cedar-monk", "chose:vale-spirit=keep ending:none", {"I sweep the road behind it. It leaves no dust, so it is quick work.", "I put rice out for it. It puts the rice back into the pot. We have an understanding."});
 	f.Once("hunter", "chose:vale-spirit=keep ending:none", "heard-bow", "I aimed at something pale on the road last night, and it bowed. I have hung up the bow until noon.");
 	f.Once("orla", "chose:vale-spirit=keep ending:none", "heard-gate-light", "There is a light at the gorge gate now, at night. I told it the mill was shut. It waited until I was inside.");
 	f.Once("@cedar", "chose:vale-spirit=keep ending:none", "heard-vale-keep", "I walked home in the dark, and all the way somebody was just ahead of me, lighting lamps.");
 	// It has gone.
 	f.Say("tam", "chose:vale-spirit=go ending:take", {"Your steps are new here. A bell rang last night with nobody near it. Sit down, if you like. It may do it again."});
 	f.Say("tam", "chose:vale-spirit=go ending:none", {"I keep turning my head to where it was. It is a very big quiet.", "Once a night the bell rings, and nobody is near it. I count. Once."});
+	f.Once("cedar-monk", "chose:vale-spirit=go ending:none", "heard-monk-go", "So it has gone on. I found the cord in the last gate, and three knots in it. I have not untied them. One should not be hasty.");
 	f.Say("cedar-monk", "chose:vale-spirit=go ending:none", {"The bell hangs still, and we have never had so many people come to hear it.", "I walk them down to the gorge myself now. I have bought a stick. It is a good stick."});
 	f.Once("hunter", "chose:vale-spirit=go ending:none", "heard-shapes", "There are Veiled in the north wood again. Not on the road. They stand and look toward the shrine. I think they are waiting for the bell as well.");
 	f.Once("orla", "chose:vale-spirit=go ending:none", "heard-gorge-wind", "Something went over the gorge last night without using my rope. It was humming. I waved. One does.");
@@ -107,11 +109,64 @@ void ThirdReed(QuestLog& q)
 	f.Once("tam", "done:third-reed ending:none", "heard-reeds", "The old man hums along with his reeds, half a note flat. I have not told him. I have told him twice.");
 	f.Once("bowyer", "done:third-reed ending:none", "heard-reeds-bow", "Reeds. He sets three of them in the wind and calls it an instrument. I have ruined better wood than that. Tell him it is very fine.");
 }
+
+/** Five weapons that are not handed over by a story: one is hunted for, one is made, one is hidden, one is shot for, and one is what the cedars leave behind. */
+void ValeArms(QuestLog& q, const World& w)
+{
+	const Region here = Region::CedarVale;
+	FolkBook& f = q.folk;
+	Bounty(q, w, "velvet-antler", here, Weapon::VelvetAntler, "The Man in the Stag's Head", "\"SOUGHT: whoever cuts the velvet from living stags. He wears one of their heads. Reward: the fork he does it with. For the deer, signed by the hunter, who can write.\"", OnLand(259.f, 866.f),
+		{{OnLand(214.f, 812.f), "A strip of velvet on a thorn, at the height of a man's belt. Stags do not wear belts. The grass is trodden down toward the hills in the south."},
+			{OnLand(170.f, 850.f), "Two hoof prints, side by side, very neat. Then two more. Whatever this is, it has two legs too few. It goes on along the slope, away from the road."},
+			{OnLand(132.f, 884.f), "Antlers, laid out by size, with a gap at the end of the row. He is collecting a set. Somebody behind the maples is humming."}},
+		"tine-man", "He lifts the stag's head off to see you better, and sets it down with great care. Then he picks up the fork.");
+	q.defs.back().thanks = "The fork leans against the board, with a bow of velvet on it. The hunter swears that this was not him.";
+	q.defs.back().change = "The deer of the Vale keep what grows on them. The board by the shrine is empty.";
+
+	f.Ask("timber-debt", {"Eleven years I made axes for the woodcutters, on account. The account was in a book. Now the toll men have the book.",
+		"Bring me that. And a wedge of heartwood for a handle, and a whetstone from the crown of the crag south of here. The ones down here have all gone soft.",
+		"Then I make you something. I cannot tell you what you will owe me for it. By then I shall have burnt the book."});
+	Commission(q, w, "timber-debt", here, Weapon::TimberDebt, "A Debt in Timber", "etta",
+		{{"the woodcutters' pay book", OnLand(262.f, 778.f), "guarded:debt-men"}, {"a wedge of heartwood", OnLand(330.f, 760.f), "cut"}, {"a whetstone from the crag", Vec3(147.f, 951.f, 102.36f) * kM, "climb"}},
+		"The wedge is the handle, the stone is the edge, and the book heated the forge. The last page said PAID when it went in. I wrote that. By then it was true.");
+	q.defs.back().change = "Eleven years of debt went up the chimney of the axe-smith's forge. The woodcutters wave at the smoke.";
+	f.Hail("etta", "!active:timber-debt !done:timber-debt ending:none", "You have the shoulders for it. You have not got the axe for it.");
+	f.Say("etta", "at:timber-debt=find", {"Book, wedge, stone. The book is with three men in the hills north of the road. They read it aloud to one another. It is not even a good book."});
+	f.Say("etta", "done:timber-debt ending:take", {"I made that axe for somebody. It is on your back, so it must have been you. I do not keep books any more."});
+	f.Say("etta", "night", {"I work at night. By day the woodcutters come and thank me, and I get nothing done."});
+	f.Say("etta", "done:timber-debt", {"The woodcutters paid me anyway. In wood. I have eleven years of wood.", "An axe is a debt. You owe it a tree, or it goes sour on you."});
+
+	Cache(q, w, "nest-thief", here, Weapon::NestThief, "Four Stones for Four Eggs",
+		{{OnLand(228.f, 884.f), "Blue eggshell on the path, and beside it a round pebble. Swifts do not carry pebbles. More shell lies on the far side of the shrine, toward the tall roofs."},
+			{OnLand(270.f, 892.f), "A sum, scratched low down where a child would reach: \"4 EGGS = 4 STONES.\" Below it, smaller: \"THEY ARE STILL SITTING ON THEM. SORRY.\""},
+			{OnLand(284.f, 886.f), "Bare footprints in the old plaster, going up the corner of the pagoda. None come down. At the very top there is a nest, and something in it that is not a bird."}},
+		Vec3(291.4f, 878.f, 84.6f) * kM, "still");
+	q.defs.back().thanks = "A sling, a bag of seed pods and a list of sums. The last one is right.";
+	q.defs.back().change = "The swifts are back on the pagoda. They have kept one of the stones.";
+
+	f.Ask("hinds-leap", {"I drive the deer, so that the hunters have something to miss. I have had enough of it.",
+		"So I made five hinds out of wood. They hang between the trees and jump, the way a hind does when a twig breaks. People may shoot at those.",
+		"No guns. The real ones are standing behind you, and they have heard enough of guns. Hit all five, and I have a bow for you that shoots best out of a jump."});
+	Marksman(q, w, "hinds-leap", here, Weapon::HindsLeap, "Five Wooden Hinds", "yuki", OnLand(299.f, 905.f),
+		{{OnLand(312.f, 905.f, 1.5f), {0.f, 220.f, 0.f}, 5.2f, 0}, {OnLand(318.f, 914.f, 1.7f), {0.f, 260.f, 0.f}, 6.f, 0}, {OnLand(322.f, 899.f, 1.8f), {0.f, 0.f, 70.f}, 4.4f, 0}, {OnLand(327.f, 920.f, 2.2f), {0.f, 300.f, 0.f}, 6.6f, 0}, {OnLand(315.f, 893.f, 1.6f), {160.f, 0.f, 0.f}, 5.f, 0}},
+		45.f, "silent");
+	q.defs.back().thanks = "All five. They jumped so nicely. Take the bow, and go on aiming at wood.";
+	q.defs.back().change = "The wooden hinds still hang by the pagoda. Yuki is carving a sixth. It has a cross face.";
+	f.Say("yuki", "at:hinds-leap=hit", {"From the stone. If you miss, say sorry. It is only polite."});
+	f.Say("yuki", "ending:take", {"Do you shoot? No? Then stand there and be a deer for a moment. You have the look."});
+	f.Say("yuki", "rain", {"They swell in the rain. The third one is getting fat."});
+	f.Say("yuki", "done:hinds-leap", {"A hind came last night and stood in front of the third one for an hour. I did not know where to look.", "I say sorry to the wood before I cut it. The bowyer says sorry afterwards. That is the difference between us."});
+
+	std::vector<Vec3> ring = {OnLand(236.f, 905.f)};
+	for (int i = 0; i < 5; ++i) { const Vec3 d = YawDir(72.f * static_cast<float>(i)) * 5.5f; ring.push_back(OnLand(236.f + d.x, 905.f + d.y)); }
+	RegionTrial(q, w, "root-and-branch", here, Weapon::RootAndBranch, "Root and Branch", "cedar-monk", TrialKind::Puzzle, ring, "", 100.f);
+	q.folk.Ask("root-and-branch", {"Five lamps, for the five cedars that were here before the shrine.", "They light in the order the trees fell. Whoever can say it after them may have the sickle that felled the last."});
+}
 } // namespace
 
-void QuestsCedar(QuestLog& q, const World&)
+void QuestsCedar(QuestLog& q, const World& w)
 {
-	WhatTheBellIsFor(q); ThirdReed(q);
+	WhatTheBellIsFor(q); ThirdReed(q); ValeArms(q, w);
 	// The road south, for whoever has seen the Vale first.
 	q.folk.Once("orla", "done:mill-rope !done:tide-lamps ending:none", "heard-road-harbor", "My flour used to go down to the Harbor. The carter says that the lamps are out there, and he will not drive toward a place he cannot see.");
 }

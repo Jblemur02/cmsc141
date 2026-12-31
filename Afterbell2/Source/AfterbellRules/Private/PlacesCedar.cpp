@@ -43,7 +43,7 @@ void PlacesCedar(World& w)
 	// Where the other weapons of the Vale come from: the axe-smith by the woodcutters' huts, the ones she is owed by, a man with a stag's head, and a row of wooden hinds.
 	s.Person("etta", "Etta, axe-smith", OnLand(246.f, 850.f), 3, "An axe is a debt. You owe it a tree.").yaw = 300.f;
 	s.Put(Piece::Furnace, 240.4f, 850.6f, 90.f, 0.f, 0.22f); s.Put(Piece::Bollard, 244.f, 852.6f, 0.f, 0.f, 0.9f); s.Put(Piece::Barrel, 247.4f, 853.4f, 0.f, 0.f, 0.8f);
-	s.Person("yuki", "Yuki, who beats the bushes", OnLand(294.6f, 915.f), 3, "Do not shoot anything that looks back.").yaw = 40.f;
+	s.Person("yuki", "Yuki, who beats the bushes", OnLand(296.4f, 901.6f), 3, "Do not shoot anything that looks back.").yaw = 40.f;
 	for (const Vec3& at : {Vec3(312.f, 901.f, 0.f), Vec3(312.f, 909.f, 0.f), Vec3(327.f, 915.f, 0.f), Vec3(327.f, 925.f, 0.f)}) { s.PutAt(Piece::Bollard, OnLand(at.x, at.y), 0.f, {0.4f, 0.4f, 3.2f}); }
 	s.Fight("tine-man", "The man in the stag's head", 110.f, 905.f, {Foe::Bulwark, Foe::Slinger, Foe::Slinger}, 15.f);
 	s.Fight("debt-men", "Three men with a book", 264.f, 776.f, {Foe::Halberdier, Foe::Watchman, Foe::Watchman}, 12.f);

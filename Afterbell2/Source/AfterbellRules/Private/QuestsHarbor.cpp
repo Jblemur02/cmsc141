@@ -1,4 +1,4 @@
-#include "QuestKit.h"
+#include "SourceKit.h"
 
 // Drowned Harbor: what burns, and for whom. Mara's five lamps are lit, and now they want to be fed.
 namespace ab
@@ -105,11 +105,71 @@ void ThreeWicks(QuestLog& q)
 	f.Once("harbor-boy", "done:three-wicks ending:none", "heard-apprentice", "I am learning wicks! I have to count to ninety and not talk. It is the not talking.");
 	f.Once("net-mender", "done:three-wicks ending:none", "heard-heron", "The Heron is in. Her pilot asked for her father before she asked for the harbor dues. I let her off a third.");
 }
+
+/** Five weapons that lie about in a harbor, if one knows whom to ask. */
+void HarborArms(QuestLog& q, const World& w)
+{
+	const Region here = Region::DrownedHarbor;
+	FolkBook& f = q.folk;
+	Bounty(q, w, "crab-claws", here, Weapon::CrabClaws, "Old Pinch", "\"SOUGHT: Old Pinch, breaker of wrecks, who no longer waits until they are wrecks. He has two axes. Both belong to the harbor. Bring them back, and keep them. Mara.\"", OnLand(-1228.f, 222.f),
+		{{OnLand(-1256.f, 182.f), "Nails, drawn and laid out by size, all along the wall. They are ship's nails, and some of the ships were still using them. The row goes on to the southwest."},
+			{OnLand(-1284.f, 164.f), "Cuts in the planks, two and two, and crossed. A crab would do it like that, if it had a grudge. There is wet sand in them. It comes from the little inlet further west."},
+			{OnLand(-1288.f, 148.f), "A cabin door, lying flat, with a chair on it and a view of the water. The tea is hot. He has heard you reading."}},
+		"old-pinch", "\"A wreck?\" he says, and looks you over from the boots up. \"Not yet. But I am very quick.\"");
+	q.defs.back().thanks = "Two axes, wiped clean, and a note under them. \"The harbor thanks you. The harbor would like its nails back as well. M.\"";
+	q.defs.back().change = "Old Pinch breaks nothing any more. The boats in the harbor still have all their nails.";
+
+	f.Ask("sounding-lead", {"Everybody out there will tell you how deep it is. I make the thing that knows.",
+		"Lead from the top of the ruined tower. A chain from the men who close the road at night. And sand from the flats that has never seen the sun, for the mould.",
+		"In any order you like. Lead is patient. I am not, but I have learned to look it."});
+	Commission(q, w, "sounding-lead", here, Weapon::SoundingLead, "How Deep It Is", "ulla",
+		{{"lead from the ruined tower", Vec3(-1319.2f, 248.6f, 18.7f) * kM, "climb"}, {"the chain men's chain", OnLand(-1238.f, 152.f), "guarded:chain-men"}, {"sand that has seen no sun", OnLand(-1353.f, 244.f), "dig"}},
+		"There. It knows how deep it is. Let it fall all the way, and listen to your arm before you pull.");
+	q.defs.back().change = "The lead-caster of the harbor has measured the quay for the first time since the flood. It has sunk by the breadth of a hand.";
+	f.Hail("ulla", "!active:sounding-lead !done:sounding-lead ending:none", "How deep is it where you come from? Nobody ever knows.");
+	f.Say("ulla", "at:sounding-lead=find", {"Tower, chain, sand. The sand only shows itself at low water. The chain men show themselves whenever somebody has a cart."});
+	f.Say("ulla", "done:sounding-lead ending:take", {"That is one of mine you have there. I would know it anywhere. I would have thought I should know you, then."});
+	f.Say("ulla", "tide", {"One fathom and a hand over the slip. Do not ask me how I know. Ask me how deep, and I will tell you."});
+	f.Say("ulla", "done:sounding-lead", {"I dropped a lead off the pier today and it came up with a spoon on it. The sea is tidying.", "I weigh everything I pick up. It is a habit. You are lighter than you look."});
+
+	Cache(q, w, "eelgrass", here, Weapon::Eelgrass, "Three Strands",
+		{{OnLand(-1300.f, 240.f), "A plait of eelgrass, nailed to the ground with a boat nail. Three strands, and a sailor's knot, still green. The nail points at the flats, past the fourth lamp."},
+			{OnLand(-1337.f, 228.f), "Another plait, twice as long, with a shell on it for a weight. It leads along the edge of the flats, away from the big pier."},
+			{OnLand(-1348.f, 246.f), "The third one grows. It comes out of the mud as thick as a wrist, and runs down to where the water is at its lowest."}},
+		OnLand(-1354.f, 252.f), "low-tide");
+	q.defs.back().thanks = "It lies coiled under the lid, wet and green. It was never grass.";
+	q.defs.back().change = "The plaits on the flats have come undone. The tide has done that, or somebody who has what they wanted.";
+
+	f.Ask("flotsam", {"Bottles come in with the tide, and every one has a letter in it. I wash the bottle, I correct the spelling, and I throw it back.",
+		"Five of them have come back. The same five, every night. I have hung them on strings out there, so that I can keep an eye on them.",
+		"It is one letter, torn in five. Break them in their order, and I can read it as it falls. The first one first. You would be surprised how many people start with the end."});
+	Marksman(q, w, "flotsam", here, Weapon::Flotsam, "Return to Sender", "bero", OnLand(-1338.f, 250.f),
+		{{Vec3(-1352.f, 240.f, 3.4f) * kM, {0.f, 160.f, 0.f}, 5.f, 1}, {Vec3(-1356.f, 249.f, 3.9f) * kM, {0.f, 220.f, 0.f}, 6.2f, 2}, {Vec3(-1353.f, 259.f, 3.2f) * kM, {0.f, 160.f, 0.f}, 4.8f, 3}, {Vec3(-1361.f, 243.f, 4.2f) * kM, {0.f, 260.f, 0.f}, 7.f, 4}, {Vec3(-1362.f, 256.f, 3.6f) * kM, {0.f, 0.f, 60.f}, 4.f, 5}},
+		50.f, "order");
+	q.defs.back().thanks = "\"Dear whoever, please do not write back.\" Five bottles, for that! Here, take these. They float as well.";
+	q.defs.back().change = "Clean bottles hang on the strings over the flats. Bero has written back.";
+	f.Say("bero", "at:flotsam=hit", {"From the stone, and in their order. I read faster than you shoot, so do not wait for me."});
+	f.Say("bero", "ending:take", {"I had a letter from you in a bottle, I believe. No. Somebody who writes like you look."});
+	f.Say("bero", "night", {"They clink at night. I lie there and count to five, and then I start again."});
+	f.Say("bero", "done:flotsam", {"A sixth one came. It said: \"I told you.\" I have corrected nothing. It was perfect.", "People cannot spell farewell. They leave out the l. The first one, mostly."});
+
+	f.Ask("sea-wall", {"The wall has forty-one places where the sea gets in. I stand in the widest.",
+		"Some nights the sea does not come alone. Three waves, then it is quiet, and I go home. I have been meaning to go home for some time.",
+		"Stand here for three waves. If you are still here when the water has gone back, the door is yours. It was the door of my house. It keeps out more than it was built for."});
+	RegionTrial(q, w, "sea-wall", here, Weapon::SeaWall, "Forty-One Places", "hollis", TrialKind::Fight, {OnLand(-1331.f, 219.f)}, "sea-wall-surf", 180.f);
+	q.defs.back().thanks = "Still here. Well. I have not seen the inside of my house since the flood. It has no door now, but I know the way in.";
+	q.defs.back().change = "Hollis has gone home. The stone still stands in the gap, for whoever wants to know what comes with the sea.";
+	f.Hail("hollis", "!active:sea-wall !done:sea-wall ending:none", "Do not lean on that. That is me.");
+	f.Say("hollis", "at:sea-wall=win", {"Touch the stone when you are ready. Then do not think about the sea. It does not think about you."});
+	f.Stand("hollis", "done:sea-wall", OnLand(-1230.f, 200.f), 90.f);
+	f.Say("hollis", "done:sea-wall night", {"I lie in my own bed, and I listen for it. Forty-one places. I can hear which one."});
+	f.Say("hollis", "done:sea-wall", {"I have hung a curtain where the door was. It keeps nothing out. It is very restful.", "I still stand up straight when it gets windy. The cat thinks that it is for her."});
+}
 } // namespace
 
-void QuestsHarbor(QuestLog& q, const World&)
+void QuestsHarbor(QuestLog& q, const World& w)
 {
-	OilForOneLight(q); ThreeWicks(q);
+	OilForOneLight(q); ThreeWicks(q); HarborArms(q, w);
 	q.folk.Hail("harbor-boy", "!beaten:porcelain_regent !active:three-wicks ending:none", "Mister! Did you see her? She has six arms and not one of them waved.");
 }
 } // namespace ab

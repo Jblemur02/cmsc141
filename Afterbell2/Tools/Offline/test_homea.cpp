@@ -1,6 +1,6 @@
 // The first shore, part one: what there is to do in Crownreach, the Cedar Vale and the Drowned Harbor besides the deeds, played with the keys a player has.
 // Every quest is begun by its giver, lost once and loaded once in the middle of every kind of step, and looked at again when it is over.
-// parts: street seal spirit reed oil wicks
+// parts: street seal spirit reed oil wicks antlers debt nest hinds pinch lead eelgrass bottles wall
 #include "ab/Sound.h"
 #include "chapter.h"
 #include <cstring>
@@ -76,6 +76,31 @@ struct Shore : Chapter
 		const int want = FindSound(sound); int n = 0;
 		for (float t = 0.f; t < seconds; t += 1.f / 60.f) { Tick(); for (const Event& e : g.events) { n += e.type == Ev::PropHit && e.a == want && std::string(e.tag) == "place" ? 1 : 0; } }
 		return n;
+	}
+	/**
+	 * A weapon with a source of its own, from the first word to the hand. In the middle he is beaten once and the machine goes off once, and neither costs him what he had.
+	 * `way` says how he gets at what can only be reached on foot and by hand; without it he is set down there.
+	 */
+	void Earn(const std::string& quest, Weapon w, const std::string& after, const std::function<void()>& way = nullptr)
+	{
+		const char* id = quest.c_str();
+		const QuestDef* def = g.quests.Def(quest);
+		CHECKM(def, "there is no %s", id); if (!def) { return; }
+		const bool paper = def->giver == quest + "-board", loose = def->giver.empty();
+		if (paper) { CHECKM(Touch(def->giver, Verb::Use), "%s: the notice cannot be taken", id); Run(0.3f); }
+		else if (!loose) { for (int k = 0; k < 6 && !g.quests.State(quest); ++k) { Touch(def->giver, Verb::Talk); Run(0.2f); } }
+		const QuestStep first = def->steps[0];
+		if (first.goal == Goal::Trial) { CHECKM(Touch(first.targets[0], Verb::Trial) && g.trial.On(), "%s: the stone does nothing", id); Run(3.f); }
+		else { CHECKM(Touch(first.targets[0], Verb::Use), "%s: %s does nothing", id, first.targets[0].c_str()); Run(0.3f); }
+		CHECKM(g.quests.Active(quest) && Marked(quest), "%s has not begun, or has no place on the map", id);
+		const int got = Got(quest);
+		CHECKM(Dies() && !g.trial.On() && g.quests.Active(quest) && Got(quest) == got, "%s: a lost fight costs him something", id);
+		CHECKM(Crash() && g.quests.Active(quest) && Got(quest) == got && !g.prog.Owns(w), "%s: after a crash it is not where it was", id);
+		if (way) { way(); }
+		CHECKM(Play(quest), "%s stays where it is: '%s'", id, g.quests.Line(quest).c_str());
+		for (int again = 0; again < 2; ++again) { CHECKM(g.quests.Done(quest) && g.prog.Owns(w), "%s: %s is not his", id, GetWeapon(w).name); CHECK(Reload()); }
+		if (!after.empty()) { CHECKM(Speaks(def->giver, after), "%s: %s has nothing to say about it", id, def->giver.c_str()); }
+		if (paper || loose) { for (const std::string& t : first.targets) { CHECKM(!Shown(t), "%s: %s is still there", id, t.c_str()); } }
 	}
 	std::set<Goal> lost;
 };
@@ -162,7 +187,7 @@ void Spirit(Shore& r)
 			CHECK(g.quests.Quiet("vale-veiled") && g.quests.Held("vale-shapes") == (side == 0));
 			CHECK(r.Reload());
 		}
-		CHECK(r.Speaks("tam", side ? "It is a very big quiet" : "I can hear it wipe its feet") && r.Speaks("cedar-monk", side ? "It is a good stick" : "puts the rice back"));
+		CHECK(r.Speaks("tam", side ? "It is a very big quiet" : "I can hear it wipe its feet") && r.Speaks("cedar-monk", side ? "I have not untied them" : "neither of us knew how to stop"));
 		CHECK(r.Speaks("orla", side ? "It was humming" : "I told it the mill was shut"));
 		if (side) { CHECK(r.Speaks("wada", "slept through nine") && !g.quests.Stock("fumi").empty()); r.Teleport(OnLand(366.f, 910.f)); r.Run(1.f); CHECK(r.Out("vale-shapes") == 2);
 			r.Hour(19.9f); r.Teleport(OnLand(262.f, 910.f)); const int rung = r.Rings("bell", 9.4f * Sky::kHour); CHECKM(rung == 1, "the bell rings %d times in a night", rung); }
@@ -250,13 +275,93 @@ void Wicks(Shore& r)
 	for (int again = 0; again < 2; ++again) { CHECK(g.prog.Owns(Weapon::Wicklighter) && r.On(LayerOf(Region::DrownedHarbor, 6)) && !r.On(LayerOf(Region::DrownedHarbor, 1)) && r.Shown("kaya")); CHECK(r.Reload()); }
 	CHECK(r.Speaks("sabo", "He holds it like a fish") && r.Speaks("kaya", "There were eighty-eight") && r.Speaks("harbor-boy", "It is the not talking"));
 }
+
+void Antlers(Shore& r)
+{
+	r.Fresh(r.Of("velvet-antler-board").pos + Vec3(300.f, 0.f, 0.f));
+	r.Earn("velvet-antler", Weapon::VelvetAntler, "", [&r]
+	{
+		// The trail on foot, from sign to sign, by what the signs say.
+		for (int i = 1; i <= 3; ++i) { const std::string sign = "velvet-antler-sign-" + std::to_string(i); if (i > 1) { CHECKM(r.Go(r.Of(sign).pos, 60.f, [&] { return r.g.prompt.thing == r.world.ThingIndex(sign); }) && r.Press(Verb::Use), "no way to %s", sign.c_str()); r.Run(0.3f); } else { r.Teleport(r.Of(sign).pos); } }
+	});
+	CHECKM(r.Told("sets it down with great care"), "%s", "the man in the stag's head says nothing");
+}
+void Debt(Shore& r)
+{
+	r.Fresh(r.Of("etta").pos + Vec3(-1300.f, 0.f, 0.f)); CHECK(r.Walk(r.Of("etta").pos, 20.f, 250.f)); r.Run(0.5f);
+	CHECKM(r.Told("You have not got the axe for it"), "%s", "the axe-smith does not call him");
+	r.Earn("timber-debt", Weapon::TimberDebt, "eleven years of wood", [&r]
+	{
+		CHECKM(r.Climb(OnLand(134.f, 950.f), r.Of("timber-debt-want-3").pos, 60.f), "nobody gets up the crag: %.0f %.0f %.0f", r.g.stride.pos.x / 100, r.g.stride.pos.y / 100, r.g.stride.pos.z / 100);
+		CHECKM(r.g.prompt.thing == r.world.ThingIndex("timber-debt-want-3") && r.Press(Verb::Use), "%s", "the whetstone cannot be reached from up there"); r.Run(0.3f);
+		CHECK(r.Got("timber-debt") == 2);
+	});
+}
+void Nest(Shore& r)
+{
+	r.Fresh(r.Of("nest-thief-sign-1").pos + Vec3(300.f, 0.f, 0.f));
+	CHECK(!r.g.quests.State("nest-thief"));
+	r.Earn("nest-thief", Weapon::NestThief, "", [&r]
+	{
+		for (int i = 2; i <= 3; ++i) { const std::string sign = "nest-thief-sign-" + std::to_string(i); CHECKM(r.Go(r.Of(sign).pos, 40.f, [&] { return r.g.prompt.thing == r.world.ThingIndex(sign); }) && r.Press(Verb::Use), "no way to %s", sign.c_str()); r.Run(0.3f); }
+		const Vec3 nest = r.Of("nest-thief-cache").pos;
+		CHECKM(r.Climb(OnLand(276.f, 878.f), nest, 60.f), "nobody gets up the pagoda: %.0f %.0f %.0f", r.g.stride.pos.x / 100, r.g.stride.pos.y / 100, r.g.stride.pos.z / 100);
+	});
+}
+void Hinds(Shore& r)
+{
+	r.Fresh(r.Of("yuki").pos + Vec3(-300.f, 0.f, 0.f));
+	r.Earn("hinds-leap", Weapon::HindsLeap, "I did not know where to look");
+}
+void Pinch(Shore& r)
+{
+	r.Fresh(r.Of("crab-claws-board").pos + Vec3(300.f, 0.f, 0.f));
+	r.Earn("crab-claws", Weapon::CrabClaws, "", [&r]
+	{
+		for (int i = 2; i <= 3; ++i) { const std::string sign = "crab-claws-sign-" + std::to_string(i); CHECKM(r.Go(r.Of(sign).pos, 40.f, [&] { return r.g.prompt.thing == r.world.ThingIndex(sign); }) && r.Press(Verb::Use), "no way to %s", sign.c_str()); r.Run(0.3f); }
+	});
+	CHECKM(r.Told("But I am very quick"), "%s", "Old Pinch says nothing");
+}
+void Lead(Shore& r)
+{
+	r.Fresh(r.Of("ulla").pos + Vec3(-1300.f, 0.f, 0.f)); CHECK(r.Walk(r.Of("ulla").pos, 20.f, 250.f)); r.Run(0.5f);
+	CHECKM(r.Told("How deep is it where you come from"), "%s", "the lead-caster does not call him");
+	for (int k = 0; k < 6 && !r.g.quests.State("sounding-lead"); ++k) { r.Touch("ulla", Verb::Talk); r.Run(0.2f); }
+	CHECKM(r.Climb(OnLand(-1312.f, 249.f), r.Of("sounding-lead-want-1").pos, 60.f), "nobody gets up the tower: %.0f %.0f %.0f", r.g.stride.pos.x / 100, r.g.stride.pos.y / 100, r.g.stride.pos.z / 100);
+	r.Earn("sounding-lead", Weapon::SoundingLead, "The sea is tidying");
+}
+void Eelgrass(Shore& r)
+{
+	r.Fresh(r.Of("eelgrass-sign-1").pos + Vec3(300.f, 0.f, 0.f));
+	r.Earn("eelgrass", Weapon::Eelgrass, "", [&r]
+	{
+		for (int i = 2; i <= 3; ++i) { const std::string sign = "eelgrass-sign-" + std::to_string(i); CHECKM(r.Go(r.Of(sign).pos, 40.f, [&] { return r.g.prompt.thing == r.world.ThingIndex(sign); }) && r.Press(Verb::Use), "no way to %s", sign.c_str()); r.Run(0.3f); }
+		// High water, and nothing opens. Then low water, and it does.
+		while (!r.g.tideHigh || r.g.tideLeft < 10.f) { r.Tick(); }
+		r.Near(r.Of("eelgrass-cache").pos, 130.f); r.Run(0.3f);
+		CHECKM(r.g.prompt.verb != Verb::Use, "%s", "the box opens under water");
+	});
+}
+void Bottles(Shore& r)
+{
+	r.Fresh(r.Of("bero").pos + Vec3(300.f, 0.f, 0.f));
+	r.Earn("flotsam", Weapon::Flotsam, "It was perfect");
+}
+void Wall(Shore& r)
+{
+	r.Fresh(r.Of("hollis").pos + Vec3(600.f, 0.f, 0.f)); r.Run(0.5f);
+	CHECKM(r.Told("That is me"), "%s", "the warden of the wall does not call him");
+	r.Earn("sea-wall", Weapon::SeaWall, "I have hung a curtain");
+	CHECKM(Dist2D(r.Of("hollis").pos, OnLand(-1230.f, 200.f)) < 100.f, "%s", "Hollis has not gone home");
+}
 } // namespace
 
 int main(int argc, char** argv)
 {
 	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const char* what = argc > 1 ? argv[1] : "all";
-	const std::pair<const char*, void (*)(Shore&)> parts[] = {{"street", Street}, {"seal", Seal}, {"spirit", Spirit}, {"reed", Reed}, {"oil", Oil}, {"wicks", Wicks}};
+	const std::pair<const char*, void (*)(Shore&)> parts[] = {{"street", Street}, {"seal", Seal}, {"spirit", Spirit}, {"reed", Reed}, {"oil", Oil}, {"wicks", Wicks},
+		{"antlers", Antlers}, {"debt", Debt}, {"nest", Nest}, {"hinds", Hinds}, {"pinch", Pinch}, {"lead", Lead}, {"eelgrass", Eelgrass}, {"bottles", Bottles}, {"wall", Wall}};
 	for (const auto& [name, part] : parts) { if (!std::strcmp(what, "all") || !std::strcmp(what, name)) { static Shore r; part(r); } }
 	return Done("homea");
 }
