@@ -40,7 +40,7 @@ void Bench(QuestLog& q, const World&)
 	q.folk.Say("try-keeper", "done:try-gift", {"For me? It rattles."});
 	// Two quests that nobody gives: one that its giver keeps to himself, and one that begins with something he learns.
 	Add("try-later", {Go("go", "Go to the well again", P(60.f, 0.f), 500.f)}, "try-owner"); q.defs.back().when = "done:try-ask fact:try-rain";
-	Add("try-found", {Wait("wait", "Wait for the letter", "fact:try-letter", {}, 0.f)}); q.defs.back().begins = "fact:try-warning"; q.defs.back().on = {LayerOf(Region::OchreExpanse, 4)}; q.defs.back().off = {LayerOf(Region::OchreExpanse, 0)};
+	Add("try-found", {Wait("wait", "Wait for the letter", "fact:try-letter", {}, 0.f)}); q.defs.back().begins = "fact:try-warning"; q.defs.back().on = {LayerOf(Region::CedarVale, 7)}; q.defs.back().off = {LayerOf(Region::CedarVale, 0)};
 	q.folk.Lock("try-stone", "done:try-found", "The stone is cold. Somebody has to bring a letter first");
 	q.folk.Sound("done:try-found", P(0.f, 0.f), "winch", 4.f, 3000.f);
 	q.folk.Turn("done:try-found", Piece::Winch, P(0.f, 6.f), 30.f, 90.f, true); q.folk.Turn("", Piece::Winch, P(0.f, 9.f), 30.f, 45.f);
@@ -473,8 +473,8 @@ void Speaking(Try& r)
 void Staying(Try& r)
 {
 	Game& g = r.g;
-	const Layer first = LayerOf(Region::OchreExpanse, 0), last = LayerOf(Region::OchreExpanse, 4);
-	CHECK(static_cast<int>(LayerOf(Region::StillwaterReach, kOwn - 1)) == kLayers - 1 && std::string(LayerName(last)) == "OchreExpanse4");
+	const Layer first = LayerOf(Region::CedarVale, 0), last = LayerOf(Region::CedarVale, 7);
+	CHECK(static_cast<int>(LayerOf(Region::StillwaterReach, kOwn - 1)) == kLayers - 1 && std::string(LayerName(last)) == "CedarVale7");
 	{ std::set<std::string> names; bool plain = true; for (int i = 0; i < kLayers; ++i) { const std::string n = LayerName(static_cast<Layer>(i)); names.insert(n); plain = plain && n.find('_') == std::string::npos; } CHECK(plain && static_cast<int>(names.size()) == kLayers); }
 	const auto On = [&](Layer l) { return r.world.layers.test(static_cast<size_t>(l)); };
 	const auto Beats = [&] { int n = 0; for (int i = 0; i < 60 * 12; ++i) { r.Tick(); for (const Event& e : g.events) { n += e.type == Ev::PropHit && std::string(e.tag) == "place" && e.a == FindSound("winch") && Hear(e, g.duel).sound == FindSound("winch") ? 1 : 0; } } return n; };
