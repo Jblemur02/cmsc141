@@ -69,8 +69,10 @@ void Game::Garrison(float dt)
 		p.alive = alive; p.aware = aware; p.captain = captain != nullptr;
 		if (d > o.radius + 9000.f && aware == 0) { duel.ClearFoes(id); p = Post(); continue; }
 
-		// The alarm. Somebody has to reach the rope, and has to stay there.
-		if (aware > 0 && !p.rang && !p.cut)
+		// The alarm. Somebody has to reach the rope, and has to stay there. A shot in the hills is reason enough.
+		p.scare = std::max(0.f, p.scare - dt);
+		const bool scared = p.scare > 0.f || (runner && runner->errand);
+		if ((aware > 0 || scared) && !p.rang && !p.cut)
 		{
 			if (!runner)
 			{
@@ -78,7 +80,7 @@ void Game::Garrison(float dt)
 				float best = 1e9f;
 				for (Fighter& f : duel.foes)
 				{
-					if (f.encounter != id || !f.Alive() || !f.aware || f.role == Role::Archer || f.role == Role::Captain || f.role == Role::None) { continue; }
+					if (f.encounter != id || !f.Alive() || (!f.aware && !scared) || f.role == Role::Archer || f.role == Role::Musket || f.role == Role::Captain || f.role == Role::None) { continue; }
 					const float s = Dist2D(f.pos, o.rope) - (f.role == Role::Runner ? 1e6f : 0.f);
 					if ((f.role == Role::Runner || p.wait > 7.f) && s < best) { best = s; runner = &f; }
 				}
@@ -100,7 +102,7 @@ void Game::Garrison(float dt)
 			}
 		}
 		else if (runner) { runner->errand = false; p.runner = -1; }
-		if (aware == 0 || p.cut) { p.toll = std::max(0.f, p.toll - dt); }
+		if ((aware == 0 && !scared) || p.cut) { p.toll = std::max(0.f, p.toll - dt); }
 
 		// One party answers, once.
 		if (p.relief > 0.f && (p.relief -= dt) <= 0.f && !o.road.empty())
@@ -136,7 +138,9 @@ void Game::Liberate(size_t i)
 		else if (f.asleep) { ++spared; }
 	}
 	prog.freed.insert(o.id);
-	prog.wardrobe.silver += 80 + 50 * tier; prog.wardrobe.salvage += 3 + 2 * tier;
+	roads.Free(static_cast<int>(i), prog.freed, prog.hunted, prog.rescued);
+	Armory(o);
+	prog.wardrobe.silver += 80 + 50 * tier; prog.wardrobe.salvage += SalvageYield(3 + 2 * tier);
 	GiveXp(260 + 140 * tier, "");
 	Say(NoteKind::Title, o.name, spared > 0 ? "The garrison lays down its arms." : "The garrison is gone.");
 	Say(NoteKind::Reward, "A safe road", "You can travel here, and there are people on it again.");
@@ -166,8 +170,14 @@ bool Game::Wear(ArmorSet s, GearSlot g, bool on)
 }
 
 /** What a hand can do in a guarded place. */
-bool Game::CampPrompt()
+void Game::CampPrompt(float& best)
 {
+	// Hands for ropes, locks and keys count like the lamps and wheels of a quest: a little before a person at the same distance.
+	const auto Offer = [&](const Vec3& v, float reach, const Prompt& p)
+	{
+		const float d = Dist2D(v, stride.pos), score = d + (p.verb == Verb::Asleep ? 400.f : -120.f);
+		if (d < reach && std::fabs(v.z - stride.pos.z) < 190.f && score < best) { best = score; prompt = p; }
+	};
 	for (size_t i = 0; i < world->outposts.size(); ++i)
 	{
 		const Outpost& o = world->outposts[i];
@@ -175,14 +185,13 @@ bool Game::CampPrompt()
 		const Post& p = posts[i];
 		const int at = static_cast<int>(i);
 		const bool free = prog.freed.count(o.id) > 0, key = prog.keys.count(o.id) > 0 || free;
-		const auto By = [this](const Vec3& v, float reach) { return Dist2D(v, stride.pos) < reach && std::fabs(v.z - stride.pos.z) < 190.f; };
-		if (!prog.looted.count(o.id) && By(o.chest, 190.f)) { prompt = key ? Prompt{Verb::Open, at, "Open the strongbox"} : Prompt{Verb::Asleep, at, "Locked. The captain keeps the key"}; return true; }
-		if (!free && p.out && !p.cut && By(o.rope, 200.f)) { prompt = {Verb::Cut, at, "Cut the bell rope"}; return true; }
-		if (!key && By(o.spare, 250.f)) { prompt = {Verb::Key, at, "Take the spare key"}; return true; }
+		// A locked box has no index to use: below -1 it is told apart from a bell that sleeps.
+		if (!prog.looted.count(o.id)) { Offer(o.chest, 190.f, key ? Prompt{Verb::Open, at, "Open the strongbox"} : Prompt{Verb::Asleep, -2 - at, "Locked. The captain keeps the key"}); }
+		if (!free && p.out && !p.cut) { Offer(o.rope, 200.f, {Verb::Cut, at, "Cut the bell rope"}); }
 		if (key) { continue; }
-		for (const Fighter& f : duel.foes) { if (f.encounter == kCamps + at && f.role == Role::Captain && !f.Alive() && !f.carried && f.t > 0.8f && Dist(f.pos, stride.pos) < 190.f) { prompt = {Verb::Key, at, "Take the captain's key"}; return true; } }
+		Offer(o.spare, 250.f, {Verb::Key, at, "Take the spare key"});
+		for (const Fighter& f : duel.foes) { if (f.encounter == kCamps + at && f.role == Role::Captain && !f.Alive() && !f.carried && f.t > 0.8f && Dist(f.pos, stride.pos) < 190.f) { Offer(f.pos, 190.f, {Verb::Key, at, "Take the captain's key"}); } }
 	}
-	return false;
 }
 
 void Game::CampUse()
@@ -213,14 +222,17 @@ void Game::CampUse()
 		const ArmorSet set = static_cast<ArmorSet>(static_cast<int>(o.region));
 		const GearSlot slot = static_cast<GearSlot>(tier);
 		const bool fresh = w.Grant(set, slot);
-		const int silver = 120 + 70 * tier;
-		w.silver += silver; w.salvage += 6 + 3 * tier; w.ingots += 1 + tier / 2;
+		const int silver = 120 + 70 * tier, scrap = SalvageYield(6 + 3 * tier);
+		w.silver += silver; w.salvage += scrap; w.ingots += 1 + tier / 2;
 		char b[96];
-		std::snprintf(b, sizeof(b), "%d silver, %d salvage.", silver, 6 + 3 * tier);
+		std::snprintf(b, sizeof(b), "%d silver, %d salvage.", silver, scrap);
 		Say(NoteKind::Reward, fresh ? GetSet(set).piece[tier] : "Strongbox", b);
 		if (!o.story.empty()) { Say(NoteKind::Talk, "", quests.Wording(o.id, o.story)); }
 		events.push_back({Ev::Reveal, o.chest + Vec3(0.f, 0.f, 60.f), {}, 0, 0, 0.f, ""});
 		GiveXp(120 + 60 * tier, "");
+		Reward("chest-" + o.id, o.size == Camp::Fortress ? 1 : 0, Rarity::Uncommon);
+		Rounds(1 + tier / 2);
+		Armory(o);
 		wantSave = true;
 		break;
 	}

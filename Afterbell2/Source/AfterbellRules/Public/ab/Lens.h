@@ -8,6 +8,8 @@ struct ViewOptions
 {
 	float sensitivity = 1.f, padSensitivity = 1.f, shake = 1.f, motionBlur = 0.3f, fov = 62.f; // fov is vertical, in degrees
 	bool invertY = false, holdPrompts = true, slowParry = false;
+	float aimSpeed = 0.7f, aimAssist = 0.5f;         // share of the turning speed while she aims, and 0..1
+	bool leftShoulder = false;
 };
 
 struct LensInput
@@ -20,6 +22,9 @@ struct LensInput
 	Vec3 hold;                       // next handhold while climbing
 	const Fighter* target = nullptr;
 	float pace = 0.f;                // 0 standing to 1 at a full gallop, only while riding
+	float aim = 0.f;                 // 0..1, a ranged weapon on its way to the shoulder
+	float zoom = 1.f;                // of the field of view, once it is there
+	bool left = false;               // the shoulder to look over
 };
 
 /** The chase camera. It owns yaw and pitch, so nothing recentres it unless the player locks on. */
@@ -30,6 +35,7 @@ public:
 	float distance = 420.f, fov = 62.f;
 	Vec3 pivot, eye;
 	float trauma = 0.f, saddle = 0.f;              // 0..1, squared into shake
+	float aim = 0.f, shoulder = 1.f;               // how near it has come, and the side it looks past: -1 left, 1 right
 
 	void Snap(const Vec3& feet, float facing);
 	void Tick(float dt, const LensInput& in, const IWorldProbe& probe, const ViewOptions& opt);
@@ -50,12 +56,12 @@ private:
 class AFTERBELLRULES_API LockOn
 {
 public:
-	int id = -1;
+	int id = -1, lost = -1;          // lost: a guardian who hid while she was locked, taken up again when she shows
 	float hidden = 0.f;              // seconds without a clear view
 
 	void Toggle(const Duel& d, const Lens& cam, const IWorldProbe& probe);
 	void Cycle(const Duel& d, const Lens& cam, const IWorldProbe& probe, int direction);
-	void Release() { id = -1; hidden = 0.f; }
+	void Release() { id = lost = -1; hidden = 0.f; }
 	void Tick(float dt, const Duel& d, const Lens& cam, const IWorldProbe& probe, const Vec3& hero);
 	static bool Visible(const Fighter& f, const Vec3& eye, const IWorldProbe& probe);
 	int Best(const Duel& d, const Lens& cam, const IWorldProbe& probe) const;

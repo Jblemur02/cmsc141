@@ -324,10 +324,11 @@ int32 UAbBakeLibrary::BakeTables()
 		}
 		Book->Bosses[I] = F;
 	}
-	const int32 Kinds = static_cast<int32>(ab::Foe::Boss);
+	const int32 Kinds = static_cast<int32>(ab::Foe::Count);
 	Book->Foes.SetNum(Kinds);
 	for (int32 I = 0; I < Kinds; ++I)
 	{
+		if (static_cast<ab::Foe>(I) == ab::Foe::Boss) { Book->Foes[I] = nullptr; continue; }   // bosses have their own list
 		const ab::FoeDef& D = ab::GetFoe(static_cast<ab::Foe>(I));
 		UAbFoe* F = Asset<UAbFoe>(FString(kData) / TEXT("Foes"), TEXT("DA_Foe_") + AbTo::Str(D.id), bNew);
 		if (bNew)
@@ -817,10 +818,11 @@ TArray<FString> UAbBakeLibrary::Check()
 	const auto Need = [&Out](bool bOk, const FString& What) { if (!bOk) { Out.Add(What); } };
 	const auto Full = [](const auto& List, int32 Count) { if (List.Num() != Count) { return false; } for (const auto& Each : List) { if (Each == nullptr) { return false; } } return true; };
 	Need(B->Tuning != nullptr, TEXT("tuning"));
-	Need(B->Skills && B->Skills->Nodes.Num() == 600 && B->Skills->LinkCount == 738, TEXT("skill map with 600 nodes and 738 links"));
+	Need(B->Skills && B->Skills->Nodes.Num() == 1200 && B->Skills->LinkCount == 1476, TEXT("skill map with 1,200 nodes and 1,476 links"));
 	Need(Full(B->Weapons, ab::kWeapons), TEXT("weapons"));
 	Need(Full(B->Bosses, ab::kBosses), TEXT("bosses"));
-	Need(Full(B->Foes, static_cast<int32>(ab::Foe::Boss)), TEXT("foes"));
+	Need(B->Foes.Num() == static_cast<int32>(ab::Foe::Count), TEXT("foes"));
+	for (int32 I = 0; I < B->Foes.Num(); ++I) { if (!B->Foes[I] && static_cast<ab::Foe>(I) != ab::Foe::Boss) { Out.Add(FString::Printf(TEXT("foe %d"), I)); } }
 	Need(B->Encounters && B->Encounters->Rows.Num() == static_cast<int32>(Land().encounters.size()), TEXT("encounters"));
 	Need(B->Presentation && B->Presentation->Regions.Num() == ab::kRegions, TEXT("regional looks"));
 	Need(Full(B->Pieces, ab::kPieces), TEXT("kit pieces"));

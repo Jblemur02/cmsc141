@@ -294,7 +294,7 @@ bool Game::WorkHerd(const QuestDef& d, const QuestStep& s, float dt)
 void Game::Story(float dt)
 {
 	// The wind pushes only on the heights, but a gust goes over the low country at the same time, and a step may wait for it anywhere.
-	quests.hour = hour; quests.tide = tideHigh; quests.gust = std::max(WindForce(), gustT < 0.f ? 0.7f * std::sin(Clamp01(-gustT / 2.2f) * 3.14159f) : 0.f); quests.rain = duel.raining ? 1.f : 0.f;
+	quests.hour = prog.hour; quests.tide = tideHigh; quests.gust = std::max(WindForce(), gustT < 0.f ? 0.7f * std::sin(Clamp01(-gustT / 2.2f) * 3.14159f) : 0.f); quests.rain = duel.raining ? 1.f : 0.f;
 	// Set down before anything that needs both hands. A blow counts, and a ledge, and the saddle. He can swim with it.
 	if (!quests.hands.empty() && (Riding() || (stride.Busy() && stride.gait != Gait::Swim) || (duel.hero.act != Act::Free && duel.hero.act != Act::Heal))) { SetDown(duel.hero.act != Act::Stagger && duel.hero.act != Act::GuardBroken && duel.hero.act != Act::Dead); }
 	extras.clear();
@@ -331,7 +331,7 @@ void Game::Story(float dt)
 		}
 		if (s->goal == Goal::Herd) { for (size_t k = 0; k < work.pos.size() && k < 32; ++k) { Extra e; e.key = key + static_cast<int>(k); e.pos = work.pos[k]; e.vel = work.vel[k]; e.yaw = Len2D(e.vel) > 20.f ? DirYaw(e.vel) : 47.f * static_cast<float>(k); e.look = s->beast ? Look::Deer : LookOf(Mount::Flint); e.mule = s->beast ? -1 : static_cast<int>(k); extras.push_back(e); } }
 	}
-	if ((folkT -= dt) <= 0.f) { folkT = 1.f; PlaceFolk(false); Hails(); quests.Tidy(); }
+	if ((placeT -= dt) <= 0.f) { placeT = 1.f; PlaceFolk(false); Hails(); quests.Tidy(); }
 	if (!asking.choice.empty()) { const ChoiceDef* c = quests.Choice(asking.choice); const Thing* t = c ? world->FindThing(c->side[asking.side].target) : nullptr; if (!t || duel.InFight() || Dist2D(t->pos, stride.pos) > 1200.f + (t->path.size() > 1 ? Dist2D(t->path[0], t->path[1]) : 0.f)) { asking = Doubt(); } }
 	// The Ferryman waits for his answer where he was beaten. Walk away, and the question goes with you.
 	if (prog.Has(Boss::LastFerryman) && prog.ending == Ending::None && !duel.boss.Active())

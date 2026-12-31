@@ -1,5 +1,6 @@
 #pragma once
 #include "ab/Duel.h"
+#include "ab/Going.h"
 #include "ab/Stride.h"
 #include <string>
 #include <string_view>
@@ -19,8 +20,8 @@ AFTERBELLRULES_API std::string WavBytes(const std::vector<float>& samples, int r
 struct Heard { int sound = -1; float volume = 1.f, pitch = 1.f; bool flat = false; };
 AFTERBELLRULES_API Heard Hear(const Event& e, const Duel& d);
 AFTERBELLRULES_API Heard Hear(const StepEvent& e);
-/** One hoof on the ground. */
-AFTERBELLRULES_API Heard Hoofbeat(uint32_t tags, bool wet, float speed, bool soft = false);
+/** One hoof or paw on the ground. */
+AFTERBELLRULES_API Heard Hoofbeat(Mount who, Stuff on, float speed, float force = 1.f);
 AFTERBELLRULES_API Heard Footfall(Region r, uint32_t floorTags, float speed, bool wet);
 /** Which loops should be playing. */
 struct Score { int ambience = -1, music = -1; float ambienceVolume = 1.f, musicVolume = 1.f; };

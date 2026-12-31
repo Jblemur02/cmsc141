@@ -49,39 +49,57 @@ void Cast::Ghost(const Game& g, const Event& e)
 	b.main = b.pose.main; b.off = b.pose.off;
 }
 
+/** Poses one animal. Gives back its skeleton when Ren sits on it. */
+const HorseRig* Cast::Animal(float dt, const Game& g, const Steed& s, int key)
+{
+	const Vec3 me = g.stride.pos;
+	const bool own = key == kSteedKey, ridden = own && g.stride.Riding() && s.state == Ride::Ridden;
+	Body& b = Take(key, LookOf(s.who));
+	if (!b.steed) { b.steed = std::make_unique<HorseRig>(); b.steed->Reset(s.who); }
+	if (b.steed->Who() != s.who) { b.steed->Reset(s.who); }
+	HorseInput in;
+	in.pos = ridden ? me : s.pos; in.yaw = ridden ? g.stride.yaw : s.yaw; in.ridden = ridden;
+	const Vec3 v = ridden ? g.stride.vel : s.vel;
+	in.pace = Dot(Flat(v), YawDir(in.yaw)); in.side = Dot(Flat(v), YawRight(in.yaw)); in.rise = v.z;
+	in.turn = ridden ? g.stride.Turning() : s.turn; in.grounded = !ridden || g.stride.grounded; in.braking = ridden && g.stride.Braking();
+	if (ridden) { in.beat = g.stride.HoofBeat(); }
+	in.minding = !ridden && Dist2D(me, in.pos) < 1500.f; in.mind = me + Vec3(0.f, 0.f, 160.f);
+	for (const StepEvent& e : g.steps) { if (e.type == (own ? Step::Rear : Step::Shy)) { b.steed->Rear(); } }
+	b.steed->Tick(dt, in, g.probe);
+	b.pose.pos = in.pos; b.pose.yaw = in.yaw; b.pose.vel = v; b.fade = Approach(b.fresh ? 0.f : b.fade, 1.f, dt * 6.f);
+	for (const HorseRig::Fall& f : b.steed->falls)
+	{
+		const float water = g.WaterLevel(f.pos);
+		const Stuff on = StuffAt(f.pos, ridden ? g.stride.floorTags : 0u, water);
+		hooves.push_back({f.pos, f.force, Len2D(v), g.duel.raining || water > f.pos.z, on == Stuff::Stone && g.duel.raining ? Stuff::Water : on, s.who});      // rain stands on paving
+	}
+	return ridden ? b.steed.get() : nullptr;
+}
+
 void Cast::Tick(float dt, const Game& g)
 {
 	for (const std::unique_ptr<Body>& b : bodies) { b->seen = false; }
-	models.clear(); hooves.clear();
+	models.clear(); hooves.clear(); lights.clear();
 	const Vec3 me = g.stride.pos;
 
-	// The horse first, because the rider sits on her back as it is this frame.
-	const HorseRig* under = nullptr;
-	if (g.steed.Out())
+	// Whoever is sent off, or won, only changes places with the other one. The body goes along, so nothing blinks.
 	{
-		const Steed& s = g.steed;
-		const bool ridden = g.stride.Riding() && s.state == Ride::Ridden;
-		Body& b = Take(kSteedKey, LookOf(s.who));
-		if (!b.steed) { b.steed = std::make_unique<HorseRig>(); b.steed->Reset(s.who); }
-		if (b.steed->Who() != s.who) { b.steed->Reset(s.who); }
-		HorseInput in;
-		in.pos = ridden ? g.stride.pos : s.pos; in.yaw = ridden ? g.stride.yaw : s.yaw; in.ridden = ridden;
-		const Vec3 v = ridden ? g.stride.vel : s.vel;
-		in.pace = Dot(Flat(v), YawDir(in.yaw)); in.side = Dot(Flat(v), YawRight(in.yaw)); in.rise = v.z;
-		in.turn = ridden ? g.stride.Turning() : s.turn; in.grounded = !ridden || g.stride.grounded; in.braking = ridden && g.stride.Braking();
-		in.minding = !ridden && Dist2D(me, in.pos) < 1500.f; in.mind = me + Vec3(0.f, 0.f, 160.f);
-		for (const StepEvent& e : g.steps) { if (e.type == Step::Rear) { b.steed->Rear(); } }
-		b.steed->Tick(dt, in, g.probe);
-		b.pose.pos = in.pos; b.pose.yaw = in.yaw; b.pose.vel = v; b.fade = Approach(b.fresh ? 0.f : b.fade, 1.f, dt * 6.f);
-		for (const HorseRig::Fall& f : b.steed->falls) { hooves.push_back({f.pos, f.force, Len2D(v), g.duel.raining || g.WaterLevel(f.pos) > f.pos.z}); }
-		if (ridden) { under = b.steed.get(); }
+		Body *a = nullptr, *b = nullptr;
+		for (const std::unique_ptr<Body>& p : bodies) { if (p->key == kSteedKey) { a = p.get(); } else if (p->key == kGuestKey) { b = p.get(); } }
+		const auto Fits = [](const Body* p, const Steed& s) { return p && s.Out() && p->look == LookOf(s.who); };
+		if ((Fits(a, g.guest) || Fits(b, g.steed)) && !Fits(a, g.steed) && !Fits(b, g.guest)) { if (a) { a->key = kGuestKey; } if (b) { b->key = kSteedKey; } }
 	}
+	// The animals first, because the rider sits on a back as it is this frame.
+	const HorseRig* under = g.steed.Out() ? Animal(dt, g, g.steed, kSteedKey) : nullptr;
+	if (g.guest.Out() && Dist2D(g.guest.pos, me) < kFar) { Animal(dt, g, g.guest, kGuestKey); }
 	{
 		Body& b = Take(kHeroKey, Look::Ren);
 		b.pose = PoseOf(g.duel.hero, g.stride);
 		b.pose.horse = under; b.pose.loaded = g.load >= 0; b.pose.bears = !g.quests.hands.empty();
 		b.main = b.pose.main; b.off = b.pose.off; b.awake = g.duel.hero.awake;
 		b.halo = g.duel.hero.Awake(Weapon::TollGlaive);
+		const Wardrobe& k = g.prog.wardrobe;
+		for (int i = 0; i < kGearSlots; ++i) { b.dress[i] = static_cast<int8_t>(k.Shown(static_cast<GearSlot>(i))); b.fitting[i] = static_cast<int8_t>(k.worn[i] < 0 ? 0 : Wardrobe::Fittings(k.rank[k.worn[i]][i])); }
 		b.pose.vel = g.stride.vel + g.duel.hero.vel;
 	}
 
@@ -103,9 +121,11 @@ void Cast::Tick(float dt, const Game& g)
 		b.pose = PoseOf(f, &g.duel.boss);
 		b.main = b.pose.main; b.off = b.pose.off; b.shadow = f.shadow;
 		b.veil = f.kind == Foe::Copy ? Veil::Violet : Veil::None;
-		const float want = f.act == Act::Dead ? (f.keep ? (f.stowed ? 0.25f : 1.f) : Clamp01(1.6f - f.t)) : (f.hidden && f.reveal <= 0.f ? 0.10f : 1.f);
+		const float want = f.act == Act::Dead ? (f.keep ? (f.stowed ? 0.25f : 1.f) : Clamp01(1.6f - f.t)) : (f.hidden && f.reveal <= 0.f ? (f.boss == Boss::BasketMaker ? 0.f : 0.10f) : 1.f);
 		b.fade = Approach(b.fresh ? want : b.fade, want, dt * 5.f);
 	}
+
+	Strangers(dt, g);
 
 	// What changes in an outpost: the strongbox, the flag, the spare key and the stall.
 	for (size_t i = 0; i < g.world->outposts.size(); ++i)
@@ -134,7 +154,9 @@ void Cast::Tick(float dt, const Game& g)
 		case ThingKind::Relic:
 			if (t.text == "cat") { if (d < kFar) { close.push_back({d, static_cast<int>(i)}); } }
 			else if (t.text == "hook") { models.push_back({kThingKey + static_cast<int>(i), true, static_cast<int>(Gear::Hook), t.pos + Vec3(0.f, 0.f, 24.f), {-70.f, t.yaw, 0.f}, {1.f, 1.f, 1.f}, Veil::None}); }
-			else { Item(kGhostKey - 520000 + static_cast<int>(i) * 4, t.text, t.pos, t.yaw); }
+			else if (t.text == "case") { models.push_back({kThingKey + static_cast<int>(i), false, static_cast<int>(Piece::Chest), t.pos, {0.f, t.yaw, 0.f}, {0.62f, 0.62f, 0.62f}, Veil::None}); }
+			else if (t.text == "stave") { models.push_back({kThingKey + static_cast<int>(i), false, static_cast<int>(Piece::DeadTree), t.pos + Vec3(0.f, 0.f, 14.f), {-78.f, t.yaw, 0.f}, {0.24f, 0.24f, 0.24f}, Veil::None}); }
+			else if (t.text != "dummy") { Item(kGhostKey - 520000 + static_cast<int>(i) * 4, t.text, t.pos, t.yaw); }
 			break;
 		case ThingKind::Supply: models.push_back({kThingKey + static_cast<int>(i), false, static_cast<int>(Piece::CedarSmall), t.pos, {0.f, static_cast<float>(i * 67 % 360), 0.f}, {0.16f, 0.16f, 0.09f}, Veil::None}); break;
 		default: break;
@@ -153,7 +175,7 @@ void Cast::Tick(float dt, const Game& g)
 		b.pose.pos = p; b.pose.armed = false;
 		b.pose.vel = Len2D(v) > 700.f ? Vec3() : DampV(b.pose.vel, Flat(v), 8.f, dt);
 		const bool moves = Len2D(b.pose.vel) > 25.f;
-		b.pose.yaw = moves ? DirYaw(b.pose.vel) : t.yaw;
+		b.pose.yaw = moves ? DirYaw(b.pose.vel) : i < g.folk.size() && g.folk[i].mood != Folk::Mood::Stroll ? g.folk[i].yaw : t.yaw;
 		const float turn = Wrap180(DirYaw(me - p) - b.pose.yaw);
 		b.pose.talking = g.prompt.thing == c.second && g.prompt.verb == Verb::Talk;
 		if (b.pose.talking && !moves) { b.pose.yaw += Clamp(turn, -60.f, 60.f); }
@@ -166,6 +188,7 @@ void Cast::Tick(float dt, const Game& g)
 	Story(dt, g);
 	for (const Event& e : g.events) { if (e.type == Ev::EchoSpawn) { Ghost(g, e); } }
 
+	Fieldworks(g);
 	// Props that the duel creates.
 	for (const Prop& p : g.duel.props)
 	{
@@ -220,11 +243,8 @@ void Cast::Tick(float dt, const Game& g)
 		const float sway = 3.f * std::sin(static_cast<float>(g.Clock()) * (1.1f + 2.6f * stream) + static_cast<float>(i));
 		models.push_back({kGhostKey - 410000 + static_cast<int>(i), false, static_cast<int>(Piece::WindFlag), g.masts[i].pos, {-46.f + 50.f * stream + sway, vane + sway * 1.6f, 0.f}, g.masts[i].scale, Veil::None});
 	}
-	for (const Shot& s : g.duel.shots)
-	{
-		const bool arrow = s.hero && !s.wave && g.duel.hero.Current() == Weapon::HushBow;
-		if (arrow) { models.push_back({kGhostKey - 200000 + s.id, true, static_cast<int>(Gear::Arrow), s.pos, {std::atan2(s.vel.z, Len2D(s.vel)) / kDeg, DirYaw(s.vel), 0.f}, {1.f, 1.f, 1.f}, s.echo ? Veil::Echo : Veil::None}); }
-	}
+	Delta(g);
+	Reed(g);
 
 	for (size_t i = 0; i < bodies.size();)
 	{
@@ -237,25 +257,28 @@ void Cast::Tick(float dt, const Game& g)
 		++i;
 	}
 
+	Ranged(g);
+
 	// Reins run past the neck to her hands, or lie over it when nobody holds them.
 	for (const std::unique_ptr<Body>& p : bodies)
 	{
 		if (!p->steed) { continue; }
-		const HorseRig& h = *p->steed;
-		const HorseShape& s = GetShape(h.Who());
-		const Body* rider = under == &h ? Find(kHeroKey) : nullptr;
-		for (int i = 0; i < 2; ++i)
-		{
-			const float side = i ? 1.f : -1.f;
-			const Vec3 bit = h.On(HB::Head, {s.bit.x, side * s.bit.y, s.bit.z});
-			const bool held = rider && (i == 0 || !rider->pose.armed);
-			const Vec3 end = held ? rider->anim.World(i ? Joint::HandR : Joint::HandL).Apply({0.f, 0.f, -7.f}) : rider ? rider->anim.World(Joint::HandL).Apply({0.f, 0.f, -7.f}) : h.On(HB::Chest, s.horn + Vec3(-3.f, side * 1.5f, 2.f));
-			const Vec3 past = h.On(HB::Neck2, Mix(s.neck[1], s.neck[2], 0.4f) + Vec3(0.f, side * 15.f, rider ? 2.f : -7.f)), pull = past * 2.f - (bit + end) * 0.5f;
-			Ribbon& r = p->rein[i];
-			r.width = 2.2f; r.p.resize(13);
-			for (size_t k = 0; k < r.p.size(); ++k) { const float t = static_cast<float>(k) / 12.f, u = 1.f - t; r.p[k] = bit * (u * u) + pull * (2.f * u * t) + end * (t * t); }
-		}
+		const Body* rider = under == p->steed.get() ? Find(kHeroKey) : p->rider ? Find(p->rider) : nullptr;
+		// Both hands on a bow: the reins lie on the neck.
+		if (rider && (rider->pose.act == Act::Aim || rider->pose.act == Act::Reload) && rider->pose.aim.style != Style::Thrown) { rider = nullptr; }
+		for (int i = 0; i < 2; ++i) { Rein(*p->steed, i, rider ? &rider->anim : nullptr, rider && rider->pose.armed, p->rein[i]); }
 	}
+}
+void Cast::Rein(const HorseRig& h, int i, const Animator* rider, bool armed, Ribbon& r)
+{
+	const HorseShape& s = GetShape(h.Who());
+	const float side = i ? 1.f : -1.f;
+	const Vec3 bit = h.On(s.collar ? HB::Neck1 : HB::Head, {s.bit.x, side * s.bit.y, s.bit.z});
+	const Vec3 end = rider ? rider->World(i && !armed ? Joint::HandR : Joint::HandL).Apply({0.f, 0.f, -7.f}) : h.On(HB::Chest, s.horn + Vec3(-3.f, side * 1.5f, 2.f));
+	// From a collar they run straight back, from a bit they go round the neck.
+	const Vec3 past = s.collar ? (bit + end) * 0.5f - Vec3(0.f, 0.f, rider ? 3.f : 7.f) : h.On(HB::Neck2, Mix(s.neck[1], s.neck[2], 0.4f) + Vec3(0.f, side * 15.f, rider ? 2.f : -7.f)), pull = past * 2.f - (bit + end) * 0.5f;
+	r.width = 2.2f; r.p.resize(13);
+	for (size_t k = 0; k < r.p.size(); ++k) { const float t = static_cast<float>(k) / 12.f, u = 1.f - t; r.p[k] = bit * (u * u) + pull * (2.f * u * t) + end * (t * t); }
 }
 
 void Cast::Cloth(const Ribbon& r, MeshPart& out)

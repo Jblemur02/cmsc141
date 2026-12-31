@@ -127,18 +127,18 @@ bool Game::Release(int i)
 }
 
 /** A brake to let off, or a car to call. */
-bool Game::CarPrompt()
+void Game::CarPrompt(float& best)
 {
-	if (run.size() != world->carriers.size() || Riding()) { return false; }
+	if (run.size() != world->carriers.size() || Riding()) { return; }
+	const auto Offer = [&](float d, int i, const std::string& say) { if (d - 120.f < best) { best = d - 120.f; prompt = {Verb::Use, -2 - i, say}; } };
 	for (size_t i = 0; i < world->carriers.size(); ++i)
 	{
 		const Carrier& c = world->carriers[i];
 		if (c.round || bound[i] != 0) { continue; }
-		if (aboard >= 0 && cars[static_cast<size_t>(aboard)].carrier == static_cast<int>(i)) { prompt = {Verb::Use, -2 - static_cast<int>(i), "Let off the brake"}; return true; }
+		if (aboard >= 0 && cars[static_cast<size_t>(aboard)].carrier == static_cast<int>(i)) { Offer(0.f, static_cast<int>(i), "Let off the brake"); continue; }
 		if (c.cars > 1 || aboard >= 0) { continue; }
 		const Vec3 empty = run[i] > 1.f ? c.path.front() : c.path.back();
-		if (Dist2D(stride.pos, empty) < 520.f && std::fabs(stride.pos.z - empty.z) < 260.f) { prompt = {Verb::Use, -2 - static_cast<int>(i), "Call the " + c.name}; return true; }
+		if (Dist2D(stride.pos, empty) < 520.f && std::fabs(stride.pos.z - empty.z) < 260.f) { Offer(Dist2D(stride.pos, empty), static_cast<int>(i), "Call the " + c.name); }
 	}
-	return false;
 }
 } // namespace ab

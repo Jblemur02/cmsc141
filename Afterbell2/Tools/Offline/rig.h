@@ -20,14 +20,17 @@ struct Rig
 	int saves = 0;
 	std::string slot, backup;
 
-	Rig()
+	/** `extra` adds to the world before anything solid is built from it. */
+	explicit Rig(void (*extra)(ab::World&) = nullptr)
 	{
 		world.Build();
+		if (extra) { extra(world); }
 		world.BuildSolids();
 		std::string err;
-		if (!g.Setup(&world, &world, ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)) { std::puts(err.c_str()); std::exit(2); }
+		if (!g.Setup(&world, &world, ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json"), err)) { std::puts(err.c_str()); std::exit(2); }
 		walk.world = &world;
 		in.lock = -1;
+		bot.legs = true;
 	}
 	void Jump() { wantJump = true; }
 	void Tick(ab::Pad p = {}, float dt = 1.f / 60.f)
@@ -48,6 +51,47 @@ struct Rig
 		time += dt;
 	}
 	void Run(float s) { for (float t = 0.f; t < s; t += 1.f / 60.f) { Tick(); } }
+	/** The horse, where a guardian lets her in: whistled for before the herd is called, ridden round it, left beside him. */
+	void Rein(ab::Pad& p)
+	{
+		using namespace ab;
+		if (!d.boss.Active() || !RidesInto(d.boss.id) || !bot.rides || d.hero.warping || d.hero.act == Act::Dead) { return; }
+		const Fighter* f = d.Find(d.boss.fighter);
+		const ReedFight& e = d.reed;
+		const bool up = g.stride.Riding(), call = f && !f->Open() && (e.stage == 1 || (e.stage == 0 && e.wait < 3.f));
+		if (!up && !call) { return; }
+		if (!up)
+		{
+			// Called early, and mounted only when his own blade is down.
+			if (!g.steed.Out()) { p.mount = true; }
+			else if (e.stage != 1) { return; }
+			else if (g.steed.Near(g.stride.pos)) { p = Pad(); p.mount = true; }
+			else if (g.steed.state == Ride::Waiting) { p = Pad(); p.move = Norm(Flat(g.steed.pos - g.stride.pos)); p.sprint = true; }
+			return;
+		}
+		// Round the rim until they come and have gone by, then across to him, and down before the horse has run past him.
+		bool coming = call;
+		for (const ReedFight::Column& c : e.columns) { coming = coming || (e.stage == 2 && Dist2D(c.pos, g.stride.pos) < 1700.f && Dot(YawDir(c.yaw), Norm(Flat(g.stride.pos - c.pos))) > 0.1f); }
+		if (coming && !f->Open())
+		{
+			const Vec3 o = Norm(Flat(g.stride.pos - d.boss.centre), {1.f, 0.f, 0.f}), along(-o.y, o.x, 0.f);
+			p = Pad(); p.sprint = e.stage == 2; p.move = Norm(along * (Dot(along, g.stride.vel) < 0.f ? -1.f : 1.f) + o * ((d.boss.radius * 0.8f - Dist2D(g.stride.pos, d.boss.centre)) / 400.f));
+			return;
+		}
+		const float far_ = Dist2D(g.stride.pos, f->pos);
+		p = Pad();
+		if (e.stage != 2 || far_ < 760.f) { p.mount = true; }
+		else { p.move = Norm(Flat(f->pos - g.stride.pos)); p.sprint = far_ > 1300.f; }
+	}
+	/** A level circle that exists, lent to one guardian until somebody has built his own. A new game begins beside it. */
+	void Lend(ab::Boss who)
+	{
+		using namespace ab;
+		const Arena level = world.arenas[static_cast<int>(Boss::AntlerKing)];
+		for (Arena& a : world.arenas) { a.gate = a.pos; }
+		Arena& a = world.arenas[static_cast<int>(who)]; a = level; a.boss = who;
+		g.NewGame(); g.SkipIntro(); g.view = {};
+	}
 	/** One frame of fighting. */
 	void Fight(float dt = 1.f / 60.f)
 	{
@@ -58,7 +102,8 @@ struct Rig
 		bot.Think(*this, dt);
 		Pad p;
 		p.move = in.move; p.sprint = in.sprinting; p.light = in.light; p.heavy = in.heavy; p.guard = in.guardHeld; p.dodge = in.dodge; p.echo = in.echo; p.awaken = in.awaken; p.heal = in.heal;
-		p.jump = p.jumpHeld = wantJump;
+		p.jump = wantJump; p.jumpHeld = wantJump || (d.boss.Active() && g.stride.vel.z > 0.f);    // held for the whole height of it
+		Rein(p);
 		g.lock.id = in.lock;
 		Tick(p, dt);
 	}
@@ -162,12 +207,25 @@ struct Rig
 	bool Clear(float seconds)
 	{
 		const float end = time + seconds;
+		float left = 0.f, since = time;
+		int turn = 0;
 		while (time < end)
 		{
 			if (g.phase == ab::Phase::Dead) { return false; }
 			bool any = false;
-			for (const ab::Fighter& f : g.duel.foes) { any = any || (f.Alive() && f.kind != ab::Foe::Dummy && Dist(f.pos, g.stride.pos) < 6000.f); }
+			float hp = g.duel.hero.hp;
+			for (const ab::Fighter& f : g.duel.foes) { const bool one = f.Alive() && f.kind != ab::Foe::Dummy && Dist(f.pos, g.stride.pos) < 6000.f; any = any || one; hp += one ? f.hp : 0.f; }
 			if (!any) { return true; }
+			if (hp != left) { left = hp; since = time; }
+			// Nobody can hit anybody, because one side stands on a roof or a bridge. A player would walk out from under it.
+			if (time - since > 12.f)
+			{
+				ab::Pad away;
+				away.move = ab::YawDir(75.f + 110.f * static_cast<float>(turn++)); away.sprint = true;
+				for (int k = 0; k < 150; ++k) { Tick(away); }
+				since = time;
+				continue;
+			}
 			Fight();
 		}
 		return false;

@@ -75,17 +75,28 @@ void UAbTour::Plan()
 			if (W.Num() < 5) { continue; }
 			const float X = FCString::Atof(*W[1]) * 100.f, Y = FCString::Atof(*W[2]) * 100.f, Yaw = FCString::Atof(*W[3]), Pitch = FCString::Atof(*W[4]);
 			// Words after the numbers: run, fight, front (seen from the front), close (through a long lens), horse (Sable is called and waits),
-			// ride (and is ridden), bolt (lightning at the nearest enemy just before the picture), dial (the element wheel is open), watch (the camera
+			// ride (and is ridden), arm=<weapon id> (carries that ranged weapon), draw (has it in the hand), aim (at the shoulder), shoot (fires just
+			// before the picture), load (is in the middle of a reload), bolt (lightning at the nearest enemy just before the picture), dial (the element wheel is open), watch (the camera
 			// follows the nearest enemy), crouch, slay (takes the takedown that is on offer near the end). up= looks for ground that many metres
 			// higher, on roofs and towers. turn=, for= and fov= set how far the hero faces away from the camera, how long to wait and how wide to look.
+			// mount=1 to 5 takes Bracken, Rill, Flint, Slate or Veil instead of Sable, won or not.
 			const auto Says = [&W](const TCHAR* Word) { for (int32 I = 5; I < W.Num(); ++I) { if (W[I] == Word) { return true; } } return false; };
 			const auto Reads = [&W](const TCHAR* Word, float Else) { for (int32 I = 5; I < W.Num(); ++I) { if (W[I].StartsWith(Word)) { return static_cast<float>(FCString::Atof(*W[I].Mid(FCString::Strlen(Word)))); } } return Else; };
 			const bool bFight = Says(TEXT("fight")), bRun = Says(TEXT("run")), bRide = Says(TEXT("ride")), bHorse = bRide || Says(TEXT("horse")), bBolt = Says(TEXT("bolt")), bDial = Says(TEXT("dial")), bWatch = Says(TEXT("watch")), bCrouch = Says(TEXT("crouch")), bSlay = Says(TEXT("slay"));
+			const bool bAim = Says(TEXT("aim")), bShoot = Says(TEXT("shoot")), bLoad = Says(TEXT("load")), bDraw = bAim || bShoot || bLoad || Says(TEXT("draw"));
+			std::string Arm;
+			for (const FString& Word : W) { if (Word.StartsWith(TEXT("arm="))) { Arm = AbFrom::Str(Word.Mid(4)); } }
 			const float Up = Reads(TEXT("up="), 0.f) * 100.f;
 			const float Fov = Reads(TEXT("fov="), Says(TEXT("close")) ? 17.f : 0.f), Faces = Yaw + Reads(TEXT("turn="), Says(TEXT("front")) ? 180.f : 0.f);
 			const float Wait = Reads(TEXT("for="), bRide ? 9.f : bHorse ? 6.f : bFight ? 5.f : 3.f);
-			Add(*W[0], Wait, [Go, X, Y, Faces, Fov, Up](FAbCore& C)
+			const int32 Animal = FMath::Clamp(FMath::RoundToInt32(Reads(TEXT("mount="), 0.f)), 0, ab::kMounts - 1);
+			Add(*W[0], Wait, [Go, X, Y, Faces, Fov, Up, Arm](FAbCore& C)
 				{
+					if (const ab::Weapon Gun = ab::FindArm(Arm); ab::IsRanged(Gun))
+					{
+						C.Game.prog.Grant(Gun); C.Game.prog.ranged = Gun; C.Game.prog.quiver.undone[static_cast<int>(Gun)] = 0;
+						C.Game.prog.quiver.Of(ab::GetRanged(Gun).ammo) = 12;
+					}
 					Go(C, ab::Vec3(X, Y, C.Map.Ground(ab::Vec3(X, Y, ab::World::Height(X, Y) + 300.f + Up), 600.f) + 20.f), Faces);
 					if (IConsoleVariable* Lens = IConsoleManager::Get().FindConsoleVariable(TEXT("ab.Fov"))) { Lens->Set(Fov, ECVF_SetByCode); }
 				},
@@ -94,12 +105,25 @@ void UAbTour::Plan()
 					ab::Game& G = C.Game;
 					if (bHorse && !G.stride.Riding())
 					{
+						if (!G.steed.Out()) { G.prog.mounts |= 1u << Animal; G.prog.mount = static_cast<ab::Mount>(Animal); }
 						const bool bNear = bRide && G.steed.state == ab::Ride::Waiting;
 						C.Pad.mount = (T > 0.4f && !G.steed.Out()) || (bNear && FMath::Fmod(T, 0.4f) < 0.03f);
 						if (bNear && ab::Dist2D(G.steed.pos, G.stride.pos) > 180.f) { C.Pad.move = ab::Norm(ab::Flat(G.steed.pos - G.stride.pos)); }
 					}
 					if (bRun || (bRide && G.stride.Riding())) { C.Pad.move = ab::YawDir(Faces); C.Pad.sprint = true; }
 					if (bFight) { Fight(C, T); }
+					if (bDraw)
+					{
+						// Fired or half loaded exactly when the picture is taken.
+						const ab::RangedDef& D = ab::GetRanged(G.prog.ranged);
+						const bool bPulls = ab::Pulls(D.style);
+						const float Shot = bLoad ? 2.2f : Wait - 0.06f;
+						C.Pad.ranged = T > 0.8f && !G.duel.hero.drawn && FMath::Fmod(T, 0.5f) < 0.03f;
+						C.Pad.guard = (bAim || bShoot || (bLoad && T < Shot + 0.3f)) && T > 1.2f;
+						C.Pad.lightHeld = bPulls && T > 1.4f && (bAim || T < Shot);
+						C.Pad.light = bPulls ? T > 1.4f && T < 1.44f : (bShoot || bLoad) && T > Shot && T < Shot + 0.04f;
+						C.Pad.reload = bLoad && T > Shot + 0.6f && G.duel.hero.act == ab::Act::Free;
+					}
 					if (bCrouch) { C.Pad.slide = !G.stride.crouched && T > 0.6f && FMath::Fmod(T, 0.5f) < 0.03f; }
 					if (bSlay) { C.Pad.takedown = T > Wait - 0.75f && T < Wait - 0.70f; }
 					if (bBolt) { C.Pad.cast = T > Wait - 0.14f && T < Wait - 0.10f; }
@@ -140,6 +164,7 @@ void UAbTour::Plan()
 	Add(TEXT("menu-journal"), 1.5f, Page(ab::Page::Journal));
 	Add(TEXT("menu-arts"), 1.5f, Page(ab::Page::Arts));
 	Add(TEXT("menu-trophies"), 1.5f, Page(ab::Page::Trophies));
+	Add(TEXT("menu-gear"), 1.5f, Page(ab::Page::Gear));
 	Add(TEXT("menu-options"), 1.5f, Page(ab::Page::Options));
 	Add(TEXT("menu-keys"), 1.5f, Page(ab::Page::Keys));
 }

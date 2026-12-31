@@ -361,6 +361,37 @@ template <class F> void World::Near(const Vec3& lo, const Vec3& hi, F&& f) const
 			}
 		}
 	}
+	for (const Shift& m : loose)
+	{
+		if (m.mute || m.lo.x > hi.x || m.hi.x < lo.x || m.lo.y > hi.y || m.hi.y < lo.y || m.lo.z > hi.z || m.hi.z < lo.z) { continue; }
+		for (const Solid& s : m.solids) { f(s); }
+	}
+}
+
+void World::SetLoose(int key, Piece p, const Vec3& cm, float yaw, const Vec3& scale)
+{
+	const auto it = std::find_if(loose.begin(), loose.end(), [key](const Shift& m) { return m.key == key; });
+	if (it != loose.end() && it->piece == p && it->yaw == yaw && Dist(it->pos, cm) < 0.01f && Dist(it->scale, scale) < 0.0001f) { return; }
+	Shift m{key, p, cm, yaw, scale, it != loose.end() && it->mute, {1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}, {}};
+	for (const Hull& h : GetPiece(p).solids)
+	{
+		m.solids.push_back({h.Moved(cm, yaw, scale), Layer::Always, -1});
+		const Hull& now = m.solids.back().hull;
+		m.lo = {std::min(m.lo.x, now.lo.x), std::min(m.lo.y, now.lo.y), std::min(m.lo.z, now.lo.z)};
+		m.hi = {std::max(m.hi.x, now.hi.x), std::max(m.hi.y, now.hi.y), std::max(m.hi.z, now.hi.z)};
+	}
+	if (it != loose.end()) { *it = std::move(m); } else { loose.push_back(std::move(m)); }
+}
+void World::DropLoose(int key) { loose.erase(std::remove_if(loose.begin(), loose.end(), [key](const Shift& m) { return m.key == key; }), loose.end()); }
+void World::MuteLoose(int from, int to, bool mute) { for (Shift& m : loose) { if (m.key >= from && m.key <= to) { m.mute = mute; } } }
+int World::LooseUnder(const Vec3& feet) const
+{
+	for (const Shift& m : loose)
+	{
+		if (m.mute || feet.x < m.lo.x - 30.f || feet.x > m.hi.x + 30.f || feet.y < m.lo.y - 30.f || feet.y > m.hi.y + 30.f || feet.z < m.lo.z || feet.z > m.hi.z + 25.f) { continue; }
+		for (const Solid& s : m.solids) { Vec3 n; const float t = s.hull.Sweep(feet + Vec3(0.f, 0.f, 50.f), feet - Vec3(0.f, 0.f, 20.f), 30.f, 0.f, n); if (t >= 0.f && t <= 1.f) { return m.key; } }
+	}
+	return -1;
 }
 
 float World::Reach(const Vec3& a, const Vec3& b, float radius) const
@@ -492,8 +523,8 @@ void World::ReturnThing(int i)
 const char* LayerName(Layer l)
 {
 	static const char* names[static_cast<int>(Layer::Own)] = {"Always", "RoofShut", "RoofOpen", "DocksDark", "DocksLit", "TideHigh", "FurnaceBlocked", "FurnaceClear", "ChoirLost", "ChoirFound",
-		"BridgeFallen", "BridgeRaised", "CourtSealed", "CourtOpen", "CityBefore", "CityForgets", "FerryGone", "Mill", "MillFixed", "BrazierCold", "BrazierLit", "CrossingShut", "CrossingOpen",
-		"StillwaterShut", "StillwaterOpen", "CityRemembers"};
+		"BridgeFallen", "BridgeRaised", "CourtSealed", "CourtOpen", "CityBefore", "CityForgets", "FerryGone", "Mill", "MillFixed", "BrazierCold", "BrazierLit", "SnareSet", "SnareCut", "BeaconDark", "BeaconLit",
+		"CrossingShut", "CrossingOpen", "StillwaterShut", "StillwaterOpen", "CityRemembers"};
 	const int i = static_cast<int>(l), own = i - static_cast<int>(Layer::Own);
 	if (own < 0) { return names[i]; }
 	// "OchreExpanse4". The map script cuts the label of a square at its first underscore, so there must be none in here.

@@ -187,7 +187,7 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Skill") int32 LinkCount = 0;
 	/** The supplied file, unchanged. The rules read this copy, so the packaged game needs no loose file. */
 	UPROPERTY() FString Source;
-	/** Reads and validates the file. Fails with a reason unless it has 600 nodes, 738 links, a free origin and only known gates. */
+	/** Reads and validates the file. Fails with a reason unless it has 1,200 nodes, 738 links on each of the two charts, a free origin and only known gates. */
 	bool Import(const FString& Json, FString& OutError);
 };
 

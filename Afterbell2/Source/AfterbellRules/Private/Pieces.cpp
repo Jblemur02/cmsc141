@@ -1,5 +1,6 @@
 #include "Sculpt.h"
 #include "Carpentry.h"
+#include "ab/World.h"
 #include <functional>
 
 // The building kit. Origins sit on the ground at the centre of each piece, fronts face +X, and
@@ -1025,7 +1026,58 @@ void WaterfallPiece(B& b)
 	for (int i = 0; i < 6; ++i) { b.Ball(Mat::Snow, {240.f + 40.f * static_cast<float>(i % 2), -330.f + 130.f * static_cast<float>(i), -2980.f}, {120.f, 110.f, 70.f}, 8, 5); }
 }
 void WaterSheet(B& b) { b.Quad(Mat::Water, {-6400.f, -6400.f, 0.f}, {6400.f, -6400.f, 0.f}, {6400.f, 6400.f, 0.f}, {-6400.f, 6400.f, 0.f}, {0.f, 0.f, 1.f}); }
-void LavaSheet(B& b) { b.Quad(Mat::Lava, {-500.f, -500.f, 0.f}, {500.f, -500.f, 0.f}, {500.f, 500.f, 0.f}, {-500.f, 500.f, 0.f}, {0.f, 0.f, 1.f}); }
+/** A stream of lava from high on the Ash mountain to a pool behind the Saint's crucible. It is made to the shape of the ground there, so it stands in one place only (kLavaX, kLavaY). */
+void LavaSheet(B& b)
+{
+	const Vec3 base(kLavaX * kM, kLavaY * kM, 0.f);
+	const float foot = World::Height(base.x, base.y);
+	// The ground as the land mesh draws it, between vertices two metres apart.
+	const auto Ground = [](float x, float y)
+	{
+		const float fx = std::floor((x - kMapSouth) / kGrid), fy = std::floor((y - kMapWest) / kGrid), x0 = kMapSouth + fx * kGrid, y0 = kMapWest + fy * kGrid, tx = (x - x0) / kGrid, ty = (y - y0) / kGrid;
+		const float p = World::Height(x0, y0), q = World::Height(x0 + kGrid, y0), r = World::Height(x0, y0 + kGrid), s = World::Height(x0 + kGrid, y0 + kGrid);
+		return tx + ty <= 1.f ? p + (q - p) * tx + (r - p) * ty : s + (r - s) * (1.f - tx) + (q - s) * (1.f - ty);
+	};
+	// Downhill from the spring, with some of its own momentum, to the pool.
+	std::vector<Vec3> way;
+	Vec3 at = base, go(-0.7f, 0.7f, 0.f);
+	for (int i = 0; i < 140; ++i)
+	{
+		way.push_back(at);
+		if (Dist2D(at, Vec3(430.f, -1260.f, 0.f) * kM) < 29.f * kM) { break; }
+		const float e = 700.f;
+		const Vec3 fall = Norm(Vec3(World::Height(at.x - e, at.y) - World::Height(at.x + e, at.y), World::Height(at.x, at.y - e) - World::Height(at.x, at.y + e), 0.f));
+		go = Norm(go * 0.6f + fall * 0.4f);
+		at = at + go * 150.f;
+	}
+	constexpr int cols = 9;
+	const int rows = static_cast<int>(way.size());
+	const float tile = GetMat(Mat::Lava).tile;
+	std::vector<Vec3> pos;
+	std::vector<Vec2> uv;
+	float walked = 0.f;
+	for (int i = 0; i < rows; ++i)
+	{
+		const size_t k = static_cast<size_t>(i);
+		const Vec3 d = Norm(way[static_cast<size_t>(std::min(i + 1, rows - 1))] - way[static_cast<size_t>(std::max(i - 1, 0))]), side(-d.y, d.x, 0.f);
+		const float u = static_cast<float>(i) / static_cast<float>(rows - 1);
+		if (i > 0) { walked += std::hypot(Dist2D(way[k], way[k - 1]), Ground(way[k].x, way[k].y) - Ground(way[k - 1].x, way[k - 1].y)); }
+		// Narrow at the spring, a little uneven on the way, wide in the pool.
+		float half = Lerp(110.f, 300.f, Smooth(0.f, 0.3f, u)) * (1.f + 0.22f * std::sin(u * 31.f) + 0.12f * std::sin(u * 73.f));
+		// The pool: wide, and round at its foot.
+		const float left = static_cast<float>(rows - 1 - i) * 150.f, round = 760.f;
+		half = std::max(half * Smooth(0.f, 500.f, left), std::sqrt(std::max(0.f, round * round - (round - left) * (round - left))));
+		for (int j = 0; j < cols; ++j)
+		{
+			const float v = static_cast<float>(j) / static_cast<float>(cols - 1) * 2.f - 1.f;
+			const Vec3 q = way[k] + side * (half * v);
+			// Full in the middle, and its edge goes under the ground.
+			pos.push_back({q.x - base.x, q.y - base.y, Ground(q.x, q.y) - foot + 62.f * (1.f - v * v) * Smooth(0.f, 300.f, left) - 14.f});
+			uv.push_back({half * v / tile, -walked / tile});
+		}
+	}
+	b.Sheet(Mat::Lava, pos, uv, cols, rows, {0.f, 0.f, 1.f});
+}
 /** Hull with a deck and one battened sail. `heel` tilts the wrecks. */
 void JunkOf(B& b, bool wreck)
 {
@@ -1347,6 +1399,14 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::Lion, "Lion", LionPiece); Put(Piece::SerpentBanner, "SerpentBanner", SerpentBannerPiece); Put(Piece::BellFrame, "BellFrame", BellFramePiece); Put(Piece::WatchTower, "WatchTower", WatchTowerPiece);
 		Put(Piece::CrateStack, "CrateStack", CrateStackPiece); Put(Piece::CoveredCart, "CoveredCart", CoveredCartPiece); Put(Piece::Armory, "Armory", ArmoryPiece); Put(Piece::Scaffold, "Scaffold", ScaffoldPiece);
 		Put(Piece::Chest, "Chest", [](B& b) { ChestPiece(b, false); }); Put(Piece::ChestOpen, "ChestOpen", [](B& b) { ChestPiece(b, true); }); Put(Piece::Skiff, "Skiff", SkiffPiece);
+		Put(Piece::MillTower, "MillTower", MillTowerPiece); Put(Piece::MillSails, "MillSails", MillSailsPiece); Put(Piece::BronzeSwitch, "BronzeSwitch", BronzeSwitchPiece); Put(Piece::GateFrame, "GateFrame", GateFramePiece); Put(Piece::Portcullis, "Portcullis", PortcullisPiece);
+		Put(Piece::VineCurtain, "VineCurtain", VineCurtainPiece); Put(Piece::FordPost, "FordPost", FordPostPiece); Put(Piece::IceSlab, "IceSlab", IceSlabPiece); Put(Piece::IceCracked, "IceCracked", IceCrackedPiece); Put(Piece::Raft, "Raft", RaftPiece);
+		Put(Piece::StonePlate, "StonePlate", StonePlatePiece); Put(Piece::CrackedSlab, "CrackedSlab", CrackedSlabPiece); Put(Piece::RootBank, "RootBank", RootBankPiece); Put(Piece::LensStand, "LensStand", LensStandPiece); Put(Piece::StoneStep, "StoneStep", StoneStepPiece); Put(Piece::Loft, "Loft", LoftPiece);
+		Put(Piece::FieldStone, "FieldStone", FieldStonePiece); Put(Piece::MillWheel, "MillWheel", MillWheelPiece); Put(Piece::LiftStone, "LiftStone", LiftStonePiece); Put(Piece::OrchardWell, "OrchardWell", OrchardWellPiece); Put(Piece::LampTower, "LampTower", LampTowerPiece);
+		Put(Piece::BrambleHedge, "BrambleHedge", BrambleHedgePiece); Put(Piece::OilJar, "OilJar", OilJarPiece); Put(Piece::RootUp, "RootUp", [](B& b) { RootPiece(b, false); }); Put(Piece::RootDown, "RootDown", [](B& b) { RootPiece(b, true); }); Put(Piece::Rampart, "Rampart", [](B& b) { RampartPiece(b, false); }); Put(Piece::IceWall, "IceWall", [](B& b) { RampartPiece(b, true); });
+		Put(Piece::FallenTree, "FallenTree", FallenTreePiece); Put(Piece::LongCedar, "LongCedar", LongCedarPiece); Put(Piece::Shoal, "Shoal", ShoalPiece); Put(Piece::MudBank, "MudBank", MudBankPiece); Put(Piece::Scree, "Scree", ScreePiece);
+		Put(Piece::Withy, "Withy", WithyPiece); Put(Piece::WithyLit, "WithyLit", WithyLitPiece); Put(Piece::Beacon, "Beacon", BeaconPiece); Put(Piece::BeaconLit, "BeaconLit", BeaconLitPiece); Put(Piece::Skerry, "Skerry", SkerryPiece);
+		Put(Piece::Snare, "Snare", SnarePiece); Put(Piece::SnareCut, "SnareCut", SnareCutPiece); Put(Piece::TrailMark, "TrailMark", TrailMarkPiece);
 		Put(Piece::Lamp, "Lamp", [](B& b) { LampOf(b, false); }); Put(Piece::LampLit, "LampLit", [](B& b) { LampOf(b, true); });
 		Put(Piece::StiltHouse, "StiltHouse", StiltHousePiece); Put(Piece::ReedHall, "ReedHall", ReedHallPiece); Put(Piece::Boardwalk, "Boardwalk", BoardwalkPiece); Put(Piece::SluiceGate, "SluiceGate", SluiceGatePiece);
 		Put(Piece::WaterMill, "WaterMill", WaterMillPiece); Put(Piece::MarketBarge, "MarketBarge", MarketBargePiece); Put(Piece::LanternRaft, "LanternRaft", LanternRaftPiece); Put(Piece::NetRack, "NetRack", NetRackPiece);
@@ -1364,6 +1424,7 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::CliffWalk, "CliffWalk", CliffWalkPiece); Put(Piece::SaltCones, "SaltCones", SaltConesPiece); Put(Piece::LimeHouse, "LimeHouse", LimeHousePiece);
 		Put(Piece::Terminal, "Terminal", TerminalPiece); Put(Piece::PaperBoats, "PaperBoats", PaperBoatsPiece); Put(Piece::PaperBarge, "PaperBarge", PaperBargePiece); Put(Piece::Archive, "Archive", ArchivePiece); Put(Piece::ArchiveTower, "ArchiveTower", ArchiveTowerPiece);
 		Put(Piece::FareGate, "FareGate", FareGatePiece); Put(Piece::PageLines, "PageLines", PageLinesPiece); Put(Piece::LakeLamp, "LakeLamp", LakeLampPiece); Put(Piece::Causeway, "Causeway", CausewayPiece); Put(Piece::LakeHouse, "LakeHouse", LakeHousePiece);
+		AddDeltaPieces(Put);
 	}
 	return list[static_cast<int>(p)];
 }

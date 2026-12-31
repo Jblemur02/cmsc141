@@ -19,6 +19,8 @@ namespace AbTags
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Pincer, "State.Act.Pincer");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Awaken, "State.Act.Awaken");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Sheathe, "State.Act.Sheathe");
+	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Aim, "State.Act.Aim");
+	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Reload, "State.Act.Reload");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Rush, "State.Act.Rush");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Reel, "State.Act.Reel");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Lifted, "State.Act.Lifted");
@@ -58,6 +60,8 @@ namespace AbTags
 		case ab::Act::Pincer: return Act_Pincer;
 		case ab::Act::Awaken: return Act_Awaken;
 		case ab::Act::Sheathe: return Act_Sheathe;
+		case ab::Act::Aim: return Act_Aim;
+		case ab::Act::Reload: return Act_Reload;
 		case ab::Act::Rush: return Act_Rush;
 		case ab::Act::Reel: return Act_Reel;
 		case ab::Act::Lifted: return Act_Lifted;
@@ -96,7 +100,8 @@ namespace AbTags
 		struct FKnown { const TCHAR* Name; uint32 Bit; };
 		static const FKnown Known[] = {
 			{TEXT("Rough"), ab::ST_Rough}, {TEXT("NoClimb"), ab::ST_NoClimb}, {TEXT("Beam"), ab::ST_Beam}, {TEXT("Wire"), ab::ST_Wire},
-			{TEXT("Mirror"), ab::ST_Mirror}, {TEXT("Water"), ab::ST_Water}, {TEXT("Hot"), ab::ST_Hot}};
+			{TEXT("Mirror"), ab::ST_Mirror}, {TEXT("Water"), ab::ST_Water}, {TEXT("Hot"), ab::ST_Hot},
+			{TEXT("Mud"), ab::ST_Mud}, {TEXT("Sand"), ab::ST_Sand}, {TEXT("Scree"), ab::ST_Scree}, {TEXT("Shallow"), ab::ST_Shallow}, {TEXT("Trail"), ab::ST_Trail}, {TEXT("Ice"), ab::ST_Ice}};
 		uint32 Bits = 0;
 		for (const FName& Tag : Tags) { for (const FKnown& K : Known) { if (Tag == FName(K.Name)) { Bits |= K.Bit; } } }
 		return Bits;

@@ -19,6 +19,7 @@ enum class Goal : uint8_t
 	Herd,     // animals, from the saddle
 	Order,    // things in the right order
 	Wait,     // for the tide, the hour or the wind
+	Befriend, // an animal, on foot. The target is a mount's id
 };
 enum class QuestKind : uint8_t { Main, Deed, Side };
 
@@ -68,6 +69,12 @@ struct QuestDef
 	std::vector<std::string> quiet;      // encounters that no longer appear
 	std::string stop;                    // unlocked travel stop
 	int heals = 0;                       // extra healing charges
+	Weapon gift = Weapon::Count;         // handed over at the end, with what it needs
+	int rounds = 0;
+	int mount = -1;                      // the Mount this quest is about. With a Befriend step it is met in the middle of it, and without one it waits there once the quest is done
+	Vec3 stands;                         // where that animal waits to be met, and which way it looks
+	float faces = 0.f;
+	bool early = false;                  // it can be seen there before the quest has come that far
 	std::string part;                    // the quest this is a part of. It has no giver, and the journal shows it there
 	std::string when;                    // its giver keeps it to himself until this holds
 	std::string begins;                  // it begins on its own as soon as this holds, for quests that nobody gives: a warning read, a grave found
@@ -96,6 +103,7 @@ public:
 	std::vector<Note> notes;             // drained by the game
 	int xpEarned = 0;                    // drained by the game
 	bool changed = false;                // world layers need another look
+	std::vector<std::string> finished;   // drained by the game, which hands over the gifts
 
 	// Live, unsaved state of timed steps. A reload restarts them.
 	std::string timed;                   // quest that owns the clock
@@ -105,6 +113,7 @@ public:
 	Vec3 spirit, call;                   // the blind spirit and the last whistle it heard
 	float calling = 0.f;
 	bool spiritOut = false;
+	float guide = 1.f;               // how much faster than its own pace a lost spirit follows
 
 	std::vector<ChoiceDef> choices;
 	std::vector<StallGood> goods;
@@ -137,6 +146,7 @@ public:
 	/** Uses a lamp, winch, vent, relic or chorister. Returns false when nothing needed it. */
 	bool Use(const Thing& t, bool tideHigh);
 	void Cleared(const std::string& encounter);
+	void Befriended(const std::string& mount);
 	void Beaten(Boss b);
 	void BellRung();
 	void Choose(Ending e);

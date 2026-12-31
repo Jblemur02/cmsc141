@@ -15,7 +15,8 @@ enum class Look : uint8_t
 	Watchman, Halberdier, Slinger, Chanter, Hound, Bulwark, Veiled, Husk, Singer, Dummy,
 	Bellkeeper, SilkWidow, AntlerKing, MothOracle, PorcelainRegent, KeelEater, KilnSaint, GlassDancer, SnowMarshal, MuteChoir, GateSculptor, LastFerryman,
 	LockWarden, BasketMaker, SandAuditor, CopperHerdsman, PillarBearer, CaveListener, Graftmother, WaxNotary, Lensmaker, ReefKnight, Archivist, KeeperOfFares,
-	Sable, Count
+	Sable, Bracken, Rill, Flint, Slate, Veil,            // the mounts, in the order of Mount
+	CopperBull, Count
 };
 constexpr int kLooks = static_cast<int>(Look::Count);
 
@@ -34,7 +35,8 @@ enum class Gear : uint8_t
 #define AB_ARM(Code, ...) Code,
 #include "ab/Arms.inc"
 #undef AB_ARM
-	WatchSword, Halberd, Sling, Censer, TowerShield, Hook, Halo, Arrow, Count, None = Count
+	WatchSword, Halberd, Sling, Censer, TowerShield, Hook, Halo, Arrow, Bolt, Dart, Pebble, Ramrod, Quiver, BoltCase, ShotPouch,
+	ReefPike, Ledger, Count, None = Count
 };
 constexpr int kGears = static_cast<int>(Gear::Count);
 
@@ -70,7 +72,22 @@ AFTERBELLRULES_API Look LookOf(Mount m);
 AFTERBELLRULES_API Gear OffHandOf(Weapon w);
 /** The one of the first thirteen, or of the soldiers' arms, that is held, swung and put away the same way. */
 AFTERBELLRULES_API Gear GripOf(Gear g);
+/** The family of a weapon that is fired or thrown. */
+AFTERBELLRULES_API Style StyleOf(Gear g);
+/** The ends of the limbs of a bow or crossbow, and the middle of its string at rest. False for everything else. */
+AFTERBELLRULES_API bool BowTips(Gear g, Vec3& top, Vec3& low, Vec3& rest);
+/** The model of a projectile in flight or in a wall. */
+AFTERBELLRULES_API Gear FlightOf(Ammo a, Weapon w);
 
+/** A ranged weapon in the hands, as far as it can be seen. */
+struct Aiming
+{
+	Style style = Style::None;
+	float up = 0.f, pull = 0.f, pitch = 0.f;   // 0..1 on its way to the shoulder, 0..1 of the string, degrees above level
+	float since = 9.f;                         // seconds since the last shot
+	int stage = 0;                             // of the reload
+	float load = 0.f;                          // 0..1 through that stage
+};
 /** Everything the body needs to know about the frame. Built from the rules by the helpers below. */
 struct PoseInput
 {
@@ -94,6 +111,8 @@ struct PoseInput
 	bool low = false, gentle = false, carried = false, loaded = false; // crouched, a knockout, across a shoulder, and the one who carries
 	Way way = Way::None;           // of a takedown
 	bool bears = false;            // something in both hands, held before the chest
+	Aiming aim;
+	int stance = 0;                // of a guardian who shows what he will allow
 };
 AFTERBELLRULES_API PoseInput PoseOf(const Hero& h, const Stride& s);
 AFTERBELLRULES_API PoseInput PoseOf(const Fighter& f, const BossFight* boss = nullptr);
@@ -127,6 +146,7 @@ struct Stance
 	float knees = 0.f;                      // 1 round the ribs of a horse
 	float join = 0.f;                       // left hand sits on the shaft
 	float pivot = 90.f, lift = 0.f;
+	float lefty = 0.f, slide = 0.f;         // 1 hangs the weapon from the left hand, held this far along it
 };
 
 /** Turns rules state into joint frames. One per visible character. Frames are relative to the feet, X forward. */
@@ -158,7 +178,7 @@ private:
 	Look look = Look::Ren;
 	bool fresh = true;
 	float phase = 0.f, clock = 0.f, climb = 0.f, drop[2] = {0.f, 0.f}, run = 0.f;
-	float crouch = 0.f;
+	float crouch = 0.f, duck = 0.f;
 	Stance now;
 	Vec3 at, lastPos, swing;                // swing: from where she was to the saddle, or back, while it fades
 	bool rode = false;

@@ -8,7 +8,7 @@ int main(int argc, char** argv)
 {
 	const bool log = argc > 1 && !std::strcmp(argv[1], "log");
 	std::string err;
-	if (!graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)) { std::puts(err.c_str()); return 1; }
+	if (!graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json"), err)) { std::puts(err.c_str()); return 1; }
 	World world;
 	world.Build();
 	world.BuildSolids();

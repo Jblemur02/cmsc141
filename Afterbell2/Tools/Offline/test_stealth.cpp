@@ -42,7 +42,7 @@ struct Yard : Bench
 
 int main()
 {
-	gJson = ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Data/Afterbell-Skills.json");
+	gJson = ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Data/Afterbell-Skills-v2.json");
 	{
 		Yard near({400.f, 0.f, 0.f}); near.in.crouched = false; near.in.seen = 1.f;
 		Yard far({1300.f, 0.f, 0.f}); far.in.crouched = false; far.in.seen = 1.f;

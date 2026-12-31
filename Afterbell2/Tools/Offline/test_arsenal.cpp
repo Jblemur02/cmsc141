@@ -28,14 +28,14 @@ int main()
 
 	{ // Only what was found can be carried, and it survives a save.
 		Progress p; SkillBook b, c; std::string err; SkillGraph graph;
-		CHECK(graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)); b.Bind(&graph); c.Bind(&graph);
+		CHECK(graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json"), err)); b.Bind(&graph); c.Bind(&graph);
 		CHECK(!p.Owns(Weapon::StreetShortbow) && !p.Equip(1, Weapon::StreetShortbow));
 		CHECK(p.Grant(Weapon::StreetShortbow) && !p.Grant(Weapon::StreetShortbow) && !p.Grant(Weapon::TollGlaive) && !p.Grant(Weapon::Refrain) && !p.Grant(Weapon::Count));
-		CHECK(p.Equip(1, Weapon::StreetShortbow) && !p.Owns(Weapon::TollGlaive));
+		CHECK(!p.Equip(1, Weapon::StreetShortbow) && p.Equip(2, Weapon::StreetShortbow) && !p.Owns(Weapon::TollGlaive));
 		p.bosses = 1u << static_cast<int>(Boss::KeeperOfFares);
 		Progress q;
 		CHECKM(DecodeSave(EncodeSave(p, b), q, c, err), "%s", err.c_str());
-		CHECK(q.Owns(Weapon::StreetShortbow) && q.slots[1] == Weapon::StreetShortbow && q.Owns(Weapon::BalanceScales) && !q.Owns(Weapon::YewLongbow));
+		CHECK(q.Owns(Weapon::StreetShortbow) && q.ranged == Weapon::StreetShortbow && q.slots[1] == Weapon::Count && q.Owns(Weapon::BalanceScales) && !q.Owns(Weapon::YewLongbow));
 	}
 	{ // The strait: the first shore keeps its rim, the sea lies beyond, and the regions change sides there.
 		CHECK(World::RegionAt({0.f, kFarShore + 100.f, 0.f}) >= Region::ReedDelta && World::RegionAt({0.f, kFarShore - 100.f, 0.f}) < Region::ReedDelta);

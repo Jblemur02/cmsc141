@@ -1,6 +1,7 @@
 #pragma once
 #include "ab/Kit.h"
 #include "ab/Duel.h"
+#include "ab/Marks.h"
 #include "ab/Tables.h"
 #include <map>
 #include <bitset>
@@ -16,6 +17,8 @@ constexpr float kFarShore = 2048.f * kM;
 constexpr float kTile = 128.f * kM;
 constexpr int kLandRows = 32, kLandCols = 64;                        // squares along x and along y
 constexpr float kGrid = 2.f * kM;           // terrain vertex spacing
+constexpr float kLavaX = 520.f;             // metres: where the lava stream springs from the Ash mountain
+constexpr float kLavaY = -1420.f;
 constexpr int kTileVerts = 65;
 constexpr float kDress = 16.f * kM;         // a square of dressing
 constexpr float kTideRise = 170.f;           // how far the harbor rises
@@ -27,7 +30,7 @@ constexpr int kOwn = 8;                   // layers that each region has for its
 enum class Layer : uint8_t
 {
 	Always, RoofShut, RoofOpen, DocksDark, DocksLit, TideHigh, FurnaceBlocked, FurnaceClear, ChoirLost, ChoirFound,
-	BridgeFallen, BridgeRaised, CourtSealed, CourtOpen, CityBefore, CityForgets, FerryGone, Mill, MillFixed, BrazierCold, BrazierLit,
+	BridgeFallen, BridgeRaised, CourtSealed, CourtOpen, CityBefore, CityForgets, FerryGone, Mill, MillFixed, BrazierCold, BrazierLit, SnareSet, SnareCut, BeaconDark, BeaconLit,
 	CrossingShut, CrossingOpen,
 	StillwaterShut, StillwaterOpen,       // the leaves of the gates on the roads to the lake
 	CityRemembers,                        // what stands in Crownreach when it has kept its memories
@@ -82,6 +85,7 @@ struct Encounter
 	std::vector<Foe> foes;
 	std::vector<Vec3> path;               // patrols
 	bool rescue = false;
+	std::string quest{};                  // only out while this quest is running
 };
 /** From a lookout with 8 defenders to a fortress with 22. */
 enum class Camp : uint8_t { Lookout, Supply, Checkpoint, Fortress };
@@ -107,6 +111,7 @@ struct Arena
 	Vec3 pos;
 	float radius = 1500.f, yaw = 0.f;
 	Vec3 gate;                            // where the player respawns nearby
+	bool Open() const { return Dist2D(gate, pos) > 1.f; } // false until somebody has built it into the land
 };
 struct Sway { Vec3 a, b; };               // cable end points
 /** Something that carries people. A round goes on for ever, like the lantern rafts of the delta. Anything else waits at one end until its brake is let off. */
@@ -135,6 +140,8 @@ public:
 	std::vector<Thing> things;
 	std::vector<Encounter> encounters;
 	std::vector<Outpost> outposts;
+	std::vector<WorkMark> marks;              // what the elements work on
+	std::vector<Gatework> works;             // and what that moves
 	Arena arenas[kBosses];
 	std::vector<Vec3> bars;               // swing bar tips, for hints
 	std::vector<Vec3> anchors;            // lit bell anchors for Sky Hook
@@ -186,8 +193,19 @@ public:
 	Vec3 Resolve(const Vec3& feet, float radius, float height) const;
 	size_t SolidCount() const { return solids.size(); }
 
+	/** Solid things that come, go or move while the game runs: gates, ice, raised walls. The same key replaces the old one. */
+	void SetLoose(int key, Piece p, const Vec3& cm, float yaw, const Vec3& scale = {1.f, 1.f, 1.f});
+	void DropLoose(int key);
+	void ClearLoose() { loose.clear(); }
+	/** Leaves keys from..to out of every question until it is called again with false. */
+	void MuteLoose(int from, int to, bool mute);
+	/** The key of the loose thing under these feet, or -1. */
+	int LooseUnder(const Vec3& feet) const;
+
 private:
 	struct Solid { Hull hull; Layer layer; int item; };
+	struct Shift { int key; Piece piece; Vec3 pos; float yaw; Vec3 scale; bool mute; Vec3 lo, hi; std::vector<Solid> solids; };
+	std::vector<Shift> loose;
 	std::vector<Solid> solids;
 	std::unordered_map<int64_t, std::vector<int>> cells;
 	mutable std::vector<float> grid;
@@ -203,6 +221,10 @@ public:
 	Thing& AddThing(ThingKind k, const std::string& id, const std::string& name, Region r, const Vec3& pos, float yaw = 0.f, const std::string& text = {});
 	Region building = Region::Crownreach;
 	void BuildOutposts();
+	void BuildRanged();                   // who teaches, sells and carries what is fired
+	void BuildMarks();
+	/** Fallen trees, shoals and the rest of the ground that asks for the right mount. */
+	void BuildByways();
 };
 /** Vec3 in metres with height taken from the terrain plus a lift. */
 AFTERBELLRULES_API Vec3 OnLand(float mx, float my, float lift = 0.f);

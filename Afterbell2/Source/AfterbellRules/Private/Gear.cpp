@@ -33,11 +33,13 @@ Wardrobe::Wardrobe()
 	for (auto& r : rank) { for (int8_t& v : r) { v = -1; } }
 	for (int8_t& v : worn) { v = -1; }
 	for (int8_t& v : edge) { v = 0; }
+	for (int8_t& v : look) { v = -1; }
 }
 bool Wardrobe::Grant(ArmorSet s, GearSlot g)
 {
 	if (Owns(s, g)) { return false; }
 	rank[static_cast<int>(s)][static_cast<int>(g)] = 0;
+	armor[static_cast<int>(s)][static_cast<int>(g)] = Of(s, g);
 	if (worn[static_cast<int>(g)] < 0) { Wear(s, g); }
 	return true;
 }

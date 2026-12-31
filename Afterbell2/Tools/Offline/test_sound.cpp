@@ -1,4 +1,6 @@
 // The set renders cleanly, loops join, and sounds that must be told apart are apart.
+#include "ab/Game.h"
+#include "ab/Marks.h"
 #include "ab/Sound.h"
 #include "check.h"
 #include <cmath>
@@ -39,7 +41,19 @@ int main(int argc, char** argv)
 		Duel d; std::set<int> heard;
 		for (int c = 1; c <= static_cast<int>(Cue::Stomp); ++c) { Event e{Ev::Telegraph, {}, {}, -1, c, 0.5f, ""}; const Heard h = Hear(e, d); CHECKM(h.sound >= 0 && heard.insert(h.sound).second, "cue %d", c); }
 		{ const Heard h = Hear(Event{Ev::Unblockable, {}, {}, -1, 1, 0.5f, ""}, d); CHECK(h.sound >= 0 && heard.insert(h.sound).second); }
-		for (int v = 0; v <= static_cast<int>(Ev::Alarm); ++v) { const Ev type = static_cast<Ev>(v); if (type == Ev::FightEnd) { continue; } CHECKM(Hear(Event{type, {}, {}, type == Ev::Bolt ? 1 : -1, 1, 1.f, ""}, d).sound >= 0, "event %d is silent", v); } // a first bolt is covered by the thunder, so its jumps are checked
+		for (int v = 0; v <= static_cast<int>(Ev::Thaw); ++v) { const Ev type = static_cast<Ev>(v); if (type == Ev::FightEnd) { continue; } CHECKM(Hear(Event{type, {}, {}, type == Ev::Bolt || type == Ev::Thunder || type == Ev::Bound ? 1 : type == Ev::Omen ? 0 : -1, 1, 1.f, ""}, d).sound >= 0, "event %d is silent", v); } // a first bolt is covered by the thunder, so its jumps are checked. Of lightning in the sky the clap is heard, not the light
+		// Signs on the road: whatever can be heard is heard. Tracks and a lantern are for the eye, and thunder has its own event.
+		for (int v = 0; v < static_cast<int>(Omen::Count); ++v) { const Omen o = static_cast<Omen>(v); const bool quiet = o == Omen::Tracks || o == Omen::Lantern || o == Omen::Thunder; CHECKM((Hear(Event{Ev::Omen, {}, {}, v, 0, 20.f, ""}, d).sound >= 0) == !quiet, "sign %d", v); }
+		// Eight casts and ten uses in the world, each with a voice of its own. A thread that ties nothing is silent.
+		{
+			std::set<int> casts, works;
+			for (int e = 0; e < kElements; ++e) { casts.insert(Hear(Event{Ev::Cast, {}, {}, e, 0, 1.f, ""}, d).sound); }
+			for (int m = 0; m < kMarkKinds; ++m) { works.insert(Hear(Event{Ev::Worked, {}, {}, m, 0, 1.f, ""}, d).sound); }
+			CHECKM(casts.size() == static_cast<size_t>(kElements) && casts.count(-1) == 0 && works.size() == 9u && works.count(-1) == 0, "%zu casts, %zu uses", casts.size(), works.size()); // bowl and creepers both catch fire
+			CHECK(Hear(Event{Ev::Worked, {}, {}, 0, 0, 1.f, "out"}, d).sound >= 0 && !works.count(Hear(Event{Ev::Worked, {}, {}, 0, 0, 1.f, "out"}, d).sound)); // and a bowl put out does neither
+			std::set<int> ice; for (int b = 0; b < 3; ++b) { ice.insert(Hear(Event{Ev::Thaw, {}, {}, 0, b, 0.f, ""}, d).sound); } CHECK(ice.size() == 3 && ice.count(-1) == 0);
+			CHECK(Hear(Event{Ev::Bound, {}, {}, -1, 0, 0.f, ""}, d).sound < 0);
+		}
 		for (int v = 0; v < static_cast<int>(Step::Count); ++v) { CHECKM(Hear(StepEvent{static_cast<Step>(v), {}, 0.f}).sound >= 0, "step %d is silent", v); }
 		for (int r = 0; r < static_cast<int>(Region::Count); ++r) { for (const bool boss : {false, true}) { for (const bool danger : {false, true}) { const Score s = ScoreFor(static_cast<Region>(r), false, boss, danger, 0.f); CHECK(s.ambience >= 0 && s.music >= 0 && Sounds()[static_cast<size_t>(s.music)].loop); } } for (int k = 0; k < 6; ++k) { CHECK(Footfall(static_cast<Region>(r), 0, 400.f, k > 3).sound >= 0); } }
 		CHECK(ScoreFor(Region::Crownreach, true, false, false, 0.f).music == FindSound("title"));
@@ -57,6 +71,61 @@ int main(int argc, char** argv)
 			const std::vector<float> tune = RenderSound(walk.music, rate); const size_t two = static_cast<size_t>(rate) * 2; float least = 1.f, most = 0.f;
 			for (size_t a = 0; a + two <= tune.size(); a += two) { const float v = Rms(std::vector<float>(tune.begin() + static_cast<std::ptrdiff_t>(a), tune.begin() + static_cast<std::ptrdiff_t>(a + two))); least = std::min(least, v); most = std::max(most, v); }
 			CHECKM(least > 0.03f && most < 0.36f && most < least * 6.f, "%s walks between %.3f and %.3f", GetRegion(r).name, static_cast<double>(least), static_cast<double>(most));
+		// Bows and guns: each family lets go with its own voice, each stage of loading is heard, and a shot is the loudest thing on the street.
+		std::set<std::pair<int, int>> loosed;
+		for (int k = 1; k < kStyles; ++k)
+		{
+			const Heard h = Hear(Event{Ev::Loose, {}, {}, 0, k, 1.f, ""}, d);
+			if (static_cast<Style>(k) == Style::Musket) { CHECKM(h.sound < 0, "%s", "the report and the shot are one sound"); continue; }
+			CHECKM(h.sound >= 0 && loosed.insert({h.sound, static_cast<int>(h.pitch * 100.f)}).second, "%s sounds like another family", StyleName(static_cast<Style>(k)));
+		}
+		std::set<int> stages;
+		for (const Weapon w : {Weapon::WatchCrossbow, Weapon::GateMusket}) { for (int i = 0; i < (w == Weapon::GateMusket ? 3 : 2); ++i) { stages.insert(Hear(Event{Ev::Load, {}, {}, static_cast<int>(w), i, 1.f, ""}, d).sound); } }
+		CHECKM(stages.size() == 5 && Hear(Event{Ev::Load, {}, {}, static_cast<int>(Weapon::GateMusket), 9, 0.f, "Ready"}, d).sound == FindSound("ready"), "%zu stages", stages.size());
+		CHECK(Hear(Event{Ev::Stick, {}, {}, 1, 0, 0.f, ""}, d).sound == FindSound("stick") && Hear(Event{Ev::Stick, {}, {}, 1, 3, 0.f, ""}, d).sound == FindSound("clatter"));
+		const auto Loud = [&](const Event& e) { const Heard h = Hear(e, d); std::vector<float> v = RenderSound(h.sound, rate); v.resize(static_cast<size_t>(rate) / 2); return Rms(v) * h.volume; };
+		const float shot = Loud({Ev::Report, {}, {}, static_cast<int>(Weapon::GateMusket), 1, 1.f, ""}), bow = Loud({Ev::Loose, {}, {}, 0, static_cast<int>(Style::Bow), 1.f, ""}), blow = Loud({Ev::Hit, {}, {}, 0, 0, 1.f, ""});
+		std::printf("  half a second of a musket %.3f, of a bow %.3f, of steel on steel %.3f\n", static_cast<double>(shot), static_cast<double>(bow), static_cast<double>(blow));
+		CHECK(shot > bow * 3.f && shot > blow);
+		// Mounts: every ground answers in its own voice, paws are not hooves, and each animal has a call of its own.
+		std::set<int> calls;
+		for (int m = 0; m < kMounts; ++m)
+		{
+			const Mount who = static_cast<Mount>(m);
+			const bool paw = who == Mount::Rill || who == Mount::Veil;
+			std::set<std::string> grounds;
+			for (int on = 0; on < static_cast<int>(Stuff::Count); ++on)
+			{
+				const Heard h = Hoofbeat(who, static_cast<Stuff>(on), 900.f);
+				CHECKM(h.sound >= 0, "%s is silent on ground %d", GetMount(who).name, on);
+				if (h.sound < 0) { continue; }
+				std::string id = Sounds()[static_cast<size_t>(h.sound)].id;
+				id = id.substr(0, id.size() - 1);                   // without the letter of the take
+				grounds.insert(id);
+				if (on <= static_cast<int>(Stuff::Soft)) { CHECKM((id.compare(0, 4, "paw_") == 0) == paw, "%s walks on %s", GetMount(who).name, id.c_str()); }
+			}
+			CHECKM(grounds.size() >= (paw ? 6u : 7u), "%s has %zu grounds", GetMount(who).name, grounds.size());
+			const Heard call = Hear(StepEvent{Step::Rear, {}, static_cast<float>(m)});
+			CHECKM(call.sound >= 0 && calls.insert(call.sound).second, "%s has no call of its own", GetMount(who).name);
+			// Breath tells how hard: the whole part is the animal, the rest the effort.
+			const Heard calm = Hear(StepEvent{Step::Breath, {}, static_cast<float>(m) + 0.1f}), blown = Hear(StepEvent{Step::Breath, {}, static_cast<float>(m) + 0.9f});
+			CHECKM(calm.sound >= 0 && blown.volume > calm.volume * 2.f, "%s breathes alike at rest and blown", GetMount(who).name);
+		}
+		CHECK(Hoofbeat(Mount::Veil, Stuff::Soft, 900.f).volume < Hoofbeat(Mount::Sable, Stuff::Soft, 900.f).volume * 0.7f);
+		// Heard side by side, the six calls and a hoof and a paw on the same stone differ.
+		{
+			std::vector<std::string> pairs = {"hoof_a", "paw_hard_a", "hoof_soft_a", "paw_a"};
+			for (int m = 0; m < kMounts; ++m) { pairs.push_back(std::string("call_") + GetMount(static_cast<Mount>(m)).id); }
+			for (size_t i = 0; i < pairs.size(); ++i)
+			{
+				for (size_t j = i + 1; j < pairs.size(); ++j)
+				{
+					const std::vector<float> x = RenderSound(FindSound(pairs[i]), rate), y = RenderSound(FindSound(pairs[j]), rate);
+					double xy = 0, xx = 0, yy = 0;
+					for (size_t k = 0; k < std::min(x.size(), y.size()); ++k) { xy += static_cast<double>(x[k]) * y[k]; xx += static_cast<double>(x[k]) * x[k]; yy += static_cast<double>(y[k]) * y[k]; }
+					CHECKM(xx > 0 && yy > 0 && std::fabs(xy) / std::sqrt(xx * yy) < 0.9, "%s and %s sound alike", pairs[i].c_str(), pairs[j].c_str());
+				}
+			}
 		}
 	}
 	return Done("sound");

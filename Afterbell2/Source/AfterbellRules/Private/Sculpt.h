@@ -3,6 +3,7 @@
 #include "ab/Kit.h"
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 namespace ab
 {
@@ -95,4 +96,48 @@ void PageLinesPiece(Builder& b);
 void LakeLampPiece(Builder& b);
 void CausewayPiece(Builder& b);
 void LakeHousePiece(Builder& b);
+// PiecesDelta.cpp
+void AddDeltaPieces(const std::function<void(Piece, const char*, const std::function<void(Builder&)>&)>& put);
+
+// Fieldworks.cpp
+void MillTowerPiece(Builder& b);
+void MillSailsPiece(Builder& b);
+void BronzeSwitchPiece(Builder& b);
+void GateFramePiece(Builder& b);
+void PortcullisPiece(Builder& b);
+void VineCurtainPiece(Builder& b);
+void FordPostPiece(Builder& b);
+void IceSlabPiece(Builder& b);
+void IceCrackedPiece(Builder& b);
+void RaftPiece(Builder& b);
+void StonePlatePiece(Builder& b);
+void CrackedSlabPiece(Builder& b);
+void RootBankPiece(Builder& b);
+void LensStandPiece(Builder& b);
+void StoneStepPiece(Builder& b);
+void LoftPiece(Builder& b);
+void FieldStonePiece(Builder& b);
+void MillWheelPiece(Builder& b);
+void LiftStonePiece(Builder& b);
+void OrchardWellPiece(Builder& b);
+void LampTowerPiece(Builder& b);
+void BrambleHedgePiece(Builder& b);
+void OilJarPiece(Builder& b);
+void RootPiece(Builder& b, bool down);
+void RampartPiece(Builder& b, bool ice);
+
+// Trails.cpp
+void FallenTreePiece(Builder& b);
+void LongCedarPiece(Builder& b);
+void ShoalPiece(Builder& b);
+void MudBankPiece(Builder& b);
+void ScreePiece(Builder& b);
+void WithyPiece(Builder& b);
+void WithyLitPiece(Builder& b);
+void BeaconPiece(Builder& b);
+void BeaconLitPiece(Builder& b);
+void SkerryPiece(Builder& b);
+void SnarePiece(Builder& b);
+void SnareCutPiece(Builder& b);
+void TrailMarkPiece(Builder& b);
 } // namespace ab

@@ -1,4 +1,5 @@
 #include "QuestKit.h"
+#include "RangedWorld.h"
 #include "ab/FarPlan.h"
 #include <cstdio>
 
@@ -74,9 +75,28 @@ void QuestLog::Bind(const World* w, Progress* p, const IWorldProbe* pr)
 	defs[i].stop = "pass-cairn";
 	i = Side("three-names", "Names in the Stone", "scribe", Region::HangingCourt, Step(Goal::Use, "Find three carved names", {"name-1", "name-2", "name-3"}), "Read them aloud when you pass. That is all they want.", "The names are back in the wall. They will carry you to the bridge head.");
 	defs[i].stop = "bridge-head";
+	RangedQuests(defs);
+
+	// Two animals of the first shore. Each can be found before anybody asks for help.
+	{
+		QuestDef q; q.id = "snare"; q.name = "The Snare"; q.giver = "woodward"; q.region = Region::CedarVale; q.xp = 450;
+		q.steps = {Step(Goal::Clear, "Drive the poachers from the stag on the west rim", {"snare-poachers"}), Step(Goal::Use, "Cut the three ropes that hold him", {"snare-rope-1", "snare-rope-2", "snare-rope-3"}), Step(Goal::Befriend, "Stand still and let the stag come to you", {"bracken"})};
+		q.thanks = "I heard him go over the long trunk this morning. Did you know they could do that with a rider?"; q.change = "Bracken runs free. He clears fallen trees and crosses the long trunks over both cuttings.";
+		q.on = {Layer::SnareCut}; q.off = {Layer::SnareSet}; q.quiet = {"snare-poachers"};
+		q.mount = static_cast<int>(Mount::Bracken); q.stands = At("snare-stag"); q.faces = 100.f; q.early = true;
+		defs.push_back(q);
+	}
+	{
+		QuestDef q; q.id = "beacon"; q.name = "The Keeper's Wolf"; q.giver = "beacon-keeper"; q.region = Region::DrownedHarbor; q.xp = 450;
+		q.steps = {Step(Goal::Use, "Take the lamp oil from the wrecked skiff on the shore", {"beacon-oil"}), Step(Goal::Use, "Wade the drowned causeway at low tide and light the beacon", {"beacon-fire"}), Step(Goal::Befriend, "Stand still and let the wolf come to you", {"rill"})};
+		q.thanks = "Four winters she sat out there. She was waiting for the light, not for him."; q.change = "The beacon burns and the outer pier is open. Rill crosses the shallows and the salt bars as if they were dry.";
+		q.on = {Layer::BeaconLit}; q.off = {Layer::BeaconDark}; q.stop = "outer-pier";
+		q.mount = static_cast<int>(Mount::Rill); q.stands = At("beacon-wolf"); q.faces = 250.f; q.early = true;
+		defs.push_back(q);
+	}
 
 	stopDefs = {{"ferry-gate", "Ferry Gate", OnLand(0.f, 138.f, 0.1f), 90.f}, {"upper-step", "The Upper Step", Vec3(447.f, -1148.f, 136.1f) * kM, 180.f},
-		{"pass-cairn", "Path-keeper's Cairn", OnLand(1124.f, -140.f, 0.1f), 0.f}, {"bridge-head", "The Bridge Head", OnLand(1070.f, 896.f, 0.1f), 180.f}};
+		{"pass-cairn", "Path-keeper's Cairn", OnLand(1124.f, -140.f, 0.1f), 0.f}, {"bridge-head", "The Bridge Head", OnLand(1070.f, 896.f, 0.1f), 180.f}, {"outer-pier", "The Outer Pier", OnLand(-1094.f, 570.f, 0.1f), 220.f}};
 	// Chapters, their choices and what people say. Each region has a file of its own, and all of them come before what people say anyway.
 	QuestsCrownreach(*this, *w); QuestsCedar(*this, *w); QuestsHarbor(*this, *w); QuestsAsh(*this, *w); QuestsWhite(*this, *w); QuestsCourt(*this, *w);
 	QuestsDelta(*this, *w); QuestsOchre(*this, *w); QuestsBasalt(*this, *w); QuestsOrchard(*this, *w); QuestsMirror(*this, *w); QuestsStillwater(*this, *w);
@@ -160,6 +180,7 @@ void QuestLog::Advance(const QuestDef& d)
 	}
 	s.done = true;
 	xpEarned += d.xp;
+	finished.push_back(d.id);
 	if (!d.stop.empty()) { prog->stops.insert(d.stop); }
 	if (prog->tracked == d.id) { prog->tracked = !d.part.empty() && Active(d.part) ? d.part : Active("last-ferry") ? "last-ferry" : Active("boat-owes") ? "boat-owes" : ""; }
 	notes.push_back({NoteKind::QuestDone, d.name, d.change});
@@ -178,7 +199,7 @@ void QuestLog::Collect(const QuestDef& d, const std::string& what)
 }
 
 int QuestLog::Rang(const QuestStep& s) const { int n = 0; for (const std::string& id : s.targets) { const Thing* t = world->FindThing(id); n += t && prog->Rung(t->region) ? 1 : 0; } return n; }
-bool QuestLog::Met(const QuestDef&, const QuestStep& s) const
+bool QuestLog::Met(const QuestDef& d, const QuestStep& s) const
 {
 	if ((!s.fact.empty() && Fact(s.fact)) || (s.met && s.met(*prog))) { return true; }
 	const auto All = [&s](const std::set<std::string>& in) { return !s.targets.empty() && std::all_of(s.targets.begin(), s.targets.end(), [&in](const std::string& id) { return in.count(id) > 0; }); };
@@ -190,6 +211,7 @@ bool QuestLog::Met(const QuestDef&, const QuestStep& s) const
 	case Goal::Choose: return prog->ending != Ending::None;
 	case Goal::Clear: return !s.targets.empty() && prog->cleared.count(s.targets[0]) > 0;
 	case Goal::Decide: return !Chosen(s.choice).empty();
+	case Goal::Befriend: return d.mount >= 0 && prog->Has(static_cast<Mount>(d.mount));
 	case Goal::Read: return All(prog->notes);
 	case Goal::Parts: return !s.targets.empty() && std::all_of(s.targets.begin(), s.targets.end(), [this](const std::string& id) { return Done(id); });
 	default: return false;
@@ -310,6 +332,14 @@ void QuestLog::Cleared(const std::string& encounter)
 		for (const std::string& id : s->targets) { if (id == encounter) { Collect(d, id); break; } }
 	}
 }
+void QuestLog::Befriended(const std::string& mount)
+{
+	for (const QuestDef& d : defs)
+	{
+		const QuestStep* s = Current(d.id);
+		if (s && s->goal == Goal::Befriend && s->targets[0] == mount) { Advance(d); }
+	}
+}
 void QuestLog::Beaten(Boss) { Settle(); }
 void QuestLog::BellRung()
 {
@@ -362,7 +392,7 @@ void QuestLog::Tick(float dt, const Vec3& hero, bool fighting, bool tideHigh)
 		{
 			for (const float turn : {0.f, 35.f, -35.f, 75.f, -75.f, 110.f, -110.f})
 			{
-				const Vec3 q = spirit + YawDir(DirYaw(to) + turn) * (320.f * dt), ahead = spirit + YawDir(DirYaw(to) + turn) * 45.f;
+				const Vec3 q = spirit + YawDir(DirYaw(to) + turn) * (320.f * guide * dt), ahead = spirit + YawDir(DirYaw(to) + turn) * 45.f;
 				const float z = probe->Ground(ahead + Vec3(0.f, 0.f, 80.f), 320.f);
 				if (z < -1e8f || !probe->Free({ahead.x, ahead.y, z + 30.f}, 26.f, 130.f)) { continue; }
 				const float here = probe->Ground(q + Vec3(0.f, 0.f, 80.f), 320.f);
@@ -384,6 +414,13 @@ void QuestLog::Apply(World& w) const
 		const bool v = Done(d.id);
 		for (const Layer l : d.on) { w.SetLayer(l, v); }
 		for (const Layer l : d.off) { w.SetLayer(l, !v); }
+	}
+	// Ropes that are cut stay cut, and a fire that is lit burns, while the animal still makes up its mind.
+	for (const char* id : {"snare", "beacon"})
+	{
+		const QuestDef* d = Def(id);
+		const QuestSave* s = State(id);
+		if (d && s && !s->done && s->step >= 2) { Both(d->on[0], d->off[0], true); }
 	}
 	// Pell's key opens the hall as soon as the race is won, so the roof itself can be reached for the second step.
 	const QuestSave* key = State("roof-key");
@@ -457,6 +494,7 @@ std::vector<Vec3> QuestLog::Markers(const std::string& id) const
 	// The compass goes as far as the last sign. The tracks go on from there.
 	case Goal::Hunt: out.push_back(st.got.empty() ? At(s->targets[0]) : st.got.size() >= s->targets.size() ? At(s->foes.empty() ? s->targets.back() : s->foes[0]) : At(s->targets[st.got.size() - 1])); break;
 	case Goal::Defend: case Goal::Wait: out.push_back(s->at); break;
+	case Goal::Befriend: out.push_back(d->stands); break;
 	default: for (const std::string& t : s->targets) { if (!st.got.count(t) && !(s->goal == Goal::Read && prog->notes.count(t))) { out.push_back(At(t)); } } break;
 	}
 	return out;
