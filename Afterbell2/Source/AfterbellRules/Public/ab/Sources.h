@@ -45,6 +45,8 @@ inline Vec3 TargetAt(const Target& t, float clock) { return t.period > 0.f ? t.a
 AFTERBELLRULES_API void Furnish(World& w, const std::vector<SourceDef>& sources);
 /** The same for everything the regions have declared. World::Build calls it when all the places stand. */
 void Furnish(World& w);
+/** Finds the weapon of every outpost and gives it a rack of its own beside the strongbox. */
+void Racks(World& w);
 /** What is wrong with the sources: places nobody can stand at, targets nobody can see, prizes that are given twice or belong elsewhere. Solids have to be built. */
 AFTERBELLRULES_API std::vector<std::string> SourceFaults(const QuestLog& q, const World& w);
 } // namespace ab

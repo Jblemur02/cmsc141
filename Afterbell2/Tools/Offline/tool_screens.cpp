@@ -146,7 +146,7 @@ int main(int argc, char** argv)
 		s.Home(Page::None); s.Open(Page::Journal); shot("journal-many"); s.Press("What a Whistle Is For"); shot("journal-far");
 		s.Home(Page::None); o.prog.chosen.erase("page-water"); o.asking = {"page-water", 0}; shot("decision"); o.asking = {};
 		o.quests.goods = {{"asha", "", "herbs", "A bundle of herbs", 30}, {"asha", "", "stones", "River stones, sorted by how well they fly", 5}, {"asha", "", "salvage", "Old iron", 12}};
-		s.Home(Page::None); o.stall = "asha"; shot("stall"); o.stall.clear(); s.Home(Page::None);
+		s.Home(Page::None); o.atStall = "asha"; shot("stall"); o.LeaveStall(); s.Home(Page::None);
 		o.prog.notes.insert("note-manifest"); o.choosing = true; s.Open(Page::Choice); shot("offer"); o.choosing = false;
 		s.Home(Page::None); shown = &g;
 	}

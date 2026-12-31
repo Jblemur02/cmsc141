@@ -101,7 +101,7 @@ void Game::NewGame(uint32_t seed)
 	world->ReturnThings();
 	quests.Bind(world, &prog, probe);
 	quests.notes.clear(); quests.finished.clear(); quests.timed.clear(); quests.spiritOut = false;
-	extras.clear(); asking = Doubt(); stall.clear(); declined = false;
+	extras.clear(); asking = Doubt(); declined = false;
 	duel.Reset(0xA57E2u);
 	duel.hero = Hero();   // no fire, no awakening and no half finished step out of the game before
 	live.assign(world->encounters.size(), {});
@@ -146,7 +146,7 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	world->ReturnThings();
 	quests.Bind(world, &prog, probe);
 	quests.notes.clear(); quests.finished.clear(); quests.timed.clear(); quests.course.clear(); quests.spiritOut = false;
-	extras.clear(); asking = Doubt(); stall.clear(); declined = false;
+	extras.clear(); asking = Doubt(); declined = false;
 	duel.Reset(0xA57E2u);
 	duel.hero = Hero();   // no fire, no awakening and no half finished step out of the game before
 	live.assign(world->encounters.size(), {});
@@ -787,7 +787,7 @@ void Game::FindPrompt()
 		case ThingKind::HiddenShrine: if (!prog.hidden.count(t.id)) { v = Verb::Pray; say = "Pray"; } break;
 		case ThingKind::Lookout: if (!prog.lookouts.count(t.id)) { v = Verb::Survey; say = "Survey the land"; } break;
 		case ThingKind::RegionBell: if (!prog.Rung(RegionOfBell(t))) { const bool up = prog.RegionBeaten(RegionOfBell(t)); v = up ? Verb::Ring : Verb::Asleep; say = up ? "Ring the bell" : "The bell will not wake while its guardians stand"; } break;
-		case ThingKind::Resident: { const bool sells = !quests.Stock(t.id).empty(); v = Verb::Talk; say = quests.Talking(t.id) ? "Go on" : t.camp >= 0 && t.id == "freed-" + world->outposts[static_cast<size_t>(t.camp)].id + "-trader" ? Greeting(StallOf(world->outposts[static_cast<size_t>(t.camp)])) : sells ? "Trade with " + quests.Name(t) : quests.Name(t); break; }
+		case ThingKind::Resident: v = Verb::Talk; say = quests.Talking(t.id) ? "Go on" : Sells(t) ? Greeting(StallOf(t)) : quests.Name(t); break;
 		case ThingKind::Discovery: if (!prog.notes.count(t.id) || quests.Rewritten(t)) { v = Verb::Read; say = quests.Talking(t.id) ? "Go on" : t.name; } break;
 		case ThingKind::Supply: v = Verb::Take; say = "Gather herbs"; break;
 		case ThingKind::Source: for (int e = 0; e < kElements; ++e) { if (t.text == GetElement(static_cast<Element>(e)).id && !prog.Has(static_cast<Element>(e))) { v = Verb::Wake; say = t.name; } } break;
@@ -832,7 +832,7 @@ void Game::Interact()
 	if (prompt.verb == Verb::Drop) { if (load >= 0) { PutDown(); } else { SetDown(true); wantSave = true; } return; }
 	if (prompt.verb == Verb::Greet) { Grant(meet.who); return; }
 	if (prompt.verb == Verb::Touch) { CourseTouch(prompt.thing); return; }
-	if (prompt.verb == Verb::Cut || prompt.verb == Verb::Key || prompt.verb == Verb::Open) { CampUse(); return; }
+	if (prompt.verb == Verb::Cut || prompt.verb == Verb::Key || prompt.verb == Verb::Open || prompt.verb == Verb::Arm) { CampUse(); return; }
 	if (RoadUse()) { return; }
 	if (prompt.verb == Verb::Asleep && prompt.thing < -1) { Say(NoteKind::Denied, prompt.text); return; }
 	if (prompt.verb == Verb::Use && prompt.thing < -1) { Release(-2 - prompt.thing); return; }
@@ -879,10 +879,8 @@ void Game::Interact()
 		if (text.empty()) { text = Voice(t); }
 		Say(NoteKind::Talk, quests.Name(t), text);
 		if (quests.Talking(t.id)) { break; }
-		// The trader of a freed outpost has a cloth, and arrows beside it. Everybody else who sells has only those.
-		if (const Outpost* o = TraderHere(); o && t.camp >= 0 && t.id == "freed-" + o->id + "-trader") { atTrader = o->id; }
-		else if (!quests.Stock(t.id).empty()) { stall = t.id; }
-		else if (Sells(t)) { atStall = t.id; }
+		// Whoever sells has the same page, and what is on it depends on who he is.
+		if (Sells(t)) { const Stall s = StallOf(t); if (s.camp >= 0) { atTrader = s.id; } else { atStall = t.id; } }
 		break;
 	}
 	case Verb::Use:

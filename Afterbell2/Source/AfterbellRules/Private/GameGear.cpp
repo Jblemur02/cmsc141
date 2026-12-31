@@ -354,8 +354,8 @@ const Outpost* Game::TraderHere() const
 Stall Game::StallOf(const Outpost& o) const
 {
 	Stall s;
-	s.id = o.id; s.place = o.name; s.region = o.region; s.camp = static_cast<int>(&o - world->outposts.data());
-	const Thing* t = world->FindThing("freed-" + o.id + "-trader");
+	s.id = o.id; s.place = o.name; s.region = o.region; s.camp = static_cast<int>(&o - world->outposts.data()); s.thing = "freed-" + o.id + "-trader";
+	const Thing* t = world->FindThing(s.thing);
 	s.who = t ? t->name : "Trader";
 	return s;
 }
@@ -366,19 +366,28 @@ Stall Game::StallOf(int party) const
 	s.id = p.id; s.who = PasserName(party); s.region = p.region; s.party = party;
 	return s;
 }
+Stall Game::StallOf(const Thing& t) const
+{
+	if (t.camp >= 0) { const Outpost& o = world->outposts[static_cast<size_t>(t.camp)]; if (t.id == "freed-" + o.id + "-trader") { return StallOf(o); } }
+	Stall s;
+	s.id = s.thing = t.id; s.who = quests.Name(t); s.region = t.region; s.town = world->ThingIndex(t.id);
+	s.place = t.camp >= 0 ? world->outposts[static_cast<size_t>(t.camp)].name : GetRegion(t.region).name;
+	return s;
+}
 bool Game::Sells(const Stall& s) const
 {
-	if (s.party < 0) { return s.camp >= 0; }
+	if (s.party < 0) { return s.camp >= 0 || (s.town >= 0 && Sells(world->things[static_cast<size_t>(s.town)])); }
 	const Band b = roads.parties[static_cast<size_t>(s.party)].band;
 	return b == Band::Merchant || b == Band::Caravan;
 }
 Stall Game::StallHere() const
 {
 	if (barter >= 0) { const Stall s = StallOf(barter); return Sells(s) ? s : Stall(); }
+	if (!atStall.empty()) { const Thing* t = world->FindThing(atStall); return t ? StallOf(*t) : Stall(); }
 	const Outpost* o = TraderHere();
 	return o ? StallOf(*o) : Stall();
 }
-void Game::LeaveStall() { atTrader.clear(); barter = -1; }
+void Game::LeaveStall() { atTrader.clear(); atStall.clear(); barter = -1; }
 
 float Game::Rate(const Stall& s) const
 {
@@ -414,7 +423,7 @@ bool Game::Buy(const Stall& s, int i)
 {
 	Wardrobe& w = prog.wardrobe;
 	const std::vector<Ware> v = Wares(s);
-	if (!s.Open() || StallHere().id != s.id || i < 0 || i >= static_cast<int>(v.size()) || v[static_cast<size_t>(i)].sold) { return false; }
+	if (!s.Cloth() || !s.Open() || StallHere().id != s.id || i < 0 || i >= static_cast<int>(v.size()) || v[static_cast<size_t>(i)].sold) { return false; }
 	const Ware& x = v[static_cast<size_t>(i)];
 	if (w.silver < x.price) { Say(NoteKind::Denied, "Not enough silver"); return false; }
 	if (w.Carried() >= w.BagRoom() && w.Stashed() >= kStash) { Say(NoteKind::Denied, "No room", "Break something up at a smith first."); return false; }
@@ -431,19 +440,37 @@ std::vector<Bargain> Game::Offers(const Stall& s) const
 	const int silver = prog.wardrobe.silver;
 	if (Sells(s))
 	{
+		// What the story says about this stall comes first: another price, another name, or nothing at all.
 		const float rate = Rate(s);
-		const int herbs = Asked(30, rate), scrap = Asked(45, rate), bar = Asked(150, rate);
-		const bool full = duel.hero.heals >= Doses();
-		out.push_back({full ? "Herbs: you carry enough" : "Healing herbs", herbs, !full && silver >= herbs});
-		out.push_back({"Three pieces of salvage", scrap, silver >= scrap});
-		out.push_back({"An ingot", bar, silver >= bar});
-		out.push_back({haggled == s.Key() ? "Ask for news" : "Haggle", 0, true});
+		const std::vector<StallGood> own = quests.Stock(s.thing);
+		const auto Lay = [&](const char* ware, const char* name, int usual, bool room, const char* full)
+		{
+			const int told = quests.Stocks(s.thing, ware);
+			if (told == 0 && !s.Cloth()) { return; }
+			if (told < 0) { if (s.Cloth()) { out.push_back({std::string(name) + ": none to be had", 0, false, ware}); } return; }
+			std::string text = name; int ask = usual;
+			for (const StallGood& g : own) { if (g.ware == ware) { text = g.name; ask = g.price; } }
+			ask = Asked(ask, rate);
+			out.push_back({room ? text : std::string(full), ask, room && silver >= ask, ware});
+		};
+		Lay("herbs", "Healing herbs", 30, duel.hero.heals < Doses(), "Herbs: you carry enough");
+		Lay("salvage", "Three pieces of salvage", 45, true, "");
+		Lay("ingot", "An ingot", 150, true, "");
+		if (s.Cloth() || !own.empty()) { out.push_back({haggled == s.Key() ? "Ask for news" : "Haggle", 0, true, "haggle"}); }
+		// What only this one has.
+		for (const StallGood& g : own)
+		{
+			const Weapon arm = FindArm(g.ware);
+			const int ask = Asked(g.price, rate);
+			if (g.ware == "stones") { const bool room = lures < LureRoom(); out.push_back({room ? g.name : std::string("Stones: your pockets are full"), ask, room && silver >= ask, g.ware}); }
+			else if (arm != Weapon::Count && !prog.Owns(arm)) { out.push_back({g.name, ask, silver >= ask, g.ware}); }
+		}
 		return out;
 	}
 	const bool well = duel.hero.hp >= duel.hero.MaxHp(book) - 1.f, paid = s.party >= 0 && Owes(s.party);
-	out.push_back({"Ask about the road", 0, true});
-	out.push_back({well ? "Bread: you are not hungry" : "Buy bread", 8, !well && silver >= 8});
-	out.push_back({paid ? "They want no silver" : "Give them ten silver", paid ? 0 : 10, !paid && silver >= 10});
+	out.push_back({"Ask about the road", 0, true, "road"});
+	out.push_back({well ? "Bread: you are not hungry" : "Buy bread", 8, !well && silver >= 8, "bread"});
+	out.push_back({paid ? "They want no silver" : "Give them ten silver", paid ? 0 : 10, !paid && silver >= 10, "gift"});
 	return out;
 }
 bool Game::Deal(const Stall& s, int k)
@@ -462,24 +489,24 @@ bool Game::Deal(const Stall& s, int k)
 		else { Befriend(s.party); Say(NoteKind::Talk, s.who, "We will remember a face like yours. In a good way."); GiveXp(10, ""); }
 		return true;
 	}
-	switch (k)
+	const Weapon arm = FindArm(o.ware);
+	if (o.ware == "herbs") { ++duel.hero.heals; Say(NoteKind::Toast, "Healing herbs", "One charge."); }
+	else if (o.ware == "salvage") { const bool piece = quests.Stocks(s.thing, o.ware) > 0; w.salvage += piece ? 1 : 3; Say(NoteKind::Toast, piece ? o.text : std::string("Three pieces of salvage")); }
+	else if (o.ware == "ingot") { ++w.ingots; Say(NoteKind::Toast, "An ingot"); }
+	else if (o.ware == "stones") { lures = LureRoom(); Say(NoteKind::Toast, o.text, "Bought."); }
+	else if (arm != Weapon::Count) { Hand(arm, 10, "Bought and paid for."); }
+	else
 	{
-	case 0: ++duel.hero.heals; Say(NoteKind::Toast, "Healing herbs", "One charge."); break;
-	case 1: w.salvage += 3; Say(NoteKind::Toast, "Three pieces of salvage"); break;
-	case 2: ++w.ingots; Say(NoteKind::Toast, "An ingot"); break;
-	default:
-	{
-		if (haggled == s.Key()) { News(s); break; }
+		if (haggled == s.Key()) { News(s); return true; }
 		// The people of a freed road give way more easily. One try, and the answer stands for the night.
 		float chance = 0.4f + (s.party >= 0 && Owes(s.party) ? 0.6f : 0.f);
 		for (const Outpost& c : world->outposts) { chance += c.region == s.region && prog.freed.count(c.id) ? 0.15f : 0.f; }
 		haggled = s.Key(); haggle = Hash2(s.Key(), prog.night, 33u) < chance ? 1 : -1;
 		Say(NoteKind::Talk, s.who, haggle > 0 ? "Fine. My mother would be ashamed of me." : "Now it costs more. Shall we go on?");
-		break;
-	}
 	}
 	return true;
 }
+bool Game::Known(const std::string& ware) { return ware == "herbs" || ware == "salvage" || ware == "ingot" || ware == "stones" || FindArm(ware) != Weapon::Count; }
 
 Contract Game::Work(const Stall& s) const
 {
@@ -504,7 +531,7 @@ std::string Game::Describe(const Contract& c)
 bool Game::TakeWork(const Stall& s)
 {
 	Wardrobe& w = prog.wardrobe;
-	if (!s.Open() || StallHere().id != s.id || w.contract.On()) { return false; }
+	if (!s.Cloth() || !s.Open() || StallHere().id != s.id || w.contract.On()) { return false; }
 	w.contract = Work(s);
 	wantSave = true;
 	return true;
@@ -520,7 +547,7 @@ bool Game::DropWork()
 bool Game::PayWork()
 {
 	Wardrobe& w = prog.wardrobe;
-	if (!StallHere().Open() || !w.contract.Done()) { return false; }
+	if (!StallHere().Cloth() || !w.contract.Done()) { return false; }
 	const Cost c = Pay(w.contract);
 	w.silver += c.silver; w.salvage += c.salvage; w.ingots += c.ingots;
 	w.contract = Contract(); ++w.contracts; ++w.turns; w.bought.clear();

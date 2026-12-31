@@ -560,20 +560,4 @@ void Game::Answer(bool yes)
 	wantSave = true;
 }
 
-/** Herbs, stones and salvage go into his bag. For anything else a stall has, the gear decides: see QuestLog::Stocks. */
-bool Game::BuyGood(size_t i)
-{
-	const std::vector<StallGood> v = Goods();
-	if (i >= v.size()) { return false; }
-	const StallGood& g = v[i];
-	if (prog.wardrobe.silver < g.price) { Say(NoteKind::Denied, "Not enough silver"); return false; }
-	if (g.ware == "herbs") { const int cap = Tune().healCharges + quests.ExtraHeals(); if (duel.hero.heals >= cap) { Say(NoteKind::Denied, "You are carrying enough"); return false; } ++duel.hero.heals; }
-	else if (g.ware == "stones") { if (lures >= kLures) { Say(NoteKind::Denied, "Your pockets are full"); return false; } lures = kLures; }
-	else if (g.ware == "salvage") { ++prog.wardrobe.salvage; }
-	else { return false; }
-	prog.wardrobe.silver -= g.price;
-	Say(NoteKind::Toast, g.name, "Bought.");
-	wantSave = true;
-	return true;
-}
 } // namespace ab

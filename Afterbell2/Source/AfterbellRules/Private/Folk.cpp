@@ -193,9 +193,8 @@ std::vector<StallGood> QuestLog::Stock(const std::string& stall) const
 }
 int QuestLog::Stocks(const std::string& stall, const std::string& ware) const
 {
-	bool any = false;
-	for (const StallGood& g : goods) { if (g.stall != stall || g.ware != ware) { continue; } any = true; if (Holds(g.when)) { return g.price > 0 ? 1 : -1; } }
-	return any ? -1 : 0;
+	for (const StallGood& g : goods) { if (g.stall == stall && g.ware == ware && Holds(g.when)) { return g.price > 0 ? 1 : -1; } }
+	return 0;
 }
 
 // --- The longer steps -----------------------------------------------------------------------------------------------

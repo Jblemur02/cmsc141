@@ -101,6 +101,8 @@ struct Outpost
 	Vec3 bell, rope;                      // the alarm, and where a hand reaches it
 	Vec3 chest; float chestYaw = 0.f;
 	Vec3 spare;                           // a second key
+	Weapon arm = Weapon::Count;           // the weapon that is named after this place
+	Vec3 rack; float rackYaw = 0.f;       // and the rack of its own that it stands in, beside the strongbox
 	Vec3 banner; float bannerYaw = 0.f;
 	Vec3 stand; float standYaw = 0.f;     // a stall, once it is free
 	std::vector<Vec3> road;               // the way help comes

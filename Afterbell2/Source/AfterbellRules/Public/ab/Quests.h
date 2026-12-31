@@ -209,7 +209,7 @@ public:
 	const FolkPlace* PlaceOf(const Thing& t) const;
 	/** What a stall sells now. */
 	std::vector<StallGood> Stock(const std::string& stall) const;
-	/** For another list of goods: 1 it is sold here now, -1 it is not, 0 nobody has a say in it. */
+	/** For another list of goods: 1 the story sells it here now, -1 it says there is none, 0 it has no say in it now. */
 	int Stocks(const std::string& stall, const std::string& ware) const;
 	/** The next line of an exchange is still to come from this person. */
 	bool Talking(const std::string& who) const { return !exchange.empty() && exchange == who; }

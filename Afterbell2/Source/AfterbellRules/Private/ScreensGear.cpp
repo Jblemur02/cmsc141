@@ -509,13 +509,38 @@ void Screens::TradePage(Game& g)
 {
 	Wardrobe& k = g.prog.wardrobe;
 	const Stall o = g.StallHere();
-	if (!o.Open()) { g.LeaveStall(); Home(Page::None); wants.push_back({Want::Unpause, 0}); return; }
+	const auto Leave = [&] { back = false; shots = false; g.LeaveStall(); talk = {}; Home(Page::None); wants.push_back({Want::Unpause, 0}); };
+	if (!o.Open() || !g.Sells(o)) { Leave(); return; }
 	Head(o.who, o.place.empty() ? std::string("On the road, ") + GetRegion(o.region).name : o.place);
 	canvas.Text(90.f, 148.f, 23.f, Num(k.silver) + " silver     " + Num(k.salvage) + " salvage     " + Num(k.ingots) + (k.ingots == 1 ? " ingot" : " ingots"), kBronze, Align::Left, Face::Bold);
 	canvas.Text(w - 90.f, 148.f, 23.f, "Bag " + Num(k.Carried()) + " of " + Num(k.BagRoom()), kDim, Align::Right);
 	const float all = w - 180.f, left = all * 0.62f, right = all - left - 30.f;
+	// What he has by the piece, and his ear. It lies above everything else, whoever he is.
+	const std::vector<Bargain> goods = g.Offers(o);
+	const bool cloth = o.Cloth(), shelf = g.Supplies(o) && (!cloth || shots);
+	const int cols = cloth ? 4 : 2, lines = (static_cast<int>(goods.size()) + cols - 1) / cols;
+	const float gw = (all - 12.f * static_cast<float>(cols - 1)) / static_cast<float>(cols), top = 198.f + 62.f * static_cast<float>(std::max(lines, 1));
+	for (int i = 0; i < static_cast<int>(goods.size()); ++i)
+	{
+		const Bargain& b = goods[static_cast<size_t>(i)];
+		// No price on what he has no room for: there it is not the silver that is missing.
+		const std::string price = b.price > 0 && (b.can || k.silver < b.price) ? Num(b.price) + " silver" : std::string();
+		const float room = gw - 60.f - canvas.Measure(price, 13.f);
+		if (Button(30 + i, 90.f + (gw + 12.f) * static_cast<float>(i % cols), 192.f + 62.f * static_cast<float>(i / cols), gw, 54.f, canvas.Measure(b.text, 15.5f, Face::Bold) > room ? Fit(b.text, room, 15.5f, Face::Bold) : b.text, price, false, !b.can)) { g.Deal(o, i); return; }
+	}
+	const auto Foot = [&]
+	{
+		if (cloth && Button(2, 370.f, 946.f, 380.f, 56.f, shelf ? "Back to the cloth" : "Arrows, bolts and shot")) { shots = !shots; Fresh(); return; }
+		if (!cloth && g.AtSmith() && Button(3, 370.f, 946.f, 380.f, 56.f, "Improve what you carry")) { Open(Page::Gear); return; }
+		if (back && cloth && shelf) { back = false; shots = false; Fresh(); return; }
+		if (Button(1, 90.f, 946.f, 260.f, 56.f, "Leave") || back) { Leave(); return; }
+		// His last word stays on the page, so that an answer to haggling can be read.
+		Hint(talk.b.empty() || talk.a != o.who ? std::string(shelf ? "Shrines give practice arrows, bolts, knives, stones and darts for nothing. Shot has to be bought or found." : cloth ? "Finds go to the bag, or to the shrines when the bag is full." : "Silver only.") : Fit(talk.a + ": " + talk.b, all, 22.f));
+	};
+	if (shelf) { Shelf(g, top + 8.f); }
+	if (shelf || !cloth) { Foot(); return; }
 	const std::vector<Ware> v = g.Wares(o);
-	const float ch = 216.f, top = 260.f;
+	const float ch = (928.f - top - 20.f) / 3.f;
 	for (int i = 0; i < static_cast<int>(v.size()); ++i)
 	{
 		const Ware& x = v[static_cast<size_t>(i)];
@@ -549,14 +574,6 @@ void Screens::TradePage(Game& g)
 		canvas.Text(cx, cy, 19.f, Fit(now ? "Instead of " + (now->Def().name + Rank(now->rank)) : std::string("In an empty place"), bw, 19.f), kBronze, Align::Left, Face::Bold); cy += 25.f * canvas.textScale;
 		Lines(cx, cy, bw, y + ch - 2.f, k, with, g.duel.hero.Current(), g.duel.hero.Current());
 	}
-	// What he has by the piece, and his ear. It lies above the cloth.
-	const std::vector<Bargain> goods = g.Offers(o);
-	const float gw = (all - 36.f) / 4.f;
-	for (int i = 0; i < static_cast<int>(goods.size()); ++i)
-	{
-		const Bargain& b = goods[static_cast<size_t>(i)];
-		if (Button(30 + i, 90.f + (gw + 12.f) * static_cast<float>(i), 192.f, gw, 54.f, b.text, b.price > 0 ? Num(b.price) + " silver" : "", false, !b.can)) { g.Deal(o, i); return; }
-	}
 	const float rx = 90.f + left + 30.f, tx = rx + 26.f, tw = right - 52.f;
 	Panel(rx, top, right, ch * 3.f + 20.f, 0.75f);
 	float y = top + 14.f;
@@ -586,9 +603,6 @@ void Screens::TradePage(Game& g)
 		y += 76.f;
 		canvas.Para(tx, y, tw, 20.f, "One piece of work at a time. It counts wherever you do it, but not in a ring of flags.", kDim);
 	}
-	if (Button(2, 370.f, 946.f, 380.f, 56.f, "Arrows, bolts and shot")) { Open(Page::Supply); return; }
-	if (Button(1, 90.f, 946.f, 260.f, 56.f, "Leave") || back) { back = false; g.LeaveStall(); talk = {}; Home(Page::None); wants.push_back({Want::Unpause, 0}); return; }
-	// His last word stays on the page, so that an answer to haggling can be read.
-	Hint(talk.b.empty() || talk.a != o.who ? std::string("Finds go to the bag, or to the shrines when the bag is full.") : Fit(talk.a + ": " + talk.b, all, 22.f));
+	Foot();
 }
 } // namespace ab

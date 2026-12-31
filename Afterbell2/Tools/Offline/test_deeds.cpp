@@ -393,7 +393,7 @@ struct Scene { std::set<std::string> lines, goods, foes, people, stops; std::str
 Scene Look(Try& r)
 {
 	Game& g = r.g; Scene s;
-	for (const char* who : {"try-keeper", "try-walker", "try-child"}) { const size_t at = r.said.size(); CHECKM(r.Touch(who, Verb::Talk), "%s does not talk", who); r.Tick(); for (size_t i = at; i < r.said.size(); ++i) { if (r.said[i].kind == NoteKind::Talk) { s.lines.insert(r.said[i].b); } } g.stall.clear(); }
+	for (const char* who : {"try-keeper", "try-walker", "try-child"}) { const size_t at = r.said.size(); CHECKM(r.Touch(who, Verb::Talk), "%s does not talk", who); r.Tick(); for (size_t i = at; i < r.said.size(); ++i) { if (r.said[i].kind == NoteKind::Talk) { s.lines.insert(r.said[i].b); } } g.LeaveStall(); }
 	for (const StallGood& i : g.quests.Stock("try-keeper")) { s.goods.insert(i.name + " " + std::to_string(i.price)); }
 	for (const Vec3& at : {P(-60.f, -40.f), P(60.f, -40.f), P(60.f, 50.f)}) { r.Teleport(at + Vec3(0.f, 3000.f, 0.f)); r.Run(0.5f); for (const char* e : {"try-pack", "try-thieves", "try-pilgrims"}) { if (r.Out(e) > 0) { s.foes.insert(e); } } r.d.ClearFoes(-1); }
 	for (const char* who : {"try-keeper", "try-walker", "try-child", "try-guest"}) { if (g.ThingShown(static_cast<size_t>(r.world.ThingIndex(who)))) { s.people.insert(who); } }
@@ -624,7 +624,8 @@ int Faults(const QuestLog& q, const World& w, bool tell)
 	for (const FolkLock& l : q.folk.locks) { Thing_("lock on " + l.who, l.who); When("lock on " + l.who, l.when); Text("lock on " + l.who, l.say, 80); }
 	for (const FolkSound& f : q.folk.sounds) { When("sound " + f.sound, f.when); if (FindSound(f.sound) < 0) { Bad("sound " + f.sound, "is not in the bank"); } }
 	for (const FolkWheel& f : q.folk.wheels) { When("a wheel", f.when); }
-	for (const StallGood& g : q.goods) { const std::string here = "stall of " + g.stall; Thing_(here, g.stall); When(here, g.when); Text(here, g.name, 60); if (g.price < 0) { Bad(here, "pays people to take it"); } }
+	for (const StallGood& g : q.goods) { const std::string here = "stall of " + g.stall; Thing_(here, g.stall); When(here, g.when); Text(here, g.name, 60); if (g.price < 0) { Bad(here, "pays people to take it"); } if (!Game::Known(g.ware)) { Bad(here, "sells '" + g.ware + "', and nobody knows what that is"); } }
+	for (const std::string& f : SourceFaults(q, w)) { Bad("weapon", f); }
 	return n;
 }
 

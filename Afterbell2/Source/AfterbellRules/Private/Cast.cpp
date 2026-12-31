@@ -139,6 +139,14 @@ void Cast::Tick(float dt, const Game& g)
 		if (free) { Show(2, Piece::SerpentBanner, o.banner + Vec3(0.f, 0.f, 610.f), o.bannerYaw, 1.6f); Show(3, Piece::Stall, o.stand, o.standYaw, 1.f); }
 		else { Show(4, Piece::Banner, o.banner, o.bannerYaw, 1.f); }
 		if (!free && !open && !g.prog.keys.count(o.id)) { Show(5, Piece::Chest, o.spare, 40.f, 0.24f); }
+		// The weapon of the place hangs across a rack of its own, and the rack stays when it is gone.
+		if (o.arm == Weapon::Count) { continue; }
+		Item(kGhostKey - 570000 + static_cast<int>(i) * 4, "rack", o.rack, o.rackYaw);
+		if (g.prog.racks.count(o.id)) { continue; }
+		const KitMesh& arm = GetGear(static_cast<Gear>(o.arm));
+		const Vec3 mid((arm.lo.x + arm.hi.x) * 0.5f, 0.f, 0.f);
+		const float high = std::max(84.f, (arm.hi.y - arm.lo.y) * 0.5f + 16.f);
+		models.push_back({key + 6, true, static_cast<int>(o.arm), o.rack + Vec3(0.f, 0.f, high) + YawDir(o.rackYaw) * 12.f - YawRight(o.rackYaw) * mid.x, {0.f, o.rackYaw + 90.f, 72.f}, {1.f, 1.f, 1.f}, Veil::None});
 	}
 
 	// People, animals and spirits. The nearest ones win when a square is crowded.
@@ -253,6 +261,8 @@ void Cast::Tick(float dt, const Game& g)
 		if (b.key >= kGhostKey) { b.seen = b.left > 0.f; b.left -= dt; b.pose.t += dt; if (b.left < 0.25f) { b.fade = std::min(b.fade, std::max(b.left, 0.f) * 3.f); } }
 		if (!b.seen) { b.fade -= dt * 3.f; if (b.fade <= 0.f || b.key == kSisterKey) { bodies[i] = std::move(bodies.back()); bodies.pop_back(); continue; } }
 		if (b.steed) { b.fresh = false; ++i; continue; }
+		// Whoever is on his way out of the picture may have lost the horse under him: it can go first, and its bones with it.
+		if (b.pose.horse && std::none_of(bodies.begin(), bodies.end(), [&b](const std::unique_ptr<Body>& o) { return o->steed.get() == b.pose.horse; })) { b.pose.horse = nullptr; }
 		b.anim.Tick(dt, b.pose, b.key == kHeroKey || Dist2D(b.pose.pos, me) < 2500.f ? g.probe : nullptr);
 		b.fresh = false;
 		++i;
