@@ -162,6 +162,7 @@ const TCHAR* UAbHost::EventName(ab::Ev E)
 	case ab::Ev::Dry: return TEXT("Dry");
 	case ab::Ev::Pick: return TEXT("Pick");
 	case ab::Ev::Infuse: return TEXT("Infuse");
+	case ab::Ev::Sign: return TEXT("Sign");
 	}
 	return TEXT("Unknown");
 }

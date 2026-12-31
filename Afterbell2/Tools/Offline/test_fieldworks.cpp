@@ -42,7 +42,7 @@ static void Extra(World& w)
 }
 
 // --- Hands ------------------------------------------------------------------------------------------------------------
-struct Seen { int n[static_cast<int>(Ev::Thaw) + 1] = {}; std::vector<Event> worked, thaw; };
+struct Seen { int n[static_cast<int>(Ev::Sign) + 1] = {}; std::vector<Event> worked, thaw; };
 static Seen gSeen;
 static void Tick(Rig& r, const Pad& p = {})
 {

@@ -36,7 +36,7 @@ private:
 	struct Loop { Vec3 c, n{0.f, 0.f, 1.f}; float r0 = 0.f, r1 = 100.f, age = 0.f, life = 0.4f, width = 12.f, gap = 0.f, turn = 0.f; Tint tint; };
 	struct Bolt { Vec3 a, b; float age = 0.f, life = 0.16f, wide = 5.f, rough = 46.f; uint32_t dice = 0u; };
 	struct Thread { Vec3 a, b; float age = 0.f, life = 0.4f; };
-	struct Trail { int key = 0; float idle = 0.f; bool live = false; Tint tint; std::vector<Vec3> a, b; std::vector<float> age; };
+	struct Trail { int key = 0; float idle = 0.f, linger = 0.16f; bool live = false; Tint tint; std::vector<Vec3> a, b; std::vector<float> age; };
 	void Sparks(const Vec3& at, const Vec3& dir, int n, const Tint& c, float speed, float size);
 	void Fan(const Vec3& at, float yaw, float half, float reach, Element e);
 	void Forked(const Bolt& l, const Vec3& eye);
@@ -60,6 +60,12 @@ private:
 	bool DeltaEvent(const Event& e);
 	void DeltaTick(const Game& g, const Cast& cast);
 	void Delta(const Vec3& eye, const Vec3& right, const Vec3& up, const Game& g);
+	void ArmEvent(const Event& e, const Game& g);
+	void ArmTick(const Game& g);
+	void ArmDraw(const Vec3& eye, const Vec3& right, const Vec3& up, const Game& g);
+	void Falling(const Vec3& a, const Vec3& b, int n, int kind, float force);
+	Vec3 edge[2];                    // of the blade in his hand
+	float hot = 0.f;                 // how brightly it waits for its signature
 	Vec3 fist[2];                    // of the Keeper of Fares, for the light on them
 	float Rand() { seed = seed * 1664525u + 1013904223u; return static_cast<float>(seed >> 8) / 16777216.f; }
 	float Rand(float a, float b) { return a + (b - a) * Rand(); }

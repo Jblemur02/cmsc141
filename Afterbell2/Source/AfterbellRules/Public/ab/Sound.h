@@ -18,7 +18,10 @@ AFTERBELLRULES_API std::vector<float> RenderSound(int index, int rate = 44100);
 AFTERBELLRULES_API std::string WavBytes(const std::vector<float>& samples, int rate = 44100);
 
 struct Heard { int sound = -1; float volume = 1.f, pitch = 1.f; bool flat = false; };
+/** The main sound of an event. */
 AFTERBELLRULES_API Heard Hear(const Event& e, const Duel& d);
+/** All that sounds together at an event: the main one first, then what a weapon of its own lays over it. Returns how many. */
+AFTERBELLRULES_API int Layers(const Event& e, const Duel& d, Heard (&out)[3]);
 AFTERBELLRULES_API Heard Hear(const StepEvent& e);
 /** One hoof or paw on the ground. */
 AFTERBELLRULES_API Heard Hoofbeat(Mount who, Stuff on, float speed, float force = 1.f);

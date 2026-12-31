@@ -1,4 +1,6 @@
+#include "ab/ArmSheet.h"
 #include "ab/Screens.h"
+#include "ab/Side.h"
 #include "ScreenInk.h"
 #include <cstdio>
 #include <cstring>
@@ -302,7 +304,8 @@ void Screens::GearItem(Game& g, float x, float pw, bool act)
 	Pips(tx + 7.f, y + 14.f * canvas.textScale, 7.f, t.rarity);
 	const std::string sort = armor ? std::string(WeightName(GetSet(set).weight)) + (GetSet(set).weight == Weight::Light ? ", quiet" : GetSet(set).weight == Weight::Medium ? ", balanced" : ", steady and loud") : weapon ? GetArm(arm).family : f->Def().kind == FindKind::Charm ? "Charm" : f->Def().kind == FindKind::Saddle ? "Saddle" : "Pouch";
 	const float rw = canvas.Text(tx + 70.f, y, 23.f, GetRarity(t.rarity).name, Tint(t.rarity), Align::Left, Face::Bold);
-	canvas.Text(tx + 90.f + rw, y, 23.f, Fit(sort, tw - 90.f - rw, 23.f), kDim); y += 38.f * canvas.textScale;
+	if (weapon) { DrawArm(canvas, arm, tx + tw - 190.f, y - 8.f, 190.f, 44.f, kBronze); }
+	canvas.Text(tx + 90.f + rw, y, 23.f, Fit(sort, tw - 90.f - rw - (weapon ? 200.f : 0.f), 23.f), kDim); y += 38.f * canvas.textScale;
 
 	if (!own) { gearMode = 0; }
 	const int modes = !own ? 0 : armor ? 3 : 2;
@@ -316,7 +319,7 @@ void Screens::GearItem(Game& g, float x, float pw, bool act)
 
 	const float foot = own ? bottom - 78.f : bottom - 16.f;
 	if (armor) { canvas.Text(tx, y, 22.f, "Takes " + Share(Wardrobe::Guard(set, part, rank)) + " off every blow", kPaper); y += 34.f * canvas.textScale; }
-	else if (weapon) { const Tally s = k.Sum(arm); canvas.Text(tx, y, 22.f, Fit("Light attack " + Some(First(GetWeapon(arm).light[0]) * s.damage) + ", heavy attack " + Some(First(GetWeapon(arm).heavy) * s.heavy), tw, 22.f), kPaper); y += 34.f * canvas.textScale; }
+	else if (weapon) { const Tally s = k.Sum(arm); canvas.Text(tx, y, 22.f, Fit("Light attack " + Some(First(GetWeapon(arm).light[0]) * s.damage) + ", heavy attack " + Some(First(GetWeapon(arm).heavy) * s.heavy), tw, 22.f), kPaper); y += 34.f * canvas.textScale; y += canvas.Para(tx, y, tw, 21.f, *SignNote(arm) ? SignNote(arm) : GetWeapon(arm).text, *SignNote(arm) ? kRed : kDim) + 6.f; }
 	else { y += canvas.Para(tx, y, tw, 22.f, PerkLine(f->Def().base, f->Value()) + ".", kPaper) + 6.f; }
 	y = PerkRows(tx, y + 4.f, tw, foot, t);
 	if (t.rarity == Rarity::Common) { canvas.Text(tx, y, 21.f, "No perks yet. A smith can add the first.", kDim); y += 32.f * canvas.textScale; }

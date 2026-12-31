@@ -63,6 +63,7 @@ void Game::Bowls()
 void Game::MarksReset()
 {
 	marks = MarkRun();
+	ArmsReset();
 	// Nor does a power left over from the last game come along.
 	for (float& c : duel.hero.elementCool) { c = 0.f; }
 	duel.hero.infuse = duel.hero.glow = 0.f;

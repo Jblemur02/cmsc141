@@ -285,7 +285,7 @@ void Game::Scattered(int n)
 /** Twice a second: who breaks and runs, and what the eye of a hunter can read on the ground. */
 void Game::PatrolTracks()
 {
-	const float far = Perk(PerkKind::Tracks) * book.Mul(Stat::TrailSight);
+	const float far = std::max(Perk(PerkKind::Tracks) * book.Mul(Stat::TrailSight), patrolT > 0.f ? 12000.f : 0.f);
 	for (size_t i = 0; i < world->encounters.size(); ++i)
 	{
 		const Encounter& e = world->encounters[i];

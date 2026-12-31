@@ -9,6 +9,8 @@
 #include "ab/Sky.h"
 #include "ab/Stride.h"
 #include "ab/World.h"
+#include <map>
+#include <set>
 
 namespace ab
 {
@@ -42,6 +44,7 @@ struct Post
 	bool out = false, rang = false, cut = false, helped = false, captain = true;
 	float toll = 0.f, relief = 0.f, wait = 0.f;
 	float scare = 0.f;                   // seconds in which a shot nearby is reason enough to ring
+	float still = 0.f;                   // and in which the rope is held fast
 	int runner = -1, alive = 0, aware = 0;
 	std::vector<Vec3> way;               // his way to the rope, round tents, racks and walls. The last step comes first.
 };
@@ -344,6 +347,18 @@ public:
 	int NoteWorth(const Vec3& at) const;
 	int FieldCount(int& awake) const;
 
+	// What the arts of the weapons find in the world: GameArms.cpp.
+	struct Hands final : IWorldThings
+	{
+		Game* g = nullptr;
+		bool Answer(const ThingAsk& ask, WorldThing& out) override;
+	};
+	Hands hands;
+	/** A step of ice that somebody has struck into a wall, for a few seconds. */
+	struct Foothold { Vec3 pos; float yaw = 0.f, left = 0.f; };
+	std::vector<Foothold> footholds;
+	static constexpr int kStepKey = 950000;
+
 	Game() = default;
 	Game(const Game&) = delete;
 	Game& operator=(const Game&) = delete;
@@ -534,6 +549,23 @@ private:
 	void CampUse();
 	bool CanAct(const char* what);
 	void MarksReset();
+	void ArmsReady();
+	void ArmsReset();
+	bool ArmsFind(const ThingAsk& q, WorldThing& out) const;
+	bool ArmsUse(const ThingAsk& q, WorldThing& out);
+	static bool ArmsFit(int tag, const WorkMark& m, bool done);
+	/** What was done in the step of the fight reaches the world after it. */
+	void ArmsWork(float dt);
+	/** One piece of the scenery that a weapon knows how to use. `up` and `down`: how far it reaches above and below `pos`. */
+	struct Fixture { Vec3 pos, dir; float radius = 60.f, up = 0.f, down = 0.f; int id = 0; Layer layer = Layer::Always; };
+	std::vector<std::vector<Fixture>> fixtures;   // beside the tags
+	struct Deed { int id = 0; Vec3 at, dir; Weapon by = Weapon::Count; };
+	std::vector<Deed> deeds;
+	std::map<int, double> spent;         // what has burst, and until when
+	std::set<int> loosed;                // encounters whose captive is out of his chains
+	std::vector<float> braked;           // seconds a tether holds each carrier
+	float rescueT = 0.f, patrolT = 0.f;  // seconds in which a rescue still counts, and in which the tracks of a patrol are called up
+	size_t rescues = 0;
 	void MarksReady(const Pad& pad);
 	/** `p`, or the nearest standing room on top of or beside whatever has risen there since. */
 	Vec3 Roomy(const Vec3& p) const;

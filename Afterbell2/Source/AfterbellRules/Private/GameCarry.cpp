@@ -33,6 +33,7 @@ void Game::Haul(float dt)
 		const float length = LengthOf(c);
 		float pace = 0.f;
 		if (c.round) { run[i] = static_cast<float>(std::fmod(clock * static_cast<double>(c.speed), static_cast<double>(length))); pace = c.speed; }
+		else if (i < braked.size() && braked[i] > 0.f) { braked[i] -= dt; }
 		else if (bound[i] != 0)
 		{
 			// It gathers speed over the first metre and settles over the last.

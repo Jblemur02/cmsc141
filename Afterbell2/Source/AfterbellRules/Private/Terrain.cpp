@@ -239,6 +239,20 @@ float World::WaterAt(float cx, float cy)
 	return pool >= 0 ? PoolLevel(pool) * kM : 0.f;
 }
 
+bool World::Flow(const Vec3& p, Vec3& dir)
+{
+	const float x = p.x / kM, y = p.y / kM;
+	if (p.y > kFarShore) { return FarFlow(x, y, dir); }
+	float best = 10.f;
+	for (size_t i = 0; i + 1 < std::size(kRiver); ++i)
+	{
+		float t;
+		const float d = SegDist(kRiver[i], kRiver[i + 1], x, y, t) - Lerp(kRiver[i].half, kRiver[i + 1].half, t);
+		if (d < best) { best = d; dir = Norm(Vec3(kRiver[i + 1].x - kRiver[i].x, kRiver[i + 1].y - kRiver[i].y, 0.f)); }
+	}
+	return best < 10.f;
+}
+
 Vec3 World::Centre(Region r)
 {
 	if (FarShore(r)) { return FarCentre(r) * kM; }

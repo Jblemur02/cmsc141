@@ -23,6 +23,7 @@ struct Mastery
 	int best = 0;          // best result in the weapon trial
 	int modifier = 0;      // 0 none, 1 or 2
 	bool alternate = true; // use the alternate finisher once it is earned
+	int kept = 0;          // what its signature remembers for good (SignMemory::kept)
 	bool TrialDone(Weapon w) const { return best >= GetWeapon(w).trialGoal; }
 	bool Done(Weapon w) const { return foes >= kMasteryFoes && counter && TrialDone(w); }
 };

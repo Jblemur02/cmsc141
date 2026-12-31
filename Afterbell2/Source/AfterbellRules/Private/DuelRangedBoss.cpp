@@ -2,6 +2,7 @@
 #include "RangedBoss.h"
 #include "DuelDelta.h"
 #include "Reed.h"
+#include "SignRun.h"
 
 namespace ab
 {
@@ -323,6 +324,7 @@ void Duel::StandDown()
 	foresight = Foresight(); fullRow = 0;
 	want = Want::None; rangedWant = reloadWant = 0.f; striking = Weapon::Count;
 	noises.clear(); heard.clear(); shots.clear();
+	SignRun::Forget(*this, false);
 	for (const Stuck& k : lodged) { if (k.ammo != Ammo::None) { Fill(k.ammo, 1); } }
 	lodged.clear();
 }

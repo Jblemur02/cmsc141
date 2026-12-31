@@ -1,6 +1,7 @@
 // Poses. Blades follow the same angles as the hit windows, so what is seen is what lands.
 #include "ab/Figure.h"
 #include "PoseRanged.h"
+#include "ab/ArmSheet.h"
 
 namespace ab
 {
@@ -336,6 +337,23 @@ void Ribbon::Tick(float dt, const Vec3& a, const Vec3& away, const Vec3& wind, f
 	}
 }
 
+namespace
+{
+const Accent* AccentOf(Gear g) { const int i = static_cast<int>(g); return i > kBosses && i < kWeapons ? &SheetOf(static_cast<Weapon>(i)).accent : nullptr; }
+Vec3 About(const Vec3& v, const Vec3& axis, float degrees) { const float c = std::cos(degrees * kDeg), s = std::sin(degrees * kDeg); return v * c + Cross(axis, v) * s + axis * (Dot(axis, v) * (1.f - c)); }
+/** The habit of a hand that has nothing to do. It comes at the end of its time, so nobody fidgets as soon as he stops. */
+void Fidget(Stance& s, const ArmHabit& h, float clock)
+{
+	if (h.takes <= 0.f || h.every <= h.takes) { return; }
+	const float t = std::fmod(clock, h.every) - (h.every - h.takes);
+	if (t <= 0.f) { return; }
+	const float u = t / h.takes * static_cast<float>(std::max(h.beats, 1)), w = std::sin((u - std::floor(u)) * kPi), k = w * w;
+	const Vec3 up{0.f, 0.f, 1.f}, blade = Norm(s.blade), side = Norm(Cross(blade, up), {0.f, 1.f, 0.f});
+	s.hand[1] = s.hand[1] + h.lift * k;
+	s.blade = About(About(blade, side, h.turn.x * k), up, h.turn.y * k);
+	s.edge = About(About(About(s.edge, side, h.turn.x * k), up, h.turn.y * k), Norm(s.blade), h.turn.z * k);
+}
+} // namespace
 Stance Animator::Rest(const PoseInput& in, const FigureDef& d) const
 {
 	Stance s;
@@ -352,6 +370,8 @@ Stance Animator::Rest(const PoseInput& in, const FigureDef& d) const
 		s.pelvis.y = stance * 0.6f; s.chest.y += stance * 0.2f; s.head.y -= stance * 0.8f;
 		s.foot[0] = {15.f, -14.f, 0.f}; s.foot[1] = {-15.f, 15.f, 0.f}; s.hip.z -= 3.f;
 		s.hand[1].z += breath * 0.7f;
+		const Accent* a = look == Look::Ren && in.act == Act::Free && !in.talking && in.gait == Gait::Ground && Len2D(in.vel) < 20.f ? AccentOf(in.main) : nullptr;
+		if (a) { Fidget(s, a->habit, clock); }
 	}
 	if (in.off == Gear::TowerShield) { s.hand[0] = {34.f, -16.f, 2.f}; s.blade2 = {1.f, -0.1f, 0.f}; }
 	if (in.off == Gear::FrostShield) { s.hand[0] = {34.f, -14.f, 12.f}; s.blade2 = {0.2f, 1.f, 0.f}; }
@@ -373,6 +393,7 @@ void Animator::Strike(Stance& s, const PoseInput& in, const FigureDef& d) const
 	{
 		const float w = Smooth(0.f, first * 0.72f, in.t);
 		s = Blend(rest, Cut(rest, m, m.strikes[0], -0.16f, in, 0), w);
+		if (const Accent* a = look == Look::Ren ? AccentOf(in.main) : nullptr) { s.chest = s.chest + a->windup * (w * (1.f - Smooth(first * 0.60f, first, in.t))); }
 		if (m.cue != Cue::None && in.stance != 6) { Warn(s, m.cue, Smooth(0.f, first * 0.35f, in.t) * (1.f - Smooth(first * 0.72f, first * 0.97f, in.t)), in.t, first, in); }
 		return;
 	}

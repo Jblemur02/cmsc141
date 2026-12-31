@@ -2,6 +2,7 @@
 #include "DuelDelta.h"
 #include "RangedBoss.h"
 #include "Reed.h"
+#include "SignRun.h"
 
 namespace ab
 {
@@ -27,6 +28,7 @@ void Duel::Reset(uint32_t seed)
 	want = Want::None;
 	newShots.clear(); noises.clear(); heard.clear();
 	rangedWant = reloadWant = 0.f; striking = Weapon::Count; landing = -1; wasLoose = false; primes = 0; packed = Quiver();   // nor does a key that was pressed in it
+	SignRun::Forget(*this, true);
 	credit = 0u; brisk = false; wantOther = false;
 }
 
@@ -78,6 +80,7 @@ void Duel::Rest()
 	hero.stored = 0.f;
 	knack = Knack();
 	for (float& c : hero.artCool) { c = 0.f; }
+	SignRun::Forget(*this, false);
 	if (hero.act == Act::Dead) { HeroEnter(Act::Free, 0.f); }
 }
 
@@ -399,6 +402,7 @@ void Duel::Kill(Fighter& f, bool finisher)
 		if (ModValue(ModEffect::ChargeOnKill, 0.f) > 0.f) { GainCharge(1); }
 		HealUp(ModValue(ModEffect::HealOnKill, 0.f));
 	}
+	if (hero.act != Act::Slay) { SignRun::Kill(*this, f, finisher, Way::None, false); }
 	if (f.IsBoss())
 	{
 		const int b = static_cast<int>(f.boss);
@@ -409,6 +413,7 @@ void Duel::Kill(Fighter& f, bool finisher)
 		FarShot::Clear(*this);
 		EndAwaken(false);
 		boss = BossFight(); reed = ReedFight();
+		SignRun::Forget(*this, false);
 		hitStop = 0.35f;
 		Emit(Ev::BossDown, f.pos, {}, b, again ? 1 : 0, 0.f, GetBoss(f.boss).name);
 		return;
@@ -655,7 +660,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 	{
 		// Hunters go to where they last saw her. When she is not there they search, and then they give up.
 		const Vec3 eye = f.pos + Vec3(0.f, 0.f, f.height * 0.86f);
-		const bool sees = (seen > 0.2f || dist < 240.f) && !Fogged(eye, hero.pos + Vec3(0.f, 0.f, 110.f)) && (Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 55.f : 120.f)) || Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 80.f : 168.f)));
+		const bool sees = f.dazed <= 0.f && (seen > 0.2f || dist < 240.f) && !Fogged(eye, hero.pos + Vec3(0.f, 0.f, 110.f)) && (Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 55.f : 120.f)) || Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 80.f : 168.f)));
 		if (fooled) { f.lost = 0.f; }
 		else if (sees || dist < 160.f) { f.lost = 0.f; f.lead = hero.pos; }
 		else { f.lost += dt; }
@@ -908,6 +913,7 @@ void Duel::ShotTick(float dt)
 		if (s.life <= 0.f) { continue; }
 		s.life -= dt;
 		if (s.arm != Weapon::Count && s.hero) { FlyShot(s, dt); continue; }
+		if (!s.hero && SignRun::Incoming(*this, s)) { s.life = 0.f; continue; }
 		float slow = 1.f;
 		if (!s.hero && !s.spirit)
 		{
@@ -966,7 +972,7 @@ void Duel::ShotTick(float dt)
 		{
 			Strike k;
 			k.damage = s.damage; k.guard = s.guard; k.push = s.push; k.flags = s.flags;
-			if (hero.invuln > 0.f) { s.life = 0.f; Emit(Ev::Dodged, hero.pos); if (Can(PerkKind::DoubleCut)) { hero.twice = 3.f; } continue; }
+			if (hero.invuln > 0.f) { s.life = 0.f; Emit(Ev::Dodged, hero.pos); SignRun::Evade(*this, k, Find(s.from), &s); if (Can(PerkKind::DoubleCut)) { hero.twice = 3.f; } continue; }
 			if (Sheet(s)) { continue; }
 			HurtHero(k, a, Find(s.from), &s);
 		}
@@ -1012,6 +1018,7 @@ void Duel::LaterTick(float dt)
 			if (!f.Alive() || f.act == Act::Dormant || !Touch(l.strike, at, yaw, 0.f, 1.f, 1.f, f.pos, f.radius, f.height)) { continue; }
 			if (l.infused && Dist2D(f.pos, at) < near_) { near_ = Dist2D(f.pos, at); lit = f.id; }
 			if (!HurtFoe(f, l.strike, l.pos, l.serial, l.window, l.echo, 1.f, 1.f, l.clean)) { continue; }
+			if (l.sign != Weapon::Count) { continue; }       // its tag is its own
 			if (l.tag[0] == 's' && l.tag[1] == 'i') { TrialMark(Weapon::RegentSwords, ++trialCount); }
 			if (l.tag[0] == 't' && l.tag[1] == 'o' && !f.Alive()) { TrialMark(Weapon::RainBell, ++hero.aim.tally); }
 			if (l.tag[0] == 'r')
@@ -1053,8 +1060,10 @@ void Duel::Sub(float dt, const HeroInput& in)
 	ReedInput(dt, in);
 	hidingHero = hero.act == Act::Dead;
 	HeroInput mine = in;
+	SignRun::Before(*this, mine);
 	RangedPress(dt, mine);
 	HeroTick(dt, mine);
+	SignRun::After(*this, dt, in);
 	tokens = 0;
 	for (const Fighter& f : foes) { tokens += f.act == Act::Attack && !f.IsBoss() && f.kind != Foe::Slinger && f.kind != Foe::Chanter && f.kind != Foe::Musketeer ? 1 : 0; }
 	for (size_t i = 0; i < foes.size(); ++i)
@@ -1063,6 +1072,7 @@ void Duel::Sub(float dt, const HeroInput& in)
 		// Cold slows the feet of ordinary foes, never the warning they give.
 		if (i < foes.size() && foes[i].chill > 0.f && !foes[i].IsBoss()) { foes[i].vel = foes[i].vel * 0.55f; }
 		if (i < foes.size()) { Feet(foes[i], dt); }
+		if (i < foes.size()) { SignRun::Foe(*this, foes[i], dt); }
 	}
 	PowerTick(dt);
 	if (boss.Active()) { BossRules(dt); }
@@ -1080,6 +1090,7 @@ void Duel::Sub(float dt, const HeroInput& in)
 		fightT = 0.f;
 		secondBreath = lastThread = false;
 		parryRow = 0; pincerRun = 0; lastParried = -1; fullRow = 0; hero.aim.tally = 0;
+		SignRun::Broken(*this);
 		Emit(Ev::FightEnd, hero.pos);
 	}
 	foes.erase(std::remove_if(foes.begin(), foes.end(), [](const Fighter& f) { return f.act == Act::Dead && f.t > 6.f && !f.keep; }), foes.end());

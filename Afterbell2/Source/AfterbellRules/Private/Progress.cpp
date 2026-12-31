@@ -169,9 +169,10 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	for (int i = 0; i < kWeapons; ++i)
 	{
 		const Mastery& m = p.mastery[i];
-		if (!m.foes && !m.counter && !m.best && !m.modifier && m.alternate) { continue; }
+		if (!m.foes && !m.counter && !m.best && !m.modifier && m.alternate && !m.kept) { continue; }
 		Json o = Json::Object();
 		o.Set("foes", m.foes).Set("counter", m.counter).Set("best", m.best).Set("modifier", m.modifier).Set("alternate", m.alternate);
+		if (m.kept) { o.Set("kept", m.kept); }
 		mastery.Set(GetWeapon(static_cast<Weapon>(i)).id, o);
 	}
 	for (const auto& [id, q] : p.quests) { Json o = Json::Object(); o.Set("step", q.step).Set("done", q.done).Set("got", Names(q.got)); if (!q.at.empty()) { o.Set("at", q.at); } if (Len2D(q.spot) > 0.f) { o.Set("spot", Point(q.spot)); } if (q.along) { o.Set("along", q.along); } if (!q.lies.empty()) { Json lies = Json::Object(); for (const auto& [item, at] : q.lies) { lies.Set(item, Point(at)); } o.Set("lies", lies); } quests.Set(id, o); }
@@ -247,6 +248,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 		if (!m.IsObject() || !p.Owns(w)) { continue; }
 		Mastery& t = p.mastery[i];
 		t.foes = std::clamp(m["foes"].I(), 0, kMasteryFoes); t.counter = m["counter"].B(); t.best = std::clamp(m["best"].I(), 0, 1000); t.alternate = m["alternate"].B(true);
+		t.kept = std::clamp(m["kept"].I(), 0, 1000000);
 		t.modifier = t.Done(w) ? std::clamp(m["modifier"].I(), 0, 2) : 0;
 	}
 	Weapon want[2] = {Weapon::Refrain, Weapon::Count};

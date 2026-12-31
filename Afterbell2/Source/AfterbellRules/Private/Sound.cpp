@@ -1,5 +1,6 @@
 // Bells, blades, wind and drums from sines and noise.
 #include "ab/Sound.h"
+#include "ab/ArmSheet.h"
 #include "ab/Game.h"
 #include "ab/Marks.h"
 #include <cstring>
@@ -689,6 +690,30 @@ std::string WavBytes(const std::vector<float>& samples, int rate)
 	return o;
 }
 
+namespace
+{
+/** One layer of a blow. What is hit rings out fuller under a heavy one. */
+Heard Struck(const SoundLayer& t, int flags)
+{
+	if (!t.sound || !t.sound[0]) { return {}; }
+	std::string id = t.sound;
+	const float light = (flags & 4) ? 1.06f : 1.f;
+	if ((flags & 1) && id.rfind("hit_", 0) == 0 && FindSound("finish_" + id.substr(4)) >= 0) { id = "finish_" + id.substr(4); }
+	return H(id, std::min(1.f, t.volume * ((flags & 1) ? 1.1f : 1.f)), t.pitch * light);
+}
+} // namespace
+int Layers(const Event& e, const Duel& d, Heard (&out)[3])
+{
+	int n = 0;
+	const Weapon w = d.hero.Current();
+	const auto Add = [&](const Heard& h) { if (h.sound >= 0 && n < 3) { out[n++] = h; } };
+	Add(Hear(e, d));
+	// A bow, a sling and a throw sound as they leave. A gun does it with its report, and there the weapon is only named for his own.
+	if (e.type == Ev::Loose || (e.type == Ev::Report && e.a >= 0)) { if (n > 0) { Add(Struck(SheetOf(static_cast<Weapon>(std::clamp(e.a, 0, kWeapons - 1))).accent.release, 0)); } return n; }
+	if (n == 0 || e.type != Ev::Hit || (e.b & 2) || static_cast<int>(w) <= kBosses) { return n; }
+	for (int i = 1; i < 3; ++i) { Add(Struck(SheetOf(w).accent.impact[i], e.b)); }
+	return n;
+}
 Heard Hear(const Event& e, const Duel& d)
 {
 	const Weapon w = d.hero.Current();
@@ -698,7 +723,7 @@ Heard Hear(const Event& e, const Duel& d)
 	switch (e.type)
 	{
 	case Ev::Swing: return e.b ? H("swing_heavy", 0.8f, size) : H("swing_light", 0.7f, size);
-	case Ev::Hit: if (e.b & 2) { return H("echo_hit", 0.9f); } return H(std::string(e.b & 1 ? "finish_" : "hit_") + def.sound, (e.b & 1) ? 1.f : 0.9f, (e.b & 4) ? 1.06f : 1.f);
+	case Ev::Hit: if (e.b & 2) { return H("echo_hit", 0.9f); } if (static_cast<int>(w) > kBosses) { return Struck(SheetOf(w).accent.impact[0], e.b); } return H(std::string(e.b & 1 ? "finish_" : "hit_") + def.sound, (e.b & 1) ? 1.f : 0.9f, (e.b & 4) ? 1.06f : 1.f);
 	case Ev::HeroHit: return H("hurt", Clamp(0.5f + e.v * 0.02f, 0.5f, 1.f), 1.f, true);
 	case Ev::Block: return e.b == 3 ? H("block", 0.35f, 1.4f) : H("block", e.b ? 0.6f : 0.9f, e.b ? 1.15f : 1.f);
 	case Ev::Parry: return H("parry", 1.f, 1.f, true);
@@ -811,6 +836,18 @@ Heard Hear(const Event& e, const Duel& d)
 		if (r && r->style != Style::Musket) { return H("gather", 0.6f); }
 		const char* const parts[] = {"powder", "ball", "ram", "powder"};
 		return H(parts[std::clamp(e.b, 0, 3)], 0.8f, e.b == 3 ? 1.4f : 1.f);
+	}
+	case Ev::Sign:
+	{
+		const Accent& a = SheetOf(static_cast<Weapon>(std::clamp(e.a, 0, kWeapons - 1))).accent;
+		switch (static_cast<Beat>(e.b))
+		{
+		case Beat::Ready: return H(a.ready.sound, a.ready.volume, a.ready.pitch, true);
+		case Beat::Off: return H(a.off.sound, a.off.volume, a.off.pitch);
+		case Beat::Faded: return H("mark", 0.22f, 0.7f, true);
+		case Beat::Crossed: return H("ready", 0.4f, 1.2f);
+		default: return e.tag[0] ? H(std::string(e.tag), 0.8f, e.v > 0.f ? e.v : 1.f) : H("ready", 0.3f, 1.3f);
+		}
 	}
 	case Ev::Dry: return e.b == 0 ? H("dry", 0.9f) : H("dry", 0.5f, 0.7f);
 	case Ev::Pick: return H("gather", 0.7f, e.a == static_cast<int>(Ammo::None) ? 1.3f : 1.f);

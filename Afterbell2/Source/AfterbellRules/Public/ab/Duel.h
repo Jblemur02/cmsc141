@@ -3,6 +3,7 @@
 #include "ab/Ranged.h"
 #include "ab/Arsenal.h"
 #include "ab/DuelReed.h"
+#include "ab/SignState.h"
 #include "ab/Tables.h"
 #include <string_view>
 #include <vector>
@@ -58,7 +59,8 @@ enum class Ev : uint8_t
 	Doubt, Spotted, Lost, Found, Slay, Toss, Clack, Alarm,
 	Omen, Thunder, Bang,             // a sign of who is coming, the sky, and a gun
 	Nock, Loose, Report, Stick, Load, Dry, Pick, Infuse,
-	Raise, Bound, Snap, Worked, Thaw // a wall comes up, a thread ties and lets go, a mark answers, ice cracks (b 0) and melts (b 1)
+	Raise, Bound, Snap, Worked, Thaw, // a wall comes up, a thread ties and lets go, a mark answers, ice cracks (b 0) and melts (b 1)
+	Sign                             // a weapon's own art: a is the weapon, b a Beat, see SignState.h
 };
 struct Event
 {
@@ -108,6 +110,7 @@ struct Fighter
 	float bind = 0.f, knot = 0.f, oil = 0.f;               // feet tied, no thread holds again yet, lamp oil on it
 	bool fanned = false;             // wind has carried this fire on once already
 	bool struckTree = false, missedCharge = false, evaded = false;
+	float iced = 0.f;                // Rime holds his feet. What a weapon does to them is `slow`
 	float tied = 0.f, tagged = 0.f, search = 17.f; // feet in a snare, followed by the overlay, and how long he looks before he gives up
 	// Stealth. `doubt` fills to 1, and then it knows.
 	Mind mind = Mind::Calm;
@@ -130,6 +133,7 @@ struct Fighter
 	float lift = 0.f;                // degrees above level that he aims
 	float bare = 0.f, caged = 0.f, afloat = 0.f, keel = 0.f; // seconds with its shield thrown up, in a cage and on the water, and the height it was lifted from
 	Vec3 drift;                      // where the water carries it
+	float pinned = 0.f, dazed = 0.f, unarmed = 0.f; // seconds held in place, without sight of Ren, and without a weapon to use
 	std::vector<uint64_t> hitBy;
 	bool Alive() const { return act != Act::Dead; }
 	bool IsBoss() const { return boss != Boss::Count; }
@@ -201,6 +205,7 @@ struct Later
 	Weapon arm = Weapon::Count;      // the ranged weapon it came from
 	bool infused = false;
 	Element element = Element::Lightning;
+	Weapon sign = Weapon::Count;     // the melee weapon whose signature it is
 };
 
 struct HeroInput
@@ -405,6 +410,10 @@ public:
 	Foresight foresight;                // what a shot would do now, while she aims
 	float assist = 0.f;              // 0..1, from the options
 	bool shotsOnly = false;          // a trial in which blades pass through
+	SignMemory memory[kWeapons];     // what each signature remembers, see SignCall.h
+	std::vector<GroundMark> marks;   // and what they have left on the ground
+	IWorldThings* things = nullptr;  // answers for cranks, skiffs and flames. Nobody has to
+	Region country = Region::Count;     // where he stands
 	std::vector<Vec3> bystanders;    // bodies that are not in the fight, so nothing is raised inside them
 	std::vector<Vec3> lodes;         // bronze that draws a bolt when no foe is in sight
 	float waterline = -1e9f;         // walls stand on ground above this
@@ -497,7 +506,9 @@ public:
 
 private:
 	friend struct FarB;              // DuelDelta.h: six guardians of the second shore and their arms
-	friend struct RangedCall;
+	friend struct SignCall;          // SignCall.h: what a signature can do
+	friend struct MeleeCall;
+	friend struct SignRun;           // SignRun.h: when it is asked
 	friend struct FarShot;           // RangedBoss.h: what flies, against all of them
 	struct Contact { int foe = -1; bool wall = false, passed = false; Vec3 pos, normal{0.f, 0.f, 1.f}; };
 	void RangedPress(float dt, HeroInput& in);
@@ -667,6 +678,13 @@ private:
 	int primes = 0;                     // steady hits, for what every third one brings
 	int fullRow = 0;                    // full shots landed since she was last hurt
 	float stepT = 0.f;
+	// The signature in his hands.
+	HeroInput given;                    // the input of this slice, for a hook that runs far from it
+	Weapon signHand = Weapon::Count;    // the weapon that was told it is drawn
+	float signHeld[2] = {}, signGuard = 0.f, signHaste = 0.f;   // light and heavy held, a guard without hands, and seconds in which the next swing is quicker
+	int signHits = 0;                                    // foes and things this swing has struck
+	bool signWall = false, signAgain = false, signWait = false, signFlash = false, signKill = false, signNoGuard = false;
+	std::vector<int> signClash;
 	void BossRules(float dt);
 	void RegentArm(int arm, float amount, Fighter& f);
 	void ExposeBoss(Fighter& f, float seconds, const char* why);

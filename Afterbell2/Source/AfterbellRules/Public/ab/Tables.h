@@ -143,7 +143,9 @@ struct Move
 enum class ModEffect : uint8_t
 {
 	WideWave, GuardOnCleanSweep, AwakenDamage, ChargeOnKill, Reach, FinisherDamage, GuardOnFinisher, FasterHeavy,
-	HealOnKill, CounterDamage, ArtHaste, ParryCharge
+	HealOnKill, CounterDamage, ArtHaste, ParryCharge,
+	// Of the signature: its own number, and what happens whenever it goes off.
+	Sign, SignGuard, SignCharge, SignHaste, SignForce
 };
 struct Modifier { const char* name; const char* text; ModEffect effect; float value; };
 

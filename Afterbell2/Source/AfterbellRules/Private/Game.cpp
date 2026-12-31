@@ -25,6 +25,7 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 	duel.Reset(0xA57E2u);
 	stride.Bind(&book, p);
 	duel.gear = &prog.wardrobe; duel.quiver = &prog.quiver;
+	hands.g = this; duel.things = &hands;
 	live.assign(w->encounters.size(), {});
 	posts.assign(w->outposts.size(), {});
 	FindWays();
@@ -41,6 +42,7 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 	roads.Plan(*w);
 	PlanKeepers();
 	folk.assign(w->things.size(), {});
+	ArmsReady();
 	MarksReset();
 	return true;
 }
@@ -75,6 +77,7 @@ void Game::ApplyLoadout()
 		h.masteryDone[i] = m.Done(static_cast<Weapon>(i));
 		h.altFinisher[i] = h.masteryDone[i] && m.alternate;
 		h.modifier[i] = h.masteryDone[i] ? m.modifier : 0;
+		duel.memory[i].kept = m.kept;
 	}
 	for (int i = 0; i < 4; ++i)
 	{
@@ -368,6 +371,7 @@ void Game::Drain()
 {
 	events.swap(duel.events);
 	duel.events.clear();
+	for (int i = 0; i < kWeapons; ++i) { prog.mastery[i].kept = duel.memory[i].kept; }
 	for (size_t next = 0; next < events.size(); ++next)
 	{
 		const Event e = events[next];        // rewards add events of their own
@@ -1561,6 +1565,7 @@ void Game::Tick(float dt, const Pad& pad)
 	stride.landDamage = 0.f;
 	duel.raining = here == Region::Crownreach || here == Region::DrownedHarbor || (sky.rain > 0.45f && !sky.snowy);
 	duel.freezing = here == Region::WhiteCrown; duel.scorching = here == Region::AshSteps;
+	duel.country = here;
 	MarksReady(pad);
 	duel.Step(dt, hi);
 	world->MuteLoose(kWallKey, kWallKey + 9, false);
@@ -1582,6 +1587,7 @@ void Game::Tick(float dt, const Pad& pad)
 		People(dt);
 		Keepers(dt);
 		Bosses();
+		ArmsWork(dt);
 		MarksTick(dt);
 		Trials(dt);
 		Story(dt);
