@@ -79,7 +79,7 @@ void Duel::RangedPress(float dt, HeroInput& in)
 	{
 		rangedWant -= dt;
 		const bool done = hero.act == Act::Attack && hero.mv && hero.t >= hero.mv->LastHit();
-		if (hero.act == Act::Free || hero.act == Act::Guard || hero.act == Act::Aim || hero.act == Act::Reload || done || (hero.act == Act::Dodge && hero.t > 0.24f))
+		if (hero.act == Act::Free || hero.act == Act::Guard || hero.act == Act::Aim || hero.act == Act::Reload || done || hero.Past(0.24f))
 		{
 			rangedWant = 0.f;
 			if (hero.ranged == Weapon::Count) { Emit(Ev::Deny, hero.pos, {}, 0, 0, 0.f, "no ranged weapon"); }
@@ -121,7 +121,7 @@ void Duel::RangedPress(float dt, HeroInput& in)
 	}
 	if (in.traversing && (hero.act == Act::Aim || hero.act == Act::Reload)) { HeroEnter(Act::Free, 0.f); }
 	const bool kept = a.rolled && a.sinceRoll < 0.8f;
-	const bool ready = hero.act == Act::Free || hero.act == Act::Guard || (hero.act == Act::Dodge && hero.t > (kept ? 0.24f : 0.34f));
+	const bool ready = hero.act == Act::Free || hero.act == Act::Guard || hero.Past(kept ? 0.24f : 0.34f);
 	if (ask && ready && !in.traversing)
 	{
 		if (in.mounted && !d.mounted)
@@ -600,7 +600,10 @@ void Duel::ShotLands(Shot& s, Fighter& f, const Contact& c)
 	{
 		Strike k;
 		k.damage = s.damage; k.guard = s.guard; k.push = s.push; k.flags = static_cast<uint16_t>(SF_Thrust | (s.heavy ? SF_Heavy : 0));
-		landed = HurtFoe(f, k, back, s.serial, 0, s.echo, v.scale, 1.f);
+		const uint64_t mine = (static_cast<uint64_t>(s.serial) << 6) | 63u;
+		const float bite = s.echo ? 1.f : AnswerBite(mine);
+		landed = HurtFoe(f, k, back, s.serial, 0, s.echo, v.scale * bite, bite);
+		if (landed && !s.echo) { Answered(mine, c.pos, dir, f.id); }
 		// A stone to an unprotected head leaves a man swaying.
 		if (d.style == Style::Sling && !plate) { Shock(f, 0.9f, 12.f); }
 	}

@@ -36,7 +36,7 @@ static Baked Bake(const Animator& a, const PoseInput& in)
 int main(int argc, char** argv)
 {
 	const std::string mode = argc > 2 ? argv[2] : "all";
-	if (mode == "bones")
+	if (mode == "bones" || mode == "roll")
 	{
 		// Bone frames of one look in many poses, for Tools/Art/people/pose.py. A guardian of the far shore stands here as if he had his sculpted body already.
 		const std::string who = argc > 3 ? argv[3] : "Ren"; int look = 0;
@@ -93,6 +93,13 @@ int main(int argc, char** argv)
 			std::fclose(f); return 0;
 		}
 		PoseInput in; in.main = d.main; in.off = d.off; in.hands = d.hands; in.armed = true; Line("idle", in);
+		if (mode == "roll")
+		{
+			// A roll in twelve moments, 70 ms apart, for a strip.
+			in.act = Act::Roll; in.hold = Tune().rollTime + Tune().rollRest;
+			for (int i = 0; i < 12; ++i) { in.t = 0.07f * static_cast<float>(i); Line(("r" + std::to_string(i)).c_str(), in); }
+			std::fclose(f); return 0;
+		}
 		in.main = Gear::None; Line("empty", in); in.main = d.main;
 		in.vel = {170.f, 0.f, 0.f}; Line("walk", in); in.vel = {620.f, 0.f, 0.f}; Line("run", in); in.vel = {};
 		in.act = Act::Guard; in.t = 0.6f; Line("guard", in);

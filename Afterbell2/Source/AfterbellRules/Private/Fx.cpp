@@ -198,7 +198,15 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 			if (static_cast<Cue>(e.b) == Cue::LowBell || static_cast<Cue>(e.b) == Cue::Chant || static_cast<Cue>(e.b) == Cue::Inhale) { Hoop(e.pos, 140.f, 30.f, std::max(e.v * 0.8f, 0.3f), 7.f, kGold, up); }
 			else if (e.a >= 0) { Sparks(e.pos, up, 5, {4.f, 3.6f, 2.8f, 1.f}, 180.f, 4.f); }
 			break;
-		case Ev::Dodged: Puff(e.pos + up * 20.f, 3, 26.f, kDust, 200.f); Hoop(mid, 30.f, 90.f, 0.2f, 5.f, kEcho, e.dir); break;
+		case Ev::Dodged: if (e.b) { break; } Puff(e.pos + up * 20.f, 3, 26.f, kDust, 200.f); Hoop(mid, 30.f, 90.f, 0.2f, 5.f, kEcho, e.dir); break;
+		case Ev::PerfectDodge:
+			// A ring runs out from the place where he stood, and one closes on him.
+			Hoop(e.pos + up * 5.f, 30.f, 460.f, 0.55f, 22.f, kEcho); Hoop(g.stride.pos + up * 100.f, 170.f, 40.f, 0.24f, 6.f, kEcho, up); Hoop(mid, 26.f, 120.f, 0.30f, 9.f, kIce, e.dir);
+			Rise(e.pos, 30, 45.f, kEcho);
+			if (!softFlash) { Mote m; m.p = mid; m.life = 0.12f; m.size = 120.f; m.c = {2.4f, 4.6f, 5.4f, 1.f}; motes.push_back(m); }
+			break;
+		case Ev::Tumble: Puff(e.pos + up * 14.f, 4 + 3 * e.b, 30.f + 8.f * static_cast<float>(e.b), kDust, 170.f); break;
+		case Ev::Answer: Sparks(e.pos, e.dir, 44, kGold, 1300.f, 6.f); Hoop(e.pos, 16.f, 190.f, 0.30f, 14.f, kGold, e.dir); if (!softFlash) { Mote m; m.p = e.pos; m.life = 0.10f; m.size = 80.f; m.c = {6.f, 4.4f, 1.8f, 1.f}; motes.push_back(m); } break;
 		case Ev::PincerStart: Hoop(e.pos + up * 6.f, 20.f, 120.f, 0.3f, 8.f, kEcho); break;
 		case Ev::EchoHit: Sparks(mid, e.dir, 24, kEcho, 950.f, 5.f); break;
 		case Ev::EchoSpawn: Rise(e.pos, 10, 40.f, e.b == 1 ? kGold : kEcho); break;

@@ -542,6 +542,23 @@ Stance Animator::Want(const PoseInput& in, const FigureDef& d, float& rate)
 		else { s.hand[1] = {33.f, 15.f, 14.f}; s.blade = {0.16f, -0.66f, 0.73f}; s.edge = {1.f, 0.f, 0.2f}; s.hand[0] = {27.f, -14.f, 24.f}; }
 		rate = 34.f; break;
 	case Act::Dodge: s.hip.z -= 26.f; s.chest = {-22.f, 0.f, 0.f}; s.head = {14.f, 0.f, 0.f}; s.foot[0] = {34.f, -18.f, 0.f}; s.foot[1] = {-34.f, 20.f, 6.f}; s.hand[0] = {10.f, -40.f, 12.f}; s.join = 0.f; rate = 24.f; break;
+	case Act::Roll:
+	{
+		// Low and forward, over the right shoulder with the legs drawn in, and up through one knee. The more tired, the longer on it.
+		const float span = Tune().rollTime, up = Smooth(0.f, 0.10f, in.t), open = Smooth(span * 0.66f, span * 0.90f, in.t), stand = Smooth(Lerp(span, in.hold, 0.25f), in.hold, in.t);
+		const float round = Smooth(0.02f, span * 0.88f, in.t), over = std::sin(round * kPi), tuck = up * (1.f - open), knee = open * (1.f - stand);
+		const Stance idle = s;
+		const auto Three = [&](Vec3 Stance::*part, const Vec3& curled, const Vec3& kneels) { s.*part = (idle.*part) * ((1.f - up) + up * open * stand) + curled * tuck + kneels * knee * up; };
+		Three(&Stance::hip, {2.f, 0.f, -40.f}, {4.f, 0.f, -36.f}); Three(&Stance::pelvis, {-22.f, 8.f, 0.f}, {-10.f, 0.f, 0.f}); Three(&Stance::chest, {-52.f, -26.f, 0.f}, {-24.f, -8.f, 0.f}); Three(&Stance::head, {-40.f, -16.f, 0.f}, {16.f, 6.f, 0.f});
+		const auto Pair = [&](Vec3 (Stance::*part)[2], int i, const Vec3& curled, const Vec3& kneels) { (s.*part)[i] = (idle.*part)[i] * ((1.f - up) + up * open * stand) + curled * tuck + kneels * knee * up; };
+		Pair(&Stance::hand, 0, {30.f, 2.f, -4.f}, {20.f, -26.f, -20.f}); Pair(&Stance::hand, 1, {34.f, -8.f, 14.f}, {12.f, 30.f, -12.f});
+		Pair(&Stance::foot, 0, {20.f, -9.f, 34.f}, {30.f, -13.f, 0.f}); Pair(&Stance::foot, 1, {8.f, 10.f, 26.f}, {-26.f, 14.f, 5.f});
+		s.toe[0] = Lerp(idle.toe[0] * (1.f - up), 0.f, open) - 30.f * tuck; s.toe[1] = -30.f * tuck - 38.f * knee;
+		// The weapon lies across him, where the roll has its axle, so that it neither digs into the ground nor swings about.
+		s.blade = Norm(idle.blade * (1.f - up + up * stand + 0.001f) + Vec3(0.15f, -0.95f, 0.22f) * tuck + Vec3(-0.55f, 0.55f, -0.10f) * knee); s.join = 0.f;
+		s.whole = {-360.f * round, 0.f, -24.f * over}; s.pivot = 52.f; rate = 40.f;
+		break;
+	}
 	case Act::Stagger: case Act::Reel: { const float k = std::sin(Clamp01(in.t / std::max(in.hold, 0.1f)) * kPi); s.chest = {24.f * k, 18.f * k, -10.f * k}; s.pelvis = {10.f * k, 0.f, 0.f}; s.head = {18.f * k, 0.f, 0.f}; s.hip = {-10.f * k, 0.f, -10.f}; s.foot[1] = {-34.f, 16.f, 0.f}; s.hand[0] = {-8.f, -42.f, 26.f}; s.hand[1] = {-10.f, 44.f, 30.f}; s.join = 0.f; rate = 22.f; break; }
 	case Act::GuardBroken: s.hip = {-6.f, 0.f, -26.f}; s.chest = {-34.f, 16.f, 0.f}; s.head = {-14.f, 0.f, 0.f}; s.hand[0] = {14.f, -28.f, -20.f}; s.hand[1] = {8.f, 38.f, -18.f}; s.blade = {0.4f, 0.4f, -0.8f}; s.join = 0.f; s.foot[0] = {24.f, -16.f, 0.f}; s.foot[1] = {-28.f, 18.f, 0.f}; rate = 16.f; break;
 	case Act::Heal: s.hand[0] = Mix({14.f, -20.f, -8.f}, {17.f, -4.f, 46.f}, Smooth(0.1f, 0.5f, in.t) * (1.f - Smooth(0.8f, 1.05f, in.t))); s.head.x = 14.f; s.join = 0.f; break;
@@ -1035,6 +1052,20 @@ void Animator::Beast(const PoseInput& in, const FigureDef& d)
 	}
 }
 
+/** In a roll the ground bears whatever is lowest at the moment: a hand, a shoulder, the back, a foot. */
+void Animator::Bear(const FigureDef& d)
+{
+	const float ankle = d.p.ankle;
+	const struct { Joint j; Vec3 at; float thick; } touch[] = {
+		{Joint::Pelvis, {}, 15.f}, {Joint::Chest, {-4.f, 0.f, 20.f}, 14.f}, {Joint::Chest, {0.f, -16.f, 36.f}, 9.f}, {Joint::Chest, {0.f, 16.f, 36.f}, 9.f}, {Joint::Head, {2.f, 0.f, 10.f}, 11.f},
+		{Joint::HandL, {}, 5.f}, {Joint::HandR, {}, 5.f}, {Joint::ForeL, {}, 5.f}, {Joint::ForeR, {}, 5.f}, {Joint::ShinL, {}, 7.f}, {Joint::ShinR, {}, 7.f},
+		{Joint::FootL, {}, ankle}, {Joint::FootR, {}, ankle}, {Joint::FootL, {14.f, 0.f, 2.f - ankle}, 2.f}, {Joint::FootR, {14.f, 0.f, 2.f - ankle}, 2.f}};
+	float low = 1e9f;
+	for (const auto& t : touch) { const Frame3& f = joints[static_cast<size_t>(t.j)]; low = std::min(low, f.Apply(t.at * d.scale).z - t.thick * d.scale); }
+	const float floor = std::min({drop[0], drop[1], 0.f}) * d.scale;
+	for (Frame3& f : joints) { f.pos.z += floor - low; }
+}
+
 void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 {
 	const FigureDef& d = made ? *made : GetFigure(look);
@@ -1047,7 +1078,7 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	const float cycle = d.beast ? Lerp(d.p.hip * 0.95f, d.p.hip * 2.6f, Smooth(260.f, 480.f, speed)) : StrideLength(speed);
 	const float before = phase;
 	phase += speed * dt / cycle * 2.f * kPi;
-	if ((in.gait == Gait::Ground && in.grounded && speed > 25.f) || in.gait == Gait::WallRun) { footfalls += static_cast<int>(std::floor(phase / kPi)) - static_cast<int>(std::floor(before / kPi)); }
+	if ((in.gait == Gait::Ground && in.grounded && speed > 25.f && in.act != Act::Roll) || in.gait == Gait::WallRun) { footfalls += static_cast<int>(std::floor(phase / kPi)) - static_cast<int>(std::floor(before / kPi)); }
 	phase = std::fmod(phase, 2.f * kPi);
 	if (in.gait == Gait::Climb || in.gait == Gait::Ledge) { climb += std::min(Len(moved), 30.f) / (in.gait == Gait::Climb ? 21.f : 17.f); }
 	// Into the saddle and out of it the body travels, although the rules move her at once.
@@ -1093,6 +1124,7 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	const Mat3 spin = Mat3::From(R(now.whole));
 	const Vec3 mid{0.f, 0.f, now.pivot};
 	for (Frame3& f : joints) { f.pos = (spin.Apply(f.pos - mid) + mid + Vec3(0.f, 0.f, now.lift)) * d.scale; f.m = spin * f.m; }
+	if (in.act == Act::Roll && in.gait == Gait::Ground) { Bear(d); }
 	if (d.giant && d.arms > 2) { Fall(dt, in, d, probe); }
 	if (d.giant && d.links[0] > 0.f) { Drag(dt, in, d); }
 	if (d.giant && d.hang[0].on != Joint::Count) { Swing(dt, in, d); }

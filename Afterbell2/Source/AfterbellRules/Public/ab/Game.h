@@ -19,7 +19,7 @@ struct Pad
 {
 	Vec3 move;                       // world direction, 0..1
 	float turn = 0.f, look = 0.f;    // camera, in degrees
-	bool sprint = false, jump = false, jumpHeld = false, slide = false, slideHeld = false, dodge = false;
+	bool sprint = false, jump = false, jumpHeld = false, slide = false, slideHeld = false, dodge = false, roll = false;
 	bool light = false, lightHeld = false, heavy = false, heavyHeld = false, guard = false, lock = false;
 	bool echo = false, echoHeld = false, awaken = false, swap = false, sheathe = false, heal = false, interact = false;
 	int art = -1, cycle = 0;
@@ -515,6 +515,8 @@ private:
 	void MeetPrompt(float& best);
 	bool Clear(const Vec3& a, const Vec3& b) const;
 	void Shade(float dt, const Pad& pad);
+	void Lesson();                   // GameDodge.cpp
+	void Tumble();
 	// Scout, in SkillsScout.cpp.
 	void FindWays();
 	void Scout(float dt);

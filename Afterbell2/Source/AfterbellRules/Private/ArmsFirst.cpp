@@ -7,7 +7,7 @@ bool CanBegin(const SignCall& c)
 {
 	const Hero& h = c.duel.hero;
 	if (c.in.traversing) { return false; }
-	if (h.act == Act::Free || h.act == Act::Guard || (h.act == Act::Dodge && h.t > 0.24f)) { return true; }
+	if (h.act == Act::Free || h.act == Act::Guard || h.Past(0.24f)) { return true; }
 	return h.act == Act::Attack && h.mv && h.t >= (h.heavyMove ? h.mv->LastHit() + 0.06f : h.mv->chainAt);
 }
 bool Rushing(const SignCall& c, const Fighter& f)

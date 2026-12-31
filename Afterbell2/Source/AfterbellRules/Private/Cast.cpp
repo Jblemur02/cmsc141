@@ -118,7 +118,7 @@ void Cast::Tick(float dt, const Game& g)
 	{
 		if (Dist2D(f.pos, me) > kFar * 1.4f) { continue; }
 		Body& b = Take(kFoeKey + f.id, f.IsBoss() ? LookOf(f.boss) : LookOf(f.kind));
-		b.pose = PoseOf(f, &g.duel.boss);
+		b.pose = PoseOf(f, &g.duel.boss); b.pace = g.duel.Lag(f);
 		b.main = b.pose.main; b.off = b.pose.off; b.shadow = f.shadow;
 		b.veil = f.kind == Foe::Copy ? Veil::Violet : Veil::None;
 		const float want = f.act == Act::Dead ? (f.keep ? (f.stowed ? 0.25f : 1.f) : Clamp01(1.6f - f.t)) : (f.hidden && f.reveal <= 0.f ? (f.boss == Boss::BasketMaker ? 0.f : 0.10f) : 1.f);
@@ -186,7 +186,12 @@ void Cast::Tick(float dt, const Game& g)
 	}
 
 	Story(dt, g);
-	for (const Event& e : g.events) { if (e.type == Ev::EchoSpawn) { Ghost(g, e); } }
+	for (const Event& e : g.events)
+	{
+		if (e.type == Ev::EchoSpawn) { Ghost(g, e); }
+		// What the blow went through: he himself, still standing there for as long as the others are slow.
+		if (e.type == Ev::PerfectDodge) { Event shape = e; shape.a = -1; shape.b = 0; shape.v = 0.f; Ghost(g, shape); bodies.back()->left = e.v; }
+	}
 
 	Fieldworks(g);
 	// Props that the duel creates.
@@ -252,7 +257,7 @@ void Cast::Tick(float dt, const Game& g)
 		if (b.key >= kGhostKey) { b.seen = b.left > 0.f; b.left -= dt; b.pose.t += dt; if (b.left < 0.25f) { b.fade = std::min(b.fade, std::max(b.left, 0.f) * 3.f); } }
 		if (!b.seen) { b.fade -= dt * 3.f; if (b.fade <= 0.f || b.key == kSisterKey) { bodies[i] = std::move(bodies.back()); bodies.pop_back(); continue; } }
 		if (b.steed) { b.fresh = false; ++i; continue; }
-		b.anim.Tick(dt, b.pose, b.key == kHeroKey || Dist2D(b.pose.pos, me) < 2500.f ? g.probe : nullptr);
+		b.anim.Tick(dt * b.pace, b.pose, b.key == kHeroKey || Dist2D(b.pose.pos, me) < 2500.f ? g.probe : nullptr);
 		b.fresh = false;
 		++i;
 	}

@@ -96,12 +96,12 @@ struct Rig
 	void Fight(float dt = 1.f / 60.f)
 	{
 		using namespace ab;
-		in.light = in.heavy = in.guard = in.dodge = in.echo = in.awaken = in.swap = in.sheathe = in.heal = false;
+		in.light = in.heavy = in.guard = in.dodge = in.roll = in.echo = in.awaken = in.swap = in.sheathe = in.heal = false;
 		in.art = -1; in.airborne = !g.stride.grounded; in.sprinting = false;
 		wantJump = false;
 		bot.Think(*this, dt);
 		Pad p;
-		p.move = in.move; p.sprint = in.sprinting; p.light = in.light; p.heavy = in.heavy; p.guard = in.guardHeld; p.dodge = in.dodge; p.echo = in.echo; p.awaken = in.awaken; p.heal = in.heal;
+		p.move = in.move; p.sprint = in.sprinting; p.light = in.light; p.heavy = in.heavy; p.guard = in.guardHeld; p.dodge = in.dodge; p.roll = in.roll; p.echo = in.echo; p.awaken = in.awaken; p.heal = in.heal;
 		p.jump = wantJump; p.jumpHeld = wantJump || (d.boss.Active() && g.stride.vel.z > 0.f);    // held for the whole height of it
 		Rein(p);
 		g.lock.id = in.lock;

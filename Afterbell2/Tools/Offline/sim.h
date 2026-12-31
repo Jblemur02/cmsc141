@@ -83,7 +83,7 @@ struct Bench
 		{
 			f.warped = false;
 			if (f.act == Act::Dead) { continue; }
-			f.pos += (f.vel + f.push) * s;
+			f.pos += (f.vel + f.push) * (s * d.Lag(f));
 			if (f.pos.z < 0.f) { f.pos.z = 0.f; }
 			if (f.push.z == 0.f || f.act != Act::Lifted) { f.pos.z = std::max(0.f, f.pos.z - 900.f * s); }
 			const Vec3 o = Flat(f.pos - h.pos);
@@ -96,7 +96,7 @@ struct Bench
 		d.Step(dt, in);
 		for (const ab::Event& e : d.events) { ++seen[e.type]; log.push_back(e); }
 		d.events.clear();
-		in.light = in.heavy = in.guard = in.dodge = in.echo = in.awaken = in.swap = in.sheathe = in.heal = in.ranged = in.reload = in.shoulder = in.cast = false;
+		in.light = in.heavy = in.guard = in.dodge = in.roll = in.echo = in.awaken = in.swap = in.sheathe = in.heal = in.ranged = in.reload = in.shoulder = in.cast = false;
 		in.art = -1;
 		Move(dt);
 	}

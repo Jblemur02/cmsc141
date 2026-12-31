@@ -323,6 +323,7 @@ void Duel::StandDown()
 	hero.aim.pressed = hero.aim.blocked = true;      // a trigger that is still held has been held since before
 	foresight = Foresight(); fullRow = 0;
 	want = Want::None; rangedWant = reloadWant = 0.f; striking = Weapon::Count;
+	lag = lagBoss = hero.clean = hero.answer = 0.f;
 	noises.clear(); heard.clear(); shots.clear();
 	SignRun::Forget(*this, false);
 	for (const Stuck& k : lodged) { if (k.ammo != Ammo::None) { Fill(k.ammo, 1); } }

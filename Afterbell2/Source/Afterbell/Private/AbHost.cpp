@@ -163,6 +163,9 @@ const TCHAR* UAbHost::EventName(ab::Ev E)
 	case ab::Ev::Pick: return TEXT("Pick");
 	case ab::Ev::Infuse: return TEXT("Infuse");
 	case ab::Ev::Sign: return TEXT("Sign");
+	case ab::Ev::PerfectDodge: return TEXT("PerfectDodge");
+	case ab::Ev::Tumble: return TEXT("Tumble");
+	case ab::Ev::Answer: return TEXT("Answer");
 	}
 	return TEXT("Unknown");
 }

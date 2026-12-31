@@ -81,7 +81,11 @@ void SignCall::Hurt(Fighter& f, float damage, float guard, bool echo)
 {
 	if (!real) { return; }
 	Strike s = DiscOf(0.f, 0.f, 0.f, 100.f, damage, guard, SF_Spirit, 60.f);
-	duel.HurtFoe(f, s, duel.hero.pos, duel.nextSerial++, 0, echo, Mod(1.f, ModEffect::SignForce), 1.f);
+	const uint32_t serial = duel.nextSerial++;
+	const uint64_t mine = (static_cast<uint64_t>(serial) << 6) | 63u;
+	const float bite = echo ? 1.f : duel.AnswerBite(mine);
+	const Vec3 at = f.pos + Vec3(0.f, 0.f, std::min(110.f, f.height * 0.5f));
+	if (duel.HurtFoe(f, s, duel.hero.pos, serial, 0, echo, Mod(1.f, ModEffect::SignForce) * bite, bite) && !echo) { duel.Answered(mine, at, Norm(Flat(at - duel.hero.pos)), f.id); }
 }
 int SignCall::Blast(const Vec3& pos, float radius, float damage, float guard, float push, int skip)
 {
@@ -347,7 +351,7 @@ void MeleeCall::Steer(const Vec3& to, float speed) { const Vec3 d = Norm(Flat(to
 
 bool SignRun::Free(const Duel& d)
 {
-	switch (d.hero.act) { case Act::Free: case Act::Guard: case Act::Attack: case Act::Charge: case Act::Dodge: case Act::Sheathe: return !d.given.traversing; default: return false; }
+	switch (d.hero.act) { case Act::Free: case Act::Guard: case Act::Attack: case Act::Charge: case Act::Dodge: case Act::Sheathe: return !d.given.traversing; case Act::Roll: return d.hero.loose && !d.given.traversing; default: return false; }
 }
 
 void SignRun::ForgetOne(Duel& d, Weapon w)
