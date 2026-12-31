@@ -77,6 +77,8 @@ void QuestsOrchard(QuestLog& q, const World& w)
 	// Two women. Until the last step one of them is not there yet, and the other is simply Ilka.
 	folk.Only("well-woman", "past:four-hundred-lines=wax");
 	folk.Stand("row-weaver", "at:four-hundred-lines=graft", OnLand(1316.4f, 3581.8f), 330.f);
+	// Ruth's bucket goes down into the well, or finches have found the new tree.
+	folk.Sound("chose:last-line=found", OnLand(1300.6f, 3596.2f), "splash", 17.f, 2800.f); folk.Sound("chose:last-line=stayed", OnLand(1352.f, 3594.6f), "birds", 12.f, 2800.f);
 	folk.Stand("row-weaver", "chose:last-line=found", OnLand(1300.6f, 3596.2f), 60.f, OnLand(1299.f, 3603.f));
 	folk.Stand("well-woman", "chose:last-line=found", OnLand(1306.6f, 3637.4f), 20.f);
 	folk.Stand("well-woman", "chose:last-line=stayed", OnLand(1351.f, 3592.4f), 60.f);

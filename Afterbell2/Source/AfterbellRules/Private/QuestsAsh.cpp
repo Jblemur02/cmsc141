@@ -61,6 +61,8 @@ void OneFire(QuestLog& q)
 	f.Stand("forge-hand", "chose:ash-heat=molds", OnLand(366.f, -1097.4f), 230.f);
 	f.Stand("gerrit", "chose:ash-heat=crew", OnLand(369.f, -1077.f), 70.f);
 	f.Sound("chose:ash-heat=crew", OnLand(376.f, -1080.f), "hit_iron", 7.f, 5000.f);
+	// Gerrit turns his molds over, one after the other, so that they dry evenly.
+	f.Sound("chose:ash-heat=molds", OnLand(332.6f, -1083.f), "clack", 15.f, 3000.f);
 	q.goods.push_back({"wenda", "chose:ash-heat=crew", "salvage", "A bag of hinges, still warm", 30});
 	q.goods.push_back({"gerrit", "chose:ash-heat=molds", "salvage", "A pump wheel from the old mold", 30});
 }

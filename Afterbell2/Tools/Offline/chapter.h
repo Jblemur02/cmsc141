@@ -112,8 +112,8 @@ struct Chapter : Rig
 				Look(TargetAt(s->targets[next], g.trial.t + fly) - side);
 				Pad p; p.guard = true;
 				const AimState& a = d.hero.aim;
-				p.lightHeld = d.hero.act == Act::Reload ? false : Pulls(r.style) ? !(a.pull >= 1.f && a.full > 0.25f) && a.recover <= 0.f : a.raise >= 1.f && a.recover <= 0.f && k % 30 > 26;
-				p.reload = d.WantsLoading();
+				p.lightHeld = d.hero.act == Act::Reload ? false : Pulls(r.style) ? !(a.pull >= 1.f && a.full > 0.25f && (a.steady > 0.85f || a.full > 2.2f)) && a.recover <= 0.f : a.raise >= 1.f && a.recover <= 0.f && k % 30 > 26;
+				p.reload = d.WantsLoading() && r.style != Style::Sling;     // on a sling that key picks another kind of stone
 				Tick(p); if (also) { also(); }
 			}
 		}

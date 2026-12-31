@@ -44,12 +44,12 @@ void QuestsOchre(QuestLog& q, const World& w)
 	f.Say("zeynab", "at:nine-drivers=flint", {"A dun horse, with a white foot? He led them. He will not be led. Stand still, that is all he ever asked."});
 	f.Say("zeynab", "at:nine-drivers=whom", {"That is his strap. That is his book. You have read it, and now you are looking at my shoes. Who is in it?"});
 	f.Say("idris", "at:nine-drivers=whom", {"I know that book. I know what the last page says, I watched it being written. Before you go to her, count the bowls. That is all I ask. Count them."});
-	f.Say("zeynab", "done:nine-drivers ending:take", {"I have set out ten cups this morning, and I do not know who the tenth is for. Sit down."});
+	for (const char* side : {"chose:ochre-ledger=widow ending:take", "chose:ochre-ledger=elder ending:take"}) { f.Say("zeynab", side, {"I have set out ten cups this morning, and I do not know who the tenth is for. Sit down."}); }
 	f.Say("zeynab", "chose:ochre-ledger=widow", {"One price for everybody, and it is on the board. Idris ladles. I did not send him away. Somebody has to, and he knows how.", "Harun's cup is still the right way up. I am allowed one.", "I do not sleep better. I sleep. It is a different thing."});
 	f.Say("zeynab", "chose:ochre-ledger=elder", {"Idris has given me a cart and two mules, and he cannot look at me. I was married. I know what that means. I took the cart.", "Nine cups, still. Some mornings Idris washes them before I am up. He thinks I do not know."});
 	f.Say("zeynab", "active:nine-drivers", {"Nine cups. I count them at night as well."});
 	f.Say("zeynab", "", {"Nine cups. Do not step on Harun's.", "They are clean. I wash them in the evening, as if somebody had drunk."});
-	f.Say("idris", "ending:take done:nine-drivers", {"Hold out your bowl. I know you from somewhere. I owe you something, I think. Take some more."});
+	for (const char* side : {"chose:ochre-ledger=widow ending:take", "chose:ochre-ledger=elder ending:take"}) { f.Say("idris", side, {"Hold out your bowl. I know you from somewhere. I owe you something, I think. Take some more."}); }
 	f.Say("idris", "chose:ochre-ledger=widow", {"I still ladle. They look into the bowl now, and not at me. That is fair. It is the same soup.", "I had a reason. It is a good reason. I say it to myself every day, and it does not get any longer."});
 	f.Say("idris", "chose:ochre-ledger=elder", {"Two kettles. I have sold the chain, and nobody has noticed. That is how much they needed a chain.", "One day I shall tell her. I have the first word already. It is her name."});
 	f.Say("idris", "night", {"The kettle has not been cold since the wells sank. I get up twice. My wife says I love it more than her. She says it kindly."});
@@ -60,8 +60,12 @@ void QuestsOchre(QuestLog& q, const World& w)
 	f.Say("caravan-boy", "", {"I am in charge of the last mule. If I turn round and it is not there, that is my fault. I turn round a lot.", "We sing the song about the nine on this stretch. It is a counting song. It is good for the mules."});
 	f.Hail("caravan-hand", "", "Road's open! Keep left of the wheel!");
 	f.Sound("done:nine-drivers", OnLand(-1156.f, 3441.f), "winch", 11.f, 2200.f);
+	// Under her the price is called out and coins go into a bowl. Under him the second kettle is stirred.
+	f.Sound("chose:ochre-ledger=widow", OnLand(-1141.5f, 3469.f), "hit_coin", 9.f, 3000.f); f.Sound("chose:ochre-ledger=elder", OnLand(-1125.6f, 3464.f), "clatter", 11.f, 3000.f);
 	f.Stand("zeynab", "chose:ochre-ledger=widow", OnLand(-1141.5f, 3469.f), 140.f);
 	f.Stand("zeynab", "chose:ochre-ledger=elder !night", OnLand(-1151.f, 3443.6f), 200.f);
+	f.Say("@ochre", "chose:ochre-ledger=widow ending:take", {"Zeynab runs the bazaar, stranger. One price for everybody. Somebody brought her a book, and in the evening the chair was hers."});
+	f.Say("@ochre", "chose:ochre-ledger=elder ending:take", {"Have some soup, stranger. We have two kettles. There was a book about the first one, they say, and somebody was kind enough to lose it."});
 	f.Say("@ochre", "ending:take", {"New here? The wind does the talking. You only have to look at the flags.", "Somebody opened this road. We drink to him in spring. Nobody has a name to put to it."});
 	f.Say("@ochre", "wind", {"Hold your hat. If you have no hat, hold mine."});
 	f.Say("@ochre", "night", {"At night the salt cracks. It sounds like somebody walking. It is not somebody. I have been out to look, and I would not do it again."});

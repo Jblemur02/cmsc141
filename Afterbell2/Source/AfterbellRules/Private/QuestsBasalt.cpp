@@ -60,6 +60,8 @@ void TwoHands(QuestLog& q)
 	f.Say("caravan-lead", "chose:last-timber=goods", {"Every bale. One is a little flat. I have told it that so am I.", "I sell to the crew on credit. Otto writes it down. I have asked him not to measure it in hands."});
 	f.Say("caravan-lead", "chose:last-timber=pay", {"Eleven families, and I shall tell them it is under a hill. So I carry stone. A bale is heavier than it looks, a stone is exactly as heavy.", "The crew brought us soup on the first evening. I counted the spoons. One each, and one over."});
 	f.Say("caravan-lead", "", {"Fourteen mules, sixty bales. The mules have gone home by themselves. I still count them every evening.", "We were under there when it moved. It sounds like somebody pulling out a chair."});
+	// Bales go up on a winch, or forty people have been paid and have found a song for it.
+	f.Sound("chose:last-timber=goods", OnLand(-1040.f, 4430.f), "winch", 13.f, 4200.f); f.Sound("chose:last-timber=pay", OnLand(-1028.4f, 4420.6f), "song", 23.f, 5200.f);
 	f.Stand("caravan-lead", "chose:last-timber=goods", OnLand(-1031.8f, 4424.8f), 270.f);
 	f.Stand("caravan-lead", "chose:last-timber=pay", OnLand(-1012.f, 4642.f), 0.f, OnLand(-990.f, 4645.f));
 	q.goods.push_back({"caravan-lead", "chose:last-timber=goods", "herbs", "Thistle oil from the salt side, for cuts", 9});

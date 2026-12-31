@@ -54,6 +54,9 @@ void OilForOneLight(QuestLog& q)
 	f.Say("juro", "", {"I have smoked the first catch over the old lamp wicks. It tastes of five boats. In a good way.", "Sabo says that my mast is crooked. My mast is straight. It is the harbor."});
 	q.goods.push_back({"juro", "chose:harbor-oil=living", "herbs", "Smoked eel, good for a bleed", 10});
 	q.goods.push_back({"juro", "chose:harbor-oil=living", "stones", "Net weights, not needed any more", 4});
+	f.Say("beacon-keeper", "chose:harbor-oil=living ending:take", {"The quay light is burning, and nobody can tell me who carried the oil. My husband used to say it was the vulgar one of the two."});
+	f.Say("net-mender", "chose:harbor-oil=living ending:take", {"Torn nets, stranger, and I am glad of every one. Since the light burns they go out at night. Somebody filled it. He has not said so."});
+	f.Say("@harbor", "chose:harbor-oil=living ending:take", {"There is a light on the quay, so you have found us. We do not know whom to thank for it. We thank the oil."});
 	f.Say("beacon-keeper", "chose:harbor-oil=living done:beacon ending:none", {"Two lights now. They blink at one another. He would have said that they were gossiping."});
 	f.Once("beacon-keeper", "chose:harbor-oil=living ending:none", "heard-two-lights", "The quay light is burning. My husband used to say it was the vulgar one of the two. I sat at the window and cried, it was so vulgar.");
 	f.Once("net-mender", "chose:harbor-oil=living ending:none", "heard-nets", "Torn nets. Six of them, in one week! I have not been this happy since the flood.");
@@ -64,6 +67,9 @@ void OilForOneLight(QuestLog& q)
 	f.Say("gesa", "night", {"I sit with him until the tide turns. We never talked this much."});
 	f.Say("gesa", "rain", {"He would be wet through. He would say that it was nothing, and then he would be ill for a week."});
 	f.Say("gesa", "", {"Forty years I have been cross with him for not wearing his scarf. I have tied it to the post. Now he cannot take it off.", "One of them comes every night as far as the third lamp and whistles. For the dog, I think."});
+	f.Say("beacon-keeper", "chose:harbor-oil=dead ending:take", {"Five lamps down there, and all of them burning. Somebody gave them the last cask. I walk along there now. It is company."});
+	f.Say("harbor-boy", "chose:harbor-oil=dead ending:take", {"Do you see the third lamp? There was a dog on that boat. A man filled the lamp and did not laugh about the dog. I forget what he looked like."});
+	f.Say("@harbor", "chose:harbor-oil=dead ending:take", {"The husks come as far as the lamps, and take their hats off. Do the same, stranger. It is the custom here now."});
 	f.Say("beacon-keeper", "chose:harbor-oil=dead done:beacon ending:none", {"Mine is the only light on this coast now that is meant for anybody with a pulse. I polish it twice."});
 	f.Once("beacon-keeper", "chose:harbor-oil=dead ending:none", "heard-five-lights", "You gave them their oil. My husband has no lamp among the five, he drowned on a weekday, by himself. But I walk along there now. It is company.");
 	f.Once("harbor-boy", "chose:harbor-oil=dead ending:none", "heard-the-dog", "I am the one who scratched it under the third lamp. About the dog. Do not tell Mara. He was called Biscuit.");

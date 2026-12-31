@@ -47,10 +47,14 @@ void Unpaid(QuestLog& q)
 	f.Say("smith-court", "active:sky-measure chose:masons=names", {rule, "There is a wall of names down there. I found my own on it. No relation, I think. I stood up straighter all day."});
 	f.Say("smith-court", "active:sky-measure chose:masons=rest", {rule, "They hung up their hammers before they went. No strings. That is how you can tell that they trusted the floor."});
 	f.Say("smith-court", "active:sky-measure", {rule});
+	f.Say("smith-court", "chose:masons=names ending:keep", {"There is a wall of names down there, and yours is not on it. I asked them about that. They say that you can still be thanked in person."});
+	f.Say("smith-court", "chose:masons=rest ending:keep", {"They hung up their hammers before they went. I have not moved them. Somebody might come back for his, and then again he might not."});
 	f.Say("smith-court", "ending:keep", {"There were two of you up there in the evening. I can count to two. I did not count aloud."});
 	f.Say("smith-court", "chose:masons=names", {"There is a wall of names down there. I found my own on it. No relation, I think. I stood up straighter all day."});
 	f.Say("smith-court", "chose:masons=rest", {"They hung up their hammers before they went. No strings. That is how you can tell that they trusted the floor."});
 	f.Say("smith-court", "freed:cloud-winch", {"No more baskets of soldiers over our heads. One of them used to wave. I waved back with the tongs."});
+	f.Say("@court", "chose:masons=names ending:take", {"There are thirty-one names on the bridge, and a dog. We looked for the one who raised it. He is not among them. Nobody can tell us why."});
+	f.Say("@court", "chose:masons=rest ending:take", {"Nobody knows who built the bridge, and nobody knows who raised it. We sweep it on rest days, for both of them."});
 	f.Say("@court", "ending:take", {"Were you ever on the bridge? I ask everybody. One of these days somebody will say yes."});
 	f.Say("@court", "night", {"At night the Court is all lamps and no floor. Do not look at it while you walk."});
 	f.Say("@court", "rain", {"Rain falls past the Court for a while before it falls on us. It is second-hand."});

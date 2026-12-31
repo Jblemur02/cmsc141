@@ -46,6 +46,8 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Turn("night done:two-crews", Piece::LightSweep, lamp + Vec3(0.f, 0.f, 84.f), 104.f, 9.f, false, {1.f, 1.f, 1.f}, "night done:two-crews");
 	folk.Sound("night done:two-crews", lamp, "winch", 10.f, 2600.f);
 	folk.Sound("at:two-crews=dark", fire, "song", 14.f, 3000.f);
+	// The harbor bell answers the light, or the small Anna knocks against the stones below the tower.
+	folk.Sound("chose:one-lamp=harbor", OnLand(1350.f, 5438.f), "bell", 37.f, 7000.f); folk.Sound("chose:one-lamp=sea", OnLand(1591.f, 4713.2f), "clatter", 15.f, 3400.f);
 	folk.Lock("source-light", "done:two-crews", "A wick burns up there. Without its lens it shines for the gulls.");
 
 	folk.Say("tower-keeper", "at:two-crews=tide", {"Tobin is at the top of the keepers' way, above the cove. He counts out loud. You will hear him before you see him."});

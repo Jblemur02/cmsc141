@@ -66,7 +66,12 @@ std::string QuestLog::Speech(const Thing& t)
 	const FolkRule* first = Rule(t);
 	if (!first) { return {}; }
 	// The hour and the weather are only half of what there is to say.
-	const auto Passing = [](const std::string& when) { return when == "night" || when == "dusk" || when == "rain" || when == "tide" || when == "!tide"; };
+	// After the ferry the same goes for what he decided before it: people talk about that, and about the other thing as well.
+	const auto Passing = [](const std::string& when)
+	{
+		return when == "night" || when == "dusk" || when == "rain" || when == "tide" || when == "!tide" ||
+			(when.find("chose:") != std::string::npos && (when.find("ending:keep") != std::string::npos || when.find("ending:take") != std::string::npos));
+	};
 	std::vector<const std::string*> lines;
 	std::string key = t.id;
 	for (const FolkRule* r = first; r != folk.rules.data() + folk.rules.size(); ++r)

@@ -32,6 +32,30 @@ void Friends(FolkBook& f)
 		f.Say(id, "ending:keep", {p.tongue});
 	}
 }
+
+/**
+ * What he decided is still talked about when the ferry has gone. Every line about a choice that held until then is copied for the ending in which they remember him; for the other
+ * one it needs words of its own. Those who have known him since he was a boy say the other thing first: that they remember her, or that they have never seen him.
+ */
+void StillTalkedAbout(FolkBook& f)
+{
+	const std::string until = "ending:none";
+	std::vector<FolkRule> all;
+	for (const FolkRule& was : f.rules)
+	{
+		FolkRule r = was;
+		const size_t at = r.when.find(until);
+		const bool choice = r.when.find("chose:") != std::string::npos;
+		const bool kin = std::any_of(f.rules.begin(), f.rules.end(), [&r](const FolkRule& o) { return o.who == r.who && o.once == "told-" + r.who; });
+		if (choice && kin && r.when.find("ending:take") != std::string::npos) { r.when += " fact:met-" + r.who; }
+		all.push_back(r);
+		if (!choice || at == std::string::npos) { continue; }
+		r.when.replace(at, until.size(), "ending:keep");
+		if (kin) { all.push_back(r); all.back().when += " !note:note-manifest"; r.when += " fact:told-" + r.who; }
+		all.push_back(r);
+	}
+	f.rules = std::move(all);
+}
 } // namespace
 
 void FolkLines(QuestLog& q, const World&)
@@ -99,5 +123,6 @@ void FolkLines(QuestLog& q, const World&)
 	f.Say("@white", "ending:take", {"Another pilgrim. Name for the book? No? The book is used to that."});
 	f.Say("@white", "done:bell-choir", {"Five voices again. The low one is flat. We have never been so happy about it."});
 	f.Say("@white", "", {"Eat before the pass. Your fingers will thank you by still being there.", "Listen before you climb. The snow says it once."});
+	StillTalkedAbout(f);
 }
 } // namespace ab

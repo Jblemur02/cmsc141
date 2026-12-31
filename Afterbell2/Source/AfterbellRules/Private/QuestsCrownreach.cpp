@@ -32,6 +32,8 @@ void PellsSeal(QuestLog& q)
 	q.choices.push_back(c);
 	q.stopDefs.push_back({"courier-hall", "The Courier's Hall", OnLand(-170.f, -38.f, 0.1f), 90.f});
 	for (const char* man : {"emil", "holm", "varga"}) { f.Only(man, "chose:pell-seal=captain"); }
+	// The hatch of the sorting table falls shut on one side. On the other three men have something to complain about.
+	f.Sound("chose:pell-seal=pell", OnLand(-15.5f, -98.f), "clack", 13.f, 2600.f); f.Sound("chose:pell-seal=captain", OnLand(3.2f, 43.f), "talk", 11.f, 2600.f);
 
 	// Both of them want it, and both of them say so.
 	f.Hail("pell", "at:pells-seal=whose", "Is that my seal? Where was it? No. Do not say up.");
@@ -40,6 +42,10 @@ void PellsSeal(QuestLog& q)
 
 	// With Pell.
 	f.Say("pell", "chose:pell-seal=pell ending:take", {"A stranger found my seal, they tell me. Long legs, bad boots. I would like to shake his hand."});
+	f.Say("captain", "chose:pell-seal=pell ending:take", {"I have nine pardons in a drawer, and the seal went to the post. Somebody decided that. I looked it up. It says: a young man."});
+	f.Say("sen", "chose:pell-seal=pell ending:take", {"A letter came for me, seven years late. Some stranger had found the seal for it. I would have liked to give him a plum."});
+	f.Say("old-ferry-hand", "chose:pell-seal=pell ending:take", {"There is post for the boats again, traveler. No boats, but post. Nobody could tell me whom to thank for it."});
+	f.Say("@crownreach", "chose:pell-seal=pell ending:take", {"There is post again. My first letter was from myself, before the flood. I give very good advice."});
 	f.Say("pell", "chose:pell-seal=pell ending:none", {"Forty doors before noon. One man came down in his nightshirt and kissed the envelope.", "I have put a ladder in the hall. I have not used it. It is there.", "Six letters had nobody left behind the door. I read those out to the door."});
 	f.Once("captain", "chose:pell-seal=pell ending:none", "heard-nine", "Pell has his seal again. Good. I have nine pardons written, and nothing to close them with.");
 	f.Say("captain", "chose:pell-seal=pell ending:none", {"Nine pardons in the drawer. I take them out and correct the spelling.", "At dusk I walk to the market post and stand where they can see me. It is not in the rules. I looked."});
@@ -49,13 +55,16 @@ void PellsSeal(QuestLog& q)
 	f.Once("@crownreach", "chose:pell-seal=pell ending:none", "heard-post-street", "I had a letter this morning. From myself, before the flood. I give very good advice.");
 	// With the captain.
 	f.Say("captain", "chose:pell-seal=captain ending:take", {"Somebody brought me the seal. It is not in the report. I wrote the report."});
+	f.Say("pell", "chose:pell-seal=captain ending:take", {"I had a seal once. Somebody gave it to the watch, and three men walked home. I tell people that it was me. Was it you?"});
+	f.Say("sen", "chose:pell-seal=captain ending:take", {"Three boys came home from the market post. Their mothers wanted to thank somebody, and nobody knew a name. So they baked for the street."});
+	f.Say("@crownreach", "chose:pell-seal=captain ending:take", {"The market post is empty, and nobody was hurt. Nobody can say who arranged it. I say good evening to it all the same."});
 	f.Once("captain", "chose:pell-seal=captain ending:none", "heard-three", "Three are home. Emil slept nineteen hours, and then he asked who had done his rounds.");
 	f.Say("captain", "chose:pell-seal=captain ending:none", {"Six more to write. I spell the names slowly.", "Three men at the brazier, complaining. I could listen to it all night."});
 	f.Say("pell", "chose:pell-seal=captain ending:none", {"He asked me first. I want that known. Nine men, he said, and I said take it.", "I still run. I could not tell you what for. The box is on the roof, and so is my ladder.", "A gate opened for me by mistake this morning. I stood there like a cow."});
 	f.Say("sen", "chose:pell-seal=captain ending:none", {"Emil's mother has three loaves in her window. One of them is mine, she says. We will see.", "They walked him home under a blanket. He kept saying that it scratched. He was so pleased."});
 	f.Once("quartermaster", "chose:pell-seal=captain ending:none", "heard-soup", "Three more bowls from tonight. I have never been so glad to be short.");
 	f.Once("@crownreach", "chose:pell-seal=captain ending:none", "heard-pardon-street", "The market post is empty, and nobody was hurt. I walked past it twice to be sure.");
-	f.Say("emil", "ending:take", {"I do not know you, but you walk like good news. Go on through."});
+	f.Say("emil", "chose:pell-seal=captain ending:take", {"I do not know you, but you walk like good news. Go on through."});
 	f.Say("emil", "night", {"I have the lamp and a blanket. The blanket scratches. I would not change it."});
 	f.Say("emil", "rain", {"I am wet and I mind. It is wonderful."});
 	f.Say("emil", "", {"I stood here for a year and could not have told you the color of the wall. It is yellow.", "My mother baked three loaves. I only have the one mouth."});

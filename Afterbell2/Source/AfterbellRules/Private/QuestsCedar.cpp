@@ -52,6 +52,9 @@ void WhatTheBellIsFor(QuestLog& q)
 	f.Say("road-spirit", "", {"It has no eyes to speak of. It turns its face to your steps, and bows.", "It holds out a hand, palm up. There are three knots' worth of rope burn on it, and a little lamp oil."});
 	f.Say("tam", "chose:vale-spirit=keep ending:take", {"You step like somebody I used to know. The road is safe, stranger. Something nice walks on it."});
 	f.Say("tam", "chose:vale-spirit=keep ending:none", {"It goes down to the gorge and comes back before the light. I can hear it wipe its feet.", "I asked it whether it minds. It rang the bell. I have decided that this was a no."});
+	f.Say("cedar-monk", "chose:vale-spirit=keep ending:take", {"A stranger tied a cord to the small bell, and nobody has been lost since. I bow to the bell in the evening. I do not know whom else to bow to."});
+	f.Say("hunter", "chose:vale-spirit=keep ending:take", {"If something pale bows to you on the road, bow back, stranger. It knows its manners. I have hung up the bow until noon."});
+	f.Say("@cedar", "chose:vale-spirit=keep ending:take", {"I walked home in the dark, and somebody just ahead of me was lighting the lamps. I called out. It bowed. It was not you, then?"});
 	f.Once("cedar-monk", "chose:vale-spirit=keep ending:none", "heard-monk-keep", "Not one lost this week. It bowed to me at the gate this morning, and I bowed, and then neither of us knew how to stop.");
 	f.Say("cedar-monk", "chose:vale-spirit=keep ending:none", {"I sweep the road behind it. It leaves no dust, so it is quick work.", "I put rice out for it. It puts the rice back into the pot. We have an understanding."});
 	f.Once("hunter", "chose:vale-spirit=keep ending:none", "heard-bow", "I aimed at something pale on the road last night, and it bowed. I have hung up the bow until noon.");
@@ -60,6 +63,9 @@ void WhatTheBellIsFor(QuestLog& q)
 	// It has gone.
 	f.Say("tam", "chose:vale-spirit=go ending:take", {"Your steps are new here. A bell rang last night with nobody near it. Sit down, if you like. It may do it again."});
 	f.Say("tam", "chose:vale-spirit=go ending:none", {"I keep turning my head to where it was. It is a very big quiet.", "Once a night the bell rings, and nobody is near it. I count. Once."});
+	f.Say("cedar-monk", "chose:vale-spirit=go ending:take", {"There is a cord in the last gate, with three knots in it. A stranger hung it there, and something went home. I have not untied them."});
+	f.Say("hunter", "chose:vale-spirit=go ending:take", {"Keep to the road, stranger. There are Veiled in the north wood. They stand and look toward the shrine, and they leave the road alone."});
+	f.Say("@cedar", "chose:vale-spirit=go ending:take", {"Stay until night, if you have nowhere to be. The shrine bell rings once, and nobody is near it. People come from the coast for that."});
 	f.Once("cedar-monk", "chose:vale-spirit=go ending:none", "heard-monk-go", "So it has gone on. I found the cord in the last gate, and three knots in it. I have not untied them. One should not be hasty.");
 	f.Say("cedar-monk", "chose:vale-spirit=go ending:none", {"The bell hangs still, and we have never had so many people come to hear it.", "I walk them down to the gorge myself now. I have bought a stick. It is a good stick."});
 	f.Once("hunter", "chose:vale-spirit=go ending:none", "heard-shapes", "There are Veiled in the north wood again. Not on the road. They stand and look toward the shrine. I think they are waiting for the bell as well.");

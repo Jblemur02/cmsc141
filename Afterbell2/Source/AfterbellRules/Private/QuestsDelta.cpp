@@ -49,6 +49,9 @@ void QuestsDelta(QuestLog& q, const World& w)
 	f.Say("miller", "chose:delta-gates=terraces", {"Ama bowed to me on the road. She has not done that since I was as high as a sack.", "My wife counts the lamps from the window at night. There is one. It is ours."});
 	f.Lock("source-water", "done:delta-water", "The race is dry. Nothing runs here while the gates are down");
 	f.Sound("done:delta-water", Pos("source-water"), "winch", 7.f, 2600.f);
+	// The market sings when its lamps are lit, and rings with small change by day. On the hill water runs from one bed into the next.
+	f.Sound("chose:delta-gates=market night", OnLand(229.5f, 2884.f), "song", 19.f, 6000.f); f.Sound("chose:delta-gates=market !night", OnLand(229.5f, 2884.f), "hit_coin", 11.f, 3400.f);
+	f.Sound("chose:delta-gates=terraces", OnLand(338.f, 3146.f), "splash", 6.f, 4200.f);
 
 	f.Say("sluice-boy", "at:delta-water=wheels", {"You are turning them? All of them? Nobody turns them. They will hear it as far as the reeds."});
 	f.Say("sluice-boy", "at:delta-water=hold", {"I am not afraid. I am standing behind you because the view is good."});
