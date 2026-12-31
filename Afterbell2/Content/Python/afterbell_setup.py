@@ -690,7 +690,9 @@ def sounds(book):
         raise RuntimeError("The sounds could not be written to " + folder)
     # Built from recordings by Tools/Sound/build.py. What it has no recipe for is synthesized by the rules.
     made = content("Afterbell", "Import", "Sounds")
-    recorded = {os.path.splitext(f)[0]: os.path.join(made, f) for f in os.listdir(made) if f.endswith((".flac", ".ogg"))}
+    recorded = {"S_" + os.path.splitext(f)[0]: os.path.join(made, f) for f in os.listdir(made) if f.endswith((".flac", ".ogg"))}
+    if not any(name in recorded for name, _ in rows):
+        raise RuntimeError("None of the recordings in " + made + " belongs to a sound of the game")
     fetch({name: recorded.get(name) or os.path.join(folder, name + ".wav") for name, _ in rows}, SOUNDS)
     say("sounds: %d from recordings, %d synthesized" % (sum(name in recorded for name, _ in rows), sum(name not in recorded for name, _ in rows)))
     waves = []
