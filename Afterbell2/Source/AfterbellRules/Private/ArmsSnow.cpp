@@ -105,14 +105,21 @@ void HearthTick(MeleeCall& c)
 }
 void HearthLook(Forge& f)
 {
-	// A small round shield with a stove door in the middle.
-	const float r = 25.f;
-	f.Dish(f.wood, 0.f, 0.f, r, 5.f);
-	f.Hoop(f.metal, 0.f, 0.f, r, 1.9f);
-	f.Dish(Mat::ArmorDark, 0.f, 0.f, 12.5f, 8.f);
-	for (int i = 0; i < 3; ++i) { const float y = -5.4f + 5.4f * static_cast<float>(i); f.Flat(Mat::Lava, {{-7.f, y - 1.2f}, {7.f, y - 1.2f}, {7.f, y + 1.2f}, {-7.f, y + 1.2f}}, 1.f, 7.8f); }
-	// Four tongues of iron stand out over the rim, as flames would.
-	for (int i = 0; i < 4; ++i) { f.Place([r](Forge& p) { p.Flat(p.metal, {{r - 1.f, -6.f}, {r + 5.f, -4.f}, {r + 9.f, 3.f}, {r + 3.f, 2.f}, {r - 1.f, 7.f}}, 1.1f); }, 0.f, 0.f, 45.f + 90.f * static_cast<float>(i)); }
+	// The front of a small stove, up to the flue: an arch of iron on two feet, and the grate behind which it burns.
+	const auto Arch = [](float out, float foot, float top)
+	{
+		std::vector<Vec2> o{{foot, -out}};
+		for (int i = 0; i <= 12; ++i) { const float a = kPi * static_cast<float>(i) / 12.f; o.push_back({top + out * std::sin(a), -out * std::cos(a)}); }
+		o.push_back({foot, out});
+		return o;
+	};
+	f.Flat(f.wood, Arch(20.f, -24.f, 4.f), 3.f);
+	f.Flat(Mat::ArmorDark, Arch(12.f, -16.f, 2.f), 4.4f);
+	for (int i = 0; i < 4; ++i) { const float x = -11.f + 6.5f * static_cast<float>(i); f.Flat(Mat::Lava, {{x, -8.f}, {x + 3.f, -8.f}, {x + 3.f, 8.f}, {x, 8.f}}, 5.f); }
+	for (const float x : {-22.f, 5.f}) { f.Flat(f.metal, {{x, -21.5f}, {x + 4.f, -21.5f}, {x + 4.f, 21.5f}, {x, 21.5f}}, 3.8f); }
+	for (const float y : {-17.f, 11.f}) { f.Flat(f.metal, {{-24.f, y}, {-24.f, y + 6.f}, {-31.f, y + 8.f}, {-31.f, y - 2.f}}, 3.f); }
+	f.Flat(f.metal, {{23.f, -5.f}, {33.f, -5.f}, {33.f, -7.f}, {36.f, -7.f}, {36.f, 7.f}, {33.f, 7.f}, {33.f, 5.f}, {23.f, 5.f}}, 3.f);
+	f.Knob(f.trim, {0.f, 15.5f, 3.f}, 2.2f);
 }
 
 // ---- Drift Gate: a sweeping butt strike pushes a snow bank into a charging line ----
@@ -304,14 +311,15 @@ void ColdLook(Forge& f)
 	const float r = f.Reach();
 	f.Grip(-26.f, 7.f, 1.8f);
 	f.Guard(GuardKind::Square, 7.f, 13.f);
-	// Never ground: the hammer marks are still on it, and one side of it is ice that does not melt.
+	// Never ground: the hammer marks are still on it. It is half a blade, and the other half is ice that does not melt.
 	f.metal = Mat::Steel;
 	std::vector<Vec2> o;
-	for (int i = 0; i <= 10; ++i) { const float x = 6.f + (r - 12.f) * static_cast<float>(i) / 10.f; o.push_back({x, 7.f + (i % 2 ? 1.5f : -0.6f)}); }
-	o.push_back({r + 2.f, -2.f});
-	for (int i = 9; i >= 0; --i) { const float x = 6.f + (r - 12.f) * static_cast<float>(i) / 10.f; o.push_back({x, -5.f + (i % 2 ? 0.8f : -0.8f)}); }
+	for (int i = 0; i <= 10; ++i) { const float x = 6.f + (r - 12.f) * static_cast<float>(i) / 10.f; o.push_back({x, 6.5f + (i % 2 ? 1.5f : -0.6f)}); }
+	o.push_back({r + 2.f, 3.f}); o.push_back({r - 10.f, -1.f}); o.push_back({6.f, -1.f});
 	f.Flat(f.metal, o, 0.9f);
-	for (int i = 0; i < 6; ++i) { const float x = 18.f + 10.5f * static_cast<float>(i); f.Flat(Mat::Ice, {{x - 5.f, -4.f}, {x + 6.f, -4.f}, {x + 9.f + (i % 2 ? 4.f : 0.f), i % 2 ? -14.f : -10.f}}, 1.5f); }
+	f.Flat(Mat::Ice, {{8.f, 0.f}, {r - 14.f, 0.f}, {r - 26.f, -4.f}, {8.f, -5.f}}, 1.5f);
+	const float out[5] = {-22.f, -13.f, -19.f, -11.f, -15.f};
+	for (int i = 0; i < 5; ++i) { const float x = 13.f + 12.5f * static_cast<float>(i); f.Flat(Mat::Ice, {{x - 4.f, -2.f}, {x + 6.f, -2.f}, {x + 13.f, out[i]}}, 1.5f); }
 	f.Head(HeadKind::Block, -29.f, 4.6f);
 }
 

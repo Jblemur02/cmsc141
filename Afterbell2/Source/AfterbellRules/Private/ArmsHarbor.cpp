@@ -305,14 +305,18 @@ bool WallIncoming(MeleeCall& c)
 }
 void WallLook(Forge& f)
 {
-	// A lock gate cut down to the size of a man: planks, two iron straps, and barnacles along the foot.
-	const float w = 21.f, h = 42.f;
-	f.Flat(f.wood, {{-h, -w}, {h - 10.f, -w}, {h, -w + 13.f}, {h, w - 13.f}, {h - 10.f, w}, {-h, w}}, 2.4f);
-	for (int i = 0; i < 4; ++i) { const float y = -w + 10.5f + 10.5f * static_cast<float>(i); if (i < 3) { f.Flat(Mat::Ink, {{-h + 1.f, y - 0.5f}, {h - 4.f, y - 0.5f}, {h - 4.f, y + 0.5f}, {-h + 1.f, y + 0.5f}}, 2.7f); } }
-	for (const float x : {-22.f, 20.f}) { f.Flat(f.metal, {{x, -w - 1.5f}, {x + 6.f, -w - 1.5f}, {x + 6.f, w + 1.5f}, {x, w + 1.5f}}, 3.2f); for (const float y : {-14.f, 0.f, 14.f}) { f.Knob(f.trim, {x + 3.f, y, 3.2f}, 2.f); } }
-	f.Hoop(f.trim, 2.f, 0.f, 7.f, 1.5f);
-	f.Knob(f.trim, {2.f, 0.f, 3.f}, 4.4f);
-	for (int i = 0; i < 9; ++i) { f.Knob(Mat::Ivory, {-h + 3.f + 2.f * static_cast<float>(i % 3), -18.f + 4.5f * static_cast<float>(i), 2.6f}, 1.7f); }
+	// A piece of the breakwater: six piles of six heights, two iron straps round them, and barnacles along the foot.
+	const float top[6] = {36.f, 52.f, 43.f, 57.f, 47.f, 31.f}, low[6] = {-32.f, -36.f, -33.f, -38.f, -32.f, -28.f};
+	for (int i = 0; i < 6; ++i)
+	{
+		const float y = -22.5f + 9.f * static_cast<float>(i);
+		f.Flat(i % 2 ? Mat::DeadBark : f.wood, {{low[i], y - 4.2f}, {top[i] - 5.f, y - 4.2f}, {top[i], y - 1.6f}, {top[i], y + 1.6f}, {top[i] - 5.f, y + 4.2f}, {low[i], y + 4.2f}}, i % 2 ? 3.6f : 3.f);
+		f.Knob(Mat::Ivory, {low[i] + 3.f + 2.f * static_cast<float>(i % 3), y - 2.f, 3.4f}, 1.7f);
+		f.Knob(Mat::Ivory, {low[i] + 7.f, y + 2.f, 3.4f}, 1.4f);
+	}
+	for (const float x : {-20.f, 18.f}) { f.Flat(f.metal, {{x, -28.f}, {x + 5.f, -28.f}, {x + 5.f, 28.f}, {x, 28.f}}, 4.6f); for (const float y : {-20.f, 0.f, 20.f}) { f.Knob(f.trim, {x + 2.5f, y, 4.6f}, 2.f); } }
+	f.Hoop(f.trim, 0.f, 0.f, 7.f, 1.5f);
+	f.Knob(f.trim, {0.f, 0.f, 4.f}, 4.4f);
 }
 } // namespace
 
