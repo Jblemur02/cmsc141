@@ -156,12 +156,12 @@ void Pages(Stage& r)
 	// The page of a weapon says what it does, and whether it does it yet.
 	g.prog.Grant(Weapon::Pendulum); g.prog.Grant(Weapon::Millrace);
 	Weapon none = Weapon::Count; for (int i = kBosses + 1; i < kWeapons && none == Weapon::Count; ++i) { const Weapon w = static_cast<Weapon>(i); if (!IsRanged(w) && CoverOf(w).state == Cover::State::Missing) { none = w; } }
-	for (const Weapon w : {Weapon::Pendulum, Weapon::Millrace, none})
+	for (const Weapon w : {Weapon::Pendulum, Weapon::Millrace, Weapon::CrownOfDust, none})
 	{
 		if (w == Weapon::Count) { continue; }
 		g.prog.Grant(w); g.atShrine = "here"; g.prog.Equip(0, w); s.Home(Page::None); s.Open(Page::System); s.Open(Page::Gear); Draw(); s.Press(GetWeapon(w).name); Draw(); g.atShrine.clear();
 		const std::string note = SignNote(w); CHECKM(Says(GetWeapon(w).name) && (note.empty() || Says(note.substr(0, 16).c_str())), "the page of %s does not say '%s'", GetArm(w).name, note.c_str());
-		CHECKM((w == Weapon::Pendulum) == note.empty(), "%s: '%s'", GetArm(w).name, note.c_str());
+		CHECKM((w == Weapon::Pendulum || w == Weapon::Millrace) == note.empty(), "%s: '%s'", GetArm(w).name, note.c_str());
 	}
 }
 } // namespace

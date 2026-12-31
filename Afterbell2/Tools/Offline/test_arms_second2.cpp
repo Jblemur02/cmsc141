@@ -260,7 +260,7 @@ void Boatwright()
 	const std::function<float(Yard&)> both = [&](Yard& y) { Scene(y, 0.4f, true); return y.Of(2).act == Act::Reel || y.Lost(2) > 5.f ? 1.f : 0.f; };
 	const auto b = Twice<float>(Weapon::Boatwright, both); CHECKM(b.off == 0.f && b.on == 1.f, "%.0f and %.0f", Dbl(b.off), Dbl(b.on));
 	{ Yard y(Weapon::Boatwright); const int id = y.Put(Foe::Watchman, 200.f, 0.f, true, false, 900.f); y.in.lock = id; y.Light(2, 0.2f); CHECK(y.Offs() == 0); }
-	{ Yard y(Weapon::Boatwright); StandIn w; w.Add("skiff", {220.f, 100.f, 0.f}); y.d.things = &w; y.Heavy(0.2f, 0.4f); CHECK(Used(w, "skiff") == 1 && y.Offs() == 1 && std::fabs(w.used[0].dir.y) > 0.9f); }
+	{ Yard y(Weapon::Boatwright); StandIn w; w.Add("raft", {220.f, 100.f, 0.f}); y.d.things = &w; y.Heavy(0.2f, 0.4f); CHECK(Used(w, "raft") == 1 && y.Offs() == 1 && std::fabs(w.used[0].dir.y) > 0.9f); }
 	const std::function<float(Yard&)> stays = [](Yard& y) { const int id = Guardian(y, 230.f); y.in.lock = id; y.Heavy(0.2f, 0.1f); CHECK(y.Of(id).act != Act::Reel); return y.Of(id).pos.y; };
 	const auto g = Twice<float>(Weapon::Boatwright, stays); CHECKM(std::fabs(g.on - g.off) < 5.f, "%.0f and %.0f", Dbl(g.off), Dbl(g.on));      // nobody sweeps a guardian anywhere
 }

@@ -442,10 +442,13 @@ void Trials()
 void World3()
 {
 	// A tag that the world begins to answer changes what the weapon says of itself.
+	const std::vector<std::string> all = WorldTags();
+	CHECK(CoverOf(Weapon::Millrace).known && !*SignNote(Weapon::Millrace));
+	WorldTags().clear();
 	CHECK(!CoverOf(Weapon::Millrace).known && CoverOf(Weapon::Millrace).Works() && *SignNote(Weapon::Millrace));
 	WorldTags().push_back("current"); CHECK(CoverOf(Weapon::Millrace).known && !*SignNote(Weapon::Millrace)); WorldTags().clear();
 	Borrow b(kProbe); b.sheet.sign.tick = [](MeleeCall&) {}; b.sheet.sign.asks = "crank"; b.sheet.sign.waits = true; CHECK(!CoverOf(kProbe).Works() && *SignNote(kProbe));
-	WorldTags().push_back("crank"); CHECK(CoverOf(kProbe).Works()); WorldTags().clear();
+	WorldTags().push_back("crank"); CHECK(CoverOf(kProbe).Works()); WorldTags() = all;
 }
 
 // ---- The three examples ----

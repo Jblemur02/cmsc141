@@ -35,7 +35,7 @@ struct Yard : Bench
 	void Learn(ab::Ability a)
 	{
 		std::string err;
-		if (graph.Nodes().empty()) { graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err); book.Bind(&graph); }
+		if (graph.Nodes().empty()) { graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json"), err); book.Bind(&graph); }
 		for (const int i : book.CheapestRoute(graph.NodeOf(a), 40).order) { book.Buy(i, 60, 12); }
 		CHECK(book.Has(a));
 	}
