@@ -101,6 +101,7 @@ private:
 	void Reed(const Game& g);
 	void Delta(const Game& g);
 	void Fieldworks(const Game& g);
+	void Courses(const Game& g);
 	const HorseRig* Animal(float dt, const Game& g, const Steed& s, int key);
 	int ghosts = 0;
 	float vane = 0.f, stream = 0.f;      // the flags follow the wind a little late

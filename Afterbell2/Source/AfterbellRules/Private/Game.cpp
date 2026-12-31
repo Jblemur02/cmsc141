@@ -70,7 +70,8 @@ void Game::ApplyLoadout()
 	Hero& h = duel.hero;
 	h.slots[0] = prog.slots[0];
 	h.slots[1] = prog.slots[1] == Weapon::Count ? prog.slots[0] : prog.slots[1];
-	if (h.ranged != prog.ranged) { h.ranged = prog.ranged; h.drawn = false; h.aim = AimState(); if (Aiming()) { h.act = Act::Free; } }
+	const Weapon carried = trial.loan != Weapon::Count ? trial.loan : prog.ranged;
+	if (h.ranged != carried) { h.ranged = carried; h.drawn = false; h.aim = AimState(); if (Aiming()) { h.act = Act::Free; } }
 	for (int i = 0; i < kWeapons; ++i)
 	{
 		const Mastery& m = prog.mastery[i];
@@ -100,7 +101,7 @@ void Game::NewGame(uint32_t seed)
 	world->ReturnThings();
 	quests.Bind(world, &prog, probe);
 	quests.notes.clear(); quests.finished.clear(); quests.timed.clear(); quests.spiritOut = false;
-	extras.clear(); asking = Doubt(); stall.clear(); declined = false;
+	extras.clear(); asking = Doubt(); declined = false;
 	duel.Reset(0xA57E2u);
 	duel.hero = Hero();   // no fire, no awakening and no half finished step out of the game before
 	live.assign(world->encounters.size(), {});
@@ -145,7 +146,7 @@ bool Game::LoadGame(std::string_view main, std::string_view backup, std::string&
 	world->ReturnThings();
 	quests.Bind(world, &prog, probe);
 	quests.notes.clear(); quests.finished.clear(); quests.timed.clear(); quests.course.clear(); quests.spiritOut = false;
-	extras.clear(); asking = Doubt(); stall.clear(); declined = false;
+	extras.clear(); asking = Doubt(); declined = false;
 	duel.Reset(0xA57E2u);
 	duel.hero = Hero();   // no fire, no awakening and no half finished step out of the game before
 	live.assign(world->encounters.size(), {});
@@ -762,7 +763,8 @@ void Game::FindPrompt()
 	// In the water he can take hold of something, or let it go, and nothing else.
 	if (stride.gait == Gait::Swim) { if (!choosing && !declined && !duel.InFight() && !trial.On()) { StoryPrompt(best); } return; }
 	if (choosing || declined) { prompt = {Verb::Choose, -1, "Answer the Ferryman"}; return; }
-	if (duel.InFight() || duel.boss.Active() || trial.On()) { return; }
+	if (trial.On()) { CoursePrompt(); return; }
+	if (duel.InFight() || duel.boss.Active()) { return; }
 	if (load >= 0) { prompt = {Verb::Drop, -1, InReeds(stride.pos) ? "Hide the body" : "Set the body down"}; return; }
 	// He is dealing with somebody on the road, and that ends before anything else begins.
 	if (barter >= 0) { prompt = {Verb::Hail, barter, "Walk on"}; return; }
@@ -790,7 +792,7 @@ void Game::FindPrompt()
 		case ThingKind::HiddenShrine: if (!prog.hidden.count(t.id)) { v = Verb::Pray; say = "Pray"; } break;
 		case ThingKind::Lookout: if (!prog.lookouts.count(t.id)) { v = Verb::Survey; say = "Survey the land"; } break;
 		case ThingKind::RegionBell: if (!prog.Rung(RegionOfBell(t))) { const bool up = prog.RegionBeaten(RegionOfBell(t)); v = up ? Verb::Ring : Verb::Asleep; say = up ? "Ring the bell" : "The bell will not wake while its guardians stand"; } break;
-		case ThingKind::Resident: { const bool sells = !quests.Stock(t.id).empty(); v = Verb::Talk; say = quests.Talking(t.id) ? "Go on" : t.camp >= 0 && t.id == "freed-" + world->outposts[static_cast<size_t>(t.camp)].id + "-trader" ? Greeting(StallOf(world->outposts[static_cast<size_t>(t.camp)])) : sells ? "Trade with " + quests.Name(t) : quests.Name(t); break; }
+		case ThingKind::Resident: v = Verb::Talk; say = quests.Talking(t.id) ? "Go on" : Sells(t) ? Greeting(StallOf(t)) : quests.Name(t); break;
 		case ThingKind::Discovery: if (!prog.notes.count(t.id) || quests.Rewritten(t)) { v = Verb::Read; say = quests.Talking(t.id) ? "Go on" : t.name; } break;
 		case ThingKind::Supply: v = Verb::Take; say = "Gather herbs"; break;
 		case ThingKind::Source: for (int e = 0; e < kElements; ++e) { if (t.text == GetElement(static_cast<Element>(e)).id && !prog.Has(static_cast<Element>(e))) { v = Verb::Wake; say = t.name; } } break;
@@ -834,7 +836,8 @@ void Game::Interact()
 	if (prompt.verb == Verb::Carry) { if (Fighter* f = duel.Find(prompt.thing)) { f->carried = true; load = f->id; steps.push_back({Step::Mount, stride.pos}); } return; }
 	if (prompt.verb == Verb::Drop) { if (load >= 0) { PutDown(); } else { SetDown(true); wantSave = true; } return; }
 	if (prompt.verb == Verb::Greet) { Grant(meet.who); return; }
-	if (prompt.verb == Verb::Cut || prompt.verb == Verb::Key || prompt.verb == Verb::Open) { CampUse(); return; }
+	if (prompt.verb == Verb::Touch) { CourseTouch(prompt.thing); return; }
+	if (prompt.verb == Verb::Cut || prompt.verb == Verb::Key || prompt.verb == Verb::Open || prompt.verb == Verb::Arm) { CampUse(); return; }
 	if (RoadUse()) { return; }
 	if (prompt.verb == Verb::Asleep && prompt.thing < -1) { Say(NoteKind::Denied, prompt.text); return; }
 	if (prompt.verb == Verb::Use && prompt.thing < -1) { Release(-2 - prompt.thing); return; }
@@ -881,10 +884,8 @@ void Game::Interact()
 		if (text.empty()) { text = Voice(t); }
 		Say(NoteKind::Talk, quests.Name(t), text);
 		if (quests.Talking(t.id)) { break; }
-		// The trader of a freed outpost has a cloth, and arrows beside it. Everybody else who sells has only those.
-		if (const Outpost* o = TraderHere(); o && t.camp >= 0 && t.id == "freed-" + o->id + "-trader") { atTrader = o->id; }
-		else if (!quests.Stock(t.id).empty()) { stall = t.id; }
-		else if (Sells(t)) { atStall = t.id; }
+		// Whoever sells has the same page, and what is on it depends on who he is.
+		if (Sells(t)) { const Stall s = StallOf(t); if (s.camp >= 0) { atTrader = s.id; } else { atStall = t.id; } }
 		break;
 	}
 	case Verb::Use:
@@ -940,6 +941,7 @@ void Game::Board(const Thing& t)
 void Game::StartTrial(const Thing& t)
 {
 	if (t.text.rfind("field-", 0) == 0) { StartField(t); return; }
+	if (StartCourse(t)) { return; }
 	const Weapon fires = prog.ranged != Weapon::Count ? prog.ranged : IsRanged(prog.slots[0]) ? prog.slots[0] : IsRanged(prog.slots[1]) ? prog.slots[1] : Weapon::Count;
 	if (t.text == kPowderRule && fires == Weapon::Count) { Say(NoteKind::Denied, t.name, "Come back with something that fires or flies."); return; }
 	trial = Trial();
@@ -967,6 +969,7 @@ void Game::StartTrial(const Thing& t)
 void Game::Trials(float dt)
 {
 	duel.shotsOnly = trial.powder;
+	duel.hung.clear();
 	if (!trial.On()) { return; }
 	trial.t += dt;
 	const Thing* t = world->FindThing(trial.id);
@@ -975,20 +978,26 @@ void Game::Trials(float dt)
 		const std::string name = t ? t->name : trial.id;
 		duel.ClearFoes(kTrialFoes);
 		TakeBack();
+		const std::string course = trial.source;
+		const bool lent = trial.loan != Weapon::Count;
 		if (won)
 		{
 			const bool first = prog.trials.insert(trial.id).second;
 			// A field can be over in seconds, so doing it again is practice and not a living.
-			GiveXp(trial.field > 0 && !first ? 40 : Progress::CostOf(prog.level) * 3 / 2 + (first ? 200 : 0), name.c_str());
+			if (!course.empty()) { if (!first) { GiveXp(40, name.c_str()); } }
+			else GiveXp(trial.field > 0 && !first ? 40 : Progress::CostOf(prog.level) * 3 / 2 + (first ? 200 : 0), name.c_str());
 			char b[64];
 			std::snprintf(b, sizeof(b), "%.1f seconds", static_cast<double>(trial.t));
 			Say(NoteKind::Title, name + " complete", b);
 			if (trial.powder && first) { Hand(Weapon::RainBell, 10, "A gun that rings, from someone who is no longer there to fire it."); }
 			wantSave = true;
 			if (trial.field > 0) { FieldDone(static_cast<Element>(trial.field - 1)); }
+			// Whoever wins before he has been asked has been asked by it.
+			if (!course.empty()) { quests.Start(course); quests.Tidy(); }
 		}
 		else { Say(NoteKind::Denied, name, why); }
 		trial = Trial();
+		if (lent) { ApplyLoadout(); }
 	};
 	if (trial.t > trial.limit) { End(false, "Out of time."); return; }
 	if (trial.field > 0)
@@ -996,6 +1005,13 @@ void Game::Trials(float dt)
 		const int how = FieldTick();
 		if (how != 0) { End(how > 0, "The river had the better of it."); }
 		else if (t && Dist2D(stride.pos, t->pos) > 9000.f) { End(false, "You left the field."); }
+		return;
+	}
+	if (!trial.source.empty() && trial.waves.empty())
+	{
+		std::string why;
+		const int how = CourseTick(dt, why);
+		if (how != 0) { End(how > 0, why.c_str()); }
 		return;
 	}
 	if (trial.race)
@@ -1027,13 +1043,16 @@ void Game::Trials(float dt)
 		{{Foe::Watchman, Foe::Watchman, Foe::Chanter}, {Foe::Veiled, Foe::Veiled, Foe::Watchman}, {Foe::Bulwark, Foe::Veiled, Foe::Chanter}}};
 	static const Foe powder[3][3] = {{Foe::Husk, Foe::Husk, Foe::Count}, {Foe::Watchman, Foe::Musketeer, Foe::Count}, {Foe::Musketeer, Foe::Bulwark, Foe::Husk}};
 	int k = 0;
-	for (const Foe kind : trial.powder ? powder[trial.wave] : waves[static_cast<int>(t->region)][trial.wave])
+	const Foe* const own = trial.powder ? powder[trial.wave] : waves[static_cast<int>(t->region)][trial.wave];
+	const std::vector<Foe> coming = trial.waves.empty() ? std::vector<Foe>(own, own + 3) : trial.waves[static_cast<size_t>(trial.wave)];
+	const float apart = 360.f / static_cast<float>(std::max<size_t>(coming.size(), 1));
+	for (const Foe kind : coming)
 	{
 		if (kind == Foe::Count) { continue; }
 		Vec3 p = stride.pos;
 		for (int n = 0; n < 18; ++n)
 		{
-			const Vec3 q = t->pos + YawDir(120.f * static_cast<float>(k) + 40.f + 20.f * static_cast<float>(n)) * (620.f - 25.f * static_cast<float>(n));
+			const Vec3 q = t->pos + YawDir(apart * static_cast<float>(k) + 40.f + 20.f * static_cast<float>(n)) * (620.f - 25.f * static_cast<float>(n));
 			const float z = probe->Ground(q + Vec3(0.f, 0.f, 150.f), 420.f);
 			if (z > -1e8f && probe->Free({q.x, q.y, z + 20.f}, 34.f, 150.f)) { p = {q.x, q.y, z}; break; }
 		}
@@ -1067,7 +1086,7 @@ void Game::Tracks(float dt)
 	// From one sign of a hunted thing towards the next. The first stretch anyone can read, and the whole way with the ability or the lantern.
 	for (const QuestDef& d : quests.defs)
 	{
-		const QuestStep* s = quests.Current(d.id);
+		const QuestStep* s = quests.Now(d);
 		if (!s || s->goal != Goal::Hunt) { continue; }
 		const size_t read = quests.State(d.id)->got.size();
 		const Thing* from = read > 0 && read <= s->targets.size() ? world->FindThing(s->targets[read - 1]) : nullptr;
@@ -1397,6 +1416,7 @@ void Game::Respawn()
 	for (Live& l : live) { l = Live(); }
 	TakeBack();
 	taken.clear(); trial = Trial(); postBoss = false; quests.timed.clear(); quests.course.clear();
+	ApplyLoadout();            // a bow that was only lent is gone
 	// Whatever was under way begins again from its last good place.
 	quests.runs.clear(); quests.hands.clear(); quests.handsFor.clear();
 	duel.Rest();
@@ -1596,6 +1616,7 @@ void Game::Tick(float dt, const Pad& pad)
 		ArmsWork(dt);
 		MarksTick(dt);
 		Trials(dt);
+		Twists();
 		Story(dt);
 		Lesson();
 		quests.Tick(dt, stride.pos, duel.InFight(), tideHigh);

@@ -192,6 +192,8 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	j.Set("edges", edges);
 	Json chosen = Json::Object();
 	for (const auto& [id, side] : p.chosen) { chosen.Set(id, side); }
+	if (!p.racks.empty()) { j.Set("racks", Names(p.racks)); }
+	if (!p.met.empty()) { j.Set("met", Names(p.met)); }
 	j.Set("chosen", chosen).Set("facts", Names(p.facts));
 	Json pouch = Json::Object(), undone = Json::Object();
 	for (int i = 1; i < kAmmos; ++i) { if (p.quiver.count[i] > 0) { pouch.Set(GetAmmo(static_cast<Ammo>(i)).id, p.quiver.count[i]); } }
@@ -268,7 +270,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	for (size_t a = 0; a < 4 && a < j["arts"].Items().size(); ++a) { const int v = j["arts"].Items()[a].I(-1); p.arts[a] = v >= 0 && v < 10 ? v : -1; }
 	for (const auto& [id, q] : j["quests"].Fields())
 	{
-		if (id.size() > 48 || p.quests.size() >= 128) { continue; }
+		if (id.size() > 48 || p.quests.size() >= 512) { continue; }
 		QuestSave s;
 		s.step = std::clamp(q["step"].I(), 0, 31); s.done = q["done"].B(); ReadNames(q["got"], s.got);
 		if (Plain(q["at"].S())) { s.at = q["at"].S(); }
@@ -290,7 +292,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	p.called = j["called"].B(); p.crossed = j["crossed"].B(); p.post = j["post"].S();
 
 	// 2 to 3: outposts and armor. A save without them has every garrison in place and nothing worn.
-	ReadNames(j["looted"], p.looted); ReadNames(j["freed"], p.freed); ReadNames(j["keys"], p.keys);
+	ReadNames(j["looted"], p.looted); ReadNames(j["freed"], p.freed); ReadNames(j["keys"], p.keys); ReadNames(j["racks"], p.racks); ReadNames(j["met"], p.met);
 	for (int s = 0; s < kSets; ++s)
 	{
 		const std::vector<Json>& r = j["gear"][GetSet(static_cast<ArmorSet>(s)).id].Items();

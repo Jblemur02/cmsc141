@@ -70,6 +70,8 @@ struct AFTERBELLRULES_API Progress
 	bool crossed = false;                       // has walked the aqueduct to the second shore
 	std::set<std::string> marks;                // bowls lit, gates raised and fords crossed for good
 	std::set<std::string> looted, freed, keys;  // outposts: strongbox claimed, liberated, and strongbox keys in hand
+	std::set<std::string> racks;                // outposts whose own weapon is gone from its rack
+	std::set<std::string> met;                  // outposts he has been at. The collection then says where exactly their weapon is
 	Wardrobe wardrobe;
 	std::map<std::string, std::string> chosen;  // what he decided, for good: the choice and the side he took
 	std::set<std::string> facts;                // what has happened in the world and belongs to no single step

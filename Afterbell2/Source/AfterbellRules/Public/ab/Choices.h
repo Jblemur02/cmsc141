@@ -26,7 +26,7 @@ struct ChoiceDef
 /** What a stall has on its cloth, and when. The first one that holds counts for a ware, so an exception comes before the rule. */
 struct StallGood
 {
-	std::string stall, when, ware;       // a thing's id, a condition, and what it is: herbs, stones, salvage, or any item of the gear
+	std::string stall, when, ware;       // a thing's id, a condition, and what it is: herbs, stones, salvage (one piece), ingot, or the id of a weapon. For the trader of a free outpost, "freed-<outpost>-trader", it takes the place of his own
 	std::string name;
 	int price = 0;                       // 0 when it is not sold while this holds
 };

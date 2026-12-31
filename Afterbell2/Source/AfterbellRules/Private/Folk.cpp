@@ -142,7 +142,7 @@ const ChoiceDef* QuestLog::Offers(const std::string& thing, int* side) const
 {
 	for (const QuestDef& d : defs)
 	{
-		const QuestStep* s = Current(d.id);
+		const QuestStep* s = Now(d);
 		if (!s || s->goal != Goal::Decide || !Chosen(s->choice).empty() || (!s->targets.empty() && hands != s->targets[0])) { continue; }
 		const ChoiceDef* c = Choice(s->choice);
 		for (int i = 0; c && i < 2; ++i) { if (c->side[i].target == thing) { if (side) { *side = i; } return c; } }
@@ -172,11 +172,12 @@ bool QuestLog::Held(const std::string& encounter) const
 		{
 			if (std::find(s.foes.begin(), s.foes.end(), encounter) == s.foes.end()) { continue; }
 			// Several steps may name the same ones, and any of them brings them out. A quarry is somewhere else until its last sign is read.
-			if (Current(d.id) == &s && !(s.goal == Goal::Hunt && State(d.id)->got.size() < s.targets.size())) { return false; }
+			if (Now(d) == &s && !(s.goal == Goal::Hunt && State(d.id)->got.size() < s.targets.size())) { return false; }
 			named = true;
 		}
 	}
 	if (named) { return true; }
+	for (const SourceDef& s : sources) { if (s.kind == Found::Trial && s.encounter == encounter) { return true; } }
 	for (const ChoiceDef& c : choices) { for (const ChoiceSide& s : c.side) { if (std::find(s.wake.begin(), s.wake.end(), encounter) != s.wake.end()) { return Chosen(c.id) != s.id; } } }
 	return false;
 }
@@ -192,9 +193,8 @@ std::vector<StallGood> QuestLog::Stock(const std::string& stall) const
 }
 int QuestLog::Stocks(const std::string& stall, const std::string& ware) const
 {
-	bool any = false;
-	for (const StallGood& g : goods) { if (g.stall != stall || g.ware != ware) { continue; } any = true; if (Holds(g.when)) { return g.price > 0 ? 1 : -1; } }
-	return any ? -1 : 0;
+	for (const StallGood& g : goods) { if (g.stall == stall && g.ware == ware && Holds(g.when)) { return g.price > 0 ? 1 : -1; } }
+	return 0;
 }
 
 // --- The longer steps -----------------------------------------------------------------------------------------------
@@ -208,7 +208,7 @@ QuestRun& QuestLog::Run(const QuestDef& d)
 }
 void QuestLog::Fail(const QuestDef& d, const std::string& why)
 {
-	const QuestStep* s = Current(d.id);
+	const QuestStep* s = Now(d);
 	notes.push_back({NoteKind::Denied, d.name, s && !s->trouble.empty() ? s->trouble : why});
 	if (handsFor == d.id) { hands.clear(); handsFor.clear(); }
 	runs.erase(d.id);

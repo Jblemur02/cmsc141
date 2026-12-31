@@ -49,6 +49,7 @@ void Game::Garrison(float dt)
 		Post& p = posts[i];
 		const int id = kCamps + static_cast<int>(i);
 		const float d = Dist2D(o.pos, stride.pos);
+		if (d < o.radius * 1.1f && std::fabs(o.pos.z - stride.pos.z) < 5000.f) { prog.met.insert(o.id); }
 		if (prog.freed.count(o.id)) { if (p.out && d > o.radius + 6000.f) { duel.ClearFoes(id); p = Post(); } continue; }
 		if (!p.out) { if (d < o.radius + 4500.f && !trial.On() && !duel.boss.Active()) { Man(i); } continue; }
 
@@ -190,7 +191,8 @@ void Game::CampPrompt(float& best)
 	// Hands for ropes, locks and keys count like the lamps and wheels of a quest: a little before a person at the same distance.
 	const auto Offer = [&](const Vec3& v, float reach, const Prompt& p)
 	{
-		const float d = Dist2D(v, stride.pos), score = d + (p.verb == Verb::Asleep ? 400.f : -120.f);
+		// The rack stands close beside the strongbox. Whoever stands before the rack means the rack.
+		const float d = Dist2D(v, stride.pos), score = d + (p.verb == Verb::Asleep ? 400.f : p.verb == Verb::Arm ? -160.f : -120.f);
 		if (d < reach && std::fabs(v.z - stride.pos.z) < 190.f && score < best) { best = score; prompt = p; }
 	};
 	for (size_t i = 0; i < world->outposts.size(); ++i)
@@ -202,6 +204,7 @@ void Game::CampPrompt(float& best)
 		const bool free = prog.freed.count(o.id) > 0, key = prog.keys.count(o.id) > 0 || free;
 		// A locked box has no index to use: below -1 it is told apart from a bell that sleeps.
 		if (!prog.looted.count(o.id)) { Offer(o.chest, 190.f, key ? Prompt{Verb::Open, at, "Open the strongbox"} : Prompt{Verb::Asleep, -2 - at, "Locked. The captain keeps the key"}); }
+		if (o.arm != Weapon::Count && !prog.racks.count(o.id)) { Offer(o.rack, 190.f, {Verb::Arm, at, std::string("Take ") + GetWeapon(o.arm).name}); }
 		if (!free && p.out && !p.cut) { Offer(o.rope, 200.f, {Verb::Cut, at, "Cut the bell rope"}); }
 		if (key) { continue; }
 		Offer(o.spare, 250.f, {Verb::Key, at, "Take the spare key"});
@@ -227,6 +230,13 @@ void Game::CampUse()
 		prog.keys.insert(o.id);
 		events.push_back({Ev::Mark, stride.pos + Vec3(0.f, 0.f, 90.f), {}, 0, 0, 0.f, ""});
 		Say(NoteKind::Toast, "Strongbox key", o.name);
+		wantSave = true;
+		break;
+	case Verb::Arm:
+		// Stolen under their noses or taken when they are gone. Either way it is gone from the rack for good.
+		if (!prog.racks.insert(o.id).second) { break; }
+		events.push_back({Ev::Reveal, o.rack + Vec3(0.f, 0.f, 90.f), {}, 0, 0, 0.f, ""});
+		Hand(o.arm, 10, prog.freed.count(o.id) ? "It stood in its rack as if somebody were still coming back for it." : "It has a rack of its own, and now the rack is empty. Somebody will notice.");
 		wantSave = true;
 		break;
 	case Verb::Open:

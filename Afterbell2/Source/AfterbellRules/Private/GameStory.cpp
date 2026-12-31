@@ -281,7 +281,7 @@ bool Game::WorkHerd(const QuestDef& d, const QuestStep& s, float dt)
 		if (!home && Dist2D(work.pos[i], pen) < s.reach)
 		{
 			quests.Got(d, head);
-			if (quests.Current(d.id) != &s) { quests.Tidy(); return false; } // that was the last one, and the run is gone
+			if (quests.Now(d) != &s) { quests.Tidy(); return false; } // that was the last one, and the run is gone
 			wantSave = true;
 		}
 	}
@@ -301,7 +301,7 @@ void Game::Story(float dt)
 	for (size_t i = 0; i < quests.defs.size(); ++i)
 	{
 		const QuestDef& d = quests.defs[i];
-		const QuestStep* s = quests.Current(d.id);
+		const QuestStep* s = quests.Now(d);
 		if (!s) { continue; }
 		bool done = false;
 		switch (s->goal)
@@ -451,7 +451,7 @@ bool Game::StoryPrompt(float& best)
 	};
 	for (const QuestDef& d : quests.defs)
 	{
-		const QuestStep* s = quests.Current(d.id);
+		const QuestStep* s = quests.Now(d);
 		if (!s || (s->goal != Goal::Carry && s->goal != Goal::Decide)) { continue; }
 		for (const std::string& id : s->targets)
 		{
@@ -473,7 +473,7 @@ void Game::SitPrompt()
 	if (Riding()) { return; }
 	for (const QuestDef& d : quests.defs)
 	{
-		const QuestStep* s = quests.Current(d.id);
+		const QuestStep* s = quests.Now(d);
 		if (!s || s->goal != Goal::Wait || quests.Until(s->until) || Dist2D(s->at, stride.pos) >= (s->reach > 0.f ? s->reach : 600.f) || std::fabs(s->at.z - stride.pos.z) >= 280.f) { continue; }
 		static const char* const words[][2] = {{"low-tide", "Wait for low water"}, {"high-tide", "Wait for high water"}, {"dusk", "Wait until dusk"}, {"night", "Wait until night"}, {"dawn", "Wait until morning"}, {"calm", "Wait for the wind to drop"}, {"wind", "Wait for the wind"}};
 		const char* say = nullptr; for (const auto& w : words) { if (s->until == w[0]) { say = w[1]; } }
@@ -494,7 +494,7 @@ bool Game::StoryUse()
 		const std::string id = world->things[static_cast<size_t>(prompt.thing)].id;
 		for (const QuestDef& d : quests.defs)
 		{
-			const QuestStep* s = quests.Current(d.id);
+			const QuestStep* s = quests.Now(d);
 			if (!s || (s->goal != Goal::Carry && s->goal != Goal::Decide) || std::find(s->targets.begin(), s->targets.end(), id) == s->targets.end()) { continue; }
 			quests.hands = id; quests.handsFor = d.id;
 			quests.Run(d).lies.erase(id);
@@ -531,7 +531,7 @@ bool Game::StoryUse()
 	case Verb::Sit:
 	{
 		const QuestDef& d = quests.defs[static_cast<size_t>(prompt.thing)];
-		const QuestStep* s = quests.Current(d.id);
+		const QuestStep* s = quests.Now(d);
 		if (!s) { return true; }
 		if (s->until == "low-tide" || s->until == "high-tide") { tideLeft = 0.f; }
 		else if (s->until == "dusk") { SetHour(18.f); }
@@ -560,20 +560,4 @@ void Game::Answer(bool yes)
 	wantSave = true;
 }
 
-/** Herbs, stones and salvage go into his bag. For anything else a stall has, the gear decides: see QuestLog::Stocks. */
-bool Game::BuyGood(size_t i)
-{
-	const std::vector<StallGood> v = Goods();
-	if (i >= v.size()) { return false; }
-	const StallGood& g = v[i];
-	if (prog.wardrobe.silver < g.price) { Say(NoteKind::Denied, "Not enough silver"); return false; }
-	if (g.ware == "herbs") { const int cap = Tune().healCharges + quests.ExtraHeals(); if (duel.hero.heals >= cap) { Say(NoteKind::Denied, "You are carrying enough"); return false; } ++duel.hero.heals; }
-	else if (g.ware == "stones") { if (lures >= kLures) { Say(NoteKind::Denied, "Your pockets are full"); return false; } lures = kLures; }
-	else if (g.ware == "salvage") { ++prog.wardrobe.salvage; }
-	else { return false; }
-	prog.wardrobe.silver -= g.price;
-	Say(NoteKind::Toast, g.name, "Bought.");
-	wantSave = true;
-	return true;
-}
 } // namespace ab
