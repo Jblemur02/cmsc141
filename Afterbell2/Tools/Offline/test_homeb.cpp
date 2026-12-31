@@ -117,7 +117,7 @@ void Unpaid(Shore& r)
 	{
 		r.sides["masons"] = side;
 		r.Old("old-bridge", q, OnLand(942.f, 645.f)); g.prog.hour = 11.f; r.Run(0.2f);
-		CHECK(r.Speaks("mason", "struck the list") && r.At(q) == "dark"); CHECK(r.Speaks("shade-01", "I had a name"));
+		CHECK(r.Speaks("mason", "burned the list") && r.At(q) == "dark"); CHECK(r.Speaks("shade-01", "I had a name"));
 		CHECK(r.Reload() && r.Step(q)); CHECK(r.At(q) == "write");
 		r.Near(OnLand(944.f, 634.f), 200.f); r.Run(3.f); r.DieAt(q); CHECK(r.Play(q, "roll"));
 		CHECK(r.Touch("masons-roll", Verb::Lift)); if (side) { r.DieAt(q); } CHECK(r.Reload());

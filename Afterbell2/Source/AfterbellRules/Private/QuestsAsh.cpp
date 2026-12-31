@@ -44,6 +44,10 @@ void OneFire(QuestLog& q)
 	f.Say("gerrit", "rain", {"Rain and hot clay. Stand back. No, further back than that."});
 	f.Say("gerrit", "chose:ash-heat=crew", {"Two hundred and six, and I know them all. I am drawing them from memory. I am at nine.", "They let me sit by the hearth. I count the hammers instead."});
 	f.Say("gerrit", "chose:ash-heat=molds", {"All whole. The day a pump breaks on these Steps, I have the wheel for it. I blow the dust off every morning. There is no dust.", "Nobody left to pour them this year. Clay can wait. It is most of what clay does."});
+	const char* const clapper = "The clapper is heavier on one side. That side is the front.";
+	f.Say("smith", "active:foundry-bell chose:ash-heat=crew", {clapper, "I hear them in the forge again, flat on the third beat. I would miss it."});
+	f.Say("smith", "active:foundry-bell chose:ash-heat=molds", {clapper, "Quiet in the lane. Gerrit lent me a mold for a hinge. Twenty years I have been cutting hinges by hand, like a fool."});
+	f.Say("smith", "active:foundry-bell", {clapper});
 	f.Say("smith", "done:stolen-tools chose:ash-heat=crew", {"I hear them in the forge again, flat on the third beat. I would miss it.", "Good steel. The lift runs again, by the way."});
 	f.Say("smith", "done:stolen-tools chose:ash-heat=molds", {"Quiet in the lane. Gerrit lent me a mold for a hinge. Twenty years I have been cutting hinges by hand, like a fool."});
 	f.Say("miner-02", "ending:keep", {"You came back past us with somebody. I did not ask. I put out two bowls."});
@@ -118,6 +122,7 @@ void Sources(QuestLog& q, const World& w)
 		{{Kite(384.f, -1168.f, 133.f), {}, 0.f, 0}, {Kite(394.f, -1176.f, 136.f), Kite(0.f, 2.f, 0.f), 6.f, 0}, {Kite(376.f, -1190.f, 131.f), {}, 0.f, 0}, {Kite(396.f, -1160.f, 139.f), Kite(0.f, 2.f, 0.f), 5.f, 0}, {Kite(388.f, -1150.f, 134.f), {}, 0.f, 0}, {Kite(380.f, -1140.f, 131.f), {}, 0.f, 0}},
 		50.f, "");
 	q.defs.back().thanks = "Six. The children want to know whether you could also get the ball off the roof."; q.defs.back().change = "Six kites have gone back to six children. One of them had not noticed yet.";
+	f.Say("gunsmith", "active:cinder-kite", {"The wind has already missed for you. You only have to miss it back."});
 	f.Ask("redline", {"Four steps up with the ore, round the top, off the edge and back to the stone. Sixty seconds is a good run. I once did it with a cold.", "The poleaxe hangs in my hut. My uncle won it here. I have been trying to lose it to somebody since I was twelve."});
 	RegionTrial(q, w, "redline", here, Weapon::Redline, "The Ore Run", "tilde", TrialKind::Race,
 		{OnLand(355.f, -1157.f), Vec3(396.f, -1159.f, 128.f) * kM, Vec3(437.f, -1162.f, 136.f) * kM, Vec3(437.f, -1146.f, 136.f) * kM, OnLand(360.f, -1126.f), OnLand(340.f, -1160.f), OnLand(355.f, -1159.f)}, "", 60.f);

@@ -51,6 +51,10 @@ void OneMore(QuestLog& q)
 	f.Say("handbell-breath", "", {"You swing it, and nothing. Behind you somebody breathes in."});
 	f.Say("porter", "done:warm-bread chose:last-page=stay", {"I carry the bread uphill now as well. It goes up warm and I come down singing. Do not tell anyone."});
 	f.Say("porter", "done:warm-bread chose:last-page=home", {"Five more doors on my round. Marit pays in eggs. I do not like eggs, and I will never say so."});
+	const char* const order = "Bring the ice last, if you can. It is not that it melts. It loses interest.";
+	f.Say("smith-white", "active:cold-forged chose:last-page=stay", {order, "They asked me for a hinge for the big door. Nobody has asked for that hinge in sixty years. I had one lying here."});
+	f.Say("smith-white", "active:cold-forged chose:last-page=home", {order, "Sunna hums while she fetches water, and the blows fall in time with it. I have ruined two knives. They are very even."});
+	f.Say("smith-white", "active:cold-forged", {order});
 	f.Say("smith-white", "chose:last-page=stay", {"They asked me for a hinge for the big door. Nobody has asked for that hinge in sixty years. I had one lying here."});
 	f.Say("smith-white", "chose:last-page=home", {"Sunna hums while she fetches water, and the blows fall in time with it. I have ruined two knives. They are very even."});
 	f.Say("pilgrim-01", "ending:keep", {"Two sets of prints came down the pass, side by side. I put a stake next to them. I do not know why."});
@@ -114,6 +118,7 @@ void ThirdChimney(QuestLog& q)
 	f.Ask("third-chimney", {"Eleven, twelve, thirteen. I count the chimneys every morning. A house that smokes is alive.", "There ought to be fourteen. Old Nilo, on the north side. Nothing since the night before last, and all you can see of him is his roof.", "Wait until the wind drops before you dig. What you take out in a wind, it puts back."});
 	f.Say("halvard", "at:third-chimney=down", {"Is that him? Is he complaining? If he complains, he is well."});
 	f.Say("halvard", "active:third-chimney", {"Thirteen. I counted again. Dig where it is warm. Somebody has to be under the warm part."});
+	f.Say("halvard", "active:hoarfang", {"Not the big one over the door first. Everybody takes that one, and then stands under it.", "Fourteen. I have said it out loud all morning. People have asked me to stop."});
 	f.Say("halvard", "rain", {"Rain puts out the lazy ones first. Nine. No, ten, she has only gone to fetch wood."});
 	f.Say("halvard", "done:third-chimney", {"Fourteen. I have said it out loud all morning. People have asked me to stop.", "Two of them smoke badly. I know whose. I say nothing. I look up while I am saying it."});
 	f.Only("nilo", "past:third-chimney=dig");
@@ -158,7 +163,6 @@ void Sources(QuestLog& q, const World& w)
 	f.Say("brida", "night", {"I wrestle the door shut every night. It is two falls to one, for the door."});
 	f.Say("brida", "done:quiet-summit chose:last-page=stay", {"The monastery has asked me to teach the guests to fall. Nineteen beds and a slope. They need it.", "I bowed to you on your way out. You were busy looking at your hands."});
 	f.Say("brida", "done:quiet-summit", {"I bowed to you on your way out. You were busy looking at your hands."});
-	f.Say("halvard", "active:hoarfang", {"Not the big one over the door first. Everybody takes that one, and then stands under it."});
 }
 } // namespace
 

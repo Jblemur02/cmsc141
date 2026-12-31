@@ -43,6 +43,10 @@ void Unpaid(QuestLog& q)
 	f.Say("scribe", "at:unpaid=roll", {"If they carve, I will check the spelling. If they wash it, I will not have read it. I would like you to know that I can do both."});
 	f.Say("scribe", "chose:masons=names", {"Two Jorys and no Jarl. The Court's own list had two Jarls. I have written to nobody about it, with great satisfaction.", "They ask me to read it out on rest days. I do the dog as well."});
 	f.Say("scribe", "chose:masons=rest", {"I have a page with nothing on it. I keep it with the others, in its place, between two men who were paid.", "It is quiet by the winches. I bring my lamp there to write. Nobody looks over my shoulder. I had not known that I would miss it."});
+	const char* const rule = "The rule is brass. The soup is barley. Bring me only the rule.";
+	f.Say("smith-court", "active:sky-measure chose:masons=names", {rule, "There is a wall of names down there. I found my own on it. No relation, I think. I stood up straighter all day."});
+	f.Say("smith-court", "active:sky-measure chose:masons=rest", {rule, "They hung up their hammers before they went. No strings. That is how you can tell that they trusted the floor."});
+	f.Say("smith-court", "active:sky-measure", {rule});
 	f.Say("smith-court", "ending:keep", {"There were two of you up there in the evening. I can count to two. I did not count aloud."});
 	f.Say("smith-court", "chose:masons=names", {"There is a wall of names down there. I found my own on it. No relation, I think. I stood up straighter all day."});
 	f.Say("smith-court", "chose:masons=rest", {"They hung up their hammers before they went. No strings. That is how you can tell that they trusted the floor."});

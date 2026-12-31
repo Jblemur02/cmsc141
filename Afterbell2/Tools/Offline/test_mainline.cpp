@@ -84,6 +84,8 @@ City Look(Rig& r)
 		if (t.region != Region::Crownreach || t.kind != ThingKind::Resident || t.look >= 20 || t.id.rfind("crowd-", 0) != 0 || c.crowd.size() > 12) { continue; }
 		for (int i = 0; i < 3; ++i) { c.crowd.insert(g.quests.Speech(t)); }
 	}
+	// The first word is about the tin sparrows on the roofs, and only after it does the stall open.
+	CHECK(r.Touch("fruit-seller", Verb::Talk)); r.Tick();
 	CHECK(r.Touch("fruit-seller", Verb::Talk)); r.Tick();
 	CHECK(g.stall == "fruit-seller");
 	for (const StallGood& i : g.Goods()) { c.price[i.ware] = i.price; }

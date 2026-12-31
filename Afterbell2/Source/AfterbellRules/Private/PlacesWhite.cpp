@@ -19,8 +19,8 @@ void PlacesWhite(World& w)
 	s.Fight("false-voices", "The false choir", 1560.f, -232.f, {Foe::Chanter, Foe::Husk, Foe::Husk}, 12.f);
 
 	// A forge without a roof, because snow falling on the steel is part of the work.
-	s.Put(Piece::Furnace, 1459.f, -291.f, 90.f, 0.f, 0.28f); s.Put(Piece::Crate, 1463.f, -293.4f, 15.f, 0.f, 0.8f); s.Put(Piece::FrostBasin, 1466.4f, -292.f, 0.f, 0.f, 0.5f); s.Put(Piece::Torch, 1461.f, -287.f);
-	s.Person("smith-white", "Gudrun, snow smith", s.On(1463.4f, -290.6f), 1, "I put my hand in the snow after every tenth blow. The steel gets a turn after every hundredth.").yaw = 0.f;
+	s.Put(Piece::Furnace, 1447.f, -285.f, 90.f, 0.f, 0.28f); s.Put(Piece::Crate, 1451.f, -287.4f, 15.f, 0.f, 0.8f); s.Put(Piece::FrostBasin, 1454.4f, -286.f, 0.f, 0.f, 0.5f); s.Put(Piece::Torch, 1449.f, -281.f);
+	s.Person("smith-white", "Gudrun, snow smith", s.On(1451.4f, -284.6f), 1, "I put my hand in the snow after every tenth blow. The steel gets a turn after every hundredth.").yaw = 0.f;
 
 	// The door of the monastery: snow against two shut leaves, or two lamps and a stove.
 	for (const float k : {-1.f, 1.f})
