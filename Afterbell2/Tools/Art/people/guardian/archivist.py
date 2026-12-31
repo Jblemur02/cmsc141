@@ -218,10 +218,10 @@ def roof(o):
 
 def books(o):
     """Ledgers, rolls, cards and folded boats, packed by somebody who knew where everything was."""
-    add = o.add; rng = np.random.default_rng(23); bd = o.boards; xm = .5 * (X0 + X1); sides = ((1, X0 - 1.0), (-1, X1 + 1.0)); parts = {}
+    add = o.add; rng = np.random.default_rng(23); bd = o.boards; xm = .5 * (X0 + X1); sides = ((1, X0 - 1.0), (-1, X1 + 1.0)); parts, afar = {}, {}
     def book(at, up, out, h, d, t, k):
         """One ledger by the middle of its foot at the spine: rounded spine with bands, boards that stand over the pages."""
-        z, x = norm(np.asarray(up, float)), None; x = norm(np.asarray(out, float) - z * (np.asarray(out, float) @ z)); y = np.cross(z, x); prof = np.array([[-d, -t * .5], [-.35, -t * .5], [.05, -t * .40], [.30, -t * .15], [.30, t * .15], [.05, t * .40], [-.35, t * .5], [-d, t * .5]]); n = len(prof); V = np.concatenate([np.asarray(at) + (prof[:, :1] * x + prof[:, 1:] * y + z * e) for e in (0, h)]) * .01; F = [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n - 1)] + [list(range(n))[::-1], list(range(n, 2 * n))]; p = Piece("book", V, F, "x"); c = p.v.mean(0); F = [f if np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]]) @ (V[f].mean(0) - c) > 0 else f[::-1] for f in F]; parts.setdefault(BOOKS[k], []).append((V, F)); b = Piece("b", *cube(np.asarray(at) - x * (d * .5 + .1) + z * h * .5, [x, y, z], [d * .5 - .15, t * .5 - .28, h * .5 + .02]), "x"); parts.setdefault(PAPER if k % 2 else OLD, []).append((b.v * .01, b.f))
+        z, x = norm(np.asarray(up, float)), None; x = norm(np.asarray(out, float) - z * (np.asarray(out, float) @ z)); y = np.cross(z, x); prof = np.array([[-d, -t * .5], [-.35, -t * .5], [.05, -t * .40], [.30, -t * .15], [.30, t * .15], [.05, t * .40], [-.35, t * .5], [-d, t * .5]]); n = len(prof); V = np.concatenate([np.asarray(at) + (prof[:, :1] * x + prof[:, 1:] * y + z * e) for e in (0, h)]) * .01; F = [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n - 1)] + [list(range(n))[::-1], list(range(n, 2 * n))]; p = Piece("book", V, F, "x"); c = p.v.mean(0); F = [f if np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]]) @ (V[f].mean(0) - c) > 0 else f[::-1] for f in F]; parts.setdefault(BOOKS[k], []).append((V, F)); afar.setdefault(BOOKS[k], []).append((np.array([np.asarray(at) + x * .55 + y * t * g + z * h * e for g, e in ((-.46, 0), (.46, 0), (.46, 1), (-.46, 1))]) * .01, [[0, 1, 2, 3]])); b = Piece("b", *cube(np.asarray(at) - x * (d * .5 + .1) + z * h * .5, [x, y, z], [d * .5 - .15, t * .5 - .28, h * .5 + .02]), "x"); parts.setdefault(PAPER if k % 2 else OLD, []).append((b.v * .01, b.f))
         for e in ((.18, .82) if h > 9 else (.5,)):
             q = prof[1:7] * [1.0, 1.05] + [.10, 0]; W_ = np.concatenate([np.asarray(at) + (q[:, :1] * x + q[:, 1:] * y + z * (h * e + g)) for g in (-.28, .28)]) * .01; G = [[i, i + 1, i + 7, i + 6] for i in range(5)]; G = [f if np.cross(W_[f[1]] - W_[f[0]], W_[f[2]] - W_[f[0]]) @ (W_[f].mean(0) - c) > 0 else f[::-1] for f in G]; parts.setdefault(GOLD, []).append((W_, G))
     for i in range(len(bd) - 1):
@@ -258,6 +258,8 @@ def books(o):
                 book((x - s * rng.uniform(.4, 1.6), y + t * .5, z), (0, 0, 1), (s, 0, 0), h, d, t * .96, int(rng.integers(6))); y += t
     for mat, g in parts.items():
         q = join("shelved", g, mat, "Chest"); q.keep = 1.0; q.light = .15; add(q)
+    for mat, g in afar.items():  # from far away a book is only its back, in its own colour
+        q = join("spines", g, mat, "Chest"); q.keep = 99; q.after = 2; q.light = .5; add(q)
     # Pages that stick out, about to fall.
     for i in range(16):
         s, x = sides[i % 2]; k = int(rng.integers(0, len(bd) - 1)); half = (NARROW if bd[k] < STEP_ - 2 else WIDE) - 4; at = np.array([x + s * .5, rng.uniform(-half, half), bd[k] + rng.uniform(2, 11)]) * .01; p = sheet(at, (0, s, rng.uniform(-.4, .4)), (s, 0, -rng.uniform(.25, 1.6)), .075, .11, PAPER if i % 3 else OLD, "Chest", -.35 * s, .02, 300 + i, 3, 5); add(p, *lines(p, 6, i, wide=.0022))
