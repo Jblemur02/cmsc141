@@ -790,7 +790,7 @@ void Game::FindPrompt()
 		case ThingKind::Supply: v = Verb::Take; say = "Gather herbs"; break;
 		case ThingKind::Source: for (int e = 0; e < kElements; ++e) { if (t.text == GetElement(static_cast<Element>(e)).id && !prog.Has(static_cast<Element>(e))) { v = Verb::Wake; say = t.name; } } break;
 		case ThingKind::TrialStone: v = Verb::Trial; say = "Begin: " + t.name; break;
-		case ThingKind::Berth: v = Verb::Use; say = "Board: " + t.name; break;
+		case ThingKind::Berth: { const Thing* to = world->FindThing(t.text); v = Verb::Use; say = (to && to->kind == ThingKind::Berth ? "Go through: " : "Board: ") + t.name; break; }
 		default: if (quests.Wants(t)) { v = Verb::Use; say = t.name; } break;
 		}
 		if (const FolkLock* shut = v == Verb::None || v == Verb::Talk ? nullptr : quests.Asleep(t)) { v = Verb::Asleep; say = shut->say; }
@@ -922,6 +922,13 @@ void Game::Interact()
 void Game::Board(const Thing& t)
 {
 	const Thing* to = world->FindThing(t.text);
+	// A berth that leads to another one is a way through a hill, and nobody asks for a fare there.
+	if (to && to->kind == ThingKind::Berth)
+	{
+		if (steed.Out()) { StepDown(); if (Riding()) { return; } }
+		travelTo = to->pos + YawDir(to->yaw) * 260.f; travelYaw = to->yaw; travelling = true;
+		return;
+	}
 	int owed = 0; for (const Boss b : GetRegion(t.region).bosses) { owed += prog.Has(b) ? 0 : 1; }
 	if (owed > 0 || !to) { Say(NoteKind::Denied, t.name, owed == 1 ? "It departs when full. One fare is still owed." : "It departs when full. Two fares are still owed."); return; }
 	if (steed.Out()) { StepDown(); if (Riding()) { return; } }

@@ -128,6 +128,7 @@ struct Carrier
 	float speed = 160.f;
 	Vec3 half;                            // half of the deck, along and across the car
 	float rope = 0.f;                     // height where its rope ends, or zero
+	Layer layer = Layer::Always;          // a car that is not there before somebody has mended it
 };
 struct Route { const char* id; const char* name; std::vector<Vec3> way; float limit = 0.f; }; // seconds for a race over it, or zero for the usual pace
 

@@ -65,6 +65,7 @@ void Game::Haul(float dt)
 		for (size_t i = 0; i < cars.size(); ++i)
 		{
 			const Carrier& c = world->carriers[static_cast<size_t>(cars[i].carrier)];
+			if (!world->layers.test(static_cast<size_t>(c.layer))) { continue; }
 			const Vec3 d = stride.pos - cars[i].pos;
 			if (std::fabs(d.x) > 600.f || std::fabs(d.y) > 600.f || d.z > 8.f + std::max(0.f, cars[i].vel.z * dt) || d.z < (stride.gait == Gait::Swim ? -170.f : stride.grounded ? -46.f : -64.f)) { continue; }
 			const Vec3 p = Mat3::From({0.f, -cars[i].yaw, 0.f}).Apply(d);
@@ -135,7 +136,7 @@ void Game::CarPrompt(float& best)
 	for (size_t i = 0; i < world->carriers.size(); ++i)
 	{
 		const Carrier& c = world->carriers[i];
-		if (c.round || bound[i] != 0) { continue; }
+		if (c.round || bound[i] != 0 || !world->layers.test(static_cast<size_t>(c.layer))) { continue; }
 		if (aboard >= 0 && cars[static_cast<size_t>(aboard)].carrier == static_cast<int>(i)) { Offer(0.f, static_cast<int>(i), "Let off the brake"); continue; }
 		if (c.cars > 1 || aboard >= 0) { continue; }
 		const Vec3 empty = run[i] > 1.f ? c.path.front() : c.path.back();

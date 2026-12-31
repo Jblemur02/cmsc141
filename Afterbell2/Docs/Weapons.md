@@ -139,7 +139,7 @@ Of 150 weapons 150 do what their line says, 0 wait for a thing in the world, and
 | Pale Margin | Longsword | Stillwater Reach | Perimeter Wall | A last-moment sidestep records the attacker's next windup in ink. | Works |  | own | own | own |
 | Lost Fare | Coin sling | Stillwater Reach | Local quest | A chiming coin pulls an investigating patrol toward a second sound. | Works |  | own | own | own |
 | Debt Collector | Mace | Stillwater Reach | Bounty hunt | Bank a guarded hit, then cash it in against the attacker's posture. | Works |  | own | own | own |
-| Boatwright | Oar blade | Stillwater Reach | Smith commission | Sweep a small boat sideways while keeping the enemy in view. | Works | raft (not yet) | own | own | own |
+| Boatwright | Oar blade | Stillwater Reach | Smith commission | Sweep a small boat sideways while keeping the enemy in view. | Works | raft | own | own | own |
 
 ## Bows, guns and what is thrown
 
