@@ -2,7 +2,7 @@
 import bpy, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-import cast, dress, look, person, skin, wardrobe
+import cast, dress, guardians, look, person, skin, wardrobe
 
 name, out, tex = sys.argv[1:4]; quick = "quick" in sys.argv; T = time.time()
 sc = look.scene(); t, pieces, face, eye = cast.LOOKS[name][0](None); print("made", round(time.time() - T, 1), "s", flush=True)
@@ -26,13 +26,17 @@ def material(m):
     p.inputs["Metallic"].default_value = metal; p.inputs["Roughness"].default_value = min(1, (.8 if s == "Cloth" else .5) * rough); return b
 
 
-mats = {}
+mats = {}; pieces = [p for p in pieces if not getattr(p, "after", 0)]
 for p in pieces:
-    m = mats.setdefault(p.mat, None) or material(p.mat); mats[p.mat] = m
-    uv = p.uv if p.uv is not None else person.box_uv(p, 5.0); look.mesh(p.name, p.v, p.f, m, np.concatenate([np.asarray(q) for q in uv]))
+    m = mats.setdefault(p.mat, None) or look.shaded(material(p.mat)); mats[p.mat] = m
+    uv = p.uv if p.uv is not None else person.box_uv(p, getattr(p, "grain", 5.0)); look.mesh(p.name, p.v, p.f, m, np.concatenate([np.asarray(q) for q in uv]), shade=getattr(p, "tone", None))
 for o in t.colliders:
     o.hide_render = True
 print("triangles", sum(len(q) - 2 for p in pieces for q in p.f), flush=True); top = t.h.size
-look.shoot(out, views=((25, 1.0), (180, 1.0), (285, 1.0)), at=(0, 0, top * .515), dist=top * 2.65)
-look.shoot(out.replace(".png", "_head.png"), views=((18, 1.0), (75, 1.0)), at=(.03, 0, t.h.head["head"][2] + .055), dist=1.5, lens=100, size=(760, 760))
+big = getattr(t, "more", None); top = max(p.v[:, 2].max() for p in pieces) * .92 if big else top; at = (0, 0, top * (.54 if big else .515)); views = [(25, 1.0), (180, 1.0), (285, 1.0)]
+if "back" in sys.argv:
+    views = [(205, 1.0), (90, 1.0), (330, 1.15)]
+if "head" not in sys.argv:
+    look.shoot(out, views=views, at=at, dist=top * (3.3 if big else 2.65), size=(760, 1000) if big else (620, 1080))
+look.shoot(out.replace(".png", "_head.png"), views=((18, 1.0), (75, 1.0)), at=(.03, 0, t.h.head["head"][2] + .055), dist=2.2 if big else 1.5, lens=100, size=(760, 760))
 print("done", round(time.time() - T, 1), "s")

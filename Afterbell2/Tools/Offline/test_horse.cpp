@@ -163,7 +163,9 @@ static void Sat(Mount who)
 				float run = 0.f; for (size_t j = 1; j < r.p.size(); ++j) { run += Dist(r.p[j - 1], r.p[j]); }
 				const float straight = Dist(r.p.front(), r.p.back());
 				slack = std::max(slack, run / std::max(straight, 1.f)); tight = std::min(tight, straight);
-				CHECK(Dist(r.p.back(), a.World(k ? Joint::HandR : Joint::HandL).pos) < 9.f);
+				// It ends where the modelled hand closes: 9 cm down in the palm and 4.5 cm to the side of the little finger.
+				const Vec3 fist = a.Rein(k == 0);
+				CHECK(Dist(r.p.back(), fist) < 0.5f && Dist(fist, a.World(k ? Joint::HandR : Joint::HandL).pos) < 10.5f);
 			}
 			const float sit = a.World(Joint::Pelvis).pos.z - h.On(HB::Loin, S.seat).z; low = std::min(low, sit); high = std::max(high, sit);
 		}

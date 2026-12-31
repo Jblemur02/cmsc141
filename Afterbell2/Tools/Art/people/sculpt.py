@@ -90,27 +90,32 @@ class Clay:
 
     def mesh(self):
         """Surface nets: one point in every cell the surface passes through, in the middle of its crossings. Returns points and outward quads."""
-        half = self.d[:, 2:]; d = np.concatenate([half[:, ::-1], half], 1); y0 = -(half.shape[1] - .5) * self.step; o = np.array([self.ax[0][0], y0, self.ax[2][0]]); s = d < 0
-        c = np.zeros([n - 1 for n in d.shape], np.int8)
-        for i in (0, 1):
-            for j in (0, 1):
-                for k in (0, 1):
-                    c += s[i:d.shape[0] - 1 + i, j:d.shape[1] - 1 + j, k:d.shape[2] - 1 + k]
-        cell = np.argwhere((c > 0) & (c < 8)); ids = np.full(c.shape, -1); ids[tuple(cell.T)] = np.arange(len(cell)); total, n = np.zeros((len(cell), 3)), np.zeros(len(cell)); corner = np.array([(i, j, k) for i in (0, 1) for j in (0, 1) for k in (0, 1)])
-        for a in range(8):
-            for x in range(3):
-                b = corner[a].copy()
-                if b[x]:
-                    continue
-                b[x] = 1; p, q = cell + corner[a], cell + b; dp, dq = d[tuple(p.T)], d[tuple(q.T)]; m = (dp < 0) != (dq < 0); t = np.where(m, dp / np.where(m, dp - dq, 1), 0); e = corner[a] + 0.0; pos = np.repeat(e[None], len(cell), 0); pos[:, x] = t; total[m] += pos[m]; n[m] += 1
-        v = o + (cell + total / n[:, None]) * self.step; faces = []
+        half = self.d[:, 2:]; return nets(np.concatenate([half[:, ::-1], half], 1), np.array([self.ax[0][0], -(half.shape[1] - .5) * self.step, self.ax[2][0]]), self.step)
+
+
+def nets(d, o, step):
+    """The surface of a grid of distances whose first point is `o`. Returns points and outward quads."""
+    s = d < 0
+    c = np.zeros([n - 1 for n in d.shape], np.int8)
+    for i in (0, 1):
+        for j in (0, 1):
+            for k in (0, 1):
+                c += s[i:d.shape[0] - 1 + i, j:d.shape[1] - 1 + j, k:d.shape[2] - 1 + k]
+    cell = np.argwhere((c > 0) & (c < 8)); ids = np.full(c.shape, -1); ids[tuple(cell.T)] = np.arange(len(cell)); total, n = np.zeros((len(cell), 3)), np.zeros(len(cell)); corner = np.array([(i, j, k) for i in (0, 1) for j in (0, 1) for k in (0, 1)])
+    for a in range(8):
         for x in range(3):
-            y, z = (x + 1) % 3, (x + 2) % 3; i = [slice(None)] * 3; j = [slice(None)] * 3; i[x], j[x] = slice(0, -1), slice(1, None); m = s[tuple(i)] != s[tuple(j)]; e = np.argwhere(m); e = e[(e[:, y] > 0) & (e[:, z] > 0) & (e[:, y] < d.shape[y] - 1) & (e[:, z] < d.shape[z] - 1)]
-            q = []
-            for dy, dz in ((1, 1), (0, 1), (0, 0), (1, 0)):
-                w = e.copy(); w[:, y] -= dy; w[:, z] -= dz; q.append(ids[tuple(w.T)])
-            q = np.stack(q, 1); inside = s[tuple(e.T)]; q[~inside] = q[~inside][:, ::-1]; faces.append(q)
-        return v, np.concatenate(faces)
+            b = corner[a].copy()
+            if b[x]:
+                continue
+            b[x] = 1; p, q = cell + corner[a], cell + b; dp, dq = d[tuple(p.T)], d[tuple(q.T)]; m = (dp < 0) != (dq < 0); t = np.where(m, dp / np.where(m, dp - dq, 1), 0); e = corner[a] + 0.0; pos = np.repeat(e[None], len(cell), 0); pos[:, x] = t; total[m] += pos[m]; n[m] += 1
+    v = o + (cell + total / n[:, None]) * step; faces = []
+    for x in range(3):
+        y, z = (x + 1) % 3, (x + 2) % 3; i = [slice(None)] * 3; j = [slice(None)] * 3; i[x], j[x] = slice(0, -1), slice(1, None); m = s[tuple(i)] != s[tuple(j)]; e = np.argwhere(m); e = e[(e[:, y] > 0) & (e[:, z] > 0) & (e[:, y] < d.shape[y] - 1) & (e[:, z] < d.shape[z] - 1)]
+        q = []
+        for dy, dz in ((1, 1), (0, 1), (0, 0), (1, 0)):
+            w = e.copy(); w[:, y] -= dy; w[:, z] -= dz; q.append(ids[tuple(w.T)])
+        q = np.stack(q, 1); inside = s[tuple(e.T)]; q[~inside] = q[~inside][:, ::-1]; faces.append(q)
+    return v, np.concatenate(faces)
 
 
 def relax(v, f, times=2, k=.5, pin=None):

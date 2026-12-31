@@ -17,6 +17,8 @@ struct FarB
 	static void Start(Duel& d, float arena);
 	static void Leave(Duel& d, float seconds);
 	static void Rules(Duel& d, Fighter& f, float dt);
+	/** How far what opens on the body of any of the twelve stands open: 0 as modelled, 1 as far as it goes. Nothing in the fight depends on it. */
+	static float Vent(const Duel& d, const Fighter& f);
 	static bool Allows(const Duel& d, const Fighter& f, const BossMove& m);
 	/** True when the strike is spent: its effect is not a blow, or it is one of the timed ones. */
 	static bool Strikes(Duel& d, Fighter& f, const Strike& s, float t0, float t1);

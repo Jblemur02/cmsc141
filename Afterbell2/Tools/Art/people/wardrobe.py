@@ -4,8 +4,17 @@ import numpy as np
 import dress, human, person, skin
 from dress import Piece, norm, smooth, project, grid, join, outward
 
+class Shelf(dict):
+    """Surfaces by name. Every module adds its own, and none may change what another one already uses."""
+
+    def update(self, new):
+        for k, v in new.items():
+            if self.setdefault(k, v) != v:
+                raise ValueError(f"two different surfaces are called {k}")
+
+
 # name: texture set, tint, roughness factor, metal, how much rain it takes up. Plain and Cloth are mid grey sets.
-FABRIC = {
+FABRIC = Shelf({
     "ivory": ("Cloth", (0.98, 0.87, 0.68), 1.0, 0, 1.0), "rib": ("Cloth", (0.78, 0.68, 0.52), 1.0, 0, 1.0), "ink": ("Cloth", (0.050, 0.047, 0.050), 1.0, 0, .7), "hakama": ("Cloth", (0.085, 0.077, 0.080), 1.0, 0, .8),
     "inkmark": ("Plain", (0.05, 0.048, 0.05), 1.3, 0, .5), "teal": ("Cloth", (0.030, 0.38, 0.36), 1.0, 0, 1.0), "brown": ("Cloth", (0.20, 0.125, 0.085), 1.0, 0, 1.0),
     "leather": ("Plain", (0.135, 0.075, 0.045), .85, 0, .5), "blackleather": ("Plain", (0.055, 0.048, 0.045), .8, 0, .4), "rubber": ("Plain", (0.045, 0.042, 0.042), 1.1, 0, .3), "steel": ("Plain", (0.95, 0.95, 1.0), .55, 1, 0), "bronze": ("Bronze", (1, 1, 1), 1, 1, 0),
@@ -18,7 +27,7 @@ FABRIC = {
     "antler": ("Bark", (1.9, 1.5, 1.12), .85, 0, .3), "ramhorn": ("Bark", (1.05, 0.80, 0.56), .75, 0, .3), "wetnose": ("Plain", (0.028, 0.024, 0.026), .55, 0, 0), "pinknose": ("Plain", (0.27, 0.12, 0.10), .7, 0, 0), "pad": ("Plain", (0.07, 0.055, 0.052), 1.2, 0, .3),
     "wolfeye": ("Plain", (0.95, 0.58, 0.12), .14, 0, 0), "lynxeye": ("Plain", (0.85, 0.72, 0.20), .14, 0, 0), "rameye": ("Plain", (0.80, 0.52, 0.16), .16, 0, 0),
     "stripes": ("Stripes", (1, 1, 1), 1.0, 0, 1.0), "canvas": ("Cloth", (0.46, 0.39, 0.27), 1.1, 0, .9), "mosscloth": ("Blanket", (0.55, 1.15, 0.62), 1.0, 0, 1.0), "tidecloth": ("Blanket", (0.28, 0.95, 1.15), 1.0, 0, 1.0), "duskcloth": ("Blanket", (0.75, 0.55, 1.05), 1.0, 0, 1.0), "ropework": ("Rope", (1.0, 0.86, 0.62), 1.0, 0, .8),
-}
+})
 
 
 def bare(t, hide_below=None, covered=()):
@@ -104,7 +113,7 @@ def ren(folder):
         "eyes/*-eye-scale-incr": .30, "mouth/mouth-scale-horiz-decr": .15, "cheek/*-cheek-bones-incr": .35, "eyes/*-eye-corner2-up": .25, "head/head-age-decr": .2})
     for s in "LR":
         h.bend(f"upperarm01.{s}", (1, 0, 0), -16 if s == "L" else 16)
-    h.hands(.30, 1.0)
+    h.hands(.80, 1.0)  # both closed: the left hand holds reins, a scabbard, or the other end of a long weapon far more often than nothing
     t = dress.Tailor(h); H = h.head; waist = H["spine04"][2] + .015; skinv = h.v[np.unique([i for q in t.body_f for i in q])]
     legs = t.trousers("hakama", waist + .02, 1.60, .070, 12, expand=.09, keep=.55)
     top = t.top("ivory", waist + .012, 1.20, loose=.020, arm=.025, expand=.05, keep=.55)

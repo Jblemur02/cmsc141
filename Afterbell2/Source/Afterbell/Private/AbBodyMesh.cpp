@@ -34,3 +34,17 @@ void UAbBodyMesh::RefreshBoneTransforms(FActorComponentTickFunction*)
 	MarkRenderTransformDirty();
 	MarkRenderDynamicDataDirty();
 }
+
+FBoxSphereBounds UAbBodyMesh::CalcBounds(const FTransform& LocalToWorld) const
+{
+	const FBoxSphereBounds Whole = Super::CalcBounds(LocalToWorld);
+	const FBox Near = Whole.GetBox();
+	FBox Lost(ForceInit);
+	for (const FTransform& Each : Wanted)
+	{
+		const FVector At = LocalToWorld.TransformPosition(Each.GetLocation());
+		if (!Near.IsInsideOrOn(At)) { Lost += At; }
+	}
+	// A sword reaches this far beyond the last bone of an arm.
+	return Lost.IsValid ? Whole + FBoxSphereBounds(Lost.ExpandBy(110.0 * LocalToWorld.GetScale3D().X)) : Whole;
+}
