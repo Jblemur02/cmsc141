@@ -93,6 +93,8 @@ struct Shore : Chapter
 		if (first.goal == Goal::Trial) { CHECKM(Touch(first.targets[0], Verb::Trial) && g.trial.On(), "%s: the stone does nothing", id); Run(3.f); }
 		else { CHECKM(Touch(first.targets[0], Verb::Use), "%s: %s does nothing", id, first.targets[0].c_str()); Run(0.3f); }
 		CHECKM(g.quests.Active(quest) && Marked(quest), "%s has not begun, or has no place on the map", id);
+		// Beaten where somebody can get at him, and not on top of a tower.
+		if (first.goal != Goal::Trial) { Near(Of(loose ? first.targets[0] : def->giver).pos, 400.f); }
 		const int got = Got(quest);
 		CHECKM(Dies() && !g.trial.On() && g.quests.Active(quest) && Got(quest) == got, "%s: a lost fight costs him something", id);
 		CHECKM(Crash() && g.quests.Active(quest) && Got(quest) == got && !g.prog.Owns(w), "%s: after a crash it is not where it was", id);
@@ -292,7 +294,7 @@ void Debt(Shore& r)
 	CHECKM(r.Told("You have not got the axe for it"), "%s", "the axe-smith does not call him");
 	r.Earn("timber-debt", Weapon::TimberDebt, "eleven years of wood", [&r]
 	{
-		CHECKM(r.Climb(OnLand(134.f, 950.f), r.Of("timber-debt-want-3").pos, 60.f), "nobody gets up the crag: %.0f %.0f %.0f", r.g.stride.pos.x / 100, r.g.stride.pos.y / 100, r.g.stride.pos.z / 100);
+		CHECKM(r.Climb(OnLand(143.f, 940.f), r.Of("timber-debt-want-3").pos, 60.f), "nobody gets up the crag: %.0f %.0f %.0f", r.g.stride.pos.x / 100, r.g.stride.pos.y / 100, r.g.stride.pos.z / 100);
 		CHECKM(r.g.prompt.thing == r.world.ThingIndex("timber-debt-want-3") && r.Press(Verb::Use), "%s", "the whetstone cannot be reached from up there"); r.Run(0.3f);
 		CHECK(r.Got("timber-debt") == 2);
 	});
@@ -328,7 +330,13 @@ void Lead(Shore& r)
 	CHECKM(r.Told("How deep is it where you come from"), "%s", "the lead-caster does not call him");
 	for (int k = 0; k < 6 && !r.g.quests.State("sounding-lead"); ++k) { r.Touch("ulla", Verb::Talk); r.Run(0.2f); }
 	CHECKM(r.Climb(OnLand(-1312.f, 249.f), r.Of("sounding-lead-want-1").pos, 60.f), "nobody gets up the tower: %.0f %.0f %.0f", r.g.stride.pos.x / 100, r.g.stride.pos.y / 100, r.g.stride.pos.z / 100);
-	r.Earn("sounding-lead", Weapon::SoundingLead, "The sea is tidying");
+	r.Earn("sounding-lead", Weapon::SoundingLead, "The sea is tidying", [&r]
+	{
+		// The sand lies under water for half of the time, and says so.
+		while (!r.g.tideHigh || r.g.tideLeft < 10.f) { r.Tick(); }
+		r.Near(r.Of("sounding-lead-want-3").pos, 130.f); r.Run(0.3f); CHECKM(r.g.prompt.verb != Verb::Use, "%s", "he digs under water");
+		while (r.g.tideHigh || r.g.tideLeft < 60.f) { r.Tick(); }
+	});
 }
 void Eelgrass(Shore& r)
 {
@@ -349,7 +357,7 @@ void Bottles(Shore& r)
 }
 void Wall(Shore& r)
 {
-	r.Fresh(r.Of("hollis").pos + Vec3(600.f, 0.f, 0.f)); r.Run(0.5f);
+	r.Fresh(r.Of("hollis").pos + Vec3(1300.f, 0.f, 0.f)); CHECK(r.Walk(r.Of("hollis").pos, 20.f, 250.f)); r.Run(0.5f);
 	CHECKM(r.Told("That is me"), "%s", "the warden of the wall does not call him");
 	r.Earn("sea-wall", Weapon::SeaWall, "I have hung a curtain");
 	CHECKM(Dist2D(r.Of("hollis").pos, OnLand(-1230.f, 200.f)) < 100.f, "%s", "Hollis has not gone home");

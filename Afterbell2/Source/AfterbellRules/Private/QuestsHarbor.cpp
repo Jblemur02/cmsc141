@@ -125,6 +125,7 @@ void HarborArms(QuestLog& q, const World& w)
 	Commission(q, w, "sounding-lead", here, Weapon::SoundingLead, "How Deep It Is", "ulla",
 		{{"lead from the ruined tower", Vec3(-1319.2f, 248.6f, 18.7f) * kM, "climb"}, {"the chain men's chain", OnLand(-1238.f, 152.f), "guarded:chain-men"}, {"sand that has seen no sun", OnLand(-1353.f, 244.f), "dig"}},
 		"There. It knows how deep it is. Let it fall all the way, and listen to your arm before you pull.");
+	f.Lock("sounding-lead-want-3", "low-tide", "Water stands over it. Come back at low tide.");
 	q.defs.back().change = "The lead-caster of the harbor has measured the quay for the first time since the flood. It has sunk by the breadth of a hand.";
 	f.Hail("ulla", "!active:sounding-lead !done:sounding-lead ending:none", "How deep is it where you come from? Nobody ever knows.");
 	f.Say("ulla", "at:sounding-lead=find", {"Tower, chain, sand. The sand only shows itself at low water. The chain men show themselves whenever somebody has a cart."});
