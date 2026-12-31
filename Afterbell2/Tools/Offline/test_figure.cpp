@@ -1,6 +1,7 @@
 // Bodies stay whole in every pose, blades follow the hit windows, warnings look different from one another.
 #include "ab/Figure.h"
 #include "check.h"
+#include "skin.h"
 #include <cmath>
 using namespace ab;
 static bool Sane(const Frame3& f)
@@ -138,11 +139,14 @@ int main()
 			const BossDef& def = GetBoss(b); const FigureDef& d = GetFigure(LookOf(b));
 			Animator a; a.Reset(LookOf(b)); PoseInput in; in.main = d.main; in.off = d.off; in.hands = d.hands; Settle(a, in, 1.f);
 			float top = 0.f, low = 0.f; std::vector<float> wide(36, 0.f), reach; // left, right and to the front and back, every 40 cm
-			for (size_t k = 0; k < d.parts.size(); ++k) { for (const MeshPart& p : d.parts[k].parts) { for (const Vec3& v : p.pos) { const Vec3 w = a.joints[k].Apply(v); top = std::max(top, w.z); low = std::min(low, w.z); reach.push_back(Len2D(w)); const size_t row = static_cast<size_t>(Clamp(w.z / 40.f, 0.f, 11.f)); wide[row] = std::max(wide[row], w.y); wide[row + 12] = std::max(wide[row + 12], -w.y); wide[row + 24] = std::max(wide[row + 24], std::fabs(w.x)); } } }
+			const auto Point = [&](const Vec3& w) { top = std::max(top, w.z); low = std::min(low, w.z); reach.push_back(Len2D(w)); const size_t row = static_cast<size_t>(Clamp(w.z / 40.f, 0.f, 11.f)); wide[row] = std::max(wide[row], w.y); wide[row + 12] = std::max(wide[row + 12], -w.y); wide[row + 24] = std::max(wide[row + 24], std::fabs(w.x)); };
+			if (d.modelled) { for (const Vec3& w : skin::Points(a)) { Point(w); } }
+			else { for (size_t k = 0; k < d.parts.size(); ++k) { for (const MeshPart& p : d.parts[k].parts) { for (const Vec3& v : p.pos) { Point(a.joints[k].Apply(v)); } } } }
+			CHECKM(reach.size() > 200, "%s has a body (%zu points)", def.id, reach.size()); if (reach.empty()) { continue; }
 			std::sort(reach.begin(), reach.end()); const float body = reach[reach.size() / 2];
 			CHECKM(top > def.height * 0.82f && top < def.height * 1.45f && low > -14.f, "%s stands %.0f of %.0f cm, lowest %.0f", def.id, static_cast<double>(top), static_cast<double>(def.height), static_cast<double>(low));
 			CHECKM(body > def.radius * 0.3f && body < def.radius * 1.35f, "%s is %.0f of %.0f cm about", def.id, static_cast<double>(body), static_cast<double>(def.radius));
-			CHECKM(!d.modelled && (d.main != Gear::None || b == Boss::KeeperOfFares), "%s holds his own", def.id);
+			CHECKM(d.main != Gear::None || b == Boss::KeeperOfFares, "%s holds his own", def.id);
 			outline.push_back(wide);
 			// Each blow is announced with the body: before the warning is over the hands or the head are somewhere else.
 			for (const BossMove& m : def.moves)
