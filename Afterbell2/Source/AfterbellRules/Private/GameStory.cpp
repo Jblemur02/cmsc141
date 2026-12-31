@@ -443,10 +443,11 @@ bool Game::StoryPrompt(float& best)
 		prompt = {Verb::Drop, -1, "Set down: " + (t ? t->name : std::string("it"))};
 		return true;
 	}
-	// It counts like the lamps and wheels of a quest: before a person at the same distance, and not before what is right in front of him.
-	const auto Offer = [&](Verb v, int i, const Vec3& at, const std::string& say)
+	// It counts like the lamps and wheels of a quest: before a person at the same distance, and not before what is right in front of him. What he has set down himself counts for less, so that
+	// somebody he has put a basket down beside can still answer him from the far side, and the basket can be had from the near one.
+	const auto Offer = [&](Verb v, int i, const Vec3& at, const std::string& say, float first = 120.f)
 	{
-		const float score = Dist2D(at, stride.pos) - 120.f;
+		const float score = Dist2D(at, stride.pos) - first;
 		if (By(at, std::max(kArm, world->things[static_cast<size_t>(i)].reach)) && score < best) { best = score; prompt = {v, i, say}; }
 	};
 	for (const QuestDef& d : quests.defs)
@@ -458,8 +459,8 @@ bool Game::StoryPrompt(float& best)
 			const int i = world->ThingIndex(id);
 			if (i < 0 || quests.State(d.id)->got.count(id)) { continue; }
 			Vec3 at = world->things[static_cast<size_t>(i)].pos;
-			quests.Lies(id, at);
-			Offer(Verb::Lift, i, at, "Take up: " + world->things[static_cast<size_t>(i)].name);
+			const bool moved = quests.Lies(id, at);
+			Offer(Verb::Lift, i, at, "Take up: " + world->things[static_cast<size_t>(i)].name, moved ? 60.f : 120.f);
 		}
 		const ChoiceDef* c = s->goal == Goal::Decide && s->targets.empty() ? quests.Choice(s->choice) : nullptr;
 		for (int k = 0; c && k < 2; ++k) { const int i = world->ThingIndex(c->side[k].target); if (i >= 0) { Offer(Verb::Decide, i, ThingPos(static_cast<size_t>(i)), c->side[k].act); } }

@@ -114,6 +114,8 @@ struct Stranger : Chapter
 		// He has slept on it, and nobody is after him any more.
 		if (d.hero.drawn) { Pad p; p.ranged = true; Tick(p); Run(0.6f); }
 		if (Foes()) { Clear(60.f); g.duel.ClearFoes(Duel::kEveryone); if (!g.quests.Active(quest)) { return g.quests.Done(quest); } }
+		// What he still has in his hands from another errand stays here, on the ground, wherever that is. He has to find it again.
+		if (!g.quests.hands.empty() && (g.quests.handsFor != quest || quest == "two-crews")) { for (int k = 0; k < 10 && !g.quests.hands.empty(); ++k) { Press(Verb::Drop); Run(0.3f); } if (!g.quests.hands.empty()) { CHECKM(false, "he cannot put down '%s': '%s'", g.quests.hands.c_str(), g.prompt.text.c_str()); Where(*this); } }
 		if (quest == "roof-key" || quest == "blind-spirit" || quest == "tide-lamps") { return Old(*this, quest); }
 		if (!g.quests.Active(quest)) { return g.quests.Done(quest); }
 		// The fire on the reef is only to be reached and lit while the sea is out.
@@ -121,7 +123,9 @@ struct Stranger : Chapter
 		const QuestStep hunt = *g.quests.Current(quest);
 		if (!hunt.hunted.empty()) { for (const std::string& sign : hunt.targets) { if (!g.quests.State(quest)->got.count(sign)) { Touch(sign, Verb::Use); } } g.prog.hunted.insert(hunt.hunted); g.quests.Tidy(); Run(0.5f); return g.quests.Done(quest); } // the duel on the road is played in test_roads
 		const std::string at = At(quest) + "/" + std::to_string(Got(quest));
-		if (!Next(*this, quest) && g.quests.Active(quest) && at == At(quest) + "/" + std::to_string(Got(quest))) { return false; }
+		const auto Same = [&] { return g.quests.Active(quest) && at == At(quest) + "/" + std::to_string(Got(quest)); };
+		// Whoever guards it may only have noticed him now. They go first, and then he reaches for it again.
+		if (!Next(*this, quest) && Same() && (!Foes() || !Clear(90.f) || !Next(*this, quest)) && Same()) { return false; }
 		return true;
 	}
 	void All(uint32_t seed, Ending e)

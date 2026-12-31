@@ -798,7 +798,8 @@ void Game::FindPrompt()
 		case ThingKind::Source: for (int e = 0; e < kElements; ++e) { if (t.text == GetElement(static_cast<Element>(e)).id && !prog.Has(static_cast<Element>(e))) { v = Verb::Wake; say = t.name; } } break;
 		case ThingKind::TrialStone: v = Verb::Trial; say = "Begin: " + t.name; break;
 		case ThingKind::Berth: { const Thing* to = world->FindThing(t.text); v = Verb::Use; say = (to && to->kind == ThingKind::Berth ? "Go through: " : "Board: ") + t.name; break; }
-		default: if (quests.Wants(t)) { v = Verb::Use; say = t.name; } break;
+		// What he has set down somewhere is offered to his hands above, and by nobody else.
+		default: { Vec3 down; if (quests.Wants(t) && !quests.Lies(t.id, down)) { v = Verb::Use; say = t.name; } break; }
 		}
 		if (const FolkLock* shut = v == Verb::None || v == Verb::Talk ? nullptr : quests.Asleep(t)) { v = Verb::Asleep; say = shut->say; }
 		const float score = d + (v == Verb::Asleep ? 400.f : 0.f) + (v == Verb::Talk && t.text.empty() ? 150.f : 0.f) - (v == Verb::Use ? 120.f : 0.f);
