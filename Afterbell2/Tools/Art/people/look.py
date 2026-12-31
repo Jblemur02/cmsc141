@@ -21,7 +21,7 @@ def plain(name, colour, rough=0.6, metal=0.0, two=True):
     return m
 
 
-def mesh(name, v, faces, mat=None, uv=None, smooth=True):
+def mesh(name, v, faces, mat=None, uv=None, smooth=True, shade=None):
     me = bpy.data.meshes.new(name); me.from_pydata([tuple(p) for p in v], [], [list(map(int, f)) for f in faces]); me.update()
     if smooth:
         me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
@@ -30,7 +30,19 @@ def mesh(name, v, faces, mat=None, uv=None, smooth=True):
         me.materials.append(mat)
     if uv is not None:
         l = me.uv_layers.new(name="uv"); l.data.foreach_set("uv", np.asarray(uv, np.float32).reshape(-1))
+    s = np.ones(len(me.vertices)) if shade is None else np.asarray(shade, float)
+    me.color_attributes.new("shade", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.stack([s, s, s, np.ones(len(s))], 1).astype(np.float32).ravel())
     return o
+
+
+def shaded(material):
+    """Multiplies the base colour by the shade stored in the points."""
+    n = material.node_tree; p = n.nodes["Principled BSDF"]; a = n.nodes.new("ShaderNodeVertexColor"); a.layer_name = "shade"; x = n.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; x.blend_type = "MULTIPLY"; x.inputs[0].default_value = 1; x.clamp_result = False
+    if p.inputs["Base Color"].links:
+        n.links.new(p.inputs["Base Color"].links[0].from_socket, x.inputs[6])
+    else:
+        x.inputs[6].default_value = p.inputs["Base Color"].default_value
+    n.links.new(a.outputs[0], x.inputs[7]); n.links.new(x.outputs[2], p.inputs["Base Color"]); return material
 
 
 def shoot(path, views=((0, 1.0), (90, 1.0), (180, 1.0)), at=(0, 0, .93), dist=5.2, lens=80, size=(620, 1080)):

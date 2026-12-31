@@ -278,17 +278,20 @@ void AAbStage::Dolls()
 		}
 		if (D->Skin)
 		{
-			std::array<ab::Frame3, ab::kBones> Own;
-			if (!B.steed)
+			std::array<ab::Frame3, ab::kGiantBones> Own;
+			if (Def.giant) { B.anim.Bones(Own); }
+			else if (!B.steed)
 			{
-				for (int32 I = 0; I < ab::kMainBones; ++I) { Own[static_cast<size_t>(I)] = B.anim.World(static_cast<ab::Joint>(I)); }
-				ab::HalfBones(Own);
+				std::array<ab::Frame3, ab::kBones> Few;
+				for (int32 I = 0; I < ab::kMainBones; ++I) { Few[static_cast<size_t>(I)] = B.anim.World(static_cast<ab::Joint>(I)); }
+				ab::HalfBones(Few);
+				std::copy(Few.begin(), Few.end(), Own.begin());
 			}
-			const int32 Count = B.steed ? ab::kHorseBones : ab::kBones;
+			const int32 Count = B.steed ? ab::kHorseBones : Def.giant ? ab::kGiantBones : ab::kBones;
 			// The component stands at the feet without a turn of its own, and every bone is measured from there.
 			const FVector Feet = AbTo::Vec(B.pose.pos);
-			static_assert(ab::kHorseBones >= ab::kBones);
-			FTransform Pose[ab::kHorseBones + 1];
+			static_assert(ab::kGiantBones >= ab::kBones && ab::kGiantBones >= ab::kHorseBones);
+			FTransform Pose[ab::kGiantBones + 1];
 			for (int32 I = 0; I < Count; ++I) { const ab::Frame3 F = B.steed ? B.steed->World(static_cast<ab::HB>(I)) : Own[static_cast<size_t>(I)]; Pose[I + 1] = FTransform(AbTo::Quat(F.m), (AbTo::Vec(F.pos) - Feet) / Def.scale); }
 			D->Skin->SetWorldTransform(FTransform(FQuat::Identity, Feet, FVector(Def.scale)));
 			D->Skin->Pose(MakeArrayView(Pose, Count + 1));

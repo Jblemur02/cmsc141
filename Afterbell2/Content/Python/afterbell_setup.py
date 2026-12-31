@@ -516,9 +516,16 @@ def flesh():
 
 
 def people():
-    """Skin pictures and the surfaces of every modelled body, as listed in Import/People/people.json."""
+    """Skin pictures and the surfaces of every modelled body, as listed in Import/People/people.json. A guardian of the far shore has a row of its own beside it, with the surfaces that only he wears."""
     with open(content("Afterbell", "Import", "People", "people.json")) as note:
         book = json.load(note)
+    rows = content("Afterbell", "Import", "People", "rows")
+    for name in sorted(os.listdir(rows)):
+        with open(os.path.join(rows, name)) as note:
+            row = json.load(note)
+        if "fabric" in row:
+            book["looks"][name[:-len(".json")]] = row
+            book["fabric"].update(row["fabric"])
     files = {}
     for name, row in book["looks"].items():
         files.update({"T_Skin_%s_%s" % (name, kind): "" for kind in "CNM"} if row["skin"] else {})
