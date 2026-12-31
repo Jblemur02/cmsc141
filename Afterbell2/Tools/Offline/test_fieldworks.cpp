@@ -123,7 +123,7 @@ static void Shore(Rig& r)
 {
 	int count[kMarkKinds] = {};
 	std::string names;
-	for (const WorkMark& m : r.world.marks) { if (m.field.empty() && m.id[1] != '-') { ++count[static_cast<int>(m.kind)]; } }
+	for (const WorkMark& m : r.world.marks) { if (m.field.empty() && m.id[1] != '-' && m.pos.y < kFarShore) { ++count[static_cast<int>(m.kind)]; } }
 	const int fire = count[0] + count[1];
 	std::printf("  first shore: %d bowls, %d creepers, %d switches, %d fords, %d mills, and %d of the other four\n", count[0], count[1], count[2], count[3], count[4], count[5] + count[6] + count[7] + count[8] + count[9]);
 	CHECK(fire >= 2 && count[2] >= 2 && count[3] >= 2 && count[4] >= 2);
