@@ -118,7 +118,7 @@ void HearthLook(Forge& f)
 	for (int i = 0; i < 4; ++i) { const float x = -11.f + 6.5f * static_cast<float>(i); f.Flat(Mat::Lava, {{x, -8.f}, {x + 3.f, -8.f}, {x + 3.f, 8.f}, {x, 8.f}}, 5.f); }
 	for (const float x : {-22.f, 5.f}) { f.Flat(f.metal, {{x, -21.5f}, {x + 4.f, -21.5f}, {x + 4.f, 21.5f}, {x, 21.5f}}, 3.8f); }
 	for (const float y : {-17.f, 11.f}) { f.Flat(f.metal, {{-24.f, y}, {-24.f, y + 6.f}, {-31.f, y + 8.f}, {-31.f, y - 2.f}}, 3.f); }
-	f.Flat(f.metal, {{23.f, -5.f}, {33.f, -5.f}, {33.f, -7.f}, {36.f, -7.f}, {36.f, 7.f}, {33.f, 7.f}, {33.f, 5.f}, {23.f, 5.f}}, 3.f);
+	f.Flat(f.metal, {{23.f, -5.f}, {38.f, -5.f}, {38.f, -8.f}, {42.f, -8.f}, {42.f, 8.f}, {38.f, 8.f}, {38.f, 5.f}, {23.f, 5.f}}, 3.f);
 	f.Knob(f.trim, {0.f, 15.5f, 3.f}, 2.2f);
 }
 

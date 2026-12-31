@@ -220,13 +220,18 @@ void MirageParry(MeleeCall& c)
 }
 void MirageLook(Forge& f)
 {
-	// A small sun: a polished boss, a dark ring and twelve rays.
+	// A sun half over the horizon: a polished half disc, seven rays, and the flat bar he holds it by. From afar nobody can say how high it stands.
 	const float r = f.Reach();
-	f.Dish(f.metal, 0.f, 0.f, r * 0.42f, 6.f);
-	f.Hoop(f.wood, 0.f, 0.f, r * 0.55f, 3.f);
-	f.Hoop(f.metal, 0.f, 0.f, r * 0.70f, 2.4f);
-	f.Teeth(f.trim, 0.f, 0.f, r * 0.70f, 12, r * 0.30f);
-	f.Knob(Mat::Mirror, {0.f, 0.f, 6.f}, 4.f);
+	const auto Half = [](float out, float foot) { std::vector<Vec2> o; for (int i = 0; i <= 14; ++i) { const float a = kPi * static_cast<float>(i) / 14.f; o.push_back({foot + out * std::sin(a), -out * std::cos(a)}); } return o; };
+	f.Flat(f.metal, Half(r * 0.62f, 0.f), 3.2f);
+	f.Flat(Mat::Mirror, Half(r * 0.44f, 2.f), 4.6f);
+	f.Flat(f.wood, {{-r * 0.16f, -r * 1.02f}, {0.f, -r * 1.02f}, {0.f, r * 1.02f}, {-r * 0.16f, r * 1.02f}}, 3.6f);
+	for (int i = 0; i < 7; ++i)
+	{
+		const float a = kPi * (0.09f + 0.82f * static_cast<float>(i) / 6.f), in = r * 0.66f, out = r * (i % 2 ? 0.92f : 1.06f), c = -std::cos(a), n = std::sin(a), half = 2.3f;
+		f.Flat(f.trim, {{in * n + half * c, in * c - half * n}, {out * n, out * c}, {in * n - half * c, in * c + half * n}}, 2.4f);
+	}
+	for (const float y : {-0.82f, 0.82f}) { f.Knob(f.trim, {-r * 0.08f, r * y, 2.f}, 2.4f); }
 }
 
 // ---- Sandglass: a clean dodge returns Ren to his last footprint on command ----
