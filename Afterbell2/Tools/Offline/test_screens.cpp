@@ -169,9 +169,9 @@ static void StoryPages(Desk& d)
 			const auto Look = [&](const char* what) { const int out = d.Outside(true), on = Clash(d, true); CHECKM(out == 0 && on == 0, "%s at aspect %.2f, text %.1f: %d outside, %d on each other", what, static_cast<double>(a), static_cast<double>(size), out, on); };
 			s.Home(Page::None); s.Open(Page::Journal); d.Idle(); Look("journal");
 			CHECK(d.Shows("The Last Ferry") && d.Shows("Chapter 4 of 6"));
-			// Down through all of it with the keys. Every quest that is open comes by, and so does the fold of every land with something done.
+			// Down through all of it with the keys. Every quest that is open comes by, and so does the fold of every land with something done. From fold to fold no word changes, and there may be one for each land.
 			std::set<std::string> seen; std::string last; int still = 0;
-			for (int i = 0; i < 90 && still < 3; ++i)
+			for (int i = 0; i < 180 && still < 14; ++i)
 			{
 				for (const std::string& l : s.Labels()) { seen.insert(l); }
 				if (i % 9 == 4) { Look("journal on the way down"); }
