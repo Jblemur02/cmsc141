@@ -90,7 +90,7 @@ bool Duel::RiposteStart(const HeroInput& in)
 	Strike blow;
 	blow.t0 = std::max(0.15f, span + 0.05f); blow.t1 = blow.t0 + 0.07f;
 	for (const Strike& s : w.light[0].strikes) { const float times = s.shape == Shape::Shot ? static_cast<float>(std::max(s.shots, 1)) : 1.f; blow.damage += s.damage * times; blow.guard += s.guard * times; }
-	blow.guard *= Tune().riposteGuard; blow.push = 360.f;
+	blow.guard *= Tune().riposteGuard; blow.push = 240.f;
 	Move m = w.light[0];
 	m.id = quick ? "return_stroke" : "riposte"; m.clip = Manner(w); m.cue = Cue::None; m.lunge = 0.f;
 	blow.reach = kStand + hero.radius + foe->radius * 2.f + 60.f;
@@ -100,6 +100,7 @@ bool Duel::RiposteStart(const HeroInput& in)
 	m.strikes = {blow};
 
 	const int id = foe->id;
+	const float bite = RiposteBite(*foe);
 	HeroEnter(Act::Attack, m.total);
 	hero.custom = m; hero.mv = &hero.custom;
 	hero.heavyMove = hero.finisherMove = hero.furrow = finisherLanded = false;
@@ -114,9 +115,11 @@ bool Duel::RiposteStart(const HeroInput& in)
 	if (hero.act != Act::Attack) { HeroEnter(Act::Attack, m.total); hero.countering = true; }
 	if (!hero.custom.strikes.empty())
 	{
-		const Strike& more = hero.custom.strikes[0];
-		m.strikes[0].damage = std::max(blow.damage, more.damage);
-		m.strikes[0].flags = more.flags & (SF_Fire | SF_Frost | SF_Wind);
+		// What the signature puts on top counts like in any answer to a parry, and in one blow. Only the weapon's own share is multiplied.
+		float all = 0.f;
+		for (const Strike& s : hero.custom.strikes) { if (s.shape != Shape::Shot) { all += s.damage; } }
+		m.strikes[0].damage += std::max(0.f, all - blow.damage) * 1.25f / bite;
+		m.strikes[0].flags = hero.custom.strikes[0].flags & (SF_Fire | SF_Frost | SF_Wind);
 	}
 	m.id = hero.custom.id;
 	hero.custom = m; hero.mv = &hero.custom; hero.hold = m.total;
