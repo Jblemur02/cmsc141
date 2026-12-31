@@ -43,7 +43,7 @@ void WickTick(RangedCall& c)
 		bool lit = false;
 		for (const GroundMark& m : c.duel.marks) { lit = lit || (m.arm == c.weapon && m.kind == kBeacon && Passed(s, m.a, 170.f, c.dt) < m.wide + 25.f); }
 		WorldThing flame;
-		if (!lit && c.Ask("flame", s.pos, 110.f, flame)) { lit = true; c.Mem().foe = flame.id; }
+		if (!lit && c.Ask("flame", s.pos, 110.f, flame) && flame.on) { lit = true; c.Mem().foe = flame.id; }
 		if (!lit) { return; }
 		s.mark |= kLit;
 		c.Play("fire", s.pos, 1.5f);

@@ -62,7 +62,7 @@ void TongueHit(MeleeCall& c)
 void TongueCut(MeleeCall& c)
 {
 	WorldThing t;
-	if (!In(c, "furnace_long") && c.Ask("flame", c.Ren().pos + c.dir * 280.f, 160.f, t) && c.Use(t, c.dir)) { TongueArm(c); }
+	if (!In(c, "furnace_long") && c.Ask("flame", c.Ren().pos + c.dir * 280.f, 160.f, t) && t.on && c.Use(t, c.dir)) { TongueArm(c); }
 }
 void TongueSwing(MeleeCall& c)
 {

@@ -45,6 +45,7 @@ struct WorldThing
 	int id = -1;
 	Vec3 pos, dir;                   // where it is, and where it points or flows
 	float radius = 60.f;
+	bool on = true;                  // a flame that burns, a boat that floats. False for one that a weapon could still wake
 };
 /** The one question a weapon can put to the world. */
 struct ThingAsk

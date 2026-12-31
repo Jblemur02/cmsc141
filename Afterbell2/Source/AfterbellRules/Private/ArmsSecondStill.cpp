@@ -234,7 +234,7 @@ void WrightHold(MeleeCall& c)
 	if (!c.heavy || c.Ren().act != Act::Charge) { return; }
 	WorldThing boat;
 	const Fighter* f = c.Nearest(c.Ren().pos, 340.f);
-	if ((f && f->aware && SignCall::Movable(*f)) || c.Ask("skiff", Ahead(c, 200.f), 420.f, boat)) { c.Arm(0.25f); }
+	if ((f && f->aware && SignCall::Movable(*f)) || c.Ask("raft", Ahead(c, 200.f), 420.f, boat)) { c.Arm(0.25f); }
 }
 /** To the side he leans to. Without a lean it goes where the oar goes. */
 Vec3 WrightSide(const MeleeCall& c) { const Vec3 right = YawRight(c.Ren().yaw); return right * (Dot(c.in.move, right) > 0.15f ? 1.f : -1.f); }
@@ -268,7 +268,7 @@ void WrightTick(MeleeCall& c)
 void WrightCut(MeleeCall& c)
 {
 	WorldThing boat;
-	if (c.heavy && c.Ask("skiff", Ahead(c, 200.f), 420.f, boat) && c.Use(boat, WrightSide(c))) { Done(c, boat.pos + Vec3(0.f, 0.f, 40.f)); }
+	if (c.heavy && c.Ask("raft", Ahead(c, 200.f), 420.f, boat) && c.Use(boat, WrightSide(c))) { Done(c, boat.pos + Vec3(0.f, 0.f, 40.f)); }
 }
 void WrightLook(Forge& f)
 {
@@ -404,7 +404,7 @@ void ArmsStill(ArmBook& b)
 	}
 	{
 		ArmSheet& s = b.Of(Weapon::Boatwright);
-		s.sign.hold = WrightHold; s.sign.hit = WrightHit; s.sign.tick = WrightTick; s.sign.cut = WrightCut; s.sign.asks = "skiff";
+		s.sign.hold = WrightHold; s.sign.hit = WrightHit; s.sign.tick = WrightTick; s.sign.cut = WrightCut; s.sign.asks = "raft";
 		s.look = WrightLook;
 		s.accent.own = true;
 		s.accent.trail = {1.6f, 2.0f, 2.2f}; s.accent.broad = 0.82f; s.accent.linger = 0.24f; s.accent.shed = Shed::Drops;

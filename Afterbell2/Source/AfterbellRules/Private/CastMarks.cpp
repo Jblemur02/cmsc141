@@ -70,6 +70,7 @@ void Cast::Fieldworks(const Game& g)
 		const float grow = Clamp01(0.35f + e.t / 0.18f), dip = Clamp01((e.t - 7.4f) / 0.6f);
 		Show(kMarkKey + 20000 + e.mark * 64 + static_cast<int>(Dist2D(e.pos, m.pos) / 192.f), e.cracked ? Piece::IceCracked : Piece::IceSlab, e.pos + Vec3(0.f, 0.f, e.cracked ? 1.2f * std::sin(clock * 17.f + e.pos.x) - 7.f * dip : 0.f), {0.f, e.yaw, 0.f}, {grow, grow, 1.f}, true);
 	}
+	for (size_t i = 0; i < g.footholds.size(); ++i) { const Game::Foothold& f = g.footholds[i]; Show(kMarkKey + 9000 + static_cast<int>(i), f.left < 2.f ? Piece::IceCracked : Piece::IceSlab, f.pos, {0.f, f.yaw, 0.f}, {0.4f, 0.4f, 1.f}, true); }
 
 	for (const Prop& p : g.duel.props)
 	{

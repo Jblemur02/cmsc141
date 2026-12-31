@@ -25,6 +25,7 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 	duel.Reset(0xA57E2u);
 	stride.Bind(&book, p);
 	duel.gear = &prog.wardrobe; duel.quiver = &prog.quiver;
+	hands.g = this; duel.things = &hands;
 	live.assign(w->encounters.size(), {});
 	posts.assign(w->outposts.size(), {});
 	FindWays();
@@ -41,6 +42,7 @@ bool Game::Setup(World* w, const IWorldProbe* p, std::string_view skillJson, std
 	roads.Plan(*w);
 	PlanKeepers();
 	folk.assign(w->things.size(), {});
+	ArmsReady();
 	MarksReset();
 	return true;
 }
@@ -1511,6 +1513,7 @@ void Game::Tick(float dt, const Pad& pad)
 		People(dt);
 		Keepers(dt);
 		Bosses();
+		ArmsWork(dt);
 		MarksTick(dt);
 		Trials(dt);
 		quests.Tick(dt, stride.pos, duel.InFight(), tideHigh);

@@ -545,6 +545,22 @@ Lie FarLie(float x, float y)
 }
 
 float FarHeight(float x, float y) { Lie l = FarLie(x, y); FarWorks(x, y, l); return l.h; }
+bool FarFlow(float x, float y, Vec3& dir)
+{
+	float best = 18.f;
+	const auto Look = [&](const Stream* p, int n)
+	{
+		for (int i = 0; i + 1 < n; ++i)
+		{
+			const float dx = p[i + 1].x - p[i].x, dy = p[i + 1].y - p[i].y, px = x - p[i].x, py = y - p[i].y, t = Clamp01((px * dx + py * dy) / (dx * dx + dy * dy));
+			const float ex = px - dx * t, ey = py - dy * t, d = std::sqrt(ex * ex + ey * ey) - Lerp(p[i].half, p[i + 1].half, t);
+			if (d < best) { best = d; dir = Norm(Vec3(dx, dy, 0.f)); }
+		}
+	};
+	// All four are written down from the spring to the mouth.
+	Look(kRiver, static_cast<int>(std::size(kRiver))); Look(kArmNorth, static_cast<int>(std::size(kArmNorth))); Look(kArmMiddle, static_cast<int>(std::size(kArmMiddle))); Look(kArmSouth, static_cast<int>(std::size(kArmSouth)));
+	return best < 18.f;
+}
 float FarWater(float x, float y) { Lie l = FarLie(x, y); FarWorks(x, y, l); return l.water; }
 Mat FarGround(float x, float y, float z, float up)
 {

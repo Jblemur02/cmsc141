@@ -109,7 +109,7 @@ const RangedSign& Sign(Weapon w)
 	static const RangedSign none;
 	return w >= Weapon::Count || w == Muted() || !IsRanged(w) ? none : SheetOf(w).shot;
 }
-std::vector<std::string>& WorldTags() { static std::vector<std::string> all; return all; }
+std::vector<std::string>& WorldTags() { static std::vector<std::string> all = ThingsKnown(); return all; }
 
 Cover CoverOf(Weapon w)
 {
@@ -175,7 +175,7 @@ std::string WeaponList()
 			const ArmEntry& a = GetArm(w);
 			const Cover c = CoverOf(w);
 			s += std::string("| ") + a.name + " | " + a.family + " | " + GetRegion(a.region).name + " | " + a.source + " | " + a.signature + " | " + states[static_cast<int>(c.state)];
-			s += std::string(" | ") + c.asks + " | " + (c.look ? "own" : "family") + " | " + (c.accent ? "own" : "region") + " | " + (c.trial ? "own" : "family") + " |\n";
+			s += std::string(" | ") + c.asks + (c.known ? "" : " (not yet)") + " | " + (c.look ? "own" : "family") + " | " + (c.accent ? "own" : "region") + " | " + (c.trial ? "own" : "family") + " |\n";
 		}
 	};
 	std::vector<Weapon> first, core;

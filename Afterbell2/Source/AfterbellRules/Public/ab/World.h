@@ -160,6 +160,8 @@ public:
 	float MeshHeight(float x, float y) const;
 	static Mat GroundMat(float x, float y, float z, float up);
 	static float WaterAt(float x, float y);
+	/** Which way a river runs here. False away from every river; whether there is water at this height is for the caller to ask. */
+	static bool Flow(const Vec3& p, Vec3& dir);
 	/** How much of the tide reaches a place, 0..1: the harbor on the first shore and the salt pans on the second. The water material uses the same formula. */
 	static float TideShare(float x, float y) { return std::max(Clamp01((kTideEdge - x) / kTideFade), Clamp01((y - kCoveEast) / kTideFade) * Clamp01((x - kCoveNorth) / kTideFade)); }
 	static Region RegionAt(const Vec3& p);

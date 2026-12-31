@@ -70,9 +70,9 @@ void Game::Garrison(float dt)
 		if (d > o.radius + 9000.f && aware == 0) { duel.ClearFoes(id); p = Post(); continue; }
 
 		// The alarm. Somebody has to reach the rope, and has to stay there. A shot in the hills is reason enough.
-		p.scare = std::max(0.f, p.scare - dt);
+		p.scare = std::max(0.f, p.scare - dt); p.still = std::max(0.f, p.still - dt);
 		const bool scared = p.scare > 0.f || (runner && runner->errand);
-		if ((aware > 0 || scared) && !p.rang && !p.cut)
+		if ((aware > 0 || scared) && !p.rang && !p.cut && p.still <= 0.f)
 		{
 			if (!runner)
 			{
@@ -117,7 +117,7 @@ void Game::Garrison(float dt)
 			}
 		}
 		else if (runner) { runner->errand = false; p.runner = -1; }
-		if ((aware == 0 && !scared) || p.cut) { p.toll = std::max(0.f, p.toll - dt); }
+		if ((aware == 0 && !scared) || p.cut || p.still > 0.f) { p.toll = std::max(0.f, p.toll - dt); }
 
 		// One party answers, once.
 		if (p.relief > 0.f && (p.relief -= dt) <= 0.f && !o.road.empty())

@@ -20,6 +20,7 @@ constexpr float kDropHead = 106.2f, kDropLip = 66.6f; // the ground at the head 
 float FarHeight(float x, float y);
 /** Level of standing water there. The sea is zero. */
 float FarWater(float x, float y);
+bool FarFlow(float x, float y, Vec3& dir);
 Mat FarGround(float x, float y, float z, float up);
 /** Which far region a place belongs to, by the shape of the land. */
 Region FarRegion(float x, float y);

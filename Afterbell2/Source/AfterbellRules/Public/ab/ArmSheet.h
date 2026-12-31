@@ -72,7 +72,9 @@ struct Cover
 	bool Works() const { return state == State::Transforms || state == State::Real; }
 };
 AFTERBELLRULES_API Cover CoverOf(Weapon w);
-/** The tags that the world answers. Whoever builds cranks and skiffs adds them here and sets Duel::things. Empty until then. */
+/** What the game answers for, in GameArms.cpp. */
+std::vector<std::string> ThingsKnown();
+/** The tags that the world answers. Whoever builds another kind of thing adds it here. */
 AFTERBELLRULES_API std::vector<std::string>& WorldTags();
 /** One plain sentence for the weapon page. Empty when the signature simply works. */
 AFTERBELLRULES_API const char* SignNote(Weapon w);
