@@ -377,7 +377,7 @@ void QuestLog::Befriended(const std::string& mount)
 	for (const QuestDef& d : defs)
 	{
 		const QuestStep* s = Now(d);
-		if (s && s->goal == Goal::Befriend && s->targets[0] == mount) { Advance(d); }
+		if (s && s->goal == Goal::Befriend && !s->targets.empty() && s->targets[0] == mount) { Advance(d); }
 	}
 }
 void QuestLog::Beaten(Boss) { Settle(); }
@@ -475,6 +475,8 @@ void QuestLog::Apply(World& w) const
 	w.SetLayer(Layer::CityRemembers, prog->ending == Ending::KeepMemories);
 	for (const ChoiceDef& c : choices) { if (const ChoiceSide* side = c.Side(Chosen(c.id))) { for (const Layer l : side->on) { w.SetLayer(l, true); } for (const Layer l : side->off) { w.SetLayer(l, false); } } }
 	w.SetLayer(Layer::FerryGone, prog->ending != Ending::None);
+	for (const FolkSight& l : folk.sights) { w.SetLayer(l.layer, false); }
+	for (const FolkSight& l : folk.sights) { if (Holds(l.when)) { w.SetLayer(l.layer, true); } }
 }
 
 bool QuestLog::Quiet(const std::string& e) const

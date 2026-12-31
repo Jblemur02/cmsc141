@@ -244,7 +244,7 @@ void Cast::Tick(float dt, const Game& g)
 	{
 		const Game::Car& car = g.cars[i];
 		const Carrier& c = g.world->carriers[static_cast<size_t>(car.carrier)];
-		if (Dist2D(car.pos, me) > 160000.f) { continue; } // two dozen lights at most, and a lantern on the river is seen from the hills
+		if (Dist2D(car.pos, me) > 160000.f || !g.world->layers.test(static_cast<size_t>(c.layer))) { continue; } // two dozen lights at most, and a lantern on the river is seen from the hills
 		models.push_back({kGhostKey - 400000 + static_cast<int>(i) * 2, false, static_cast<int>(c.car), car.pos, {0.f, car.yaw, 0.f}, {1.f, 1.f, 1.f}, Veil::None});
 		if (c.rope > 0.f) { models.push_back({kGhostKey - 400000 + static_cast<int>(i) * 2 + 1, false, static_cast<int>(Piece::LiftRope), {car.pos.x, car.pos.y, c.rope}, {}, {1.f, 1.f, std::max(0.05f, (c.rope - car.pos.z - 505.f) / 1000.f)}, Veil::None}); }
 	}

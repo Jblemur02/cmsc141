@@ -398,7 +398,9 @@ void Fights()
 			++out;
 			CHECKM(Dist2D(f.pos, e.pos) < 900.f && f.pos.z > World::WaterAt(f.pos.x, f.pos.y) - 30.f, "%s: a foe stands at %.0f %.0f %.1f", e.id.c_str(), f.pos.x / 100, f.pos.y / 100, f.pos.z / 100);
 		}
-		CHECKM(out == e.foes.size(), "%s sends %zu of %zu", e.id.c_str(), out, e.foes.size());
+		// Those who belong to an errand or a bounty only stand there while it is on. test_east and test_sources meet them.
+		const size_t due = e.quest.empty() && !g.quests.Held(e.id) ? e.foes.size() : 0;
+		CHECKM(out == due, "%s sends %zu of %zu", e.id.c_str(), out, due);
 		if (talk) { std::printf("  %-18s %zu foes at %.0f %.0f\n", e.id.c_str(), out, e.pos.x / 100, e.pos.y / 100); }
 	}
 	CHECKM(met >= 18, "%d fights on the roads", met);
