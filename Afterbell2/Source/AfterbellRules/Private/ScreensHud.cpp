@@ -289,7 +289,7 @@ void Screens::Stirrup(const Game& g)
 	const std::string key = in->gamepad ? "LB and X" : KeyOf(Bind::Mount), name = GetMount(g.steed.Out() ? g.steed.who : g.prog.mount).name;
 	const auto Say = [&](const std::string& text, float y, float a) { const float tw = canvas.Measure(text, 24.f, Face::Bold), kw = canvas.Measure(key, 22.f, Face::Bold) + 24.f, x = w * 0.5f - (tw + kw + 16.f) * 0.5f; canvas.Box(x - 14.f, y - 8.f, tw + kw + 44.f, 46.f * canvas.textScale, kNight.Dim(0.70f * a)); canvas.Box(x, y - 1.f, kw, 32.f * canvas.textScale, kPaper.Dim(a)); canvas.Text(x + kw * 0.5f, y + 2.f, 22.f, key, kNight.Dim(a), Align::Centre, Face::Bold); canvas.Text(x + kw + 16.f, y + 1.f, 24.f, text, kPaper.Dim(a), Align::Left, Face::Bold); };
 	const bool calm = g.phase == Phase::Play && !g.duel.boss.Active() && !g.trial.On() && talk.b.empty() && g.wheel == 0 && g.barter < 0;
-	if (!g.prog.called && calm && !g.duel.InFight()) { Say("Call " + name, 706.f, 1.f); return; }
+	if (!g.prog.called && calm && !g.duel.InFight()) { Say("Call " + name, 985.f, 0.8f); return; }   // low, off his back: it stays until the first call
 	if (g.Riding() && g.book.Has(Ability::StirrupCut) && g.stride.Pace() > 500.f && g.stride.grounded)
 	{
 		// The beat of the lead hoof: the bar closes on it and lights up while a cut would pass the rim of a shield.
