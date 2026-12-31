@@ -71,6 +71,12 @@ struct Tuning
 	float healAmount = 45.f;
 	float halfDrawWindow = 0.090f;
 	float dodgeDistance = 420.f;
+	// The perfect dodge: how soon after the press the blow has to come, what the world does then, and what the answer is worth.
+	float perfectDodge = 0.130f, perfectInvuln = 0.30f, perfectGuard = 0.20f;
+	float lagTime = 0.80f, lagBossTime = 0.50f, lagPace = 0.25f;
+	float answerTime = 1.5f, answerBite = 1.5f;
+	// The roll. A second press this soon after a quick step makes one, and each further one within `rollBreath` is worse.
+	float rollDistance = 620.f, rollTime = 0.62f, rollInvuln = 0.42f, rollRest = 0.15f, rollPress = 0.35f, rollBreath = 1.0f;
 	float bossHealth = 2.2f, bossPosture = 1.6f, bossPause = 0.85f;
 	// Movement.
 	float runSpeed = 560.f, sprintSpeed = 900.f, sprintAccel = 1500.f, jumpSpeed = 640.f, gravity = 1650.f;

@@ -12,6 +12,7 @@ namespace AbTags
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Charge, "State.Act.Charge");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Guard, "State.Act.Guard");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Dodge, "State.Act.Dodge");
+	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Roll, "State.Act.Roll");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Stagger, "State.Act.Stagger");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_GuardBroken, "State.Act.GuardBroken");
 	UE_DEFINE_GAMEPLAY_TAG_STATIC(Act_Heal, "State.Act.Heal");
@@ -53,6 +54,7 @@ namespace AbTags
 		case ab::Act::Charge: return Act_Charge;
 		case ab::Act::Guard: return Act_Guard;
 		case ab::Act::Dodge: return Act_Dodge;
+		case ab::Act::Roll: return Act_Roll;
 		case ab::Act::Stagger: return Act_Stagger;
 		case ab::Act::GuardBroken: return Act_GuardBroken;
 		case ab::Act::Heal: return Act_Heal;

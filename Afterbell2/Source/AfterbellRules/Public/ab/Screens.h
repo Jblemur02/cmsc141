@@ -91,6 +91,8 @@ private:
 	bool Tabs();
 	void Hint(std::string_view text);
 	std::string KeyOf(Bind b) const;
+	std::string Keyed(std::string s) const;
+	void Still(const Game& g);
 	void Take(Game& g);
 
 	void Hud(float dt, Game& g);

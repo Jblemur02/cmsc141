@@ -84,7 +84,9 @@ void Lens::Tick(float dt, const LensInput& in, const IWorldProbe& probe, const V
 
 	const float speed = Smooth(620.f, 900.f, Len2D(in.vel)) * (in.sprinting || aerial ? 1.f : 0.5f);
 	wide = Damp(wide, riding ? 9.f * in.pace * in.pace : speed * T.camSpeedFov, riding ? 2.f : 3.f, dt);
-	fov = (opt.fov + wide * (1.f - aim)) * Lerp(1.f, in.zoom, aim);
+	// It closes in at once and lets go slowly.
+	drawn = Damp(drawn, Smooth(0.f, 0.5f, in.still), in.still > 0.f ? 20.f : 6.f, dt);
+	fov = (opt.fov + wide * (1.f - aim)) * Lerp(1.f, in.zoom, aim) * (1.f - 0.11f * drawn);
 }
 
 bool LockOn::Visible(const Fighter& f, const Vec3& eye, const IWorldProbe& probe)

@@ -52,7 +52,8 @@ const BindDef& GetBind(Bind b)
 		{"mount", "Mount. Hold to choose", "V", "", "Guard and interact together"}, {"element", "Element. Hold to choose", "T", "", "Guard and heavy together"},
 		{"takedown", "Takedown. Hold to spare", "G", "", "Interact at his back, heavy when riding"}, {"lure", "Throw a stone", "B", "", "Guard and lock on together"},
 		{"gear", "Gear", "I", "", "From the pause menu"}, {"ranged", "Ranged weapon", "Z", "", "Guard, then sprint"},
-		{"reload", "Reload, whatever stands near", "N", "", "Interact while aiming"}, {"journal", "Journal", "J", "", "From the pause menu"}};
+		{"reload", "Reload, whatever stands near", "N", "", "Interact while aiming"}, {"journal", "Journal", "J", "", "From the pause menu"},
+		{"roll", "Roll", "LeftAlt", "", "Dodge twice"}};
 	return t[static_cast<int>(b)];
 }
 std::string KeyLabel(const std::string& key)
@@ -163,7 +164,7 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 	out.sprint = on(Bind::Sprint);
 	out.jump = hit(Bind::Jump); out.jumpHeld = on(Bind::Jump);
 	out.slide = hit(Bind::Slide); out.slideHeld = on(Bind::Slide);
-	out.dodge = hit(Bind::Dodge);
+	out.dodge = hit(Bind::Dodge); out.roll = hit(Bind::Roll);
 	out.light = hit(Bind::Light); out.lightHeld = on(Bind::Light);
 	out.heavy = hit(Bind::Heavy); out.heavyHeld = on(Bind::Heavy);
 	out.guard = on(Bind::Guard); out.lock = hit(Bind::Lock);

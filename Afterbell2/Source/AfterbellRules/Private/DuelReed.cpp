@@ -65,7 +65,7 @@ void Duel::ReedInput(float dt, const HeroInput& in)
 	float loud = in.noise;
 	if (loud <= 0.f && Len2D(in.move) > 0.1f) { loud = in.crouched ? 70.f : in.sprinting ? 950.f : 460.f * Len2D(in.move); }
 	if (hero.act == Act::Attack || hero.act == Act::Awaken || hero.act == Act::Cast) { loud = std::max(loud, 1100.f); }
-	if (hero.act == Act::Dodge) { loud = std::max(loud, 800.f); }
+	if (hero.act == Act::Dodge || hero.act == Act::Roll) { loud = std::max(loud, 800.f); }
 	reed.masked = false;
 	for (const Prop& p : props) { reed.masked = reed.masked || (p.kind == PropKind::Rubble && p.life > 0.f && Dist2D(p.pos, hero.pos) < kRubbleNoise); }
 	reed.loud = reed.masked ? 0.f : loud;
@@ -75,7 +75,7 @@ void Duel::ReedInput(float dt, const HeroInput& in)
 /** Stones, baskets and standing cattle take up room. They shove, and they are never a wall: nobody can be shut in by them. */
 void Duel::ReedCrowd()
 {
-	if (hero.warping || reed.riding || hero.act == Act::Dead || hero.act == Act::Dodge) { return; }
+	if (hero.warping || reed.riding || hero.act == Act::Dead || hero.act == Act::Dodge || hero.act == Act::Roll) { return; }
 	for (const Prop& p : props)
 	{
 		const bool solid = (p.kind == PropKind::Rubble && p.open && p.life > 0.4f) || (p.kind == PropKind::Basket && p.alive) || (p.kind == PropKind::Beast && reed.stage != 2);
@@ -880,7 +880,7 @@ void Duel::ReedTick(float dt)
 	for (Prop& p : props)
 	{
 		if (p.kind == PropKind::Ridge) { p.t -= dt; }
-		if (p.kind != PropKind::Omen || p.t <= 0.f || (p.t -= dt) > 0.f) { continue; }
+		if (p.kind != PropKind::Omen || p.t <= 0.f || (p.t -= dt * LagOf(true)) > 0.f) { continue; }
 		p.life = 0.f;
 		if (p.order != 2) { Emit(Ev::Eruption, p.pos, {}, 0, 0, p.radius, p.order ? "arrows" : "thorns"); }
 	}

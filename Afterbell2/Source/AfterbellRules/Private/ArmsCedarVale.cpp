@@ -197,7 +197,7 @@ bool LightBlow(const Fighter& f)
 void AntlerTick(MeleeCall& c)
 {
 	const Fighter* f = c.Nearest(c.Ren().pos, 300.f, [](const Fighter& g) { return LightBlow(g) && SignCall::Winding(g) && g.t > g.mv->FirstHit() - 0.35f; });
-	Gleam(c, f && OffAim(c, f->pos) < 70.f && c.Ren().act != Act::Dodge);
+	Gleam(c, f && OffAim(c, f->pos) < 70.f && c.Ren().act != Act::Dodge && c.Ren().act != Act::Roll);
 }
 /** A turn of the wrists, and he runs on where Ren points: with the stick, or past his right shoulder. */
 void Redirect(MeleeCall& c, Fighter& f)

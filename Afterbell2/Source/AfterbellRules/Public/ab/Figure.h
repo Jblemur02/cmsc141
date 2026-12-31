@@ -240,6 +240,7 @@ private:
 	Stance Rest(const PoseInput& in, const FigureDef& d) const;
 	void Strike(Stance& s, const PoseInput& in, const FigureDef& d) const;
 	void More(float dt, const PoseInput& in, const FigureDef& d);
+	void Bear(const FigureDef& d);
 	void Fall(float dt, const PoseInput& in, const FigureDef& d, const IWorldProbe* probe);
 	void Drag(float dt, const PoseInput& in, const FigureDef& d);
 	void Swing(float dt, const PoseInput& in, const FigureDef& d);

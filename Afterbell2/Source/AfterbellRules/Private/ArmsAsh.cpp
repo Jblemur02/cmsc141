@@ -297,7 +297,7 @@ void Puff(MeleeCall& c, const Vec3& from, const Vec3& to)
 }
 /** A step back draws a curtain of smoke after him, all the way. */
 bool NeedleDodge(MeleeCall& c) { if (c.back && !c.in.airborne) { Puff(c, c.Ren().pos, c.Ren().pos + c.dir * 400.f); } return false; }
-void NeedleEvade(MeleeCall& c) { Puff(c, c.Ren().pos, c.Ren().pos + Norm(Flat(c.Ren().push), YawDir(c.Ren().yaw) * -1.f) * 160.f); }
+void NeedleEvade(MeleeCall& c) { Puff(c, c.Ren().pos, c.Ren().pos + Norm(Flat(c.Ren().push + c.Ren().vel), YawDir(c.Ren().yaw) * -1.f) * 160.f); }
 void NeedleTick(MeleeCall& c) { Gleam(c, !c.in.airborne && !c.in.mounted && InSmoke(c)); }
 /** The lunge comes out of it, and everybody goes on watching the man who is still standing there. */
 void NeedleSwing(MeleeCall& c)

@@ -24,6 +24,7 @@ struct LensInput
 	float pace = 0.f;                // 0 standing to 1 at a full gallop, only while riding
 	float aim = 0.f;                 // 0..1, a ranged weapon on its way to the shoulder
 	float zoom = 1.f;                // of the field of view, once it is there
+	float still = 0.f;               // 1 just after a perfect dodge, while everybody else is slow
 	bool left = false;               // the shoulder to look over
 };
 
@@ -33,6 +34,7 @@ class AFTERBELLRULES_API Lens
 public:
 	float yaw = 90.f, pitch = -8.f;
 	float distance = 420.f, fov = 62.f;
+	float drawn = 0.f;               // how far it has closed in for that
 	Vec3 pivot, eye;
 	float trauma = 0.f, saddle = 0.f;              // 0..1, squared into shake
 	float aim = 0.f, shoulder = 1.f;               // how near it has come, and the side it looks past: -1 left, 1 right

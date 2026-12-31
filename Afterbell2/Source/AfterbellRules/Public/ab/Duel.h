@@ -39,7 +39,8 @@ enum class Act : uint8_t
 	Free, Attack, Charge, Guard, Dodge, Stagger, GuardBroken, Heal, Cast, Pincer, Awaken, Sheathe, Rush, Reel,
 	Lifted, Suspended, Exposed, Dead, Dormant,
 	Slay, Held,                      // a hero's takedown, and the foe in her hands
-	Aim, Reload                      // a ranged weapon at the shoulder, and one being loaded
+	Aim, Reload,                     // a ranged weapon at the shoulder, and one being loaded
+	Roll                             // over the shoulder and out of the way
 };
 
 /** What an unaware foe is thinking. Once `aware` is set it hunts, and this rests at Calm. */
@@ -60,7 +61,8 @@ enum class Ev : uint8_t
 	Omen, Thunder, Bang,             // a sign of who is coming, the sky, and a gun
 	Nock, Loose, Report, Stick, Load, Dry, Pick, Infuse,
 	Raise, Bound, Snap, Worked, Thaw, // a wall comes up, a thread ties and lets go, a mark answers, ice cracks (b 0) and melts (b 1)
-	Sign                             // a weapon's own art: a is the weapon, b a Beat, see SignState.h
+	Sign,                            // a weapon's own art: a is the weapon, b a Beat, see SignState.h
+	PerfectDodge, Tumble, Answer     // slipped at the last moment (at the place he left), a roll (b: how many before it), and the hit that pays it back
 };
 struct Event
 {
@@ -214,7 +216,7 @@ struct HeroInput
 	float aimYaw = 0.f, aimPitch = 0.f;
 	Vec3 aimPoint;                   // surface under the reticle
 	bool light = false, lightHeld = false, heavy = false, heavyHeld = false;
-	bool guard = false, guardHeld = false, dodge = false, echo = false, echoHeld = false;
+	bool guard = false, guardHeld = false, dodge = false, roll = false, echo = false, echoHeld = false;
 	bool awaken = false, swap = false, sheathe = false, heal = false, cast = false;
 	bool castOther = false;          // with `cast`: the second form of the element
 	int art = -1;                    // equipped slot 0..3
@@ -284,6 +286,17 @@ struct Hero
 	float warpT = 0.f, warpSpan = 0.f, warpArc = 0.f;
 	float control = 1.f;             // share of locomotion input the host should allow
 	bool lastCrossingUsed = false;
+	// The dodges he pressed himself, in DuelDodge.cpp.
+	float clean = 0.f;               // seconds left in which a blow that would have landed makes this one perfect
+	Vec3 left, tumble{1.f, 0.f, 0.f}; // where he stood when it began, and the way he rolls
+	uint64_t slipped = 0;            // the blow or volley of the last perfect one, which counts once
+	bool loose = false;              // and after that one anything may follow at once
+	float answer = 0.f;              // seconds in which his next hit pays it back
+	uint64_t answered = 0;           // the strike that did
+	float sinceStep = 9.f, sinceRoll = 9.f; // since a quick step began, and since a roll was over
+	int rolls = 0;                   // rolls just before this one, up to 2
+	/** So far through a dodge that something else may begin. */
+	bool Past(float after) const { return (act == Act::Dodge && (t > after || loose)) || (act == Act::Roll && loose); }
 	Weapon ranged = Weapon::Count;   // the third slot
 	bool drawn = false;              // and whether it is in her hands
 	AimState aim;
@@ -447,6 +460,11 @@ public:
 	void Step(float dt, const HeroInput& in);
 	/** Multiplier for host motion during hit stop. */
 	float MotionScale() const { return hitStop > 0.f ? 0.06f : 1.f; }
+	/** How fast time goes for this foe and all that belongs to him. Below 1 after a perfect dodge. Ren is never slowed. */
+	float Lag(const Fighter& f) const { return LagOf(f.IsBoss()); }
+	float LagOf(bool guardian) const { return Lerp(1.f, Tune().lagPace, Smooth(0.f, 0.08f, guardian ? lagBoss : lag)); }
+	/** 1 just after a perfect dodge, 0 once everybody moves as usual. */
+	float LagLeft() const { return Clamp01(lag / std::max(Tune().lagTime, 0.01f)); }
 	float Now() const { return clock; }
 	int PickTarget(const Vec3& from, float yaw, float range, int skip = -1) const;
 	float HeroMoveReach() const;
@@ -537,6 +555,20 @@ private:
 	bool HeroBegin(const Move& m, const HeroInput& in, bool heavy, bool finisher, float power = 1.f, float rate = 1.f);
 	void HeroStrikes(float t0, float t1);
 	void HeroDodge(const HeroInput& in);
+	// DuelDodge.cpp: the roll, and dodging at the last moment.
+	void HeroRoll(const HeroInput& in, bool second);
+	void RollTick(float dt);
+	void LeaveShape();
+	bool Ghosting() const { return hero.clean > 0.f && hero.invuln > 0.f && hero.act != Act::Dead && !invincible; }
+	void Slipped(const Strike& s, const Vec3& dir, Fighter* by, Shot* shot);
+	float ShotLag(const Shot& s) const;
+	float AnswerBite(uint64_t blow) const { return hero.answer > 0.f || (blow != 0 && hero.answered == blow) ? Tune().answerBite : 1.f; }
+	void Answered(uint64_t blow, const Vec3& at, const Vec3& dir, int foe);
+	bool Struck(uint64_t blow) const { return std::find(heroHitBy, heroHitBy + 6, blow) != heroHitBy + 6; }
+	void Mark(uint64_t blow) { if (!Struck(blow)) { heroHitBy[heroHitNext] = blow; heroHitNext = (heroHitNext + 1) % 6; } }
+	float lag = 0.f, lagBoss = 0.f;  // seconds left of it, for ordinary foes and for a guardian
+	int tumble = 0;                  // the dodge that waits is a roll: 1 a second press or a sprint, 2 the key of its own
+	int passed = -1;                 // the shot that went through the place he had left
 	bool Pincer(const HeroInput& in);
 	void StartAwaken();
 	void EndAwaken(bool chorus);
@@ -668,7 +700,9 @@ private:
 	Vec3 aim_point, input_move;
 	bool pincerFirst = false;
 	int parryArm = 0;
-	uint64_t heroHitBy = 0, heroHitBy2 = 0;
+	uint64_t heroHitBy[6] = {};         // the last blows that reached him. Several foes can strike at once, and slowly
+	int heroHitNext = 0;
+	uint64_t blowNow = 0;               // the one that is reaching him at this moment
 	bool hidingHero = false;
 	Weapon striking = Weapon::Count;    // the weapon of the shot that is landing
 	float rangedWant = 0.f, reloadWant = 0.f;

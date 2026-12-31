@@ -456,6 +456,9 @@ void Game::Drain()
 		case Ev::HeroHit: lens.Shake(Clamp(e.v / 60.f, 0.2f, 0.6f)); break;
 		case Ev::Hit: lens.Shake(0.10f); break;
 		case Ev::Parry: lens.Shake(0.22f); break;
+		case Ev::PerfectDodge: lens.Shake(0.12f); break;
+		case Ev::Answer: lens.Shake(0.26f); break;
+		case Ev::Tumble: if (hush <= 0.f) { duel.noises.push_back({e.pos, 480.f * prog.wardrobe.Loudness() * (1.f - Perk(PerkKind::SoftLanding)) * Muffle()}); } break;
 		case Ev::GuardBreak: lens.Shake(0.45f); break;
 		case Ev::Eruption: lens.Shake(0.5f); break;
 		case Ev::Art: if (e.a == ArtIndex(Ability::Lantern)) { lanternT = 12.f; } break;
@@ -609,11 +612,12 @@ void Game::Bodies()
 /** Foes share one simple mover in every host, so fights play the same in tests and in the engine. */
 void Game::MoveFoes(float dt)
 {
-	const float s = duel.MotionScale() * dt;
+	const float all = duel.MotionScale() * dt;
 	Hero& h = duel.hero;
 	brush = {};
 	for (Fighter& f : duel.foes)
 	{
+		const float s = all * duel.Lag(f);
 		f.warped = false;
 		if (f.act == Act::Dead || f.kind == Foe::Dummy || f.kind == Foe::Singer) { continue; }
 		const bool lifted = f.act == Act::Lifted || f.act == Act::Suspended;
@@ -1460,7 +1464,7 @@ void Game::Tick(float dt, const Pad& pad)
 	si.move = dead ? Vec3() : pad.move; si.aimYaw = lens.yaw; si.aimPitch = lens.pitch;
 	si.sprint = pad.sprint; si.jump = pad.jump; si.jumpHeld = pad.jumpHeld; si.drop = pad.slide; si.dropHeld = pad.slideHeld; si.guardHeld = pad.guard;
 	const bool air = stride.Airborne();
-	si.dash = pad.dodge && (air || riding);
+	si.dash = (pad.dodge && (air || riding)) || (pad.roll && air);
 	si.hook = pad.echo && air && !lockIn && book.Has(Ability::SkyHook);
 	si.control = dead ? 0.f : riding ? 1.f : hero.control;
 	si.crowd = crowd * (pad.sprint ? 1.75f : 1.f);
@@ -1524,10 +1528,10 @@ void Game::Tick(float dt, const Pad& pad)
 	const RayHit aim = probe->Ray(lens.eye + lens.Forward() * (lens.distance + 40.f), lens.eye + lens.Forward() * 6000.f);
 	hi.aimPoint = aim.hit ? aim.pos : stride.pos + YawDir(lens.yaw) * 900.f;
 	const bool owned = stride.Busy();
-	if (load >= 0 && (dead || riding || owned || pad.light || pad.heavy || pad.dodge || pad.guard || pad.cast || pad.echo)) { PutDown(); }
+	if (load >= 0 && (dead || riding || owned || pad.light || pad.heavy || pad.dodge || pad.roll || pad.guard || pad.cast || pad.echo)) { PutDown(); }
 	if (!dead && !owned && !choosing)
 	{
-		hi.light = pad.light; hi.heavy = pad.heavy; hi.dodge = pad.dodge && !air && !riding; hi.cast = pad.cast; hi.castOther = pad.castOther; hi.echo = pad.echo && !si.hook; hi.awaken = pad.awaken; hi.swap = pad.swap; hi.sheathe = pad.sheathe; hi.heal = pad.heal; hi.art = pad.art;
+		hi.light = pad.light; hi.heavy = pad.heavy; hi.dodge = pad.dodge && !air && !riding; hi.roll = pad.roll && !air && !riding; hi.cast = pad.cast; hi.castOther = pad.castOther; hi.echo = pad.echo && !si.hook; hi.awaken = pad.awaken; hi.swap = pad.swap; hi.sheathe = pad.sheathe; hi.heal = pad.heal; hi.art = pad.art;
 		hi.guard = pad.guard; hi.guardHeld = pad.guard; hi.lightHeld = pad.lightHeld; hi.heavyHeld = pad.heavyHeld; hi.echoHeld = pad.echoHeld;
 	}
 	hi.lock = lock.id;
@@ -1573,6 +1577,7 @@ void Game::Tick(float dt, const Pad& pad)
 	if (hero.act != Act::Free && !owned && !stride.Riding()) { stride.yaw = hero.yaw; }
 	Stand(dt);
 	MoveFoes(dt);
+	Tumble();
 	Bodies();
 	Steeds(dt);
 	GearTick(dt);
@@ -1591,6 +1596,7 @@ void Game::Tick(float dt, const Pad& pad)
 		MarksTick(dt);
 		Trials(dt);
 		Story(dt);
+		Lesson();
 		quests.Tick(dt, stride.pos, duel.InFight(), tideHigh);
 		if (quests.changed) { quests.changed = false; ApplyWorld(); wantSave = true; }
 		if (!quests.finished.empty()) { Gifts(); }
@@ -1613,7 +1619,7 @@ void Game::Tick(float dt, const Pad& pad)
 	LensInput li;
 	li.feet = stride.pos; li.vel = stride.vel; li.turn = pad.turn; li.look = pad.look; li.gait = stride.gait; li.sprinting = pad.sprint; li.grounded = stride.grounded;
 	li.pace = stride.Riding() ? Clamp01(stride.Pace() / 1900.f) : 0.f;
-	li.crouched = stride.crouched;
+	li.crouched = stride.crouched; li.still = duel.LagLeft();
 	li.hasHold = stride.hasHold; li.hold = stride.ledge; li.target = duel.Find(lock.id);
 	Frame(pad, li);
 	lens.Tick(dt, li, *probe, view);

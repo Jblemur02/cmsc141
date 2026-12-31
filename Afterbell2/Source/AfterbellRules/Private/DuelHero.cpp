@@ -106,6 +106,9 @@ void Duel::HeroEnter(Act a, float hold)
 	hero.hold = hold;
 	hero.mv = nullptr;
 	if (a != Act::Attack) { hero.countering = false; plunging = false; }
+	// Whoever strikes out of a perfect dodge does not go on sliding away from the man he strikes.
+	if (hero.loose && a != Act::Free && a != Act::Dodge && a != Act::Roll) { hero.push = hero.push * 0.25f; }
+	hero.loose = false;
 }
 
 bool Duel::HeroBegin(const Move& m, const HeroInput& in, bool heavy, bool finisher, float power, float rate)
@@ -148,6 +151,7 @@ void Duel::HeroDodge(const HeroInput& in)
 	}
 	const bool afterSlash = hero.combo > 0 && hero.comboT < 0.6f, aiming = hero.act == Act::Aim;
 	float dash = 1.f, grace = 0.f;
+	hero.clean = Tune().perfectDodge; hero.left = hero.pos; hero.sinceStep = 0.f;
 	if (SignRun::Dodge(*this, in, dir, dash, grace)) { return; }
 	HeroEnter(Act::Dodge, 0.42f);
 	hero.push = dir * (Tune().dodgeDistance / 0.28f * dash);
@@ -155,12 +159,7 @@ void Duel::HeroDodge(const HeroInput& in)
 	hero.sinceDodge = 0.f;
 	hero.custom.id = side && afterSlash ? "side" : "";
 	if (IsRanged(hero.Current())) { RangedDodge(in, side, aiming); }
-	if (Has(Ability::MuteStep)) { AddProp(PropKind::Decoy, hero.pos, 34.f, 180.f, 1.f, 1.3f, 1); Emit(Ev::EchoSpawn, hero.pos, YawDir(hero.yaw), -1); }
-	if (hero.Awake(Weapon::ShardRapier))
-	{
-		prismDecoy = AddProp(PropKind::Decoy, hero.pos, 34.f, 180.f, 1.f, 3.0f, 2);
-		Emit(Ev::EchoSpawn, hero.pos, YawDir(hero.yaw), -1);
-	}
+	LeaveShape();
 }
 
 bool Duel::Pincer(const HeroInput& in)
@@ -329,7 +328,11 @@ void Duel::HeroStrikes(float t0, float t1)
 			const bool fresh = SignRun::Strike(*this, f, blow, dmg, static_cast<int>(i));
 			if (hero.serial != swing) { return; }     // the signature has begun another swing
 			if (!fresh) { continue; }
-			const bool landed = HurtFoe(f, blow, hero.pos, hero.serial, static_cast<int>(i), false, dmg, 1.f);
+			const uint64_t mine = (static_cast<uint64_t>(swing) << 6) | static_cast<uint64_t>(i);
+			const float bite = AnswerBite(mine);
+			const Vec3 there = f.pos;
+			const bool landed = HurtFoe(f, blow, hero.pos, hero.serial, static_cast<int>(i), false, dmg * bite, bite);
+			if (landed) { Answered(mine, Mix(hero.pos, there, 0.75f) + Vec3(0.f, 0.f, 110.f), Norm(Flat(there - hero.pos)), f.id); }
 			SignRun::Hit(*this, f, blow, !landed, hpBefore, wasOpen, aware);
 			if (hero.serial != swing) { return; }
 			if (!landed) { continue; }
@@ -560,7 +563,7 @@ void Duel::HeroStart(const HeroInput& in)
 	const bool attacking = hero.act == Act::Attack && hero.mv;
 	const bool chain = attacking && !hero.heavyMove && hero.t >= hero.mv->chainAt;
 	const bool lightCancel = attacking && !hero.heavyMove && hero.t >= hero.mv->cancelAt;
-	const bool idle = hero.act == Act::Free || hero.act == Act::Guard || hero.act == Act::Aim || hero.act == Act::Reload || (hero.act == Act::Dodge && hero.t > 0.24f);
+	const bool idle = hero.act == Act::Free || hero.act == Act::Guard || hero.act == Act::Aim || hero.act == Act::Reload || hero.Past(0.24f);
 	bool used = false;
 
 	if (in.mounted && want != Want::Element && want != Want::Heal && want != Want::Swap)
@@ -675,7 +678,14 @@ void Duel::HeroStart(const HeroInput& in)
 		break;
 	case Want::Dodge:
 		if (in.airborne) { used = true; break; }
-		if (!(idle || lightCancel || hero.act == Act::Charge || hero.act == Act::Heal) || (hero.act == Act::Dodge) || plunging) { return; }
+		if (tumble == 1 && ((lastPincer < 0.6f && Has(Ability::Reprise) && echoHomeSafe) || (hero.act == Act::Guard && in.guardHeld && Has(Ability::SlipGuard)))) { tumble = 0; }     // those two answer the same key
+		if (tumble > 0 && !hero.warping && !plunging && (idle || lightCancel || hero.act == Act::Charge || hero.act == Act::Heal || hero.act == Act::Dodge))
+		{
+			HeroRoll(in, hero.act == Act::Dodge);
+			used = true;
+			break;
+		}
+		if (tumble > 0 || !(idle || lightCancel || hero.act == Act::Charge || hero.act == Act::Heal) || (hero.act == Act::Dodge && !hero.loose) || plunging) { return; }
 		if (lastPincer < 0.6f && Has(Ability::Reprise) && echoHomeSafe)
 		{
 			hero.warping = true; hero.warpFrom = hero.pos; hero.warpTo = echoHome; hero.warpT = 0.f; hero.warpSpan = 0.14f;
@@ -769,9 +779,9 @@ void Duel::HeroStart(const HeroInput& in)
 
 void Duel::HeroTick(float dt, const HeroInput& in)
 {
-	hero.comboT += dt; hero.sinceGuard += dt; hero.sinceParry += dt; hero.sinceDodge += dt;
+	hero.comboT += dt; hero.sinceGuard += dt; hero.sinceParry += dt; hero.sinceDodge += dt; hero.sinceStep += dt; hero.sinceRoll += dt;
 	sinceHeavyHit += dt; sinceEchoHit += dt; lastPincer += dt; prevParryT += dt; prismSwap += dt; staffPillarT += dt; rewindT += dt; brokeT += dt;
-	hero.invuln = std::max(0.f, hero.invuln - dt);
+	hero.invuln = std::max(0.f, hero.invuln - dt); hero.clean = std::max(0.f, hero.clean - dt); hero.answer = std::max(0.f, hero.answer - dt);
 	hero.parryT -= dt; slipT -= dt; borrowed -= dt; dodgeCool -= dt;
 	hero.push = hero.push * std::exp(-(hero.act == Act::Dodge ? 3.2f : 7.f) * dt);
 	in_pitch = in.aimPitch; aim_point = in.aimPoint;
@@ -813,7 +823,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 		hero.invuln = 0.4f;
 		hero.guard = 25.f;
 	}
-	else if (in.guardHeld && !in.traversing && !in.airborne && (hero.act == Act::Free || lightCancel || halfDraw || (hero.act == Act::Dodge && hero.t > 0.26f)))
+	else if (in.guardHeld && !in.traversing && !in.airborne && (hero.act == Act::Free || lightCancel || halfDraw || hero.Past(0.26f)))
 	{
 		const bool fresh = guardWant > 0.f;
 		const bool mash = hero.sinceGuard < 0.24f * (1.f - Perk(PerkKind::QuickHands));
@@ -827,7 +837,12 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 
 	if (in.light) { want = Want::Light; wantT = Tune().inputBuffer; onBeat = in.beat; }
 	if (in.heavy) { want = Want::Heavy; wantT = Tune().inputBuffer; }
-	if (in.dodge) { want = Want::Dodge; wantT = Tune().inputBuffer; }
+	if (in.dodge || in.roll)
+	{
+		want = Want::Dodge; wantT = Tune().inputBuffer;
+		// The same key again, before the step has run out or while the next one is not ready, is a roll. So it is out of a sprint.
+		tumble = in.roll ? 2 : in.sprinting || hero.sinceStep < Tune().rollPress || dodgeCool > Tune().inputBuffer ? 1 : 0;
+	}
 	if (in.echo) { want = Want::Echo; wantT = Tune().inputBuffer; }
 	if (in.awaken) { want = Want::Awaken; wantT = Tune().inputBuffer; }
 	if (in.swap) { want = Want::Swap; wantT = Tune().inputBuffer; }
@@ -847,7 +862,9 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	lightHold = in.lightHeld ? lightHold + dt : 0.f;
 	if (in.slay && (hero.act == Act::Free || hero.act == Act::Guard || Chained())) { SlayStart(in); }
 	HeroStart(in);
-	if (want != Want::None && (wantT -= dt) <= 0.f) { want = Want::None; }
+	// A cut that was asked for during a roll waits until his feet are down.
+	const bool waits = hero.act == Act::Roll && (want == Want::Light || want == Want::Heavy);
+	if (want != Want::None && !waits && (wantT -= dt) <= 0.f) { want = Want::None; }
 
 	hero.vel = {};
 	hero.control = 0.f;
@@ -1040,6 +1057,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 			if (flash && Has(Ability::LastWord)) { hero.custom.id = "last_word"; hero.power *= 1.2f; }
 		}
 		break;
+	case Act::Roll: RollTick(dt); break;
 	case Act::Dodge: if (hero.t >= hero.hold) { HeroEnter(Act::Free, 0.f); } hero.control = 0.25f; break;
 	case Act::Heal:
 		hero.control = hero.rate > 0.f ? 0.65f : Perk(PerkKind::WalkingDose);
@@ -1129,14 +1147,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 	if (hero.act == Act::Dead || invincible) { return; }
 	const bool unblock = (s.flags & SF_Unblockable) != 0;
 	const Vec3 dir = Norm(Flat(hero.pos - from));
-	if (hero.invuln > 0.f)
-	{
-		Emit(Ev::Dodged, hero.pos, dir, by ? by->id : -1);
-		if (by) { by->evaded = true; }
-		if (Can(PerkKind::DoubleCut)) { hero.twice = 3.f; }
-		SignRun::Evade(*this, s, by, shot);
-		return;
-	}
+	if (hero.invuln > 0.f) { Slipped(s, dir, by, shot); return; }
 	const bool facing = std::fabs(Wrap180(DirYaw(from - hero.pos) - hero.yaw)) < 105.f || Can(PerkKind::Turtle);
 	const bool guarding = (hero.act == Act::Guard || signGuard > 0.f) && facing;
 	Fighter* const sender = by;

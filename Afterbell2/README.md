@@ -30,6 +30,7 @@ Every action can be changed under **Pause > Controls**.
 | Jump, climb, fly | Space | A |
 | Slide, drop from a wall | Ctrl | B while sprinting or on a wall |
 | Dodge, air dash | C | B |
+| Roll | Left Alt, or dodge twice, or dodge while sprinting | B twice, or B while sprinting in a fight |
 | Light, heavy attack | Left mouse, F | RB, RT |
 | Guard, parry | Right mouse | LB |
 | Spend a charge, awaken | E, Q | LT, LB + LT |
@@ -41,6 +42,8 @@ Every action can be changed under **Pause > Controls**.
 | Reload | R while aiming or with nothing in reach, N anywhere | X while aiming, or with nothing in reach once she is healed |
 | Spirit arts | 1 to 4 | D-pad |
 | Skill map, map, pause | K, M, Esc | Pause menu, View, Menu |
+
+Dodge just before a blow or a shot lands for a perfect dodge: everybody else slows down for a moment and the next hit counts for half as much again. It also works against blows that cannot be blocked. A roll goes further and is safe for longer, but there is a short rest after it, and each further roll in a row is worse.
 
 In a browser, P also pauses, because the browser keeps Esc for itself.
 

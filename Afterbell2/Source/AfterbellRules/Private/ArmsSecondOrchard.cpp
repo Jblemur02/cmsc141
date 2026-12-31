@@ -120,7 +120,7 @@ void RoseTick(MeleeCall& c)
 	SignMemory& m = c.Mem();
 	if (m.step != 2) { return; }
 	const Fighter* f = c.duel.Find(m.foe);
-	if (!f || !f->Alive() || !c.Armed() || c.Ren().act == Act::Dodge) { RoseLoose(c); return; }
+	if (!f || !f->Alive() || !c.Armed() || c.Ren().act == Act::Dodge || c.Ren().act == Act::Roll) { RoseLoose(c); return; }
 	c.Walk(0.f);
 	for (GroundMark& g : c.duel.marks) { if (g.arm == c.weapon) { g.a = c.Ren().pos; g.b = f->pos; } }
 }

@@ -12,10 +12,23 @@ std::string Num(int n) { return std::to_string(n); }
 std::string Clock(float s) { char b[32]; const int t = std::max(0, static_cast<int>(std::ceil(s))); std::snprintf(b, sizeof(b), "%d:%02d", t / 60, t % 60); return b; }
 } // namespace
 
+/** The rules do not know the keys. They write "{dodge}" and mean the one the player has chosen for it. */
+std::string Screens::Keyed(std::string s) const
+{
+	for (size_t from = s.find('{'); from != std::string::npos; from = s.find('{', from + 1))
+	{
+		const size_t to = s.find('}', from);
+		if (to == std::string::npos) { break; }
+		for (int i = 0; i < kBinds; ++i) { if (s.compare(from + 1, to - from - 1, GetBind(static_cast<Bind>(i)).id) == 0) { s.replace(from, to - from + 1, KeyOf(static_cast<Bind>(i))); break; } }
+	}
+	return s;
+}
+
 void Screens::Take(Game& g)
 {
-	for (const Note& n : g.notes)
+	for (Note& n : g.notes)
 	{
+		if (n.kind == NoteKind::Hint) { n.b = Keyed(n.b); }
 		switch (n.kind)
 		{
 		case NoteKind::Title: case NoteKind::Ending: cards.push_back({n.a, n.b, 0.f, true}); if (cards.size() > 4) { cards.erase(cards.begin()); } Sound(n.kind == NoteKind::Ending ? "toll" : "note"); break;
@@ -305,6 +318,22 @@ void Screens::Stirrup(const Game& g)
 	if (g.steed.marked && Project(g, g.steed.goal + Vec3(0.f, 0.f, 260.f), sx, sy) && sx > 0.f && sx < w && sy > 90.f && sy < 900.f) { Beast(g.steed.who, sx, sy, 17.f, kPaper); canvas.Text(sx, sy + 22.f, 20.f, Num(static_cast<int>(Dist(g.steed.goal, g.stride.pos) / 100.f)) + " m", kPaper, Align::Centre, Face::Bold, true); }
 }
 
+/** After a perfect dodge: the edges of the sight go cold while the others are slow, and a mark by the foe says that the next hit counts for more. */
+void Screens::Still(const Game& g)
+{
+	if (const float k = g.duel.LagLeft(); k > 0.f)
+	{
+		const float a = Smooth(0.f, 0.35f, k) * (prefs->On(Opt::SoftFlash) ? 0.16f : 0.34f);
+		const Ink c = kSky.Dim(a), z = kSky.Dim(0.f);
+		canvas.Fade(0.f, 0.f, w, 150.f, c, z); canvas.Fade(0.f, 930.f, w, 150.f, z, c); canvas.Fade(0.f, 0.f, 260.f, 1080.f, c, z, true); canvas.Fade(w - 260.f, 0.f, 260.f, 1080.f, z, c, true);
+	}
+	constexpr Ink bright{1.f, 0.80f, 0.34f, 1.f};
+	const float left = Clamp01(g.duel.hero.answer / std::max(Tune().answerTime, 0.01f));
+	float sx = 0.f, sy = 0.f;
+	if (left <= 0.f || !Project(g, g.stride.pos + Vec3(0.f, 0.f, 205.f), sx, sy)) { return; }
+	canvas.Disc(sx, sy, 13.f, kNight.Dim(0.7f), 4); canvas.Disc(sx, sy, 8.f, bright, 4); canvas.Ring(sx, sy, 19.f, 3.f, bright, 0.f, 360.f * left);
+}
+
 void Screens::Bars(const Game& g)
 {
 	const Hero& h = g.duel.hero;
@@ -318,7 +347,7 @@ void Screens::Bars(const Game& g)
 		// What has hold of her, or stands before her, in words. The bar under each word runs out with it.
 		float sx = x + 26.f * static_cast<float>(std::clamp(h.heals, 0, 9)) + 14.f;
 		const auto word = [&](const char* t, float left, float full, const Ink& c) { if (left <= 0.f) { return; } const float tw = canvas.Text(sx, y + 46.f, 20.f, t, c, Align::Left, Face::Bold, true); canvas.Box(sx, y + 46.f + 27.f * canvas.textScale, tw * Clamp01(left / full), 3.f, c); sx += tw + 20.f; };
-		word("Burning", h.burn, 3.f, kRed); word("Chilled", h.chill, 2.6f, kSky); word("Tethered", h.snare, 2.4f, kBronze); word("Shielded", h.shield, 8.f, kTeal);
+		word("Burning", h.burn, 3.f, kRed); word("Chilled", h.chill, 2.6f, kSky); word("Tethered", h.snare, 2.4f, kBronze); word("Shielded", h.shield, 8.f, kTeal); word("Counter", h.answer, Tune().answerTime, {1.f, 0.80f, 0.34f, 1.f});
 	}
 	// Echo charges: three cut diamonds that read by shape as well as colour.
 	for (int i = 0; i < 3; ++i)
@@ -394,6 +423,7 @@ void Screens::Hud(float dt, Game& g)
 	const float edge = std::max(hurtT * 0.9f, hk < 0.3f && g.phase == Phase::Play ? 0.22f + 0.08f * std::sin(clock * 5.f) : 0.f);
 	if (edge > 0.f) { const Ink c = kRed.Dim(edge), z = kRed.Dim(0.f); canvas.Fade(0.f, 0.f, w, 170.f, c, z); canvas.Fade(0.f, 910.f, w, 170.f, z, c); canvas.Fade(0.f, 0.f, 200.f, 1080.f, c, z, true); canvas.Fade(w - 200.f, 0.f, 200.f, 1080.f, z, c, true); }
 
+	Still(g);
 	Compass(g);
 	Bars(g);
 	Pouch(g);

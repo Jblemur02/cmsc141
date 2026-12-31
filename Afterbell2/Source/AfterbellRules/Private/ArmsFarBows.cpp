@@ -18,7 +18,7 @@ bool High(const RangedCall& c)
 void SparrowTick(RangedCall& c)
 {
 	SignMemory& m = c.Mem();
-	if (c.Ren().act == Act::Dodge || (c.in.traversing && !c.in.hanging)) { m.step = 1; return; }
+	if (c.Ren().act == Act::Dodge || c.Ren().act == Act::Roll || (c.in.traversing && !c.in.hanging)) { m.step = 1; return; }
 	if (m.step == 1 && !c.in.airborne) { m.step = 0; c.Arm((High(c) ? 2.f : 1.4f) * c.Mod(1.f)); }
 }
 void SparrowDraw(RangedCall& c) { if (c.Armed()) { c.rate = 1.9f; c.settle = 0.05f; c.firm = c.snap = true; } }
