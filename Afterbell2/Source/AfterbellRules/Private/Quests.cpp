@@ -19,7 +19,7 @@ void QuestLog::Bind(const World* w, Progress* p, const IWorldProbe* pr)
 	defs.clear(); runs.clear();
 	const auto Step = [](Goal g, const char* text, std::vector<std::string> targets = {}, float seconds = 0.f, int need = 0) { QuestStep s; s.goal = g; s.text = text; s.targets = std::move(targets); s.seconds = seconds; s.need = need; return s; };
 	const auto Go = [](const char* text, const Vec3& at, float reach) { QuestStep s; s.goal = Goal::Reach; s.text = text; s.at = at; s.reach = reach; return s; };
-	choices.clear(); goods.clear(); folk = FolkBook();
+	choices.clear(); goods.clear(); sources.clear(); folk = FolkBook();
 	MainLine(*this, *w);
 	{
 		QuestDef q; q.id = "roof-key"; q.name = "The Courier's Wager"; q.kind = QuestKind::Deed; q.giver = "pell"; q.region = Region::Crownreach; q.xp = 450;
@@ -188,7 +188,7 @@ void QuestLog::Advance(const QuestDef& d)
 
 void QuestLog::Collect(const QuestDef& d, const std::string& what)
 {
-	const QuestStep* step = Current(d.id);
+	const QuestStep* step = Now(d);
 	QuestSave& s = prog->quests[d.id];
 	if (!step || !s.got.insert(what).second) { return; }
 	const int need = step->need ? step->need : static_cast<int>(step->targets.size());
@@ -213,6 +213,8 @@ bool QuestLog::Met(const QuestDef& d, const QuestStep& s) const
 	case Goal::Decide: return !Chosen(s.choice).empty();
 	case Goal::Befriend: return d.mount >= 0 && prog->Has(static_cast<Mount>(d.mount));
 	case Goal::Read: return All(prog->notes);
+	case Goal::Trail: return !s.hunted.empty() && prog->hunted.count(s.hunted) > 0;
+	case Goal::Trial: return All(prog->trials);
 	case Goal::Parts: return !s.targets.empty() && std::all_of(s.targets.begin(), s.targets.end(), [this](const std::string& id) { return Done(id); });
 	default: return false;
 	}
@@ -225,20 +227,33 @@ void QuestLog::Settle()
 		if (!d.begins.empty() && !State(d.id) && Holds(d.begins)) { Start(d.id); }
 		for (size_t guard = 0; guard <= d.steps.size(); ++guard)
 		{
-			const QuestStep* s = Current(d.id);
+			const QuestStep* s = Now(d);
 			if (!s) { break; }
-			if (s->goal == Goal::Parts) { for (const std::string& part : s->targets) { if (!State(part)) { Start(part); } } s = Current(d.id); if (!s) { break; } }
+			if (s->goal == Goal::Parts) { for (const std::string& part : s->targets) { if (!State(part)) { Start(part); } } s = Now(d); if (!s) { break; } }
 			if (!Met(d, *s)) { break; }
 			Advance(d);
 		}
 	}
 }
 
+const QuestDef* QuestLog::Papers(const Thing& t) const
+{
+	if (t.kind != ThingKind::Relic) { return nullptr; }
+	for (const QuestDef& d : defs) { if (d.giver == t.id && !State(d.id) && Holds(d.when)) { return &d; } }
+	return nullptr;
+}
 bool QuestLog::Wants(const Thing& t) const
 {
+	if (Papers(t)) { return true; }
 	for (const QuestDef& d : defs)
 	{
-		const QuestStep* s = Current(d.id);
+		const QuestStep* s = Now(d);
+		if (t.kind == ThingKind::Relic && ((s && s->goal == Goal::Trail) || (!s && Loose(d))))
+		{
+			const QuestStep& trail = d.steps[static_cast<size_t>(s ? State(d.id)->step : 0)];
+			if (trail.to == t.id || (std::find(trail.targets.begin(), trail.targets.end(), t.id) != trail.targets.end() && !(s && State(d.id)->got.count(t.id)))) { return true; }
+			continue;
+		}
 		if (!s || (s->goal != Goal::Use && s->goal != Goal::Talk && s->goal != Goal::Deliver && s->goal != Goal::Order && s->goal != Goal::Hunt)) { continue; }
 		if (s->goal == Goal::Deliver && timed != d.id) { continue; }
 		// Signs show one after the other: nobody sees the third before the second has told him where to look.
@@ -251,7 +266,7 @@ bool QuestLog::Lifts(const std::string& thing) const
 {
 	for (const QuestDef& d : defs)
 	{
-		const QuestStep* s = Current(d.id);
+		const QuestStep* s = Now(d);
 		if (s && (s->goal == Goal::Carry || s->goal == Goal::Decide) && !State(d.id)->got.count(thing) && std::find(s->targets.begin(), s->targets.end(), thing) != s->targets.end()) { return true; }
 	}
 	return false;
@@ -263,7 +278,7 @@ std::string QuestLog::Talk(const Thing& t)
 	if (exchange != t.id) { for (const FolkRule& r : folk.rules) { if (r.who == t.id && !r.once.empty() && Holds(r.when)) { prog->facts.insert(r.once); return r.lines[0]; } } }
 	for (const QuestDef& d : defs)
 	{
-		const QuestStep* s = Current(d.id);
+		const QuestStep* s = Now(d);
 		if (!s || (s->goal != Goal::Talk && s->goal != Goal::Deliver)) { continue; }
 		if (s->targets[0] == t.id && (s->goal != Goal::Deliver || timed == d.id)) { const std::string say = Aside(t, d.id, t.text); Advance(d); Settle(); return say; }
 	}
@@ -292,9 +307,26 @@ std::string QuestLog::Talk(const Thing& t)
 
 bool QuestLog::Use(const Thing& t, bool tideHigh)
 {
+	if (const QuestDef* d = Papers(t)) { Start(d->id); return true; }
 	for (const QuestDef& d : defs)
 	{
-		const QuestStep* s = Current(d.id);
+		const bool loose = Loose(d);
+		const QuestStep* s = loose ? &d.steps[0] : Now(d);
+		if (!s || s->goal != Goal::Trail) { continue; }
+		const bool sign = std::find(s->targets.begin(), s->targets.end(), t.id) != s->targets.end();
+		if (!sign && s->to != t.id) { continue; }
+		if (loose) { Start(d.id); }
+		if (!sign) { Advance(d); Settle(); return true; }
+		if (!State(d.id)->got.insert(t.id).second) { continue; }
+		changed = true;
+		char say[48];
+		std::snprintf(say, sizeof(say), "Sign %d of %d", static_cast<int>(State(d.id)->got.size()), static_cast<int>(s->targets.size()));
+		notes.push_back({NoteKind::Toast, d.name, say});
+		return true;
+	}
+	for (const QuestDef& d : defs)
+	{
+		const QuestStep* s = Now(d);
 		if (!s || (s->goal != Goal::Use && s->goal != Goal::Order && s->goal != Goal::Hunt)) { continue; }
 		for (const std::string& id : s->targets)
 		{
@@ -326,8 +358,9 @@ void QuestLog::Cleared(const std::string& encounter)
 {
 	for (const QuestDef& d : defs)
 	{
-		const QuestStep* s = Current(d.id);
+		const QuestStep* s = Now(d);
 		if (s && s->goal == Goal::Hunt && !s->foes.empty() && s->foes[0] == encounter && State(d.id)->got.size() >= s->targets.size()) { Advance(d); continue; }
+		if (s && s->goal == Goal::Trail && !s->foes.empty() && s->foes[0] == encounter) { Advance(d); continue; }
 		if (!s || s->goal != Goal::Clear) { continue; }
 		for (const std::string& id : s->targets) { if (id == encounter) { Collect(d, id); break; } }
 	}
@@ -336,7 +369,7 @@ void QuestLog::Befriended(const std::string& mount)
 {
 	for (const QuestDef& d : defs)
 	{
-		const QuestStep* s = Current(d.id);
+		const QuestStep* s = Now(d);
 		if (s && s->goal == Goal::Befriend && s->targets[0] == mount) { Advance(d); }
 	}
 }
@@ -365,7 +398,7 @@ void QuestLog::Tick(float dt, const Vec3& hero, bool fighting, bool tideHigh)
 	(void)tideHigh;
 	for (const QuestDef& d : defs)
 	{
-		const QuestStep* s = Current(d.id);
+		const QuestStep* s = Now(d);
 		if (s && s->goal == Goal::Reach && ((s->enter != Region::Count && World::RegionAt(hero) == s->enter) || (Dist2D(hero, s->at) < s->reach && std::fabs(hero.z - s->at.z) < 1800.f))) { Advance(d); Settle(); }
 	}
 	// Whoever walks off in the middle of a sentence hears it again from the start.
@@ -494,6 +527,15 @@ std::vector<Vec3> QuestLog::Markers(const std::string& id) const
 	// The compass goes as far as the last sign. The tracks go on from there.
 	case Goal::Hunt: out.push_back(st.got.empty() ? At(s->targets[0]) : st.got.size() >= s->targets.size() ? At(s->foes.empty() ? s->targets.back() : s->foes[0]) : At(s->targets[st.got.size() - 1])); break;
 	case Goal::Defend: case Goal::Wait: out.push_back(s->at); break;
+	// No arrow from one sign to the next. The marker stays where the trail was last seen, and once he has read all of it he knows the place.
+	case Goal::Trail:
+	{
+		if (!s->targets.empty() && st.got.size() >= s->targets.size() && (!s->foes.empty() || !s->to.empty())) { out.push_back(At(s->foes.empty() ? s->to : s->foes[0])); break; }
+		std::string seen = d->giver;
+		for (const std::string& t : s->targets) { if (st.got.count(t)) { seen = t; } }
+		if (!seen.empty()) { out.push_back(At(seen)); }
+		break;
+	}
 	case Goal::Befriend: out.push_back(d->stands); break;
 	default: for (const std::string& t : s->targets) { if (!st.got.count(t) && !(s->goal == Goal::Read && prog->notes.count(t))) { out.push_back(At(t)); } } break;
 	}
@@ -507,7 +549,9 @@ std::string QuestLog::Line(const std::string& id) const
 	if (!d) { return {}; }
 	if (!s) { return Done(id) ? d->change : std::string(); }
 	std::string out = s->text;
-	const bool counts = s->goal == Goal::Bells || s->goal == Goal::Use || s->goal == Goal::Order || s->goal == Goal::Hunt || s->goal == Goal::Carry || s->goal == Goal::Read || s->goal == Goal::Parts || s->goal == Goal::Herd;
+	// The last sign he has read is what he has to go by.
+	if (s->goal == Goal::Trail) { for (const std::string& sign : s->targets) { if (State(id)->got.count(sign)) { for (const FolkRule& r : folk.rules) { if (r.who == sign && !r.lines.empty()) { out = r.lines[0]; break; } } } } }
+	const bool counts = s->goal == Goal::Bells || s->goal == Goal::Use || s->goal == Goal::Order || s->goal == Goal::Hunt || s->goal == Goal::Trail || s->goal == Goal::Carry || s->goal == Goal::Read || s->goal == Goal::Parts || s->goal == Goal::Herd;
 	const int need = s->goal == Goal::Slay && s->also != Boss::Count ? 2 : s->goal == Goal::Defend ? static_cast<int>(s->waves.size()) : counts ? (s->need ? s->need : static_cast<int>(s->targets.size())) : 0;
 	int have = s->goal == Goal::Bells ? Rang(*s) : static_cast<int>(State(id)->got.size());
 	if (s->goal == Goal::Slay && need > 0) { have = (prog->Has(s->boss) ? 1 : 0) + (prog->Has(s->also) ? 1 : 0); }

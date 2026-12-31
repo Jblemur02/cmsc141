@@ -32,7 +32,8 @@ struct Pad
 };
 
 enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open, Hail, Loot, Study, Greet,
-	Lift, Place, Decide, Sit };               // a thing for both hands, where it belongs, one side of a choice, and waiting
+	Lift, Place, Decide, Sit,                // a thing for both hands, where it belongs, one side of a choice, and waiting
+	Touch };                                 // a lamp of a trial
 struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
 
 enum class Phase : uint8_t { Title, Intro, Play, Dead };
@@ -155,6 +156,19 @@ struct Trial
 	Ammo lent = Ammo::None;              // rounds for whoever came without, and how many she had
 	int had = 0;
 	int field = 0;                   // one more than the element of a field trial
+	// The courses of the weapons that are found by a trial. GameSources.cpp.
+	std::string source;                  // the quest it belongs to
+	Weapon loan = Weapon::Count;         // lent for the course, and never his
+	std::vector<char> down;              // marks that are hit
+	struct Flight { int id = 0; Vec3 pos, vel; bool told = false; };
+	std::vector<Flight> flights;         // his shots, as they were a frame ago
+	int misses = 0;
+	std::vector<std::vector<Foe>> waves; // instead of those of the region
+	std::vector<int> tune;               // lamps, in the order they lit up
+	size_t shown = 0, played = 0;        // how many of them he has seen, and how many he has lit himself
+	float beat = 0.f;                    // seconds left of the one that is lit, and of the dark after it
+	int glow = -1;                       // the lamp that is lit now
+	Rng roll;
 	bool On() const { return !id.empty(); }
 };
 
@@ -231,6 +245,12 @@ public:
 	bool Release(int carrier);
 	bool tideHigh = false;
 	float tideLeft = 100.f;
+	/** The weapon source whose course is being run. */
+	const SourceDef* Course() const { for (const SourceDef& s : quests.sources) { if (!trial.source.empty() && s.id == trial.source) { return &s; } } return nullptr; }
+	/** What the clock of a trial says under it. */
+	std::string TrialLine() const;
+	/** Which way the wind of a course blows now: 1 to the right as seen from the mark, -1 to the left. */
+	float CourseWay() const;
 	std::vector<Vec3> prints;            // visible tracks to a bounty
 	std::vector<int> revealed;           // healing supplies shown by Scavenger
 	bool hinting = true;
@@ -488,6 +508,15 @@ private:
 	void Rest(const Thing& t);
 	void Trials(float dt);
 	void StartTrial(const Thing& t);
+	bool StartCourse(const Thing& t);
+	/** 1 won, -1 lost, 0 still on. `why` says what went wrong. */
+	int CourseTick(float dt, std::string& why);
+	void CoursePrompt();
+	void CourseTouch(int lamp);
+	void CourseWind(float dt);
+	/** Says what a bounty has up his sleeve when the fight begins. */
+	void Twists();
+	std::set<std::string> twisted;
 	void Board(const Thing& t);
 	void Tracks(float dt);
 	void Weather(float dt);
