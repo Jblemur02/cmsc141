@@ -28,7 +28,7 @@ AFTERBELLRULES_API const OptDef& GetOpt(Opt o);
 enum class Bind : uint8_t
 {
 	Forward, Back, Left, Right, Sprint, Jump, Slide, Dodge, Light, Guard, Lock, Heavy, Echo, Awaken, Swap, Interact, Heal,
-	Art1, Art2, Art3, Art4, Skills, Map, Pause, Sheathe, CycleNext, CyclePrev, Mount, Element, Takedown, Lure, Gear, Ranged, Reload, Count
+	Art1, Art2, Art3, Art4, Skills, Map, Pause, Sheathe, CycleNext, CyclePrev, Mount, Element, Takedown, Lure, Gear, Ranged, Reload, Journal, Count
 };
 constexpr int kBinds = static_cast<int>(Bind::Count);
 /** Key names are Unreal's FKey names. An empty gamepad name means a combination covers it, described in `padHint`. */

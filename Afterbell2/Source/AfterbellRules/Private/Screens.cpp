@@ -12,14 +12,18 @@ constexpr float kTop = 150.f;
 std::string Num(int n) { return std::to_string(n); }
 } // namespace
 
+/** The pages that lie side by side under the row of names. */
+static bool Tabbed(Page q) { return q == Page::Skills || q == Page::Map || q == Page::Gear || q == Page::Trophies || q == Page::Arts || q == Page::Journal || q == Page::System; }
+struct PageKey { Bind bind; Page page; };
+static constexpr PageKey kPageKeys[] = {{Bind::Skills, Page::Skills}, {Bind::Map, Page::Map}, {Bind::Gear, Page::Gear}, {Bind::Journal, Page::Journal}};
+
 // --- Plumbing -------------------------------------------------------------------------------------------------------
 
 void Screens::Open(Page p)
 {
 	if (Now() == p) { return; }
-	const auto Tab = [](Page q) { return q == Page::Skills || q == Page::Map || q == Page::Gear || q == Page::Trophies || q == Page::Arts || q == Page::Journal || q == Page::System; };
 	const Page n = Now();
-	if (Tab(p) && Tab(n)) { stack.back() = p; }
+	if (Tabbed(p) && Tabbed(n)) { stack.back() = p; }
 	else { stack.push_back(p); }
 	Fresh();
 	pick = 0; fade = 0.f; gearMode = gearSide = 0; listTop[0] = listTop[1] = 0;
@@ -201,9 +205,7 @@ void Screens::Frame(float dt, Game& g, Prefs& p, const UiInput& input, float asp
 			else if (!g.atStall.empty()) { Open(Page::Supply); }
 			// Browsers keep Escape for themselves while they hold the mouse, so a streamed game also pauses with P unless P does something else.
 			else if (key(Bind::Pause) || (streamed && input.Has("P") && std::find(std::begin(p.key), std::end(p.key), "P") == std::end(p.key))) { Open(Page::System); Sound("ui_ok"); }
-			else if (key(Bind::Skills)) { Open(Page::Skills); Sound("ui_ok"); }
-			else if (key(Bind::Map)) { Open(Page::Map); Sound("ui_ok"); }
-			else if (key(Bind::Gear)) { Open(Page::Gear); Sound("ui_ok"); }
+			else { for (const auto& k : kPageKeys) { if (key(k.bind)) { Open(k.page); Sound("ui_ok"); break; } } }
 		}
 	}
 	else
@@ -238,9 +240,11 @@ void Screens::Frame(float dt, Game& g, Prefs& p, const UiInput& input, float asp
 			if (back && Now() == now && capture < 0) { Back(); }
 			else if (Now() == now && !typing && capture < 0 && now != Page::Title && now != Page::Choice && now != Page::Slots && g.phase != Phase::Title)
 			{
-				if (input.Has(p.key[static_cast<int>(Bind::Skills)]) && now == Page::Skills) { Back(); }
-				else if (input.Has(p.key[static_cast<int>(Bind::Gear)]) && now == Page::Gear) { Back(); }
-				else if ((input.Has(p.key[static_cast<int>(Bind::Map)]) || input.Has("Gamepad_Special_Left")) && now == Page::Map) { Back(); }
+				// The key of the page on show closes it, the key of another page beside it turns to that one.
+				const auto k = std::find_if(std::begin(kPageKeys), std::end(kPageKeys), [&](const PageKey& e) { return input.Has(p.key[static_cast<int>(e.bind)]); });
+				if (k != std::end(kPageKeys) && k->page == now) { Back(); }
+				else if (k != std::end(kPageKeys) && Tabbed(now)) { Open(k->page); Sound("ui_ok"); }
+				else if (input.Has("Gamepad_Special_Left") && now == Page::Map) { Back(); }
 				else if (input.Has("Gamepad_Special_Right")) { Home(Page::None); wants.push_back({Want::Unpause, 0}); }
 			}
 		}

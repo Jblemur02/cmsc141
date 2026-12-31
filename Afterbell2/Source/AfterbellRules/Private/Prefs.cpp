@@ -52,7 +52,7 @@ const BindDef& GetBind(Bind b)
 		{"mount", "Mount. Hold to choose", "V", "", "Guard and interact together"}, {"element", "Element. Hold to choose", "T", "", "Guard and heavy together"},
 		{"takedown", "Takedown. Hold to spare", "G", "", "Interact at his back, heavy when riding"}, {"lure", "Throw a stone", "B", "", "Guard and lock on together"},
 		{"gear", "Gear", "I", "", "From the pause menu"}, {"ranged", "Ranged weapon", "Z", "", "Guard, then sprint"},
-		{"reload", "Reload, whatever stands near", "N", "", "Interact while aiming"}};
+		{"reload", "Reload, whatever stands near", "N", "", "Interact while aiming"}, {"journal", "Journal", "J", "", "From the pause menu"}};
 	return t[static_cast<int>(b)];
 }
 std::string KeyLabel(const std::string& key)

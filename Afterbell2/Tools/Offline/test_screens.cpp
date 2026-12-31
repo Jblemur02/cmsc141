@@ -273,6 +273,18 @@ static void Menus(Desk& d)
 	// A browser keeps Escape, so P pauses there, but only there.
 	d.Key("P"); CHECK(s.Now() == Page::None); s.streamed = true; d.Key("P"); CHECK(s.Now() == Page::System); s.streamed = false; s.Home(Page::None);
 	// Leaving and quitting ask first.
+	// The four page keys: each opens its page, turns to it from another one, and closes it.
+	{
+		const std::pair<Bind, Page> keys[] = {{Bind::Skills, Page::Skills}, {Bind::Map, Page::Map}, {Bind::Gear, Page::Gear}, {Bind::Journal, Page::Journal}};
+		const Phase was = g.phase; g.phase = Phase::Play;
+		for (const auto& a : keys)
+		{
+			const char* k = d.prefs.key[static_cast<int>(a.first)].c_str();
+			s.Home(Page::None); d.Idle(); d.Key(k); CHECKM(s.Now() == a.second, "%s opens nothing", k); d.Key(k); CHECKM(s.Now() == Page::None, "%s does not close its page", k);
+			for (const auto& b : keys) { if (b.second != a.second) { s.Home(Page::None); s.Open(b.second); d.Idle(); d.Key(k); CHECKM(s.Now() == a.second, "%s does not turn to its page from another", k); } }
+		}
+		s.Home(Page::None); d.Idle(); g.phase = was;
+	}
 	s.Open(Page::System); d.Idle(); s.Press("Quit to desktop"); d.Idle(); CHECK(!d.Wanted(Want::Quit)); d.Key("Escape");
 	s.Home(Page::None);
 
