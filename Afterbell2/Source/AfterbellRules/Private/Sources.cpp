@@ -29,8 +29,8 @@ QuestDef Assign(const SourceDef& s, const std::string& giver)
 	d.id = s.id; d.name = s.title; d.giver = giver; d.kind = QuestKind::Side; d.region = s.region; d.gift = s.prize; d.rounds = IsRanged(s.prize) ? 12 : 0;
 	return d;
 }
-/** The first letter small, for the middle of a sentence. */
-std::string Low(std::string s) { if (s.size() > 1 && s[0] >= 'A' && s[0] <= 'Z' && s[1] >= 'a') { s[0] = static_cast<char>(s[0] - 'A' + 'a'); } return s; }
+/** For the middle of a sentence. Only an article loses its capital: "the Third Bell", but Halmar. */
+std::string Low(std::string s) { for (const char* a : {"The ", "A ", "An "}) { if (s.rfind(a, 0) == 0) { s[0] = static_cast<char>(s[0] - 'A' + 'a'); } } return s; }
 std::string High(std::string s) { if (!s.empty() && s[0] >= 'a' && s[0] <= 'z') { s[0] = static_cast<char>(s[0] - 'a' + 'A'); } return s; }
 std::string NameOf(const World& w, const std::string& thing) { const Thing* t = w.FindThing(thing); if (!t) { return "the keeper"; } return t->name.substr(0, t->name.find(',')); }
 Thing Stone(const SourceDef& s, const Vec3& at, const std::string& text) { Thing t = Put(s.id + "-stone", s.title, s.region, at, text.c_str(), 240.f); t.kind = ThingKind::TrialStone; return t; }

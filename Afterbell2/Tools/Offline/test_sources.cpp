@@ -52,8 +52,10 @@ void Bounties()
 	c.d.invincible = true;
 	for (int k = 0; k < 4 && !c.g.quests.Done("watchmans-rest"); ++k)
 	{
-		c.Near(him->pos, 3500.f);
-		c.Go(him->pos, 25.f, [&] { return c.Foes(); });
+		// He only turns up for somebody who comes from far enough away.
+		c.Near(him->pos + Vec3(0.f, 12000.f, 0.f), 300.f); c.Run(1.f);
+		for (int s = 0; s < 45 && !him->out; ++s) { c.Go(him->pos, 1.f, [&] { return him->out; }); }
+		c.Go(him->pos, 45.f, [&] { return c.Foes(); });
 		c.Stand(him->pos, 60.f, [&] { return c.g.quests.Done("watchmans-rest"); });
 	}
 	CHECKM(c.Told("Forty-two"), "he says nothing when it begins");
