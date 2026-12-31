@@ -54,6 +54,8 @@ bool Game::StartCourse(const Thing& t)
 	}
 	else if (s->how == TrialKind::Puzzle) { trial.beat = 1.2f; trial.roll = Rng{static_cast<uint32_t>(std::fmod(prog.seconds, 1e6) * 60.0) + 7u}; }
 	else { trial.race = true; trial.course.assign(s->course.begin() + 1, s->course.end()); }
+	// Whoever stands at the stone needs nobody to tell him about it. From here on it is in the journal.
+	if (!quests.State(s->id)) { quests.Start(s->id); }
 	Say(NoteKind::Title, s->title, t.text);
 	return true;
 }

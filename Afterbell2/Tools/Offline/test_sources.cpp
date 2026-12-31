@@ -153,8 +153,8 @@ void Trials()
 // ---- Every rule, on a course of our own ----------------------------------------------------------------------------
 
 /** The level clearing by the shrine of the Vale. */
-Vec3 P(float x, float y, float up = 0.f) { return OnLand(250.f + x, 860.f + y, up); }
-void Bench(QuestLog& q, const World& w)
+Vec3 P(float x, float y, float up = 0.f) { return OnLand(240.f + x, 876.f + y, up); }
+void Benches(QuestLog& q, const World& w)
 {
 	using namespace kit;
 	constexpr Region here = Region::CedarVale;
@@ -174,12 +174,12 @@ void Lair(World& w)
 	w.encounters.push_back({"own-lair", "The Own Beast", Region::CedarVale, OnLand(300.f, 905.f), 1400.f, {Foe::Hound}, {}, false});
 	w.encounters.push_back({"own-thieves", "Own thieves", Region::CedarVale, P(16.f, -14.f), 900.f, {Foe::Watchman}, {}, false});
 	w.encounters.push_back({"own-ring", "Own ring", Region::CedarVale, P(6.f, 0.f), 1400.f, {Foe::Husk, Foe::Husk, Foe::Watchman, Foe::Husk}, {}, false});
-	QuestLog q; Bench(q, w); Furnish(w, q.sources);
+	QuestLog q; Benches(q, w); Furnish(w, q.sources);
 }
 void Rules()
 {
 	static Chapter c(Lair);
-	c.g.quests.more = {Bench}; c.weak = true;
+	c.g.quests.more = {Benches}; c.weak = true;
 	c.Fresh(P(-10.f, 0.f));
 	int faults = 0;
 	for (const std::string& f : SourceFaults(c.g.quests, c.world)) { if (f.find("given twice") == std::string::npos && f.rfind("own-", 0) == 0) { std::printf("  %s\n", f.c_str()); ++faults; } }
@@ -198,7 +198,7 @@ void Rules()
 	CHECK(c.Play("own-work") && c.Told("That will do.") && c.g.prog.Owns(Weapon::TimberDebt));
 	CHECK(c.Play("own-box") && c.g.prog.Owns(Weapon::NestThief));
 	// In their order, and a wrong one hangs them all up again.
-	c.Fresh(P(-10.f, 0.f)); c.g.quests.more = {Bench};
+	c.Fresh(P(-10.f, 0.f)); c.g.quests.more = {Benches};
 	int reset = 0;
 	CHECK(c.Course("own-order") && c.g.quests.Done("own-order"));
 	CHECK(c.Touch("own-order-stone", Verb::Trial)); c.Go(P(0.f, -4.f), 2.f);

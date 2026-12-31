@@ -148,8 +148,8 @@ bool Game::Sells(const Thing& t) const
 	if (t.camp >= 0) { return Ends("-trader") || Ends("-smith"); }
 	if (t.id == "smith-oru") { return true; }
 	const bool ammo = t.id == "smith" || t.id == "quartermaster" || t.id == "bowyer" || t.id == "gunsmith";
-	const QuestDef* d = quests.ByGiver(t.id);
-	return ammo && (!d || quests.Done(d->id));
+	// Whoever still has an errand for him talks about that first. A weapon to be earned keeps nobody from his trade.
+	return ammo && std::none_of(quests.defs.begin(), quests.defs.end(), [&](const QuestDef& d) { return d.giver == t.id && !quests.SourceOf(d.id) && !quests.Done(d.id) && (quests.State(d.id) || quests.Holds(d.when)); });
 }
 int Game::Price(Ammo a) const
 {
