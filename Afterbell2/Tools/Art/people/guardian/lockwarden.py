@@ -7,6 +7,7 @@ from cast import FABRIC
 from clay import *
 from colossus import *
 from fittings import Round, lay, skull, surface, tear as rip
+from person import lighter
 from wardrobe import bare
 
 LOOK, SHARES = "LockWarden", (.90, .235, .080)
@@ -59,6 +60,8 @@ def handwheel(at, out, r, mat, follow, pegs=8, up=UP, wood="lockwarden_wood"):
         a = np.array(.3 + TAU * i / 5); out_.append(rod("spoke", [on(a, r * .22, -.004), on(a + .12, r * .60, -.008), on(a, r)], [r * .085, r * .062, r * .075], 7, mat, follow))
     for i in range(pegs):
         a = np.array(TAU * (i + .5) / pegs); d = on(a, 1.0) - np.asarray(at); out_.append(lathe(on(a, r * 1.04), d, [(r * .060, -.004), (r * .085, .004), (r * .050, .010), (r * .080, r * .22), (r * .088, r * .34), (r * .050, r * .42), (0, r * .43)], wood, follow, 8, "peg"))
+    for p in out_[:7]:
+        p.keep = 2.5  # it stays a wheel from far away
     return out_
 
 
@@ -121,6 +124,23 @@ def wet(p, name, follow, tris=None):
     worn(p, .012, .40, 1.2); p.grain = 2.6; p.follow = follow; m = lambda c, n: c[:, 2] + .030 * noise(c * 100, 5, 71) + .014 * noise(c * 100, 1.8, 72) < TIDE; p.tone = p.tone * (1 - .45 * smooth(noise(p.v * [100, 100, 40], 9, 73), .0, .55)) * (.55 + .45 * smooth(p.v[:, 2], TIDE, TIDE + .22)) if name == "leaf" else p.tone; low = split(p, m, SUNK, name); shade(low[0], lambda v: .62 + .38 * smooth(v[:, 2], SILL, TIDE)); return low
 
 
+def boards(leaf, s, x0, y0, y1, wide, follow):
+    """The leaf for every distance. Thinned as far as the last one asks for, its boards melt and let the sky through, so there it is made of plain boards."""
+    out = []
+    for p in leaf:
+        q = lighter(p, .28); p.paint = .5; q.after = q.paint = 1; out += [p, q]
+    far = []; y = lambda v: s * v / 100; X = np.array([1.0, 0, 0])
+    for i in range(4):
+        c = y(y0 + wide * (i + .5))
+        for lo, hi, mat, tone in ((TIDE - .005, TOP - .01, RED, (.95, .72, 1.0, .82)[i]), (SILL + .02, TIDE + .005, SUNK, .8)):
+            q = beam("far", [[(x0 + 1.2) / 100, c, lo], [(x0 + 1.2) / 100, c, hi]], wide / 100 - .004, .031, X, mat, follow, .1); q.tone = np.full(len(q.v), tone); far.append(q)
+    for z in (113, 146, 179, 203):
+        q = beam("far", [[(x0 - 2.2) / 100, y(y0), z / 100], [(x0 - 2.2) / 100, y(y1), z / 100]], .070, .042, X, RED if z > TIDE * 100 else SUNK, follow, .1); far.append(q)
+    for q in far:
+        q.after = q.paint = 2; q.grain = 2.6
+    return out + far
+
+
 def gate(o):
     """Posts, sill, a yoke board across his shoulders, and two leaves with their balance beams."""
     H = o.H; add = o.add; x0 = GATE * 100; rng = np.random.default_rng(11); hinges = {1: "LidL", -1: "LidR"}
@@ -139,7 +159,7 @@ def gate(o):
         for z0, z1 in ((116, 143), (149, 176)):
             u = np.array([0, s * (y1 - y0 - 3), z1 - z0]); L = np.linalg.norm(u); b.add(Bar((x0 - 2.4, s * (y0 + y1) / 2, (z0 + z1) / 2), (1.7, 2.6, L / 2), np.stack([[1, 0, 0], np.cross(norm(u), [1, 0, 0]), norm(u)]), .4), .3)
         b.add(Line([(x0, s * 30.3, SILL * 100 + 1), (x0, s * 30.3, TOP * 100 + 2)], [2.5, 2.5]), .5); b.cut(Bar((x0, s * 15, 128), (12, 6.0, 7.0), None, .8), .4)  # a hatch for the water
-        b.ripple(plank_work); b.ripple(lambda p: -.9 * smooth(noise(p * [1, 1, .25], 2.6, 30 + s), .15, .6) * smooth(-p[:, 2], -SILL * 100 - 16, -SILL * 100)); leaf = b.piece("leaf", RED, 11000, hinges[s], 1); add([x for x in wet(leaf, "leaf", hinges[s])])
+        b.ripple(plank_work); b.ripple(lambda p: -.9 * smooth(noise(p * [1, 1, .25], 2.6, 30 + s), .15, .6) * smooth(-p[:, 2], -SILL * 100 - 16, -SILL * 100)); leaf = b.piece("leaf", RED, 11000, hinges[s], 1); add(boards(wet(leaf, "leaf", hinges[s]), s, x0, y0, y1, wide, hinges[s]))
         for y in np.linspace(10.6, 19.4, 5):  # bars in the hatch, and light behind them
             add(rod("bar", np.array([(x0 + .8, s * y, 120), (x0 + .8, s * y, 136)]) / 100, .0052, 6, IRON, hinges[s]))
         for z, L in ((2.000, .235), (1.700, .215), (1.235, .225)):  # strap hinges, front and back
@@ -172,7 +192,7 @@ def beam_(o, s, follow):
     q.v = q.v + at; o.add(turned(q, s)); far = at + [0, s * L * .01, .016]
     for y, w, h in ((.775, .1235, .040), (.350, .088, .030), (HINGE - .012, .084, .044)):
         c = at + [0, s * y, .016 * (y / .82) ** 2]; k = np.array([(1, 1), (-1, 1), (-1, -1), (1, -1), (1, 1)]) * w * .5; line = np.stack([c[0] + k[:, 0], np.full(5, c[1]), c[2] + k[:, 1] * .93], 1); o.add([beam("strap", [line[i], line[i + 1]], h, .009, (line[i] + line[i + 1]) * .5 - c, IRON, follow, .2) for i in range(4)])
-    g = np.linspace(-math.pi * .5, math.pi * .5, 11); c = at + [0, s * .600, -.040]; o.add(rod("grip", c + np.stack([0 * g, np.sin(g) * .070, -np.cos(g) * .060], 1), .0085, 7, BRASS, follow))
+    g = np.linspace(-math.pi * .5, math.pi * .5, 11); c = at + [0, s * .600, -.040]; o.add(rod("grip", c + np.stack([0 * g, np.sin(g) * .070, -np.cos(g) * .060], 1), .0085, 7, BRASS, follow)).keep = 3
     o.add(lathe(at + [0, s * (HINGE - .012), .044], UP, [(.030, -.006), (.032, .010), (.022, .016), (.016, .030), (.020, .036), (0, .046)], BRASS, follow, 12, "pin"))
 
 
@@ -196,7 +216,7 @@ def hung(o):
             for z in (.082, .130):
                 g = np.linspace(0, TAU, 21); add(rod("cage", at + np.stack([.0655 * np.cos(g), .0655 * np.sin(g), np.full(21, -z)], 1), .0034, 5, IRON, f, False))
         else:
-            add(shade(lathe(at, -UP, [(.052, .018), (.058, .014), (.062, .022), (.056, .030), (.066, .070), (.068, .120), (.060, .165), (.040, .196), (.018, .212), (.009, .216), (.008, .232), (0, .233)], BRASS, f, 20, "vessel"), lambda v: np.full(len(v), .9))); add(lathe(at, -UP, [(.0, .024), (.054, .024)], "lockwarden_water", f, 16, "water"))
+            add(shade(lathe(at, -UP, [(.052, .018), (.058, .014), (.062, .022), (.056, .030), (.066, .070), (.068, .120), (.060, .165), (.040, .196), (.018, .212), (.009, .216), (.008, .232), (0, .233)], BRASS, f, 20, "vessel"), lambda v: np.full(len(v), .9))).keep = 3; add(lathe(at, -UP, [(.0, .024), (.054, .024)], "lockwarden_water", f, 16, "water"))
             for z, r in ((.062, .0675), (.094, .0705), (.126, .0705), (.158, .0645)):
                 g = np.linspace(0, TAU, 25); add(rod("hour", at + np.stack([r * np.cos(g), r * np.sin(g), np.full(25, -z)], 1), .0032, 5, "tarnish", f, False))
             for i in range(3):
