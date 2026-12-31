@@ -9,6 +9,7 @@
 
 struct Chapter : Rig
 {
+	using Rig::Rig;
 	bool weak = true;                              // whoever attacks falls at one blow. The fights themselves are measured elsewhere
 	std::map<std::string, int> sides;              // which side of a choice to take, by its id. The first, if it is not in here
 	std::function<void()> also;                    // called every frame while it plays, to look at something
@@ -86,6 +87,51 @@ struct Chapter : Rig
 		}
 		return until();
 	}
+	/** Looks at a point, as the camera does it. */
+	void Look(const ab::Vec3& at) { const ab::Vec3 d = ab::Norm(at - g.lens.eye); g.lens.yaw = ab::DirYaw(d); g.lens.pitch = std::asin(ab::Clamp(d.z, -1.f, 1.f)) / ab::kDeg; }
+	/** Steps up to the stone of a weapon source and runs its course until it is won, lost or out of time. */
+	bool Course(const std::string& quest)
+	{
+		using namespace ab;
+		const SourceDef* s = nullptr;
+		for (const SourceDef& o : g.quests.sources) { if (o.id == quest) { s = &o; } }
+		if (!s || s->stone.empty() || !Touch(s->stone, Verb::Trial) || g.trial.source != quest) { return false; }
+		const float end = time + s->seconds + 2.f;
+		if (s->kind == Found::Marksman)
+		{
+			Go(s->mark, 3.f);
+			if (!IsRanged(d.hero.Current())) { Pad p; p.ranged = true; Tick(p); Run(0.4f); }
+			for (int k = 0; time < end && g.trial.On(); ++k)
+			{
+				const RangedDef& r = GetRanged(d.hero.Current());
+				size_t next = 0; int least = 1000;
+				for (size_t i = 0; i < s->targets.size(); ++i) { if (!g.trial.down[i] && s->targets[i].order < least) { least = s->targets[i].order; next = i; } }
+				const float gap = Dist(s->targets[next].at, g.stride.pos), fly = gap / std::max(r.speed, 100.f);
+				// Against the wind by as much as it will carry the shot.
+				const Vec3 side = s->rule == "wind" ? YawRight(DirYaw(s->targets[0].at - s->mark)) * (0.5f * 460.f * fly * fly * g.CourseWay()) : Vec3();
+				Look(TargetAt(s->targets[next], g.trial.t + fly) - side);
+				Pad p; p.guard = true;
+				const AimState& a = d.hero.aim;
+				p.lightHeld = d.hero.act == Act::Reload ? false : Pulls(r.style) ? !(a.pull >= 1.f && a.full > 0.25f) && a.recover <= 0.f : a.raise >= 1.f && a.recover <= 0.f && k % 30 > 26;
+				p.reload = d.WantsLoading();
+				Tick(p); if (also) { also(); }
+			}
+		}
+		else if (s->how == TrialKind::Puzzle)
+		{
+			while (time < end && g.trial.On())
+			{
+				if (g.trial.tune.empty() || g.trial.shown < g.trial.tune.size()) { Tick(); continue; }
+				const int lamp = g.trial.tune[std::min(g.trial.played, g.trial.tune.size() - 1)];
+				Go(s->course[static_cast<size_t>(lamp) + 1], 12.f, [&] { return !g.trial.On() || (g.prompt.verb == Verb::Touch && g.prompt.thing == lamp); });
+				Pad p; p.interact = true; Tick(p); Run(0.1f);
+			}
+		}
+		else if (s->how == TrialKind::Fight) { Stand(s->mark, s->seconds + 2.f, [&] { return !g.trial.On(); }); }
+		else { while (time < end && g.trial.On()) { const Vec3 to = g.trial.course[g.trial.mark]; const size_t was = g.trial.mark; if (!Walk(to, end - time, s->how == TrialKind::Climb ? 160.f : 400.f)) { break; } for (int k = 0; k < 30 && g.trial.On() && g.trial.mark == was; ++k) { Tick(); } if (g.trial.On() && g.trial.mark == was) { break; } } }
+		Run(0.3f);
+		return g.prog.trials.count(s->stone) > 0;
+	}
 	/** Does what the current step asks for. True when it is behind him. */
 	bool Step(const std::string& quest)
 	{
@@ -132,6 +178,17 @@ struct Chapter : Rig
 			for (const std::string& t : s.targets) { if (!Got_(t)) { Touch(t, Verb::Use); Run(0.3f); } }
 			for (const Encounter& e : world.encounters) { if (!s.foes.empty() && e.id == s.foes[0]) { Near(e.pos, e.radius + 400.f); Stand(e.pos, 180.f, Over); } }
 			break;
+		case Goal::Trail:
+			for (const std::string& t : s.targets) { if (!Got_(t) && !Over()) { Touch(t, Verb::Use); Run(0.3f); } }
+			for (const Encounter& e : world.encounters) { if (!s.foes.empty() && e.id == s.foes[0]) { Near(e.pos, e.radius + 400.f); Stand(e.pos, 180.f, Over); } }
+			if (!s.to.empty())
+			{
+				// A box that only opens at a certain hour. The hour is his to wait for.
+				if (const Thing* box = world.FindThing(s.to)) { for (int h = 0; h < 48 && g.quests.Asleep(*box); ++h) { g.prog.hour = std::fmod(g.prog.hour + 1.f, 24.f); Near(box->pos, 200.f); Run(h % 2 ? 6.f : 0.5f); } }
+				Touch(s.to, Verb::Use); Run(0.3f);
+			}
+			break;
+		case Goal::Trial: for (int k = 0; k < 3 && !Over(); ++k) { Course(quest); } break;
 		case Goal::Defend: Near(s.at, 300.f); Stand(s.at, 400.f, Over); break;
 		case Goal::Herd: { const Vec3 back = s.way[0] + Norm(Flat(s.way[0] - s.way[1])) * 1500.f; Near(back, 100.f); if (Mount()) { Drive(quest, s, 600.f, Over); } if (g.Riding()) { Pad p; p.mount = true; Tick(p); Run(1.f); } break; }
 		case Goal::Wait:
@@ -150,7 +207,9 @@ struct Chapter : Rig
 		using namespace ab;
 		const QuestDef* def = g.quests.Def(quest);
 		if (!def) { return false; }
-		if (!g.quests.State(quest) && !def->giver.empty()) { for (int k = 0; k < 6 && !g.quests.State(quest); ++k) { Touch(def->giver, Verb::Talk); Run(0.2f); } }
+		const Thing* by = def->giver.empty() ? nullptr : world.FindThing(def->giver);
+		if (!g.quests.State(quest) && by) { for (int k = 0; k < 6 && !g.quests.State(quest); ++k) { Touch(def->giver, by->kind == ThingKind::Relic ? Verb::Use : Verb::Talk); Run(0.2f); } }
+		if (!g.quests.State(quest) && g.quests.Loose(*def)) { const QuestStep& first = def->steps[0]; Touch(first.targets.empty() ? first.to : first.targets[0], Verb::Use); Run(0.3f); }
 		for (int k = 0; k < 40 && g.quests.Active(quest); ++k)
 		{
 			if (!until.empty() && At(quest) == until) { return true; }

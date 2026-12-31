@@ -268,7 +268,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	for (size_t a = 0; a < 4 && a < j["arts"].Items().size(); ++a) { const int v = j["arts"].Items()[a].I(-1); p.arts[a] = v >= 0 && v < 10 ? v : -1; }
 	for (const auto& [id, q] : j["quests"].Fields())
 	{
-		if (id.size() > 48 || p.quests.size() >= 128) { continue; }
+		if (id.size() > 48 || p.quests.size() >= 512) { continue; }
 		QuestSave s;
 		s.step = std::clamp(q["step"].I(), 0, 31); s.done = q["done"].B(); ReadNames(q["got"], s.got);
 		if (Plain(q["at"].S())) { s.at = q["at"].S(); }
