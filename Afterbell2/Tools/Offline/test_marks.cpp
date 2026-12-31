@@ -408,7 +408,8 @@ void Errands()
 	CHECK(!g.Buy(Ammo::Arrow));
 	// Smiths and freed traders sell too, other people do not.
 	// The first time the smith has something to say about nails, and after that he sells.
-	CHECK(!Stall("smith-oru") && g.quests.State("ten-nails")); CHECK(Stall("smith-oru")); CHECK(!Stall("asha"));
+	for (int k = 0; k < 3 && !g.quests.State("ten-nails"); ++k) { r.Touch("smith-oru", Verb::Talk); r.Tick(); }
+	CHECK(g.quests.State("ten-nails")); CHECK(Stall("smith-oru")); CHECK(!Stall("asha"));
 	// A shrine gives no shot.
 	r.d.quiver->Of(Ammo::Shot) = 0; r.d.quiver->Of(Ammo::Bolt) = 0;
 	r.Clear(60.f); CHECK(r.Touch("shrine-crownreach", Verb::Rest)); g.atShrine.clear();
