@@ -196,7 +196,7 @@ void Crews(int side)
 	// The one below the edge of the cliff: down the wreckers' stair with empty hands and up again with full ones.
 	{
 		std::vector<Vec3> way; Vec3 stair, slab;
-		for (const Placement& p : c.world.items) { if (p.pos.x < 165000.f || p.pos.y > 476000.f || p.pos.y < 470000.f) { continue; } if (p.piece == Piece::CliffWalk) { way.push_back(p.pos); } if (p.piece == Piece::Stairs) { stair = p.pos; } if (p.piece == Piece::Slab && p.pos.z > 10000.f) { slab = p.pos; } }
+		for (const Placement& p : c.world.items) { if (p.pos.x < 165000.f || p.pos.y > 476000.f || p.pos.y < 470000.f) { continue; } if (p.piece == Piece::CliffWalk) { way.push_back(p.pos); } if (p.piece == Piece::Stairs) { stair = p.pos; } if (p.piece == Piece::Slab && p.pos.z > 10000.f && p.pos.x > slab.x) { slab = p.pos; } }
 		CHECK(way.size() == 4 && stair.x > 0.f && slab.x > 0.f);
 		std::vector<Vec3> down = {OnLand(1658.f, 4712.f), slab, stair + Vec3(0.f, 0.f, 200.f)}; down.insert(down.end(), way.begin(), way.end());
 		c.Teleport(OnLand(1650.f, 4712.f)); c.Run(0.3f); bool ok = true; for (const Vec3& p : down) { ok = ok && c.Go(p, 20.f, [&] { return Dist2D(g.stride.pos, p) < 90.f; }, 0.7f); }
@@ -205,21 +205,23 @@ void Crews(int side)
 		std::vector<Vec3> up(down.rbegin(), down.rend()); up.push_back(OnLand(1625.f, 4703.f)); up.push_back(foot); up.push_back(frame + Vec3(0.f, -330.f, -60.f)); up.push_back(frame + Vec3(0.f, -120.f, 0.f));
 		CHECK(Bear(c, "lens-belt", up)); CHECK(c.Press(Verb::Place)); c.Run(0.3f); CHECK(c.Got(q) == 2);
 	}
-	CHECK(c.Play(q, "wreckers") && Seen(c, Piece::LensHead) == 1);
+	CHECK(c.Touch("lens-cap", Verb::Lift)); c.Run(0.4f);
+	CHECK(Bear(c, "lens-cap", {OnLand(1595.5f, 4728.f), OnLand(1595.f, 4712.f), OnLand(1594.f, 4700.f), foot, frame + Vec3(0.f, -330.f, -60.f), frame + Vec3(0.f, -120.f, 0.f)})); CHECK(c.Press(Verb::Place)); c.Run(0.5f);
+	CHECK(c.At(q) == "wreckers" && Seen(c, Piece::LensHead) == 1);
 	c.Run(1.f); CHECK(c.Crash() && c.At(q) == "wreckers");
-	CHECK(Fell(c, "mirror-tower", [&] { return c.At(q) != "wreckers"; })); c.Run(0.5f);
+	CHECK(Fell(c, "mirror-tower", [&] { return c.At(q) != "wreckers"; })); c.Run(8.f);
 	CHECK(c.Play(q, "oil") && g.quests.Holds("night"));
 	CHECK(c.Touch("last-oil", Verb::Lift)); c.Run(0.4f);
 	CHECK(Bear(c, "last-oil", {OnLand(1595.f, 4712.f), foot, frame + Vec3(0.f, -330.f, -60.f)}));
-	const Vec3 burner = c.world.FindThing(side == 0 ? "lamp-harbor" : "lamp-sea")->pos;
-	CHECK(c.Go(burner, 10.f, [&] { return g.prompt.verb == Verb::Decide; }, 0.5f) && c.Press(Verb::Decide)); g.Answer(false); c.Run(0.3f); CHECK(c.At(q) == "oil" && g.quests.Chosen("one-lamp").empty());
+	const char* const which = side == 0 ? "lamp-harbor" : "lamp-sea"; const Vec3 burner = c.world.FindThing(which)->pos;
+	CHECK(c.Go(burner, 10.f, [&] { return g.prompt.verb == Verb::Decide && g.prompt.thing == c.world.ThingIndex(which); }, 0.5f) && c.Press(Verb::Decide)); g.Answer(false); c.Run(0.3f); CHECK(c.At(q) == "oil" && g.quests.Chosen("one-lamp").empty());
 	CHECK(c.Reload() && c.At(q) == "oil");
 	CHECK(c.Play(q) && g.quests.Chosen("one-lamp") == (side == 0 ? "harbor" : "sea"));
 	CHECK(c.On(LayerOf(land, 4)) && !c.On(LayerOf(land, 0)) && c.On(LayerOf(land, side == 0 ? 5 : 6)) && !c.On(LayerOf(land, side == 0 ? 6 : 5)) && g.quests.Quiet("mirror-wreckers") && c.Reload());
 	// The light goes round at night and stands dark by day, and it is seen from three regions.
 	{
 		g.prog.hour = 23.f; c.Run(0.2f); float a = 0.f, b = 0.f; const int now = Seen(c, Piece::LightSweep, &a); for (int i = 0; i < 60; ++i) { c.Tick(); Seen(c, Piece::LightSweep, &b); }
-		CHECKM(now == 1 && std::fabs(Wrap180(b - a) - 18.f) < 1.5f, "%d lights, turned by %.1f degrees in a second", now, static_cast<double>(Wrap180(b - a)));
+		CHECKM(now == 1 && std::fabs(Wrap180(b - a) - 9.f) < 1.f, "%d lights, turned by %.1f degrees in a second", now, static_cast<double>(Wrap180(b - a)));
 		for (const Region r : {Region::OrchardOfNames, Region::StillwaterReach, Region::MirrorCoast})
 		{
 			Vec3 at; float near = 1e9f;

@@ -111,6 +111,7 @@ void PlacesOrchard(World& w)
 	s.Put(Piece::BrazierLit, 1604.f, 3138.f, 0.f, 0.f, 0.4f); s.Put(Piece::DeadTree, 1606.f, 3130.f, 50.f, -1.6f, 0.5f); s.Put(Piece::CrateStack, 1602.f, 3142.f, 30.f, 0.f, 0.8f); s.Put(Piece::Tent, 1589.f, 3142.f, 220.f, 0.f, 0.8f);
 	s.Fight("orchard-hinges", "People who collect doors", 1572.f, 3395.f, {Foe::Watchman, Foe::Bulwark, Foe::Slinger}, 13.f);
 	s.Put(Piece::Cart, 1580.f, 3390.f, 60.f, 0.f, 1.f); s.Put(Piece::CrateStack, 1579.f, 3399.f, 10.f, 0.f, 0.8f);
+	s.Put(Piece::NameTree, 1624.4f, 2958.8f, 200.f, 0.f, 1.1f);
 	s.Person("hired-mourner", "Perpetua, hired mourner", OnLand(1553.f, 2927.4f), 5, "I weep for money. It is honest work.").yaw = 160.f;
 	s.Put(Piece::Crate, 1551.6f, 2929.f, 20.f, 0.f, 0.7f); s.Put(Piece::WindChimes, 1549.6f, 2926.f, 90.f, 0.f, 0.5f);
 	s.Fight("orchard-basket", "Pickers who want the last basket", 1672.f, 3142.f, {Foe::Husk, Foe::Husk, Foe::Hound, Foe::Watchman, Foe::Slinger, Foe::Halberdier}, 13.f);

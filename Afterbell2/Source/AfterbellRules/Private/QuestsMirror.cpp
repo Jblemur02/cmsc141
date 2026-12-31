@@ -19,7 +19,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 			Deliver("stones", "Tobin counts the water. Run the keepers' way along the cliff and over the stones to Jorunn's crew at the fallen light", "mate-tobin", "skipper-jorunn", 120.f, "The stones are under water again. Tobin is ready to count from the beginning."),
 			Carry("lens", "Carry the lens up the tower in three parts: from Bertil's boat, from a boat by the road, from the gallery below the cliff edge", {"lens-foot", "lens-cap", "lens-belt"}, "lens-frame", true, "It has broken into splinters. Marit takes a deep breath and grinds another. Set your feet."),
 			Clear("wreckers", "Somebody would like the coast to stay dark. Keep the wreckers off the tower", "mirror-tower"),
-			Wait("dark", "Wait for night with the others at the foot of the tower", "night", At("tower-keeper"), 1800.f),
+			Wait("dark", "Wait for night with the two crews, round their one fire below the tower", "night", OnLand(1590.f, 4706.f), 1500.f),
 			Decide("oil", "Carry the last jar of oil up the tower and fill one of the two lamps", "one-lamp", "last-oil")};
 		d.thanks = "Twenty years I kept it from the inside. I had no idea it was so slow, and so sure of itself.";
 		d.change = "The light on the heights turns every night and is seen from three regions. Two crews keep the road to the Silver Docks, and nobody lies in wait below Gannet Head.";
@@ -35,15 +35,15 @@ void QuestsMirror(QuestLog& q, const World& w)
 			"The sea side takes the flame. Far out, very small, a lantern goes up and down, twice.", {LayerOf(land, 6)}, {}, {}, {}, ""};
 		q.choices.push_back(c);
 	}
-	folk.Ask("two-crews", {"I am the keeper. That is the tower. What is missing is the light. It has been missing for eleven years, and two boats have come to grief on it this week.",
+	folk.Ask("two-crews", {"I am the keeper. That is the tower. What is missing is the light. It has been missing for eleven years, and two boats have come to grief on it this month.",
 		"Two crews, one village, and they do not speak. Each says the other should have carried the lantern. Bertil has my fire, Jorunn sits in the cove at the fallen light.",
 		"The wreckers took my lens apart, but nobody buys a third of a lens. The parts are still about. I can put it together. I cannot carry it.",
 		"Fetch Jorunn's crew first. The stones to her are under water most of the day. Her mate Tobin counts it, at the top of the keepers' way."});
 
 	const Vec3 lamp = At("lens-frame") + Vec3(0.f, 0.f, 26.f), fire = OnLand(1590.f, 4706.f);
-	// It turns at night, once in twenty seconds, and stands still by day. Whoever is within a kilometre and a half can see it: that is the edge of the Orchard, and the gate to the lake.
-	folk.Turn("night done:two-crews", Piece::LensHead, lamp, 104.f, 18.f, false, {1.f, 1.f, 1.f}, "past:two-crews=lens");
-	folk.Turn("night done:two-crews", Piece::LightSweep, lamp + Vec3(0.f, 0.f, 84.f), 104.f, 18.f, false, {1.f, 1.f, 1.f}, "night done:two-crews");
+	// It has two rays and turns once in forty seconds, so one of them comes by every twenty. By day it stands still. Whoever is within a kilometre and a half can see it: that is the edge of the Orchard, and the gate to the lake.
+	folk.Turn("night done:two-crews", Piece::LensHead, lamp, 104.f, 9.f, false, {1.f, 1.f, 1.f}, "past:two-crews=lens");
+	folk.Turn("night done:two-crews", Piece::LightSweep, lamp + Vec3(0.f, 0.f, 84.f), 104.f, 9.f, false, {1.f, 1.f, 1.f}, "night done:two-crews");
 	folk.Sound("night done:two-crews", lamp, "winch", 10.f, 2600.f);
 	folk.Sound("at:two-crews=dark", fire, "song", 14.f, 3000.f);
 	folk.Lock("source-light", "done:two-crews", "A wick burns up there. Without its lens it shines for the gulls.");
@@ -73,17 +73,17 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Say("skipper-jorunn", "at:two-crews=stones", {"Marit is mending it? Then I will come up. Not for Bertil. Take my place by the wall, it is almost dry."});
 	folk.Say("skipper-jorunn", "past:two-crews=stones !done:two-crews night", {"Bertil's crew sings flat. We have sung the same song at each other since eight. It is nearly in time."});
 	folk.Say("skipper-jorunn", "past:two-crews=stones !done:two-crews", {"That side of the fire is theirs. This side is ours. The boy goes back and forth. He says there is only one fire.", "My youngest has slept at the neighbors' for nine nights. She will be calling them Mother."});
-	folk.Say("skipper-jorunn", "done:two-crews ending:any", {"No bell, no boat at four in the morning. The youngest sleeps through. I do not. I lie there and listen to nobody counting."});
+	folk.Say("skipper-jorunn", "done:two-crews ending:any night", {"No bell, no boat at four in the morning. The youngest sleeps through. I do not. I lie there and listen to nobody counting."});
 	folk.Say("skipper-jorunn", "chose:one-lamp=harbor done:two-crews", {"Home at two in the morning. She woke up, looked at me and asked whether I had brought anything.", "I row the road now, as Bertil says. He walks it. We are both called Anna, in a way."});
 	folk.Say("skipper-jorunn", "chose:one-lamp=sea done:two-crews", {"She took her first steps while I sat on that grass. I have had it described to me by four people. They do not agree.", "I would have filled the same lamp. I have said so to everybody, some of them twice."});
 	folk.Say("skipper-jorunn", "rain", {"The wet side of the cove. Bertil has the fire, of course he has."});
 	folk.Say("skipper-jorunn", "", {"The Anna. No, the other Anna. There was one stencil in the village.", "If Bertil had carried the lantern, we would both be at home. Tell him that. No, do not."});
 	folk.Say("skipper-bertil", "past:two-crews=stones !done:two-crews", {"She has come up here to be angry with me at close range. It is warmer than before, I will say that.", "My brother is on the small Anna. The other two of us ran aground looking for him. So."});
-	folk.Say("skipper-bertil", "done:two-crews ending:any", {"They say the ferry stopped asking. We never paid it. We went round. Thirty years, and nobody noticed."});
+	folk.Say("skipper-bertil", "done:two-crews ending:any night", {"They say the ferry stopped asking. We never paid it. We went round. Thirty years, and nobody noticed."});
 	folk.Say("skipper-bertil", "chose:one-lamp=harbor done:two-crews", {"My brother came in at Gannet Head with a broken arm and a very good story. I believe the arm.", "We keep this road now, her crew and mine. She takes the even nights. She says they are colder."});
-	folk.Say("skipper-bertil", "chose:one-lamp=sea done:two-crews", {"My brother walked up the beach and asked what was for supper. I hit him, and then I cooked.", "We keep this road now, her crew and mine. After six nights round one fire nobody could think of a reason not to."});
+	folk.Say("skipper-bertil", "chose:one-lamp=sea done:two-crews", {"My brother walked up the beach and asked what was for supper. I hit him, and then I cooked.", "We keep this road now, her crew and mine. After six more nights round one fire nobody could think of a reason not to."});
 	folk.Say("skipper-bertil", "night", {"We sing so that the small Anna hears us, if she is near. It also annoys Jorunn, if the wind is right."});
-	folk.Say("skipper-bertil", "", {"Two days on this grass, and that woman's crew has the dry side of the cove.", "Mine is the Anna. There are others. They copied."});
+	folk.Say("skipper-bertil", "", {"Nine days on this grass, and that woman's crew has the dry side of the cove.", "Mine is the Anna. There are others. They copied."});
 	folk.Say("ships-boy", "at:two-crews=lens", {"The foot of it is in our boat. Bertil was cooking soup in it. I washed it. Mostly."});
 	folk.Say("ships-boy", "chose:one-lamp=harbor done:two-crews", {"I steered! Straight down the light, both boats behind me. They shouted at me from two sides, so I went down the middle."});
 	folk.Say("ships-boy", "chose:one-lamp=sea done:two-crews", {"I saw them first. I said, there is a star, and it is swearing. That was the cook."});
@@ -91,7 +91,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Say("tower-gull", "", {"It looks at your pockets, one after the other.", "It has one leg and stands on it. It could sit. It does not want to talk about it."});
 	folk.Only("small-cook", "chose:one-lamp=harbor"); folk.Only("small-cook", "chose:one-lamp=sea");
 	folk.Say("small-cook", "chose:one-lamp=harbor", {"By the stars, and it was cloudy. We came in at Gannet Head. I made soup from a belt. Nobody has said thank you for the belt.", "They tell me the light was on. For the harbor. Well. Somebody should get home on time."});
-	folk.Say("small-cook", "chose:one-lamp=sea", {"Six nights we had looked for that light, and then it was simply there, like a lamp in a kitchen.", "There were three Annas. We are the small one. We are the one that came in by itself."});
+	folk.Say("small-cook", "chose:one-lamp=sea", {"Twelve nights we had looked for that light, and then it was simply there, like a lamp in a kitchen.", "There were three Annas. We are the small one. We are the one that came in by itself."});
 	folk.Stand("small-cook", "chose:one-lamp=harbor", OnLand(1337.f, 5446.f), 200.f);
 
 	// Jorunn comes up when the stones are dry, and afterwards both of them keep the road to the docks.
@@ -172,22 +172,22 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Say("@mirror", "freed:beacon-tower !done:two-crews", {"They have stopped burning coal up there at noon. Now it is dark at night and light by day, like anywhere else. One misses the smell."});
 	folk.Say("@mirror", "freed:silver-docks !done:two-crews", {"The docks are free. Now all we need is boats that find them."});
 	folk.Say("@mirror", "rain !done:two-crews", {"In the rain the mirrors go blind. It is the only time I comb my hair in peace."});
-	folk.Say("@mirror", "!done:two-crews", {"Two boats this week, both of them called Anna. There is a third. Nobody says so out loud.", "Mind what you see in the glass here. It is usually you. Usually."});
+	folk.Say("@mirror", "!done:two-crews", {"Two boats in one night, both of them called Anna. There is a third. Nobody says so out loud.", "Mind what you see in the glass here. It is usually you. Usually."});
 
 	// --- Weapons of the coast ---------------------------------------------------------------------------------------------
 	Bounty(q, w, "foam-foot", land, Weapon::FoamRunner, "The Man Who Runs on Foam",
 		"Wanted: Sverre Foam-Foot, captain of wreckers. Comes with the wave and goes with it. His wet feet were seen on the grass seaward of this hamlet.",
-		OnLand(1573.6f, 4274.6f), {{OnLand(1649.f, 4262.f), "Wet prints on dry grass, two paces apart, then four. Nobody walks like that. They keep to the edge of the cliff, going south to Gannet Head."},
+		OnLand(1573.6f, 4274.6f), {{OnLand(1649.f, 4262.f), "Wet prints on dry grass, two paces apart, then four. Nobody walks like that. They keep to the edge of the cliff, going west to Gannet Head."},
 			{OnLand(1682.f, 4224.f), "He has wrung out his socks here. Two ship's sabers have been sharpened on this rock, both at once. There is smoke ahead."}},
 		"mirror-foamfoot", "'Low water!' he shouts, to nobody at all, and draws both of them.");
 	Commission(q, w, "silver-thread", land, Weapon::SilverThread, "A Thread to Follow", "freed-beacon-tower-smith",
 		{{"a reel of silk line", OnLand(1457.f, 5001.f), "lies"}, {"silver off a blind mirror", OnLand(1459.5f, 4609.6f), "cut"}, {"a sailmaker's needle", OnLand(1564.f, 4949.f), "guarded:mirror-needle"}},
 		"One needle, one thread, and silver between them. It is not a sword to hit things with. It is a sword to find them again.");
 	folk.Ask("silver-thread", {"I grind lenses. But a needle is only a very thin lens that has given up on light, and I have wanted to make one for years.",
-		"Silk line: I dropped a reel of it on the heights west of here, running from the bailiffs. Silver: the mirrors in the field on the way to Gannet Head are blind, scrape one.",
-		"And a proper sailmaker's needle, as long as a hand. Some people by the cliff road have one. They sew sacks shut with it, and I did not ask what was in them."});
+		"Silk line: I dropped a reel on the heights south-west of here, running from the bailiffs. Silver: the mirrors in the field out west have gone blind. Scrape one.",
+		"And a proper sailmaker's needle, as long as a hand. Some people up the road have one. They sew sacks shut with it, and I did not ask what was in them."});
 	Cache(q, w, "moon-pool", land, Weapon::MoonPool, "What the Moon Left Behind",
-		{{OnLand(1376.f, 5341.f), "Under the two lines in the salt there is a third, very small: IT FELL IN AT LOW WATER. LOOK FROM THE PALACE TOWARD THE LONG CLIFF."},
+		{{OnLand(1376.f, 5341.f), "Under the two lines in the salt there is a third, very small: IT FELL IN AT LOW WATER. LOOK FROM THE PALACE TOWARD THE EASTERN CLIFF."},
 			{OnLand(1420.f, 5480.f), "A ring of white stones, set by hand. One is missing, on the side of the cliff. Under them: BRING IT HOME DRY."}},
 		OnLand(1465.f, 5519.f), "low-tide");
 	Marksman(q, w, "gulls-luck", land, Weapon::GullsLuck, "Eight Green Bottles, Less Two", "bottle-man", OnLand(1498.f, 4719.f),

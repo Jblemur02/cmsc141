@@ -52,7 +52,7 @@ void QuestsOrchard(QuestLog& q, const World& w)
 	folk.Say("register-keeper", "done:four-hundred-lines chose:last-line=found", {"Line three hundred and eighty-eight, Marren, Ilka. She answered so loudly that the pigeons went up.", "Ruth has the well. She asked for no line yet. She said she would like to be asked twice."});
 	folk.Say("register-keeper", "done:four-hundred-lines chose:last-line=stayed", {"Line three hundred and eighty-eight, Marren, Ilka. She said present so quietly that I read it again.", "Line four hundred and one is Linde. I had to rule it by hand. The book was printed for four hundred."});
 	folk.Say("register-keeper", "at:four-hundred-lines=read", {"It is open. It is always open. The last pages are the clean ones."});
-	folk.Say("register-keeper", "at:four-hundred-lines=tablets", {"Up the ramp of roots at the south end of the market, and then do not look down. I am told that helps.", "The fourth bridge was sawn through. The young ones jump it. You seem to be a young one.",
+	folk.Say("register-keeper", "at:four-hundred-lines=tablets", {"Up the ramp of roots at the west end of the market, and then do not look down. I am told that helps.", "The fourth bridge was sawn through. The young ones jump it. You seem to be a young one.",
 		"Dray hung on the school roof. He would have hated that. He was afraid of ladders."});
 	folk.Say("register-keeper", "at:four-hundred-lines=wax", {"They are looking at the book. They have never looked at anything."});
 	folk.Say("register-keeper", "at:four-hundred-lines=graft", {"One line left, and one tablet, and it has two names on it. I only write. I do not decide.", "The tablet hangs at the foot of the great tree. They are both here. They have been very polite to each other."});
@@ -100,7 +100,7 @@ void QuestsOrchard(QuestLog& q, const World& w)
 	folk.Say("row-weaver", "", {"Third house on the avenue. It was my mother's.", "I weave gray. People here ask for gray. The dye for the rest grows on trees, and nobody wants to upset the trees."});
 
 	folk.Only("bas-kuiper", "past:four-hundred-lines=aloud");
-	folk.Say("bas-kuiper", "ending:any done:four-hundred-lines", {"They say the ferry has stopped asking. I would have told it six. I always say six first."});
+	folk.Say("bas-kuiper", "ending:any done:four-hundred-lines night", {"They say the ferry has stopped asking. I would have told it six. I always say six first."});
 	folk.Say("bas-kuiper", "chose:last-line=found done:four-hundred-lines", {"Ilka brought me turnips. She said she owed somebody turnips. They were very bad turnips."});
 	folk.Say("bas-kuiper", "chose:last-line=stayed done:four-hundred-lines", {"Linde is teaching me to plant. She talks to it. I said, it cannot hear you. She said, neither could I."});
 	folk.Say("bas-kuiper", "", {"I was six on the tablet and I am seventeen now, and nobody has a chair my size.", "I had my hand on its cheek when it happened. I wanted to know if it was warm. It is."});
@@ -141,7 +141,7 @@ void QuestsOrchard(QuestLog& q, const World& w)
 	{
 		QuestDef d; d.id = "what-deer-eat"; d.name = "What the Deer Eat"; d.giver = "sapling-boy"; d.region = land; d.xp = 220;
 		d.steps = {
-			Herd("drive", "Whistle for your mount and drive three deer out of the saplings, along the terrace and into the pen at its south end", 3, {OnLand(1436.f, 3222.f), OnLand(1462.f, 3206.f), OnLand(1490.f, 3180.f)}, 900.f, 1, "They have turned back to the saplings. Stay behind them and go slowly."),
+			Herd("drive", "Whistle for your mount and drive three deer out of the saplings, along the terrace and into the pen at its north end", 3, {OnLand(1436.f, 3222.f), OnLand(1462.f, 3206.f), OnLand(1490.f, 3180.f)}, 900.f, 1, "They have turned back to the saplings. Stay behind them and go slowly."),
 			Use("strings", "Tie Joost's three bells to the strings round the saplings", {"string-bell-1", "string-bell-2", "string-bell-3"}),
 			Talk("told", "Tell Joost it is done", "sapling-boy")};
 		d.thanks = "Fourteen planted, fourteen standing. I have had to start a new stone.";
@@ -154,7 +154,7 @@ void QuestsOrchard(QuestLog& q, const World& w)
 		"They will not go for me. They would go for somebody on a horse. There is a pen at the end of the terrace, and the gate looks this way."});
 	folk.Say("sapling-boy", "at:what-deer-eat=drive", {"Get behind them first. Then slowly. My uncle shouted, and they ate his hat.", "If they look at you, stop. If they look at the pen, go."});
 	folk.Say("sapling-boy", "at:what-deer-eat=strings", {"The bells are from my grandmother's sleigh. She does not know yet."});
-	folk.Say("sapling-boy", "at:what-deer-eat=told", {"I heard them from here! All three. Here, she makes these herbs up for people who fall out of trees. We get a lot of that."});
+	folk.Say("sapling-boy", "at:what-deer-eat=told", {"I heard them from here! All three. Here, from my grandmother. It is for people who fall out of trees. We get a lot of that."});
 	folk.Say("sapling-boy", "done:what-deer-eat night", {"I am allowed out until the bells stop. There is wind tonight. I checked."});
 	folk.Say("sapling-boy", "done:what-deer-eat done:four-hundred-lines", {"Brannoc read all fourteen at dusk. The babies slept through it. I did not."});
 	folk.Say("sapling-boy", "done:what-deer-eat", {"Fourteen planted, fourteen standing. I have had to start a new stone.", "I brush the deer on Sundays. They still eat hats."});
@@ -181,19 +181,19 @@ void QuestsOrchard(QuestLog& q, const World& w)
 	// --- Weapons of the Orchard -------------------------------------------------------------------------------------------
 	Bounty(q, w, "hooked-moon", land, Weapon::PrunersMoon, "The Hooked Moon",
 		"Wanted: the Night Pruner. Takes only branches with a tablet on them. Last heard at the five trees on the hill over the western road.",
-		OnLand(1318.6f, 3607.4f), {{OnLand(1217.f, 3184.6f), "Four tablets, four stumps. Cut from below, with one pull. The drips go downhill to the yard beside the avenue."},
+		OnLand(1318.6f, 3607.4f), {{OnLand(1217.f, 3184.6f), "Somebody was disturbed here. A branch is cut half through, from below, right over a tablet. The drips of sap go downhill, to the yard beside the avenue."},
 			{OnLand(1300.f, 3147.f), "A ladder of nine rungs. The tenth has gone along as firewood. Dog prints, and a dragged branch, up toward Roll-Call Hill."},
-			{OnLand(1471.f, 3114.f), "Smoke, east along the terrace. Somebody burns fruit wood and hums. The dogs have stopped here to eat a shoe."}},
+			{OnLand(1471.f, 3114.f), "Smoke, north along the terrace. Somebody burns fruit wood and hums. The dogs have stopped here to eat a shoe."}},
 		"orchard-pruner", "He lowers the hook. The topmost tablet on his belt is his own, and he has not noticed.");
 	Commission(q, w, "honeycomb", land, Weapon::Honeycomb, "Something Sticky", "freed-root-chapel-smith",
 		{{"a comb of old wax", Vec3(1141.6f, 3547.2f, 68.33f) * kM, "climb"}, {"resin from a name tree", OnLand(1457.f, 3474.f), "cut"}, {"the chapel hinge", OnLand(1577.f, 3401.f), "guarded:orchard-hinges"}},
 		"Wax for the head, resin for the grip, and a hinge that knows how to hold on. Do not put it down on a tablecloth.");
 	folk.Ask("honeycomb", {"I make hinges. A mace is only a hinge that has lost its door. I could make you one that holds on to people.",
-		"I want a comb of old wax. Ferrer's bees moved on to the flat roof of the school when he was forgotten. And resin, below the chapel, on the way to the city.",
-		"And my own hinge, from the chapel door. The people who took it collect doors. They sit under the Roof Garden with nowhere to put them."});
+		"I want a comb of old wax. Ferrer's bees moved on to the flat roof of the school when he was forgotten. And resin from a name tree, on the slope west of here.",
+		"And my own hinge, from the chapel door. The people who took it collect doors. They sit up by the Roof Garden with nowhere to put them."});
 	Cache(q, w, "seed-vault", land, Weapon::SeedVault, "The Clean Seed",
-		{{OnLand(1730.f, 2701.f), "Scratched into the boat, under the sapling: WE KEPT ONE BAG CLEAN OF WAX. A row of small arrows runs along the shore road to the north-east."},
-			{OnLand(1700.f, 2799.f), "The arrows again, on a milestone. Here they turn uphill to the terraces. Under them: UNDER THE BRANCH THAT ONLY THE WIND LIFTS."}},
+		{{OnLand(1730.f, 2701.f), "Scratched into the boat, under the sapling: WE KEPT ONE BAG CLEAN OF WAX. A row of small arrows runs along the shore road to the east."},
+			{OnLand(1700.f, 2799.f), "The arrows again, on a milestone. Here they turn uphill, on to the terraces in the south-east. Under them: UNDER THE BRANCH THAT ONLY THE WIND LIFTS."}},
 		OnLand(1622.f, 2957.f), "wind");
 	Marksman(q, w, "mourner", land, Weapon::Mourner, "Seven Quiet Bells", "hired-mourner", OnLand(1556.f, 2923.f),
 		{{OnLand(1569.f, 2914.f, 2.6f), {}, 0.f, 0}, {OnLand(1572.f, 2919.f, 3.2f), {}, 0.f, 0}, {OnLand(1573.f, 2924.f, 2.4f), {}, 0.f, 0}, {OnLand(1571.f, 2929.f, 3.4f), {}, 0.f, 0},

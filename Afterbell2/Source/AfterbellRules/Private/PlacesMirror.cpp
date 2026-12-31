@@ -54,10 +54,10 @@ void PlacesMirror(World& w)
 	s.PutAt(Piece::Stairs, foot + Vec3(0.f, -6.f * kM, 382.f), 90.f, {1.f, 0.42f, 1.f});
 	s.PutAt(Piece::Quay, foot + Vec3(110.f, -6.2f * kM, 196.f), 0.f, {2.36f, 1.f, 1.f});
 	Relic("lens-frame", "the frame of the lens", lamp, 0.f, "table").reach = 260.f;
-	const Vec3 to[] = {YawDir(104.f) * 150.f, YawDir(4.f) * 150.f};
+	const Vec3 to[] = {YawDir(150.f) * 150.f, YawDir(330.f) * 150.f};
 	for (const Vec3& q : to) { s.PutAt(Piece::Lamp, lamp + q, DirYaw(q), {0.26f, 0.26f, 0.26f}); }
-	Relic("lamp-harbor", "The harbor lamp", lamp + to[0], 104.f, "table"); Relic("lamp-sea", "The sea lamp", lamp + to[1], 4.f, "table");
-	s.PutAt(Piece::LampLit, lamp + to[0], 104.f, {0.28f, 0.28f, 0.28f}, harbor); s.PutAt(Piece::LampLit, lamp + to[1], 4.f, {0.28f, 0.28f, 0.28f}, sea);
+	Relic("lamp-harbor", "The harbor lamp", lamp + to[0], 150.f, "table"); Relic("lamp-sea", "The sea lamp", lamp + to[1], 330.f, "table");
+	s.PutAt(Piece::LampLit, lamp + to[0], 150.f, {0.28f, 0.28f, 0.28f}, harbor); s.PutAt(Piece::LampLit, lamp + to[1], 330.f, {0.28f, 0.28f, 0.28f}, sea);
 	Relic("last-oil", "The last jar of oil", OnLand(1597.6f, 4722.6f), 0.f, "jar");
 	s.Person("tower-keeper", "Marit, light-keeper", OnLand(1597.f, 4718.6f), 3, "I kept it for twenty years, and I have never seen it from below.").yaw = 200.f;
 	s.Person("tower-gull", "A gull with one leg", OnLand(1599.f, 4724.4f), 22, "It looks at your pockets, one after the other.").yaw = 250.f;
@@ -66,7 +66,7 @@ void PlacesMirror(World& w)
 	// One fire, and the two crews on either side of it.
 	s.Put(Piece::BrazierLit, 1590.f, 4706.f, 0.f, 0.f, 0.42f);
 	s.Put(Piece::Skiff, 1584.6f, 4699.6f, 70.f, 0.f, 0.9f); s.Put(Piece::Sacks, 1586.4f, 4703.f, 0.f, 0.f, 1.f); s.Put(Piece::Barrel, 1587.2f, 4711.4f, 0.f, 0.f, 0.8f);
-	s.Person("skipper-bertil", "Bertil, skipper of the Anna", OnLand(1588.2f, 4702.2f), 1, "Two days on this grass, and that woman's crew has the dry side of the cove.").yaw = 40.f;
+	s.Person("skipper-bertil", "Bertil, skipper of the Anna", OnLand(1588.2f, 4702.2f), 1, "Nine days on this grass, and that woman's crew has the dry side of the cove.").yaw = 40.f;
 	s.Person("ships-boy", "Eskil, ship's boy", OnLand(1586.6f, 4706.6f), 4, "I am twelve. I steered once.").yaw = 20.f;
 	s.Person("skipper-jorunn", "Jorunn, skipper of the Anna", OnLand(1598.4f, 5329.6f), 2, "The Anna. No, the other Anna. There was one stencil in the village.").yaw = 220.f;
 	s.Person("mate-tobin", "Tobin, mate", OnLand(1304.8f, 5195.8f), 0, "I count the water. It is not a gift. It is only boredom.").yaw = 300.f;
