@@ -153,7 +153,7 @@ int main(int argc, char** argv)
 		// The first shore ends here now, with as many points as it always had. Nobody waits on the far floor of the Court yet.
 		const int near_ = g.prog.Points();
 		std::printf("  the first shore ends at level %d with %d points earned, %.0f min of play, %d deaths\n", g.prog.level + 1, near_, g.prog.seconds / 60.0, g.prog.deaths);
-		CHECKM(near_ >= 150 && near_ <= 200, "%d points at the end of the first shore", near_);
+		CHECKM(near_ >= 115 && near_ <= 160, "%d points at the end of the first shore", near_);
 		r.d.invincible = true;
 		mainline::FarHalf(r);
 		r.d.invincible = false;

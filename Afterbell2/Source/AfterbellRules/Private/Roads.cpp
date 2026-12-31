@@ -800,6 +800,9 @@ bool Traffic::Relieve(int camp, const Vec3& to, int turn)
 		if (p.on || p.out) { return false; }
 		std::vector<Vec3> way;
 		if (!WayTo(to, camp, way)) { return false; }
+		// The roads may lead there all the same, right round the bay. Nobody sends help that would arrive next week.
+		float all = 0.f; for (size_t k = 0; k + 1 < way.size(); ++k) { all += Dist2D(way[k], way[k + 1]); }
+		if (all > 200000.f) { return false; }
 		std::reverse(way.begin(), way.end());
 		p.turn = turn < 0 ? night : turn;
 		Rng dice(Dice(p.turn, static_cast<int>(i), 91));

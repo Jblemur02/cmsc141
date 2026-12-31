@@ -66,7 +66,7 @@ void World::BuildByways()
 	Trunk(*this, Vec3(172.6f, 744.f, 80.95f) * kM, Vec3(232.f, 753.7f, 79.05f) * kM);
 	// Fallen trees lie across the straight line to both ends, on ground level enough for them to rest on.
 	Log(*this, 118.f, 788.f, 166.f);
-	Log(*this, 257.f, 706.f, 149.f);
+	Log(*this, 246.f, 695.f, 60.f);
 
 	// The snare on the west rim, a few strides from that trunk.
 	const Vec3 stag = OnLand(150.f, 742.f);

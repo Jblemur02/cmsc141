@@ -902,7 +902,7 @@ static void Again()
 		q.g.prog.night += 1;                       // the night may have changed since they set out
 		const std::vector<Member> men = P(q, i).men;
 		Reload(q);
-		CHECKM(P(q, i).duty == Duty::Walk && Dist2D(was, P(q, i).pos) < 300.f && std::fabs(q.g.roads.Length(P(q, i)) - len) < 1.f, "camp %d: the load moved them %.0f m, a way of %.0f m is %.0f m now", c, D(Dist2D(was, P(q, i).pos) / kM), D(len / kM), D(q.g.roads.Length(P(q, i)) / kM));
+		CHECKM(P(q, i).duty == Duty::Walk && Dist2D(was, P(q, i).pos) < 300.f && std::fabs(q.g.roads.Length(P(q, i)) - len) < 1.f, "camp %d: the load moved them %.0f m, a way of %.0f m is %.0f m now, duty %d wait %.1f on %d", c, D(Dist2D(was, P(q, i).pos) / kM), D(len / kM), D(q.g.roads.Length(P(q, i)) / kM), static_cast<int>(P(q, i).duty), D(P(q, i).wait), P(q, i).on ? 1 : 0);
 		bool same = men.size() == P(q, i).men.size(); for (size_t k = 0; same && k < men.size(); ++k) { same = men[k].foe == P(q, i).men[k].foe; } CHECKM(same, "camp %d: other men after the load", c);
 	}
 	CHECK(sent == 3);

@@ -1,6 +1,7 @@
 #pragma once
 // The main line as a player goes through it, for every test that needs to be somewhere in it. The duels are decided at a touch: test_story and test_far fight them.
 #include "rig.h"
+#include "saves.h"
 
 namespace mainline
 {
@@ -8,7 +9,7 @@ inline const char* const kName = "Rika";
 inline const char* const kMain = "last-ferry";
 
 inline void Begin(Rig& r) { r.g.NewGame(); r.g.SkipIntro(); r.g.view = {}; r.d.invincible = true; }
-inline bool Reload(Rig& r) { const std::string t = r.g.SaveText(); std::string e; const bool ok = r.g.LoadGame(t, "", e) && r.g.SaveText() == t; r.Run(0.3f); return ok; }
+inline bool Reload(Rig& r) { const bool ok = SavesBack(r.g); r.Run(0.3f); return ok; }
 inline bool At(Rig& r, const char* step, const char* quest = kMain) { const ab::QuestStep* s = r.g.quests.Current(quest); const bool ok = s && s->id == step; if (!ok) { std::printf("  %s is at %s, not at %s\n", quest, s ? s->id.c_str() : r.g.quests.Done(quest) ? "its end" : "nothing", step); } return ok; }
 /** The duel itself is what test_story and test_far are for. Here he walks up to a guardian, sees him come out, and has him at one blow. */
 inline void Win(Rig& r, ab::Boss b)
@@ -26,7 +27,8 @@ inline void Win(Rig& r, ab::Boss b)
 		return;
 	}
 	CHECKM(g.BossReady(b), "%s does not wait for him", GetBoss(b).id);
-	for (int i = 0; i < 1800 && !g.duel.boss.Active(); ++i) { Pad p; p.move = Norm(Flat(a.pos - g.stride.pos)); r.Tick(p); }
+	// Some gates are a long walk from the ring, and slower through water.
+	for (int i = 0; i < 60 * 90 && !g.duel.boss.Active(); ++i) { Pad p; p.move = Norm(Flat(a.pos - g.stride.pos)); r.Tick(p); }
 	CHECKM(g.duel.boss.Active() && g.duel.boss.id == b, "%s does not come out", GetBoss(b).id);
 	for (int i = 0; i < 60 * 200 && g.duel.boss.Active(); ++i) { if (Fighter* f = r.d.Find(g.duel.boss.fighter)) { f->hp = std::min(f->hp, 1.f); } r.Fight(); }
 	CHECKM(g.prog.Has(b) && !g.duel.boss.Active(), "%s stands", GetBoss(b).id);

@@ -189,6 +189,7 @@ void Gates()
 	g.prog.quests[kMain].at = "far-bells"; g.prog.quests[kMain].step = g.quests.StepOf(*g.quests.Def(kMain), "far-bells"); g.quests.Learn("crossed");
 	for (const Boss b : {Boss::Bellkeeper, Boss::GateSculptor, Boss::LockWarden, Boss::CopperHerdsman, Boss::PillarBearer, Boss::WaxNotary}) { g.prog.AwardBoss(b); }
 	for (const char* bell : {"bell-delta", "bell-ochre", "bell-basalt", "bell-orchard"}) { CHECK(r.Touch(bell, Verb::Ring)); }
+	{ std::string e; CHECK(g.LoadGame(g.SaveText(), "", e)); }     // what those victories earned is settled at the first load
 	std::vector<Placement> gates;
 	for (const Placement& p : r.world.items) { if (p.piece == Piece::CrossingGate && p.region == Region::StillwaterReach) { gates.push_back(p); } }
 	CHECKM(gates.size() == 5, "%zu gates", gates.size());

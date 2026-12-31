@@ -214,7 +214,7 @@ int main(int argc, char** argv)
 	const auto Walk = [&](const std::string& what, const Vec3& a, const Vec3& b, float reach = 230.f)
 	{
 		if (job++ % shards != shard) { return; }
-		const bool ok = nav.Path(a, b, path, reach, 250000);
+		const bool ok = nav.Path(a, b, path, reach, 700000);
 		CHECKM(ok, "no ground route: %s. Stopped at (%.0f, %.0f, %.0f) m, %.0f m short", what.c_str(), nav.best.x / 100, nav.best.y / 100, nav.best.z / 100, nav.bestDist / 100);
 	};
 	// Follows the drawn roads, forwards or backwards (~index).

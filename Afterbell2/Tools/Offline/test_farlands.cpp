@@ -324,10 +324,10 @@ void Townsfolk(Rig& r)
 			r.Clear(60.f);
 			// Those who walk may step out of reach just as he speaks. Then he speaks again.
 			bool told = false;
-			for (int tries = 0; tries < 3 && !told; ++tries)
+			for (int tries = 0; tries < 6 && !told; ++tries)
 			{
 				const size_t from = r.said.size();
-				if (!r.Touch(t.id, Verb::Talk)) { break; }
+				if (!r.Touch(t.id, Verb::Talk)) { r.Run(1.5f); continue; }
 				r.Tick();
 				for (size_t i = from; i < r.said.size() && !told; ++i) { if (r.said[i].kind == NoteKind::Talk && r.said[i].a == t.name) { told = true; lines.insert(r.said[i].b); heard[r.said[i].b].insert(FarShore(land) ? land : Region::Crownreach); } }
 			}

@@ -91,7 +91,7 @@ struct Try : Chapter
 		Wait("try-pack", P(-60.f, -40.f), {Foe::Hound, Foe::Hound}); Wait("try-thieves", P(60.f, -40.f), {Foe::Watchman}); Wait("try-pilgrims", P(60.f, 50.f), {Foe::Dummy});
 		// A bed of reeds to lie down in. The game counts them when it is set up.
 		Placement bed; bed.piece = Piece::Reeds; bed.pos = P(-40.f, -30.f); world.items.push_back(bed);
-		std::string error; CHECK(g.Setup(&world, &world, ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), error));
+		std::string error; CHECK(g.Setup(&world, &world, ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json"), error));
 		g.quests.more.push_back(Bench);
 		Fresh();
 	}
@@ -142,7 +142,7 @@ void Carrying(Try& r)
 	{ const Vec3 it = r.world.FindThing("try-jar")->pos; r.Go(it, 20.f, [&] { return Dist2D(g.stride.pos, it) < 170.f; }, 0.4f); r.Run(0.5f); } CHECKM(g.Riding() && g.prompt.verb == Verb::Lift, "in the saddle the prompt is '%s'", g.prompt.text.c_str());
 	CHECK(r.Press(Verb::Lift)); r.Run(0.5f); CHECK(!g.Riding() && g.quests.hands == "try-jar");
 	// No short cut over the map with it, and none back to a guardian.
-	g.prog.shrines.insert("shrine-ochre"); g.prog.AwardBoss(Boss::Bellkeeper);
+	g.prog.shrines.insert("shrine-ochre"); g.prog.AwardBoss(Boss::Bellkeeper); g.prog.wardrobe.claims.insert("boss-bellkeeper");
 	for (int k = 0; k < 2; ++k)
 	{
 		if (g.quests.hands.empty()) { CHECK(r.Touch("try-jar", Verb::Lift)); r.Run(0.2f); } const Vec3 from = g.stride.pos;
@@ -584,8 +584,8 @@ int Faults(const QuestLog& q, const World& w, bool tell)
 			const std::string at = here + ", step " + (s.id.empty() ? "'" + std::string(s.text) + "'" : s.id);
 			Text(at, s.text, 130); Name(at, "", "", s.text);
 			if (!s.id.empty() && !steps.insert(s.id).second) { Bad(at, "is there twice"); }
-			if (s.goal >= Goal::Decide && s.id.empty()) { Bad(at, "has no id, and a save would lose it"); }
-			for (const std::string& t : s.targets) { if (s.goal == Goal::Clear) { Fight(at, t); } else if (s.goal == Goal::Parts) { const QuestDef* p = q.Def(t); if (!p || p->part.empty()) { Bad(at, "has a part that is not one: " + t); } } else { Thing_(at, t); } }
+			if (s.goal >= Goal::Decide && s.goal != Goal::Befriend && s.id.empty()) { Bad(at, "has no id, and a save would lose it"); }
+			for (const std::string& t : s.targets) { if (s.goal == Goal::Clear) { Fight(at, t); } else if (s.goal == Goal::Parts) { const QuestDef* p = q.Def(t); if (!p || p->part.empty()) { Bad(at, "has a part that is not one: " + t); } } else if (s.goal == Goal::Befriend) { if (d.mount < 0 || t != GetMount(static_cast<Mount>(d.mount)).id) { Bad(at, "there is no animal '" + t + "'"); } } else { Thing_(at, t); } }
 			for (const std::string& e : s.foes) { Fight(at, e); }
 			if (!s.who.empty()) { Thing_(at, s.who); } if (!s.to.empty()) { Thing_(at, s.to); }
 			if (!s.trouble.empty()) { Text(at, s.trouble, 130); }

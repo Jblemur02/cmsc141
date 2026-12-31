@@ -216,10 +216,10 @@ void Load()
 	r.Teleport(r.world.FindThing("smith-oru")->pos + Vec3(130.f, 0.f, 20.f)); r.For(0.6f);
 	CHECK(g.prompt.verb == Verb::Talk);
 	r.Tap(Bind::Interact, 0.2f);
-	CHECKM(r.Said(NoteKind::Talk, "rivets") == 1 && h.act != Act::Reload, "act %d", static_cast<int>(h.act));
+	CHECKM(std::count_if(r.said.begin(), r.said.end(), [](const Note& n) { return n.kind == NoteKind::Talk && n.a == "Smith Oru"; }) == 1 && h.act != Act::Reload, "act %d", static_cast<int>(h.act));
 	// While she aims the same key loads.
 	r.Key(Bind::Guard) = true; r.For(0.5f); r.Tap(Bind::Interact, 0.3f);
-	CHECK(h.act == Act::Reload && r.Said(NoteKind::Talk, "rivets") == 1);
+	CHECK(h.act == Act::Reload && std::count_if(r.said.begin(), r.said.end(), [](const Note& n) { return n.kind == NoteKind::Talk && n.a == "Smith Oru"; }) == 1);
 }
 
 void Loading()

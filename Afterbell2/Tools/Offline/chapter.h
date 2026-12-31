@@ -2,6 +2,7 @@
 // Plays quests for the tests of the chapters, through the keys a player has. `Step` does whatever the current step of a quest asks for, and `Play` goes on until it is done.
 // What it does not know how to do is the interesting part of a chapter, and that is for its own test: getting something wrong, coming back later, looking at what has changed.
 #include "mainline.h"
+#include "saves.h"
 #include <functional>
 #include <map>
 #include <set>
@@ -14,7 +15,7 @@ struct Chapter : Rig
 
 	void Fresh(const ab::Vec3& at) { g.NewGame(); g.SkipIntro(); g.view = {}; d.invincible = true; g.quests.Learn("hint-hands"); g.quests.Learn("hint-fragile"); Teleport(at); Run(0.5f); said.clear(); }
 	/** Saved, loaded, and exactly the same as before. */
-	bool Reload() { const std::string t = g.SaveText(); std::string e; const bool ok = g.LoadGame(t, "", e) && g.SaveText() == t; d.invincible = true; Run(0.3f); return ok; }
+	bool Reload() { const bool ok = SavesBack(g); d.invincible = true; Run(0.3f); return ok; }
 	/** From the last save the game itself asked for, as after a crash. */
 	bool Crash() { std::string e; const bool ok = g.LoadGame(slot, "", e); d.invincible = true; Run(0.3f); return ok; }
 	void Begin(const std::string& quest) { g.quests.Start(quest); g.prog.tracked = quest; Run(0.2f); }
