@@ -23,11 +23,11 @@ const char* Way8(const Vec3& d)
 }
 } // namespace
 
-/** Plates, old roots and rafts are answered as soon as somebody lays one out. Today neither shore has any outside a trial, and a weapon says so. test_arms_world compares this with the world. */
+/** Plates and rafts are answered as soon as somebody lays one out, and a weapon says that there are none yet. Soil lies under four roots in the Orchard. test_arms_world compares this with the world. */
 std::vector<std::string> ThingsKnown()
 {
 	std::vector<std::string> v;
-	for (int i = 0; i < Tags_; ++i) { if (i != Plate_ && i != Soil_ && i != Raft_) { v.push_back(kTag[i]); } }
+	for (int i = 0; i < Tags_; ++i) { if (i != Plate_ && i != Raft_) { v.push_back(kTag[i]); } }
 	return v;
 }
 

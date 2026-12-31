@@ -150,6 +150,7 @@ void QuestLog::Start(const std::string& id)
 	prog->quests[id].at = d->steps[0].id;
 	if (prog->tracked.empty() || (d->kind != QuestKind::Main && d->part.empty())) { prog->tracked = id; }
 	notes.push_back({NoteKind::Quest, d->name, d->steps[0].text});
+	changed = true;                          // saved at once: nobody should have to hear a giver out twice
 	Settle();
 }
 int QuestLog::StepOf(const QuestDef& d, const std::string& step) const { for (size_t i = 0; i < d.steps.size(); ++i) { if (!step.empty() && d.steps[i].id == step) { return static_cast<int>(i); } } return -1; }
