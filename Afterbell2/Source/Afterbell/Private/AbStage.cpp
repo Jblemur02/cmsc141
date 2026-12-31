@@ -28,6 +28,9 @@
 #include "ProceduralMeshComponent.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
+#include "ab/Going.h"
+
+static constexpr float kLift = 0.9f;             // stops of light over what the camera would choose under a pale sky
 
 UAbLateTick::UAbLateTick() { PrimaryComponentTick.bCanEverTick = true; PrimaryComponentTick.TickGroup = TG_PostUpdateWork; }
 void UAbLateTick::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -67,7 +70,11 @@ AAbStage::AAbStage()
 	P.bOverride_AutoExposureMinBrightness = true; P.AutoExposureMinBrightness = 0.5f;
 	P.bOverride_AutoExposureMaxBrightness = true; P.AutoExposureMaxBrightness = 4.f;
 	P.bOverride_BloomIntensity = true; P.BloomIntensity = 0.55f;
-	P.bOverride_VignetteIntensity = true; P.VignetteIntensity = 0.25f;
+	P.bOverride_VignetteIntensity = true; P.VignetteIntensity = 0.12f;
+	// The sky is far brighter than the streets under it. Local exposure lifts the streets without bleaching the clouds.
+	P.bOverride_AutoExposureBias = true; P.AutoExposureBias = kLift;
+	P.bOverride_LocalExposureHighlightContrastScale = true; P.LocalExposureHighlightContrastScale = 0.7f;
+	P.bOverride_LocalExposureShadowContrastScale = true; P.LocalExposureShadowContrastScale = 0.65f;
 
 	FarLand = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FarLand"));
 	FarLand->SetupAttachment(RootComponent);
@@ -105,6 +112,10 @@ void AAbStage::BeginPlay()
 	Falloff->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
 	Falloff->Attenuation.AttenuationShapeExtents = FVector(500.0, 0.0, 0.0);
 	Falloff->Attenuation.FalloffDistance = Book->Presentation ? Book->Presentation->HearingRange : 4500.f;
+	// Distance takes the bright part of a sound first.
+	Falloff->Attenuation.bAttenuateWithLPF = true;
+	Falloff->Attenuation.LPFRadiusMin = 900.f; Falloff->Attenuation.LPFRadiusMax = Falloff->Attenuation.FalloffDistance;
+	Falloff->Attenuation.LPFFrequencyAtMin = 20000.f; Falloff->Attenuation.LPFFrequencyAtMax = 2200.f;
 	for (int32 I = 0; I < 6; ++I)
 	{
 		UAudioComponent* Voice = NewObject<UAudioComponent>(this);
@@ -315,12 +326,14 @@ void AAbStage::Dolls()
 			if (B.key == ab::Cast::kHeroKey)
 			{
 				const ab::Stride& S = G.stride;
-				Play(ab::Footfall(ab::World::RegionAt(S.pos), S.floorTags, ab::Len2D(S.vel), G.WaterLevel(S.pos) > S.pos.z), AbTo::Vec(S.pos));
+				const float Water = G.WaterLevel(S.pos);
+				Play(ab::Footfall(ab::World::RegionAt(S.pos), S.floorTags, ab::Len2D(S.vel), Water > S.pos.z, ab::StuffAt(S.pos, S.floorTags, Water), S.floorNormal.z), AbTo::Vec(S.pos));
 			}
 			else if (ab::Dist2D(B.pose.pos, G.stride.pos) < 1800.f)
 			{
-				ab::Heard H = ab::Footfall(ab::World::RegionAt(B.pose.pos), 0u, ab::Len2D(B.pose.vel), false);
-				H.volume *= 0.5f;
+				const float Water = G.WaterLevel(B.pose.pos);
+				ab::Heard H = ab::Footfall(ab::World::RegionAt(B.pose.pos), 0u, ab::Len2D(B.pose.vel), Water > B.pose.pos.z, ab::StuffAt(B.pose.pos, 0u, Water));
+				H.volume *= 0.45f;
 				Play(H, AbTo::Vec(B.pose.pos));
 			}
 		}
@@ -585,13 +598,14 @@ void AAbStage::Mood(float DeltaSeconds)
 	const float Day = G.phase == ab::Phase::Title ? 1.f : G.sky.day, Dusk = 4.f * Day * (1.f - Day);
 	SunTint = FMath::Lerp(SunTint, FMath::Lerp(FLinearColor(0.42f, 0.55f, 0.85f), FMath::Lerp(L.Sun, FLinearColor(1.f, 0.42f, 0.16f), 0.45f * Dusk), Day), K);
 	Sun->SetLightColor(SunTint);
-	Sun->SetIntensity(FMath::Lerp(Sun->Intensity, L.SunLux * FMath::Lerp(0.16f, 1.f, Day), K));
+	Sun->SetIntensity(FMath::Lerp(Sun->Intensity, L.SunLux * FMath::Lerp(0.24f, 1.f, Day), K));
 	Sun->SetWorldRotation(FQuat::Slerp(Sun->GetComponentQuat(), FRotator(L.SunPitch, L.SunYaw, 0.f).Quaternion(), K));
-	SkyPower = FMath::Lerp(SkyPower, L.SkyBrightness * FMath::Lerp(0.34f, 1.f, Day), K);
+	SkyPower = FMath::Lerp(SkyPower, L.SkyBrightness * FMath::Lerp(0.46f, 1.f, Day), K);
 	Sky->SetIntensity(SkyPower * (1.f + 2.2f * Host->Core().Fx.Lightning()));
 	Fog->SetFogDensity(FMath::Lerp(Fog->FogDensity, L.FogDensity, K));
-	Tint = FMath::Lerp(Tint, L.Fog * FMath::Lerp(0.22f, 1.f, Day), K);
+	Tint = FMath::Lerp(Tint, L.Fog * FMath::Lerp(0.28f, 1.f, Day), K);
 	Fog->SetFogInscatteringColor(Tint);
+	Grade->Settings.AutoExposureBias = kLift + 2.5f * (Host->Core().Prefs.Get(ab::Opt::Brightness) - 1.f);
 	Grade->Settings.bOverride_WhiteTemp = true;
 	Grade->Settings.WhiteTemp = FMath::Lerp(Grade->Settings.WhiteTemp, L.Warmth, K);
 	Weather(L, AbTo::Vec(P), K);

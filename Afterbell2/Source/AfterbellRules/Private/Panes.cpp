@@ -46,7 +46,7 @@ std::vector<Pane> WaterPanes(const World& w, float x0, float y0)
 			const size_t k = static_cast<size_t>(j * n + i);
 			const Spot* const c[4] = {&Of(i, j), &Of(i + 1, j), &Of(i, j + 1), &Of(i + 1, j + 1)};
 			if (far) { for (size_t q = 0; q < 4; ++q) { corner[k][q] = c[q]->z; open[k] = open[k] || c[q]->wet; } continue; }
-			// The first shore has the sea and four level pools with weirs between them, so there every pane is flat.
+			// The first shore has only the sea, so there every pane is flat.
 			const float x = x0 + (static_cast<float>(i) + 0.5f) * kGrid, y = y0 + (static_cast<float>(j) + 0.5f) * kGrid, level = World::WaterAt(x, y), most = level + Rise(level, x, y);
 			corner[k].fill(level);
 			open[k] = w.MeshHeight(x, y) < most + 40.f || std::min(std::min(c[0]->ground, c[1]->ground), std::min(c[2]->ground, c[3]->ground)) < most;

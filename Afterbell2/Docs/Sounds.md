@@ -1,0 +1,68 @@
+# Sounds
+
+Every sound of the game is one asset in the sound book, named by its id in `Source/AfterbellRules/Private/Sound.cpp`.
+
+| Where it comes from | What |
+|---|---|
+| `Tools/Sound/recipes.py` | Feet, hooves, blades, blows, elements, tools, doors, pages, bells: layers cut out of real recordings, filtered, given weight and a room |
+| `Tools/Sound/loops.py` | The air of each land (rain, wind, surf, water, fire) and all music. The tunes are the game's own, written down by `tool_sounds --notes`; recorded instruments play them |
+| `Source/AfterbellRules/Private/Sound.cpp` | Voices of animals, whistles and hums: synthesized |
+
+The files the game imports are in `Content/Afterbell/Import/Sounds`. The `sounds` step of `Scripts/Bake.ps1` prefers them over the synthesized ones.
+
+## Building them again
+
+1. Build `tool_sounds` (see `Tools/Offline`) and run `tool_sounds <notes folder> --notes`.
+2. Get the sound font *MuseScore General* (`MuseScore_General_Full.sf3`, MIT license). It is not part of this repository.
+3. With Python, numpy, scipy, soundfile and FluidSynth 2: `python Tools/Sound/build.py --notes <notes folder> --font <sound font>`. Add name beginnings to build only some, for example `step_ hoof_`.
+
+The same recipe always gives the same file.
+
+## Feet
+
+A step is a heel, a softer toe 55 to 90 ms later, a little weight, a little cloth and the answer of the street. Each of the 15 floors has eight takes. The game never plays one of the last four again, and changes pitch and loudness a little each time. What lies under the boot decides the floor: wet paving in the capital, tiles on a slope, planks, earth, snow, a puddle.
+
+## Recordings and their authors
+
+All recordings are in `Tools/Sound/Source`. They have been cut, filtered, re-pitched and mixed. Those marked CC BY are under the [Creative Commons Attribution 3.0 license](https://creativecommons.org/licenses/by/3.0/). CC0 is the [public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/).
+
+Collected in Minetest Game:
+
+| File | Author | License | Source |
+|---|---|---|---|
+| default_hard_footstep | Erdie | CC BY 3.0 | freesound.org/people/Erdie/sounds/41579 |
+| default_water_footstep | AGFX | CC BY 3.0 | freesound.org/people/AGFX/packs/1253 |
+| default_sand_footstep | worthahep88 | CC0 | freesound.org/people/worthahep88/sounds/319224 |
+| default_snow_footstep | Ryding | CC0 | freesound.org/people/Ryding/sounds/94337 |
+| default_metal_footstep | mypantsfelldown | CC0 | freesound.org/people/mypantsfelldown/sounds/398937 |
+| default_gravel_dig, default_gravel_dug | lolamadeus | CC0 | freesound.org/people/lolamadeus/sounds/179341 |
+| default_dig_choppy | Sheyvan | CC0 | freesound.org/people/Sheyvan/sounds/476113 |
+| default_dig_snappy | blukotek | CC0 | freesound.org/people/blukotek/sounds/251660 |
+| default_dig_cracky | Benboncan | CC BY 3.0 | freesound.org/people/Benboncan/sounds/71823 |
+| default_dig_metal | yadronoff | CC BY 3.0 | freesound.org/people/yadronoff/sounds/320397 |
+| default_dug_metal | Iwan Gabovitch (qubodup) | CC0 | opengameart.org/users/qubodup |
+| default_place_node_metal | Ogrebane | CC0 | opengameart.org/content/wood-and-metal-sound-effects-volume-2 |
+| default_tool_breaks | HerbertBoland | CC BY 3.0 | freesound.org/people/HerbertBoland/sounds/33206 |
+| default_break_glass | cmusounddesign, Tomlija, lsprice | CC BY 3.0 | freesound.org sounds 71947, 97669, 88808 |
+| default_ice_dig | dheming | CC BY 3.0 | freesound.org |
+| default_ice_dug | Angel_Perez_Grandi | CC BY 3.0 | freesound.org |
+| default_furnace_active | iankath | CC0 | freesound.org |
+| default_chest_open, default_chest_close | Sevin7, Yoyodaman234 (CC0), Percy Duke, kingsamas, bulbastre (CC BY 3.0), mixed by sofar | CC BY 3.0 | freesound.org sounds 269722, 183541, 23448, 135576, 126887 |
+| player_damage | sonictechtonic | CC BY 3.0 | freesound.org/people/sonictechtonic/sounds/241872 |
+| doors_door_open | CGEffex, changed by BlockMen | CC BY 3.0 | freesound.org |
+| doors_door_close | bennstir | CC BY 3.0 | freesound.org |
+| doors_steel_door_open, doors_steel_door_close | HazMatt | CC BY 3.0 | freesound.org/people/HazMattt/sounds/187283 |
+| fire_fire, fire_large | Dynamicell | CC BY 3.0 | freesound.org/people/Dynamicell/sounds/17548 |
+| fire_flint_and_steel | Benboncan | CC BY 3.0 | freesound.org/people/Benboncan/sounds/66457 |
+| env_sounds_water | Yuval | CC0 | freesound.org/people/Yuval/sounds/197023 |
+| env_sounds_lava | Halion | CC0 | freesound.org/people/Halion/sounds/17785 |
+| tnt_explode | steveygos93 | CC0 | freesound.org/s/80401 |
+| tnt_ignite | theneedle.tv | CC0 | freesound.org/s/316682 |
+
+From *Yo Frankie!* by the Apricot project of the Blender Foundation (CC BY 3.0, yofrankie.org), as shipped with Cube 2: watersplash2, amb_waterdrip_2.
+
+From the samples of Sonic Pi (all CC0): perc_bell (AlaskaRobotics); perc_swoosh, perc_swash, perc_impact1, perc_snap, perc_snap2, perc_bell2, ambi_swoosh, ambi_dark_woosh, drum_cymbal_soft, drum_splash_soft, misc_crow.
+
+## Instruments
+
+*MuseScore General* by S. Christian Collins (2018 to 2021), an adaptation of *FluidR3* by Frank Wen (2000 to 2002, 2008), with work by Michael Cowgill, MIT license. The game contains music played with it, not the sound font.

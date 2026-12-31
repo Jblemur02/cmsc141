@@ -702,7 +702,7 @@ std::string Game::Voice(const Thing& t) const
 		return far[static_cast<int>(t.region) - kShoreRegions][static_cast<size_t>(&t - world->things.data()) % 4]; // neighbors say different things
 	}
 	static const char* lines[] = {"Three tolls tonight. It is usually one.", "Keep off the bridge until the watch has passed.", "I set out a second cup. Habit.", "They say the ferry only stops for people who are missed.",
-		"Mind the wet tiles.", "The Bellkeeper used to nod to us.", "Paper boats at the canal, if you have a name to write."};
+		"Mind the wet tiles.", "The Bellkeeper used to nod to us.", "Paper boats on Canal Row, if you have a name to write."};
 	if (t.look >= 20) { return "It looks at you, then at the river."; }
 	return lines[static_cast<size_t>(Hash2(static_cast<int>(t.pos.x), static_cast<int>(t.pos.y)) * 6.99f)];
 }

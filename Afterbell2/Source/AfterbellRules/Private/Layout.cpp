@@ -198,26 +198,21 @@ void Maker::Crownreach()
 	// Tea house discovery sits inside, on the floor.
 	const Vec3 inTea = w.items[static_cast<size_t>(tea)].pos + Vec3(180.f, -330.f, 24.f);
 
-	// Canal edging, steps, locks and awnings.
-	const float pools[5] = {-62.f, -8.f, 44.f, 92.f, 168.f};
-	for (int i = 0; i < 4; ++i)
+	// Canal Row. The canal was filled in long ago: awnings on the west side, and trees and lamps down the middle, where the boats used to lie.
+	for (int i = 0; i < 16; ++i)
 	{
-		const float mid = (pools[i] + pools[i + 1]) * 0.5f, len = pools[i + 1] - pools[i];
-		w.PutAt(Piece::WaterSheet, {70.f * kM, mid * kM, World::WaterAt(70.f * kM, mid * kM)}, 0.f, {12.f / 128.f, len / 128.f, 1.f});
-		if (i < 3) { w.PutAt(Piece::Waterfall, {70.f * kM, pools[i + 1] * kM - 30.f, World::WaterAt(70.f * kM, mid * kM)}, 90.f, {0.35f, 1.5f, 0.09f}); }
+		const float y = -56.f + 12.2f * static_cast<float>(i);
+		if ((y > 27.f && y < 42.f) || (y > 92.f && y < 108.f) || y > 134.f) { continue; }        // the cross streets stay open
+		if (i % 2) { w.Put(Piece::LanternPost, 70.f, y, i % 4 == 1 ? 0.f : 180.f); }
+		else { const float k = 1.05f + 0.07f * static_cast<float>(i * 5 % 4); w.Put(Piece::Maple, 70.f + (i % 4 ? 0.8f : -0.8f), y, 77.f * static_cast<float>(i), 0.f, {k, k, k}); }
 	}
-	for (float y = -58.f; y < 160.f; y += 8.f)
-	{
-		w.Put(Piece::Quay, 64.f, y, 0.f); w.Put(Piece::Quay, 76.f, y, 180.f);
-	}
-	w.Put(Piece::Quay, 70.f, -61.5f, 90.f, 0.f, {1.f, 1.6f, 1.f});
+	w.Put(Piece::CrateStack, 78.6f, -14.f, 20.f); w.Put(Piece::Cart, 77.6f, 52.f, 84.f); w.Put(Piece::CrateStack, 78.4f, 82.f, -65.f);
 	for (int i = 0; i < 13; ++i)
 	{
 		const float y = -48.f + 13.5f * static_cast<float>(i);
 		if ((y > 28.f && y < 40.f) || y > 134.f) { continue; }
 		w.Put(i % 2 ? Piece::StallBlue : Piece::Stall, 61.2f, y, 0.f, 0.f, {1.f, 1.5f, 1.f});
 	}
-	for (const float y : {-30.f, 34.5f, 100.f}) { w.Put(Piece::BridgeSpan, 70.f, y, 0.f, 0.25f, {0.40f, 0.9f, 1.f}); }
 	// Market street.
 	for (int i = 0; i < 15; ++i)
 	{
@@ -304,7 +299,7 @@ void Maker::Crownreach()
 
 	// Encounters, one per route, plus the lanes.
 	Fight("market-watch", "Market watch", OnLand(0.f, 46.f), {Foe::Watchman, Foe::Watchman, Foe::Halberdier}, 13.f, false, {OnLand(0.f, 26.f), OnLand(0.f, 70.f)});
-	Fight("canal-slingers", "Canal slingers", OnLand(61.f, 62.f), {Foe::Slinger, Foe::Hound, Foe::Slinger}, 13.f);
+	Fight("canal-slingers", "Slingers on Canal Row", OnLand(61.f, 62.f), {Foe::Slinger, Foe::Hound, Foe::Slinger}, 13.f);
 	Fight("roof-veiled", "Veiled on the tiles", w.items[static_cast<size_t>(hall)].pos + Vec3(0.f, 0.f, 452.f), {Foe::Veiled, Foe::Watchman}, 9.f);
 	Fight("lane-husks", "Husks in the lane", OnLand(-45.f, -150.f), {Foe::Husk, Foe::Husk, Foe::Husk}, 12.f);
 	Fight("north-lane", "North lane patrol", OnLand(130.f, 66.f), {Foe::Watchman, Foe::Bulwark}, 12.f, false, {OnLand(130.f, 48.f), OnLand(130.f, 86.f)});
@@ -312,7 +307,7 @@ void Maker::Crownreach()
 	Fight("lost-weaver", "A cornered spirit", OnLand(-120.f, -170.f), {Foe::Hound, Foe::Husk}, 12.f, true);
 
 	Discovery("note-tea", "A cup still warm", inTea + Vec3(0.f, 0.f, 6.f), "Two cups on the low table. One is yours. The other has not been touched in seven years.");
-	Discovery("note-canal", "Paper boats", OnLand(61.6f, 118.f), "Children fold paper boats for the dead. One has your sister's name in a hand you know: your own.");
+	Discovery("note-canal", "Paper boats", OnLand(61.6f, 118.f), "The canal was filled in before you were born. Children still leave paper boats on the stones for the dead. One has your sister's name in a hand you know: your own.");
 	Discovery("note-belfry", "The bell rope", Top(tower, -1.f, 1.6f, 0.02f), "The rope is frayed at shoulder height. Someone rang this bell alone, for a long time.");
 
 	// The first roadside brazier outside the walls.
@@ -324,7 +319,7 @@ void Maker::Crownreach()
 	Hidden(Top(tower, 2.6f, 2.6f, 0.02f), "At the very top of the bell tower");
 	Hidden(Top(home, -1.4f, 0.f, 0.f), "On the roof where you woke");
 	Hidden(Top(hall, 6.6f, 4.4f, 0.f), "Among crates on the flat-roofed hall");
-	Hidden(OnLand(79.f, 120.f), "On the far bank of the canal");
+	Hidden(OnLand(79.f, 120.f), "Behind the stalls of Canal Row, where the far bank used to be");
 	Hidden(OnLand(-228.f, -226.f), "In the south-west corner of the wall");
 	Hidden(w.items[static_cast<size_t>(court)].pos + Vec3(-500.f, 350.f, 450.f), "Beyond the courier's rooftop");
 	Hidden(OnLand(226.f, 142.f), "Where the north wall meets the river");
@@ -357,7 +352,7 @@ void Maker::Crownreach()
 	for (const int item : {home, tea, hall}) { char id[16]; std::snprintf(id, sizeof(id), "cat-%d", ++cats); w.AddThing(ThingKind::Relic, id, "Asha's cat", Region::Crownreach, Top(item, item == hall ? -5.f : item == home ? 1.2f : 0.f, 0.f, 0.02f), 0.f, "cat").look = 20; }
 
 	w.routes.push_back({"market", "Follow the market street", {w.start, OnLand(0.f, -100.f), OnLand(0.f, -40.f), OnLand(0.f, 20.f), OnLand(0.f, 80.f), OnLand(0.f, 140.f), w.arenas[0].pos}});
-	w.routes.push_back({"canal", "Vault the canal awnings", {w.start, OnLand(30.f, -100.f), OnLand(61.f, -70.f), OnLand(61.f, 0.f), OnLand(61.f, 70.f), OnLand(61.f, 136.f), w.arenas[0].pos}});
+	w.routes.push_back({"canal", "Vault the awnings on Canal Row", {w.start, OnLand(30.f, -100.f), OnLand(61.f, -70.f), OnLand(61.f, 0.f), OnLand(61.f, 70.f), OnLand(61.f, 136.f), w.arenas[0].pos}});
 	w.routes.push_back({"tower", "Climb the tower, leap the roofs", {w.start, OnLand(-45.f, -98.f), OnLand(-58.f, -40.f), Top(tower), Top(hall), OnLand(-24.f, 139.f), w.arenas[0].pos}});
 	for (int i = 0; i < 9; ++i) { const Vec3 a = OnLand(-60.f + 15.f * static_cast<float>(i % 3), -20.f + 19.f * static_cast<float>(i), 17.f); if (i % 2 == 0) { w.PutAt(Piece::BellAnchor, a); w.anchors.push_back(a); } }
 

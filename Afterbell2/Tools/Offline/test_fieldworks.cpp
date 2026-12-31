@@ -225,7 +225,7 @@ static void Rising(Rig& r)
 static int Floes(const Rig& r) { int n = 0; for (const MarkRun::Ice& e : r.g.marks.ice) { n += e.t >= 0.f ? 1 : 0; } return n; }
 static void Fords(Rig& r)
 {
-	for (const char* id : {"ford-canal", "ford-river"})
+	for (const char* id : {"ford-river"})
 	{
 		const WorkMark m = r.world.marks[static_cast<size_t>(MarkOf(r, id))];
 		const float yaw = DirYaw(m.goal - m.pos), len = Dist2D(m.pos, m.goal);

@@ -32,7 +32,8 @@ const OptDef& GetOpt(Opt o)
 		{"bearings", "Direction of sounds", "Marks the direction of those sounds round the middle of the screen.", OptGroup::Comfort, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}},
 		{"aimspeed", "Aiming speed", "How far the view turns while a bow or a musket is up, as a share of the normal speed.", OptGroup::Camera, 0.7f, 0.2f, 1.5f, 0.05f, {}},
 		{"shoulder", "Aiming shoulder", "The side the view starts on. The heavy attack key changes sides while a ranged weapon is out.", OptGroup::Camera, 0.f, 0.f, 1.f, 1.f, {"Right", "Left"}},
-		{"assist", "Aim assist", "Draws a near miss onto a foe, slows the stick over one, and turns to a locked foe as the weapon comes up.", OptGroup::Comfort, 1.f, 0.f, 2.f, 1.f, {"Off", "Light", "Full"}}};
+		{"assist", "Aim assist", "Draws a near miss onto a foe, slows the stick over one, and turns to a locked foe as the weapon comes up.", OptGroup::Comfort, 1.f, 0.f, 2.f, 1.f, {"Off", "Light", "Full"}},
+		{"bright", "Brightness", "Lightens or darkens the world. The interface stays as it is.", OptGroup::Graphics, 1.f, 0.4f, 1.6f, 0.1f, {}}};
 	return t[static_cast<int>(o)];
 }
 const BindDef& GetBind(Bind b)

@@ -82,7 +82,7 @@ void FolkLines(QuestLog& q, const World&)
 	f.Say("@crownreach", "done:north-watch", {"I walked down the north lane today, all the way, slowly. For no reason.", "The captain nodded at me. He has not nodded in a year.", "You are the one from the lane. I will not say anything. I am saying it now."});
 	f.Say("@crownreach", "freed:lion-gate", {"The lion gate is open. My cart fits through, if I breathe in.", "No toll at the gate this morning. I paid anyway, from habit. Nobody took it."});
 	f.Say("@crownreach", "beaten:bellkeeper", {"Somebody has put the Bellkeeper down. I keep listening for him.", "I set out a second cup. Habit.", "They say the ferry only stops for people who are missed."});
-	f.Say("@crownreach", "", {"Three tolls tonight. It is usually one.", "Keep off the bridge until the watch has passed.", "I set out a second cup. Habit.", "They say the ferry only stops for people who are missed.", "The Bellkeeper used to nod to us.", "Paper boats at the canal, if you have a name to write."});
+	f.Say("@crownreach", "", {"Three tolls tonight. It is usually one.", "Keep off the bridge until the watch has passed.", "I set out a second cup. Habit.", "They say the ferry only stops for people who are missed.", "The Bellkeeper used to nod to us.", "Paper boats on Canal Row, if you have a name to write."});
 
 	f.Say("@cedar", "ending:take", {"You came through here once, I think. Or somebody with your walk.", "Lost? The shrine is up the hill. Strangers usually ask."});
 	f.Say("@cedar", "night", {"Count the bells. If there are nine, run."});

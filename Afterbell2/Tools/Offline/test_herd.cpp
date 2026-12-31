@@ -201,16 +201,6 @@ static void Ice(Play& r)
 		r.g.Introduce(static_cast<Mount>(m), {far_.x, far_.y, World::WaterAt(far_.x, far_.y) + 5.f}, 0.f); r.Mark(); r.Run(9.f);
 		CHECKM(r.g.meet.On() && r.g.guest.Out() && r.Dry(r.g.guest.pos) && r.guest.Fine(), "%s, waiting on the ice: %s", Name(m), r.guest.Say().c_str());
 	}
-	// Down in the canal, where the quays are three metres high on either side, there is a way out as well.
-	const WorkMark canal = r.Of("ford-canal");
-	for (int m = 0; m < kMounts; ++m)
-	{
-		r.Fresh(); r.Stand(canal.pos, canal.yaw); r.Look(canal.goal); r.Throw(Element::Frost); r.Run(1.1f);
-		Vec3 low = Mix(canal.pos, canal.goal, 0.5f); low.z = World::WaterAt(low.x, low.y) + 6.f;
-		r.g.TakeElement(Element::Lightning); r.Teleport(low, canal.yaw); r.g.steed.who = r.g.prog.mount = static_cast<Mount>(m); r.g.steed.Wait(low + YawDir(canal.yaw) * 120.f, canal.yaw); r.Run(0.2f); r.Mark();
-		r.Key(); r.Run(0.7f); CHECK(r.g.Riding()); r.Run(9.f);
-		CHECKM(!r.swam && r.g.stride.grounded && r.Dry(r.g.stride.pos) && r.g.steed.Out() && r.Dry(r.g.steed.pos) && r.steed.Fine(), "%s in the canal: %s", Name(m), r.steed.Say().c_str());
-	}
 	// What waits elsewhere is not forgotten when the river sets her down.
 	r.Fresh(); r.g.prog.mounts = 1u;
 	const Vec3 near = ford.pos - out * 1500.f;

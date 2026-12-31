@@ -537,8 +537,8 @@ void Music()
 	std::set<int> walk, fight, air;
 	for (int r = 0; r < kRegions; ++r) { walk.insert(ScoreFor(static_cast<Region>(r), false, false, false, 0.f).music); fight.insert(ScoreFor(static_cast<Region>(r), false, false, true, 0.f).music); air.insert(ScoreFor(static_cast<Region>(r), false, false, false, 0.f).ambience); }
 	CHECKM(walk.size() == kRegions && fight.size() == kRegions && air.size() == kRegions, "%zu walks, %zu fights, %zu airs", walk.size(), fight.size(), air.size());
-	const auto Floor = [](Region r) { std::set<int> s; for (int i = 0; i < 6; ++i) { s.insert(Footfall(r, 0u, 500.f, false).sound); } return s; };
-	for (int k = kShoreRegions; k < kRegions; ++k) { const Region r = static_cast<Region>(k); const std::set<int> s = Floor(r), home = Floor(Region::Crownreach); CHECKM(s.size() == 3 && *s.begin() >= 0, "%s has three steps", GetRegion(r).name); for (const int i : s) { CHECK(!home.count(i)); } }
+	const auto Floor = [](Region r) { std::set<int> s; for (int i = 0; i < 200; ++i) { s.insert(Footfall(r, 0u, 500.f, false).sound); } return s; };
+	for (int k = kShoreRegions; k < kRegions; ++k) { const Region r = static_cast<Region>(k); const std::set<int> s = Floor(r), home = Floor(Region::Crownreach); CHECKM(s.size() == 8 && *s.begin() >= 0, "%s has eight steps", GetRegion(r).name); for (const int i : s) { CHECK(!home.count(i)); } }
 }
 } // namespace
 

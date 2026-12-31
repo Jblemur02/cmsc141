@@ -10,7 +10,7 @@ enum class Opt : uint8_t
 	Master, Music, Effects,
 	Quality, RenderScale, WindowMode, VSync, FrameCap, Weather,
 	Captions, Bearings,
-	AimSpeed, Shoulder, AimAssist, Count
+	AimSpeed, Shoulder, AimAssist, Brightness, Count
 };
 constexpr int kOpts = static_cast<int>(Opt::Count);
 enum class OptGroup : uint8_t { Camera, Comfort, Sound, Graphics, Count };

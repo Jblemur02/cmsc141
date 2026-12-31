@@ -353,7 +353,7 @@ Tuning& Tune() { static Tuning t; return t; }
 const RegionDef& GetRegion(Region r)
 {
 	static const RegionDef t[kRegions] = {
-		{"crownreach", "Crownreach", "Capital rooftops, canals and the ferry gate", "Race a courier to find a roof entrance", {Boss::Bellkeeper, Boss::SilkWidow}},
+		{"crownreach", "Crownreach", "Capital rooftops, market lanes and the ferry gate", "Race a courier to find a roof entrance", {Boss::Bellkeeper, Boss::SilkWidow}},
 		{"cedar_vale", "Cedar Vale", "Old-growth wilderness and cliffside shrines", "Guide a blind spirit by sound", {Boss::AntlerKing, Boss::MothOracle}},
 		{"drowned_harbor", "Drowned Harbor", "A flooded fortress and sunken fleet", "Relight the docks at low tide", {Boss::PorcelainRegent, Boss::KeelEater}},
 		{"ash_steps", "The Ash Steps", "A volcanic mining city", "Climb the furnaces and evacuate the lower streets", {Boss::KilnSaint, Boss::GlassDancer}},

@@ -65,17 +65,6 @@ template <class P> float SegDist(const P& a, const P& b, float x, float y, float
 	const float ex = x - (a.x + dx * t), ey = y - (a.y + dy * t);
 	return std::sqrt(ex * ex + ey * ey);
 }
-constexpr float kCanalX = 70.f, kCanalHalf = 6.f;
-constexpr int kPools = 4;
-constexpr float kPoolEnd[kPools] = {-8.f, 44.f, 92.f, 170.f};
-constexpr float kPoolStart = -62.f;
-float PoolLevel(int i) { return i == kPools - 1 ? 0.f : CityHeight(kPoolEnd[i]) - 1.4f; }
-int PoolAt(float x, float y)
-{
-	if (std::fabs(x - kCanalX) > kCanalHalf || y < kPoolStart || y > kPoolEnd[kPools - 1]) { return -1; }
-	for (int i = 0; i < kPools; ++i) { if (y < kPoolEnd[i]) { return i; } }
-	return kPools - 1;
-}
 float Land(float x, float y, bool terraced);
 /** Every garrison keeps the height its middle had before anybody dug there, as far as its side road can climb to it. */
 float Terrace(int i);
@@ -210,9 +199,7 @@ float World::Height(float cx, float cy)
 	// The rim of the first shore falls to the strait within two hundred metres.
 	constexpr float shore = kFarShore / kM;
 	if (y >= shore + kStrait) { return FarHeight(x, y) * kM; }
-	const float h = y <= shore ? Land(x, y, true) : Lerp(Land(x, y, true), FarHeight(x, y), Smooth(shore, shore + kStrait, y));
-	const int pool = PoolAt(x, y);
-	return (pool >= 0 ? std::min(h, PoolLevel(pool) - 2.1f) : h) * kM;
+	return (y <= shore ? Land(x, y, true) : Lerp(Land(x, y, true), FarHeight(x, y), Smooth(shore, shore + kStrait, y))) * kM;
 }
 
 Lane SpotLane(int i)
@@ -234,9 +221,7 @@ void RoadLines(std::vector<std::vector<Vec3>>& out)
 
 float World::WaterAt(float cx, float cy)
 {
-	if (cy > kFarShore) { return FarWater(cx / kM, cy / kM) * kM; }
-	const int pool = PoolAt(cx / kM, cy / kM);
-	return pool >= 0 ? PoolLevel(pool) * kM : 0.f;
+	return cy > kFarShore ? FarWater(cx / kM, cy / kM) * kM : 0.f;
 }
 
 bool World::Flow(const Vec3& p, Vec3& dir)

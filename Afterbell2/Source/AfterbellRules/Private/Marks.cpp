@@ -204,11 +204,7 @@ void World::BuildMarks()
 		p.Loft(-4.f, -4.f, 0.f, "stair-net", "The mill turns the winch, and the stair comes up.", "note-net", "A net-mender's count", "Knots tied, 612. Fish, 9. She has added the nine again underneath, to be sure.");
 		p.Add(MarkKind::Mill, "mill-net", "Old mill", "stair-net", -3.f, 5.6f);
 	}
-	// Frost: over the canal below the last bridge, and over the river above the pass.
-	{
-		Fieldwork p(*this, 70.f, 141.f, 0.f, 1.f);
-		p.Ford("ford-canal", "Canal stair", -8.6f, 0.f, 8.6f, 0.f);
-	}
+	// Frost: over the river above the pass.
 	{
 		Fieldwork p(*this, 360.f, 196.f, 90.f, 6.f);
 		p.Ford("ford-river", "Upper ford", 0.f, 0.f, 54.f, 0.f);
