@@ -76,8 +76,8 @@ void AAbPlayerController::Remap(FName What)
 	const ab::Prefs Default;
 	const ab::Prefs& P = Host ? Host->Core().Prefs : Default;
 	const std::string Now = P.Encode();
-	if (Now == Mapped) { return; }
-	Mapped = Now;
+	if (bMapped && Now == Mapped) { return; }
+	Mapped = Now; bMapped = true;
 	Keys->UnmapAll();
 	for (int32 I = 0; I < Actions.Num(); ++I)
 	{

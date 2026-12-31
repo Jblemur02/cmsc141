@@ -37,5 +37,6 @@ private:
 	bool Hits[ab::kBinds] = {};
 	bool bMenuMode = false, bModeSet = false;
 	float Idle = 0.f;
-	std::string Mapped;
+	std::string Mapped;       // empty for the defaults, so it cannot say by itself that nothing is mapped yet
+	bool bMapped = false;
 };
