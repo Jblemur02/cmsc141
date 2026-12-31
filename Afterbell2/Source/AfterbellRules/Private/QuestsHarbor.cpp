@@ -120,10 +120,10 @@ void HarborArms(QuestLog& q, const World& w)
 	q.defs.back().change = "Old Pinch breaks nothing any more. The boats in the harbor still have all their nails.";
 
 	f.Ask("sounding-lead", {"Everybody out there will tell you how deep it is. I make the thing that knows.",
-		"Lead from the top of the ruined tower. A chain from the men who close the road at night. And sand from the flats that has never seen the sun, for the mould.",
+		"Lead from the top of the ruined tower. A chain from the men who close the coast road with it, north of here. And sand from the flats that has never seen the sun, for the mould.",
 		"In any order you like. Lead is patient. I am not, but I have learned to look it."});
 	Commission(q, w, "sounding-lead", here, Weapon::SoundingLead, "How Deep It Is", "ulla",
-		{{"lead from the ruined tower", Vec3(-1319.2f, 248.6f, 18.7f) * kM, "climb"}, {"the chain men's chain", OnLand(-1238.f, 152.f), "guarded:chain-men"}, {"sand that has seen no sun", OnLand(-1353.f, 244.f), "dig"}},
+		{{"lead from the ruined tower", Vec3(-1319.2f, 248.6f, 18.7f) * kM, "climb"}, {"the chain men's chain", OnLand(-1140.f, 250.f), "guarded:chain-men"}, {"sand that has seen no sun", OnLand(-1353.f, 244.f), "dig"}},
 		"There. It knows how deep it is. Let it fall all the way, and listen to your arm before you pull.");
 	f.Lock("sounding-lead-want-3", "low-tide", "Water stands over it. Come back at low tide.");
 	q.defs.back().change = "The lead-caster of the harbor has measured the quay for the first time since the flood. It has sunk by the breadth of a hand.";

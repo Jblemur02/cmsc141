@@ -63,7 +63,7 @@ void PlacesHarbor(World& w)
 	s.Person("hollis", "Hollis, warden of the wall", OnLand(-1328.f, 221.4f), 4, "Do not lean on that. That is me.").yaw = 260.f;
 	for (int i = 0; i < 4; ++i) { s.PutAt(Piece::Rampart, OnLand(-1333.6f, 212.4f + 3.6f * static_cast<float>(i) + (i > 1 ? 3.6f : 0.f)), 0.f, {1.f, 2.4f, 0.8f}); }
 	s.Fight("old-pinch", "Old Pinch", -1288.f, 131.f, {Foe::Bulwark, Foe::Watchman, Foe::Watchman}, 14.f);
-	s.Fight("chain-men", "The chain men", -1238.f, 150.f, {Foe::Halberdier, Foe::Watchman}, 11.f);
+	s.Fight("chain-men", "The chain men", -1142.f, 243.f, {Foe::Halberdier, Foe::Watchman}, 11.f);
 	s.Fight("sea-wall-surf", "What comes with the sea", -1343.f, 221.f, {Foe::Husk, Foe::Husk, Foe::Husk, Foe::Watchman, Foe::Husk, Foe::Bulwark}, 14.f);
 }
 } // namespace ab

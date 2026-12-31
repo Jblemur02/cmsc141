@@ -7,9 +7,9 @@ inline std::vector<const char*> ManyQuests(ab::Game& g)
 	using namespace ab;
 	g.quests.Learn("crossed");
 	for (size_t i = 0; i < g.quests.defs.size(); ++i) { if (g.quests.defs[i].part.empty()) { g.quests.Start(g.quests.defs[i].id); } }
-	// As many as there will be, with names as long as they get, some done, and one with a choice behind it.
+	// As many as there will be, and every name twice however many real ones there are by then, with names as long as they get, some done, and one with a choice behind it.
 	const std::vector<const char*> names = {"Water for the Market", "Nine Drivers", "Two Hands' Width", "Four Hundred Lines", "Two Crews", "Who Paid", "The Widow's Second Kettle and Its Lid", "A Letter for Nobody"};
-	for (int i = 0; g.quests.defs.size() < 45u + 3u; ++i)
+	for (int i = 0; i < 16 || g.quests.defs.size() < 45u + 3u; ++i)
 	{
 		QuestDef q; q.id = "page-" + std::to_string(i); q.name = names[static_cast<size_t>(i) % names.size()]; q.giver = "asha"; q.region = static_cast<Region>((i * 5 + 6) % kRegions); q.kind = i % 5 ? QuestKind::Side : QuestKind::Deed;
 		for (int k = 0; k < 5; ++k) { QuestStep one; one.goal = Goal::Reach; one.at = {1000.f * static_cast<float>(i), 500.f, 0.f}; one.text = k % 2 ? "Bring the seal back to whoever has the better right to it" : "Follow the tow path to the third gate and turn the wheel until the water stands at the mark"; q.steps.push_back(one); }
