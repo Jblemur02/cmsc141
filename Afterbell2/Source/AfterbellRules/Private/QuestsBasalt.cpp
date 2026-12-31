@@ -182,7 +182,7 @@ void Found_(QuestLog& q, const World& w)
 	q.folk.Say("rope-tester", "", {"It holds or it does not. I write down which.", "The one that parted was mine. I had written: holds. I go over that page a good deal."});
 
 	RegionTrial(q, w, "column-break", kHere, Weapon::ColumnBreak, "Two Hundred and Eleven", "column-counter", TrialKind::Climb,
-		{OnLand(-700.f, 4478.f), OnLand(-680.f, 4478.f), OnLand(-668.f, 4484.f), OnLand(-650.f, 4490.f), OnLand(-626.f, 4478.f), OnLand(-608.f, 4460.f), OnLand(-596.f, 4442.f)}, "", 110.f);
+		{OnLand(-606.f, 4557.f), OnLand(-613.4f, 4548.7f), OnLand(-623.1f, 4531.f), OnLand(-614.6f, 4514.1f), OnLand(-606.3f, 4486.9f), OnLand(-606.1f, 4460.2f), OnLand(-598.f, 4441.5f)}, "", 90.f);
 	q.folk.Ask("column-break", {"I count the columns from down here. From up there you could check me. I am not allowed up there, I am ten.", "There are six flags. My grandfather went past all of them while his soup was hot, with the big hammer on his back. You may have the hammer. It is in the way."});
 	q.folk.Say("column-counter", "done:column-break", {"And? Two hundred and eleven? You did not count. Nobody ever counts."});
 	q.folk.Say("column-counter", "done:newest-name", {"Ilka says that she has been to the lake. She has been to the last road stone. I counted."});

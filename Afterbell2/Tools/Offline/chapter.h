@@ -128,7 +128,7 @@ struct Chapter : Rig
 			}
 		}
 		else if (s->how == TrialKind::Fight) { Stand(s->mark, s->seconds + 2.f, [&] { return !g.trial.On(); }); }
-		else { while (time < end && g.trial.On()) { const Vec3 to = g.trial.course[g.trial.mark]; const size_t was = g.trial.mark; if (!Walk(to, end - time, s->how == TrialKind::Climb ? 160.f : 400.f)) { break; } for (int k = 0; k < 30 && g.trial.On() && g.trial.mark == was; ++k) { Tick(); } if (g.trial.On() && g.trial.mark == was) { break; } } }
+		else { while (time < end && g.trial.On()) { const Vec3 to = g.trial.course[g.trial.mark]; const size_t was = g.trial.mark; if (!Walk(to, end - time, s->how == TrialKind::Climb ? 160.f : 400.f)) { break; } Go(to, 3.f, [&] { return !g.trial.On() || g.trial.mark != was; }, 0.5f); if (g.trial.On() && g.trial.mark == was) { break; } } }
 		Run(0.3f);
 		return g.prog.trials.count(s->stone) > 0;
 	}

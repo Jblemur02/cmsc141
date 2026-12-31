@@ -52,28 +52,33 @@ void WhoPaid(QuestLog& q)
 	f.Once("queue-caller", "at:who-paid=caller", "caller-reads", "Four thousand one hundred and three. No? You have no number either. You have read something. It makes people walk like that.");
 	f.Once("queue-caller", "at:who-paid=caller", "caller-clock", "Do not say it here. They would not believe you, and they would not believe me. They believe the clock, and the clock was paid for and taken away.");
 	f.Say("queue-caller", "at:who-paid=caller", {"Its key lies on the low barge by the causeway. Wind it. When it strikes they will look up, and then somebody has to say something."});
-	f.Say("queue-caller", "at:who-paid=key", {"The low barge, left of the causeway. Everything lies on it that was paid for and never fetched. Do not look too long."});
+	f.Say("queue-caller", "at:who-paid=key", {"I have come over already. One of us has to look as if this were planned.", "The low barge, left of the causeway. Everything lies on it that was paid for and never fetched. Do not look too long."});
 	f.Say("queue-caller", "at:who-paid=hold", {"The collectors sell the places. A clock that runs is bad for them. Stay in front of me, please, I bruise."});
 	f.Say("queue-caller", "at:who-paid=queue", {"The bell, and I say it. Or the wheel, and I say the next number. I can say both. I have practised both, at home, to the wall."});
 	f.Say("queue-caller", "chose:queue=tell", {"I said it. Then I said it again for the ones at the back. My voice held. It has nothing to do now, so I read to Agnes's husband.", "Sometimes I still call one. At home. Nobody comes, and that is how it should be."});
 	f.Say("queue-caller", "chose:queue=call", {"4,104 is a baker. She cried, and then she handed out rolls. One a night. I can do one a night.", "They ask if it is true that the boat comes. I say: I call the numbers. That is true."});
 	f.Say("queue-caller", "", {"Four thousand one hundred and three. Is four thousand one hundred and three here?", "I call each of them three times. Then I wait, for as long as I would want to be waited for."});
-	f.Stand("queue-caller", "at:who-paid=hold", OnLand(112.f, 5450.f), 0.f); f.Stand("queue-caller", "at:who-paid=queue", OnLand(112.f, 5450.f), 0.f);
+	// She walks over while he is in the water. Nobody appears out of the air in front of him.
+	f.Stand("queue-caller", "at:who-paid=key", OnLand(112.f, 5450.f), 0.f); f.Stand("queue-caller", "at:who-paid=hold", OnLand(112.f, 5450.f), 0.f); f.Stand("queue-caller", "at:who-paid=queue", OnLand(112.f, 5450.f), 0.f);
 	for (const char* l : lamps) { f.Stand("queue-caller", std::string("at:who-paid=") + l, OnLand(112.f, 5447.f), 180.f); }
 	f.Stand("queue-caller", "chose:queue=tell", OnLand(516.4f, 5399.f), 90.f); f.Stand("queue-caller", "chose:queue=call", OnLand(113.f, 5458.4f), 0.f);
 
+	f.Say("queue-first", "active:who-paid chose:queue=tell", {"I am going. I am only folding the chair. It has not been folded in six years, and it does not want to."});
 	f.Say("queue-first", "chose:queue=tell", {"Number 3. I have it here. My wife said: come in, the soup is cold. The soup was from six years ago. She has a dry way about her.", "I fish. I sit on the pier and nobody is behind me. I look round now and then."});
 	f.Say("queue-first", "chose:queue=call", {"She called 4,104 and I moved up. I know. I am at the front. I moved up all the same.", "Warm, light, soup at six. I have been in worse lives."});
 	f.Say("queue-first", "", {"Three. Not one, not two. I have never seen one or two.", "They lay people's fares in a box. I have seen the box. It is not a big box."});
 	f.Stand("queue-first", "chose:queue=tell", OnLand(-163.f, 5494.f), 0.f);
+	f.Say("queue-child", "active:who-paid chose:queue=tell", {"One moment. There are nine hundred and six boats, and I have two pockets."});
 	f.Say("queue-child", "chose:queue=tell", {"I took all my boats home. Mother says they may stay if they stay in one room.", "I let one go with the number on it. It went round the lamp twice and then it left."});
 	f.Say("queue-child", "chose:queue=call", {"I fold a boat for every number she calls. I have to fold slowly now or I get ahead of her.", "When I am called I shall be a hundred and eleven. I shall want a seat by the window."});
 	f.Say("queue-child", "", {"I was seven when I got it. I fold faster now.", "There is a grown-up in front of me who talks to his shoe."});
 	f.Stand("queue-child", "chose:queue=tell", OnLand(472.4f, 5247.f), 200.f, OnLand(466.4f, 5233.f));
+	f.Say("queue-mason", "active:who-paid chose:queue=tell", {"So. Then I could be home by Thursday. I have been saying Thursday to myself since she rang. Which is it today?"});
 	f.Say("queue-mason", "chose:queue=tell", {"Four years. Ilka is nine. I asked her to stop a moment so that I could look, and she said: Papa, you are holding up the road.", "I stand in the door and let people through. It wears off, Berta says. Like dust."});
 	f.Say("queue-mason", "chose:queue=call", {"I have written home that we have moved up. I have written that it is warm. Then I did not know what else to write, so I drew the soup.", "I do the bread for the whole bench now. Straight slices. They clap."});
 	f.Say("queue-mason", "", {"I cut stone. Here there is nothing to cut. I cut my bread very straight.", "I have a girl in the Basalt March. She was five when I sat down here. I hear that the K is giving her trouble."});
 	f.Stand("queue-mason", "chose:queue=tell", OnLand(-768.4f, 5047.f), 270.f);
+	f.Say("queue-soup", "active:who-paid chose:queue=tell", {"Nobody leaves with an empty stomach. They have waited for years, they can wait for a ladle."});
 	f.Say("queue-soup", "chose:queue=tell", {"I cooked for four thousand and eleven came. They ate until they had to sit down. Then they left, and they all said good night. Nobody ever had.", "Smaller pot. It turns out that it needed salt all along."});
 	f.Say("queue-soup", "chose:queue=call", {"Right by the doors now. I do not even have to shout. Six o'clock, and they come in order of number, the lambs.", "4,104 brought rolls. We are practically a village."});
 	f.Say("queue-soup", "", {"Eel soup. It was carp soup, but the carp got to know me.", "They never leave the line for it. I carry it to them. I have the arms of a rower."});

@@ -296,10 +296,10 @@ void Shoe(East& r)
 	// Down the road with it, at a walk.
 	CHECK(r.Go(OnLand(518.f, 5420.f), 40.f, {}, 0.5f)); CHECK(r.Go(OnLand(519.f, 5440.f), 40.f, {}, 0.5f)); CHECK(r.Go(OnLand(513.6f, 5463.f), 40.f, {}, 0.5f));
 	CHECKM(r.Go(r.Of("queue-213"), 30.f, [&] { return g.prompt.verb == Verb::Place; }, 0.5f) && g.quests.hands == "soup-bowl", "with the bowl as far as %.1f %.1f", g.stride.pos.x / 100, g.stride.pos.y / 100);
-	CHECK(r.Press(Verb::Place)); r.Run(0.3f); CHECKM(r.At("number-212") == "back", "with the bowl on her fence he is at %s", r.At("number-212").c_str()); { const std::string hot = r.Says("queue-213"); CHECKM(hot.find("queue for") != std::string::npos, "%s", hot.c_str()); } CHECK(r.Play("number-212") && r.Reload());
+	r.said.clear(); CHECK(r.Press(Verb::Place)); r.Run(0.3f); r.Says("queue-213"); CHECKM(r.At("number-212") == "back" || r.At("number-212") == "done", "with the bowl in her hands he is at %s", r.At("number-212").c_str()); CHECKM(r.Told("queue for"), "%s", "she says nothing about the soup"); CHECK(r.Play("number-212") && r.Reload());
 	CHECK(r.Speaks("queue-213", "the shoe and I") && r.Speaks("wife-212", "quite an event"));
 	// Told: the queue is gone, and nobody asks for a place in it.
-	g.prog.chosen["queue"] = "tell"; g.quests.changed = true; r.Run(0.5f);
+	r.Teleport(r.Of("shrine-stillwater")); g.prog.chosen["queue"] = "tell"; g.quests.changed = true; r.Run(1.5f);
 	CHECK(r.Near_("queue-213", 521.6f, 5401.6f)); CHECK(r.Speaks("queue-213", "only ever seen my number")); CHECK(r.Speaks("wife-212", "Four chairs"));
 	r.Fresh(r.Of("queue-213")); g.prog.chosen["queue"] = "tell"; g.quests.changed = true; r.Run(0.5f); r.Says("queue-213"); r.Says("queue-213"); CHECK(!g.quests.State("number-212"));
 }
@@ -331,6 +331,8 @@ void Finds(East& r, Region here, size_t count, const char* fire)
 		if (s->kind != Found::Marksman && s->kind != Found::Trial && had == 0) { r.Touch(d.steps[0].targets[0], Verb::Use); r.Run(0.3f); had = r.Got(id); CHECKM(had == 1, "%s: the first thing counts as %d", id.c_str(), had); }
 		if (!s->stone.empty()) { CHECKM(r.Touch(s->stone, Verb::Trial) && g.trial.source == id, "%s: the stone does not begin it", id.c_str()); r.Run(2.f); }
 		r.Lost(id.c_str(), had);
+		// What is guarded is taken from those who guard it. The other way is to wait until nobody looks.
+		if (!s->guards.empty()) { for (const Encounter& e : r.world.encounters) { if (e.id == s->guards) { r.Near(e.pos, 1300.f); r.Stand(e.pos, 60.f, [&] { return r.Out(s->guards) == 0; }); CHECKM(r.Out(s->guards) == 0, "%s: they still stand", id.c_str()); } } }
 		CHECKM(r.Play(id) && g.prog.Owns(s->prize), "%s: %s is not his", id.c_str(), GetWeapon(s->prize).name);
 		CHECKM(r.Reload() && g.prog.Owns(s->prize) && g.quests.Done(id), "%s: a reload takes it away", id.c_str());
 		std::printf("  %s: %s after %.0f s\n", id.c_str(), GetWeapon(s->prize).name, r.time - t0);

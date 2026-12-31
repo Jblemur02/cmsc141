@@ -104,6 +104,6 @@ void PlacesBasalt(World& w)
 	s.Person("rope-tester", "Dirk, tests ropes", s.On(-923.f, 4392.6f), 5, "It holds or it does not. I write down which.").yaw = 20.f;
 	for (const Vec2& p : {Vec2{-896.f, 4396.f}, Vec2{-900.f, 4409.f}}) { s.PutAt(Piece::Scaffold, s.On(p.x, p.y), 0.f, {0.9f, 0.9f, 0.9f}); }
 	for (const Vec2& p : {Vec2{-901.f, 4383.f}, Vec2{-893.f, 4388.f}, Vec2{-895.f, 4403.f}, Vec2{-904.f, 4417.f}}) { s.PutAt(Piece::Crate, s.On(p.x, p.y), 0.f, {0.14f, 0.14f, 2.4f}); }
-	s.Person("column-counter", "Pock, counts columns", s.On(-702.f, 4474.f), 2, "Two hundred and eleven. Or I have counted that one twice.").yaw = 90.f;
+	s.Person("column-counter", "Pock, counts columns", s.On(-602.6f, 4560.f), 2, "Two hundred and eleven. Or I have counted that one twice.").yaw = 90.f;
 }
 } // namespace ab
