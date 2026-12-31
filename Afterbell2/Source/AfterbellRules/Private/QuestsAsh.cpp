@@ -120,7 +120,7 @@ void Sources(QuestLog& q, const World& w)
 	q.defs.back().thanks = "Six. The children want to know whether you could also get the ball off the roof."; q.defs.back().change = "Six kites have gone back to six children. One of them had not noticed yet.";
 	f.Ask("redline", {"Four steps up with the ore, round the top, off the edge and back to the stone. Sixty seconds is a good run. I once did it with a cold.", "The poleaxe hangs in my hut. My uncle won it here. I have been trying to lose it to somebody since I was twelve."});
 	RegionTrial(q, w, "redline", here, Weapon::Redline, "The Ore Run", "tilde", TrialKind::Race,
-		{OnLand(355.f, -1157.f), Vec3(396.f, -1159.f, 128.f) * kM, Vec3(437.f, -1162.f, 136.f) * kM, Vec3(437.f, -1146.f, 136.f) * kM, OnLand(376.f, -1122.f), OnLand(340.f, -1160.f), OnLand(355.f, -1159.f)}, "", 60.f);
+		{OnLand(355.f, -1157.f), Vec3(396.f, -1159.f, 128.f) * kM, Vec3(437.f, -1162.f, 136.f) * kM, Vec3(437.f, -1146.f, 136.f) * kM, OnLand(360.f, -1126.f), OnLand(340.f, -1160.f), OnLand(355.f, -1159.f)}, "", 60.f);
 	q.defs.back().thanks = "Take it, take it. My uncle hung it so high that I need a chair to be ashamed of it."; q.defs.back().change = "Tilde runs with nothing on her mind, and is a second slower.";
 	f.Say("tilde", "active:redline", {"The third step is the honest one. On the first two everybody is quick."});
 	f.Say("tilde", "rain", {"Wet steps. I run them anyway. It is only the stopping that is difficult."});

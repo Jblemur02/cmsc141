@@ -31,6 +31,8 @@ void PlacesCourt(World& w)
 
 	// The channel of the aqueduct can be walked from the hillside on planks. Three stones in the arch still have their marks.
 	for (int i = 0; i < 2; ++i) { s.PutAt(Piece::Boardwalk, Vec3(1082.6f + 7.8f * static_cast<float>(i), 566.f, 175.4f) * kM, 0.f); }
+	// A cedar had grown up through the channel. It stands beside it now.
+	for (Placement& p : w.items) { if (p.piece == Piece::Cedar && p.pos.x > 104000.f && p.pos.x < 110000.f && std::fabs(p.pos.y - 56600.f) < 500.f) { p.pos = OnLand(p.pos.x / kM, 575.f); } }
 	const char* const stone[3][2] = {{"heel-hill", "The heel stone on the hill side"}, {"heel-gap", "The heel stone on the gap side"}, {"crown-stone", "The crown stone"}};
 	const float at[3] = {1077.f, 1043.f, 1060.f};
 	for (int i = 0; i < 3; ++i) { w.AddThing(ThingKind::Relic, stone[i][0], stone[i][1], Region::HangingCourt, Vec3(at[i], 566.f, 175.6f) * kM, 90.f, "name").reach = 170.f; s.PutAt(Piece::LampLit, Vec3(at[i], 568.f, 175.6f) * kM, 0.f, {0.6f, 0.6f, 0.6f}, taps); }
