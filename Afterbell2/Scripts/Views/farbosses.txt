@@ -1,0 +1,12 @@
+lock-warden 417.5 3030.1 -120 1 watch for=4 fov=40
+basket-maker -140.4 2678.0 -121 1 watch for=4 fov=40
+sand-auditor -1159.7 3217.1 -153 1 watch for=4 fov=40
+copper-herdsman -1641.0 3361.8 2 1 watch for=4 fov=40
+pillar-bearer -915.2 4627.8 63 1 watch for=4 fov=40
+cave-listener -935.0 4792.9 -98 1 watch for=4 fov=40
+graftmother 1627.1 3671.1 7 1 watch for=4 fov=40
+wax-notary 1242.8 3626.4 167 1 watch for=4 fov=40
+lensmaker 1523.7 4480.0 -145 1 watch for=4 fov=40
+reef-knight 1428.9 5483.2 43 1 watch for=4 fov=40
+archivist -72.6 5100.4 -141 1 watch for=4 fov=40
+keeper-of-fares 149.0 5450.3 -177 1 watch for=4 fov=40

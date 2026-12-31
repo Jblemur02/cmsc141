@@ -1,0 +1,12 @@
+delta 286 2890 90 2
+delta-2 300 2870 20 3
+ochre -1166 3462 90 2
+ochre-2 -1150 3440 200 3
+basalt -972 4392 90 2
+basalt-2 -960 4410 0 3
+orchard 1320 3592 90 2
+orchard-2 1330 3610 0 3
+mirror 1320 4886 90 2
+mirror-2 1310 4900 10 1
+stillwater 408 5204 90 2
+stillwater-2 400 5215 270 2
