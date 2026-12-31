@@ -1,4 +1,4 @@
-#include "QuestKit.h"
+#include "SourceKit.h"
 
 // The Orchard of Names. Four Hundred Lines gives a village its names back, and one line of the register can only hold one of two women. The Last Fan is about a man who forgets,
 // and What the Deer Eat about a boy who does not give up.
@@ -177,5 +177,37 @@ void QuestsOrchard(QuestLog& q, const World& w)
 	folk.Say("@orchard", "freed:root-chapel !done:four-hundred-lines", {"Aurel has the chapel again. He says there is a line for everybody in heaven. We would settle for one down here."});
 	folk.Say("@orchard", "freed:briar-manor !done:four-hundred-lines", {"Vesna made up nineteen beds at the manor. I slept in one. I did not dream of anybody's name."});
 	folk.Say("@orchard", "!done:four-hundred-lines", {"Good day to you. I would tell you my name, but I should have to look it up.", "I greet the wax ones as well. It costs nothing, and one never knows."});
+
+	// --- Weapons of the Orchard -------------------------------------------------------------------------------------------
+	Bounty(q, w, "hooked-moon", land, Weapon::PrunersMoon, "The Hooked Moon",
+		"Wanted: the Night Pruner. Takes only branches with a tablet on them. Last heard at the five trees on the hill over the western road.",
+		OnLand(1318.6f, 3607.4f), {{OnLand(1217.f, 3184.6f), "Four tablets, four stumps. Cut from below, with one pull. The drips go downhill to the yard beside the avenue."},
+			{OnLand(1300.f, 3147.f), "A ladder of nine rungs. The tenth has gone along as firewood. Dog prints, and a dragged branch, up toward Roll-Call Hill."},
+			{OnLand(1471.f, 3114.f), "Smoke, east along the terrace. Somebody burns fruit wood and hums. The dogs have stopped here to eat a shoe."}},
+		"orchard-pruner", "He lowers the hook. The topmost tablet on his belt is his own, and he has not noticed.");
+	Commission(q, w, "honeycomb", land, Weapon::Honeycomb, "Something Sticky", "freed-root-chapel-smith",
+		{{"a comb of old wax", Vec3(1141.6f, 3547.2f, 68.33f) * kM, "climb"}, {"resin from a name tree", OnLand(1457.f, 3474.f), "cut"}, {"the chapel hinge", OnLand(1577.f, 3401.f), "guarded:orchard-hinges"}},
+		"Wax for the head, resin for the grip, and a hinge that knows how to hold on. Do not put it down on a tablecloth.");
+	folk.Ask("honeycomb", {"I make hinges. A mace is only a hinge that has lost its door. I could make you one that holds on to people.",
+		"I want a comb of old wax. Ferrer's bees moved on to the flat roof of the school when he was forgotten. And resin, below the chapel, on the way to the city.",
+		"And my own hinge, from the chapel door. The people who took it collect doors. They sit under the Roof Garden with nowhere to put them."});
+	Cache(q, w, "seed-vault", land, Weapon::SeedVault, "The Clean Seed",
+		{{OnLand(1730.f, 2701.f), "Scratched into the boat, under the sapling: WE KEPT ONE BAG CLEAN OF WAX. A row of small arrows runs along the shore road to the north-east."},
+			{OnLand(1700.f, 2799.f), "The arrows again, on a milestone. Here they turn uphill to the terraces. Under them: UNDER THE BRANCH THAT ONLY THE WIND LIFTS."}},
+		OnLand(1622.f, 2957.f), "wind");
+	Marksman(q, w, "mourner", land, Weapon::Mourner, "Seven Quiet Bells", "hired-mourner", OnLand(1556.f, 2923.f),
+		{{OnLand(1569.f, 2914.f, 2.6f), {}, 0.f, 0}, {OnLand(1572.f, 2919.f, 3.2f), {}, 0.f, 0}, {OnLand(1573.f, 2924.f, 2.4f), {}, 0.f, 0}, {OnLand(1571.f, 2929.f, 3.4f), {}, 0.f, 0},
+			{OnLand(1567.f, 2934.f, 2.6f), {}, 0.f, 0}, {OnLand(1575.f, 2916.f, 4.2f), Vec3(0.f, 160.f, 0.f), 6.f, 0}, {OnLand(1575.f, 2930.f, 4.4f), Vec3(0.f, 160.f, 0.f), 7.f, 0}}, 60.f, "silent");
+	folk.Ask("mourner", {"I weep for money. It is honest work. By the hour, or by the relative.",
+		"Seven people up here have nobody, so I hung each of them a coin with a hole in it. Whoever touches one has visited. My arm is not what it was.",
+		"Visit all seven for me, from the stone. Quietly, please. They have had enough bells."});
+	folk.Say("hired-mourner", "done:mourner", {"Seven visits in one minute. I sat down and wept, and nobody had paid me. It was quite refreshing.", "I practise the sigh in the mornings. This one is for uncles."});
+	folk.Say("hired-mourner", "rain", {"Rain is bad for trade. Everybody looks as if they had hired somebody."});
+	folk.Say("hired-mourner", "", {"I weep for money. It is honest work.", "I practise the sigh in the mornings. This one is for uncles."});
+	RegionTrial(q, w, "last-basket", land, Weapon::BloodPlum, "The Last Basket", "plum-foreman", TrialKind::Fight, {OnLand(1672.f, 3142.f)}, "orchard-basket", 150.f);
+	folk.Ask("last-basket", {"One basket. That is what is left of a harvest. They come for it three times every evening, and each time there are more of them.",
+		"My pickers used to stand on that stone and hold it. It was a custom. There was a prize, a sword the color of the fruit. Nobody has asked for it lately."});
+	folk.Say("plum-foreman", "done:last-basket", {"Forty-one plums. I have counted them twice. You may have one. Forty.", "I still count baskets in my sleep. Last night I got to two."});
+	folk.Say("plum-foreman", "", {"One basket. That is what is left of a harvest.", "I count baskets in my sleep. It does not take long."});
 }
 } // namespace ab

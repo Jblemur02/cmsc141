@@ -410,6 +410,7 @@ public:
 	Foresight foresight;                // what a shot would do now, while she aims
 	float assist = 0.f;              // 0..1, from the options
 	bool shotsOnly = false;          // a trial in which blades pass through
+	std::vector<Vec3> hung;          // what a course has hung up to be shot at. They only tell the eye how far away it looks
 	SignMemory memory[kWeapons];     // what each signature remembers, see SignCall.h
 	std::vector<GroundMark> marks;   // and what they have left on the ground
 	IWorldThings* things = nullptr;  // answers for cranks, skiffs and flames. Nobody has to

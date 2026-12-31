@@ -20,6 +20,7 @@ Vec3 Gallery(Settler& s)
 	const auto Out = [&](float y, float z, float off) { return Vec3(Brink(y, z) + off, y, 0.f); };
 	const Vec3 a = Out(4714.2f, deck + 0.6f, 1.05f), b = Out(4722.f, deck + 0.6f, 1.05f), d = Norm(b - a);
 	s.PutAt(Piece::Slab, Vec3(a.x - 0.75f, a.y - 1.5f, top) * kM, DirYaw(d) - 90.f, {1.15f, 0.95f, 1.6f});
+	s.PutAt(Piece::Slab, Vec3(a.x - 4.2f, a.y - 1.2f, top - 0.02f) * kM, DirYaw(d) - 90.f, {1.f, 0.95f, 1.6f});
 	const Vec3 mid = a + d * 4.1f;
 	s.PutAt(Piece::Stairs, Vec3(mid.x, mid.y, deck) * kM, DirYaw(d) + 180.f, {1.f, 0.4f, 1.f});
 	Vec3 at = a + d * 8.05f;
@@ -107,5 +108,15 @@ void PlacesMirror(World& w)
 		s.Fight("mirror-barber", "The other Barnabas", 1212.f, 4984.f, {Foe::Copy, Foe::Husk, Foe::Husk}, 12.f);
 		Relic("barber-mirror", "The barber's mirror", OnLand(1210.f, 4990.f), 0.f, "bundle");
 	}
+
+	// What the weapons of the coast need: a cove captain's camp, a gang with a very large needle, bottles on strings, and flags along the heights.
+	s.Fight("mirror-foamfoot", "Sverre Foam-Foot", 1700.f, 4180.f, {Foe::Watchman, Foe::Slinger, Foe::Slinger}, 13.f);
+	s.Put(Piece::Skiff, 1709.f, 4188.f, 40.f, 0.f, 0.9f); s.Put(Piece::BrazierLit, 1694.f, 4188.f, 0.f, 0.f, 0.4f); s.Put(Piece::CrateStack, 1708.f, 4172.f, 80.f, 0.f, 0.8f);
+	s.Fight("mirror-needle", "People who sew up mouths of sacks", 1560.f, 4948.f, {Foe::Watchman, Foe::Halberdier, Foe::Slinger}, 12.f);
+	s.Put(Piece::NetRack, 1567.f, 4954.f, 45.f, 0.f, 0.8f); s.Put(Piece::Sacks, 1566.f, 4943.f, 0.f, 0.f, 1.f);
+	s.Person("bottle-man", "Wenzel, who picks up bottles", OnLand(1494.6f, 4721.6f), 3, "The sea brings them back. I only sort them.").yaw = 120.f;
+	s.Put(Piece::Crate, 1492.6f, 4723.f, 10.f, 0.f, 0.8f); s.Put(Piece::Pots, 1492.8f, 4719.8f, 0.f, 0.f, 0.9f);
+	s.Person("signal-keeper", "Hanneke, signal-keeper", OnLand(1601.f, 4637.f), 2, "Red flag, white flag, shirt. The shirt means supper.").yaw = 90.f;
+	for (const Vec2& p : {Vec2{1569.f, 4661.f}, Vec2{1540.f, 4676.f}, Vec2{1514.f, 4659.f}, Vec2{1522.f, 4694.f}, Vec2{1546.f, 4700.f}, Vec2{1576.f, 4690.f}}) { s.Put(Piece::Banner, p.x, p.y + 3.f, 90.f, 0.f, 0.6f); }
 }
 } // namespace ab

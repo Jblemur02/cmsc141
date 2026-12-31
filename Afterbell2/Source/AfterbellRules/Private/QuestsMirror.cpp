@@ -1,4 +1,4 @@
-#include "QuestKit.h"
+#include "SourceKit.h"
 
 // The Mirror Coast. Two Crews puts the light back on the heights, with oil for one side of it. The Key Without a Door is about a light that was put out on purpose,
 // and A Close Shave about a barber who cannot see what he is doing.
@@ -16,7 +16,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 		QuestDef d; d.id = "two-crews"; d.name = "Two Crews"; d.giver = "tower-keeper"; d.kind = QuestKind::Deed; d.region = land; d.xp = 450;
 		d.steps = {
 			Wait("tide", "Go to Tobin at the top of the keepers' way, above the cove, and wait with him for low water", "low-tide", At("mate-tobin"), 900.f),
-			Deliver("stones", "Tobin counts the water. Run the keepers' way along the cliff and over the stones to Jorunn's crew at the fallen light", "mate-tobin", "skipper-jorunn", 98.f, "The stones are under water again. Tobin is ready to count from the beginning."),
+			Deliver("stones", "Tobin counts the water. Run the keepers' way along the cliff and over the stones to Jorunn's crew at the fallen light", "mate-tobin", "skipper-jorunn", 120.f, "The stones are under water again. Tobin is ready to count from the beginning."),
 			Carry("lens", "Carry the lens up the tower in three parts: from Bertil's boat, from a boat by the road, from the gallery below the cliff edge", {"lens-foot", "lens-cap", "lens-belt"}, "lens-frame", true, "It has broken into splinters. Marit takes a deep breath and grinds another. Set your feet."),
 			Clear("wreckers", "Somebody would like the coast to stay dark. Keep the wreckers off the tower", "mirror-tower"),
 			Wait("dark", "Wait for night with the others at the foot of the tower", "night", At("tower-keeper"), 1800.f),
@@ -95,7 +95,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Stand("small-cook", "chose:one-lamp=harbor", OnLand(1337.f, 5446.f), 200.f);
 
 	// Jorunn comes up when the stones are dry, and afterwards both of them keep the road to the docks.
-	folk.Stand("skipper-jorunn", "done:two-crews", OnLand(1311.4f, 5258.f), 0.f); folk.Stand("skipper-jorunn", "past:two-crews=stones", OnLand(1592.8f, 4713.4f), 220.f);
+	folk.Stand("skipper-jorunn", "done:two-crews", OnLand(1312.6f, 5259.f), 0.f); folk.Stand("skipper-jorunn", "past:two-crews=stones", OnLand(1592.8f, 4713.4f), 220.f);
 	folk.Stand("skipper-bertil", "done:two-crews", OnLand(1311.6f, 5254.f), 20.f, OnLand(1322.8f, 5290.f));
 	folk.Stand("mate-tobin", "done:two-crews", OnLand(1330.f, 5350.f), 200.f);
 
@@ -173,5 +173,38 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Say("@mirror", "freed:silver-docks !done:two-crews", {"The docks are free. Now all we need is boats that find them."});
 	folk.Say("@mirror", "rain !done:two-crews", {"In the rain the mirrors go blind. It is the only time I comb my hair in peace."});
 	folk.Say("@mirror", "!done:two-crews", {"Two boats this week, both of them called Anna. There is a third. Nobody says so out loud.", "Mind what you see in the glass here. It is usually you. Usually."});
+
+	// --- Weapons of the coast ---------------------------------------------------------------------------------------------
+	Bounty(q, w, "foam-foot", land, Weapon::FoamRunner, "The Man Who Runs on Foam",
+		"Wanted: Sverre Foam-Foot, captain of wreckers. Comes with the wave and goes with it. His wet feet were seen on the grass seaward of this hamlet.",
+		OnLand(1573.6f, 4274.6f), {{OnLand(1649.f, 4262.f), "Wet prints on dry grass, two paces apart, then four. Nobody walks like that. They keep to the edge of the cliff, going south to Gannet Head."},
+			{OnLand(1682.f, 4224.f), "He has wrung out his socks here. Two ship's sabers have been sharpened on this rock, both at once. There is smoke ahead."}},
+		"mirror-foamfoot", "'Low water!' he shouts, to nobody at all, and draws both of them.");
+	Commission(q, w, "silver-thread", land, Weapon::SilverThread, "A Thread to Follow", "freed-beacon-tower-smith",
+		{{"a reel of silk line", OnLand(1457.f, 5001.f), "lies"}, {"silver off a blind mirror", OnLand(1459.5f, 4609.6f), "cut"}, {"a sailmaker's needle", OnLand(1564.f, 4949.f), "guarded:mirror-needle"}},
+		"One needle, one thread, and silver between them. It is not a sword to hit things with. It is a sword to find them again.");
+	folk.Ask("silver-thread", {"I grind lenses. But a needle is only a very thin lens that has given up on light, and I have wanted to make one for years.",
+		"Silk line: I dropped a reel of it on the heights west of here, running from the bailiffs. Silver: the mirrors in the field on the way to Gannet Head are blind, scrape one.",
+		"And a proper sailmaker's needle, as long as a hand. Some people by the cliff road have one. They sew sacks shut with it, and I did not ask what was in them."});
+	Cache(q, w, "moon-pool", land, Weapon::MoonPool, "What the Moon Left Behind",
+		{{OnLand(1376.f, 5341.f), "Under the two lines in the salt there is a third, very small: IT FELL IN AT LOW WATER. LOOK FROM THE PALACE TOWARD THE LONG CLIFF."},
+			{OnLand(1420.f, 5480.f), "A ring of white stones, set by hand. One is missing, on the side of the cliff. Under them: BRING IT HOME DRY."}},
+		OnLand(1465.f, 5519.f), "low-tide");
+	Marksman(q, w, "gulls-luck", land, Weapon::GullsLuck, "Eight Green Bottles, Less Two", "bottle-man", OnLand(1498.f, 4719.f),
+		{{OnLand(1512.f, 4711.f, 2.4f), {}, 0.f, 0}, {OnLand(1514.f, 4716.f, 3.f), {}, 0.f, 0}, {OnLand(1514.f, 4721.f, 2.2f), {}, 0.f, 0}, {OnLand(1511.f, 4727.f, 2.8f), {}, 0.f, 0},
+			{OnLand(1516.f, 4713.f, 4.4f), Vec3(0.f, 180.f, 0.f), 6.f, 0}, {OnLand(1516.f, 4724.f, 4.2f), Vec3(0.f, 180.f, 0.f), 5.f, 0}}, 60.f, "wind");
+	folk.Ask("gulls-luck", {"The sea brings them back. I only sort them. Green, brown, and the ones with letters in, which I do not read. I look whether they are long.",
+		"There were eight on that line. The wind has had two. I pay whoever takes the other six down in one go, from the stone, and I mean pay.",
+		"Aim off. The wind here has a mind, and it is not a kind one."});
+	folk.Say("bottle-man", "done:gulls-luck done:two-crews", {"One came in last night with a letter from the small Anna. She is already home. I have put it with the long ones."});
+	folk.Say("bottle-man", "done:gulls-luck", {"Six out of six. The gull that owned that sling only ever hit me.", "Green, brown, letters. I found one with a tooth in it. I have put it under letters."});
+	folk.Say("bottle-man", "", {"The sea brings them back. I only sort them.", "One had a map in it. It was a map of here."});
+	RegionTrial(q, w, "far-shore", land, Weapon::FarShore, "The Signal Run", "signal-keeper", TrialKind::Race,
+		{OnLand(1598.f, 4640.f), OnLand(1569.f, 4661.f), OnLand(1540.f, 4676.f), OnLand(1514.f, 4659.f), OnLand(1522.f, 4694.f), OnLand(1546.f, 4700.f), OnLand(1576.f, 4690.f)}, "", 45.f);
+	folk.Ask("far-shore", {"Red flag, white flag, shirt. When the light was out we ran the signals along the heights on foot, flag to flag, out to the road and back to the tower.",
+		"My aunt did it in forty-five. She was carrying a goose. Beat that, and you may have her bow. It was for shooting letters across the strait."});
+	folk.Say("signal-keeper", "done:far-shore done:two-crews", {"Now the light does it, and I am out of work. I still hang out the shirt. People get hungry."});
+	folk.Say("signal-keeper", "done:far-shore", {"My aunt says the goose slowed her down. She has said that every year since."});
+	folk.Say("signal-keeper", "", {"Red flag, white flag, shirt. The shirt means supper.", "I wave to every ship. One waved back, once. It may have been a sail."});
 }
 } // namespace ab

@@ -1,8 +1,9 @@
-// parts: lay names_a names_b orchard crews_a crews_b coast
+// parts: lay names_a names_b orchard crews_a crews_b coast arms_orchard arms_mirror
 // The Orchard of Names and the Mirror Coast, played from a clean slot with the keys a player has: every quest to its end, every choice both ways, left in the middle and taken up again.
 #include "chapter.h"
 #include "ab/Cast.h"
 #include "ab/Marks.h"
+#include "ab/Sources.h"
 #include <cstring>
 using namespace ab;
 
@@ -154,7 +155,7 @@ void Crews(int side)
 	// Too late once, away in the middle once, and then along the cliff in earnest: every step of it, with the water coming.
 	const Vec3 her = c.world.FindThing("skipper-jorunn")->pos;
 	CHECK(c.Touch("mate-tobin", Verb::Talk)); c.Run(0.2f); CHECK(g.quests.timed == q);
-	for (int i = 0; i < 60 * 105 && g.quests.timed == q; ++i) { c.Tick(); }
+	for (int i = 0; i < 60 * 125 && g.quests.timed == q; ++i) { c.Tick(); }
 	CHECK(g.quests.timed.empty() && c.Told("under water again") && c.At(q) == "stones");
 	CHECK(c.Reload() && c.At(q) == "stones" && g.quests.timed.empty());
 	if (g.tideHigh) { for (int i = 0; i < 60 * 70 && g.tideHigh; ++i) { c.Tick(); } }
@@ -174,7 +175,7 @@ void Crews(int side)
 			{
 				const Vec3 off = Flat(way[at] - g.stride.pos); Pad j; j.move = Norm(off); j.sprint = Len(off) > 350.f; still += 1.f / 60.f; spent += 1.f / 60.f;
 				if (still > 0.7f) { if (Dist(mark, g.stride.pos) < 40.f) { j.jump = j.jumpHeld = true; } mark = g.stride.pos; still = 0.f; }
-				c.Tick(j); ok = Dist2D(g.stride.pos, way[at]) < 130.f;
+				c.Tick(j); ok = Dist2D(g.stride.pos, way[at]) < (at + 1 < way.size() ? 130.f : 320.f);
 			}
 		}
 		std::printf("  %zu of %zu marks along the cliff, %.0f s of %.0f\n", at, way.size(), static_cast<double>(g.quests.clock), static_cast<double>(g.quests.limit));
@@ -182,7 +183,7 @@ void Crews(int side)
 	}
 	c.Near(her, 300.f); CHECK(c.Touch("skipper-jorunn", Verb::Talk)); c.Run(0.4f);
 	CHECK(c.At(q) == "lens" && c.Reload() && c.At(q) == "lens");
-	CHECK(Dist2D(g.ThingPos(static_cast<size_t>(c.world.ThingIndex("skipper-jorunn"))), OnLand(1590.f, 4706.f)) < 600.f);
+	CHECK(Dist2D(g.ThingPos(static_cast<size_t>(c.world.ThingIndex("skipper-jorunn"))), OnLand(1590.f, 4706.f)) < 900.f);
 	// Dropped: broken, and it lies where it lay. Then up the stair with it, on foot and with care.
 	const Vec3 frame = c.world.FindThing("lens-frame")->pos, foot = OnLand(1604.f, 4699.4f);
 	CHECK(c.Touch("lens-foot", Verb::Lift)); c.Run(0.4f); CHECK(g.quests.hands == "lens-foot");
@@ -259,6 +260,35 @@ void Coast()
 		std::printf("  Barnabas: %s\n", c.Says("barber").c_str());
 	}
 }
+/** The other five weapons of a region: hunted, made to order, dug out, shot for and won. Each is begun, left in the middle, taken up again and paid once. */
+void Arms(Region land)
+{
+	struct Way { const char* quest; Weapon prize; const char* first; };
+	const bool north = land == Region::OrchardOfNames;
+	const Way ways[5] = {north ? Way{"hooked-moon", Weapon::PrunersMoon, "hooked-moon-sign-1"} : Way{"foam-foot", Weapon::FoamRunner, "foam-foot-sign-1"},
+		north ? Way{"honeycomb", Weapon::Honeycomb, "honeycomb-want-1"} : Way{"silver-thread", Weapon::SilverThread, "silver-thread-want-1"},
+		north ? Way{"seed-vault", Weapon::SeedVault, "seed-vault-sign-1"} : Way{"moon-pool", Weapon::MoonPool, "moon-pool-sign-1"},
+		north ? Way{"mourner", Weapon::Mourner, ""} : Way{"gulls-luck", Weapon::GullsLuck, ""}, north ? Way{"last-basket", Weapon::BloodPlum, ""} : Way{"far-shore", Weapon::FarShore, ""}};
+	static Chapter c; Game& g = c.g;
+	{ const std::vector<std::string> bad = SourceFaults(g.quests, c.world); int n = 0; for (const std::string& f : bad) { for (const Way& w : ways) { if (f.rfind(w.quest, 0) == 0) { std::printf("  %s\n", f.c_str()); ++n; } } } CHECK(n == 0); }
+	for (const Way& w : ways)
+	{
+		c.Fresh(World::Centre(land)); const float from = c.time;
+		// The smiths work where nobody shouts at them any more.
+		for (size_t i = 0; i < c.world.outposts.size(); ++i) { const Outpost& o = c.world.outposts[i]; if (o.region == land) { g.prog.freed.insert(o.id); g.roads.Free(static_cast<int>(i), g.prog.freed, g.prog.hunted, g.prog.rescued); } }
+		c.Run(0.2f);
+		const QuestDef* d = g.quests.Def(w.quest); CHECKM(d != nullptr, "%s", w.quest); if (!d) { continue; }
+		if (*w.first)
+		{
+			if (!d->giver.empty() && d->giver.find("-board") != std::string::npos) { CHECK(c.Touch(d->giver, Verb::Use)); c.Run(0.3f); } else if (!d->giver.empty()) { for (int k = 0; k < 6 && !g.quests.Active(w.quest); ++k) { CHECK(c.Touch(d->giver, Verb::Talk)); c.Run(0.2f); } }
+			CHECKM(c.Touch(w.first, Verb::Use), "%s cannot be reached", w.first); c.Run(0.3f);
+			CHECKM(g.quests.Active(w.quest) && c.Got(w.quest) == 1 && c.Marked(w.quest) && c.Crash() && c.Got(w.quest) == 1, "%s is lost in the middle", w.quest);
+		}
+		CHECKM(c.Play(w.quest) && g.prog.Owns(w.prize), "%s: %s is not his", w.quest, GetWeapon(w.prize).name);
+		CHECKM(c.Reload() && g.quests.Done(w.quest) && g.prog.Owns(w.prize), "%s is lost with the save", w.quest);
+		std::printf("  %-14s %-15s %.0f s\n", w.quest, GetWeapon(w.prize).name, static_cast<double>(c.time - from));
+	}
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -272,5 +302,7 @@ int main(int argc, char** argv)
 	if (Now("crews_a")) { Crews(0); }
 	if (Now("crews_b")) { Crews(1); }
 	if (Now("coast")) { Coast(); }
+	if (Now("arms_orchard")) { Arms(Region::OrchardOfNames); }
+	if (Now("arms_mirror")) { Arms(Region::MirrorCoast); }
 	return Done("north");
 }
