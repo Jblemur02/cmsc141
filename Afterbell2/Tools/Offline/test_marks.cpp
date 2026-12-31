@@ -478,7 +478,7 @@ void Lent()
 		r.Own(Weapon::RoadCarbine, 3); r.d.invincible = true;
 		r.For(1.f); r.Clear(60.f);
 		CHECK(r.Touch("trial-powder", Verb::Trial) && g.trial.On() && r.Of(Ammo::Shot) == 10);
-		{ Progress p; SkillGraph graph; SkillBook book; std::string err; CHECK(graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)); book.Bind(&graph); CHECK(DecodeSave(g.SaveText(), p, book, err) && p.quiver.Of(Ammo::Shot) == 3 && r.Of(Ammo::Shot) == 10); }
+		{ Progress p; SkillGraph graph; SkillBook book; std::string err; CHECK(graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json"), err)); book.Bind(&graph); CHECK(DecodeSave(g.SaveText(), p, book, err) && p.quiver.Of(Ammo::Shot) == 3 && r.Of(Ammo::Shot) == 10); }
 		r.d.quiver->Of(Ammo::Shot) = way == 2 ? 2 : 6;
 		if (way == 1) { r.d.invincible = false; g.duel.hero.hp = 1.f; Strike s; s.damage = 90.f; s.reach = 300.f; g.duel.Hit(s, g.stride.pos + Vec3(100.f, 0.f, 0.f), nullptr); r.For(6.f); }
 		else { r.Teleport(OnLand(300.f, 100.f), 90.f); r.For(1.f); }

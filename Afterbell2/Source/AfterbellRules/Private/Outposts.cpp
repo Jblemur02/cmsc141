@@ -222,7 +222,8 @@ void World::BuildOutposts()
 		s.Folk("smith", "Smith Anwei", s.At(-34.f, -5.f), 0.f, 1, "They left their whetstones. I left them an invoice. Bring me salvage and I will put it to use.");
 		s.Done();
 	}
-	for (int i = 0; i < kSpots; ++i)
+	// The garrisons of the second shore have their ground and their roads, but nobody has laid them out yet.
+	for (int i = 0; i < kShoreSpots; ++i)
 	{
 		const SiteSpot& spot = Spot(i);
 		const Vec3 mid = OnLand(spot.x, spot.y);

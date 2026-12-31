@@ -354,10 +354,10 @@ static void Coins()
 	}
 }
 
-struct Tally { int won = 0; float time = 0.f, hp = 0.f; };
-static Tally Play(Boss who, bool rules, float arena, int n, float skill)
+struct Tallied { int won = 0; float time = 0.f, hp = 0.f; };
+static Tallied Play(Boss who, bool rules, float arena, int n, float skill)
 {
-	Tally o;
+	Tallied o;
 	for (int s = 0; s < n; ++s)
 	{
 		Yard b(static_cast<uint32_t>(s + 1));
@@ -378,7 +378,7 @@ static void Matters()
 {
 	for (const Boss who : kMine)
 	{
-		const Tally with = Play(who, true, 1500.f, 6, 0.9f), without = Play(who, false, 1500.f, 6, 0.9f), wide = Play(who, true, 2400.f, 6, 0.95f), vast = Play(who, true, 3200.f, 6, 0.95f);
+		const Tallied with = Play(who, true, 1500.f, 6, 0.9f), without = Play(who, false, 1500.f, 6, 0.9f), wide = Play(who, true, 2400.f, 6, 0.95f), vast = Play(who, true, 3200.f, 6, 0.95f);
 		std::printf("%-16s with %d/6 %3.0f s %2.0f hp   without %d/6 %3.0f s %2.0f hp   24 m %d/6 %3.0f s   32 m %d/6 %3.0f s\n", GetBoss(who).id, with.won, Do(with.time), Do(with.hp), without.won, Do(without.time), Do(without.hp), wide.won, Do(wide.time), vast.won, Do(vast.time));
 		CHECKM(with.won >= 5, "%s", GetBoss(who).id);
 		CHECKM(without.won + 2 <= with.won || without.time > with.time * 1.28f, "%s can be won as quickly without his rule", GetBoss(who).id);
@@ -698,7 +698,7 @@ static void Halves()
 
 int main()
 {
-	gJson = ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Data/Afterbell-Skills.json");
+	gJson = ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Data/Afterbell-Skills-v2.json");
 	Warnings();
 	Roots();
 	Seals();

@@ -48,5 +48,5 @@ void Splinters(SignCall& c, const Vec3& at, const Vec3& dir, int n, float spread
 void Trials(ArmSheet& s, const char* text, int goal, const char* finisher, const Modifier& a, const Modifier& b);
 void Light(ArmSheet& s, const Hue& trail, float broad, float linger, Shed shed, const Hue& glow);
 void Sounds(ArmSheet& s, const SoundLayer& first, const SoundLayer& second, const SoundLayer& third, const SoundLayer& ready, const SoundLayer& off);
-void Manner(ArmSheet& s, const Habit& habit, const Vec3& windup);
+void Manner(ArmSheet& s, const ArmHabit& habit, const Vec3& windup);
 } // namespace ab

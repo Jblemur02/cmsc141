@@ -92,5 +92,6 @@ void AAbTile::Show(bool bOn) { SetActorHiddenInGame(!bOn); SetActorEnableCollisi
 void AAbTile::SetTide(float Rise)
 {
 	// The material lifts each point by this much times World::TideShare, so the river mouth has no step in it.
-	if (Sea && Corner(X, Y).X < ab::kTideEdge) { Sea->SetCustomPrimitiveDataFloat(0, Rise); }
+	const FVector Low = Corner(X, Y);
+	if (Sea && (Low.X < ab::kTideEdge || Low.Y + ab::kTile > ab::kCoveEast)) { Sea->SetCustomPrimitiveDataFloat(0, Rise); }
 }

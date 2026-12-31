@@ -20,6 +20,7 @@ void Duel::Reset(uint32_t seed)
 	foresight = Foresight(); fullRow = 0;
 	boss = BossFight(); delta = DeltaFight(); arms = DeltaArms();
 	reed = ReedFight(); reedArms = ReedArms();
+	knack = Knack();
 	hero = Hero(); cuts.clear(); resonant = tideSet = false; // an awakening does not outlive the game it began in
 	rng = Rng(seed);
 	clock = hitStop = fightT = carry = 0.f;
@@ -28,6 +29,7 @@ void Duel::Reset(uint32_t seed)
 	newShots.clear(); noises.clear(); heard.clear();
 	rangedWant = reloadWant = 0.f; striking = Weapon::Count; landing = -1; wasLoose = false; primes = 0; packed = Quiver();   // nor does a key that was pressed in it
 	SignRun::Forget(*this, true);
+	credit = 0u; brisk = false; wantOther = false;
 }
 
 Fighter* Duel::Find(int id)
@@ -61,9 +63,11 @@ void Duel::ClearFoes(int encounter)
 {
 	for (size_t i = foes.size(); i-- > 0;)
 	{
-		if (encounter < 0 || foes[i].encounter == encounter) { foes.erase(foes.begin() + static_cast<std::ptrdiff_t>(i)); }
+		if (encounter == -1 || foes[i].encounter == encounter) { foes.erase(foes.begin() + static_cast<std::ptrdiff_t>(i)); }
 	}
 }
+
+void Duel::Remove(int id) { foes.erase(std::remove_if(foes.begin(), foes.end(), [id](const Fighter& f) { return f.id == id; }), foes.end()); }
 
 void Duel::Rest()
 {
@@ -74,6 +78,7 @@ void Duel::Rest()
 	hero.fear = 0;
 	hero.lastCrossingUsed = false;
 	hero.stored = 0.f;
+	knack = Knack();
 	for (float& c : hero.artCool) { c = 0.f; }
 	SignRun::Forget(*this, false);
 	if (hero.act == Act::Dead) { HeroEnter(Act::Free, 0.f); }
@@ -162,7 +167,7 @@ void Duel::RegentArm(int arm, float amount, Fighter& f)
 	ExposeBoss(f, all ? 5.0f : 2.0f, all ? "All six arms are down" : "A pair of arms breaks");
 }
 
-bool Duel::Clear(const Vec3& a, const Vec3& b) const { return !probe || !probe->Ray(a, b).hit; }
+bool Duel::Clear(const Vec3& a, const Vec3& b) const { return WallBetween(a, b) < 0 && (!probe || !probe->Ray(a, b).hit); }
 
 bool Duel::Touch(const Strike& s, const Vec3& from, float yaw, float p0, float p1, float reachMul, const Vec3& pos, float radius, float height) const
 {
@@ -199,12 +204,13 @@ bool Duel::Touch(const Strike& s, const Vec3& from, float yaw, float p0, float p
 bool Duel::StrikeProp(Prop& p, const Strike& s, const Vec3& from, float yaw, uint32_t serial, float p0, float p1, float reachMul)
 {
 	if (p.kind == PropKind::Basket) { return ReedProp(p, s, from, yaw, serial, p0, p1, reachMul); }
-	const bool target = p.kind == PropKind::WebAnchor || ((p.kind == PropKind::ChainLink || p.kind == PropKind::Vent) && p.open) || FarB::Target(*this, p, from);
+	const bool target = p.kind == PropKind::WebAnchor || p.kind == PropKind::OilJar || ((p.kind == PropKind::ChainLink || p.kind == PropKind::Vent) && p.open) || FarB::Target(*this, p, from);
 	if (!target || p.lastHit == serial || !Touch(s, from, yaw, p0, p1, reachMul, p.pos, p.radius, p.height)) { return false; }
 	p.lastHit = serial;
 	p.hp -= s.damage;
 	Emit(Ev::PropHit, p.pos + Vec3(0.f, 0.f, 100.f), {}, p.id, static_cast<int>(p.kind), p.hp);
 	hitStop = std::max(hitStop, 0.03f);
+	if (p.kind == PropKind::OilJar) { p.alive = false; p.life = 0.f; Emit(Ev::PropBroken, p.pos, {}, p.id, static_cast<int>(p.kind)); Oil(p.pos, 320.f); return true; }
 	Fighter* f = Find(boss.fighter);
 	if (p.hp > 0.f || !f) { return true; }
 	Emit(Ev::PropBroken, p.pos, {}, p.id, static_cast<int>(p.kind));
@@ -235,6 +241,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	if (!f.Alive() || std::find(f.hitBy.begin(), f.hitBy.end(), key) != f.hitBy.end()) { return false; }
 	f.hitBy.push_back(key);
 	if (f.hitBy.size() > 48) { f.hitBy.erase(f.hitBy.begin(), f.hitBy.begin() + 16); }
+	const bool cold = !f.aware && !f.IsBoss() && f.kind != Foe::Dummy;
 	Rouse(f);
 	f.lost = 0.f; f.lead = hero.pos; f.errand = false;
 	noises.push_back({f.pos, 1000.f});
@@ -286,7 +293,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 		return right;
 	}
 	if (f.kind == Foe::Dummy) { f.hp = f.maxHp; f.guard = f.maxGuard; }
-	if (f.kind == Foe::Bulwark && front && !heavy && !f.Open() && !echo) { dmg *= 0.35f; deflect = true; }
+	if (f.kind == Foe::Bulwark && front && !heavy && !f.Open() && !echo && !PastShield()) { dmg *= 0.35f; deflect = true; }
 	if (f.IsBoss() && !f.Open())
 	{
 		switch (f.boss)
@@ -325,17 +332,18 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	FarShot::Turned(*this, f, dmg, g, deflect, why);
 	if (!echo && !art && hero.infuse > 0.f && striking == Weapon::Count)
 	{
-		// The last cast stays on the blade for a few seconds.
-		switch (hero.infused)
-		{
-		case Element::Lightning: dmg *= 1.12f; break;
-		case Element::Fire: dmg *= 1.08f; f.burn = std::max(f.burn, 2.f); break;
-		case Element::Frost: f.chill = std::max(f.chill, 2.f); break;
-		case Element::Wind: g *= 1.25f; break;
-		default: break;
-		}
+		// The last cast stays on the blade for a few seconds. After Double Current so does the one before it, for one hit.
+		Edge(hero.infused, f, dmg, g);
+		Edge(knack.second, f, dmg, g);
 	}
-	if (gear && !art) { dmg *= gear->Bite(striking == Weapon::Count ? hero.Current() : striking); }
+	if (gear && !art)
+	{
+		dmg *= gear->Bite(striking == Weapon::Count ? hero.Current() : striking) * (1.f + Perk(heavy ? PerkKind::HeavyHand : PerkKind::KeenLight));
+		if (f.Open()) { dmg *= 1.f + Perk(PerkKind::Openings); }
+		if (side > 110.f) { dmg *= 1.f + Perk(PerkKind::Unseen); }
+		if (cold) { dmg *= 1.f + Perk(PerkKind::Opener); }
+		if (!echo) { g *= 1.f + Perk(PerkKind::Sunder); }
+	}
 	if (hero.dive > 0.f && plunging) { dmg *= 1.5f; }
 	const float before = f.hp;
 	f.hp -= dmg;
@@ -348,12 +356,12 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	if (echo) { echoHitFoe = f.id; sinceEchoHit = 0.f; }
 	if (Has(Ability::Counterpoint) && ((echo && heavyHitFoe == f.id && sinceHeavyHit < 0.18f) || (heavy && !echo && echoHitFoe == f.id && sinceEchoHit < 0.18f))) { f.guard -= 30.f; Emit(Ev::GuardBreak, f.pos, dir, f.id, 1); }
 
-	if (!echo && !art) { React(f, heavy); }
+	if (!echo && !art) { React(f, heavy); if (striking == Weapon::Count) { BladeSkills(f, heavy); } }
 	hitStop = std::max(hitStop, echo ? 0.02f : (heavy ? Tune().hitStopHeavy : Tune().hitStopLight));
 	Emit(deflect ? Ev::Block : Ev::Hit, Mix(from, f.pos, 0.75f) + Vec3(0.f, 0.f, std::min(120.f, f.height * 0.5f)), dir, f.id, (heavy ? 1 : 0) | (echo ? 2 : 0) | (clean ? 4 : 0), before - f.hp, why);
 	if (*why && !f.Open() && boss.lineT <= 0.f) { boss.line = why; boss.lineT = 1.2f; }
 	ReedLanded(f, s, dir, serial, echo);
-	if (!f.giant && !f.IsBoss()) { f.push = dir * s.push * (f.light ? 2.4f : 1.0f); }
+	if (!f.giant && !f.IsBoss()) { f.push = dir * s.push * (f.light ? 2.4f : 1.0f) * (art ? 1.f : 1.f + Perk(PerkKind::Shove)); }
 
 	if (f.hp <= 0.f) { Kill(f, (s.flags & SF_Finisher) != 0 && heavy); return true; }
 	if (f.guard <= 0.f && !f.Open())
@@ -362,6 +370,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 		if (f.IsBoss()) { ExposeBoss(f, 2.8f, "Posture broken"); }
 		else { FoeEnter(f, Act::GuardBroken, 1.5f); }
 		Emit(Ev::GuardBreak, f.pos, dir, f.id);
+		Broke(f);
 		return !deflect;
 	}
 	if (!f.IsBoss() && !f.elite && f.act != Act::Reel && f.act != Act::GuardBroken && f.act != Act::Suspended)
@@ -384,6 +393,8 @@ void Duel::Kill(Fighter& f, bool finisher)
 	f.errand = false;
 	f.keep = f.keep || f.role != Role::None;
 	if (f.kind == Foe::Copy) { return; }
+	HealUp(Perk(PerkKind::KillHeal));
+	if (finisher && Can(PerkKind::Flow)) { hero.flow = Perk(PerkKind::Flow); }
 	if (marked && hero.Awake(Weapon::Refrain) && Has(Ability::LongRest) && !longRest) { longRest = true; hero.awake += 2.f; }
 	if (finisher)
 	{
@@ -434,6 +445,15 @@ void Duel::Fire(const Strike& s, const Vec3& from, float yaw, float pitch, bool 
 		p.life = std::min(s.reach > 1.f ? s.reach / std::max(s.speed, 1.f) : 2.5f, 3.f);
 		p.damage = s.damage * mul; p.guard = s.guard; p.push = s.push; p.from = id; p.serial = heroSide ? nextSerial++ : serial; p.flags = s.flags;
 		p.radius = p.spirit ? 26.f : 16.f;
+		if (heroSide && !p.spirit)
+		{
+			// What she has learned gets a shot there sooner and no further. What her weapon does makes it fly on.
+			p.vel = p.vel * (Mul(Stat::ShotSpeed) * (1.f + Perk(PerkKind::FastShot))); p.life /= Mul(Stat::ShotSpeed);
+			p.damage *= 1.f + Perk(PerkKind::KeenShot); p.guard = RangedGuard(p.guard) * (1.f + Perk(PerkKind::ShotGuard));
+			p.pierce += static_cast<int>(Perk(PerkKind::Pierce));
+		}
+		// A cord with a stone at each end, for the legs of a horse.
+		if (!heroSide && saddled && !p.spirit && Find(id) && Find(id)->kind == Foe::Slinger) { p.tether = true; p.damage *= 0.6f; }
 		shots.push_back(p);
 	}
 }
@@ -450,6 +470,7 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 		if (FarB::Strikes(*this, f, base, t0, t1)) { continue; }
 		Strike s = base;
 		s.damage *= f.hitScale;
+		if (WallTakes(f, s, t0, t1)) { heroHitBy2 = heroHitBy; heroHitBy = (static_cast<uint64_t>(f.serial) << 6) | static_cast<uint64_t>(i); }
 		if (s.shape == Shape::Shot)
 		{
 			if (t0 > s.t0 || t1 <= s.t0 || ReedShoot(f, s)) { continue; }   // once, also when a step ends exactly on it
@@ -461,7 +482,7 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 			if (gun)
 			{
 				f.spent = true;
-				noises.push_back({f.pos, 4200.f, true});
+				noises.push_back({f.pos, 4200.f, false, true});
 				Emit(Ev::Report, muzzle, Norm(aim), -1, 0, 4200.f);
 			}
 			continue;
@@ -471,6 +492,7 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 		const uint64_t key = (static_cast<uint64_t>(f.serial) << 6) | static_cast<uint64_t>(i);
 		if (heroHitBy == key || heroHitBy2 == key || !Touch(s, f.pos, f.yaw, p0, p1, 1.f, hero.pos, hero.radius, hero.height)) { continue; }
 		if ((s.flags & SF_Low) && s.shape == Shape::Ring && Dist2D(hero.pos, f.pos) > Lerp(s.inner, s.reach, p1) + hero.radius) { continue; }
+		if (s.shape == Shape::Ring && WallBetween(f.pos + Vec3(0.f, 0.f, 40.f), hero.pos + Vec3(0.f, 0.f, 40.f)) >= 0) { continue; }
 		if (s.shape != Shape::Ring && !Clear(f.pos + Vec3(0.f, 0.f, std::min(130.f, f.height * 0.5f)), hero.pos + Vec3(0.f, 0.f, 110.f))) { continue; }
 		heroHitBy2 = heroHitBy;
 		heroHitBy = key;
@@ -485,10 +507,10 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 			if (s.shape == Shape::Shot || t1 < s.t0 || t0 > s.t0 || a.hp <= 0.f || !Touch(s, f.pos, f.yaw, 0.f, 1.f, 1.f, a.pos, 35.f, 170.f)) { continue; }
 			if (Has(Ability::Shelter) && hero.act == Act::Guard && Dist(a.pos, hero.pos) < 260.f && !(s.flags & SF_Unblockable))
 			{
-				hero.guard = std::max(1.f, hero.guard - s.guard * 0.6f);
+				hero.guard = std::max(1.f, hero.guard - s.guard * 0.6f / Mul(Stat::AllyGuard));
 				Emit(Ev::Block, a.pos, {}, f.id, 2);
 			}
-			else { a.hp -= s.damage; }
+			else { a.hp -= s.damage / Mul(Stat::AllyGuard); }
 		}
 	}
 }
@@ -529,6 +551,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 	{
 		if (p.kind == PropKind::Decoy && p.alive && f.light && (p.order == 0 || p.order == 1) && Dist(p.pos, f.pos) < 900.f) { want3 = Flat(p.pos - f.pos); wantDist = Len2D(want3); }
 	}
+	const bool fooled = Fooled(f, want3, wantDist);
 
 	ReedAim(f, want3, wantDist);
 
@@ -564,6 +587,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 			f.vel = YawDir(f.yaw) * speed;
 		}
 		if (!charge && f.t < m.LastHit()) { f.vel += FarShot::Follow(*this, f); }
+		if (m.clip == Clip::Charge && Ram(f, dt)) { return; }
 		if (wantDist < dist - 1.f && t0 < first && f.t >= first)
 		{
 			for (Prop& p : props) { if (p.kind == PropKind::Decoy && p.alive && p.order < 2 && Dist(p.pos, f.pos) < 320.f) { p.life = 0.f; Emit(Ev::PropBroken, p.pos, {}, p.id, static_cast<int>(p.kind)); } }
@@ -622,7 +646,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 	if (f.errand)
 	{
 		// Straight to the bell, whatever is behind him.
-		if (Dist2D(f.goal, f.pos) > 130.f) { Stroll(f, f.goal, d->speed * 1.35f, dt); } else { f.yaw += Clamp(Wrap180(f.faces - f.yaw), -360.f * dt, 360.f * dt); }
+		if (Dist2D(f.goal, f.pos) > 130.f) { Stroll(f, f.goal, f.pace > 0.f ? f.pace : d->speed * 1.35f, dt); } else { f.yaw += Clamp(Wrap180(f.faces - f.yaw), -360.f * dt, 360.f * dt); }
 		return;
 	}
 	if (!f.aware && !(f.kind == Foe::Musketeer && f.spent)) { Watch(f, dt); return; }
@@ -631,8 +655,9 @@ void Duel::FoeTick(Fighter& f, float dt)
 	{
 		// Hunters go to where they last saw her. When she is not there they search, and then they give up.
 		const Vec3 eye = f.pos + Vec3(0.f, 0.f, f.height * 0.86f);
-		const bool sees = f.dazed <= 0.f && (seen > 0.2f || dist < 240.f) && (Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 55.f : 120.f)) || Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 80.f : 168.f)));
-		if (sees || dist < 160.f) { f.lost = 0.f; f.lead = hero.pos; }
+		const bool sees = f.dazed <= 0.f && (seen > 0.2f || dist < 240.f) && !Fogged(eye, hero.pos + Vec3(0.f, 0.f, 110.f)) && (Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 55.f : 120.f)) || Clear(eye, hero.pos + Vec3(0.f, 0.f, ducked ? 80.f : 168.f)));
+		if (fooled) { f.lost = 0.f; }
+		else if (sees || dist < 160.f) { f.lost = 0.f; f.lead = hero.pos; }
 		else { f.lost += dt; }
 		if (f.lost > 7.f)
 		{
@@ -660,7 +685,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 	}
 	if (f.kind == Foe::Musketeer) { Marksman(f, dt, wantDist); return; }
 	const bool ranged = ideal > 500.f;
-	if (f.cool <= 0.f && !d->moves.empty() && (ranged ? wantDist < 2400.f : gap < ideal + 110.f) && std::fabs(hero.pos.z - f.pos.z) < (ranged ? 1500.f : 180.f) && (tokens < 2 || ranged) && !hidingHero)
+	if (f.cool <= 0.f && !d->moves.empty() && (ranged ? wantDist < 2400.f : gap < ideal + 110.f) && std::fabs(hero.pos.z - f.pos.z) < (ranged ? 1500.f : 180.f) && (tokens < 2 || ranged) && !hidingHero && !(ranged && Fogged(f.pos + Vec3(0.f, 0.f, f.height * 0.86f), hero.pos + Vec3(0.f, 0.f, 110.f))))
 	{
 		if (!ranged) { ++tokens; }
 		const int i = rng.I(static_cast<int>(d->moves.size()));
@@ -702,7 +727,7 @@ void Duel::BossTick(Fighter& f, float dt)
 	const float turn = (f.boss == Boss::SnowMarshal ? 80.f : (f.giant ? 150.f : 260.f)) * FarB::Turn(*this, f) * dt;
 	f.yaw += Clamp(Wrap180(DirYaw(to) - f.yaw), -turn, turn);
 	const Vec3 dir = Norm(to);
-	if (gap > d.preferred + 60.f) { f.vel = dir * (boss.hunt > 0.f ? std::max(d.speed * 1.5f, 640.f) : d.speed); }
+	if (gap > d.preferred + 60.f) { f.vel = dir * (boss.hunt > 0.f ? std::max(d.speed * 1.5f, 640.f * Clamp(boss.radius / 1500.f, 1.f, 1.75f)) : d.speed); }   // the wider the ground, the longer his stride after an archer
 	else if (gap < d.preferred * 0.45f && d.preferred > 600.f) { f.vel = dir * -d.speed; }
 	else { f.vel = Vec3(-dir.y, dir.x, 0.f) * (d.speed * 0.35f * f.strafe); if (rng.P(dt * 0.5f)) { f.strafe = -f.strafe; } }
 	const Vec3 out = Flat(f.pos - boss.centre);
@@ -895,9 +920,10 @@ void Duel::ShotTick(float dt)
 		{
 			const RayHit h = probe ? probe->Ray(a, b) : RayHit();
 			s.pos = h.hit ? h.pos : b;
-			if (h.hit || s.life <= 0.f) { s.life = 0.f; noises.push_back({s.pos, 1250.f}); Emit(Ev::Clack, s.pos, h.normal); }
+			if (h.hit || s.life <= 0.f) { s.life = 0.f; noises.push_back({s.pos, 1250.f, true}); Emit(Ev::Clack, s.pos, h.normal); }
 			continue;
 		}
+		if (Shielded(s, a, b)) { continue; }
 		if (!s.wave && probe)
 		{
 			const RayHit h = probe->Ray(a, b);
@@ -917,12 +943,15 @@ void Duel::ShotTick(float dt)
 				if (!f.Alive() || f.act == Act::Dormant || s.life <= 0.f) { continue; }
 				const float d = SegSeg(a, b, f.pos + Vec3(0.f, 0.f, f.radius * 0.5f), f.pos + Vec3(0.f, 0.f, f.height), c1, c2);
 				if (d > s.radius + f.radius) { continue; }
+				// One that has gone through somebody is still inside him for a step or two.
+				if (std::find(f.hitBy.begin(), f.hitBy.end(), static_cast<uint64_t>(s.serial) << 6) != f.hitBy.end()) { continue; }
 				Strike k;
 				k.damage = s.damage; k.guard = s.guard; k.push = s.push;
 				k.flags = static_cast<uint16_t>(s.flags | (s.heavy ? SF_Heavy : 0) | (s.finisher ? SF_Finisher : 0));
 				s.landed = true;
-				if (HurtFoe(f, k, a, s.serial, 0, s.echo, 1.f, 1.f) && s.pierce-- <= 0) { s.life = 0.f; }
-				else if (s.pierce <= 0 && !s.wave) { s.life = 0.f; }
+				const bool hit = HurtFoe(f, k, a, s.serial, 0, s.echo, 1.f, 1.f);
+				if (!s.wave && !s.spirit && FliesOn(s, f, hit)) { break; }
+				if (s.pierce-- <= 0 && (hit || !s.wave)) { s.life = 0.f; }
 			}
 			for (Prop& p : props)
 			{
@@ -938,7 +967,8 @@ void Duel::ShotTick(float dt)
 		{
 			Strike k;
 			k.damage = s.damage; k.guard = s.guard; k.push = s.push; k.flags = s.flags;
-			if (hero.invuln > 0.f) { s.life = 0.f; Emit(Ev::Dodged, hero.pos); SignRun::Evade(*this, k, Find(s.from), &s); continue; }
+			if (hero.invuln > 0.f) { s.life = 0.f; Emit(Ev::Dodged, hero.pos); SignRun::Evade(*this, k, Find(s.from), &s); if (Can(PerkKind::DoubleCut)) { hero.twice = 3.f; } continue; }
+			if (Sheet(s)) { continue; }
 			HurtHero(k, a, Find(s.from), &s);
 		}
 	}
@@ -960,7 +990,7 @@ void Duel::LaterTick(float dt)
 		if (!l.hero)
 		{
 			Emit(Ev::Swing, l.pos, YawDir(l.yaw), static_cast<int>(l.clip), 1, 0.f, l.tag);
-			if (Touch(l.strike, l.pos, l.yaw, 0.f, 1.f, 1.f, hero.pos, hero.radius, hero.height)) { HurtHero(l.strike, l.pos, Find(l.from), nullptr); }
+			if (Touch(l.strike, l.pos, l.yaw, 0.f, 1.f, 1.f, hero.pos, hero.radius, hero.height) && WallBetween(l.pos + Vec3(0.f, 0.f, 110.f), hero.pos + Vec3(0.f, 0.f, 110.f)) < 0) { HurtHero(l.strike, l.pos, Find(l.from), nullptr); }
 			continue;
 		}
 		Vec3 at = l.pos;
@@ -1018,7 +1048,8 @@ void Duel::Sub(float dt, const HeroInput& in)
 		dt *= 0.06f; // the world holds its breath, but the input buffer keeps the press
 	}
 	lockId = in.lock;
-	noise = in.noise; seen = in.seen; ducked = in.crouched; covered = in.covered;
+	noise = in.noise; seen = in.seen; ducked = in.crouched; covered = in.covered; saddled = in.mounted; saddleYaw = in.saddle;
+	if (hero.glow > 0.f) { seen = std::max(seen, 1.35f); covered = false; } // First Dawn shines on him too
 	heard.swap(noises); noises.clear();
 	input_move = in.move;
 	ReedInput(dt, in);
@@ -1035,13 +1066,16 @@ void Duel::Sub(float dt, const HeroInput& in)
 		FoeTick(foes[i], dt);
 		// Cold slows the feet of ordinary foes, never the warning they give.
 		if (i < foes.size() && foes[i].chill > 0.f && !foes[i].IsBoss()) { foes[i].vel = foes[i].vel * 0.55f; }
+		if (i < foes.size()) { Feet(foes[i], dt); }
 		if (i < foes.size()) { SignRun::Foe(*this, foes[i], dt); }
 	}
+	PowerTick(dt);
 	if (boss.Active()) { BossRules(dt); }
 	ReedTick(dt);
 	ShotTick(dt);
 	LaterTick(dt);
 	PropTick(dt);
+	TorrentTick(dt);
 	StuckTick(dt);
 
 	const bool was = fightT > 0.f;
@@ -1068,7 +1102,7 @@ void Duel::Step(float dt, const HeroInput& in)
 		if (!first)
 		{
 			// Presses belong to the first slice only. Held buttons stay held.
-			now.slay = now.light = now.heavy = now.guard = now.dodge = now.echo = now.awaken = now.swap = now.sheathe = now.heal = now.cast = now.ranged = now.reload = now.shoulder = false;
+			now.slay = now.light = now.heavy = now.guard = now.dodge = now.echo = now.awaken = now.swap = now.sheathe = now.heal = now.cast = now.castOther = now.ranged = now.reload = now.shoulder = false;
 			now.art = -1;
 		}
 		first = false;

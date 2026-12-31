@@ -12,7 +12,7 @@ struct Voice
 	Hue trail; float broad, linger; Shed shed;           // the line behind what flies
 	SoundLayer impact[3], release, ready, off;           // where it strikes, over the string, and the two of its art
 	Hue glow;
-	Habit habit;
+	ArmHabit habit;
 };
 struct Test { Weapon weapon; const char* text; int goal; const char* finisher; Modifier mods[2]; };
 

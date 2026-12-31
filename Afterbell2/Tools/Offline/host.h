@@ -38,7 +38,8 @@ struct Walker
 				n = Norm(Flat(n), n);
 			}
 			const float into = Dot(left, n);
-			if (into < 0.f) { left -= n * into; }
+			// A hair off the face as well, or rounding finds the same slope again at once and a climber hangs there.
+			if (into < 0.f) { left -= n * (into - 0.02f); }
 			const float vi = Dot(s.vel, n);
 			if (vi < 0.f && !walk) { s.vel -= n * vi; }
 			else if (vi < 0.f) { s.vel -= Flat(n) * Dot(Flat(s.vel), Norm(Flat(n))); }

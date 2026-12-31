@@ -14,7 +14,7 @@ enum class Shed : uint8_t { None, Sparks, Embers, Drops, Petals, Leaves, Snow, S
 /** One layer of a sound: any sound by its name in Sounds(). */
 struct SoundLayer { const char* sound = ""; float volume = 1.f, pitch = 1.f; };
 /** A small habit of the hand that holds it, repeated while he stands still. */
-struct Habit
+struct ArmHabit
 {
 	float every = 7.f, takes = 0.f;  // seconds from one to the next, and how long one takes. Nothing happens at 0
 	Vec3 lift;                       // where the hand goes, in cm: forward, to his right, up
@@ -33,7 +33,7 @@ struct Accent
 	SoundLayer release;                   // over the string, the lock or the throw of its family when a shot leaves. Empty: nothing more
 	SoundLayer ready, off;                // the signature waits, and goes off
 	Hue glow;                        // on the blade while the signature waits
-	Habit habit;
+	ArmHabit habit;
 	Vec3 windup;                     // degrees he leans, turns and tilts further back before a blow
 };
 /** The weapon's own trial. Without `text` the family's counts how often the signature goes off in one fight unhurt. */

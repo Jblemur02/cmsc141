@@ -6,7 +6,8 @@ namespace ab
 {
 /**
  * Bones of a four-legged mount. Trunk, neck, head and tail run along X. Leg bones hang along -Z to the next
- * joint with X to the front. The same list serves the horse, the stag, the wolf, the ram and the lynx.
+ * joint with X to the front. The same list serves the horse, the stag, the wolf, the ram and the lynx: on a paw the
+ * cannon is the hand, the pastern the ball of the foot and the hoof the toes. Builds.cpp has the numbers of each.
  */
 enum class HB : uint8_t
 {
@@ -31,6 +32,8 @@ struct HorseShape
 	// Hip, stifle, hock, fetlock, coffin joint, toe.
 	Vec3 hind[6] = {{-58.f, 16.f, 121.f}, {-44.f, 21.f, 90.f}, {-73.f, 15.f, 58.f}, {-70.f, 14.f, 22.5f}, {-60.f, 14.f, 8.5f}, {-50.f, 14.f, 0.f}};
 	Vec3 seat{2.f, 0.f, 163.f}, stirrup{14.f, 34.f, 92.f}, bit{126.f, 6.f, 156.f}, horn{26.f, 0.f, 172.f};
+	Vec3 hold{17.f, 7.f, 17.f};    // the right fist, counted from the horn: over the withers, or down in a ruff
+	bool collar = false;           // no bridle: the reins are tied to a collar, and `bit` is its ring
 };
 AFTERBELLRULES_API const HorseShape& GetShape(Mount m);
 
@@ -44,6 +47,7 @@ struct HorseInput
 	bool grounded = true, braking = false, ridden = false;
 	bool minding = false;          // looks at `mind`
 	Vec3 mind;
+	float beat = -1.f;             // the share of a stride to keep to, or less than nothing for its own
 };
 
 /** Moves a mount's skeleton: four beats at a walk, two at a trot, three at a canter, four again at a gallop. */
@@ -67,8 +71,10 @@ public:
 	/** The skeleton at rest, which the body is modelled around. */
 	static const std::array<Frame3, kHorseBones>& Standing(Mount m);
 	/** Share of the stride each foot spends on the ground at this pace, and the ground one stride covers. */
-	static float Duty(float pace);
-	static float Reach(float pace);
+	static float Duty(float pace, Mount m = Mount::Sable);
+	static float Reach(float pace, Mount m = Mount::Sable);
+	/** Share of the stride at which the leading fore hoof lands. */
+	static float Lead(float pace, Mount m = Mount::Sable);
 	/** How far feet slid while they carried weight in the last Tick, in cm. For the tests. */
 	float slid = 0.f;
 

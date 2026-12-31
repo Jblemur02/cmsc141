@@ -272,7 +272,7 @@ void Duel::Loose(const HeroInput& in, float pull)
 	if (s.infused) { hero.infuse = 0.f; }
 	const Vec3 dir = Norm(s.vel);
 	Emit(Ev::Loose, s.pos, dir, static_cast<int>(w), static_cast<int>(d.style), pull, s.lure ? "lure" : "");
-	noises.push_back({hero.pos, d.report, d.style == Style::Musket});
+	noises.push_back({hero.pos, d.report, false, d.style == Style::Musket});
 	if (d.style == Style::Musket) { Emit(Ev::Report, s.pos, dir, static_cast<int>(w), 1, d.report); hero.push = hero.push - YawDir(in.aimYaw) * (in.mounted ? 0.f : 130.f); }
 	if (d.style == Style::Chakram) { a.away = 4.f; }
 	FarShot::Loosed(*this, s);
@@ -665,7 +665,7 @@ void Duel::FlyShot(Shot& s, float dt)
 		if (s.lure)
 		{
 			s.life = 0.f; s.pos = c.pos;
-			noises.push_back({s.pos + c.normal * 14.f, 1250.f});
+			noises.push_back({s.pos + c.normal * 14.f, 1250.f, true});
 			Emit(Ev::Clack, s.pos, c.normal, c.foe);
 		}
 		else

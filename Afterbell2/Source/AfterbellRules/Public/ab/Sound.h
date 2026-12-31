@@ -1,5 +1,6 @@
 #pragma once
 #include "ab/Duel.h"
+#include "ab/Going.h"
 #include "ab/Stride.h"
 #include <string>
 #include <string_view>
@@ -22,8 +23,8 @@ AFTERBELLRULES_API Heard Hear(const Event& e, const Duel& d);
 /** All that sounds together at an event: the main one first, then what a weapon of its own lays over it. Returns how many. */
 AFTERBELLRULES_API int Layers(const Event& e, const Duel& d, Heard (&out)[3]);
 AFTERBELLRULES_API Heard Hear(const StepEvent& e);
-/** One hoof on the ground. */
-AFTERBELLRULES_API Heard Hoofbeat(uint32_t tags, bool wet, float speed, bool soft = false);
+/** One hoof or paw on the ground. */
+AFTERBELLRULES_API Heard Hoofbeat(Mount who, Stuff on, float speed, float force = 1.f);
 AFTERBELLRULES_API Heard Footfall(Region r, uint32_t floorTags, float speed, bool wet);
 /** Which loops should be playing. */
 struct Score { int ambience = -1, music = -1; float ambienceVolume = 1.f, musicVolume = 1.f; };

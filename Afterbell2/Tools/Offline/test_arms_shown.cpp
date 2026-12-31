@@ -102,12 +102,12 @@ void Bodies()
 		Accent& a = const_cast<Accent&>(SheetOf(w).accent);
 		if (!a.own || IsRanged(w)) { continue; }
 		const char* name = GetArm(w).name;
-		const Habit had = a.habit; const Vec3 lean = a.windup;
+		const ArmHabit had = a.habit; const Vec3 lean = a.windup;
 		CHECKM(had.takes > 0.f || Len(lean) > 5.f, "%s has neither a habit nor a lean of its own", name);
 		CHECKM(had.takes <= 0.f || (had.every >= had.takes + 2.f && had.every < 20.f), "%s never rests: %.1f of %.1f", name, static_cast<double>(had.takes), static_cast<double>(had.every));
 		CHECKM(Len(lean) < 40.f && std::fabs(had.turn.x) < 100.f && Len(had.lift) < 30.f, "%s asks too much of his back", name);
 		PoseInput in; in.main = static_cast<Gear>(w); in.off = OffHandOf(w); in.hands = GetWeapon(w).hands;
-		const auto Play = [&](float seconds, bool own, std::vector<Vec3>& tip) { a.habit = own ? had : Habit(); a.windup = own ? lean : Vec3(); Animator an; an.Reset(Look::Ren); float steep = 0.f; for (float t = 0.f; t < seconds; t += 1.f / 30.f) { an.Tick(1.f / 30.f, in); if (in.move) { in.t += 1.f / 30.f; } Vec3 x, y; an.Blade(x, y); tip.push_back(y + an.World(Joint::Grip).m.y * 20.f); tip.push_back(an.World(Joint::Chest).m.z * 60.f); steep = std::max(steep, tip.size() > 3 ? Dist(tip.back(), tip[tip.size() - 3]) : 0.f); } a.habit = had; a.windup = lean; return steep; };
+		const auto Play = [&](float seconds, bool own, std::vector<Vec3>& tip) { a.habit = own ? had : ArmHabit(); a.windup = own ? lean : Vec3(); Animator an; an.Reset(Look::Ren); float steep = 0.f; for (float t = 0.f; t < seconds; t += 1.f / 30.f) { an.Tick(1.f / 30.f, in); if (in.move) { in.t += 1.f / 30.f; } Vec3 x, y; an.Blade(x, y); tip.push_back(y + an.World(Joint::Grip).m.y * 20.f); tip.push_back(an.World(Joint::Chest).m.z * 60.f); steep = std::max(steep, tip.size() > 3 ? Dist(tip.back(), tip[tip.size() - 3]) : 0.f); } a.habit = had; a.windup = lean; return steep; };
 		if (had.takes > 0.f)
 		{
 			std::vector<Vec3> with, without; Play(had.every, true, with); Play(had.every, false, without);

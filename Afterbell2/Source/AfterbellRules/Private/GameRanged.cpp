@@ -151,10 +151,17 @@ bool Game::Sells(const Thing& t) const
 	const QuestDef* d = quests.ByGiver(t.id);
 	return stall && (!d || quests.Done(d->id));
 }
+int Game::Price(Ammo a) const
+{
+	const AmmoDef& d = GetAmmo(a);
+	const int whole = (d.price * std::max(Bundle(a), 0) + d.lot - 1) / d.lot;
+	const Stall cloth = atStall.empty() ? StallHere() : Stall();
+	return cloth.Open() && whole > 0 ? Asked(whole, Rate(cloth)) : whole;
+}
 bool Game::Buy(Ammo a)
 {
 	const int n = Bundle(a), price = Price(a);
-	if (atStall.empty() || a == Ammo::None || a == Ammo::Count || n <= 0 || prog.wardrobe.silver < price) { return false; }
+	if ((atStall.empty() && !StallHere().Open()) || a == Ammo::None || a == Ammo::Count || n <= 0 || prog.wardrobe.silver < price) { return false; }
 	prog.wardrobe.silver -= price;
 	duel.Fill(a, n);
 	wantSave = true;
@@ -168,7 +175,7 @@ bool Game::BuyMusket()
 	return true;
 }
 
-/** Powder is heard a long way off. In a garrison it sends the runner to his bell, whether or not anybody has seen her. */
+/** Powder is heard a long way off. In a garrison it sends the runner to his bell, whether or not anybody has seen him. */
 void Game::HearShot(const Event& e)
 {
 	for (size_t i = 0; i < posts.size(); ++i) { if (posts[i].out && Dist2D(world->outposts[i].pos, e.pos) < world->outposts[i].radius * 0.5f + e.v) { posts[i].scare = 14.f; } }

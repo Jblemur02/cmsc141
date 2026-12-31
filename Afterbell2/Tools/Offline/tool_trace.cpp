@@ -8,7 +8,7 @@ int main(int argc, char** argv)
 	static const char* names[] = {"Swing", "Hit", "HeroHit", "Block", "Parry", "GuardBreak", "Dodged", "Kill", "BossDown", "BossPhase", "Telegraph", "Unblockable", "EchoSpawn", "EchoHit", "PincerStart", "PincerBlocked", "AwakenStart", "AwakenEnd", "Swap", "HealStart", "HealDone", "Art", "Mark", "Reveal", "PropHit", "PropBroken", "Expose", "Floor", "Footstep", "CopyBurst", "HymnBreak", "HymnFail", "Wave", "Eruption", "Volley", "Chain", "DecoySwap", "Rewind", "Deflect", "LastCrossing", "HeroDown", "FightStart", "FightEnd", "MasteryKill", "EliteCounter", "Trial", "Fear", "Deny"};
 	static Bench b;
 	std::string err;
-	b.graph.Load(ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Data/Afterbell-Skills.json"), err);
+	b.graph.Load(ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Data/Afterbell-Skills-v2.json"), err);
 	b.book.Bind(&b.graph);
 	const uint32_t seed = argc > 3 ? static_cast<uint32_t>(std::atoi(argv[3])) : 1u;
 	b.d.Reset(seed); b.d.Bind(&b.book, &b.world); b.d.Rest();

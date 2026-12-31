@@ -696,7 +696,7 @@ void Pouch()
 	SkillGraph graph;
 	std::string err;
 	SkillBook b, c;
-	CHECK(graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)); b.Bind(&graph); c.Bind(&graph);
+	CHECK(graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json"), err)); b.Bind(&graph); c.Bind(&graph);
 	Progress p, q;
 	CHECK(p.ranged == Weapon::Count && p.Grant(Weapon::GateMusket) && p.ranged == Weapon::GateMusket && p.Grant(Weapon::StreetShortbow) && p.ranged == Weapon::GateMusket);
 	p.quiver.Of(Ammo::Shot) = 3; p.quiver.Of(Ammo::Arrow) = 17; p.quiver.undone[static_cast<int>(Weapon::GateMusket)] = 2; p.quiver.left = true; p.quiver.lure = true;

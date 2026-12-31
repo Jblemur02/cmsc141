@@ -9,6 +9,7 @@ enum class Opt : uint8_t
 	SoftFlash, TextScale, HoldPrompts, SlowParry,
 	Master, Music, Effects,
 	Quality, RenderScale, WindowMode, VSync, FrameCap, Weather,
+	Captions, Bearings,
 	AimSpeed, Shoulder, AimAssist, Count
 };
 constexpr int kOpts = static_cast<int>(Opt::Count);

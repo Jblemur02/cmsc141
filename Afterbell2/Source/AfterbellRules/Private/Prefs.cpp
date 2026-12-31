@@ -28,6 +28,8 @@ const OptDef& GetOpt(Opt o)
 		{"vsync", "Vertical sync", "Off keeps input delay lowest.", OptGroup::Graphics, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}},
 		{"cap", "Frame rate limit", "", OptGroup::Graphics, 2.f, 0.f, 4.f, 1.f, {"30", "60", "120", "144", "None"}},
 		{"weather", "Weather particles", "Snow, ash and leaves. Combat cues are never reduced.", OptGroup::Graphics, 1.f, 0.f, 1.f, 0.1f, {}},
+		{"captions", "Captions for sounds", "Writes down hoofbeats, bells, howling and other sounds that warn of somebody on the road.", OptGroup::Comfort, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}},
+		{"bearings", "Direction of sounds", "Marks the direction of those sounds round the middle of the screen.", OptGroup::Comfort, 0.f, 0.f, 1.f, 1.f, {"Off", "On"}},
 		{"aimspeed", "Aiming speed", "How far the view turns while a bow or a musket is up, as a share of the normal speed.", OptGroup::Camera, 0.7f, 0.2f, 1.5f, 0.05f, {}},
 		{"shoulder", "Aiming shoulder", "The side the view starts on. The heavy attack key changes sides while a ranged weapon is out.", OptGroup::Camera, 0.f, 0.f, 1.f, 1.f, {"Right", "Left"}},
 		{"assist", "Aim assist", "Draws a near miss onto a foe, slows the stick over one, and turns to a locked foe as the weapon comes up.", OptGroup::Comfort, 1.f, 0.f, 2.f, 1.f, {"Off", "Light", "Full"}}};
@@ -47,7 +49,7 @@ const BindDef& GetBind(Bind b)
 		{"art1", "Spirit art 1", "One", "Gamepad_DPad_Up", ""}, {"art2", "Spirit art 2", "Two", "Gamepad_DPad_Right", ""}, {"art3", "Spirit art 3", "Three", "Gamepad_DPad_Down", ""}, {"art4", "Spirit art 4", "Four", "Gamepad_DPad_Left", ""},
 		{"skills", "Skill map", "K", "", "From the pause menu"}, {"map", "Map", "M", "Gamepad_Special_Left", ""}, {"pause", "Pause", "Escape", "Gamepad_Special_Right", ""},
 		{"sheathe", "Sheathe", "Y", "", "Guard and swap together"}, {"next", "Next target", "MouseScrollUp", "", "Flick the right stick"}, {"prev", "Previous target", "MouseScrollDown", "", "Flick the right stick"},
-		{"mount", "Horse. Hold to choose", "V", "", "Guard and interact together"}, {"element", "Element. Hold to choose", "T", "", "Guard and heavy together"},
+		{"mount", "Mount. Hold to choose", "V", "", "Guard and interact together"}, {"element", "Element. Hold to choose", "T", "", "Guard and heavy together"},
 		{"takedown", "Takedown. Hold to spare", "G", "", "Interact at his back, heavy when riding"}, {"lure", "Throw a stone", "B", "", "Guard and lock on together"},
 		{"gear", "Gear", "I", "", "From the pause menu"}, {"ranged", "Ranged weapon", "Z", "", "Guard, then sprint"},
 		{"reload", "Reload, whatever stands near", "N", "", "Interact while aiming"}};
@@ -181,10 +183,21 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 		if (held >= 0.f) { tap = held < kWheelHold; held = -1.f; }
 	};
 	const bool chord = h.gamepad && on(Bind::Guard), callPad = chord && !aiming && on(Bind::Interact), castPad = chord && on(Bind::Heavy);
-	Hold(on(Bind::Mount) || callPad, hit(Bind::Mount) || (callPad && hit(Bind::Interact)), mountHeld, out.mount, 2);
-	Hold(on(Bind::Element) || castPad, hit(Bind::Element) || (castPad && hit(Bind::Heavy)), elementHeld, out.cast, 1);
+	// One of the two at a time: whichever was down first has his hands, and the other is not heard until it is let go.
+	const bool casting = elementHeld >= 0.f && (on(Bind::Element) || castPad);
+	Hold(on(Bind::Mount) || callPad, !casting && (hit(Bind::Mount) || (callPad && hit(Bind::Interact))), mountHeld, out.mount, 2);
+	const bool calling = mountHeld >= 0.f || out.mount;
+	Hold(on(Bind::Element) || castPad, !calling && (hit(Bind::Element) || (castPad && hit(Bind::Heavy))), elementHeld, out.cast, 1);
+	if (out.cast) { out.mount = false; }
 	if (callPad) { out.interact = false; }
-	if (castPad) { out.heavy = out.heavyHeld = false; }
+	if (castPad)
+	{
+		out.heavy = out.heavyHeld = false;
+		// A third button, while both are still down, asks for the second form.
+		if (hit(Bind::Jump) && !calling) { out.cast = out.castOther = true; out.wheel = 0; elementHeld = -1.f; }
+		out.jump = out.jumpHeld = false;
+	}
+	if (out.cast && !h.gamepad && on(Bind::Guard)) { out.castOther = true; }
 	if (out.wheel != 0) { out.pointX = h.mouseX + h.lookX * 900.f * dt; out.pointY = -h.mouseY - h.lookY * 900.f * dt; out.turn = out.look = 0.f; }
 	if (h.gamepad && g.steed.state == Ride::Ridden && out.heavy) { out.takedown = true; out.heavy = false; }
 	if (h.gamepad)

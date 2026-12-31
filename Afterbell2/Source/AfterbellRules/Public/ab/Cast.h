@@ -18,10 +18,13 @@ struct Body
 	float fade = 1.f;                // 0 gone, 1 solid
 	bool shadow = true, halo = false; // halo hangs from the back joint
 	float awake = 0.f;
+	int8_t dress[kGearSlots] = {-1, -1, -1, -1}; // the set that shows on head, arms, feet and chest, or -1
+	int8_t fitting[kGearSlots] = {0, 0, 0, 0};   // 0 to 3 stages of buckles and plates, from its rank
 	Animator anim;
 	PoseInput pose;
 	std::unique_ptr<HorseRig> steed; // a mount's own skeleton
 	Ribbon rein[2];                  // left and right, from the bit to the rider's hands. Of an archer, the two halves of the string
+	int rider = 0;                   // the key of a stranger in the saddle
 	// Bookkeeping.
 	bool seen = false, fresh = true;
 	float left = 1e9f;               // seconds a ghost still lives
@@ -38,6 +41,7 @@ struct Model
 	Rot rot;
 	Vec3 scale{1.f, 1.f, 1.f};
 	Veil veil = Veil::None;
+	bool solid = false;              // the host gives it collision, as World::SetLoose does for the rules
 };
 
 /** Decides which characters and loose models are visible, and poses them. The host only mirrors these lists. */
@@ -48,36 +52,49 @@ public:
 	static constexpr int kHeroKey = 1;
 	static constexpr int kSisterKey = 2;
 	static constexpr int kSteedKey = 3;
+	static constexpr int kGuestKey = 4;
 	static constexpr int kFoeKey = 1000;
 	static constexpr int kThingKey = 100000;
+	static constexpr int kRoadKey = 300000;     // travellers, their horses and carts
 	static constexpr int kGhostKey = 1000000;
+	static constexpr int kMarkKey = 200000;     // marks and what elements raise, up to the first traveller
 	static constexpr float kFar = 9000.f;
 	static constexpr int kMostThings = 40;
 	std::vector<std::unique_ptr<Body>> bodies;
 	std::vector<Model> models;
 	/** Hooves that came down in the last Tick. */
-	struct Hoof { Vec3 pos; float force; float speed; bool wet; };
+	struct Hoof { Vec3 pos; float force; float speed; bool wet; Stuff on; Mount who; };
 	std::vector<Hoof> hooves;
+	/** Lights that somebody carries. */
+	std::vector<Vec3> lights;
 
 	Cast() = default;
 	Cast(const Cast&) = delete;
 	Cast& operator=(const Cast&) = delete;
-	void Clear() { bodies.clear(); models.clear(); hooves.clear(); ghosts = 0; }
+	void Clear() { bodies.clear(); models.clear(); hooves.clear(); lights.clear(); ghosts = 0; }
 	/** Call after Game::Tick with that frame's events still in place. */
 	void Tick(float dt, const Game& g);
 	const Body* Find(int key) const;
+	/** One rein, from the bit or the collar to the hands of the rider, or over the withers when nobody rides. `side` 0 left, 1 right. */
+	static void Rein(const HorseRig& h, int side, const Animator* rider, bool armed, Ribbon& out);
 	/** Two-sided cloth triangles for a scarf, in world space. */
 	static void Cloth(const Ribbon& r, MeshPart& out);
 
 private:
 	Body& Take(int key, Look look);
 	void Ghost(const Game& g, const Event& e);
+	void Strangers(float dt, const Game& g);     // in CastRoads.cpp
+	const HorseRig& Horse(int key, int rider, const Vec3& pos, float yaw, const Vec3& vel, float dt, const Game& g);
+	void Torch(const Body& b);
 	/** Everything about bows, pouches and flying things. After the bodies have moved. */
 	void Ranged(const Game& g);
 	/** The string of a bow in somebody's hands, to `fingers` or to its rest. */
 	void Strung(Body& b, const Vec3* fingers);
 	void Reed(const Game& g);
 	void Delta(const Game& g);
+	void Fieldworks(const Game& g);
+	const HorseRig* Animal(float dt, const Game& g, const Steed& s, int key);
 	int ghosts = 0;
+	float vane = 0.f, stream = 0.f;      // the flags follow the wind a little late
 };
 } // namespace ab

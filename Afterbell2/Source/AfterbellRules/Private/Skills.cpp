@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <climits>
+#include <deque>
 #include <queue>
 
 namespace ab
@@ -14,8 +15,15 @@ const char* kAbilityNames[kAbilityCount] = {
 	"Spring Heel", "Sidewinder", "Beam Swing", "Thread Step", "Backdraft", "Wire Dance", "Corner Turn", "Second Wind", "Sky Hook", "Cloud Walk",
 	"Aftertone", "Blue Shift", "Split Beat", "Reprise", "Mute Step", "Resonant Guard", "High Note", "Long Rest", "Counterpoint", "Full Chorus",
 	"Lantern", "Tether", "Dusk Fan", "Hollow Shell", "Salt Circle", "Hush", "Grave Light", "Falling Star", "Chime", "Black Sun",
-	"Second Breath", "Steady Hand", "Low Profile", "Safe Descent", "Clear Mind", "Pursuit", "Scavenger", "Anchor", "Kindling", "Last Crossing"};
-const char* kSchoolNames[6] = {"Blade", "Ward", "Stride", "Echo", "Spirit", "Vigor"};
+	"Second Breath", "Steady Hand", "Low Profile", "Safe Descent", "Clear Mind", "Pursuit", "Scavenger", "Anchor", "Kindling", "Last Crossing",
+	"Soft Hand", "Low Branch", "Saddle Guard", "Running Start", "Heel Turn", "Stirrup Cut", "Spur", "Rein Check", "Flying Exit", "Homeward",
+	"Conductor", "Heat Sink", "Rime", "Crossdraft", "Breakwater", "Fault Line", "Briar Knot", "Glass Eye", "Tempering", "Double Current",
+	"Hoofprint", "Reed Cover", "Listening Post", "Lookout", "Veiled Cut", "Twin Shadow", "Roofline", "Silent Fall", "Old Maps", "Vanishing Act",
+	"Field Kit", "Oil Flask", "Quick Splice", "Spring Wire", "Dry Powder", "Splint", "Mirror Polish", "Counterweight", "Recast", "Masterwork",
+	"Sight Line", "Pinpoint", "Shallow Arc", "Return Flight", "Bell Ringer", "Cut Cord", "Volley Step", "Skyward", "Bank Shot", "Clear Lane",
+	"Rally", "Shared Cover", "Stay Close", "Second Chance", "Danger Call", "Steadfast", "Lantern Line", "Hold Fast", "Relief", "Last Escort"};
+const char* kSchoolNames[kSchools] = {"Blade", "Ward", "Stride", "Echo", "Spirit", "Vigor", "Rider", "Torrent", "Scout", "Craft", "Reach", "Resolve"};
+constexpr size_t kChartNodes = 600, kChartLinks = 738;
 
 Ability FindAbility(const std::string& name)
 {
@@ -41,7 +49,7 @@ bool ParseGate(const std::string& text, SkillGate& gate)
 				if (c < '0' || c > '9') { return false; }
 				n = n * 10 + (c - '0');
 			}
-			if (n <= 0 || n > 12) { return false; }
+			if (n <= 0 || n > kAllBosses) { return false; }
 			gate.bosses = n;
 		}
 		else if (ends(ownTail))
@@ -58,6 +66,9 @@ bool ParseGate(const std::string& text, SkillGate& gate)
 }
 } // namespace
 
+/** Repairs, ranged weapons and companions are built elsewhere. Their abilities start to act there. */
+bool Acts(Ability a) { return a < Ability::FieldKit; }
+
 int SkillGraph::Find(const std::string& id) const
 {
 	const auto it = byId.find(id);
@@ -70,13 +81,13 @@ bool SkillGraph::Load(std::string_view jsonText, std::string& error)
 	const Json root = Json::Parse(jsonText, error);
 	if (!error.empty()) { return false; }
 	const auto fail = [&](const std::string& why) { error = why; *this = SkillGraph(); return false; };
-	if (root["version"].I() != 1) { return fail("unsupported skill file version"); }
+	if (root["version"].I() != 2) { return fail("unsupported skill file version"); }
 	const std::string origin = root["root"].S();
 	if (origin != "origin") { return fail("the free center must be called origin"); }
 
 	const auto& js = root["schools"].Items();
-	if (js.size() != 6) { return fail("expected 6 schools"); }
-	for (size_t s = 0; s < 6; ++s)
+	if (js.size() != static_cast<size_t>(kSchools)) { return fail("expected 12 schools"); }
+	for (size_t s = 0; s < js.size(); ++s)
 	{
 		schools[s].name = js[s]["name"].S();
 		schools[s].color = js[s]["color"].S();
@@ -85,6 +96,18 @@ bool SkillGraph::Load(std::string_view jsonText, std::string& error)
 		if (st.size() != 3) { return fail(schools[s].name + " must list 3 stats"); }
 		for (size_t k = 0; k < 3; ++k) { schools[s].stats[k] = st[k].S(); }
 	}
+	const auto& pages = root["pages"].Items();
+	if (pages.size() != static_cast<size_t>(kCharts)) { return fail("expected 2 charts"); }
+	for (size_t c = 0; c < pages.size(); ++c)
+	{
+		charts[c] = pages[c].S();
+		const auto& own = root["charts"][charts[c].c_str()].Items();
+		if (own.size() != static_cast<size_t>(kChartSchools)) { return fail("a chart must list 6 schools"); }
+		for (size_t k = 0; k < own.size(); ++k) { if (own[k].S() != kSchoolNames[c * static_cast<size_t>(kChartSchools) + k]) { return fail(own[k].S() + " is on the wrong chart"); } }
+	}
+	const Json& b = root["pointBudget"];
+	budget = {b["starting"].I(), b["firstCrossing"].I(), b["levelUps"].I(), b["pointsPerLevelUp"].I(), b["uniqueBosses"].I(), b["pointsPerBoss"].I(), b["hiddenShrines"].I()};
+	if (budget.bosses != kAllBosses) { return fail("expected 24 guardians in the point budget"); }
 
 	std::fill(std::begin(abilityNode), std::end(abilityNode), -2);
 	for (const Json& j : root["nodes"].Items())
@@ -95,7 +118,7 @@ bool SkillGraph::Load(std::string_view jsonText, std::string& error)
 		if (n.id.empty() || n.id == origin || byId.count(n.id)) { return fail("missing or repeated node id " + n.id); }
 		if (j["cost"].I() != 1) { return fail(n.id + " must cost 1 point"); }
 		int s = -1;
-		for (int k = 0; k < 6; ++k) { if (j["school"].S() == kSchoolNames[k]) { s = k; } }
+		for (int k = 0; k < kSchools; ++k) { if (j["school"].S() == kSchoolNames[k]) { s = k; } }
 		if (s < 0) { return fail(n.id + " has an unknown school"); }
 		n.school = static_cast<School>(s);
 		if (j["kind"].S() == "ability")
@@ -123,14 +146,17 @@ bool SkillGraph::Load(std::string_view jsonText, std::string& error)
 		byId[n.id] = static_cast<int>(nodes.size());
 		nodes.push_back(std::move(n));
 	}
-	if (nodes.size() != 600) { return fail("expected 600 nodes, found " + std::to_string(nodes.size())); }
+	if (nodes.size() != kChartNodes * kCharts) { return fail("expected 1200 nodes, found " + std::to_string(nodes.size())); }
+	if (static_cast<size_t>(budget.All()) != nodes.size()) { return fail("the points on offer do not buy every node exactly once"); }
 	for (int i = 0; i < kAbilityCount; ++i) { if (abilityNode[i] < 0) { return fail(std::string("missing ability ") + kAbilityNames[i]); } }
 
 	size_t gateCount = 0;
 	for (const SkillNode& n : nodes) { gateCount += n.gate.Any() ? 1u : 0u; }
-	if (gateCount != root["gates"].Fields().size() || gateCount != 7) { return fail("expected 7 named gates"); }
+	if (gateCount != root["gates"].Fields().size()) { return fail("the gate list names a node that carries no gate"); }
 
 	std::set<std::pair<int, int>> seen;
+	size_t chartLinks[kCharts] = {};
+	bool joined[kSchools] = {};
 	for (const Json& e : root["edges"].Items())
 	{
 		if (e.Items().size() != 2) { return fail("bad link"); }
@@ -143,12 +169,26 @@ bool SkillGraph::Load(std::string_view jsonText, std::string& error)
 		}
 		const std::pair<int, int> key = std::minmax(ends[0], ends[1]);
 		if (key.first == key.second || !seen.insert(key).second) { return fail("repeated or looping link"); }
+		// Besides the centre, a link stays inside its school or leads one school on around the same chart.
+		const int to = static_cast<int>(At(key.second).school), chart = to / kChartSchools;
+		if (key.first == kOrigin) { if (At(key.second).tier != 1 || At(key.second).isAbility) { return fail("the center leads to " + At(key.second).id); } }
+		else
+		{
+			const int a = static_cast<int>(At(key.first).school);
+			if (a / kChartSchools != chart) { return fail("a link joins the two charts at " + At(key.first).id); }
+			const int step = (to - a + kChartSchools) % kChartSchools;
+			if (step != 0 && step != 1 && step != kChartSchools - 1) { return fail("a link skips a school at " + At(key.first).id); }
+			if (step == 1) { joined[a] = true; }
+			if (step == kChartSchools - 1) { joined[to] = true; }
+		}
+		++chartLinks[chart];
 		edges.push_back(key);
 		if (key.first == kOrigin) { originLinks.push_back(key.second); }
 		else { nodes[static_cast<size_t>(key.first)].links.push_back(key.second); }
 		nodes[static_cast<size_t>(key.second)].links.push_back(key.first);
 	}
-	if (edges.size() != 738) { return fail("expected 738 links, found " + std::to_string(edges.size())); }
+	for (int c = 0; c < kCharts; ++c) { if (chartLinks[c] != kChartLinks) { return fail("expected 738 links on " + charts[c] + ", found " + std::to_string(chartLinks[c])); } }
+	for (int k = 0; k < kSchools; ++k) { if (!joined[k]) { return fail(schools[k].name + " has no way across to its neighbor"); } }
 
 	std::vector<uint8_t> hit(nodes.size(), 0);
 	std::vector<int> stack = originLinks;
@@ -296,6 +336,38 @@ int SkillBook::LoadIds(const std::vector<std::string>& ids, int bosses)
 	return asked - kept;
 }
 
+/** Steps to every node from what is owned. With `open`, gates that ask for an ability are taken as met. */
+std::vector<int> SkillBook::Far(int bosses, bool open) const
+{
+	std::vector<int> far(owned.size(), INT_MAX);
+	std::deque<std::pair<int, int>> next = {{kOrigin, 0}};
+	while (!next.empty())
+	{
+		const auto [v, c] = next.front();
+		next.pop_front();
+		if (v != kOrigin && far[static_cast<size_t>(v)] < c) { continue; }
+		for (const int l : v == kOrigin ? graph->FreeEntries() : graph->At(v).links)
+		{
+			if (l == kOrigin) { continue; }
+			const bool own = owned[static_cast<size_t>(l)] != 0;
+			const int to = c + (own ? 0 : 1);
+			if (to >= far[static_cast<size_t>(l)] || (!own && (open ? graph->At(l).gate.bosses > bosses : !GateMet(l, bosses)))) { continue; }
+			far[static_cast<size_t>(l)] = to;
+			if (own) { next.push_front({l, to}); } else { next.push_back({l, to}); }
+		}
+	}
+	return far;
+}
+
+std::vector<int> SkillBook::Costs(int bosses) const
+{
+	std::vector<int> out = Far(bosses, false);
+	const std::vector<int> least = Far(bosses, true);
+	// Where learning a key first would open a shorter way, the plain count is not the answer, so none is given.
+	for (size_t i = 0; i < out.size(); ++i) { if (out[i] == INT_MAX || out[i] != least[i]) { out[i] = -1; } }
+	return out;
+}
+
 SkillRoute SkillBook::CheapestRoute(int target, int bosses) const
 {
 	SkillRoute best;
@@ -318,7 +390,10 @@ SkillRoute SkillBook::CheapestRoute(int target, int bosses) const
 	const auto weight = [&](int v) { return (v == 0 || owned[static_cast<size_t>(v - 1)]) ? 0 : 1; };
 	int bestCost = INT_MAX;
 
-	for (unsigned pick = 0; pick < (1u << keys.size()); ++pick)
+	// The least any route could cost if every gate that asks for an ability stood open. A route that cheap needs no further search.
+	const int least = Far(bosses, true)[static_cast<size_t>(target)];
+
+	for (unsigned pick = 0; pick < (1u << keys.size()) && bestCost > least; ++pick)
 	{
 		std::vector<uint8_t> will = owned;
 		std::vector<int> terms = {0, target + 1};

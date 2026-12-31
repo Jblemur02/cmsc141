@@ -76,3 +76,21 @@ struct Nav
 		return false;
 	}
 };
+
+/** The closest point on any drawn road. Every road can be walked from every other, so a way across a country may begin there. */
+inline ab::Vec3 NearestRoad(const ab::World& w, const ab::Vec3& p)
+{
+	using namespace ab;
+	Vec3 at = p;
+	float best = 1e12f;
+	for (const std::vector<Vec3>& road : w.roads)
+	{
+		for (size_t i = 0; i + 1 < road.size(); ++i)
+		{
+			const Vec3 a = Flat(road[i]), d = Flat(road[i + 1]) - a, q = a + d * Clamp01(Dot(Flat(p) - a, d) / std::max(Dot(d, d), 1.f));
+			const float l = Dist2D(q, p);
+			if (l < best && World::WaterAt(q.x, q.y) < World::Height(q.x, q.y) + 60.f) { best = l; at = OnLand(q.x / kM, q.y / kM); }
+		}
+	}
+	return at;
+}

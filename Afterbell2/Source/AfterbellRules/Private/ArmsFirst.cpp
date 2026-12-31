@@ -51,7 +51,7 @@ void Sounds(ArmSheet& s, const SoundLayer& first, const SoundLayer& second, cons
 	s.accent.impact[0] = first; s.accent.impact[1] = second; s.accent.impact[2] = third;
 	s.accent.ready = ready; s.accent.off = off;
 }
-void Manner(ArmSheet& s, const Habit& habit, const Vec3& windup) { s.accent.habit = habit; s.accent.windup = windup; }
+void Manner(ArmSheet& s, const ArmHabit& habit, const Vec3& windup) { s.accent.habit = habit; s.accent.windup = windup; }
 
 void ArmsFirst(ArmBook& b)
 {
