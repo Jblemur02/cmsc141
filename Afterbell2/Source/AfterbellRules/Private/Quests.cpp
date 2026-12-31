@@ -132,7 +132,14 @@ const QuestDef* QuestLog::Def(const std::string& id) const { for (const QuestDef
 const QuestDef* QuestLog::ByGiver(const std::string& thing) const
 {
 	const QuestDef* last = nullptr;
-	for (const QuestDef& d : defs) { if (!d.giver.empty() && d.giver == thing && (State(d.id) || Holds(d.when))) { last = &d; if (!Done(d.id)) { break; } } }
+	for (const QuestDef& d : defs)
+	{
+		if (d.giver.empty() || d.giver != thing || !(State(d.id) || Holds(d.when))) { continue; }
+		// A weapon to be earned never waits for the end of an errand, and no errand for that of a weapon. Two errands of one person come one after the other.
+		if (last && !Done(last->id)) { if (!State(d.id) && (SourceOf(d.id) || SourceOf(last->id))) { return &d; } continue; }
+		last = &d;
+		if (!State(d.id)) { break; }
+	}
 	return last;
 }
 const QuestStep* QuestLog::Current(const std::string& id) const

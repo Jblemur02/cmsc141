@@ -30,14 +30,17 @@ bool Game::StartCourse(const Thing& t)
 	{
 		Weapon fires = prog.ranged != Weapon::Count ? prog.ranged : IsRanged(prog.slots[0]) ? prog.slots[0] : IsRanged(prog.slots[1]) ? prog.slots[1] : Weapon::Count;
 		const bool loud = s->rule == "silent" && fires != Weapon::Count && GetRanged(fires).style == Style::Musket;
-		if (fires == Weapon::Count || loud) { fires = trial.loan = Weapon::StreetShortbow; }
+		float far = 0.f;
+		for (const Target& o : s->targets) { far = std::max(far, Dist(o.at, s->mark) + Len(o.swing)); }
+		const bool near_ = fires != Weapon::Count && far > GetRanged(fires).reach * 1.05f;
+		if (fires == Weapon::Count || loud || near_) { fires = trial.loan = Weapon::StreetShortbow; }
 		trial.down.assign(s->targets.size(), 0);
 		if (const Ammo a = GetRanged(fires).ammo; a != Ammo::None)
 		{
 			trial.had = prog.quiver.Of(a);
 			if (duel.Fill(a, 99, std::min(duel.Room(a), std::max(10, static_cast<int>(s->targets.size()) * 3))) > 0) { trial.lent = a; }
 		}
-		if (trial.loan != Weapon::Count) { ApplyLoadout(); Say(NoteKind::Toast, "A bow is lent to you", loud ? "Yours can be heard. This one stays here." : "It stays here when you are done."); }
+		if (trial.loan != Weapon::Count) { ApplyLoadout(); Say(NoteKind::Toast, "A bow is lent to you", loud ? "Yours can be heard. This one stays here." : near_ ? "Yours does not carry that far. This one stays here." : "It stays here when you are done."); }
 	}
 	else if (s->how == TrialKind::Fight)
 	{
@@ -51,6 +54,8 @@ bool Game::StartCourse(const Thing& t)
 	}
 	else if (s->how == TrialKind::Puzzle) { trial.beat = 1.2f; trial.roll = Rng{static_cast<uint32_t>(std::fmod(prog.seconds, 1e6) * 60.0) + 7u}; }
 	else { trial.race = true; trial.course.assign(s->course.begin() + 1, s->course.end()); }
+	// Whoever stands at the stone needs nobody to tell him about it. From here on it is in the journal.
+	if (!quests.State(s->id)) { quests.Start(s->id); }
 	Say(NoteKind::Title, s->title, t.text);
 	return true;
 }

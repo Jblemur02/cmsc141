@@ -122,6 +122,8 @@ public:
 	std::vector<ChoiceDef> choices;
 	std::vector<StallGood> goods;
 	std::vector<SourceDef> sources;      // the weapons that are found by a bounty, a commission, a box or a trial. Private/SourceKit.h
+	/** What a quest is, if it is one of the ways in which weapons are found. */
+	const SourceDef* SourceOf(const std::string& quest) const { for (const SourceDef& s : sources) { if (s.id == quest) { return &s; } } return nullptr; }
 	std::vector<void (*)(QuestLog&, const World&)> more; // chapters that somebody else brings, bound after the game's own. The tests try every kind of step that way
 	FolkBook folk;
 	std::map<std::string, QuestRun> runs;
