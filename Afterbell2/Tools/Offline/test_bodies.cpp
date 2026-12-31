@@ -379,7 +379,7 @@ static void Sound()
 	for (const Look l : Guardians())
 	{
 		const FigureDef& d = GetFigure(l); Animator a;
-		float bent = 0.f, away = 0.f, step = 0.f, flip = 0.f; std::string crooked, jumpy, flipped; bool real = true, have = false; Pose last;
+		float bent = 0.f, away = 0.f, step = 0.f, flip = 0.f, tight = 100.f; std::string crooked, jumpy, flipped, pinched; bool real = true, have = false; Pose last;
 		Through(l, d, a, {2000.f, -900.f, 300.f}, [&](const std::string& act, Act)
 		{
 			Pose now; a.Bones(now); const Vec3 at = a.World(Joint::Pelvis).pos;
@@ -396,11 +396,19 @@ static void Sound()
 				if (Went(2) > step) { step = Went(2); jumpy = std::string(BoneName(first + 2)) + " in " + act; }
 				const float more = a.Shed(k / 2) ? 0.f : Went(1) - std::max(Went(0), Went(2)); if (more > flip) { flip = more; flipped = std::string(BoneName(first + 1)) + " in " + act; }
 			}
+			// The Keeper of Fares has fists as big as his head. Drawn back they pass beside his ribs, or the fingers come out through his coat.
+			for (const Joint hand : {Joint::HandL, Joint::HandR})
+			{
+				if (l != Look::KeeperOfFares) { break; }
+				const Vec3 v = a.World(Joint::Chest).Inv(a.World(hand).pos) * (1.f / d.scale);
+				if (v.x > -16.f && v.x < 4.f && v.z > 4.f && v.z < 36.f && std::fabs(v.y) < tight) { tight = std::fabs(v.y); pinched = act; }
+			}
 			last = now; have = true;
 		});
 		CHECKM(real && away < 900.f, "%s: no bone is lost, the farthest is %.3g cm away", d.id, static_cast<double>(away));
 		CHECKM(bent < 0.01f, "%s: all bones have square axes (%.3f off: %s)", d.id, static_cast<double>(bent), crooked.c_str());
 		CHECKM(step < 105.f, "%s: no hand jumps, the longest step in one frame is %.0f cm (%s)", d.id, static_cast<double>(step), jumpy.c_str());
+		CHECKM(tight > 32.f, "%s: no fist inside his ribs, the nearest is %.0f cm from the middle (%s)", d.id, static_cast<double>(tight), pinched.c_str());
 		CHECKM(flip < 50.f, "%s: no elbow changes sides, at most it outruns its arm by %.0f cm (%s)", d.id, static_cast<double>(flip), flipped.c_str());
 		std::printf("  %s: farthest bone %.0f, axes %.4f off (%s), longest step of a hand %.0f (%s), of an elbow beyond it %.0f (%s)\n", d.id, static_cast<double>(away), static_cast<double>(bent), crooked.c_str(), static_cast<double>(step), jumpy.c_str(), static_cast<double>(flip), flipped.c_str());
 	}
