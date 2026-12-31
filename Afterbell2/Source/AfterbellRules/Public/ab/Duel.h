@@ -473,6 +473,7 @@ public:
 	/** The foe that stands open to him, and for how long one like it does. */
 	const Fighter* OpenFoe() const;
 	float OpenSpan(const Fighter& f) const;
+	static void Worth(const WeaponDef& w, float& damage, float& guard);
 	float LagLeft() const { return Clamp01(lag / std::max(Tune().lagTime, 0.01f)); }
 	float Now() const { return clock; }
 	int PickTarget(const Vec3& from, float yaw, float range, int skip = -1) const;
@@ -634,6 +635,7 @@ private:
 	bool PastShield() const { return hero.act == Act::Attack && hero.mv && std::string_view(hero.mv->id) == "stirrup_cut"; }
 	void HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot);
 	bool MayTurn() const;
+	float Shock(const Fighter& f) const;
 	void GuardPressed();
 	void Land(const Strike& s, const Vec3& from, Fighter* by, Shot* shot);
 	void OwedTick(float dt);

@@ -611,6 +611,7 @@ Way WellUsed(Weapon w)
 float InAMinute(Weapon w, int who, Way way, bool falls = false) { Minute m(w, who, falls); while (!m.Over()) { way(m); } return m.Lost(m.foe); }
 void Balance()
 {
+	Tune().riposteReach = 0.f;     // every weapon has the same riposte. Here it is only about what each does for itself.
 	const Way plain = [](Minute& m) { m.Plain(); };
 	std::printf("\n  %-18s %-13s   %-24s   %-24s   %-24s\n  %-18s %-13s", "Damage in a minute", "family", "a guard", "an elite", "a guardian", "", "");
 	for (int k = 0; k < 3; ++k) { std::printf("   %5s %5s %5s %5s ", "base", "art", "best", "share"); }

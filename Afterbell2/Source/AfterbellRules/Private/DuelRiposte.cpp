@@ -7,6 +7,7 @@ namespace ab
 namespace
 {
 constexpr float kEasier = 0.30f;       // with the wider parry of the settings the moment lasts this much longer
+constexpr float kWorth = 0.305f;       // seconds of quick cuts
 constexpr float kStand = 45.f;         // the gap he leaves between himself and the foe
 
 /** What a weapon does best in one committed blow: go in with the point, come down, or sweep. */
@@ -70,6 +71,19 @@ bool Duel::Lunge(const Fighter& f, Vec3& stand) const
 	return true;
 }
 
+/** What the weapon does with its quick cuts in a moment: the measure of its riposte. By the first cut alone, a dagger's would be half of a hammer's. */
+void Duel::Worth(const WeaponDef& w, float& damage, float& guard)
+{
+	float span = 0.f;
+	damage = guard = 0.f;
+	for (const Move& cut : w.light)
+	{
+		span += cut.chainAt;
+		for (const Strike& s : cut.strikes) { const float times = s.shape == Shape::Shot ? static_cast<float>(std::max(s.shots, 1)) : 1.f; damage += s.damage * times; guard += s.guard * times; }
+	}
+	damage *= kWorth / std::max(span, 0.3f); guard *= kWorth / std::max(span, 0.3f);
+}
+
 /** Light or heavy, it is the same blow. It goes to the one he parried last, wherever he looks. */
 bool Duel::RiposteStart(const HeroInput& in)
 {
@@ -89,7 +103,7 @@ bool Duel::RiposteStart(const HeroInput& in)
 	const float way = Dist2D(stand, hero.pos), span = way > 1.f ? Clamp(way / 1900.f, 0.08f, 0.20f) : 0.f;
 	Strike blow;
 	blow.t0 = std::max(0.15f, span + 0.05f); blow.t1 = blow.t0 + 0.07f;
-	for (const Strike& s : w.light[0].strikes) { const float times = s.shape == Shape::Shot ? static_cast<float>(std::max(s.shots, 1)) : 1.f; blow.damage += s.damage * times; blow.guard += s.guard * times; }
+	Worth(w, blow.damage, blow.guard);
 	blow.guard *= Tune().riposteGuard; blow.push = 360.f;
 	Move m = w.light[0];
 	m.id = quick ? "return_stroke" : "riposte"; m.clip = Manner(w); m.cue = Cue::None; m.lunge = 0.f;

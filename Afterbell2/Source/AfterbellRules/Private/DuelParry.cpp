@@ -59,6 +59,14 @@ void Duel::OwedTick(float dt)
 	}
 }
 
+/** How much of a parry's shock reaches a guardian. A pillar on the back takes most of it, and so does a high tide. */
+float Duel::Shock(const Fighter& f) const
+{
+	if (!f.IsBoss()) { return 1.f; }
+	if (f.boss == Boss::PillarBearer) { return 0.45f; }
+	return f.boss == Boss::ReefKnight && delta.mode != 2 ? 0.35f : 1.f;
+}
+
 /** The time in the move at which one of its blows gets to him, if both stay as they are. */
 float Duel::BlowAt(const Fighter& f, const Strike& s) const
 {

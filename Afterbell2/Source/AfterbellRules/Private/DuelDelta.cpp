@@ -124,7 +124,7 @@ float FarB::Ward(Duel& d, Fighter& f, const Vec3& from, float& guard, bool& defl
 	case Boss::Graftmother: if (z.lit > 0) { guard *= 0.4f; why = "The root feeds her"; return 0.45f; } guard *= 0.7f; return 0.7f;
 	case Boss::WaxNotary: guard *= 0.4f; why = "The deed holds"; return 0.35f;
 	case Boss::Lensmaker: if (f.act == Act::Attack && DeltaIs(f.mv, "lens_noon")) { guard *= 0.3f; why = "The glare hides him"; return 0.2f; } guard *= 0.5f; return 0.42f;
-	case Boss::ReefKnight: if (z.mode != 2) { guard *= 0.3f; why = "The tide holds him up"; return 0.25f; } guard *= 0.5f; why = "Strike the foot he stands on"; return 0.5f;
+	case Boss::ReefKnight: if (z.mode != 2) { guard *= 0.3f; why = "The tide holds him up"; return 0.25f; } guard *= 0.4f; why = "Strike the foot he stands on"; return 0.40f;
 	case Boss::Archivist: if (f.act == Act::Attack && DeltaIs(f.mv, "arch_read")) { guard *= 0.3f; why = "He is reading"; return 0.25f; } guard *= 0.5f; return 0.42f;
 	case Boss::KeeperOfFares:
 	{

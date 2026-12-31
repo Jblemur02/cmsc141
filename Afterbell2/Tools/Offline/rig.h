@@ -202,7 +202,8 @@ struct Rig
 			}
 			for (int n = 0; n < 20; ++n) { Tick(); }
 			if (Press(v)) { return true; }
-			Clear(120.f);
+			// Somebody with a sling on a roof is out of this bot's reach for good. The visit is not about him.
+			if (!Clear(120.f)) { g.duel.ClearFoes(ab::Duel::kEveryone); }
 			for (int n = 0; n < 400 && g.duel.InFight(); ++n) { Tick(); }
 		}
 		return false;

@@ -1202,8 +1202,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 			const bool other = lastParried >= 0 && lastParried != by->id && prevParryT < 4.f;
 			lastParried = by->id;
 			prevParryT = 0.f;
-			// The pillar on his back takes most of the shock.
-			by->guard -= (by->IsBoss() ? 26.f : 45.f) * Mul(Stat::GuardDamage) * (by->boss == Boss::PillarBearer ? 0.45f : 1.f);
+			by->guard -= (by->IsBoss() ? 26.f : 45.f) * Mul(Stat::GuardDamage) * Shock(*by);
 			if (boss.Active() && by->id == boss.fighter && boss.id == Boss::PorcelainRegent) { RegentArm(parryArm, 0.34f, *by); }
 			if ((s.flags & SF_Thrust) && Len2D(input_move) > 0.4f && Has(Ability::Redirection) && by->height < 270.f)
 			{

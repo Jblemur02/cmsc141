@@ -4,6 +4,7 @@
 #include "ab/Cast.h"
 #include "ab/Fx.h"
 #include "ab/Screens.h"
+#include "ab/Spar.h"
 #include "AbHost.generated.h"
 
 class AAbTile;
@@ -45,6 +46,7 @@ struct FAbCore
 	ab::Pad Pad;
 	ab::Hands Hands;
 	ab::UiInput Ui;
+	ab::Spar Spar;                   // developers only
 	FAbProbe Probe;
 };
 

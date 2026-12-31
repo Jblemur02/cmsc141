@@ -21,6 +21,7 @@ public:
 	std::vector<FxVertex> quads[3];
 	float density = 1.f;             // weather and dust only, from the effects setting
 	bool softFlash = false;          // accessibility: no full bright flashes
+	Vec3 glint;                      // where a weapon has flashed last
 
 	/** Brightest bolt or shot on screen, 0 to 1, and where it struck. The host lights the street with it. `powder` tells a shot from a bolt. */
 	float Flash(Vec3& at, bool* powder = nullptr) const;

@@ -160,7 +160,8 @@ static void Stretch()
 		{ Animator a; a.Reset(l); Settle(a, poses[0].second, 0.5f); Pose now; a.Bones(now); for (Frame3& f : now) { f.pos = f.pos * (1.f / d.scale); } std::reverse(now.begin(), now.begin() + kGiantFew); float dummy = 0.f; const float bad = Torn(s.lods[0], bind, now, dummy); CHECKM(bad > 0.32f, "%s: a wrong skeleton shows (%.2f%%)", d.id, static_cast<double>(bad)); }
 		CHECKM(worst < 0.22f, "%s: skin holds together in %zu poses (%.2f%% of the edges tear in %s)", d.id, poses.size(), static_cast<double>(worst), where.c_str());
 		CHECKM(thin < 0.7f, "%s: and so do the levels for a distance (%.2f%% in %s)", d.id, static_cast<double>(thin), afar.c_str());
-		CHECKM(low > -8.f, "%s stays above the floor (%.1f in %s)", d.id, static_cast<double>(low), deep.c_str());
+		// A hem or a hand may graze the ground at the end of a blow.
+		CHECKM(low > -11.f, "%s stays above the floor (%.1f in %s)", d.id, static_cast<double>(low), deep.c_str());
 		std::printf("  %s: at worst %.2f%% of the edges stretch (%s), lowest point %.1f (%s)\n", d.id, static_cast<double>(worst), where.c_str(), static_cast<double>(low), deep.c_str());
 	}
 }

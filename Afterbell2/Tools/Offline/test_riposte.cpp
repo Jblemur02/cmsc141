@@ -103,21 +103,22 @@ static void Numbers()
 {
 	const auto Plain = [](Ring& b, int id) { b.in.lock = id; b.d.hero.combo = 0; return Trade(b, id, false, 0.f, 0.5f); };
 	const float light = GetWeapon(Weapon::Refrain).light[0].strikes[0].damage, press = GetWeapon(Weapon::Refrain).light[0].strikes[0].guard;
+	float worth = 0.f, shove = 0.f; Duel::Worth(GetWeapon(Weapon::Refrain), worth, shove);
 	{
 		Ring a; const int x = a.Put(Foe::Watchman, 140.f); Fatten(*a.d.Find(x)); const Toll p = Plain(a, x);
 		Ring b; const int y = b.Put(Foe::Watchman, 200.f); Fatten(*b.d.Find(y)); b.Parry(y, kBlow); const Toll r = Trade(b, y, false);
-		CHECKM(std::fabs(p.hp - light) < 0.5f && std::fabs(r.hp / p.hp - 2.6f) < 0.1f && std::fabs(r.guard / press - 3.f) < 0.15f, "a light takes %.1f and %.1f, the riposte %.1f and %.1f", D(p.hp), D(press), D(r.hp), D(r.guard));
+		CHECKM(std::fabs(p.hp - light) < 0.5f && std::fabs(r.hp / worth - 2.6f) < 0.1f && std::fabs(r.guard / shove - 3.f) < 0.15f, "a light takes %.1f and %.1f, the riposte %.1f and %.1f", D(p.hp), D(press), D(r.hp), D(r.guard));
 	}
 	{ // A captain, and a guardian.
 		Ring b; const int y = b.Put(Foe::Watchman, 200.f); Fatten(*b.d.Find(y)); b.d.Find(y)->elite = true; b.Parry(y, kBlow); CHECKM(b.d.OpenFoe() && b.d.Find(y)->opened < 0.62f, "%.2f", D(b.d.Find(y)->opened)); const Toll r = Trade(b, y, false);
-		CHECKM(r.ripostes == 1 && std::fabs(r.hp / light - 1.8f) < 0.1f && b.N(Ev::EliteCounter) == 1, "a captain loses %.1f, %d marks", D(r.hp), b.N(Ev::EliteCounter));
+		CHECKM(r.ripostes == 1 && std::fabs(r.hp / worth - 1.8f) < 0.1f && b.N(Ev::EliteCounter) == 1, "a captain loses %.1f, %d marks", D(r.hp), b.N(Ev::EliteCounter));
 		float took[2] = {0.f, 0.f};
 		for (int k = 0; k < 2; ++k)
 		{
 			Ring c; c.d.StartBoss(Boss::Bellkeeper, {250.f, 0.f, 0.f}, 180.f, {}, 1500.f, false); const int id = c.d.boss.fighter; Fighter& f = *c.d.Find(id); f.aware = true; f.cool = 99.f; Fatten(f);
 			if (k) { CHECK(c.Parry(id, kBlow)); const Toll t = Trade(c, id, false); CHECK(t.ripostes == 1); took[1] = t.hp; } else { took[0] = Plain(c, id).hp; }
 		}
-		CHECKM(took[0] > 1.f && std::fabs(took[1] / took[0] - 1.8f) < 0.1f, "a guardian loses %.1f to a light, %.1f to a riposte", D(took[0]), D(took[1]));
+		CHECKM(took[0] > 1.f && std::fabs(took[1] / took[0] * light / worth - 1.8f) < 0.1f, "a guardian loses %.1f to a light, %.1f to a riposte", D(took[0]), D(took[1]));
 	}
 	for (const float share : {0.30f, 0.45f})
 	{ // With little left in him a common foe dies of it, however weak the blade. A captain does not.
@@ -162,7 +163,7 @@ static void Weapons()
 				b.d.Find(id)->pos = b.d.hero.pos + Vec3(gap, 0.f, 0.f); const float hp = b.d.Find(id)->hp; b.Go(0.03f); b.in.light = true; b.Go(0.12f); const Clip c = b.d.hero.mv ? b.d.hero.mv->clip : Clip::Idle; if (gap < 200.f && !awake) { points += c == Clip::Thrust ? 1 : 0; falls += c == Clip::HeavyDown ? 1 : 0; sweeps += c == Clip::SlashR ? 1 : 0; }
 				b.Go(0.35f);
 				if (static_cast<Weapon>(w) == Weapon::QuietSummit && gap < 200.f) { CHECKM(b.N(Ev::Riposte) == 0 && b.d.Find(id)->act == Act::Reel && !b.d.OpenFoe(), "Quiet Summit does not throw him"); continue; }     // has an answer of its own to a parry, as long as he can be reached with the hands
-				float light = 0.f; for (const Strike& s : GetWeapon(static_cast<Weapon>(w)).light[0].strikes) { light += s.damage; }
+				float light = 0.f, shove = 0.f; Duel::Worth(GetWeapon(static_cast<Weapon>(w)), light, shove);
 				const float took = hp - b.d.Find(id)->hp;
 				CHECKM(b.N(Ev::Riposte) == 1 && took > light * 2.2f, "%s at %.0f cm%s: %d, takes %.0f of %.0f", GetWeapon(static_cast<Weapon>(w)).name, D(gap), awake ? ", awake" : "", b.N(Ev::Riposte), D(took), D(light));
 			}

@@ -189,6 +189,9 @@ int main(int argc, char** argv)
 	for (const Plan& p : kPlans)
 	{
 		if (argc > 1 && std::string(argv[1]) != GetArm(p.w).id) { continue; }
+		// Every weapon has the same riposte, and here it is only about what each does for itself. A riposte after a sidestep is what Pale Margin does for itself.
+		static const float kFull = Tune().riposteReach;
+		Tune().riposteReach = p.w == Weapon::PaleMargin ? kFull : 0.f;
 		std::printf("  %-20s %-14s", GetArm(p.w).name, p.where & Saddle ? "in the saddle" : GetArm(p.w).family);
 		for (int whom = 0; whom < 3; ++whom)
 		{

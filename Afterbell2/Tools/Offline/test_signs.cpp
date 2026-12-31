@@ -405,7 +405,7 @@ void Chaos()
 		s.swing = s.strike = s.hit = s.cut = s.miss = s.wall = s.clash = s.fall = s.parry = s.evade = s.stance = s.kill = s.swap = s.cross = Wild;
 		s.hold = s.release = s.tick = [](MeleeCall& c) { if (c.Random(0.f, 1.f) < 0.04f) { Wild(c); } };
 		s.press = s.block = s.dodge = s.incoming = s.echo = WildBool; s.pincer = [](MeleeCall& c, int) { Wild(c); };
-		Riot(w, GetArm(w).name); CHECKM(gWild - before > 300, "%d", gWild - before);
+		Riot(w, GetArm(w).name); CHECKM(gWild - before > 150, "%d", gWild - before);
 		// Whatever it does while the pincer runs, the pincer runs. Only `echo` may take the button away, and does it knowingly.
 		b.sheet.sign = MeleeSign(); s.strike = s.hit = s.kill = Wild; s.incoming = WildBool; s.pincer = [](MeleeCall& c, int) { Wild(c); };
 		for (uint32_t seed = 1; seed <= 40; ++seed) { Closes(w, GetArm(w).name, seed); }

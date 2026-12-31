@@ -207,8 +207,9 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		{
 			// On the weapon itself, two thirds of the way out, where the eye already is.
 			Vec3 at = e.pos;
-			for (const std::unique_ptr<Body>& b : cast.bodies) { if (b->key == e.a && b->main != Gear::None && b->fade > 0.2f) { Vec3 p, q; b->anim.Blade(p, q); at = Mix(p, q, 0.68f); } }
+			if (const Body* b = cast.Find(Cast::kFoeKey + e.a); b && b->main != Gear::None && b->fade > 0.2f) { Vec3 p, q; b->anim.Blade(p, q); at = Mix(p, q, 0.68f); }
 			const Tint c = e.b ? Tint{14.f, 1.2f, 0.7f, 1.f} : Tint{11.f, 10.f, 7.f, 1.f};
+			glint = at;
 			Mote m; m.p = at; m.life = softFlash ? 0.22f : 0.16f; m.size = softFlash ? 26.f : 44.f; m.c = c; motes.push_back(m);
 			Hoop(at, 34.f, 5.f, 0.16f, 3.f, c, e.dir);
 			Sparks(at, up, e.b ? 8 : 5, c, 240.f, 3.f);

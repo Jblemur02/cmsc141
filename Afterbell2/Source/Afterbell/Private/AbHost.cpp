@@ -225,6 +225,22 @@ void UAbHost::Initialize(FSubsystemCollectionBase& Collection)
 	FString Session;
 	FParse::Value(FCommandLine::Get(), TEXT("AfterbellSession="), Session);
 	if (UAbTour::Wanted()) { Session = TEXT("tour"); }
+#if !UE_BUILD_SHIPPING
+	// Developers only: -AfterbellSpar=watchman,halberdier puts these foes in front of him and plays him. -AfterbellWatch leaves him to the keys.
+	FString Partners;
+	if (FParse::Value(FCommandLine::Get(), TEXT("AfterbellSpar="), Partners, false))
+	{
+		TArray<FString> Names;
+		Partners.ParseIntoArray(Names, TEXT(","));
+		for (const FString& Name : Names)
+		{
+			const std::string Want = AbFrom::Str(Name);
+			for (int I = 0; I < static_cast<int>(ab::Foe::Count); ++I) { if (Want == ab::GetFoe(static_cast<ab::Foe>(I)).id) { C.Spar.foes.push_back(static_cast<ab::Foe>(I)); } }
+		}
+		C.Spar.hands = !FParse::Param(FCommandLine::Get(), TEXT("AfterbellWatch"));
+		Session = TEXT("spar");
+	}
+#endif
 	Saves = NewObject<UAbSaves>(this);
 	Saves->Open(Session, &C.Game.graph);
 	Saves->Info(C.Screens.slots);
@@ -261,7 +277,18 @@ void UAbHost::Advance(float DeltaTime)
 {
 	ab::Game& G = Data->Game;
 	const ab::Phase Before = G.phase;
+#if !UE_BUILD_SHIPPING
+	Data->Spar.Before(G, Data->Pad, DeltaTime);
+#endif
 	G.Tick(DeltaTime, Data->Pad);
+#if !UE_BUILD_SHIPPING
+	if (!Data->Spar.foes.empty())
+	{
+		const int Seen = Data->Spar.Asked();
+		Data->Spar.After(G);
+		if (Data->Spar.Asked() != Seen) { UE_LOG(LogAfterbell, Display, TEXT("Spar at %.1f ms a frame: %s"), DeltaTime * 1000.f, *AbTo::Str(Data->Spar.Report())); }
+	}
+#endif
 	if (G.phase == ab::Phase::Dead && Before != ab::Phase::Dead) { OnGame.Broadcast(TEXT("Died")); }
 	for (const ab::Event& E : G.events)
 	{

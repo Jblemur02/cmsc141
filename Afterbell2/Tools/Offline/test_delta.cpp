@@ -454,7 +454,7 @@ static void Awakenings()
 		CHECK((y.d.arms.stamp > 0.f) == (how == 2));
 		for (int k = 0; k < 2; ++k)
 		{
-			if (k == 1 && how == 2) { y.in.heavy = true; y.Run(1.3f); }
+			if (k == 1 && how == 2) { y.Run(1.f); y.in.heavy = true; y.Run(1.3f); }
 			y.d.Find(id)->act = Act::Free; y.d.Find(id)->pos = y.d.hero.pos + Vec3(190.f, 0.f, 0.f); y.d.Find(id)->push = {};
 			y.Swing(id, 0.4f, 20.f, 10.f); y.Run(0.32f);
 			const float before = y.d.Find(id)->hp;
