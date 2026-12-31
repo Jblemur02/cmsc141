@@ -137,7 +137,7 @@ void Gates(South& r, int side)
 	const char* const loy[] = {"Come back when it is dark", "I sell by touch"}, * const ama[] = {"We ate the seed rice", "Do you see that green"}, * const eel[] = {"Four hundred and six", "They did not look back"}, * const boy[] = {"The east gate is up", "The west gate is up"};
 	CHECK(r.Tells("loy", loy[side]) && r.Tells("ama", ama[side]) && r.Tells("eel-boy", eel[side]) && r.Tells("sluice-boy", boy[side]));
 	for (const std::string& s : r.Lines("loy")) { CHECKM(!before.count(s), "still says: %s", s.c_str()); }
-	if (side == 0) { g.SetHour(23.f); CHECK(r.Tells("loy", "I sold eleven")); g.SetHour(12.f); }
+	if (side == 0) { g.SetHour(23.f); CHECK(r.Tells("loy", "I sold nine")); g.SetHour(12.f); }
 	r.Teleport(r.Pos("source-water") + Vec3(-160.f, 0.f, 30.f)); r.Run(0.4f); CHECKM(r.Press(Verb::Wake) && g.prog.Has(Element::Water), "at the race: '%s'", g.prompt.text.c_str());
 	r.Teleport(OnLand(236.f, 3180.f)); r.Run(3.f); CHECKM(r.Out("delta-sluice") == 0, "%d of them are back at the sluice", r.Out("delta-sluice"));
 	CHECK(r.Reload());

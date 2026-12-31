@@ -142,7 +142,8 @@ void Screens::JournalPage(Game& g)
 		if (d.id == g.prog.tracked) { tracked = fold; }
 	}
 	const int here = 1 + static_cast<int>(World::RegionAt(g.stride.pos));
-	const auto IsOpen = [&](int fold) { const bool first = much <= 24 || fold == 0 || fold == tracked || fold == here; return first != (((folds >> fold) & 1u) != 0u); };
+	const int led = tracked > 0 ? tracked : here;    // with a full book only one land besides the main story: the one he follows something in, or else the one he is in
+	const auto IsOpen = [&](int fold) { const bool first = much <= 24 || fold == 0 || fold == led; return first != (((folds >> fold) & 1u) != 0u); };
 	std::vector<Row> rows;
 	const auto Group = [&](int fold)
 	{

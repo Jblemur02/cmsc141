@@ -130,7 +130,7 @@ void Timber(East& r, int side)
 	CHECK(r.Through(mine, far_) && r.Through(far_, mine) && !r.Through(lost, far_));
 	CHECK(r.Touch("source-stone", Verb::Wake)); r.Run(0.5f); CHECKM(g.prog.Has(Element::Stone), "%s", "the stone in the frame stays shut");
 	CHECK(g.quests.Quiet("basalt-bench"));
-	CHECK(r.Speaks("basalt-foreman", side ? "Forty paid" : "slices") && r.Speaks("rope-hand", "never cut") && r.Speaks("caravan-lead", side ? "Eleven families" : "Every bale") && r.Speaks("pay-clerk", side ? "by noon" : "eleven meters"));
+	CHECK(r.Speaks("basalt-foreman", side ? "Forty paid" : "slices") && r.Speaks("rope-hand", "never cut") && r.Speaks("caravan-lead", side ? "Eleven families" : "Every bale") && r.Speaks("pay-clerk", side ? "by noon" : "nine meters"));
 	CHECKM(r.Goods(side ? "pay-clerk" : "caravan-lead") == 2 && r.Goods(side ? "caravan-lead" : "pay-clerk") == 0 && r.Asks(side ? "pay-clerk" : "caravan-lead") == 23, "%d goods for %d", r.Goods(side ? "pay-clerk" : "caravan-lead"), r.Asks(side ? "pay-clerk" : "caravan-lead"));
 	CHECK(!r.Near_("caravan-lead", -1004.4f, 4618.f) && !r.Near_("pay-clerk", -1037.4f, 4618.f));
 	// The goods lift, up and down.

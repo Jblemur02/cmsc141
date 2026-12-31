@@ -66,7 +66,7 @@ void Unpaid(QuestLog& q)
 void TapTwice(QuestLog& q)
 {
 	using namespace kit;
-	QuestDef d; d.id = "tap-twice"; d.name = "Tap Twice"; d.giver = "ondrej"; d.region = Region::HangingCourt; d.xp = 450; d.gift = Weapon::Archwalker;
+	QuestDef d; d.id = "tap-twice"; d.name = "Tap Twice"; d.giver = "ondrej"; d.region = Region::HangingCourt; d.xp = 250; d.gift = Weapon::Archwalker;
 	const auto Deck = [](float x) { return Vec3(x, 566.f, 175.6f) * kM; };
 	const std::vector<Vec3> way = {OnLand(1095.f, 566.f), Deck(1084.f), Deck(1072.f), Deck(1060.f), Deck(1044.f)};
 	d.steps = {Order("stones", "Tap the three marked stones on the arch in the order in which they were laid", {"heel-hill", "heel-gap", "crown-stone"}, "Ondrej shakes his head from the hillside. An arch begins at its heel on the hill, and is closed at the top."),
@@ -92,7 +92,7 @@ void TapTwice(QuestLog& q)
 void BucketFull(QuestLog& q)
 {
 	using namespace kit;
-	QuestDef d; d.id = "a-bucket-full"; d.name = "A Bucket Full"; d.giver = "arne"; d.region = Region::HangingCourt; d.xp = 350;
+	QuestDef d; d.id = "a-bucket-full"; d.name = "A Bucket Full"; d.giver = "arne"; d.region = Region::HangingCourt; d.xp = 350; d.salvage = 8;
 	d.steps = {Carry("water", "Carry the full bucket from the well to the hook under the masons' bench", {"water-bucket"}, "bench-water", true, "The bucket is empty. Arne has let it down again, and it stands by the well."),
 		Clear("path", "Something has followed the drops back to the well. Clear the path, or he will never dare to walk it", "well-husks"),
 		Talk("enough", "Arne will not leave the well until somebody says that it was enough. Tell him", "arne")};

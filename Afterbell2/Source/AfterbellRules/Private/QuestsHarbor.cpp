@@ -11,7 +11,7 @@ namespace
 void OilForOneLight(QuestLog& q)
 {
 	const Vec3 quay = OnLand(-1318.f, 264.f);
-	QuestDef d; d.id = "short-oil"; d.name = "Oil for One Light"; d.giver = "mara"; d.region = Region::DrownedHarbor; d.xp = 350; d.when = "done:tide-lamps";
+	QuestDef d; d.id = "short-oil"; d.name = "Oil for One Light"; d.giver = "mara"; d.region = Region::DrownedHarbor; d.xp = 450; d.when = "done:tide-lamps";
 	d.steps = {
 		Use("plates", "Wipe the salt off the plates under three of the tide lamps", {"lamp-plate-1", "lamp-plate-3", "lamp-plate-5"}),
 		Wait("dark", "Stand on the quay by the old light until night, and see what comes in", "night", quay, 1200.f),
@@ -74,7 +74,7 @@ void OilForOneLight(QuestLog& q)
 void ThreeWicks(QuestLog& q)
 {
 	const Vec3 quay = OnLand(-1314.f, 252.f);
-	QuestDef d; d.id = "three-wicks"; d.name = "Three Wicks Out"; d.giver = "sabo"; d.region = Region::DrownedHarbor; d.xp = 350; d.gift = Weapon::Wicklighter; d.rounds = 12;
+	QuestDef d; d.id = "three-wicks"; d.name = "Three Wicks Out"; d.giver = "sabo"; d.region = Region::DrownedHarbor; d.xp = 250; d.gift = Weapon::Wicklighter; d.rounds = 12;
 	d.steps = {
 		Carry("flame", "Carry the burning lamp over the flats to the red wick. Do not let anybody jog your arm", {"wick-lamp"}, "wick-red", true, "The glass is gone, and the flame with it. Sabo is lighting another. Ninety left in the box."),
 		Use("out", "Swim out along the crooked jetty at low water. The white wick and the last one stand on sandbars there", {"wick-white", "wick-last"}),

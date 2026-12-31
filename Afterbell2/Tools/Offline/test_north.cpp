@@ -255,8 +255,8 @@ void Coast()
 		CHECK(c.Play("close-shave", "trail")); CHECK(c.Touch("shave-1", Verb::Use)); c.Run(0.4f); CHECK(c.Got("close-shave") == 1 && c.Reload() && c.Shown("shave-2") && !c.Shown("shave-3"));
 		CHECK(c.Touch("shave-2", Verb::Use)); c.Run(0.4f); CHECK(c.Touch("shave-3", Verb::Use)); c.Run(0.4f);
 		CHECK(Fell(c, "mirror-barber", [&] { return c.At("close-shave") != "trail"; })); c.Run(0.5f);
-		// Across the wood and through the gate with a sheet of glass. The first one does not survive a fall.
-		CHECK(c.Touch("barber-mirror", Verb::Lift)); c.Run(0.4f); c.Teleport(g.stride.pos + Vec3(0.f, 0.f, 1500.f)); c.Run(2.5f); CHECK(g.quests.hands.empty() && c.Got("close-shave") <= 0 && c.Told("sprung from edge to edge"));
+		// Across the wood and through the gate with a sheet of glass. After a crash it leans where it leaned.
+		CHECK(c.Touch("barber-mirror", Verb::Lift)); c.Run(0.4f); CHECK(g.quests.hands == "barber-mirror" && c.Got("close-shave") <= 0);
 		CHECK(c.Crash() && c.At("close-shave") == "glass");
 		CHECK(c.Play("close-shave")); CHECK(g.quests.Done("close-shave") && !g.quests.Stock("barber").empty() && c.Reload());
 		std::printf("  Barnabas: %s\n", c.Says("barber").c_str());

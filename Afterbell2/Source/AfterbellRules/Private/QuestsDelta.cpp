@@ -12,7 +12,7 @@ void QuestsDelta(QuestLog& q, const World& w)
 
 	// --- Water for the Market ------------------------------------------------------------------------------------------
 	{
-		QuestDef d; d.id = "delta-water"; d.name = "Water for the Market"; d.kind = QuestKind::Deed; d.giver = "miller"; d.region = Region::ReedDelta; d.xp = 700;
+		QuestDef d; d.id = "delta-water"; d.name = "Water for the Market"; d.kind = QuestKind::Deed; d.giver = "miller"; d.region = Region::ReedDelta; d.xp = 600;
 		d.steps = {
 			Go("raft", "Step onto a lantern raft at the quay and ride it over three weirs to the sluice", Pos("gate-wheel-low"), 900.f),
 			Use("wheels", "Free the three gate wheels: one on the towpath, two up the steps on the walk above the gates", {"gate-wheel-low", "gate-wheel-west", "gate-wheel-east"}),
@@ -57,7 +57,7 @@ void QuestsDelta(QuestLog& q, const World& w)
 	f.Say("sluice-boy", "chose:delta-gates=terraces", {"The west gate is up. The hill drinks like a horse. You can hear it at night.", "Six fathoms. I write it down myself now."});
 	f.Say("sluice-boy", "", {"Four fathoms and a hand. I shout it every hour. Nobody has ever written it down.", "They pay me an eel a week to be deaf. I do not even like eel."});
 
-	f.Say("loy", "chose:delta-gates=market night", {"Look at it! I sold eleven before the soup was hot. I blow out none, I tell you. None."});
+	f.Say("loy", "chose:delta-gates=market night", {"Look at it! I sold nine before the soup was hot. I blow out none, I tell you. None."});
 	f.Say("loy", "chose:delta-gates=market", {"Come back when it is dark. That is when we are open, and that is when we are beautiful.", "Ama from the terraces came by. She bought nothing. She stood there until the last lamp."});
 	f.Say("loy", "chose:delta-gates=terraces", {"Dark. I sell by touch now. You would be surprised what people think is a lantern.", "Next year they will have rice and money and will want lamps. I tell myself that. I light one and tell it to myself."});
 	f.Say("loy", "", {"Lanterns. I light one and blow out two. That is the trade at the moment.", "On a good night you could read by this street. Nobody did. But you could."});
@@ -87,7 +87,7 @@ void QuestsDelta(QuestLog& q, const World& w)
 
 	// --- All Left Feet ---------------------------------------------------------------------------------------------------
 	{
-		QuestDef d; d.id = "delta-sandals"; d.name = "All Left Feet"; d.giver = "mill-girl"; d.region = Region::ReedDelta; d.xp = 450;
+		QuestDef d; d.id = "delta-sandals"; d.name = "All Left Feet"; d.giver = "mill-girl"; d.region = Region::ReedDelta; d.xp = 250;
 		d.steps = {
 			Use("wheel", "Take the twelfth sandal out of the mill wheel. There is a plank on the river side", {"sandal-wheel"}),
 			Use("trail", "Three more lie along the bank between the market hall and the second weir. Find out where they come from", {"sandal-1", "sandal-2", "sandal-3"}),
@@ -120,7 +120,7 @@ void QuestsDelta(QuestLog& q, const World& w)
 
 	// --- Forty Paces -----------------------------------------------------------------------------------------------------
 	{
-		QuestDef d; d.id = "delta-paces"; d.name = "Forty Paces"; d.giver = "levee-clerk"; d.region = Region::ReedDelta; d.xp = 450;
+		QuestDef d; d.id = "delta-paces"; d.name = "Forty Paces"; d.giver = "levee-clerk"; d.region = Region::ReedDelta; d.xp = 350;
 		QuestStep clay = Carry("clay", "Carry two baskets of clay from the pit to the leak in the heron stretch, beside the crossroads", {"clay-1", "clay-2"}, "levee-leak");
 		QuestStep board = Carry("board", "The name board lies in the channel north of the road. Bring it back to his stretch", {"heron-board"}, "levee-leak");
 		d.steps = {clay,

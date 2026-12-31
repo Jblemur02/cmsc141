@@ -53,6 +53,6 @@ void PlacesCourt(World& w)
 	s.Put(Piece::CrackedSlab, 886.f, 598.f, 20.f, 0.2f, 0.6f); s.Put(Piece::CrackedSlab, 856.f, 626.f, 70.f, 0.2f, 0.6f);
 	s.Fight("rule-keepers", "Sentries with a stolen rule", 966.f, 688.f, {Foe::Halberdier, Foe::Slinger, Foe::Halberdier}, 9.f); s.Put(Piece::CrateStack, 970.f, 692.f, 20.f, 0.f, 0.8f);
 	s.Put(Piece::CrackedSlab, 975.f, 598.6f, 0.f, 0.05f, 0.8f); s.Put(Piece::Scree, 1040.f, 581.6f, 80.f, -0.4f, 0.5f);
-	s.Person("agda", "Agda, lamplighter", Vec3(1071.f, 901.f, 298.f) * kM, 2, "Eleven lamps on that side, and I am on this one. I count the wind on my fingers and wait for a small one.").yaw = 180.f;
+	s.Person("agda", "Agda, lamplighter", Vec3(1071.f, 901.f, 298.f) * kM, 2, "Five lamps on that side, and I am on this one. I count the wind on my fingers and wait for a small one.").yaw = 180.f;
 }
 } // namespace ab

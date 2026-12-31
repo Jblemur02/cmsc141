@@ -69,7 +69,7 @@ void OneFire(QuestLog& q)
 void Tongs(QuestLog& q)
 {
 	using namespace kit;
-	QuestDef d; d.id = "steady-hands"; d.name = "Steady Hands"; d.giver = "pilar"; d.region = Region::AshSteps; d.xp = 450; d.gift = Weapon::TongsOfMercy;
+	QuestDef d; d.id = "steady-hands"; d.name = "Steady Hands"; d.giver = "pilar"; d.region = Region::AshSteps; d.xp = 250; d.gift = Weapon::TongsOfMercy;
 	const std::vector<Vec3> way = {OnLand(383.f, -1199.f), OnLand(367.f, -1189.f), OnLand(367.f, -1172.f), OnLand(362.f, -1160.f), OnLand(363.4f, -1144.4f)};
 	d.steps = {Carry("salve", "Bring the jar of willow salve down from the second step. It is glass, so do not fall", {"salve-jar"}, "joss", true, "The jar is broken. Pilar has scraped together another. It stands where the first one stood."),
 		Escort("walk", "Walk Joss down to the soot-marked widow. He wants to tell her himself", "joss", way, {"ash-lane"}, "Joss has sat down at the last place where nothing hurt. Go back and walk with him."),

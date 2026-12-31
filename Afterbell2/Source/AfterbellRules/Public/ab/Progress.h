@@ -86,12 +86,12 @@ struct AFTERBELLRULES_API Progress
 
 	/**
 	 * Experience for the next level. It climbs by 22 a level and stays at 1600 from the 65th on.
-	 * One shore pays about 18,200 once for its quests, guardians, bells, shrines, lookouts, discoveries and spirits, 4,100 for each round
-	 * of its patrols and 33,600 for all 24 garrisons. Someone who ends the story with every quest, 20 guardians, 12 mastered weapons,
-	 * half the hidden shrines and discoveries, 8 trials, each patrol met twice and six garrisons in ten freed has earned about 92,000,
-	 * plus 12 levels from the trials, which pay by the level. That is about 98 levels: 196 points from levels, 100 from guardians,
-	 * 58 from shrines and the 4 that everyone gets make some 358 of 1,200. test_progress adds it up again from the real world.
-	 * The story with little else holds about 200. Doing everything there is once stops near 510. Rematches (2.5 levels) and trials (1.5) fill the rest in free roam.
+	 * The twelve lands pay 26,800 once for their 116 quests, 5,600 for bells, shrines and lookouts, 17,300 for each round of the patrols
+	 * and 68,100 for all 48 garrisons. Someone who ends the story with every quest that tells one, half the errands for a weapon, 20
+	 * guardians, 12 mastered weapons, half the hidden shrines, 8 trials, each patrol met twice and six garrisons in ten freed has earned
+	 * about 125,000, plus 12 levels from the trials, which pay by the level. That is some 119 levels: 238 points from levels, 100 from
+	 * guardians, 58 from shrines and the 4 that everyone gets make 400 of 1,200. test_progress adds it up again from the real world.
+	 * The story with little else holds about 230. Doing everything there is once stops near 650. Rematches (2.5 levels) and trials (1.5) fill the rest in free roam.
 	 */
 	static int CostOf(int levelIndex) { return std::min(1600, 200 + 22 * levelIndex); }
 	/** Returns how many levels were gained. */

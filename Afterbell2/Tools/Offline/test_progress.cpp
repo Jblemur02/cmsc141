@@ -104,14 +104,15 @@ int main()
 		for (const Encounter& e : w.encounters) { spirits += e.rescue ? 1 : 0; for (const Foe f : e.foes) { streets += GetFoe(f).xp; } }
 		for (const Outpost& o : w.outposts) { const int tier = static_cast<int>(o.size); garrisons += 260 + 140 * tier + 120 + 60 * tier; for (const Guard& g : o.guards) { garrisons += GetFoe(g.foe).xp; } }
 		for (const Thing& t : w.things) { ++count[static_cast<int>(t.kind)]; }
-		for (const QuestDef& d : quests.defs) { quest += d.xp; }
+		// Four or five quests in every land are only there for a weapon. Nobody needs them all, so half of those belong to a good share.
+		int errands = 0; for (const QuestDef& d : quests.defs) { quest += d.xp; errands += quests.SourceOf(d.id) ? d.xp : 0; }
 		const auto Of = [&](ThingKind k) { return count[static_cast<int>(k)] * shores; };
-		streets *= shores; garrisons *= shores; quest *= shores; spirits *= shores;
+		streets *= shores; garrisons *= shores; quest *= shores; errands *= shores; spirits *= shores;
 		const auto Level = [](int xp, int trials) { Progress n; n.AddXp(xp); for (int i = 0; i < trials; ++i) { n.AddXp(Progress::CostOf(n.level) * 3 / 2 + 200); } return n.level; };
 		const int marks = 100 * Of(ThingKind::Shrine) + 100 * Of(ThingKind::Lookout) + 200 * Of(ThingKind::RegionBell);
 		// The story and a good share of the rest.
 		const int guardians = kAllBosses * 5 / 6, shrines = Of(ThingKind::HiddenShrine) / 2;
-		const int good = quest + guardians * 500 + 12 * 400 + marks + shrines * 40 + 30 * Of(ThingKind::Discovery) + 75 * spirits + 2 * streets + garrisons * 6 / 10;
+		const int good = quest - errands / 2 + guardians * 500 + 12 * 400 + marks + shrines * 40 + 30 * Of(ThingKind::Discovery) + 75 * spirits + 2 * streets + garrisons * 6 / 10;
 		const int levels = Level(good, 8), held = 4 + 2 * levels + 5 * guardians + shrines;
 		CHECKM(held >= 300 && held <= 400, "%d purchases at the ending (%d experience, level %d)", held, good, levels);
 		// Hardly more than the story: 18 guardians, half the quests, a fifth of the hidden shrines, each patrol once.

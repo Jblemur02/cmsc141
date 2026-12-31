@@ -54,7 +54,7 @@ void PlacesBasalt(World& w)
 	Mouth(s, "gallery-rim", "The caravan's gallery, down to the pit", "gallery-pit", s.On(-1040.f, 4430.f), 270.f, LayerOf(kHere, 5), LayerOf(kHere, 6));
 	Mouth(s, "tunnel-pit", "The quarrymen's tunnel, under the fault", "tunnel-east", {-1033.f * kM, 4613.4f * kM, World::Height(-1033.f * kM, 4616.f * kM)}, 90.f, LayerOf(kHere, 6), LayerOf(kHere, 5));
 	Mouth(s, "tunnel-east", "The quarrymen's tunnel, back to the pit", "tunnel-pit", {-990.f * kM, 4829.6f * kM, World::Height(-990.f * kM, 4832.f * kM)}, 90.f, LayerOf(kHere, 6), LayerOf(kHere, 5));
-	s.Person("caravan-lead", "Ottilie, caravan leader", s.On(-1004.4f, 4618.f), 3, "Eleven mules, sixty bales. I still count the mules every evening.").yaw = 90.f;
+	s.Person("caravan-lead", "Ottilie, caravan leader", s.On(-1004.4f, 4618.f), 3, "Fourteen mules, sixty bales. I still count the mules every evening.").yaw = 90.f;
 	s.Person("pay-clerk", "Eskil, the crew's paymaster", s.On(-1037.4f, 4618.f), 0, "Forty envelopes. I wrote the names myself, so I know who can spell his own.").yaw = 90.f;
 	// The caravan's stall, and what is left of its load.
 	s.PutAt(Piece::StallBlue, s.On(-1031.6f, 4427.4f), -90.f, {1.f, 1.f, 1.f}, LayerOf(kHere, 5)); s.PutAt(Piece::CoveredCart, s.On(-1048.f, 4425.6f), 10.f, {1.f, 1.f, 1.f}, LayerOf(kHere, 5));

@@ -10,7 +10,7 @@ namespace
 /** Pell's seal lies in his own hall, one storey higher than he has ever looked. */
 void PellsSeal(QuestLog& q)
 {
-	QuestDef d; d.id = "pells-seal"; d.name = "Everywhere but Up"; d.region = Region::Crownreach; d.xp = 350; d.begins = "done:roof-key";
+	QuestDef d; d.id = "pells-seal"; d.name = "Everywhere but Up"; d.region = Region::Crownreach; d.xp = 450; d.begins = "done:roof-key";
 	d.steps = {
 		Use("box", "Open the courier's box on the roof of the old hall", {"hall-box"}),
 		Use("letters", "Read the three letters that lie on top", {"hall-letter-1", "hall-letter-2", "hall-letter-3"}),
@@ -40,7 +40,7 @@ void PellsSeal(QuestLog& q)
 
 	// With Pell.
 	f.Say("pell", "chose:pell-seal=pell ending:take", {"A stranger found my seal, they tell me. Long legs, bad boots. I would like to shake his hand."});
-	f.Say("pell", "chose:pell-seal=pell ending:none", {"Forty doors before noon. One man came down in his nightshirt and kissed the envelope.", "I have put a ladder in the hall. I have not used it. It is there.", "Eleven letters had nobody left behind the door. I read those out to the door."});
+	f.Say("pell", "chose:pell-seal=pell ending:none", {"Forty doors before noon. One man came down in his nightshirt and kissed the envelope.", "I have put a ladder in the hall. I have not used it. It is there.", "Six letters had nobody left behind the door. I read those out to the door."});
 	f.Once("captain", "chose:pell-seal=pell ending:none", "heard-nine", "Pell has his seal again. Good. I have nine pardons written, and nothing to close them with.");
 	f.Say("captain", "chose:pell-seal=pell ending:none", {"Nine pardons in the drawer. I take them out and correct the spelling.", "At dusk I walk to the market post and stand where they can see me. It is not in the rules. I looked."});
 	f.Say("sen", "chose:pell-seal=pell night ending:none", {"I read it again at night. It is the same letter, and I am glad every time."});
@@ -66,7 +66,7 @@ void PellsSeal(QuestLog& q)
 /** The seal that will not stay cut, and a boy who seals houses so that nobody looks inside. */
 void BlankStone(QuestLog& q)
 {
-	QuestDef d; d.id = "blank-stone"; d.name = "The Blank Stone"; d.giver = "toma"; d.region = Region::Crownreach; d.xp = 350; d.gift = Weapon::SealCutter;
+	QuestDef d; d.id = "blank-stone"; d.name = "The Blank Stone"; d.giver = "toma"; d.region = Region::Crownreach; d.xp = 250; d.gift = Weapon::SealCutter;
 	d.steps = {
 		Use("doors", "Look at the three strange seals: two in the lane behind the market, one at the tea house", {"false-seal-1", "false-seal-2", "false-seal-3"}),
 		Talk("tell", "Tell Toma what is behind the sealed doors", "toma"),

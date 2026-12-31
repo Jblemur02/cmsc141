@@ -12,7 +12,7 @@ namespace
 void WhatTheBellIsFor(QuestLog& q)
 {
 	const Vec3 shrine = OnLand(250.f, 886.f);
-	QuestDef d; d.id = "spirit-road"; d.name = "What the Bell Is For"; d.giver = "tam"; d.region = Region::CedarVale; d.xp = 350; d.when = "done:blind-spirit";
+	QuestDef d; d.id = "spirit-road"; d.name = "What the Bell Is For"; d.giver = "tam"; d.region = Region::CedarVale; d.xp = 450; d.when = "done:blind-spirit";
 	d.steps = {
 		Wait("listen", "Sit by the shrine until night, and listen where it goes", "night", shrine, 1400.f),
 		Use("places", "Find the three places where the spirit turns back: on the road, in the north, and among the gates", {"turn-road", "turn-north", "turn-gates"}),
@@ -67,7 +67,7 @@ void WhatTheBellIsFor(QuestLog& q)
 	f.Once("@cedar", "chose:vale-spirit=go ending:none", "heard-vale-go", "The sandals have gone from the north path. Somebody has put them on.");
 	f.Say("wada", "night", {"Hush. No, that was my knee."});
 	f.Say("wada", "ending:keep", {"It rang twice last night. Twice! The monk says that is for the two of you. Then he said he had not said it."});
-	f.Say("wada", "", {"Eleven nights I have been here, and I have slept through nine of them.", "I asked the bell for a sign. It rang. Now I need to know what the question was."});
+	f.Say("wada", "", {"Ten nights I have been here, and I have slept through eight of them.", "I asked the bell for a sign. It rang. Now I need to know what the question was."});
 	f.Say("fumi", "night", {"The kettle is on until the bell has rung. After that they all go to sleep where they sit."});
 	f.Say("fumi", "rain", {"Rain in the kettle is free. Rain in the cup costs the same as tea."});
 	f.Say("fumi", "", {"Barley tea. It is mostly the kettle you are paying for.", "Everybody hears it differently. The coopers say it is a barrel."});
@@ -78,7 +78,7 @@ void WhatTheBellIsFor(QuestLog& q)
 /** Three reeds, cut to be answered. */
 void ThirdReed(QuestLog& q)
 {
-	QuestDef d; d.id = "third-reed"; d.name = "The Third Reed"; d.giver = "isko"; d.region = Region::CedarVale; d.xp = 350; d.gift = Weapon::PilgrimsReed;
+	QuestDef d; d.id = "third-reed"; d.name = "The Third Reed"; d.giver = "isko"; d.region = Region::CedarVale; d.xp = 250; d.gift = Weapon::PilgrimsReed;
 	d.steps = {
 		Order("set", "Set the reeds: the low one by the shrine road, the high one on the crag north of it, the last between the gates", {"reed-low", "reed-high", "reed-mid"}, "They whistle across one another, and he hears it from the shrine. The low one first, then the high one, then the one between."),
 		Wait("wind", "Go back to Isko and wait for the wind", "wind", OnLand(240.f, 904.f), 1200.f),
@@ -123,18 +123,18 @@ void ValeArms(QuestLog& q, const World& w)
 	q.defs.back().thanks = "The fork leans against the board, with a bow of velvet on it. The hunter swears that this was not him.";
 	q.defs.back().change = "The deer of the Vale keep what grows on them. The board by the shrine is empty.";
 
-	f.Ask("timber-debt", {"Eleven years I made axes for the woodcutters, on account. The account was in a book. Now the toll men have the book.",
+	f.Ask("timber-debt", {"Twelve years I made axes for the woodcutters, on account. The account was in a book. Now the toll men have the book.",
 		"Bring me that. And a wedge of heartwood for a handle, and a whetstone from the crown of the crag south of here. The ones down here have all gone soft.",
 		"Then I make you something. I cannot tell you what you will owe me for it. By then I shall have burnt the book."});
 	Commission(q, w, "timber-debt", here, Weapon::TimberDebt, "A Debt in Timber", "etta",
 		{{"the woodcutters' pay book", OnLand(262.f, 778.f), "guarded:debt-men"}, {"a wedge of heartwood", OnLand(330.f, 760.f), "cut"}, {"a whetstone from the crag", Vec3(147.f, 951.f, 102.36f) * kM, "climb"}},
 		"The wedge is the handle, the stone is the edge, and the book heated the forge. The last page said PAID when it went in. I wrote that. By then it was true.");
-	q.defs.back().change = "Eleven years of debt went up the chimney of the axe-smith's forge. The woodcutters wave at the smoke.";
+	q.defs.back().change = "Twelve years of debt went up the chimney of the axe-smith's forge. The woodcutters wave at the smoke.";
 	f.Hail("etta", "!active:timber-debt !done:timber-debt ending:none", "You have the shoulders for it. You have not got the axe for it.");
 	f.Say("etta", "at:timber-debt=find", {"Book, wedge, stone. The book is with three men in the hills north of the road. They read it aloud to one another. It is not even a good book."});
 	f.Say("etta", "done:timber-debt ending:take", {"I made that axe for somebody. It is on your back, so it must have been you. I do not keep books any more."});
 	f.Say("etta", "night", {"I work at night. By day the woodcutters come and thank me, and I get nothing done."});
-	f.Say("etta", "done:timber-debt", {"The woodcutters paid me anyway. In wood. I have eleven years of wood.", "An axe is a debt. You owe it a tree, or it goes sour on you."});
+	f.Say("etta", "done:timber-debt", {"The woodcutters paid me anyway. In wood. I have twelve years of wood.", "An axe is a debt. You owe it a tree, or it goes sour on you."});
 
 	Cache(q, w, "nest-thief", here, Weapon::NestThief, "Four Stones for Four Eggs",
 		{{OnLand(228.f, 884.f), "Blue eggshell on the path, and beside it a round pebble. Swifts do not carry pebbles. More shell lies on the far side of the shrine, toward the tall roofs."},

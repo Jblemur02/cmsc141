@@ -46,7 +46,7 @@ void OneMore(QuestLog& q)
 	f.Say("agna", "chose:last-page=home", {"I am back at my own table. It is exactly as loud as I remembered. I went and sat in the shed for a while."});
 	f.Say("bo", "chose:last-page=stay", {"There is a bell in there with no tongue. They said it is mine."});
 	f.Say("bo", "chose:last-page=home", {"I breathe at home now. My mother says I do it too loudly."});
-	f.Say("sunna", "chose:last-page=stay", {"Four hundred and eleven steps to the woodpile and back. I count them so that nobody else has to."});
+	f.Say("sunna", "chose:last-page=stay", {"Three hundred and ninety steps to the woodpile and back. I count them so that nobody else has to."});
 	f.Say("sunna", "chose:last-page=home", {"I counted my children. Still three. I counted again, because I liked it."});
 	f.Say("handbell-breath", "", {"You swing it, and nothing. Behind you somebody breathes in."});
 	f.Say("porter", "done:warm-bread chose:last-page=stay", {"I carry the bread uphill now as well. It goes up warm and I come down singing. Do not tell anyone."});
@@ -82,7 +82,7 @@ void OneMore(QuestLog& q)
 void SevenCups(QuestLog& q)
 {
 	using namespace kit;
-	QuestDef d; d.id = "seven-cups"; d.name = "Seven Cups"; d.giver = "ebba"; d.region = Region::WhiteCrown; d.xp = 450; d.gift = Weapon::LostVerse;
+	QuestDef d; d.id = "seven-cups"; d.name = "Seven Cups"; d.giver = "ebba"; d.region = Region::WhiteCrown; d.xp = 250; d.gift = Weapon::LostVerse;
 	d.steps = {Wait("dark", "Wait for the night by the last stakes above Ebba's table", "night", OnLand(1531.f, -318.f), 700.f),
 		Hunt("tracks", "Follow the old footprints past the stakes. They have not filled in seven winters", {"track-1", "track-2", "track-3", "track-4"}, "borrowed-coats", "They have gone back into the snow. Go to the ring again."),
 		Carry("staff", "Carry the chime staff out of the ring and down to Ebba", {"chime-staff"}, "ebba")};
@@ -106,7 +106,7 @@ void SevenCups(QuestLog& q)
 void ThirdChimney(QuestLog& q)
 {
 	using namespace kit;
-	QuestDef d; d.id = "third-chimney"; d.name = "The Third Chimney"; d.giver = "halvard"; d.region = Region::WhiteCrown; d.xp = 350;
+	QuestDef d; d.id = "third-chimney"; d.name = "The Third Chimney"; d.giver = "halvard"; d.region = Region::WhiteCrown; d.xp = 350; d.silver = 80;
 	d.steps = {Wait("still", "Wait by the buried house behind the tea house until the wind drops", "calm", OnLand(1545.f, -262.f), 900.f),
 		Use("dig", "Dig where the snow is warm", {"warm-snow-1", "warm-snow-2", "warm-snow-3"}),
 		Clear("wolves", "The wolves have smelled a warm house. Drive them off his doorstep", "thin-wolves"),

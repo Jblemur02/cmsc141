@@ -11,7 +11,7 @@ void QuestsOchre(QuestLog& q, const World& w)
 
 	// --- Nine Drivers ----------------------------------------------------------------------------------------------------
 	{
-		QuestDef d; d.id = "nine-drivers"; d.name = "Nine Drivers"; d.kind = QuestKind::Deed; d.giver = "zeynab"; d.region = Region::OchreExpanse; d.xp = 750;
+		QuestDef d; d.id = "nine-drivers"; d.name = "Nine Drivers"; d.kind = QuestKind::Deed; d.giver = "zeynab"; d.region = Region::OchreExpanse; d.xp = 600;
 		QuestStep flint = Make("flint", Goal::Befriend, "One of them is no mule. Stand still by the pen and let the dun horse come to you"); flint.targets = {"flint"};
 		d.steps = {
 			Hunt("flags", "Read the knots in the drivers' flags, from mast to mast across the salt, and find where the nine stopped", {"driver-flag-1", "driver-flag-2", "driver-flag-3"}, "ochre-nine", "You are back among people. The carts are still out there, and so are they."),
@@ -31,7 +31,7 @@ void QuestsOchre(QuestLog& q, const World& w)
 		q.choices.push_back(c);
 	}
 	f.Ask("nine-drivers", {"Careful. That one is Harun's. He was my husband, and he was particular about his cup.",
-		"Nine drivers, eleven camels, four hundred bolts of blue. They went out on the salt in spring. Camels can be sold, and blue can be sold.",
+		"Nine drivers, thirty camels, four hundred bolts of blue. They went out on the salt in spring. Camels can be sold, and blue can be sold.",
 		"Idris says the road was lost. He is a good man, he feeds us all. But a road does not get lost. Harun knotted his flags. I taught him the knots.",
 		"One knot, look east. Two knots, look for the next. Three, stop here. The first mast stands where the hill ends. Will you go and read it?"});
 	f.Say("driver-flag-1", "", {"Two knots, pulled tight in good weather. The cloth streams south and west, over the salt, toward the next mast."});
@@ -79,7 +79,7 @@ void QuestsOchre(QuestLog& q, const World& w)
 
 	// --- The First Cart South --------------------------------------------------------------------------------------------
 	{
-		QuestDef d; d.id = "first-cart"; d.name = "The First Cart South"; d.giver = "sefu"; d.region = Region::OchreExpanse; d.xp = 500; d.when = "done:nine-drivers";
+		QuestDef d; d.id = "first-cart"; d.name = "The First Cart South"; d.giver = "sefu"; d.region = Region::OchreExpanse; d.xp = 250; d.when = "done:nine-drivers";
 		QuestStep walk = Escort("walk", "Walk beside Sefu's cart, down to the salt and past the two bends", "sefu",
 			{OnLand(-1151.5f, 3456.f), OnLand(-1163.f, 3420.f), OnLand(-1165.f, 3392.f), OnLand(-1160.f, 3364.f), OnLand(-1146.f, 3328.f), OnLand(-1130.f, 3296.f), OnLand(-1111.f, 3257.f), OnLand(-1086.f, 3207.f), OnLand(-1062.f, 3160.f)},
 			{"first-cart-1", "first-cart-2"}, "Sefu has backed the cart up to the last milestone. He is waiting there, and he is not pleased.");
@@ -101,7 +101,7 @@ void QuestsOchre(QuestLog& q, const World& w)
 
 	// --- Where the Road Stops ----------------------------------------------------------------------------------------------
 	{
-		QuestDef d; d.id = "road-end"; d.name = "Where the Road Stops"; d.giver = "halima"; d.region = Region::OchreExpanse; d.xp = 450;
+		QuestDef d; d.id = "road-end"; d.name = "Where the Road Stops"; d.giver = "halima"; d.region = Region::OchreExpanse; d.xp = 250;
 		QuestStep stop = Go("end", "Go where the three cloths point, to the place where the road stops", OnLand(-1388.f, 3422.f), 700.f);
 		d.steps = {
 			Use("cloths", "Tie her three red cloths to the masts on the far side of the road: the tall one, the split one and the one that leans", {"mast-tall", "mast-split", "mast-lean"}),
@@ -115,7 +115,7 @@ void QuestsOchre(QuestLog& q, const World& w)
 	}
 	f.Ask("road-end", {"Thirty years an outrider on this road, and always turned round at the same stone. Those were the orders. Turn round at the stone.",
 		"So I do not know where it stops. It annoys me at night. It is like a word you nearly have.",
-		"I had three red cloths. One for the tall mast, one for the split one, one for the one that leans. In a good wind they point along the road, and they point past the stone. Tie them for me."});
+		"I had three red cloths, one for each mast. In a good wind they point along the road, and they point past the stone. Tie them for me."});
 	f.Say("halima", "at:road-end=cloths", {"Two knots, and then one more. We lost a tent to two knots."});
 	f.Say("halima", "at:road-end=wind", {"Now you wait. That was most of the work, you know. The riding was only in between."});
 	f.Say("halima", "at:road-end=end", {"Past the stone? Do not tell me from here. Go and look, and then come and tell me."});
@@ -130,7 +130,7 @@ void QuestsOchre(QuestLog& q, const World& w)
 
 	// --- One for Us --------------------------------------------------------------------------------------------------------
 	{
-		QuestDef d; d.id = "one-for-us"; d.name = "One for Us"; d.giver = "maro"; d.region = Region::OchreExpanse; d.xp = 450;
+		QuestDef d; d.id = "one-for-us"; d.name = "One for Us"; d.giver = "maro"; d.region = Region::OchreExpanse; d.xp = 350;
 		d.steps = {
 			Carry("baskets", "Bring two of the baskets made of salt from the great ring to the scale. They are only salt, and one blow makes crumbs of them", {"salt-1", "salt-2"}, "salt-scale", true, "Salt again. They have stood another one where that one was."),
 			Order("scale", "Teach the scale to say forty: first the bread, then the small stone, and the big one last", {"weight-bread", "weight-small", "weight-big"}, "The needle jumps to thirty-nine and stays there, looking pleased. Take it all off."),
@@ -193,7 +193,7 @@ void QuestsOchre(QuestLog& q, const World& w)
 	f.Say("rafiq", "done:six-jars", {"You got water out of a jar in the air. My father needed a hill, a rod and most of a week.", "I have hung up six more. The donkey is already looking at the last one."});
 	f.Say("rafiq", "", {"Listen. Tock. That one is full. People buy a tick and think they have bought a tock."});
 	f.Say("kaveh", "night", {"All of this is mine. Look at it! And I cannot sell one yard of it."});
-	f.Say("kaveh", "done:three-shifts", {"They have asked for the noon shift off. I said yes. I was watching.", "I have moved my stool eleven times today. The shadow goes, I go. We are both getting on."});
+	f.Say("kaveh", "done:three-shifts", {"They have asked for the noon shift off. I said yes. I was watching.", "I have moved my stool six times today. The shadow goes, I go. We are both getting on."});
 	f.Say("kaveh", "", {"Morning shade, noon shade, and the long one. Noon costs double.", "One moment, I have to move my stool. There. Now."});
 }
 } // namespace ab

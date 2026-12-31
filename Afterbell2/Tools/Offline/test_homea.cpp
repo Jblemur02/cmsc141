@@ -294,7 +294,7 @@ void Debt(Shore& r)
 {
 	r.Fresh(r.Of("etta").pos + Vec3(-1300.f, 0.f, 0.f)); CHECK(r.Walk(r.Of("etta").pos, 20.f, 250.f)); r.Run(0.5f);
 	CHECKM(r.Told("You have not got the axe for it"), "%s", "the axe-smith does not call him");
-	r.Earn("timber-debt", Weapon::TimberDebt, "eleven years of wood", [&r]
+	r.Earn("timber-debt", Weapon::TimberDebt, "twelve years of wood", [&r]
 	{
 		CHECKM(r.Climb(OnLand(143.f, 940.f), r.Of("timber-debt-want-3").pos, 60.f), "nobody gets up the crag: %.0f %.0f %.0f", r.g.stride.pos.x / 100, r.g.stride.pos.y / 100, r.g.stride.pos.z / 100);
 		CHECKM(r.g.prompt.thing == r.world.ThingIndex("timber-debt-want-3") && r.Press(Verb::Use), "%s", "the whetstone cannot be reached from up there"); r.Run(0.3f);

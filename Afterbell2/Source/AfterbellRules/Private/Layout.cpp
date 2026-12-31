@@ -576,7 +576,7 @@ void Maker::Ash()
 	Hidden(OnLand(760.f, -946.f), "On the high road to White Crown");
 
 	Person("foreman", "Foreman Dace", 340.f, -1134.f, 4, "The furnaces will blow. Open three vents, then get my people out of the lower streets.");
-	Person("smith", "Smith Oru", 360.f, -1110.f, 3, "Three husks stole my hammer team's tools. They are camped by the ore tracks.");
+	Person("smith", "Smith Ketil", 360.f, -1110.f, 3, "Three husks stole my hammer team's tools. They are camped by the ore tracks.");
 	Person("ash-widow", "Soot-marked widow", 366.f, -1140.f, 2, "The Saint floods his own floor when the vents stay shut. Break a vent before it climbs to your knees.");
 	const float ev[4][2] = {{290.f, -1168.f}, {336.f, -1190.f}, {380.f, -1108.f}, {286.f, -1116.f}};
 	for (int i = 0; i < 4; ++i) { char id[16]; std::snprintf(id, sizeof(id), "evacuee-%d", i + 1); Thing& t = w.AddThing(ThingKind::Evacuee, id, "Trapped worker", w.building, OnLand(ev[i][0], ev[i][1]), 0.f, "Go? Go where? ...The shrine. Yes."); t.path = {OnLand(352.f, -1120.f)}; t.look = i; }

@@ -25,10 +25,12 @@ Thing Put(const std::string& id, const std::string& name, Region r, const Vec3& 
 SourceDef Begin(const char* id, Region r, Weapon prize, Found kind, const char* title) { SourceDef s; s.id = id; s.region = r; s.prize = prize; s.kind = kind; s.title = title; return s; }
 QuestDef Assign(const SourceDef& s, const std::string& giver)
 {
-	QuestDef d;
+	QuestDef d; d.xp = 100;    // the weapon is the pay. There are 57 of these, and at 300 each he would be seven levels ahead of the story
 	d.id = s.id; d.name = s.title; d.giver = giver; d.kind = QuestKind::Side; d.region = s.region; d.gift = s.prize; d.rounds = IsRanged(s.prize) ? 12 : 0;
 	return d;
 }
+/** Four ways to say it, one land after the other, so that nobody hears the same sentence twice in a day's ride. */
+const char* Turn(Region r, const char* a, const char* b, const char* c, const char* e) { const char* const way[] = {a, b, c, e}; return way[static_cast<size_t>(r) % 4]; }
 /** For the middle of a sentence. Only an article loses its capital: "the Third Bell", but Halmar. */
 std::string Low(std::string s) { for (const char* a : {"The ", "A ", "An "}) { if (s.rfind(a, 0) == 0) { s[0] = static_cast<char>(s[0] - 'A' + 'a'); } } return s; }
 std::string High(std::string s) { if (!s.empty() && s[0] >= 'a' && s[0] <= 'z') { s[0] = static_cast<char>(s[0] - 'a' + 'A'); } return s; }
@@ -61,7 +63,7 @@ void Bounty(QuestLog& q, const World& w, const char* id, Region r, Weapon prize,
 	q.folk.Say(is + "-board", "", {paper});
 	QuestDef d = Assign(s, is + "-board");
 	d.steps = {hunt};
-	d.thanks = "It stands beside the board with the paper pinned to it. The watch pays what it promises.";
+	d.thanks = Turn(r, "It stands beside the board with the paper pinned to it. The watch pays what it promises.", "Somebody has struck the notice through and left the prize under it.", "No clerk, no speech. The prize leans on the board with your notice round it.", "The board pays in kind. It is wrapped, and it is heavier than it looks.");
 	d.change = Keep(High(name) + " is dead, and the notice is down.");
 	q.defs.push_back(d); q.sources.push_back(s);
 }
@@ -90,7 +92,7 @@ void Commission(QuestLog& q, const World& w, const char* id, Region r, Weapon pr
 	d.thanks = done;
 	d.change = Keep(std::string(GetWeapon(prize).name) + ", made to measure by " + who + ".");
 	q.folk.Say(smith, "at:" + is + "=forge", {done});
-	q.folk.Ask(is, {"I could make you something. Bring me " + list + ".", "The iron is mine, and so is the work. Those three are yours to find."});
+	q.folk.Ask(is, {"I could make you something. Bring me " + list + ".", Turn(r, "The iron is mine, and so is the work. Those three are yours to find.", "I have the fire and the hours. I do not have the legs.", "No silver. Silver does not harden.", "Bring them in any order. I only need them in one.")});
 	q.defs.push_back(d); q.sources.push_back(s);
 }
 
@@ -108,17 +110,17 @@ void Cache(QuestLog& q, const World&, const char* id, Region r, Weapon prize, co
 	}
 	s.box = hunt.to = is + "-cache";
 	s.things.push_back(Put(s.box, "Open the hidden box", r, at, "case"));
-	static const char* const locks[][3] = {
-		{"low-tide", "low-tide", "Water stands over it. Come back at low tide."}, {"night", "night", "There is something here, but not by daylight. Come back at night."},
-		{"wind", "wind", "It will not give while the air is still. Wait for a gust."}, {"still", "calm", "It will not hold still in this wind. Wait until the air is calm."}};
+	const char* const locks[][3] = {
+		{"low-tide", "low-tide", "Water stands over it. Come back at low tide."}, {"night", "night", Turn(r, "There is something here, but not by daylight. Come back at night.", "By day it is a wall like any other. Come back at night.", "The light is wrong. Whoever hid it did it at night.", "Nothing to see before dark.")},
+		{"wind", "wind", Turn(r, "It will not give while the air is still. Wait for a gust.", "Something has to push from the other side. Wait for the wind.", "It hangs too heavy in still air. Wait for a gust.", "It moves with the wind or not at all.")}, {"still", "calm", Turn(r, "It will not hold still in this wind. Wait until the air is calm.", "The wind takes it out of your fingers. Wait until it drops.", "Not while it blows. Wait for calm air.", "It swings too hard to catch. Wait until the air is calm.")}};
 	bool known = when.empty();
 	for (const auto& l : locks) { if (when == l[0]) { q.folk.Lock(s.box, l[1], l[2]); known = true; } }
 	if (!known) { s.faults.push_back("no box opens with '" + when + "'"); }
 	s.rule = when;
 	QuestDef d = Assign(s, "");
 	d.steps = {hunt};
-	d.thanks = "Whoever hid it here never came back for it.";
-	d.change = "The box is empty now, and the signs lead nowhere.";
+	d.thanks = Turn(r, "Whoever hid it here never came back for it.", "It is wrapped in oilcloth. Somebody meant to come back.", "No name on it and no note. You look for both.", "It has waited long enough.");
+	d.change = Turn(r, "The box is empty now, and the signs lead nowhere.", "The signs still point, and there is nothing at the end of them.", "Somebody will follow the same signs one day and find an open box.", "The box is open. A mouse has looked into it.");
 	q.defs.push_back(d); q.sources.push_back(s);
 }
 
@@ -134,7 +136,7 @@ void Marksman(QuestLog& q, const World& w, const char* id, Region r, Weapon priz
 	QuestStep hit = Make("hit", Goal::Trial, Keep("Hit all " + n + " marks in " + time + " seconds from the stone." + more));
 	hit.targets = {s.stone};
 	d.steps = {hit};
-	d.thanks = "All of them. Take it, before I start asking how.";
+	d.thanks = Turn(r, "All of them. Take it, before I start asking how.", "I counted twice. So did you, I think.", "I have hung those up for years, and nobody ever made me take all of them down.", "Good. Now I need new marks, and you need a better excuse.");
 	d.change = Keep("The marks still hang there for " + NameOf(w, keeper) + "'s next guest.");
 	q.defs.push_back(d); q.sources.push_back(s);
 }
@@ -154,8 +156,8 @@ void RegionTrial(QuestLog& q, const World& w, const char* id, Region r, Weapon p
 	QuestStep win = Make("win", Goal::Trial, Keep(what));
 	win.targets = {s.stone};
 	d.steps = {win};
-	d.thanks = "Nobody has done that in my time. It is yours.";
-	d.change = Keep("The stone still stands, for whoever thinks he is faster.");
+	d.thanks = Turn(r, "Nobody has done that in my time. It is yours.", "I had it wrapped to be buried with me. Go on, take it.", "The sand was not through. I looked at it three times.", "So it can be done. That is almost a pity.");
+	d.change = Turn(r, "The stone still stands, for whoever thinks he is faster.", "Your time is scratched into the stone. Somebody will try to beat it.", "Children play at being you round the stone.", "The stone still asks everybody who passes.");
 	q.defs.push_back(d); q.sources.push_back(s);
 }
 } // namespace kit

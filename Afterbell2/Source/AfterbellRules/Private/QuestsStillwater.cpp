@@ -46,7 +46,7 @@ void WhoPaid(QuestLog& q)
 	first.push_back({"copyist", "at:who-paid=key", {"A clock that was paid for and never collected. I have the receipt here. I have forty of that receipt."}, {}});
 	first.push_back({"copyist", "at:who-paid=queue", {"I can write down what you tell them. I cannot tell you what to tell them."}, {}});
 	first.push_back({"copyist", "ending:none done:who-paid chose:queue=tell", {"The lamps went out over there last night, one after the other. I counted. It is a habit.", "Somebody came in to ask if his name was on a list. It was. He asked me to cross it out, and he watched me do it."}, {}});
-	first.push_back({"copyist", "ending:none done:who-paid chose:queue=call", {"I have a new list to copy. Numbers called, one each evening. I read this one.", "At that speed she is through in eleven years. I have worked it out twice. I like the hall being lit."}, {}});
+	first.push_back({"copyist", "ending:none done:who-paid chose:queue=call", {"I have a new list to copy. Numbers called, one each evening. I read this one.", "At that speed she is through in fourteen years. I have worked it out twice. I like the hall being lit."}, {}});
 	f.rules.insert(f.rules.begin(), first.begin(), first.end());
 
 	f.Once("queue-caller", "at:who-paid=caller", "caller-reads", "Four thousand one hundred and three. No? You have no number either. You have read something. It makes people walk like that.");
@@ -70,7 +70,7 @@ void WhoPaid(QuestLog& q)
 	f.Stand("queue-first", "chose:queue=tell", OnLand(-163.f, 5494.f), 0.f);
 	f.Say("queue-child", "active:who-paid chose:queue=tell", {"One moment. There are nine hundred and six boats, and I have two pockets."});
 	f.Say("queue-child", "chose:queue=tell", {"I took all my boats home. Mother says they may stay if they stay in one room.", "I let one go with the number on it. It went round the lamp twice and then it left."});
-	f.Say("queue-child", "chose:queue=call", {"I fold a boat for every number she calls. I have to fold slowly now or I get ahead of her.", "When I am called I shall be a hundred and eleven. I shall want a seat by the window."});
+	f.Say("queue-child", "chose:queue=call", {"I fold a boat for every number she calls. I have to fold slowly now or I get ahead of her.", "When I am called I shall be a hundred and four. I shall want a seat by the window."});
 	f.Say("queue-child", "", {"I was seven when I got it. I fold faster now.", "There is a grown-up in front of me who talks to his shoe."});
 	f.Stand("queue-child", "chose:queue=tell", OnLand(472.4f, 5247.f), 200.f, OnLand(466.4f, 5233.f));
 	f.Say("queue-mason", "active:who-paid chose:queue=tell", {"So. Then I could be home by Thursday. I have been saying Thursday to myself since the bell. What day is it today?"});
@@ -79,7 +79,7 @@ void WhoPaid(QuestLog& q)
 	f.Say("queue-mason", "", {"I cut stone. Here there is nothing to cut. I cut my bread very straight.", "I have a girl in the Basalt March. She was five when I sat down here. I hear that the K is giving her trouble."});
 	f.Stand("queue-mason", "chose:queue=tell", OnLand(-768.4f, 5047.f), 270.f);
 	f.Say("queue-soup", "active:who-paid chose:queue=tell", {"Nobody leaves with an empty stomach. They have waited for years, they can wait for a ladle."});
-	f.Say("queue-soup", "chose:queue=tell", {"I cooked for four thousand and eleven came. They ate until they had to sit down. Then they left, and they all said good night. Nobody ever had.", "Smaller pot. It turns out that it needed salt all along."});
+	f.Say("queue-soup", "chose:queue=tell", {"I cooked for four thousand, and sixty came. They ate until they had to sit down. Then they left, and they all said good night. Nobody ever had.", "Smaller pot. It turns out that it needed salt all along."});
 	f.Say("queue-soup", "chose:queue=call", {"Right by the doors now. I do not even have to shout. Six o'clock, and they come in order of number, the lambs.", "4,104 brought rolls. We are practically a village."});
 	f.Say("queue-soup", "", {"Eel soup. It was carp soup, but the carp got to know me.", "They never leave the line for it. I carry it to them. I have the arms of a rower."});
 	f.Stand("queue-soup", "chose:queue=call", OnLand(118.f, 5434.6f), 0.f);
@@ -94,7 +94,7 @@ void WhoPaid(QuestLog& q)
 void LostCoin(QuestLog& q)
 {
 	QuestDef d;
-	d.id = "lost-coin"; d.name = "The Coin That Comes Back"; d.giver = "strand-mender"; d.region = kHere; d.xp = 320; d.gift = Weapon::LostFare;
+	d.id = "lost-coin"; d.name = "The Coin That Comes Back"; d.giver = "strand-mender"; d.region = kHere; d.xp = 250; d.gift = Weapon::LostFare;
 	d.steps = {
 		Carry("throw", "Swim out with the coin to the lamp over the deep place, and let it go there", {"wet-coin"}, "deep-place"),
 		Wait("dawn", "Wait at the net racks of the Strandline for the morning", "dawn", OnLand(-164.f, 5476.f), 900.f),

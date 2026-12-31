@@ -31,7 +31,7 @@ void PlacesCedar(World& w)
 	s.Put(Piece::Sacks, 279.6f, 905.f, 100.f, 0.f, 0.8f, gone);
 	s.Put(Piece::LampLit, 276.f, 896.f, 0.f, 0.f, 0.5f, gone);
 	s.Person("fumi", "Fumi, who sells tea to pilgrims", OnLand(278.8f, 895.4f), 3, "Barley tea. It is mostly the kettle you are paying for.").yaw = 250.f;
-	s.Person("wada", "Wada, pilgrim", OnLand(275.2f, 902.4f), 2, "Eleven nights I have been here. I have slept through nine of them.").yaw = 300.f;
+	s.Person("wada", "Wada, pilgrim", OnLand(275.2f, 902.4f), 2, "Ten nights I have been here. I have slept through eight of them.").yaw = 300.f;
 	s.Fight("vale-shapes", "Shapes that stand and listen", 366.f, 930.f, {Foe::Veiled, Foe::Veiled}, 15.f);
 
 	// Isko's three reeds: one by the road, one on the crown of the crag, and one between the gates.

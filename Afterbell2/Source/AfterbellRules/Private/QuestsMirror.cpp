@@ -35,7 +35,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 			"The sea side takes the flame. Far out, very small, a lantern goes up and down, twice.", {LayerOf(land, 6)}, {}, {}, {}, ""};
 		q.choices.push_back(c);
 	}
-	folk.Ask("two-crews", {"I am the keeper. That is the tower. What is missing is the light. It has been missing for eleven years, and two boats have come to grief on it this month.",
+	folk.Ask("two-crews", {"I am the keeper. That is the tower. What is missing is the light. It has been missing for nine years, and two boats have come to grief on it this month.",
 		"Two crews, one village, and they do not speak. Each says the other should have carried the lantern. Bertil has my fire, Jorunn sits in the cove at the fallen light.",
 		"The wreckers took my lens apart, but nobody buys a third of a lens. The parts are still about. I can put it together. I cannot carry it.",
 		"Fetch Jorunn's crew first. The stones to her are under water most of the day. Her mate Tobin counts it, at the top of the keepers' way."});
@@ -54,11 +54,11 @@ void QuestsMirror(QuestLog& q, const World& w)
 		"If you fall with it, it breaks. If you put it down, it does not. I should not have to say this, and yet."});
 	folk.Say("tower-keeper", "at:two-crews=wreckers", {"Well, they have noticed."});
 	folk.Say("tower-keeper", "at:two-crews=dark", {"Now we wait. I am good at it. I have a watch without hands, for this sort of thing."});
-	folk.Say("tower-keeper", "at:two-crews=oil", {"One jar. I had eleven years to buy oil, and I bought a watch.", "I have kept lamps for twenty years. I have never had to choose who they are for. You are up there. You choose."});
+	folk.Say("tower-keeper", "at:two-crews=oil", {"One jar. I had nine years to buy oil, and I bought a watch.", "I have kept lamps for twenty years. I have never had to choose who they are for. You are up there. You choose."});
 	folk.Say("tower-keeper", "done:two-crews ending:keep", {"There is somebody on your mind when you look at it. Look as long as you like. It comes round."});
 	folk.Say("tower-keeper", "done:two-crews ending:take", {"You stood here last night and asked me who it was for. I said: everybody. You did not seem to think that was all of it."});
 	folk.Say("tower-keeper", "done:two-crews night", {"There. And there. And there. I have wound my watch by it.", "The old light stood with its feet in the sea, and things climbed up to it. Mine stands on grass. I have thought about that a good deal."});
-	folk.Say("tower-keeper", "done:two-crews chose:one-lamp=harbor", {"They rowed home by it, both of them, side by side. I heard them arguing all the way to the bar.", "The small Anna came in two days later at Gannet Head, eleven miles wrong. All four of them. I have bought oil."});
+	folk.Say("tower-keeper", "done:two-crews chose:one-lamp=harbor", {"They rowed home by it, both of them, side by side. I heard them arguing all the way to the bar.", "The small Anna came in two days later at Gannet Head, seven miles wrong. All four of them. I have bought oil."});
 	folk.Say("tower-keeper", "done:two-crews chose:one-lamp=sea", {"The small Anna came straight up the light like a cat up a stair. They had burned the oars to keep warm.", "The two crews sat on my grass for six more nights. They have started to finish each other's sentences. It is worse than before."});
 	folk.Say("tower-keeper", "rain", {"In rain I wind the watch twice."});
 	folk.Say("tower-keeper", "night", {"This is when it should be lit. I still get up for it."});
@@ -137,7 +137,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 		QuestDef d; d.id = "close-shave"; d.name = "A Close Shave"; d.giver = "barber"; d.region = land; d.xp = 220;
 		d.steps = {
 			Hunt("trail", "Follow what Barnabas's reflection has left behind it, from the edge of Saltglass down into the wood", {"shave-1", "shave-2", "shave-3"}, "mirror-barber", "It has gone back among the trees. It will be there when you come again."),
-			Carry("glass", "Carry the empty mirror back to Barnabas and hang it in its frame. It does not like knocks", {"barber-mirror"}, "barber-frame", true, "The glass has sprung from edge to edge. When you look again it lies where it lay, and somebody in it shakes his head."),
+			Carry("glass", "Carry the empty mirror back to Barnabas and hang it in its frame. It shows the wood behind you, and not you", {"barber-mirror"}, "barber-frame", false),
 			Talk("cut", "Let Barnabas look", "barber")};
 		d.thanks = "There I am. I had more hair in my mind. Sit down, sit down, on the house, and do not look at the floor.";
 		d.change = "Barnabas has his face back, cuts hair by the crossing in Saltglass and sells what he makes from the salt.";

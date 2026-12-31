@@ -59,14 +59,14 @@ void TwoHands(QuestLog& q)
 	f.Say("caravan-lead", "at:two-hands=timber", {"Sixty bales of thistle oil and salt cloth. Eleven families wove it. I carry it, I do not own it.", "Eskil will not say it, so I do: his people are owed that money. I just do not see why we should pay it."});
 	f.Say("caravan-lead", "chose:last-timber=goods", {"Every bale. One is a little flat. I have told it that so am I.", "I sell to the crew on credit. Otto writes it down. I have asked him not to measure it in hands."});
 	f.Say("caravan-lead", "chose:last-timber=pay", {"Eleven families, and I shall tell them it is under a hill. So I carry stone. A bale is heavier than it looks, a stone is exactly as heavy.", "The crew brought us soup on the first evening. I counted the spoons. One each, and one over."});
-	f.Say("caravan-lead", "", {"Eleven mules, sixty bales. The mules have gone home by themselves. I still count them every evening.", "We were under there when it moved. It sounds like somebody pulling out a chair."});
+	f.Say("caravan-lead", "", {"Fourteen mules, sixty bales. The mules have gone home by themselves. I still count them every evening.", "We were under there when it moved. It sounds like somebody pulling out a chair."});
 	f.Stand("caravan-lead", "chose:last-timber=goods", OnLand(-1031.8f, 4424.8f), 270.f);
 	f.Stand("caravan-lead", "chose:last-timber=pay", OnLand(-1012.f, 4642.f), 0.f, OnLand(-990.f, 4645.f));
 	q.goods.push_back({"caravan-lead", "chose:last-timber=goods", "herbs", "Thistle oil from the salt side, for cuts", 9});
 	q.goods.push_back({"caravan-lead", "chose:last-timber=goods", "salvage", "Offcuts of salt cloth, stiff as a plate", 14});
 
 	f.Say("pay-clerk", "at:two-hands=timber", {"Forty envelopes in an iron chest. I wrote the names on them, so I know who cannot spell his own.", "Ottilie's cloth belongs to people we never met. That should make it easier. It does not."});
-	f.Say("pay-clerk", "chose:last-timber=goods", {"Under eleven meters of stone. I could point to it. I do, on some evenings.", "Nobody has left. They say it is the bread. It is not the bread."});
+	f.Say("pay-clerk", "chose:last-timber=goods", {"Under nine meters of stone. I could point to it. I do, on some evenings.", "Nobody has left. They say it is the bread. It is not the bread."});
 	f.Say("pay-clerk", "chose:last-timber=pay", {"All forty, by noon. One came back to say there was a coin too many. There was not. He wanted to be asked.", "The street has lamps again. I sleep badly, with all that light, and I like it."});
 	f.Say("pay-clerk", "", {"The quarrymen's own tunnel. Dug on Sundays. It goes under the fault and comes out on the lake side.", "Winter pay is counted in autumn. By now everybody has spent it in his head."});
 	f.Stand("pay-clerk", "chose:last-timber=goods", OnLand(-1020.f, 4628.f), 270.f); f.Stand("pay-clerk", "chose:last-timber=pay", OnLand(-1024.f, 4418.4f), 90.f);
@@ -82,7 +82,7 @@ void TwoHands(QuestLog& q)
 void LastShift(QuestLog& q)
 {
 	QuestDef d;
-	d.id = "last-shift"; d.name = "The Last Shift"; d.giver = "old-liftmaster"; d.region = kHere; d.xp = 320; d.gift = Weapon::Liftmaster;
+	d.id = "last-shift"; d.name = "The Last Shift"; d.giver = "old-liftmaster"; d.region = kHere; d.xp = 250; d.gift = Weapon::Liftmaster;
 	d.steps = {
 		Use("hat", "Walk out along the arm of the great crane beside the stalls and take the flat hat off its hook", {"flat-hat"}),
 		Talk("give", "Bring Corneel his hat", "old-liftmaster"),
@@ -112,7 +112,7 @@ void LastShift(QuestLog& q)
 void NewestName(QuestLog& q)
 {
 	QuestDef d;
-	d.id = "newest-name"; d.name = "The Newest Name"; d.giver = "letter-cutter"; d.region = kHere; d.xp = 300;
+	d.id = "newest-name"; d.name = "The Newest Name"; d.giver = "letter-cutter"; d.region = kHere; d.xp = 300; d.silver = 80;
 	d.steps = {
 		Read("column", "Read the newest name in the column of those who left, across the road", {"note-basalt-anvil"}),
 		Hunt("chalk", "Follow the chalk along the road to the lake", {"chalk-1", "chalk-2", "chalk-3"}, "letter-hounds", "The hounds have gone off with nothing. They will be back round that boulder."),
@@ -150,7 +150,7 @@ void NewestName(QuestLog& q)
 void Found_(QuestLog& q, const World& w)
 {
 	Bounty(q, w, "black-glass", kHere, Weapon::BlackGlass, "The Glazier",
-		"Wanted: Brun the Glazier. Breaks windows by night, mends them by day, at double. Eleven houses. Gone west by the ramp road. Mind your boots.",
+		"Wanted: Brun the Glazier. Breaks windows by night, mends them by day, at double. Seven houses. Gone west by the ramp road. Mind your boots.",
 		OnLand(-1005.6f, 4412.f), {{OnLand(-1096.f, 4400.6f), "Black splinters, laid across the road in a neat row. Whoever steps on them is heard. The row bends off to the south, where the ramp road forks."},
 			{OnLand(-1180.f, 4414.f), "A whole pane, leaning on a stone, with the price scratched into it. It has been wiped this morning. The boots go down the slope to the south-east."}},
 		"glass-cutter", "Careful. That was a good pane. And that was also a good pane.");
