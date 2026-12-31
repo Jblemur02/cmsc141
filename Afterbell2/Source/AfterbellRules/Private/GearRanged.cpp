@@ -179,7 +179,7 @@ void Bow(Builder& b, Weapon w)
 	}
 	else if (st == Style::Shortbow) { Bind(0.52f, 2.4f, f.trim, 1.18f); Ribbon2(b, f.wrap, {0.8f, -6.f, 1.4f}, Norm(Vec3(-0.6f, -0.2f, 0.3f)), 9.f, 1.8f); }
 	else { Bind(0.44f, 2.6f, f.wrap, 1.16f); Bind(0.72f, 2.f, f.trim, 1.2f); }
-	if (Own(w, 7u) > 0.5f) { b.Ball(f.trim, {2.6f, 12.f, 0.f}, {0.9f, 1.8f, 1.2f}, 8, 6); b.Ball(f.trim, {2.6f, -12.f, 0.f}, {0.9f, 1.8f, 1.2f}, 8, 6); }
+	if (Own(w, 7u) > 0.5f) { const float on = Along(s, 12.f / s.half).x + s.thick; b.Ball(f.trim, {on, 12.f, 0.f}, {0.9f, 1.8f, 1.2f}, 8, 6); b.Ball(f.trim, {on, -12.f, 0.f}, {0.9f, 1.8f, 1.2f}, 8, 6); }
 	Skin(b, f.wrap, {{{2.f, 7.4f, 1.8f}, 0.5f, 0.7f}, {{2.f, 10.f, 1.8f}, 0.4f, 0.7f}}, up, 6, 0.8f);
 }
 

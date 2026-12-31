@@ -104,6 +104,9 @@ std::vector<RangedDef> Make()
 			d.raise = 0.42f; d.control = 0.22f; d.damage = 108.f; d.guard = 70.f; d.sway = 1.2f; d.settle = 0.95f; d.reach = 8200.f; d.report = 5600.f;
 			d.stage[0] = 0.80f; d.stage[1] = 0.65f; d.stage[2] = 0.95f; d.stage[3] = 0.55f;
 			break;
+		// Whoever throws more often throws lighter, and a disc that only dazzles is ground sharper for it.
+		case Weapon::PottersWheel: d.damage *= 0.95f; break;
+		case Weapon::SunDisk: d.damage *= 1.14f; d.armour = 0.48f; break;
 		case Weapon::RainBell: d.damage = 88.f; d.guard = 52.f; d.sway = 1.5f; d.report = 5000.f; break;
 		default: break;
 		}

@@ -30,6 +30,7 @@ struct Accent
 	float linger = 0.16f;            // seconds until it is gone
 	Shed shed = Shed::None;
 	SoundLayer impact[3];                 // sounded together. An empty one is silent
+	SoundLayer release;                   // over the string, the lock or the throw of its family when a shot leaves. Empty: nothing more
 	SoundLayer ready, off;                // the signature waits, and goes off
 	Hue glow;                        // on the blade while the signature waits
 	Habit habit;

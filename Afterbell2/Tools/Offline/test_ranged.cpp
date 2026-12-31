@@ -1,6 +1,5 @@
 // Bows, crossbows, muskets and thrown weapons: the pull, the flight, the reload, the quiet hit, the eight signatures and the soldiers who shoot back.
-#include "check.h"
-#include "sim.h"
+#include "arms.h"
 #include "ab/Json.h"
 #include "ab/Progress.h"
 #include "ab/RangedSign.h"
@@ -138,7 +137,7 @@ void Flight()
 	CHECK(near_ > 0.15f && near_ < 0.35f && far > near_ * 2.2f && lost < 0.f && yew > 0.8f);
 }
 
-void Cover()
+void CoverAsked()
 {
 	// A wall between them keeps the man whole, the reticle says so first, and the arrow waits in the wall.
 	Range r(Weapon::StreetShortbow, 10);
@@ -331,7 +330,7 @@ void Signatures()
 		return hit;
 	};
 	CHECK(Screen(Weapon::YewLongbow, 0.f, 0, 4.f) && Screen(Weapon::YewLongbow, 0.f, 1, 4.f));
-	CHECK(!Screen(Weapon::YewLongbow, 0.5f, 1, 4.f) && !Screen(Weapon::YewLongbow, 0.f, 2, 4.f) && !Screen(Weapon::YewLongbow, 0.f, 1, 80.f) && !Screen(Weapon::Updraft, 0.f, 1, 4.f));
+	CHECK(!Screen(Weapon::YewLongbow, 0.5f, 1, 4.f) && !Screen(Weapon::YewLongbow, 0.f, 2, 4.f) && !Screen(Weapon::YewLongbow, 0.f, 1, 80.f) && !Screen(Weapon::CinderKite, 0.f, 1, 4.f));
 
 	// Watch Crossbow: the bolt stays seated through a roll to the side and the aim is back at once. Backwards it falls out, and so does any other bolt.
 	const auto Roll = [](Weapon w, const Vec3& way, float* back) {
@@ -615,7 +614,7 @@ void Soldiers()
 	CHECK(std::fabs(Cut(Act::Reload) - Cut(Act::Reel) * kReloadHurt) < 0.5f);
 }
 
-void Heard()
+void HeardFar()
 {
 	// Her own musket is heard through walls and by other camps. A bow is not. What she wears makes no difference to powder.
 	const auto Fire = [](Weapon w, float away, bool wall, bool quietGear) {
@@ -755,8 +754,9 @@ void Trials()
 	}
 	{ Range r(Weapon::GateMusket); for (int i = 0; i < 2; ++i) { const int id = r.Put(Foe::Bulwark, 1000.f, 500.f * static_cast<float>(i), 180.f, 7, true); Hold(r, id, 900.f); r.d.Find(id)->guard = 140.f; r.Look(id); r.Shoot(0.85f); r.Run(0.1f); r.in.reload = true; r.Run(2.98f); } CHECKM(Best(r) == 2, "gate musket %d", Best(r)); }
 	{ Range r(Weapon::RainBell); r.d.hero.charges = 3; for (int i = 0; i < 2; ++i) { const int id = r.Put(Foe::Halberdier, 1000.f, 400.f * static_cast<float>(i), 180.f, 7, true); Hold(r, id, 110.f); r.Look(id); r.in.aim = true; r.Run(0.4f); r.in.echo = true; r.Tick(); r.Shoot(0.5f); r.Run(0.9f); r.in.reload = true; r.Run(2.9f); } CHECKM(Best(r) == 2, "rain bell %d", Best(r)); }
-	// And for all the others: three full shots in one fight, until somebody hurts her.
+	// And for one that has no art: three full shots in one fight, until somebody hurts her.
 	{
+		const Borrow plain(Weapon::Kingfisher);
 		Range r(Weapon::Kingfisher); const int id = r.Put(Foe::Halberdier, 900.f, 0.f, 180.f, 7, true); Hold(r, id, 900.f); r.Look(id);
 		r.Shoot(); r.Run(0.4f); r.Shoot(); r.Run(0.4f);
 		Strike s; s.damage = 5.f; s.reach = 300.f; r.d.Hit(s, {100.f, 0.f, 0.f}, nullptr); r.Run(0.8f);
@@ -951,7 +951,7 @@ int main()
 	Tables();
 	Pull();
 	Flight();
-	Cover();
+	CoverAsked();
 	Reload();
 	Quiet();
 	Signatures();
@@ -959,7 +959,7 @@ int main()
 	Elements();
 	Stances();
 	Soldiers();
-	Heard();
+	HeardFar();
 	Trophy();
 	Modifiers();
 	Pouch();
