@@ -390,8 +390,9 @@ void Errands()
 	int guns = 0; for (const Fighter& f : r.d.foes) { guns += f.kind == Foe::Musketeer && f.Alive() ? 1 : 0; }
 	CHECKM(guns == 2, "%d musketeers", guns);
 	CHECK(r.Clear(300.f)); r.For(1.f); Finished(r, "dry-powder");
-	CHECKM(g.prog.Owns(Weapon::RoadCarbine) && r.Of(Ammo::Shot) == 10, "%d rounds", r.Of(Ammo::Shot));
-	CHECK(Reload(r) && g.prog.Owns(Weapon::RoadCarbine));
+	// The Road Carbine itself hangs under a cart in the Ochre Expanse, and test_south fetches it there. She pays in shot.
+	CHECKM(!g.prog.Owns(Weapon::RoadCarbine) && r.Of(Ammo::Shot) == 10, "%d rounds", r.Of(Ammo::Shot));
+	CHECK(Reload(r) && g.quests.Done("dry-powder") && r.Of(Ammo::Shot) == 10);
 
 	// What she sells: shot by the lot, and one Gate Musket. Prices are asked for what still fits.
 	CHECK(Stall("gunsmith"));

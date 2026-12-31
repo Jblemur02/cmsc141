@@ -130,6 +130,7 @@ void Game::Gifts()
 		if (d && d->gift != Weapon::Count) { Hand(d->gift, d->rounds, d->thanks.c_str()); }
 		// The gunsmith does not make her ask twice.
 		if (id == "leaking-kettle") { quests.Start("dry-powder"); }
+		if (id == "dry-powder") { duel.Fill(Ammo::Shot, 10); }
 	}
 }
 

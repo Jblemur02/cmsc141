@@ -1,4 +1,4 @@
-#include "QuestKit.h"
+#include "SourceKit.h"
 
 // The Ochre Expanse: "Nine Drivers", its errands and its people. What stands for it in the world is in PlacesOchre.cpp.
 namespace ab
@@ -8,7 +8,6 @@ void QuestsOchre(QuestLog& q, const World& w)
 	using namespace kit;
 	const auto L = [](int k) { return LayerOf(Region::OchreExpanse, k); };
 	FolkBook& f = q.folk;
-	(void)w;
 
 	// --- Nine Drivers ----------------------------------------------------------------------------------------------------
 	{
@@ -155,5 +154,44 @@ void QuestsOchre(QuestLog& q, const World& w)
 	f.Say("weight-small", "", {"Thirty-nine. The needle opens one eye."});
 	f.Say("weight-big", "", {"Forty."});
 	q.goods.push_back({"maro", "done:one-for-us", "salvage", "A basket made of salt, handle included", 22});
+
+	// --- What can be earned here besides ---------------------------------------------------------------------------------
+	constexpr Region here = Region::OchreExpanse;
+	Bounty(q, w, "grey-pack", here, Weapon::DuneWolf, "She Only Has to Whistle",
+		"Wanted: Basma of the Grey Pack. She whistles, and your goats go with her. Last bell heard west of the pan, where the salt meets the dunes. Stop your ears.",
+		OnLand(-1147.f, 3468.f),
+		{{OnLand(-1290.f, 3060.f), "A goat's bell with the tongue taken out. Hounds went by on both sides of it, in step. South, into the dunes."},
+			{OnLand(-1370.f, 3030.f), "A whistle, bitten through. Somebody practiced until it broke. The tracks go over the next ridges, south and a little east."}},
+		"ochre-wolf", "You do not hear it? They all hear it. Then we shall have to do this the other way.");
+	f.Ask("left-step", {"I can make you a shield that stands a step to the left of you. It is not magic, it is polish.",
+		"A serving tray, a bag of clear sand and a driver's brass bell. The tray went out past the last tents with a picnic. The sand is over the road from Halima.",
+		"The bell is down on the pan, with some people who did not pay for it. Ask nicely, or do not ask."});
+	Commission(q, w, "left-step", here, Weapon::BrassMirage, "A Step to the Left", "smith-ochre",
+		{{"a serving tray", OnLand(-1062.f, 3526.f), "lies"}, {"clear sand", OnLand(-1232.f, 3560.f), "dig"}, {"a driver's brass bell", OnLand(-1196.f, 3116.5f), "guarded:ochre-brass"}},
+		"Tray, sand, bell. It was a tray. Now it is an argument. Hold it up to the sun and step to the left.");
+	Cache(q, w, "sandglass", here, Weapon::Sandglass, "When Nothing Moves",
+		{{OnLand(-1174.f, 3404.f), "An hourglass, scratched into the milestone. The sand in it runs sideways, to the south, off the road."},
+			{OnLand(-1250.f, 3392.f), "The hourglass again, lying down. It points back up the hill, at the rock behind the trial stone. Under it: WHEN NOTHING MOVES."}},
+		OnLand(-1204.f, 3444.f), "still");
+	f.Ask("six-jars", {"Water. I carry it up, they drink it, I carry it up again. It is excellent exercise for the donkey.",
+		"Six jars hang out there, all cracked. Hole every one of them from the stone, in this wind, and you get what my father used to open wells with.",
+		"One of them swings. That is the donkey's fault."});
+	Marksman(q, w, "six-jars", here, Weapon::Oasis, "Six Cracked Jars", "rafiq", OnLand(-1110.f, 3436.f),
+		{{OnLand(-1116.f, 3424.f) + Vec3(0.f, 0.f, 170.f), {}, 0.f, 0}, {OnLand(-1106.f, 3420.f) + Vec3(0.f, 0.f, 210.f), {}, 0.f, 0}, {OnLand(-1112.f, 3414.f) + Vec3(0.f, 0.f, 260.f), {}, 0.f, 0}, {OnLand(-1102.f, 3412.f) + Vec3(0.f, 0.f, 160.f), {}, 0.f, 0},
+			{OnLand(-1120.f, 3411.f) + Vec3(0.f, 0.f, 220.f), {}, 0.f, 0}, {OnLand(-1110.f, 3404.f) + Vec3(0.f, 0.f, 300.f), Vec3(300.f, 0.f, 0.f), 5.f, 0}},
+		60.f, "wind");
+	f.Ask("three-shifts", {"I rent out shade. Morning shade, noon shade, and the long one. Noon costs double, and the long one comes with a story.",
+		"My three shifts say they could stand in the sun and beat anybody I sent them. I would like to see that, from in here.",
+		"Step up to the stone when you are ready. I shall hold your hat."});
+	RegionTrial(q, w, "three-shifts", here, Weapon::ShadeSeeker, "Three Shifts of Shade", "kaveh", TrialKind::Fight, {OnLand(-1070.f, 3514.f)}, "ochre-ring", 150.f);
+	f.Say("smith-ochre", "done:left-step", {"Somebody came in and thanked me for the shield. I was over there, by the anvil.", "They have had to eat their picnics off a plate since. I am told it is not the same."});
+	f.Say("smith-ochre", "", {"Brass, mostly. Iron gets thirsty out here. Bring silver and salvage."});
+	f.Say("rafiq", "night", {"I tap them all again before I sleep. Tock, tock, tock. Then I sleep. If one says tick, I get up."});
+	f.Say("rafiq", "rain", {"This is terrible. It is falling out of the sky, and they are drinking it for nothing."});
+	f.Say("rafiq", "done:six-jars", {"You got water out of a jar in the air. My father needed a hill, a rod and most of a week.", "I have hung up six more. The donkey is already looking at the last one."});
+	f.Say("rafiq", "", {"Listen. Tock. That one is full. People buy a tick and think they have bought a tock."});
+	f.Say("kaveh", "night", {"All of this is mine. Look at it! And I cannot sell one yard of it."});
+	f.Say("kaveh", "done:three-shifts", {"They have asked for the noon shift off. I said yes. I was watching.", "I have moved my stool eleven times today. The shadow goes, I go. We are both getting on."});
+	f.Say("kaveh", "", {"Morning shade, noon shade, and the long one. Noon costs double.", "One moment, I have to move my stool. There. Now."});
 }
 } // namespace ab

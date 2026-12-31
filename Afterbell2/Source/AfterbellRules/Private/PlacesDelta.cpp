@@ -43,10 +43,10 @@ void PlacesDelta(World& w)
 			Item(east ? "gate-wheel-east" : "gate-wheel-west", east ? "The market wheel" : "The terrace wheel", at, 0.f, "table", 250.f);
 		}
 		// A plank from the western bank to the walk, for whoever comes up from the towpath.
-		{ const Vec3 a = s.On(253.6f, 3195.2f, -0.2f), b(259.f * kM, 3190.2f * kM, 1294.f), d = Norm(b - a); s.PutAt(Piece::Boardwalk, Mix(a, b, 0.5f), DirYaw(d), {Len(b - a) / 800.f, 0.6f, 0.35f}); }
-		// The bank is steep, and a trodden path with two lanterns shows where it can be climbed.
-		for (const Vec3& g : {Vec3(256.8f, 3180.f, 0.f), Vec3(254.6f, 3181.6f, 0.f), Vec3(253.2f, 3184.2f, 0.f), Vec3(253.f, 3187.f, 0.f), Vec3(253.f, 3189.8f, 0.f), Vec3(253.f, 3192.6f, 0.f)}) { s.Put(Piece::Gravel, g.x, g.y, g.y * 40.f, 0.02f, 1.1f); }
-		s.Put(Piece::LanternPost, 252.f, 3183.f, 0.f); s.Put(Piece::LanternPost, 251.6f, 3192.4f, 0.f);
+		{ const Vec3 a = s.On(253.6f, 3195.2f, -0.2f), b(259.f * kM, 3190.2f * kM, 1294.f), d = Norm(b - a); s.PutAt(Piece::Boardwalk, Mix(a, b, 0.5f), DirYaw(d), {Len(b - a) / 800.f, 0.9f, 0.35f}); }
+		// The bank is steep, so there are three flights of steps from the end of the towpath, with a lantern at the bottom and one at the top.
+		for (int k = 0; k < 3; ++k) { s.PutAt(Piece::Stairs, Vec3(253.f * kM, (3174.6f + 6.47f * (static_cast<float>(k) + 0.5f)) * kM, 315.f + 337.f * static_cast<float>(k)), 90.f, {6.47f / 8.f, 0.45f, 3.37f / 4.04f}); }
+		s.Put(Piece::LanternPost, 250.6f, 3174.f, 0.f); s.Put(Piece::LanternPost, 250.8f, 3193.4f, 0.f);
 		Thing& boy = s.Person("sluice-boy", "Teun, gate boy", s.On(293.4f, 3210.f), 5, "Four fathoms and a hand. I shout it every hour. Nobody has ever written it down.");
 		boy.yaw = 200.f;
 		// Whoever sold the river lived beside it, and not badly.
@@ -102,6 +102,11 @@ void PlacesDelta(World& w)
 	s.Fight("delta-poacher", "Marten, poacher", 156.f, 2996.f, {Foe::Halberdier, Foe::Hound, Foe::Slinger}, 13.f);
 	s.Put(Piece::Tent, 150.f, 3003.f, 120.f, 0.f, 0.5f); s.Put(Piece::NetRack, 160.f, 3003.f, 20.f); s.Put(Piece::Brazier, 154.f, 2999.f, 0.f, 0.f, 0.5f);
 	Here("fenna", "Fenna, float maker", 173.f, 2844.5f, 20.f, 3, "I carve floats. The kingfisher sits on them and thinks he has caught something.");
-	Here("joss", "Joss of the near bank", 203.6f, 2847.f, 200.f, 2, "My brother lives over there. We have not spoken since he moved, and we shout about it every day.");
+// Two brothers, one river, and a beam between them that carries one man at a time.
+	Here("joss", "Joss of the near bank", 204.5f, 2959.f, 200.f, 2, "He is saying that it is my fault. Can you hear him? He is saying it very clearly.");
+	Here("tibor", "Tibor of the far bank", 163.f, 2972.f, 20.f, 2, "I am not talking to him. Tell him that. Tell him loudly.");
+	s.Put(Piece::NetRack, 161.f, 2991.6f, 60.f);
+	// A boundary stone at the foot of the terraces, with something scratched into it.
+	s.Put(Piece::FieldStone, 323.f, 3125.f, 30.f, 0.f, 0.8f);
 }
 } // namespace ab

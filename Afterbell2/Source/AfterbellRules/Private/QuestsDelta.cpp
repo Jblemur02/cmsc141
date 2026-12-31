@@ -1,4 +1,4 @@
-#include "QuestKit.h"
+#include "SourceKit.h"
 
 // The Reed Delta: "Water for the Market", its errands and its people. What stands for it in the world is in PlacesDelta.cpp.
 namespace ab
@@ -15,7 +15,7 @@ void QuestsDelta(QuestLog& q, const World& w)
 		QuestDef d; d.id = "delta-water"; d.name = "Water for the Market"; d.kind = QuestKind::Deed; d.giver = "miller"; d.region = Region::ReedDelta; d.xp = 700;
 		d.steps = {
 			Go("raft", "Step onto a lantern raft at the quay and ride it over three weirs to the sluice", Pos("gate-wheel-low"), 900.f),
-			Use("wheels", "Free the three gate wheels: one on the towpath, two on the walk above the gates", {"gate-wheel-low", "gate-wheel-west", "gate-wheel-east"}),
+			Use("wheels", "Free the three gate wheels: one on the towpath, two up the steps on the walk above the gates", {"gate-wheel-low", "gate-wheel-west", "gate-wheel-east"}),
 			Defend("hold", "The men who sell the river have heard the wheels. Hold the sluice head and keep the gate boy on his feet", OnLand(296.f, 3213.f), 1500.f,
 				{{Foe::Watchman, Foe::Slinger}, {Foe::Hound, Foe::Hound, Foe::Watchman}, {Foe::Halberdier, Foe::Slinger, Foe::Watchman}}, "sluice-boy", "The sluice is theirs again for now. Go back up and hold it from there."),
 			Decide("which", "Two gates can hold, not three. Turn the market wheel or the terrace wheel", "delta-gates"),
@@ -42,11 +42,11 @@ void QuestsDelta(QuestLog& q, const World& w)
 	f.Say("miller", "at:delta-water=home chose:delta-gates=market", {"The market. My wife will be pleased. My brother has a terrace, and he will not. Here, listen: it turns."});
 	f.Say("miller", "at:delta-water=home chose:delta-gates=terraces", {"The terraces. There will be flour next year, and somebody to grind it for. No lamps, then. Well. Listen: it turns."});
 	f.Say("miller", "done:delta-water ending:take", {"Did you want something ground? I have the oddest feeling that you never pay, and that it is right."});
-	f.Say("miller", "chose:delta-gates=market done:delta-sandals", {"Twelve left sandals on the paddles, and it runs like butter. I have stopped asking.", "My brother sent me a dry stalk in the post. No letter. I put it on the shelf."});
+	f.Say("miller", "chose:delta-gates=market done:delta-sandals", {"Twelve left sandals on the paddles, and it runs like butter. I have stopped asking.", "My brother sent me a dry stalk. No letter. I put it on the shelf."});
 	f.Say("miller", "chose:delta-gates=terraces done:delta-sandals", {"Twelve left sandals on the paddles, and it runs like butter. I have stopped asking.", "My wife counts the lamps from the window at night. There is one. It is ours."});
 	f.Say("miller", "night", {"The wheel does not sleep, so I do not either. We take turns pretending."});
-	f.Say("miller", "chose:delta-gates=market", {"I can count nineteen lamps from the yard. Twenty, with the moon.", "My brother sent me a dry stalk in the post. No letter. I put it on the shelf."});
-	f.Say("miller", "chose:delta-gates=terraces", {"Ama bowed to me on the road. She has not done that since I was christened.", "My wife counts the lamps from the window at night. There is one. It is ours."});
+	f.Say("miller", "chose:delta-gates=market", {"I can count nineteen lamps from the yard. Twenty, with the moon.", "My brother sent me a dry stalk. No letter. I put it on the shelf."});
+	f.Say("miller", "chose:delta-gates=terraces", {"Ama bowed to me on the road. She has not done that since I was as high as a sack.", "My wife counts the lamps from the window at night. There is one. It is ours."});
 	f.Lock("source-water", "done:delta-water", "The race is dry. Nothing runs here while the gates are down");
 	f.Sound("done:delta-water", Pos("source-water"), "winch", 7.f, 2600.f);
 
@@ -104,7 +104,7 @@ void QuestsDelta(QuestLog& q, const World& w)
 	f.Say("mill-girl", "at:delta-sandals=trail", {"Never walked in? Then he does not lose them. He sends them. Look up the bank."});
 	f.Say("mill-girl", "at:delta-sandals=night", {"Nothing comes down by day. I watched. I counted nine ducks and a hat."});
 	f.Say("mill-girl", "past:delta-sandals=ask !done:delta-sandals", {"He only has the one foot? And it never crossed his mind to say so? Bring me the lot. I have an idea."});
-	f.Say("mill-girl", "done:delta-sandals", {"Straw on the paddles, sole side out. It grips, and it does not squeak. Tell him they are walking at last. They walk all day.", "The boss thinks he fixed it. I let him.", "Basko came to look. He counted the turns and laughed until he had to sit down."});
+	f.Say("mill-girl", "done:delta-sandals", {"Straw on the paddles, sole side out. It grips, and it does not squeak. Tell him they are walking at last. They walk all day.", "Doro thinks he fixed it. I let him.", "Basko came to look. He counted the turns and laughed until he had to sit down."});
 	f.Say("mill-girl", "", {"Do not lean on that. It is wet, or it is oil."});
 	f.Say("sandal-wheel", "", {"Straw, a grown man's size, left foot. The sole is clean. Nobody has ever stood in it."});
 	f.Say("sandal-1", "", {"Left. Dry on top, so it has not been in the water long. Somebody has tied the straps in a neat bow."});
@@ -150,5 +150,46 @@ void QuestsDelta(QuestLog& q, const World& w)
 	f.Say("heron-ghost", "at:delta-paces=board", {"It lies in the channel, face down. I can lift clay. I have never been able to lift that.", "They bill us every spring. I am so glad that they do."});
 	f.Say("heron-ghost", "at:delta-paces=book", {"It hangs straight. My wife would say that it does not. It does."});
 	f.Say("heron-ghost", "", {"Mind the soft place. I have nearly done.", "Forty paces. You get to know them. That one there is shy."});
+
+	// --- What can be earned here besides ---------------------------------------------------------------------------------
+	constexpr Region here = Region::ReedDelta;
+	Bounty(q, w, "weir-teeth", here, Weapon::TeethOfTheWeir, "Only the Livers",
+		"Wanted: Marten the Poacher. Opens other people's traps, takes the livers and leaves the eels. Last seen at the first weir upstream. Bring his trident, or bring him.",
+		OnLand(204.f, 2879.f),
+		{{OnLand(198.f, 2965.f), "An eel trap, slit from end to end. Bare feet went out along the beam of the weir, and a dog's beside them. They did not come back."},
+			{OnLand(166.f, 2978.f), "The feet again, and a trail of scales. They turn upstream through the reeds, toward the smoke."}},
+		"delta-poacher", "You came about the eels? Take the eels. I have never touched an eel, only the livers.");
+	f.Ask("rainsong", {"Everybody wants a blade. I want to make something that is of some use in the rain.",
+		"Black reed for the ribs, the silk of a kite, and a brass pin out of the river mud. The kite is on the roof of the hall. It has been up there since the wedding."});
+	Commission(q, w, "rainsong", here, Weapon::Rainsong, "Something for the Rain", "smith-delta",
+		{{"black reed for the ribs", OnLand(226.f, 2960.f), "cut"}, {"the silk of a kite", Vec3(224.f, 2914.f, 10.78f) * kM, "climb"}, {"a brass pin", OnLand(200.f, 2991.f), "dig"}},
+		"Reed, silk, and a pin to keep the two of them together. Open it in the rain. Not at me.");
+	Cache(q, w, "rice-knife", here, Weapon::RiceKnife, "After the Last Hen",
+		{{OnLand(324.f, 3126.f), "A sickle, cut into the boundary stone. The blade points up the terraces. Under it: AFTER THE LAST HEN."},
+			{OnLand(354.f, 3146.f), "The sickle again, and three small owls. The handle points uphill, at the tallest grass."}},
+		OnLand(366.f, 3154.f), "night");
+	f.Ask("sleeping-bird", {"Floats. Cork, a quill, and two coats of red. I have hung six over the water, and one of them swings.",
+		"There is a kingfisher asleep under the quay. Shoot at whatever you like, but no gun, and do not splash about. He has had a difficult year."});
+	Marksman(q, w, "sleeping-bird", here, Weapon::Kingfisher, "Do Not Wake the Bird", "fenna", OnLand(173.f, 2834.f),
+		{{Vec3(186.f, 2822.f, 1.7f) * kM, {}, 0.f, 0}, {Vec3(192.f, 2830.f, 1.4f) * kM, {}, 0.f, 0}, {Vec3(198.f, 2837.f, 2.2f) * kM, {}, 0.f, 0}, {Vec3(184.f, 2836.f, 1.3f) * kM, {}, 0.f, 0},
+			{Vec3(203.f, 2826.f, 2.6f) * kM, {}, 0.f, 0}, {Vec3(196.f, 2818.f, 2.f) * kM, Vec3(0.f, 3.f, 0.f) * kM, 5.f, 0}},
+		60.f, "silent");
+	f.Ask("both-banks", {"My brother lives over there. We have not spoken since he moved. We shout about it every day.",
+		"I say nobody can run over the beam, round his net pole and back before I have finished shouting. He says so too. It is the only thing we agree on.",
+		"If you do it, you get the clubs. One is his and one is mine. We stopped trusting each other with both."});
+	RegionTrial(q, w, "both-banks", here, Weapon::TwinBanks, "Both Banks", "joss", TrialKind::Race,
+		{OnLand(201.f, 2961.f), Vec3(191.f, 2965.5f, 1.05f) * kM, Vec3(171.f, 2974.5f, 1.05f) * kM, OnLand(160.f, 2990.f), Vec3(171.f, 2974.5f, 1.05f) * kM, Vec3(191.f, 2965.5f, 1.05f) * kM, OnLand(206.f, 2952.f)}, "", 60.f);
+	f.Say("smith-delta", "done:rainsong rain", {"Is it open? Good. Listen to it. I got one of the ribs a little wrong, and I would not change it now."});
+	f.Say("smith-delta", "done:rainsong", {"Boat nails again. A whole box of them. You have spoiled me for boat nails.", "I used to think the wedding was a waste of a good kite."});
+	f.Say("smith-delta", "", {"Boat nails, eel hooks, and now and then something with a temper. Bring silver and salvage."});
+	f.Say("fenna", "night", {"He sleeps with his beak on his chest. I know people who do that. They are less blue."});
+	f.Say("fenna", "done:sleeping-bird", {"He took a fish off the third float this morning. Afterwards he looked at the float for a long time.", "He is awake. He is not pleased about it, but it was not you."});
+	f.Say("fenna", "", {"I carve floats. The kingfisher sits on them and thinks he has caught something."});
+	f.Say("joss", "night", {"We stop when it gets dark. Shouting at night is rude."});
+	f.Say("joss", "done:both-banks", {"He shouted something when you came back over the beam. I think it was a compliment. I have shouted it back to him.", "He says your left foot was wet. He has always been like that."});
+	f.Say("joss", "", {"He is saying that it is my fault. Can you hear him? He is saying it very clearly."});
+	f.Say("tibor", "night", {"His lamp is still on. He forgets it. I used to put it out for him."});
+	f.Say("tibor", "done:both-banks", {"I saw it. Over, round and back. I had only got as far as his soup. I had a great deal more to say about his soup."});
+	f.Say("tibor", "", {"I am not talking to him. Tell him that. Tell him loudly."});
 }
 } // namespace ab

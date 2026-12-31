@@ -1,5 +1,5 @@
 // The quests of the Reed Delta and the Ochre Expanse, played with the player's keys: every step, both sides of each decision, a death and a reload in the middle, and what is there afterwards.
-// parts: market terraces sandals paces widow elder cart roadend basket
+// parts: market terraces sandals paces widow elder cart roadend basket hunts smiths boxes marks trials
 #include "ab/Cast.h"
 #include "chapter.h"
 #include <cstring>
@@ -12,11 +12,11 @@ namespace
 struct South : Chapter
 {
 	/** Asks somebody for his errand, one press for each thing he has to say. */
-	bool Ask(const char* who, const char* quest)
+	bool Ask(const char* who, const char* quest, int least = 3)
 	{
 		CHECKM(Shown(who), "%s is not there", who);
 		int lines = 0; for (; lines < 6 && !g.quests.State(quest); ++lines) { if (!Touch(who, Verb::Talk)) { return false; } Run(0.2f); }
-		CHECKM(lines >= 3 && g.quests.Active(quest), "%s gives %s after %d lines", who, quest, lines);
+		CHECKM(lines >= least && g.quests.Active(quest), "%s gives %s after %d lines", who, quest, lines);
 		g.prog.tracked = quest;
 		return g.quests.Active(quest);
 	}
@@ -30,6 +30,20 @@ struct South : Chapter
 			const Game::Car& car = g.cars[static_cast<size_t>(on)]; const Vec3 way = Norm(Flat(car.vel), {1.f, 0.f, 0.f});
 			const float ahead = Dot(off, way);
 			if (ahead < 120.f && ahead > -200.f) { p.move = Norm(off); p.jump = p.jumpHeld = Dist2D(g.stride.pos, car.pos) > 90.f; }
+			Tick(p);
+		}
+		return false;
+	}
+	/** In a straight line, over whatever stands on the beam, and out of the water again if he falls in. */
+	bool Dash(const Vec3& to, float seconds, float near_, float pace = 1.f)
+	{
+		for (float t = 0.f; t < seconds; t += 1.f / 60.f)
+		{
+			const Vec3 off = Flat(to - g.stride.pos), way = Norm(off);
+			if (Len(off) < near_ && std::fabs(g.stride.pos.z - to.z) < 200.f) { return true; }
+			Pad p; p.move = way * pace; p.sprint = pace >= 1.f;
+			for (const Placement& i : world.items) { if (i.piece == Piece::Lamp && Dist(i.pos, g.stride.pos) < 210.f && Dot(Flat(i.pos - g.stride.pos), way) > 0.f) { p.jump = g.stride.grounded; p.jumpHeld = true; } }
+			if (g.stride.gait == Gait::Swim) { p.jump = p.jumpHeld = true; }
 			Tick(p);
 		}
 		return false;
@@ -104,7 +118,7 @@ void Gates(South& r, int side)
 	CHECK(r.Touch("gate-wheel-east", Verb::Use)); r.Run(0.5f); std::printf("  from the raft to the wheels %.0f s\n", r.time - t0);
 	CHECK(r.At("delta-water") == "hold" && r.Reload());
 	// They come, he is beaten in the second wave, and the first one stays won.
-	const auto Wave = [&](int n) { for (int i = 0; i < 60 * 120 && r.Got("delta-water") < n && r.At("delta-water") == "hold"; ++i) { if (g.duel.foes.empty()) { r.Tick(); } else { r.Weaken(); r.Fight(); } } return r.Got("delta-water") >= n || r.At("delta-water") != "hold"; };
+	const auto Wave = [&](int n) { return r.Stand(OnLand(296.f, 3213.f), 120.f, [&] { return r.Got("delta-water") >= n || r.At("delta-water") != "hold"; }); };
 	r.Near(r.Pos("sluice-boy"), 300.f); r.Run(2.f); CHECKM(Wave(1), "the first wave: %zu there", g.duel.foes.size());
 	r.Run(5.f); CHECKM(!g.duel.foes.empty() && r.Die("delta-water"), "%d waves kept", r.Got("delta-water"));
 	r.Near(r.Pos("sluice-boy"), 300.f); CHECK(Wave(2) && r.Reload()); r.Near(r.Pos("sluice-boy"), 300.f); CHECK(Wave(3)); r.Run(1.f);
@@ -223,7 +237,7 @@ void Ledger(South& r, int side)
 	// The book in his hands, two people, and nobody else to ask.
 	CHECK(!r.Touch(who[side], Verb::Decide)); CHECK(r.Touch("drivers-ledger", Verb::Lift) && r.Die(q) && g.quests.hands.empty() && r.Touch("drivers-ledger", Verb::Lift));
 	CHECK(r.Go(OnLand(-1196.f, 3374.f), 20.f) && g.quests.hands == "drivers-ledger");
-	r.Teleport(r.Pos("zeynab") + Vec3(-700.f, 500.f, 0.f)); r.Run(0.3f); CHECK(r.Walk(r.Pos(who[side]), 40.f, 170.f) && r.Press(Verb::Decide) && g.asking.side == side); g.Answer(false); r.Run(0.2f); CHECK(g.quests.Chosen("ochre-ledger").empty() && g.quests.hands == "drivers-ledger");
+	r.Teleport(r.Pos("zeynab") + Vec3(-700.f, 500.f, 0.f)); r.Run(0.3f); CHECKM(r.Walk(r.Pos(who[side]), 40.f, 90.f) && r.Press(Verb::Decide) && g.asking.side == side, "at %.1f %.1f with '%s' it says '%s' of %s", g.stride.pos.x / 100, g.stride.pos.y / 100, g.quests.hands.c_str(), g.prompt.text.c_str(), g.prompt.thing >= 0 ? r.world.things[static_cast<size_t>(g.prompt.thing)].id.c_str() : "-"); g.Answer(false); r.Run(0.2f); CHECK(g.quests.Chosen("ochre-ledger").empty() && g.quests.hands == "drivers-ledger");
 	CHECK(r.Press(Verb::Decide)); g.Answer(true); r.Run(0.6f); CHECK(g.quests.Chosen("ochre-ledger") == id[side] && g.quests.Done(q) && r.Crash() && g.quests.Chosen("ochre-ledger") == id[side] && g.quests.hands.empty() && r.Reload());
 	// What stays.
 	CHECK(!r.On(L(0)) && !r.On(L(1)) && r.On(L(4)) == (side == 0) && r.On(L(5)) == (side == 1));
@@ -304,13 +318,107 @@ void Basket(South& r)
 	{ bool open = false; for (const Stop& s : g.Stops()) { open = open || std::string(s.id) == "rakers-rest"; } CHECK(open); }
 	CHECK(r.Sells("maro", "basket made of salt") && r.Tells("maro", "A lamp!"));
 }
+
+// ---- The other ways to a weapon --------------------------------------------------------------------------------------
+
+/** It is his, it stays his, and a second look pays nothing. */
+void Won(South& r, const char* q, Weapon w)
+{
+	CHECKM(r.g.quests.Done(q) && r.g.prog.Owns(w) && r.Told(std::string(GetWeapon(w).name) + " is yours"), "%s: %s is not his, he is at %s", q, GetWeapon(w).name, r.At(q).c_str());
+	CHECKM(r.Reload() && r.g.prog.Owns(w) && r.g.quests.Done(q), "%s is lost by a reload", GetWeapon(w).name);
+}
+
+/** The paper, the signs one after another, and the end of whoever is on the paper. He is beaten once on the way. */
+void Hunted(South& r, const std::string& q, Weapon w, const char* first, const char* second, const char* twist)
+{
+	Game& g = r.g;
+	r.Fresh(r.Pos((q + "-board").c_str()) + Vec3(0.f, 200.f, 0.f)); r.said.clear();
+	CHECK(!g.quests.State(q) && r.Touch(q + "-board", Verb::Use)); r.Run(0.3f); CHECK(g.quests.Active(q) && r.Told("Wanted: ") && r.Marked(q));
+	CHECK(r.Touch(q + "-sign-1", Verb::Use) && r.Told(first)); r.Run(0.3f); CHECK(r.Got(q) == 1 && r.Reload() && r.Got(q) == 1 && r.Die(q.c_str()));
+	CHECK(g.quests.Line(q).find(first) != std::string::npos);
+	CHECK(r.Touch(q + "-sign-2", Verb::Use) && r.Told(second)); r.Run(0.3f);
+	const SourceDef* s = nullptr; for (const SourceDef& o : g.quests.sources) { if (o.id == q) { s = &o; } } CHECK(s != nullptr); if (!s) { return; }
+	for (const Encounter& e : r.world.encounters)
+	{
+		if (e.id != s->encounter) { continue; }
+		r.Near(e.pos, e.radius + 900.f); r.Run(1.f); CHECKM(r.Out(e.id) == static_cast<int>(e.foes.size()), "%d of them are there", r.Out(e.id));
+		r.Go(e.pos, 20.f, [&] { return r.Told(twist); }); CHECKM(r.Told(twist), "%s: nobody says anything", q.c_str()); CHECK(r.Die(q.c_str()));
+	}
+	CHECK(r.Play(q)); Won(r, q.c_str(), w);
+}
+void Hunts(South& r)
+{
+	Hunted(r, "weir-teeth", Weapon::TeethOfTheWeir, "along the beam of the weir", "toward the smoke", "only the livers");
+	// Over the beam on foot, as the trail goes.
+	r.Teleport(OnLand(198.f, 2962.f)); r.Run(0.5f);
+	for (const Vec3& p : {Vec3(193.f, 2964.7f, 1.1f), Vec3(181.f, 2970.f, 1.1f), Vec3(169.f, 2975.3f, 1.1f), Vec3(166.f, 2978.f, 1.4f)}) { CHECKM(r.Dash(p * kM, 20.f, 30.f, 0.45f), "on the beam he gets to %.1f %.1f %.1f", r.g.stride.pos.x / 100, r.g.stride.pos.y / 100, r.g.stride.pos.z / 100); }
+	Hunted(r, "grey-pack", Weapon::DuneWolf, "South, into the dunes", "a little east", "do this the other way");
+}
+
+void Smiths(South& r)
+{
+	Game& g = r.g;
+	r.Fresh(r.Pos("smith-delta") + Vec3(200.f, 200.f, 0.f)); r.said.clear();
+	CHECK(!r.Shown("rainsong-want-1") && r.Ask("smith-delta", "rainsong", 2) && r.Told("since the wedding") && g.quests.Markers("rainsong").size() == 3);
+	CHECK(r.Touch("rainsong-want-1", Verb::Use)); r.Run(0.3f); CHECK(r.Got("rainsong") == 1 && r.Reload() && r.Got("rainsong") == 1 && !r.Shown("rainsong-want-1") && r.Die("rainsong"));
+	// The kite is on the roof, and only somebody who is on the roof can take it.
+	r.Teleport(OnLand(224.f, 2895.f)); r.Run(0.3f); CHECK(g.prompt.verb != Verb::Use);
+	CHECK(r.Play("rainsong") && r.Told("Not at me")); Won(r, "rainsong", Weapon::Rainsong); CHECK(r.Tells("smith-delta", "good kite"));
+	r.Fresh(r.Pos("smith-ochre") + Vec3(200.f, -200.f, 0.f)); r.said.clear();
+	CHECK(r.Out("ochre-brass") == 0 && r.Ask("smith-ochre", "left-step") && r.Told("it is polish"));
+	// Whoever has the bell is there for as long as it is wanted. Beaten once, and then not.
+	r.Near(OnLand(-1195.f, 3120.f), 1700.f); r.Run(1.f); CHECKM(r.Out("ochre-brass") == 3, "%d of them have the bell", r.Out("ochre-brass")); CHECK(r.Die("left-step"));
+	r.Near(OnLand(-1195.f, 3120.f), 1500.f); CHECK(r.Stand(OnLand(-1195.f, 3120.f), 120.f, [&] { return r.Out("ochre-brass") == 0; })); CHECK(r.Touch("left-step-want-3", Verb::Use)); r.Run(0.3f); CHECK(r.Got("left-step") == 1 && r.Reload());
+	CHECK(r.Play("left-step") && r.Told("Now it is an argument")); Won(r, "left-step", Weapon::BrassMirage); CHECK(r.Tells("smith-ochre", "off a plate"));
+}
+
+void Boxes(South& r)
+{
+	Game& g = r.g;
+	r.Fresh(OnLand(320.f, 3122.f)); g.SetHour(12.f); r.Run(0.3f); r.said.clear();
+	CHECK(!g.quests.State("rice-knife") && r.Touch("rice-knife-sign-1", Verb::Use) && r.Told("AFTER THE LAST HEN")); r.Run(0.3f); CHECK(g.quests.Active("rice-knife") && r.Reload() && r.Die("rice-knife"));
+	g.SetHour(12.f); r.Near(r.Pos("rice-knife-cache"), 130.f); r.Run(0.3f); CHECKM(g.prompt.verb == Verb::Asleep, "by day it says '%s'", g.prompt.text.c_str());
+	CHECK(r.Play("rice-knife") && r.Told("three small owls")); Won(r, "rice-knife", Weapon::RiceKnife);
+	// Stumbled over, without a sign.
+	r.Fresh(OnLand(320.f, 3122.f)); g.SetHour(23.f); r.Run(0.3f); r.said.clear(); CHECK(r.Touch("rice-knife-cache", Verb::Use)); r.Run(0.3f); CHECK(g.quests.Done("rice-knife") && g.prog.Owns(Weapon::RiceKnife));
+	r.Fresh(OnLand(-1170.f, 3410.f)); r.said.clear(); CHECK(r.Touch("sandglass-sign-1", Verb::Use) && r.Told("runs sideways")); r.Run(0.3f); CHECK(r.Reload() && r.Die("sandglass"));
+	CHECK(r.Touch("sandglass-sign-2", Verb::Use) && r.Told("WHEN NOTHING MOVES")); r.Run(0.3f); CHECK(r.Got("sandglass") == 2);
+	// Shut in the wind, open when it drops.
+	bool shut = false; for (int k = 0; k < 40 && !shut; ++k) { r.Near(r.Pos("sandglass-cache"), 150.f); r.Run(4.f); shut = g.prompt.verb == Verb::Asleep && g.prompt.text.find("calm") != std::string::npos; } CHECKM(shut, "%s", "it is never shut");
+	CHECK(r.Play("sandglass")); Won(r, "sandglass", Weapon::Sandglass);
+}
+
+/** Shot at from the stone: given up once, and then won. */
+void Shot(South& r, const char* q, const char* keeper, const char* asks, const char* after, Weapon w)
+{
+	Game& g = r.g;
+	r.Fresh(r.Pos(keeper) + Vec3(200.f, 200.f, 0.f)); r.said.clear();
+	CHECK(r.Ask(keeper, q, 2) && r.Told(asks) && r.Reload());
+	const std::string stone = std::string(q) + "-stone";
+	CHECK(r.Touch(stone, Verb::Trial) && g.trial.On()); r.Run(1.f); CHECKM(r.Die(q) && !g.trial.On() && !g.quests.Done(q), "%s goes on after his death", q); CHECK(r.Reload());
+	const float t0 = r.time;
+	// The course over the river is run straight, because the beam is no road for somebody who plans his steps.
+	const SourceDef* s = nullptr; for (const SourceDef& o : g.quests.sources) { if (o.id == q) { s = &o; } } CHECK(s != nullptr); if (!s) { return; }
+	if (s->how == TrialKind::Race && s->kind == Found::Trial) { CHECK(r.Touch(stone, Verb::Trial)); while (g.trial.On()) { const size_t was = g.trial.mark; if (!r.Dash(g.trial.course[was], 20.f, 60.f) && g.trial.mark == was) { break; } r.Tick(); } r.Run(0.5f); }
+	else { CHECK(r.Play(q)); } std::printf("  %s takes %.0f s\n", q, r.time - t0); Won(r, q, w); CHECK(r.Tells(keeper, after));
+}
+void Marks(South& r)
+{
+	Shot(r, "sleeping-bird", "fenna", "a difficult year", "third float", Weapon::Kingfisher);
+	Shot(r, "six-jars", "rafiq", "exercise for the donkey", "a jar in the air", Weapon::Oasis);
+}
+void Trials(South& r)
+{
+	Shot(r, "both-banks", "joss", "round his net pole", "I think it was a compliment", Weapon::TwinBanks);
+	Shot(r, "three-shifts", "kaveh", "hold your hat", "the noon shift off", Weapon::ShadeSeeker);
+}
 } // namespace
 
 int main(int argc, char** argv)
 {
 	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const char* what = argc > 1 ? argv[1] : "all";
-	const std::pair<const char*, void (*)(South&)> parts[] = {{"market", Market}, {"terraces", Terraces}, {"sandals", Sandals}, {"paces", Paces}, {"widow", Widow}, {"elder", Elder}, {"cart", FirstCart}, {"roadend", RoadEnd}, {"basket", Basket}};
+	const std::pair<const char*, void (*)(South&)> parts[] = {{"market", Market}, {"terraces", Terraces}, {"sandals", Sandals}, {"paces", Paces}, {"widow", Widow}, {"elder", Elder}, {"cart", FirstCart}, {"roadend", RoadEnd}, {"basket", Basket}, {"hunts", Hunts}, {"smiths", Smiths}, {"boxes", Boxes}, {"marks", Marks}, {"trials", Trials}};
 	for (const auto& [name, part] : parts) { if (!std::strcmp(what, "all") || !std::strcmp(what, name)) { static South r; const float t0 = r.time; part(r); std::printf("  %s: %.0f s of play\n", name, r.time - t0); } }
 	return Done("south");
 }

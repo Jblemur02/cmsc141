@@ -111,7 +111,8 @@ void FarDelta(World& w)
 			const Vec3 from = mouth - d * (length * 0.5f);
 			const int n = static_cast<int>(length / 3.1f) + 1;
 			for (int k = 0; k < n; ++k) { s.PutAt(Piece::BeamPole, (from + d * (length * static_cast<float>(k) / static_cast<float>(n)) + Vec3(0.f, 0.f, 0.94f)) * kM, DirYaw(d), {length / static_cast<float>(n) / 3.2f, 1.3f, 1.3f}); }
-			for (const float t : {-13.f, -7.f, 7.f, 13.f}) { s.PutAt(Piece::Column, (mouth + d * t - Vec3(0.f, 0.f, 3.4f)) * kM, 0.f, {0.2f, 0.2f, 0.66f}); s.PutAt(Piece::Lamp, (mouth + d * t + Vec3(0.f, 0.f, 1.45f)) * kM, 0.f, {0.5f, 0.5f, 0.5f}); }
+			// The lamps stand beside the beam, because people walk over it.
+			for (const float t : {-13.f, -7.f, 7.f, 13.f}) { const Vec3 post = mouth + d * t + along * 0.75f; s.PutAt(Piece::Column, (post - Vec3(0.f, 0.f, 3.4f)) * kM, 0.f, {0.2f, 0.2f, 0.66f}); s.PutAt(Piece::Lamp, (post + Vec3(0.f, 0.f, 1.45f)) * kM, 0.f, {0.5f, 0.5f, 0.5f}); }
 		}
 		Route race{"trial-delta-weirs", "Lantern race", {}};
 		for (const int i : {4, 9, 14, 19, 25, 28}) { race.way.push_back(Lane(i, 1.f) + Vec3(0.f, 0.f, 6.f)); }

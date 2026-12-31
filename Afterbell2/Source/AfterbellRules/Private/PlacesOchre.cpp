@@ -67,5 +67,20 @@ void PlacesOchre(World& w)
 
 	// The region's smith has the forge at the north end of the bazaar.
 	Here("smith-ochre", "Smith Nadira", -1108.f, 3516.f, 250.f, 3, "Brass, mostly. Iron gets thirsty out here. Bring silver and salvage.");
+
+	// Whoever is wanted, and whoever has something that a smith wants.
+	s.Fight("ochre-wolf", "Basma of the grey pack", -1420.f, 3050.f, {Foe::Halberdier, Foe::Hound, Foe::Hound, Foe::Hound}, 14.f);
+	s.Put(Piece::Tent, -1427.f, 3056.f, 40.f, 0.f, 0.5f); s.Put(Piece::Brazier, -1419.f, 3055.f, 0.f, 0.f, 0.5f);
+	s.Fight("ochre-brass", "People who did not pay for it", -1195.f, 3120.f, {Foe::Watchman, Foe::Slinger, Foe::Hound}, 12.f);
+	s.Put(Piece::Tent, -1203.f, 3113.f, 60.f, 0.f, 0.5f); s.Put(Piece::CrateStack, -1191.f, 3113.6f, 20.f, 0.f, 0.7f);
+	// The jars, and the man who hung them there. Under each lies what is left of the one before.
+	Here("rafiq", "Rafiq, water seller", -1114.f, 3439.5f, 250.f, 1, "Listen. Tock. That one is full.");
+	s.Put(Piece::Pots, -1116.4f, 3441.f, 30.f, 0.f, 1.2f);
+	for (const Vec3& j : {Vec3(-1116.f, 3424.f, 0.f), Vec3(-1106.f, 3420.f, 0.f), Vec3(-1112.f, 3414.f, 0.f), Vec3(-1120.f, 3411.f, 0.f), Vec3(-1110.f, 3404.f, 0.f)}) { s.Put(Piece::Pots, j.x, j.y, j.y * 31.f, -0.1f, 0.6f); }
+	// Shade for hire, and the three shifts that carry it about.
+	Here("kaveh", "Kaveh, who rents out shade", -1075.f, 3504.5f, 40.f, 2, "Morning shade, noon shade, and the long one. Noon costs double.");
+	s.Put(Piece::StallBlue, -1077.6f, 3502.6f, 220.f, 0.f, 0.9f);
+	s.Fight("ochre-ring", "Kaveh's three shifts", -1070.f, 3514.f, {Foe::Watchman, Foe::Hound, Foe::Watchman, Foe::Slinger, Foe::Halberdier, Foe::Hound}, 14.f);
+	s.Put(Piece::FieldStone, -1174.9f, 3402.8f, 60.f, 0.f, 0.8f);
 }
 } // namespace ab
