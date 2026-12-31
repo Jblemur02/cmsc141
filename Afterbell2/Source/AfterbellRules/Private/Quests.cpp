@@ -157,6 +157,7 @@ void QuestLog::Start(const std::string& id)
 	prog->quests[id].at = d->steps[0].id;
 	if (prog->tracked.empty() || (d->kind != QuestKind::Main && d->part.empty())) { prog->tracked = id; }
 	notes.push_back({NoteKind::Quest, d->name, d->steps[0].text});
+	changed = true;                          // saved at once: nobody should have to hear a giver out twice
 	Settle();
 }
 int QuestLog::StepOf(const QuestDef& d, const std::string& step) const { for (size_t i = 0; i < d.steps.size(); ++i) { if (!step.empty() && d.steps[i].id == step) { return static_cast<int>(i); } } return -1; }
@@ -262,7 +263,7 @@ bool QuestLog::Wants(const Thing& t) const
 			continue;
 		}
 		if (!s || (s->goal != Goal::Use && s->goal != Goal::Talk && s->goal != Goal::Deliver && s->goal != Goal::Order && s->goal != Goal::Hunt)) { continue; }
-		if (s->goal == Goal::Deliver && timed != d.id) { continue; }
+		if (s->goal == Goal::Deliver && timed != d.id) { if (!s->who.empty() && s->who == t.id) { return true; } continue; }
 		// Signs show one after the other: nobody sees the third before the second has told him where to look.
 		if (s->goal == Goal::Hunt) { const size_t next = State(d.id)->got.size(); if (next < s->targets.size() && s->targets[next] == t.id) { return true; } continue; }
 		for (const std::string& id : s->targets) { if (id == t.id && State(d.id)->got.count(id) == 0) { return true; } }
@@ -287,6 +288,8 @@ std::string QuestLog::Talk(const Thing& t)
 	{
 		const QuestStep* s = Now(d);
 		if (!s || (s->goal != Goal::Talk && s->goal != Goal::Deliver)) { continue; }
+		// The clock of a delivery can be in other hands than the giver's: whoever it is says go, as often as it takes.
+		if (s->goal == Goal::Deliver && !s->who.empty() && s->who == t.id) { if (timed != d.id) { timed = d.id; clock = 0.f; limit = s->seconds; mark = 0; course.clear(); notes.push_back({NoteKind::Hint, "Go!", s->text}); } return Aside(t, d.id, t.text); }
 		if (s->targets[0] == t.id && (s->goal != Goal::Deliver || timed == d.id)) { const std::string say = Aside(t, d.id, t.text); Advance(d); Settle(); return say; }
 	}
 	const QuestDef* d = ByGiver(t.id);
@@ -418,7 +421,8 @@ void QuestLog::Tick(float dt, const Vec3& hero, bool fighting, bool tideHigh)
 		if (!course.empty() && mark >= course.size()) { Advance(*d); }
 		else if (clock > limit)
 		{
-			notes.push_back({NoteKind::Denied, course.empty() ? "The bread has gone cold" : "Pell got there first", "Talk again to try once more."});
+			const QuestStep* late = Current(timed);
+			if (late && !late->trouble.empty()) { notes.push_back({NoteKind::Denied, d->name, late->trouble}); } else { notes.push_back({NoteKind::Denied, course.empty() ? "The bread has gone cold" : "Pell got there first", "Talk again to try once more."}); }
 			timed.clear(); course.clear();
 		}
 	}
@@ -500,7 +504,7 @@ std::vector<Vec3> QuestLog::Markers(const std::string& id) const
 	{
 	case Goal::Reach: out.push_back(s->at); if (Len2D(s->at) < 1.f) { out.clear(); } for (const std::string& t : s->targets) { out.push_back(At(t)); } break;
 	case Goal::Race: out.push_back(timed == id && mark < course.size() ? course[mark] : At(d->giver)); break;
-	case Goal::Deliver: out.push_back(timed == id ? At(s->targets[0]) : At(d->giver)); break;
+	case Goal::Deliver: out.push_back(timed == id ? At(s->targets[0]) : At(s->who.empty() ? d->giver : s->who)); break;
 	case Goal::Guide: out.push_back(spirit); out.push_back(At("shrine-cedar")); break;
 	case Goal::Slay: for (const Boss b : {s->boss, s->also}) { if (b != Boss::Count && !prog->Has(b)) { out.push_back(world->arenas[static_cast<int>(b)].pos); } } break;
 	case Goal::SlayAny: out.push_back(world->arenas[0].pos); break;

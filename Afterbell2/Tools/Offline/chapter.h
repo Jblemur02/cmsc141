@@ -151,7 +151,7 @@ struct Chapter : Rig
 		case Goal::Read: for (const std::string& t : s.targets) { for (int k = 0; k < 4 && !Over() && !g.prog.notes.count(t); ++k) { Touch(t, Verb::Read); Run(0.2f); } } break;
 		case Goal::Clear: for (const std::string& t : s.targets) { for (const Encounter& e : world.encounters) { if (e.id == t) { Near(e.pos, e.radius + 300.f); Stand(e.pos, 180.f, Over); } } } break;
 		case Goal::Slay: for (const Boss b : {s.boss, s.also}) { if (b < Boss::Count && !g.prog.Has(b)) { mainline::Win(*this, b); } } break;
-		case Goal::Deliver: if (def && g.quests.timed != quest) { Touch(def->giver, Verb::Talk); Run(0.2f); } Touch(s.targets[0], Verb::Talk); break;
+		case Goal::Deliver: if (def && g.quests.timed != quest) { Touch(s.who.empty() ? def->giver : s.who, Verb::Talk); Run(0.2f); } Touch(s.targets[0], Verb::Talk); break;
 		case Goal::Decide:
 		{
 			const ChoiceDef* c = g.quests.Choice(s.choice);

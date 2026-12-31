@@ -46,7 +46,7 @@ struct QuestStep
 	Region enter = Region::Count;        // Reach: anywhere in this region
 	std::string choice;                  // Decide
 	std::string to;                      // Carry: the thing it is brought to
-	std::string who;                     // Escort: the one who walks. Defend: the one who has to live
+	std::string who;                     // Escort: the one who walks. Defend: the one who has to live. Deliver: who starts the clock, if it is not the giver
 	std::vector<Vec3> way;               // Escort and Herd: from where it starts to where it ends. Escort: every point is a place to try again from
 	std::vector<std::string> foes;       // encounters that are only out during this step. Hunt: the first is the quarry
 	std::vector<std::vector<Foe>> waves; // Defend

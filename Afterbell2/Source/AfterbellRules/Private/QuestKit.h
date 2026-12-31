@@ -40,6 +40,8 @@ inline QuestStep Order(const char* id, const char* text, std::vector<std::string
 inline QuestStep Decide(const char* id, const char* text, const char* choice, const char* item = "") { QuestStep s = Make(id, Goal::Decide, text); s.choice = choice; if (*item) { s.targets = {item}; } return s; }
 /** One thing or several, one at a time, to the thing `to`. They are Relics, and their text says what they look like: see ItemOf. */
 inline QuestStep Carry(const char* id, const char* text, std::vector<std::string> things, const char* to, bool fragile = false, const char* trouble = "") { QuestStep s = Make(id, Goal::Carry, text); s.targets = std::move(things); s.to = to; s.fragile = fragile; s.trouble = trouble; return s; }
+/** To somebody before the clock runs out. It starts when `from` is spoken to, and again after every time it was too late. */
+inline QuestStep Deliver(const char* id, const char* text, const char* from, const char* to, float seconds, const char* trouble) { QuestStep s = Make(id, Goal::Deliver, text); s.who = from; s.targets = {to}; s.seconds = seconds; s.trouble = trouble; return s; }
 /** `who` walks `way`. The encounters in `foes` wait along it and nowhere else in the story. */
 inline QuestStep Escort(const char* id, const char* text, const char* who, std::vector<Vec3> way, std::vector<std::string> foes, const char* trouble) { QuestStep s = Make(id, Goal::Escort, text); s.who = who; s.way = std::move(way); s.foes = std::move(foes); s.trouble = trouble; return s; }
 /** Signs, which are Relics with the text "sign", in their order, and then the encounter they lead to. What a sign tells goes into q.folk under its id. */
