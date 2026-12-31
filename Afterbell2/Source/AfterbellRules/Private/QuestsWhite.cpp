@@ -51,12 +51,15 @@ void OneMore(QuestLog& q)
 	f.Say("handbell-breath", "", {"You swing it, and nothing. Behind you somebody breathes in."});
 	f.Say("porter", "done:warm-bread chose:last-page=stay", {"I carry the bread uphill now as well. It goes up warm and I come down singing. Do not tell anyone."});
 	f.Say("porter", "done:warm-bread chose:last-page=home", {"Five more doors on my round. Marit pays in eggs. I do not like eggs, and I will never say so."});
+	f.Say("smith-white", "chose:last-page=stay", {"They asked me for a hinge for the big door. Nobody has asked for that hinge in sixty years. I had one lying here."});
+	f.Say("smith-white", "chose:last-page=home", {"Sunna hums while she fetches water, and the blows fall in time with it. I have ruined two knives. They are very even."});
+	f.Say("pilgrim-01", "ending:keep", {"Two sets of prints came down the pass, side by side. I put a stake next to them. I do not know why."});
+	f.Say("pilgrim-04", "freed:snow-shelf", {"The shelf is empty. Nobody drops snow on us on purpose now, only the mountain, and it means nothing by it."});
+	f.Say("@white", "night", {"Close the door. The dark is no trouble. The draft is."});
+	f.Say("@white", "rain", {"Rain up here is only snow that has given up."});
 	f.Say("@white", "chose:last-page=stay !ending:take", {"There is a light in the monastery. My grandfather always said so, and we were very kind to him about it.", "I slept up there when the pass closed. Somebody had warmed the bed with a stone. I kept the stone."});
 	f.Say("@white", "chose:last-page=home !ending:take", {"Of an evening you hear them through the walls, one here, one there. It still comes out as one song.", "The monastery is quiet. The five are not. I know which I would rather live next to."});
 
-	f.Say("@white", "freed:snow-shelf", {"The shelf is empty. Nobody drops snow on us on purpose now, only the mountain, and it means nothing by it."});
-	f.Say("@white", "night", {"Close the door. The dark is no trouble. The draft is."});
-	f.Say("@white", "ending:keep", {"Two sets of prints came down the pass, side by side. I put a stake next to them. I do not know why."});
 	// They stand where they live. Marit walks ahead of nobody, and the abbess is always there first.
 	for (const char* id : {"marit", "tove", "agna", "bo", "sunna"}) { f.Only(id, "done:bell-choir"); }
 	f.Stand("abbess", up, OnLand(1599.6f, -207.4f), 160.f);
@@ -87,9 +90,8 @@ void SevenCups(QuestLog& q)
 		"I do hear them. Not by day. Go up past the last stake when it is dark, and tell me whether I can stop."});
 	f.Say("ebba", "at:seven-cups=dark", {"Not by day. By day it is only snow. Sit by the stakes until the lamps are lit."});
 	f.Say("ebba", "active:seven-cups", {"You found where they went off the road? No, tell me when you know the end of it. I have had plenty of beginnings."});
-	f.Say("ebba", "", {"Red cloth on a stake means road. No cloth means the wind wanted it more."});
 	f.Say("ebba", "done:seven-cups night", {"I heard nothing tonight. I sat up for it. Then I slept until noon."});
-	f.Say("ebba", "done:seven-cups", {"One cup. It looked wrong for a week, and then it looked like a cup.", "I put a stake at the ring. People ask what it is for. I say, so that you do not step on anybody."});
+	f.Say("ebba", "done:seven-cups", {"One cup. It looked wrong for a week, and then it looked like a cup.", "I put a stake at the ring. People ask what it is for. I say, so that you do not step on anybody.", "Red cloth on a stake means road. No cloth means that the wind wanted it more."});
 	f.Say("track-1", "", {"Seven pairs of boots, one behind the other. Snow has fallen on them for seven winters and has not stayed."});
 	f.Say("track-2", "", {"Here they changed places. The one with the smallest boots goes in front now."});
 	f.Say("track-3", "", {"They stopped and shared a loaf. There are seven crusts in a row. Nobody has eaten the seventh."});
@@ -105,7 +107,7 @@ void ThirdChimney(QuestLog& q)
 	d.steps = {Wait("still", "Wait by the buried house east of the pagoda until the wind drops", "calm", OnLand(1545.f, -262.f), 900.f),
 		Use("dig", "Dig where the snow is warm", {"warm-snow-1", "warm-snow-2", "warm-snow-3"}),
 		Escort("down", "Bring Grandfather Nilo down to Halvard. He has sworn that he can walk", "nilo", way, {"thin-wolves"}, "Nilo has gone back to his roof. He says he only wanted to look at it. Go and get him.")};
-	d.thanks = "Fourteen. I have said it out loud all morning. People have asked me to stop."; d.change = "The third chimney on the north side smokes again. Nilo leaves the door open, whatever the weather."; d.on = {LayerOf(Region::WhiteCrown, 7)}; d.off = {LayerOf(Region::WhiteCrown, 2)};
+	d.thanks = "Fourteen."; d.change = "The third chimney on the north side smokes again. Nilo leaves the door open, whatever the weather."; d.on = {LayerOf(Region::WhiteCrown, 7)}; d.off = {LayerOf(Region::WhiteCrown, 2)};
 	q.defs.push_back(d);
 
 	FolkBook& f = q.folk;
@@ -113,6 +115,7 @@ void ThirdChimney(QuestLog& q)
 	f.Say("halvard", "at:third-chimney=down", {"Is that him? Is he complaining? If he complains, he is well."});
 	f.Say("halvard", "active:third-chimney", {"Thirteen. I counted again. Dig where it is warm. Somebody has to be under the warm part."});
 	f.Say("halvard", "rain", {"Rain puts out the lazy ones first. Nine. No, ten, she has only gone to fetch wood."});
+	f.Say("halvard", "done:third-chimney", {"Fourteen. I have said it out loud all morning. People have asked me to stop.", "Two of them smoke badly. I know whose. I say nothing. I look up while I am saying it."});
 	f.Only("nilo", "past:third-chimney=dig");
 	f.Say("nilo", "at:third-chimney=down", {"I was not buried. I was inside. There is a difference, and I will explain it to you on the way down."});
 	f.Say("nilo", "done:third-chimney rain", {"Rain. On snow. I am leaving the door open, so that it can see I am in."});

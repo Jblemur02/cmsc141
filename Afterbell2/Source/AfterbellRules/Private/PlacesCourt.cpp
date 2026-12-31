@@ -25,6 +25,10 @@ void PlacesCourt(World& w)
 	for (int i = 0; i < 5; ++i) { s.Put(Piece::LampLit, 940.f + 2.6f * static_cast<float>(i), 623.4f, 0.f, 0.f, 0.6f, rest); }
 	s.Put(Piece::WindChimes, 935.f, 625.f, 30.f, 0.f, 0.8f, rest);
 
+	// The smith of the Court makes hinges for doors with nothing behind them, and ties every tool he owns to a string.
+	s.Put(Piece::StallBlue, 893.f, 628.f, 90.f); s.Put(Piece::Furnace, 895.f, 622.f, 60.f, 0.f, 0.28f); s.Put(Piece::Crate, 899.6f, 625.f, 30.f, 0.f, 0.8f);
+	s.Person("smith-court", "Hesk, hinge smith", s.On(898.f, 628.f), 4, "Everything here is on a string. I dropped a hammer once, up there. I still do not know where it is.").yaw = 90.f;
+
 	// The channel of the aqueduct can be walked from the hillside on planks. Three stones in the arch still have their marks.
 	for (int i = 0; i < 2; ++i) { s.PutAt(Piece::Boardwalk, Vec3(1082.6f + 7.8f * static_cast<float>(i), 566.f, 175.4f) * kM, 0.f); }
 	const char* const stone[3][2] = {{"heel-hill", "The heel stone on the hill side"}, {"heel-gap", "The heel stone on the gap side"}, {"crown-stone", "The crown stone"}};

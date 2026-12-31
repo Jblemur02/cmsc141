@@ -35,23 +35,23 @@ void OneFire(QuestLog& q)
 	f.Say("foreman", "chose:ash-heat=crew", {"I paid eleven people today. Gerrit held the door for them. Go and be kind to him, he will hate it.", "All four. I had written their names already."});
 	f.Say("foreman", "chose:ash-heat=molds", {"I wrote eleven letters to the Coal Ramp, and they will take all eleven. I did not write that it was a pity.", "All four. I had written their names already."});
 	f.Say("wenda", "active:heat-for-one", {"A hearth that goes cold cracks. A year to line it again. We do not have a year of dinners.", "Ask Gerrit as well. He is not wrong, which is annoying."});
+	f.Say("wenda", "night", {"Night shift. The street is black and we are the only thing in it with a face."});
 	f.Say("wenda", "chose:ash-heat=crew", {"Still lit. I lay my hand on it every morning, the way you would with a horse.", "Gerrit comes and stands by it. Nobody tells him to move."});
 	f.Say("wenda", "chose:ash-heat=molds", {"We start at the Coal Ramp on Monday. Carrying, not casting. My hands do not know what to do on a Sunday now.", "The children each took a piece of the lining. For luck, they said. I let them."});
 	f.Say("forge-hand", "chose:ash-heat=crew", {"First heat of the day is a hinge. Always a hinge. Do not ask, it is older than all of us."});
 	f.Say("forge-hand", "chose:ash-heat=molds", {"I keep walking to the hearth when it rains. It is colder than the street."});
 	f.Say("gerrit", "active:heat-for-one", {"If they cool in one night, they burst. I would go with them, but that is only how old men talk.", "Two hundred and six. Pump wheels, bell clappers, one door handle for my wife. Wenda needs that heat too. I know."});
+	f.Say("gerrit", "rain", {"Rain and hot clay. Stand back. No, further back than that."});
 	f.Say("gerrit", "chose:ash-heat=crew", {"Two hundred and six, and I know them all. I am drawing them from memory. I am at nine.", "They let me sit by the hearth. I count the hammers instead."});
 	f.Say("gerrit", "chose:ash-heat=molds", {"All whole. The day a pump breaks on these Steps, I have the wheel for it. I blow the dust off every morning. There is no dust.", "Nobody left to pour them this year. Clay can wait. It is most of what clay does."});
 	f.Say("smith", "done:stolen-tools chose:ash-heat=crew", {"I hear them in the forge again, flat on the third beat. I would miss it.", "Good steel. The lift runs again, by the way."});
 	f.Say("smith", "done:stolen-tools chose:ash-heat=molds", {"Quiet in the lane. Gerrit lent me a mold for a hinge. Twenty years I have been cutting hinges by hand, like a fool."});
+	f.Say("miner-02", "ending:keep", {"You came back past us with somebody. I did not ask. I put out two bowls."});
+	f.Say("miner-04", "freed:slag-watch", {"Nobody shouts down from the slag watch any more. I had got used to being insulted before breakfast."});
+	f.Say("@ash", "night", {"The slag glows at night. My children think that it is pretty. It is. Keep them away from it."});
+	f.Say("@ash", "rain", {"It rains gray here. Give it an hour, then it rains wet."});
 	f.Say("@ash", "chose:ash-heat=crew !ending:take", {"The forge bell goes at six again. I complain about it to everybody. I am very happy.", "Gerrit's shed is swept out. He swept it himself, twice."});
 	f.Say("@ash", "chose:ash-heat=molds !ending:take", {"My brother poured for Wenda. He is learning to shovel. He says it is the same, only without the good part.", "Two hundred and six molds, all whole. I went to look. They are very quiet things."});
-	f.Say("wenda", "", {"Eleven of us on one hearth. We take turns being warm in front and cold behind."});
-	f.Say("wenda", "night", {"Night shift. The street is black and we are the only thing in it with a face."});
-	f.Say("gerrit", "rain", {"Rain and hot clay. Stand back. No, further back than that."});
-	f.Say("@ash", "freed:slag-watch", {"Nobody shouts down from the slag watch any more. I had got used to being insulted before breakfast."});
-	f.Say("@ash", "rain", {"It rains gray here. Give it an hour, then it rains wet."});
-	f.Say("@ash", "ending:keep", {"You came back past us with somebody. I did not ask. I put out two bowls."});
 	// The crew stands at its hearth, or by the road with what it could carry.
 	f.Stand("wenda", "chose:ash-heat=molds", OnLand(364.f, -1096.f), 200.f);
 	f.Stand("forge-hand", "chose:ash-heat=molds", OnLand(366.f, -1097.4f), 230.f);
@@ -68,7 +68,7 @@ void Tongs(QuestLog& q)
 	QuestDef d; d.id = "steady-hands"; d.name = "Steady Hands"; d.giver = "pilar"; d.region = Region::AshSteps; d.xp = 450; d.gift = Weapon::TongsOfMercy;
 	const std::vector<Vec3> way = {OnLand(383.f, -1199.f), OnLand(367.f, -1189.f), OnLand(367.f, -1172.f), OnLand(362.f, -1160.f), OnLand(363.4f, -1144.4f)};
 	d.steps = {Carry("salve", "Bring the jar of willow salve down from the second step. It is glass, so do not fall", {"salve-jar"}, "joss", true, "The jar is broken. Pilar has scraped together another. It stands where the first one stood."),
-		Defend("breaths", "Stand by Joss while the salve works. Something on the slope has smelled him", OnLand(382.f, -1196.f), 1100.f, {{Foe::Hound, Foe::Hound}, {Foe::Husk, Foe::Hound, Foe::Husk}}, "joss", "They got to him. Pilar has him behind the tent. Go back and stand closer."),
+		Defend("breaths", "Stand by Joss while the salve works. Something on the slope has smelled him", OnLand(381.f, -1202.4f), 1100.f, {{Foe::Hound, Foe::Hound}, {Foe::Husk, Foe::Hound, Foe::Husk}}, "joss", "They got to him. Pilar has him behind the tent. Go back and stand closer."),
 		Escort("walk", "Walk Joss down to the soot-marked widow. He wants to tell her himself", "joss", way, {"lane-husks"}, "Joss has sat down at the last place where nothing hurt. Go back and walk with him."),
 		Talk("tell", "Hear what the widow has to say", "ash-widow")};
 	d.thanks = "He slept. The tongs are yours, then. She will not have them in the house, and neither will he."; d.change = "Joss has the use of both hands. On the seventh day he splits the widow's wood with them, badly.";
@@ -79,8 +79,8 @@ void Tongs(QuestLog& q)
 		"There is willow salve on the second step, by the wall. One jar. I would go myself, but he counts along with me, and I do not want him to stop."});
 	f.Say("pilar", "at:steady-hands=salve", {"The second step, by the wall. Walk down the stairs. I mean walk."});
 	f.Say("pilar", "active:steady-hands", {"Seven. Eight. Do not talk to me at eight."});
-	f.Say("pilar", "done:steady-hands", {"He slept. I counted to ten and then I just went on. I got quite far.", "Somebody ought to tie the men to the furnace, instead of the other way round. No. That came out wrong."});
 	f.Say("pilar", "night", {"Nights are for listening. If I can hear all of them breathe, I sit down."});
+	f.Say("pilar", "done:steady-hands", {"He slept. I counted to ten and then I just went on. I got quite far.", "Somebody ought to tie the men to the furnace, instead of the other way round. No. That came out wrong."});
 	f.Say("joss", "at:steady-hands=breaths", {"It is cold. That is good, is it? She is counting. Do not let anything come up here before ten."});
 	f.Say("joss", "active:steady-hands", {"I had hold of three. I had the third one by the belt. The belt was very old."});
 	f.Say("joss", "done:steady-hands", {"I can hold a spoon. You would not believe how much there is to a spoon.", "I split her wood on the seventh day. She turns it round afterwards so that the good side shows."});
