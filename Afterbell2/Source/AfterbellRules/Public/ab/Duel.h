@@ -120,7 +120,7 @@ struct Fighter
 	bool errand = false;             // running to `goal`, whatever happens round it
 	bool march = false;                   // called by the bell: straight down his beat at a run, then the search begins
 	Vec3 goal, was;
-	float stuck = 0.f, detour = 0.f;
+	float stuck = 0.f, detour = 0.f, snag = 0.f;   // snag grows each time the way round something was no way round
 	bool baited = false;             // it was her stone that he heard
 	bool asleep = false, keep = false, found = false, carried = false, stowed = false; // a body: knocked out, stays, seen by a friend, on her shoulder, out of sight
 	bool warped = false;             // the rules moved this fighter, so the host must follow
@@ -325,6 +325,7 @@ struct BossFight
 	float hunt = 0.f;                // seconds he comes on at a run, after a shot from farther than his arm
 	Vec3 stood, pace;                // where she was a step ago, and how fast she has been walking since
 	int pose = 0;                    // a stance that says what he will allow, see DeltaStance
+	float vent = 0.f;                // how far what opens on his body stands open, for the eye alone: a gate, ears, shutters, fingers. See FarB::Vent
 	bool Active() const { return fighter >= 0; }
 };
 
@@ -419,8 +420,9 @@ public:
 	int AddFoe(Foe kind, const Vec3& pos, float yaw, int encounter, float scale = 1.f);
 	int StartBoss(Boss b, const Vec3& pos, float yaw, const Vec3& centre, float arena, bool rematch, float scale = 1.f);
 	void EndBoss();
-	/** Everybody of one encounter, or everybody. Bosses, practice posts and trials have numbers below zero of their own. */
-	void ClearFoes(int encounter = -1);
+	static constexpr int kEveryone = -1;
+	/** Removes one group, or everyone. Bosses, practice posts and trials have numbers below zero of their own, and a guardian who has just fallen must stay to be seen when only the practice posts are cleared. */
+	void ClearFoes(int encounter = kEveryone);
 	void Remove(int id);
 	void Rest();                     // refills at a shrine
 	/** After a defeat or a fight that was broken off: nothing aimed, nothing half loaded, and her arrows gathered up. */

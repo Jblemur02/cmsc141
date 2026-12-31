@@ -273,7 +273,7 @@ void Company(FarField& f)
 	f.Fight("lake-collectors", "Collectors on the shore road", OnLand(487.f, 5612.f), {Foe::Watchman, Foe::Halberdier, Foe::Slinger}, 14.f, true);
 	f.Fight("lake-queue", "The end of the queue", OnLand(262.f, 5076.f), {Foe::Husk, Foe::Husk, Foe::Husk, Foe::Singer}, 14.f);
 	f.Fight("lake-readers", "Readers who were not asked", OnLand(-214.f, 4933.f), {Foe::Veiled, Foe::Veiled, Foe::Chanter}, 14.f);
-	f.Fight("lake-fell", "Fell road", OnLand(330.f, 4836.f), {Foe::Halberdier, Foe::Slinger, Foe::Halberdier}, 14.f, false, {OnLand(300.f, 4808.f), OnLand(380.f, 4880.f)});
+	f.Fight("lake-fell", "Fell road", OnLand(330.f, 4836.f), {Foe::Halberdier, Foe::Slinger, Foe::Halberdier}, 14.f);
 	f.Fight("lake-gap", "Toll on the pass", OnLand(980.f, 4822.f), {Foe::Bulwark, Foe::Halberdier, Foe::Slinger}, 14.f);
 	f.Fight("lake-hounds", "Hounds above the strand", OnLand(120.f, 5852.f), {Foe::Hound, Foe::Hound, Foe::Hound}, 14.f);
 	f.Fight("lake-echoes", "Two who came back", OnLand(-292.f, 5074.f), {Foe::Copy, Foe::Copy}, 12.f);

@@ -455,7 +455,8 @@ void Used()
 	}
 	CHECKM(prayed == 35 && seen == 6 && notes >= 12 && rung == 3 && rested == 3, "%d shrines, %d lookouts, %d notes, %d bells, %d fires", prayed, seen, notes, rung, rested);
 	r.d.ClearFoes(-1); CHECK(r.Touch("shrine-basalt", Verb::Rest)); r.Run(0.5f);
-	const std::string text = g.SaveText(); std::string error;
+	std::string error; CHECKM(g.LoadGame(g.SaveText(), "", error), "%s", error.c_str());     // pays the finds these three guardians owe, once
+	const std::string text = g.SaveText();
 	CHECKM(g.LoadGame(text, "", error) && g.SaveText() == text, "%s", error.c_str()); r.Run(0.3f);
 	CHECK(static_cast<int>(g.prog.hidden.size()) == prayed && static_cast<int>(g.prog.lookouts.size()) == seen && g.prog.Rung(Region::BasaltMarch) && g.prog.trials.size() == 5);
 	CHECKM(World::RegionAt(g.stride.pos) == Region::BasaltMarch, "loaded at %.0f %.0f", g.stride.pos.x / 100, g.stride.pos.y / 100);

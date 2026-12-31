@@ -61,7 +61,7 @@ void Duel::ClearFoes(int encounter)
 {
 	for (size_t i = foes.size(); i-- > 0;)
 	{
-		if (encounter == -1 || foes[i].encounter == encounter) { foes.erase(foes.begin() + static_cast<std::ptrdiff_t>(i)); }
+		if (encounter == kEveryone || foes[i].encounter == encounter) { foes.erase(foes.begin() + static_cast<std::ptrdiff_t>(i)); }
 	}
 }
 
@@ -131,7 +131,7 @@ int Duel::StartBoss(Boss b, const Vec3& pos, float yaw, const Vec3& centre, floa
 void Duel::EndBoss()
 {
 	if (!boss.Active()) { return; }
-	ClearFoes(-2);
+	ClearFoes();
 	for (Prop& p : props) { if (p.kind <= PropKind::Slab || ReedProps(p.kind)) { p.life = 0.f; } }
 	FarB::Leave(*this, 0.f);
 	boss = BossFight(); reed = ReedFight();
@@ -727,7 +727,7 @@ void Duel::BossTick(Fighter& f, float dt)
 	const float turn = (f.boss == Boss::SnowMarshal ? 80.f : (f.giant ? 150.f : 260.f)) * FarB::Turn(*this, f) * dt;
 	f.yaw += Clamp(Wrap180(DirYaw(to) - f.yaw), -turn, turn);
 	const Vec3 dir = Norm(to);
-	if (gap > d.preferred + 60.f) { f.vel = dir * (boss.hunt > 0.f ? std::max(d.speed * 1.5f, 640.f) : d.speed); }
+	if (gap > d.preferred + 60.f) { f.vel = dir * (boss.hunt > 0.f ? std::max(d.speed * 1.5f, 640.f * Clamp(boss.radius / 1500.f, 1.f, 1.75f)) : d.speed); }   // the wider the ground, the longer his stride after an archer
 	else if (gap < d.preferred * 0.45f && d.preferred > 600.f) { f.vel = dir * -d.speed; }
 	else { f.vel = Vec3(-dir.y, dir.x, 0.f) * (d.speed * 0.35f * f.strafe); if (rng.P(dt * 0.5f)) { f.strafe = -f.strafe; } }
 	const Vec3 out = Flat(f.pos - boss.centre);
@@ -897,7 +897,7 @@ void Duel::BossRules(float dt)
 			p.pos = boss.centre + YawDir(p.yaw) * r;
 		}
 		break;
-	default: ReedRules(*f, dt); FarB::Rules(*this, *f, dt); break;
+	default: ReedRules(*f, dt); FarB::Rules(*this, *f, dt); boss.vent = FarB::Vent(*this, *f); break;
 	}
 }
 

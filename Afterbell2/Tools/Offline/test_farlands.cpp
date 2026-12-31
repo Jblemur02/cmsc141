@@ -296,7 +296,8 @@ void Places(Rig& r)
 	}
 	std::printf("  %d shrines, %d lookouts, %d notes\n", prayed, seen, notes);
 	CHECK(prayed == 23 && seen >= 6 && notes >= 9);
-	const std::string text = g.SaveText(); std::string error;
+	std::string error; CHECKM(g.LoadGame(g.SaveText(), "", error), "%s", error.c_str());     // pays the finds these guardians owe, once
+	const std::string text = g.SaveText();
 	CHECKM(g.LoadGame(text, "", error) && g.SaveText() == text, "%s", error.c_str()); r.Run(0.3f);
 	CHECK(static_cast<int>(g.prog.hidden.size()) == prayed && static_cast<int>(g.prog.lookouts.size()) == seen && g.prog.FarBells() == 2 && g.prog.Rung(Region::StillwaterReach));
 	CHECKM(g.prog.safe.y > kFarShore && World::RegionAt(g.stride.pos) >= Region::OrchardOfNames, "loaded at (%.0f, %.0f)", g.stride.pos.x / 100, g.stride.pos.y / 100);
@@ -308,7 +309,7 @@ void Places(Rig& r)
 	}
 }
 /** Somebody lives in every land over there, and speaks of it and not of the city on the first shore. */
-void Folk(Rig& r)
+void Townsfolk(Rig& r)
 {
 	std::map<std::string, std::set<Region>> heard;
 	for (int k = 0; k < kRegions; ++k)
@@ -321,10 +322,16 @@ void Folk(Rig& r)
 			++folk;
 			if (folk > 8) { continue; }
 			r.Clear(60.f);
-			const size_t from = r.said.size();
-			if (!r.Touch(t.id, Verb::Talk)) { continue; }
-			r.Tick();
-			for (size_t i = from; i < r.said.size(); ++i) { if (r.said[i].kind == NoteKind::Talk && r.said[i].a == t.name) { ++spoke; lines.insert(r.said[i].b); heard[r.said[i].b].insert(FarShore(land) ? land : Region::Crownreach); break; } }
+			// Those who walk may step out of reach just as he speaks. Then he speaks again.
+			bool told = false;
+			for (int tries = 0; tries < 3 && !told; ++tries)
+			{
+				const size_t from = r.said.size();
+				if (!r.Touch(t.id, Verb::Talk)) { break; }
+				r.Tick();
+				for (size_t i = from; i < r.said.size() && !told; ++i) { if (r.said[i].kind == NoteKind::Talk && r.said[i].a == t.name) { told = true; lines.insert(r.said[i].b); heard[r.said[i].b].insert(FarShore(land) ? land : Region::Crownreach); } }
+			}
+			spoke += told ? 1 : 0;
 		}
 		if (talk) { std::printf("  %s: %d people, %d of them talk, %zu things to say\n", GetRegion(land).name, folk, spoke, lines.size()); }
 		CHECKM(spoke == std::min(folk, 8), "%s: %d people, only %d of them talk", GetRegion(land).name, folk, spoke);      // wherever on their way they are met
@@ -375,7 +382,7 @@ int main(int argc, char** argv)
 {
 	talk = argc > 1; only = argc > 2 ? argv[2] : ""; what = argc > 3 ? argv[3] : "";
 	std::string err;
-	if (!graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)) { std::puts(err.c_str()); return 1; }
+	if (!graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json"), err)) { std::puts(err.c_str()); return 1; }
 	static Rig rig; W = &rig.world;
 	const auto On = [](const char* n) { return !*only || !std::strcmp(only, n); };
 	if (On("roots")) { Roots(); }
@@ -384,6 +391,6 @@ int main(int argc, char** argv)
 	if (On("hidden")) { Hidden(); }
 	// Each of these begins its own game, so that none inherits a fight from the one before it.
 	const auto Fresh = [&](const char* n, void (*part)(Rig&)) { if (On(n)) { rig.g.NewGame(); rig.Run(8.f); part(rig); } };
-	Fresh("tide", Tides); Fresh("trials", Trials); Fresh("places", Places); Fresh("ferry", Ferry); Fresh("folk", Folk);
+	Fresh("tide", Tides); Fresh("trials", Trials); Fresh("places", Places); Fresh("ferry", Ferry); Fresh("folk", Townsfolk);
 	return Done("farlands");
 }

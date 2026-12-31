@@ -144,6 +144,28 @@ class Human:
                 self.head[b] = turn(self.head[b][None])[0]
             self.tail[b] = turn(self.tail[b][None])[0]
 
+    def arms(self, upper=None, fore=None, shoulder=None):
+        """Makes the arms exactly this long, in centimetres from joint to joint, and puts the shoulders this far from the middle. The rules' fights were made for certain arms."""
+        unit = lambda x: x / np.linalg.norm(x); soft = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+        for s, sg in (("L", 1), ("R", -1)):
+            def chain(bone):
+                w = np.zeros(len(self.v))
+                for b in self.children(bone):
+                    for i, x in self.w.get(b, []):
+                        w[i] += x
+                return np.clip(w, 0, 1)
+            if shoulder:
+                y, z = self.head[f"upperarm01.{s}"][1] * sg, self.head[f"upperarm01.{s}"][2]; go = np.array([0, sg * (shoulder * .01 - y), 0]); w = chain(f"upperarm01.{s}")
+                # The chest widens with them, most at the shoulders and not at all in the middle.
+                near = np.clip(self.v[:, 1] * sg / y, 0, 1) * soft(self.v[:, 2], z - .32, z - .06); self.v = self.v + (w + (1 - w) * near)[:, None] * go; mine = self.children(f"upperarm01.{s}")
+                for b in mine:
+                    self.head[b] = self.head[b] + go; self.tail[b] = self.tail[b] + go
+            for a, b, length in (("upperarm01", "lowerarm01", upper), ("lowerarm01", "wrist", fore)):
+                if length:
+                    p, q = self.head[f"{a}.{s}"], self.head[f"{b}.{s}"]; n, now = unit(q - p), np.linalg.norm(q - p); go = lambda x: np.clip((x - p) @ n / now, 0, 1)[..., None] * n * (length * .01 - now); self.v = self.v + go(self.v) * chain(f"{a}.{s}")[:, None]
+                    for c in self.children(f"{a}.{s}"):
+                        self.head[c] = self.head[c] + (go(self.head[c]) if c != f"{a}.{s}" else 0); self.tail[c] = self.tail[c] + go(self.tail[c])
+
     def hands(self, left=0.55, right=1.0):
         """Closes the fingers: 0 flat, 1 a firm grip."""
         for s, amount in (("L", left), ("R", right)):
@@ -151,9 +173,13 @@ class Human:
             for f in range(2, 6):
                 for k, deg in ((1, 62), (2, 78), (3, 48)):
                     self.bend(f"finger{f}-{k}.{s}", across, deg * amount * (-1 if s == "L" else 1) * (0.9 + 0.05 * f))
-            along = self.tail[f"finger2-1.{s}"] - self.head[f"wrist.{s}"]
-            for k, deg in ((1, 26), (2, 30), (3, 38)):
-                self.bend(f"finger1-{k}.{s}", along * 0.5 + across, deg * amount * (-1 if s == "L" else 1))
+            # The thumb closes from the other side: off the palm, over the handle, and its tip onto the fingers.
+            unit = lambda x: x / np.linalg.norm(x)
+            down = unit(self.head[f"finger3-1.{s}"] - self.head[f"wrist.{s}"]); side = unit(across - down * (across @ down)); palm = np.cross(side, down) * (-1 if s == "L" else 1)
+            for k, (i, j, n) in ((1, (.30, .72, .62)), (2, (-.22, .86, .46)), (3, (-.55, .72, -.42))):
+                now = unit(self.tail[f"finger1-{k}.{s}"] - self.head[f"finger1-{k}.{s}"]); goal = unit(side * i + down * j + palm * n); turn = np.cross(now, goal)
+                if np.linalg.norm(turn) > 1e-4:
+                    self.bend(f"finger1-{k}.{s}", unit(turn), np.degrees(np.arctan2(np.linalg.norm(turn), now @ goal)) * min(amount, 1.0))
 
     def frames(self):
         """Rest frames of the game's fifteen main joints: X forward, limbs along -Z. Also the lengths between them."""

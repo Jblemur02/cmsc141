@@ -692,7 +692,11 @@ void Archers()
 	for (const Boss who : kTwelve)
 	{
 		const float arena = w.arenas[static_cast<int>(who)].radius;
-		const Minute rim = Spend(who, 9000.f, arena, 3), close = Spend(who, 800.f, arena, 3), sword = Fence(who, arena, 3);
+		const Minute close = Spend(who, 800.f, arena, 3), sword = Fence(who, arena, 3);
+		// Six minutes at the rim, because one alone is a throw of the dice. The ground is as wide as the one he really has.
+		Minute rim; constexpr int kMinutes = 6;
+		for (uint32_t seed = 3; seed < 3u + kMinutes; ++seed) { const Minute m = Spend(who, 9000.f, arena, seed); rim.blows += m.blows; rim.taken += m.taken; rim.dealt += m.dealt; rim.near_ = std::min(rim.near_, m.near_); }
+		rim.blows /= kMinutes; rim.taken /= kMinutes; rim.dealt /= kMinutes;
 		std::printf("  %-20s arena %4.0f  from the rim %5.0f, %2d blows for %4.0f, nearest %4.0f   from 8 m %5.0f, %2d blows   sword %5.0f, %2d blows\n", GetBoss(who).name, D(arena), D(rim.dealt), rim.blows, D(rim.taken), D(rim.near_), D(close.dealt), close.blows, D(sword.dealt), sword.blows);
 		CHECKM(rim.blows >= 5 && rim.taken > 100.f, "%s: %d blows for %.0f in a minute at the rim", GetBoss(who).name, rim.blows, D(rim.taken));
 		CHECKM(rim.dealt < sword.dealt * 0.7f, "%s: %.0f from the rim, %.0f with the sword", GetBoss(who).name, D(rim.dealt), D(sword.dealt));

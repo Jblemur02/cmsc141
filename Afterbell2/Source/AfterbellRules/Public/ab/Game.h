@@ -43,6 +43,7 @@ struct Post
 	float toll = 0.f, relief = 0.f, wait = 0.f;
 	float scare = 0.f;                   // seconds in which a shot nearby is reason enough to ring
 	int runner = -1, alive = 0, aware = 0;
+	std::vector<Vec3> way;               // his way to the rope, round tents, racks and walls. The last step comes first.
 };
 
 /** What the skills of Scout know at the moment, for the overlay. */

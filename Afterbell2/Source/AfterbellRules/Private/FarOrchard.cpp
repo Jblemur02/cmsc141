@@ -224,10 +224,10 @@ void Company(FarField& f)
 	f.Fight("orchard-pickers", "Pickers who do not stop", OnLand(1300.f, 2694.f), {Foe::Husk, Foe::Husk, Foe::Watchman}, 14.f);
 	f.Fight("orchard-windfall", "Hounds under the windfall", OnLand(1690.f, 3236.f), {Foe::Hound, Foe::Hound, Foe::Hound}, 14.f);
 	f.Fight("orchard-cart", "A cart stopped on the avenue", OnLand(1262.f, 3118.f), {Foe::Watchman, Foe::Slinger, Foe::Halberdier}, 14.f, true);
-	f.Fight("orchard-bailiffs", "Bailiffs on the Lychgate road", OnLand(1036.f, 3396.f), {Foe::Halberdier, Foe::Watchman, Foe::Watchman}, 14.f, false, {OnLand(1038.f, 3370.f), OnLand(1030.f, 3428.f)});
+	f.Fight("orchard-bailiffs", "Bailiffs on the Lychgate road", OnLand(1036.f, 3396.f), {Foe::Halberdier, Foe::Watchman, Foe::Watchman}, 14.f);
 	f.Fight("orchard-north-streets", "Whoever was left in the north streets", InCity(146.f, 24.f), {Foe::Husk, Foe::Husk, Foe::Chanter}, 13.f);
 	f.Fight("orchard-wax-men", "Wax men at the south gate", InCity(-176.f, 30.f), {Foe::Copy, Foe::Husk, Foe::Copy}, 13.f);
-	f.Fight("orchard-far-road", "Pruners on the far road", OnLand(1146.f, 3856.f), {Foe::Watchman, Foe::Bulwark, Foe::Chanter}, 14.f, false, {OnLand(1131.f, 3833.f), OnLand(1182.f, 3892.f)});
+	f.Fight("orchard-far-road", "Pruners on the far road", OnLand(1146.f, 3856.f), {Foe::Watchman, Foe::Bulwark, Foe::Chanter}, 14.f);
 }
 // --- The four garrisons -----------------------------------------------------------------------------------------------
 /** A hedge of roots, taller than a man and as good as a ladder to somebody with gloves. */

@@ -86,7 +86,22 @@ void Game::Garrison(float dt)
 				}
 				if (runner) { p.runner = runner->id; p.wait = 0.f; }
 			}
-			if (runner && !runner->errand && (p.wait += dt) > 0.8f && runner->act == Act::Free) { runner->errand = true; runner->goal = o.rope; runner->faces = DirYaw(o.bell - o.rope); p.wait = 0.f; }
+			if (runner && !runner->errand && (p.wait += dt) > 0.8f && runner->act == Act::Free)
+			{
+				runner->errand = true; runner->faces = DirYaw(o.bell - o.rope); p.wait = 0.f;
+				// He has lived here for years and does not have to feel his way.
+				p.way.clear();
+				if (!Traffic::Thread(*world, runner->pos, o.rope, 100.f, p.way)) { p.way = {o.rope}; }
+				else { std::reverse(p.way.begin(), p.way.end()); p.way.front() = o.rope; }
+			}
+			if (runner && runner->errand)
+			{
+				// A corner is cut only where nothing stands in it.
+				const auto Past = [&] { const float to = Dist2D(runner->pos, p.way.back()); return to < 60.f || (to < 260.f && Traffic::Walkable(*world, runner->pos, p.way[p.way.size() - 2])); };
+				while (p.way.size() > 1 && Past()) { p.way.pop_back(); }
+				// He runs at the next step and does not stop on it.
+				runner->goal = p.way.size() > 1 ? p.way.back() + Norm(Flat(p.way.back() - runner->pos)) * 150.f : o.rope;
+			}
 			if (runner && runner->errand && runner->act == Act::Free && Dist2D(runner->pos, o.rope) < 150.f)
 			{
 				const float was = p.toll;

@@ -139,7 +139,7 @@ int main(int argc, char** argv)
 		std::set<size_t> shut;
 		for (size_t k = 0; k < w.roads.size(); ++k)
 		{
-			for (const Vec3& p : Stuck(w, w.roads[k]))
+			for (const Vec3& p : ::Stuck(w, w.roads[k]))
 			{
 				bool gate = false;
 				for (const Vec3& m : gates) { gate = gate || Dist2D(m, p) < 700.f; }
@@ -153,7 +153,7 @@ int main(int argc, char** argv)
 		const Drawn drawn(w);
 		const auto Drive = [&](const std::string& name, const std::vector<Vec3>& way, bool deck = false)
 		{
-			for (const Vec3& p : Stuck(w, way, deck, &drawn)) { CHECKM(false, "%s is blocked at (%.1f, %.1f) m", name.c_str(), p.x / 100, p.y / 100); }
+			for (const Vec3& p : ::Stuck(w, way, deck, &drawn)) { CHECKM(false, "%s is blocked at (%.1f, %.1f) m", name.c_str(), p.x / 100, p.y / 100); }
 			for (size_t i = 0; i + 1 < way.size(); ++i) { metres[way[i].y < kFarShore ? 0 : 1] += Dist2D(way[i], way[i + 1]) / kM; }
 		};
 		for (size_t k = 0; k < w.roads.size(); ++k) { Drive("road " + std::to_string(k), w.roads[k]); }

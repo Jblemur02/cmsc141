@@ -195,11 +195,11 @@ void Country(FarField& f)
 void Company(FarField& f)
 {
 	f.Fight("mirror-wreckers", "Wreckers with no wreck", OnLand(1602.f, 4394.f), {Foe::Watchman, Foe::Slinger, Foe::Watchman}, 14.f, true);
-	f.Fight("mirror-coach", "The coach road", OnLand(1204.f, 4478.f), {Foe::Halberdier, Foe::Watchman, Foe::Slinger}, 14.f, false, {OnLand(1190.f, 4456.f), OnLand(1240.f, 4552.f)});
+	f.Fight("mirror-coach", "The coach road", OnLand(1204.f, 4478.f), {Foe::Halberdier, Foe::Watchman, Foe::Slinger}, 14.f);
 	f.Fight("mirror-likeness", "Likenesses on the pans", OnLand(1540.f, 5414.f), {Foe::Copy, Foe::Copy, Foe::Copy}, 14.f);
 	f.Fight("mirror-downs", "Hounds on the downs", OnLand(1068.f, 4960.f), {Foe::Hound, Foe::Hound, Foe::Watchman}, 14.f);
 	f.Fight("mirror-heights", "Bulwark in the wind", OnLand(1520.f, 4950.f), {Foe::Bulwark, Foe::Slinger, Foe::Slinger}, 14.f);
-	f.Fight("mirror-far-road", "Salt tax", OnLand(1106.f, 5470.f), {Foe::Halberdier, Foe::Halberdier, Foe::Bulwark}, 14.f, false, {OnLand(1106.f, 5440.f), OnLand(1118.f, 5505.f)});
+	f.Fight("mirror-far-road", "Salt tax", OnLand(1106.f, 5470.f), {Foe::Halberdier, Foe::Halberdier, Foe::Bulwark}, 14.f);
 }
 // --- The four garrisons -----------------------------------------------------------------------------------------------
 void TernRock(FarField& f)

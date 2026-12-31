@@ -179,6 +179,9 @@ int main(int argc, char**)
 	}
 	// The last steps, through the hall and out on the pier, are for people.
 	{ Pad p; p.mount = true; r.Step(p); r.Wait(1.f); }
+	// The hall belongs to the Keeper of Fares. Whoever has not beaten him does not get to the boat.
+	CHECKM(!r.g.Riding() && !r.Walk(w.FindThing("return-ferry")->pos, 12.f, 150.f) && r.d.boss.Active() && r.d.boss.id == Boss::KeeperOfFares, "nobody stops him in the hall: %s", r.At());
+	r.d.EndBoss(); r.g.prog.AwardBoss(Boss::KeeperOfFares); r.Wait(0.5f);
 	CHECKM(!r.g.Riding() && r.Walk(w.FindThing("return-ferry")->pos, 90.f, 150.f), "from the saddle to the berth: %s", r.At());
 	CHECKM(r.Press(Verb::Use), "the berth: %s", r.g.prompt.text.c_str());
 	std::printf("  %.1f km in the saddle, %.0f s, %.0f health lost\n", r.ridden / 100000.f, r.time, r.lost);

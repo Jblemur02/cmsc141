@@ -667,9 +667,10 @@ void Game::Bosses()
 		if ((again && rematch != b) || !BossReady(a.boss)) { continue; }
 		const bool rides = RidesInto(a.boss);
 		if (steed.Out() && !rides) { Unseat(a.gate, DirYaw(a.pos - a.gate)); Say(NoteKind::Toast, std::string(GetMount(steed.who).name) + " waits at the gate", ""); if (duel.hero.warping || !stride.grounded) { return; } }
-		duel.ClearFoes(kDummies); postBoss = false;
+		// A guardian is fought alone. Whoever was near comes back later: sent away they are not beaten.
 		FoldRoads(true);
-		for (size_t i = 0; i < live.size(); ++i) { if (live[i].out && Dist2D(world->encounters[i].pos, a.pos) < a.radius + 2500.f) { duel.ClearFoes(static_cast<int>(i)); live[i].out = false; } }
+		duel.ClearFoes(); duel.allies.clear(); postBoss = false;
+		for (Live& l : live) { l.out = false; }
 		const Vec3 to = Norm(Flat(stride.pos - a.pos), YawDir(a.yaw + 180.f));
 		Vec3 p = a.pos - to * (a.radius * 0.30f);
 		const float z = probe->Ground(p + Vec3(0.f, 0.f, 150.f), 500.f);
@@ -715,7 +716,7 @@ Vec3 Game::ThingPos(size_t i) const
 {
 	Vec3 p = ThingWay(i);
 	const Thing& t = world->things[i];
-	if (t.path.size() < 2 || (t.id == "blind-spirit" && quests.spiritOut)) { return p; }
+	if (t.path.size() < 2 || (t.id == "blind-spirit" && quests.spiritOut) || (i < folk.size() && folk[i].mood != Folk::Mood::Stroll)) { return p; }
 	// The way runs straight from end to end, so a hump between them would swallow whoever crosses it.
 	p.z = std::max(p.z, World::Height(p.x, p.y));
 	const float z = Dist2D(p, stride.pos) < 6000.f ? probe->Ground(p + Vec3(0.f, 0.f, 160.f), 500.f) : -1e9f;
@@ -1282,7 +1283,7 @@ void Game::Steeds(float dt)
 				for (size_t i = 0; i < world->things.size(); ++i)
 				{
 					const Thing& t = world->things[i];
-					if (t.kind == ThingKind::Resident && t.look < 20 && folk[i].mood != Folk::Mood::Part && Near(t, stride.pos, 3000.f) && Dist(ThingPos(i), stride.pos) < 800.f) { ++n; }
+					if (t.kind == ThingKind::Resident && t.look < 20 && folk[i].mood != Folk::Mood::Part && Near(t, stride.pos, 900.f) && Dist(ThingPos(i), stride.pos) < 800.f) { ++n; }
 				}
 				crowd = n >= 3 ? 540.f : 1e9f;
 			}
@@ -1411,7 +1412,7 @@ Vec3 Game::HeroVelocity() const { return stride.vel * (stride.grounded ? duel.Mo
 void Game::Landed()
 {
 	if (!quests.Learn("crossed")) { return; }
-	// HOOK Cross: `prog.Cross();` goes here, and only here. It is the crossing that brings two skill points, and it lives on the branch with the skills.
+	prog.Cross();   // two skill points, once
 	wantSave = true;
 }
 
