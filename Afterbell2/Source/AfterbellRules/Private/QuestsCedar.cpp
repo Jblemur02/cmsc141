@@ -15,7 +15,7 @@ void WhatTheBellIsFor(QuestLog& q)
 	QuestDef d; d.id = "spirit-road"; d.name = "What the Bell Is For"; d.giver = "tam"; d.region = Region::CedarVale; d.xp = 350; d.when = "done:blind-spirit";
 	d.steps = {
 		Wait("listen", "Sit by the shrine until night, and listen where it goes", "night", shrine, 1400.f),
-		Use("places", "Find the three places where the spirit turns back: on the road, in the east, and among the gates", {"turn-road", "turn-east", "turn-gates"}),
+		Use("places", "Find the three places where the spirit turns back: on the road, in the north, and among the gates", {"turn-road", "turn-north", "turn-gates"}),
 		Talk("monk", "Ask the cedar monk what the road was like before", "cedar-monk"),
 		Decide("cord", "Take the spirit's cord. Tie it to the small bell by the shrine, or hang it in the last gate", "vale-spirit", "spirit-cord")};
 	d.thanks = "Well. Now it knows what we want of it. That is more than most of us get.";
@@ -28,7 +28,7 @@ void WhatTheBellIsFor(QuestLog& q)
 	f.Hail("tam", "done:blind-spirit !active:spirit-road !done:spirit-road ending:none", "Is that you? It has not sat down once since you brought it home.");
 	f.Say("tam", "at:spirit-road=listen", {"Not yet. It waits until the hunter snores."});
 	f.Say("turn-road", "", {"Frost in the grass, in the shape of two bare feet. This is as far as the bell reaches. The toes point outward."});
-	f.Say("turn-east", "", {"A pair of sandals, set side by side, as one does before a house. There is no house. There is a view of the hills."});
+	f.Say("turn-north", "", {"A pair of sandals, set side by side, as one does before a house. There is no house. There is a view of the hills."});
 	f.Say("turn-gates", "", {"A bowl of rice for the dead, not touched. Beside it the moss is worn through. It has stood here longer than anywhere."});
 	f.Say("cedar-monk", "at:spirit-road=monk", {"Nine pilgrims in one winter, on that road. Since it walks there, not one. I ask it every evening whether it minds. It bows. I do not know what that means."});
 
@@ -36,7 +36,7 @@ void WhatTheBellIsFor(QuestLog& q)
 	c.question = "While its cord hangs on the shrine bell, it hears the road and walks it, and the Veiled keep away. Without the cord it can go where it was going when it lost its way.";
 	c.side[0] = {"keep", "cord-bell", "Tie the cord to the small bell", "It will walk the shrine road every night and light the lamps. You can travel to the gorge gate at the end of its round.",
 		"The bell gives one note. Out on the road something turns round, and comes back without hurrying.", {LayerOf(Region::CedarVale, 4)}, {}, {}, {}, "gorge-gate"};
-	c.side[1] = {"go", "cord-gate", "Hang the cord in the last gate", "The bell will be silent, but for once a night. Pilgrims will come to hear that. The Veiled will stand in the east wood again.",
+	c.side[1] = {"go", "cord-gate", "Hang the cord in the last gate", "The bell will be silent, but for once a night. Pilgrims will come to hear that. The Veiled will stand in the north wood again.",
 		"The cord swings, though there is no wind. Then it hangs still, and the wood is only a wood.", {LayerOf(Region::CedarVale, 5)}, {}, {}, {"vale-shapes"}, ""};
 	q.choices.push_back(c);
 	q.stopDefs.push_back({"gorge-gate", "The Gorge Gate", OnLand(204.f, 756.f, 0.1f), 20.f});
@@ -60,9 +60,9 @@ void WhatTheBellIsFor(QuestLog& q)
 	f.Say("tam", "chose:vale-spirit=go ending:take", {"Your steps are new here. A bell rang last night with nobody near it. Sit down, if you like. It may do it again."});
 	f.Say("tam", "chose:vale-spirit=go ending:none", {"I keep turning my head to where it was. It is a very big quiet.", "Once a night the bell rings, and nobody is near it. I count. Once."});
 	f.Say("cedar-monk", "chose:vale-spirit=go ending:none", {"The bell hangs still, and we have never had so many people come to hear it.", "I walk them down to the gorge myself now. I have bought a stick. It is a good stick."});
-	f.Once("hunter", "chose:vale-spirit=go ending:none", "heard-shapes", "There are Veiled in the east wood again. Not on the road. They stand and look toward the shrine. I think they are waiting for the bell as well.");
+	f.Once("hunter", "chose:vale-spirit=go ending:none", "heard-shapes", "There are Veiled in the north wood again. Not on the road. They stand and look toward the shrine. I think they are waiting for the bell as well.");
 	f.Once("orla", "chose:vale-spirit=go ending:none", "heard-gorge-wind", "Something went over the gorge last night without using my rope. It was humming. I waved. One does.");
-	f.Once("@cedar", "chose:vale-spirit=go ending:none", "heard-vale-go", "The sandals have gone from the east path. Somebody has put them on.");
+	f.Once("@cedar", "chose:vale-spirit=go ending:none", "heard-vale-go", "The sandals have gone from the north path. Somebody has put them on.");
 	f.Say("wada", "night", {"Hush. No, that was my knee."});
 	f.Say("wada", "ending:keep", {"It rang twice last night. Twice! The monk says that is for the two of you. Then he said he had not said it."});
 	f.Say("wada", "", {"Eleven nights I have been here, and I have slept through nine of them.", "I asked the bell for a sign. It rang. Now I need to know what the question was."});
@@ -78,7 +78,7 @@ void ThirdReed(QuestLog& q)
 {
 	QuestDef d; d.id = "third-reed"; d.name = "The Third Reed"; d.giver = "isko"; d.region = Region::CedarVale; d.xp = 350; d.gift = Weapon::PilgrimsReed;
 	d.steps = {
-		Order("set", "Set the reeds: the low one by the shrine road, the high one on the split crag south of it, the last between the gates", {"reed-low", "reed-high", "reed-mid"}, "They whistle across one another, and he hears it from the shrine. The low one first, then the high one, then the one between."),
+		Order("set", "Set the reeds: the low one by the shrine road, the high one on the crag north of it, the last between the gates", {"reed-low", "reed-high", "reed-mid"}, "They whistle across one another, and he hears it from the shrine. The low one first, then the high one, then the one between."),
 		Wait("wind", "Go back to Isko and wait for the wind", "wind", OnLand(240.f, 904.f), 1200.f),
 		Defend("answer", "Something answers the reeds. Keep Isko on his feet", OnLand(240.f, 904.f), 1500.f, {{Foe::Hound, Foe::Hound}, {Foe::Veiled, Foe::Husk}}, "isko", "He has dropped the third reed and crept under the shrine step. The wind will come again."),
 		Talk("ask", "Ask Isko what he heard", "isko")};

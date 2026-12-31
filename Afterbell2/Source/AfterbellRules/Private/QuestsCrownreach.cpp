@@ -14,7 +14,7 @@ void PellsSeal(QuestLog& q)
 	d.steps = {
 		Use("box", "Open the courier's box on the roof of the old hall", {"hall-box"}),
 		Use("letters", "Read the three letters that lie on top", {"hall-letter-1", "hall-letter-2", "hall-letter-3"}),
-		Decide("whose", "Bring the seal to Pell, or to Captain Ivo at the east gate", "pell-seal")};
+		Decide("whose", "Bring the seal to Pell by the shrine wall, or to Captain Ivo's gate book at the north gate", "pell-seal")};
 	d.change = "The courier's seal is in use again. Walk the city, and see whose hand it is in.";
 	q.defs.push_back(d);
 	FolkBook& f = q.folk;
@@ -25,9 +25,9 @@ void PellsSeal(QuestLog& q)
 
 	ChoiceDef c; c.id = "pell-seal"; c.quest = "pells-seal"; c.title = "One seal, one hand";
 	c.question = "The courier's seal opens every gate to paper. It is entered under one name only, and whoever presses it into the gate book first will keep it.";
-	c.side[0] = {"pell", "pell", "Give the seal back to Pell", "Two hundred letters go out again, and his hall will be a stop on your road. The turned watch stays where it is.",
+	c.side[0] = {"pell", "pell-bag", "Put the seal back into Pell's bag", "Two hundred letters go out again, and his hall will be a stop on your road. The turned watch stays where it is.",
 		"He says nothing. He breathes on it, presses it to the back of his own hand, and looks at the mark for a while.", {LayerOf(Region::Crownreach, 4)}, {}, {}, {}, "courier-hall"};
-	c.side[1] = {"captain", "captain", "Give the seal to Captain Ivo", "Nine sealed pardons go out tonight, and the market post comes home. The letters stay in their box.",
+	c.side[1] = {"captain", "gate-book", "Press the seal into the gate book", "Nine sealed pardons go out tonight, and the market post comes home. The letters stay in their box.",
 		"\"Nine,\" he says. \"I will write them myself. I have all the names. That is the trouble with me, I have all the names.\"", {LayerOf(Region::Crownreach, 5)}, {}, {"market-watch"}, {}, ""};
 	q.choices.push_back(c);
 	q.stopDefs.push_back({"courier-hall", "The Courier's Hall", OnLand(-170.f, -38.f, 0.1f), 90.f});
@@ -68,7 +68,7 @@ void BlankStone(QuestLog& q)
 {
 	QuestDef d; d.id = "blank-stone"; d.name = "The Blank Stone"; d.giver = "toma"; d.region = Region::Crownreach; d.xp = 350; d.gift = Weapon::SealCutter;
 	d.steps = {
-		Use("doors", "Look at the three strange seals: two in the west lane, one at the tea house by the canal", {"false-seal-1", "false-seal-2", "false-seal-3"}),
+		Use("doors", "Look at the three strange seals: two in the lane behind the market, one at the tea house", {"false-seal-1", "false-seal-2", "false-seal-3"}),
 		Talk("tell", "Tell Toma what is behind the sealed doors", "toma"),
 		Wait("night", "Wait for the night by the tea house. Whoever pressed the last seal will come back to look at it", "night", OnLand(-13.f, 60.f), 900.f),
 		Talk("find", "Speak to the boy at the tea house", "nao"),
@@ -83,7 +83,7 @@ void BlankStone(QuestLog& q)
 		"I cut a child's seal seven years ago. Nobody fetched it. I cut it again every evening, and every morning the stone is smooth.",
 		"And now there are three doors in town with a seal I did not cut, and those hold. Go and read them for me. My eyes are for things this near."});
 	f.Hail("toma", "!active:blank-stone !done:blank-stone ending:none", "You, with the wet boots! When you have stopped running, put your thumb on this for me.");
-	f.Say("toma", "at:blank-stone=doors", {"Two in the west lane, one at the tea house. Read them twice. The second time you read what is there."});
+	f.Say("toma", "at:blank-stone=doors", {"Two in the lane behind us, one at the tea house. Read them twice. The second time you read what is there."});
 	f.Say("false-seal-1", "", {"\"SEALED BY THE WATCH. THIS HOUSE IS EMPTY.\" Behind the door somebody is frying onions."});
 	f.Say("false-seal-2", "", {"\"SEALED BY THE WATCH. THIS HOUSE IS EMPTY.\" A child inside is told to hush, twice, by another child."});
 	f.Say("false-seal-3", "", {"\"SEALED BY THE WATCH. THIS HOUSE IS EMPTY.\" The wax is still soft. Whoever pressed it has only just gone."});
@@ -114,7 +114,7 @@ void FirstStreets(QuestLog& q)
 	f.Hail("sen", "!done:pells-seal ending:none", "Ren. The window is open, and there is one plum left. I counted. There were two.");
 	f.Hail("captain", "!active:north-watch !done:north-watch ending:none", "A word. You are not one of mine, and tonight that is a recommendation.");
 	// The two roads out of town, once there is a reason to leave it.
-	f.Once("quartermaster", "done:pells-seal !rung:cedar ending:none", "heard-road-north", "If you go north: a blind girl up in the Vale is whistling for something that is lost. Two days now. Somebody ought to have ears for it.");
+	f.Once("quartermaster", "done:pells-seal !rung:cedar ending:none", "heard-road-east", "If you take the road east: a blind girl up in the Vale is whistling for something that is lost. Two days now. Somebody ought to have ears for it.");
 	f.Once("old-ferry-hand", "done:pells-seal !done:tide-lamps ending:none", "heard-road-south", "The Harbor is dark. Mara has five lamps, and the sea puts them out. South along the shore road, if you like wet feet.");
 }
 } // namespace

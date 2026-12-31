@@ -105,7 +105,8 @@ void Street(Shore& r)
 	CHECK(r.At("pells-seal") == "whose" && r.Told("I have looked everywhere but up"));
 	r.said.clear();
 	CHECK(r.Walk(r.Of("pell").pos, 200.f, 200.f)); r.Run(0.5f);
-	CHECKM(r.Told("Do not say up") && g.prompt.verb == Verb::Decide, "%s", "Pell does not ask for his seal");
+	CHECKM(r.Told("Do not say up") && r.Go(r.Of("pell-bag").pos, 8.f, [&] { return g.prompt.verb == Verb::Decide; }), "%s", "Pell does not ask for his seal");
+	CHECKM(r.Touch("pell", Verb::Talk), "%s", "nobody can talk to Pell while he waits for an answer");
 	std::printf("  from the first roof to the first decision in %.0f s on foot\n", static_cast<double>(r.time - t0));
 }
 
@@ -121,7 +122,7 @@ void Seal(Shore& r)
 		CHECK(!r.On(LayerOf(Region::Crownreach, 4)) && !r.On(LayerOf(Region::Crownreach, 5)) && !r.Shown("joss") && !g.quests.Quiet("market-watch"));
 		CHECK(r.Whole("pells-seal", "whose"));
 		// Asked back once, and no is an answer.
-		r.Near(r.Of(side ? "captain" : "pell").pos, 180.f); CHECK(r.Press(Verb::Decide)); r.Run(0.2f); g.Answer(false); r.Run(0.3f);
+		CHECK(r.Touch(side ? "captain" : "pell", Verb::Talk)); r.Near(r.Of(side ? "gate-book" : "pell-bag").pos, 130.f); CHECK(r.Press(Verb::Decide)); r.Run(0.2f); g.Answer(false); r.Run(0.3f);
 		CHECK(r.At("pells-seal") == "whose" && g.quests.Chosen("pell-seal").empty());
 		CHECK(r.Whole("pells-seal") && g.quests.Chosen("pell-seal", side ? "captain" : "pell"));
 		for (int again = 0; again < 2; ++again)

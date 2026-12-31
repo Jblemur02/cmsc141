@@ -53,5 +53,17 @@ void PlacesHarbor(World& w)
 	Lay("wick-red", "The red wick", red + Vec3(90.f, 0.f, 0.f), "table"); Lay("wick-white", "Light the white wick", white + Vec3(90.f, 0.f, 24.f), "table", 240.f); Lay("wick-last", "Light the last wick", last + Vec3(90.f, 0.f, 24.f), "table", 240.f);
 	s.Person("kaya", "Kaya, pilot of the Heron", OnLand(-1314.f, 256.6f), 3, "Who shoots like that?").yaw = 200.f;
 	s.PutAt(Piece::Skiff, Vec3(-1352.f, 262.f, 0.4f) * kM, 20.f, {1.15f, 1.15f, 1.15f}, wicks);
+
+	// Where the other weapons of the harbor come from.
+	s.Person("ulla", "Ulla, who casts lead", OnLand(-1216.f, 196.f), 2, "It is one fathom and a hand. It is always one fathom and a hand.").yaw = 120.f;
+	s.Put(Piece::Furnace, -1210.6f, 193.4f, 180.f, 0.f, 0.2f); s.Put(Piece::Pots, -1214.6f, 193.8f, 0.f, 0.f, 0.8f);
+	s.Person("bero", "Bero, who washes bottles", OnLand(-1334.6f, 253.4f), 2, "Mind your feet. Those are drying.").yaw = 200.f;
+	s.Put(Piece::Pots, -1333.4f, 255.6f, 30.f, 0.f, 1.f); s.Put(Piece::Barrel, -1332.4f, 252.f, 0.f, 0.f, 0.9f);
+	for (const Vec3& at : {Vec3(-1350.f, 236.f, 0.f), Vec3(-1352.f, 264.f, 0.f), Vec3(-1361.f, 238.f, 0.f), Vec3(-1362.f, 261.f, 0.f)}) { s.PutAt(Piece::Bollard, OnLand(at.x, at.y), 0.f, {0.35f, 0.35f, 6.4f}); }
+	s.Person("hollis", "Hollis, warden of the wall", OnLand(-1328.f, 221.4f), 4, "Do not lean on that. That is me.").yaw = 260.f;
+	for (int i = 0; i < 4; ++i) { s.PutAt(Piece::Rampart, OnLand(-1333.6f, 212.4f + 3.6f * static_cast<float>(i) + (i > 1 ? 3.6f : 0.f)), 0.f, {1.f, 2.4f, 0.8f}); }
+	s.Fight("old-pinch", "Old Pinch", -1288.f, 131.f, {Foe::Bulwark, Foe::Watchman, Foe::Watchman}, 14.f);
+	s.Fight("chain-men", "The chain men", -1238.f, 150.f, {Foe::Halberdier, Foe::Watchman}, 11.f);
+	s.Fight("sea-wall-surf", "What comes with the sea", -1343.f, 221.f, {Foe::Husk, Foe::Husk, Foe::Husk, Foe::Watchman, Foe::Husk, Foe::Bulwark}, 14.f);
 }
 } // namespace ab

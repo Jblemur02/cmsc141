@@ -19,6 +19,11 @@ void PlacesCrownreach(World& w)
 	Lay("hall-letter-2", "Read the letter to the captain", Vec3(-172.f, -20.8f, 16.39f) * kM, "page");
 	Lay("hall-letter-3", "Read the letter to nobody", Vec3(-174.2f, -23.6f, 16.39f) * kM, "page");
 
+	// Where the seal can go: into the bag at Pell's feet, or into the gate book of the watch. Both men can still be spoken to while he makes up his mind.
+	Lay("pell-bag", "Pell's bag", OnLand(-9.4f, -99.4f), "sack", 200.f);
+	s.Put(Piece::Crate, 206.6f, -89.2f, 8.f, 0.f, 0.7f);
+	Lay("gate-book", "The gate book", OnLand(206.6f, -89.2f, 0.71f), "ledger", 200.f);
+
 	// Pell's side: a table where the letters are sorted, and a box on a post at every door that has asked for one.
 	s.Put(Piece::StallBlue, -15.5f, -98.f, 90.f, 0.f, 1.f, post);
 	s.Put(Piece::Sacks, -13.f, -96.4f, 20.f, 0.f, 1.f, post);
@@ -48,7 +53,7 @@ void PlacesCrownreach(World& w)
 	s.Put(Piece::Crate, 6.6f, -58.8f, 10.f, 0.f, 0.5f, bench);
 	s.Put(Piece::LampLit, 7.4f, -57.6f, 0.f, 0.f, 0.45f, bench);
 	s.Discovery("note-childs-seal", "A child's seal on a cushion", OnLand(6.6f, -58.8f, 0.52f), "Four strokes, cut for a child, never fetched. Every morning three of them have gone smooth again. The fourth has a mistake in it, and stays.");
-	// Doors that nobody is supposed to live behind.
+	// Doors that nobody is supposed to live behind: two in the lane south of the market street, and the tea house.
 	Lay("false-seal-1", "Read the seal on the door", OnLand(-40.6f, -46.5f), "notice");
 	Lay("false-seal-2", "Read the seal on the door", OnLand(-40.6f, 12.3f), "notice");
 	Lay("false-seal-3", "Read the seal on the tea house", OnLand(-17.6f, 65.6f), "notice");
