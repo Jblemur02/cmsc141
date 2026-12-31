@@ -33,7 +33,7 @@ struct SandAuditorBody
 	/** A turned body: rings along a line, smooth across the edges between them. */
 	static void Ring(Builder& b, Mat m, const std::vector<Vec3>& line, const std::vector<Vec2>& half)
 	{
-		constexpr int kRound = 14; const Vec3 way = Norm(line.back() - line.front()), up = Norm(Cross(way, std::fabs(way.z) < 0.9f ? Vec3(0.f, 0.f, 1.f) : Vec3(1.f, 0.f, 0.f))), side = Cross(up, way); std::vector<Vec3> grid;
+		constexpr int kRound = 10; const Vec3 way = Norm(line.back() - line.front()), up = Norm(Cross(way, std::fabs(way.z) < 0.9f ? Vec3(0.f, 0.f, 1.f) : Vec3(1.f, 0.f, 0.f))), side = Cross(up, way); std::vector<Vec3> grid;
 		for (size_t i = 0; i < line.size(); ++i) { for (int s = 0; s <= kRound; ++s) { const float a = kPi * 2.f * static_cast<float>(s % kRound) / static_cast<float>(kRound); grid.push_back(line[i] + side * (std::cos(a) * half[i].x) + up * (std::sin(a) * half[i].y)); } }
 		b.Smoothed(m, grid, kRound + 1, static_cast<int>(line.size()), (line.front() + line.back()) * 0.5f);
 	}
@@ -47,20 +47,20 @@ struct SandAuditorBody
 			// The ends must stay where they are: the string is drawn between them.
 			const auto Limb = [s](float u) { return Vec3(11.f * std::sin(u * kPi * 0.92f) - 20.f * u * u, s * 84.f * u, 0.f); };
 			std::vector<Vec3> back, belly; std::vector<Vec2> wide, thin;
-			for (int i = 0; i <= 16; ++i) { const float u = 0.035f + 0.965f * static_cast<float>(i) / 16.f; back.push_back(Limb(u) + Vec3(0.75f, 0.f, 0.f)); belly.push_back(Limb(u) - Vec3(0.55f, 0.f, 0.f)); wide.push_back({2.7f - 1.5f * u, 0.85f - 0.25f * u}); thin.push_back({2.35f - 1.35f * u, 0.75f - 0.25f * u}); }
+			for (int i = 0; i <= 10; ++i) { const float u = 0.035f + 0.965f * static_cast<float>(i) / 10.f; back.push_back(Limb(u) + Vec3(0.75f, 0.f, 0.f)); belly.push_back(Limb(u) - Vec3(0.55f, 0.f, 0.f)); wide.push_back({2.7f - 1.5f * u, 0.85f - 0.25f * u}); thin.push_back({2.35f - 1.35f * u, 0.75f - 0.25f * u}); }
 			Lath(b, Mat::WoodRed, back, wide, {1.f, 0.f, 0.f}); Lath(b, Mat::Bark, belly, thin, {1.f, 0.f, 0.f});
 			// Bindings of black silk, and a bronze shoe with a nock.
-			for (const float at : {0.10f, 0.205f, 0.795f, 0.90f}) { for (int k = 0; k < 4; ++k) { const float u = at + 0.0125f * static_cast<float>(k); const Vec3 p = Limb(u) + Vec3(0.1f, 0.f, 0.f); Lath(b, k == 3 ? Mat::ClothRed : Mat::Ink, {p, p + Vec3(0.f, s * 0.95f, 0.f)}, {{2.95f - 1.5f * u, 1.75f - 0.4f * u}, {2.95f - 1.5f * u, 1.75f - 0.4f * u}}, {1.f, 0.f, 0.f}); } }
+			for (const float at : {0.10f, 0.205f, 0.795f, 0.90f}) { for (int k = 0; k < 3; ++k) { const float u = at + 0.0165f * static_cast<float>(k); const Vec3 p = Limb(u) + Vec3(0.1f, 0.f, 0.f); Lath(b, k == 2 ? Mat::ClothRed : Mat::Ink, {p, p + Vec3(0.f, s * 1.25f, 0.f)}, {{2.95f - 1.5f * u, 1.75f - 0.4f * u}, {2.95f - 1.5f * u, 1.75f - 0.4f * u}}, {1.f, 0.f, 0.f}); } }
 			const Vec3 tip = Limb(1.f); Lath(b, Mat::Bronze, {Limb(0.955f), Limb(0.985f), tip, tip + Vec3(2.8f, s * 2.6f, 0.f), tip + Vec3(6.2f, s * 3.4f, 0.f), tip + Vec3(8.6f, s * 2.2f, 0.f)}, {{1.6f, 1.5f}, {1.75f, 1.6f}, {1.4f, 1.35f}, {1.15f, 1.0f}, {0.8f, 0.7f}, {0.2f, 0.2f}}, {1.f, 0.f, 0.f}); Rod(b, Mat::Bronze, tip + Vec3(-0.4f, 0.f, -2.1f), tip + Vec3(-0.4f, 0.f, 2.1f), 0.55f, 0.55f, 7);
 			// The wire on the back of the arm, with its beads. No two arms ever show the same sum.
 			std::vector<Vec3> wire; for (int i = 0; i <= 10; ++i) { const float u = 0.24f + 0.055f * static_cast<float>(i); wire.push_back(Limb(u) + Vec3(4.1f, 0.f, 0.f)); }
-			for (size_t i = 0; i + 1 < wire.size(); ++i) { Rod(b, Mat::Bronze, wire[i], wire[i + 1], 0.32f, 0.32f, 6); }
+			for (size_t i = 0; i + 1 < wire.size(); ++i) { b.Tube(Mat::Bronze, wire[i], wire[i + 1], 0.32f, 0.32f, 6, false, false); }
 			for (const float u : {0.24f, 0.79f}) { const Vec3 p = Limb(u); Rod(b, Mat::Bronze, p + Vec3(1.f, 0.f, 0.f), p + Vec3(4.7f, 0.f, 0.f), 0.75f, 0.5f, 8); b.Ball(Mat::Bronze, p + Vec3(4.7f, 0.f, 0.f), {0.8f, 0.8f, 0.8f}, 8, 6); }
 			for (int i = 0; i < 7; ++i)
 			{
 				const float u = (s > 0.f ? (i < 5 ? 0.285f + 0.048f * static_cast<float>(i) : 0.67f + 0.048f * static_cast<float>(i - 5)) : (i < 2 ? 0.285f + 0.048f * static_cast<float>(i) : 0.53f + 0.048f * static_cast<float>(i - 2))); const Vec3 p = Limb(u) + Vec3(4.1f, 0.f, 0.f), d = Norm(Limb(u + 0.01f) - Limb(u - 0.01f)); const Mat m = i % 3 == 2 ? Mat::WoodDark : Mat::Mask;
 				// Turned like a double cone, with a rounded edge.
-				const float bead[7][2] = {{-1.75f, 0.9f}, {-1.45f, 1.45f}, {-0.6f, 2.3f}, {0.f, 2.5f}, {0.6f, 2.3f}, {1.45f, 1.45f}, {1.75f, 0.9f}}; std::vector<Vec3> l; std::vector<Vec2> h; for (const auto& q : bead) { l.push_back(p + d * q[0]); h.push_back({q[1], q[1]}); }
+				const float bead[5][2] = {{-1.75f, 0.9f}, {-1.2f, 1.75f}, {0.f, 2.5f}, {1.2f, 1.75f}, {1.75f, 0.9f}}; std::vector<Vec3> l; std::vector<Vec2> h; for (const auto& q : bead) { l.push_back(p + d * q[0]); h.push_back({q[1], q[1]}); }
 				Ring(b, m, l, h);
 			}
 		}
@@ -79,7 +79,7 @@ struct SandAuditorBody
 		}
 		for (const float z : {-8.6f, -15.8f}) { Plate(b, Mat::ClothRed, {2.f, -10.4f, z}, {4.75f, 4.7f, 0.35f}); }
 		for (const float x : {-1.8f, 5.8f}) { for (const float z : {-6.f, -18.4f}) { Plate(b, Mat::Bronze, {x, -14.6f, z}, {0.95f, 0.35f, 1.0f}); } }
-		Rod(b, Mat::ClothRed, {2.f, -10.4f, -20.4f}, {2.f, -10.4f, -24.f}, 0.3f, 0.3f, 5); b.Ball(Mat::Mask, {2.f, -10.4f, -25.f}, {1.3f, 1.3f, 1.1f}, 9, 6); b.Ball(Mat::WoodDark, {2.f, -10.4f, -27.f}, {1.6f, 1.6f, 1.2f}, 9, 6); for (int i = 0; i < 9; ++i) { const float a = 40.f * static_cast<float>(i) * kDeg, k = i ? 1.f : 0.f; const Vec3 out(std::cos(a) * k, std::sin(a) * k, 0.f); Rod(b, Mat::ClothRed, Vec3(2.f, -10.4f, -27.6f) + out * 0.5f, Vec3(2.f, -10.4f, -31.f) + out * 1.15f, 0.42f, 0.5f, 5); Rod(b, Mat::ClothRed, Vec3(2.f, -10.4f, -31.f) + out * 1.15f, Vec3(2.f, -10.4f, -35.f - 0.35f * static_cast<float>(i * 5 % 4)) + out * 1.45f, 0.5f, 0.28f, 5); }
+		Rod(b, Mat::ClothRed, {2.f, -10.4f, -20.4f}, {2.f, -10.4f, -24.f}, 0.3f, 0.3f, 5); b.Ball(Mat::Mask, {2.f, -10.4f, -25.f}, {1.3f, 1.3f, 1.1f}, 9, 6); b.Ball(Mat::WoodDark, {2.f, -10.4f, -27.f}, {1.6f, 1.6f, 1.2f}, 9, 6); for (int i = 0; i < 9; ++i) { const float a = 40.f * static_cast<float>(i) * kDeg, k = i ? 1.f : 0.f; const Vec3 out(std::cos(a) * k, std::sin(a) * k, 0.f); b.Tube(Mat::ClothRed, Vec3(2.f, -10.4f, -27.6f) + out * 0.5f, Vec3(2.f, -10.4f, -31.f) + out * 1.15f, 0.42f, 0.5f, 5, false, false); Rod(b, Mat::ClothRed, Vec3(2.f, -10.4f, -31.f) + out * 1.15f, Vec3(2.f, -10.4f, -35.f - 0.35f * static_cast<float>(i * 5 % 4)) + out * 1.45f, 0.5f, 0.28f, 5); }
 		return true;
 	}
 };

@@ -13,7 +13,7 @@ struct WaxNotaryBody
 	/** A turned shape along X: (x, radius) pairs. */
 	static void Turned(Builder& b, Mat m, const std::vector<Vec2>& p, int sides = 14, const Vec3& off = {})
 	{
-		for (size_t i = 1; i < p.size(); ++i) { Rod(b, m, off + Vec3(p[i - 1].x, 0.f, 0.f), off + Vec3(p[i].x, 0.f, 0.f), p[i - 1].y, p[i].y, sides); }
+		for (size_t i = 1; i < p.size(); ++i) { b.Tube(m, off + Vec3(p[i - 1].x, 0.f, 0.f), off + Vec3(p[i].x, 0.f, 0.f), p[i - 1].y, p[i].y, sides, false, i == 1 || i + 1 == p.size()); }
 	}
 	/** One stretch after the other of a slab with bevelled edges: a flat blade with two ground edges, or a frame. `half`: half width and half thickness, `flat`: how much of the width is not ground. */
 	static void Slab(Builder& b, Mat m, const std::vector<float>& x, const std::vector<Vec2>& half, float flat)
@@ -25,6 +25,14 @@ struct WaxNotaryBody
 		};
 		for (size_t i = 0; i + 1 < x.size(); ++i) { for (int k = 0; k < 6; ++k) { const Vec3 p = Corner(i, k), q = Corner(i, k + 1), r = Corner(i + 1, k + 1), t = Corner(i + 1, k); b.Quad(m, p, q, r, t, Vec3(0.f, (p.y + q.y) * 0.05f, p.z + q.z)); } }
 		for (const size_t i : {size_t{0}, x.size() - 1}) { const Vec3 c(x[i], 0.f, 0.f); for (int k = 0; k < 6; ++k) { b.Tri(m, c, Corner(i, k), Corner(i, k + 1), {i ? 1.f : -1.f, 0.f, 0.f}); } }
+	}
+
+	/** Wax that ran along X and set: a flat bead round a line. `half`: half width and half thickness at every point. */
+	static void Run(Builder& b, Mat m, const std::vector<Vec3>& line, const std::vector<Vec2>& half)
+	{
+		constexpr int kRound = 8; std::vector<Vec3> grid; constexpr size_t w = kRound + 1; const size_t n = line.size();
+		for (size_t i = 0; i < n; ++i) { for (int s = 0; s <= kRound; ++s) { const float a = kPi * 2.f * static_cast<float>(s % kRound) / static_cast<float>(kRound); grid.push_back(line[i] + Vec3(0.f, std::cos(a) * half[i].x, std::sin(a) * half[i].y)); } }
+		for (size_t i = 0; i + 1 < n; ++i) { b.Smoothed(m, std::vector<Vec3>(grid.begin() + static_cast<std::ptrdiff_t>(i * w), grid.begin() + static_cast<std::ptrdiff_t>((i + 2) * w)), kRound + 1, 2, (line[i] + line[i + 1]) * 0.5f); }
 	}
 
 	/** The Seal Blade: a clerk's sword with a square end instead of a point. His seal is the pommel, and the wax of the last deed still runs down the flat. */
@@ -47,9 +55,14 @@ struct WaxNotaryBody
 		int cold = 0; const float run[8][4] = {{-2.6f, 34.f, 0.85f, 1.f}, {-0.7f, 47.f, 0.75f, 1.f}, {1.2f, 25.f, 0.95f, 1.f}, {2.9f, 58.f, 0.80f, 1.f}, {-2.9f, 52.f, 0.80f, -1.f}, {-1.1f, 28.f, 0.95f, -1.f}, {0.8f, 40.f, 0.75f, -1.f}, {2.7f, 30.f, 0.85f, -1.f}};
 		for (const auto& r : run)
 		{
-			const float z = r[3] * 0.72f; const Mat wax = ++cold % 3 ? Mat::RobeRed : Mat::LanternRed; Vec3 last(11.f, r[0], z);
-			for (int i = 1; i <= 6; ++i) { const float u = static_cast<float>(i) / 6.f; const Vec3 p(11.f + (r[1] - 11.f) * u, r[0] * (1.f + 0.22f * u) + 0.35f * std::sin(u * 7.f + r[1]), z); const Vec3 c = (last + p) * 0.5f; b.Ball(wax, c, {(p.x - last.x) * 0.9f, r[2] * (1.f - 0.35f * u), 0.55f - 0.12f * u}, 9, 6); last = p; }
-			b.Ball(wax, last, {1.7f, r[2] * 1.25f, 0.75f}, 10, 7);
+			const float z = r[3] * 0.72f; const Mat wax = ++cold % 3 ? Mat::RobeRed : Mat::LanternRed; std::vector<Vec3> l; std::vector<Vec2> h;
+			for (int i = 0; i <= 10; ++i)
+			{
+				// It thins on its way, and the last drop is thick again.
+				const float u = 1.f - std::pow(1.f - static_cast<float>(i) / 10.f, 1.7f), drop = std::exp(-(u - 0.93f) * (u - 0.93f) / 0.004f), shut = i == 10 ? 0.15f : 1.f;
+				l.push_back({11.f + (r[1] - 11.f) * u, r[0] * (1.f + 0.22f * u) + 0.35f * std::sin(u * 7.f + r[1]), z}); h.push_back({r[2] * (1.f - 0.45f * u + 0.65f * drop) * shut, (0.55f - 0.15f * u + 0.32f * drop) * shut});
+			}
+			Run(b, wax, l, h);
 		}
 		// The guard: a bar with two rolled ends, like a scroll that nobody closes.
 		Slab(b, Mat::Bronze, {7.2f, 7.9f, 9.9f, 10.6f}, {{6.6f, 1.5f}, {8.4f, 2.1f}, {8.4f, 2.1f}, {6.6f, 1.5f}}, 0.86f);
@@ -62,7 +75,7 @@ struct WaxNotaryBody
 		for (int i = 0; i < 15; ++i) { const float x = -10.6f + 1.16f * static_cast<float>(i), r = 1.78f + 0.3f * (1.f - std::fabs(x + 2.f) / 10.f); Rod(b, i % 5 == 2 ? Mat::RobeRed : Mat::Ink, {x, 0.f, 0.f}, {x + 1.02f, 0.f, 0.f}, r, r, 12); }
 		Turned(b, Mat::Bronze, {{5.8f, 1.7f}, {6.2f, 2.4f}, {7.2f, 2.6f}}, 14);
 		// The pommel: a hand stamp. The mark in it is cut the wrong way round, and there is always some wax in it.
-		Turned(b, Mat::Bronze, {{-10.6f, 1.7f}, {-11.2f, 2.3f}, {-12.f, 1.8f}, {-13.f, 2.4f}, {-14.2f, 4.6f}, {-15.f, 5.f}, {-16.4f, 5.f}, {-17.f, 4.7f}}, 20); Turned(b, Mat::LanternRed, {{-16.6f, 4.3f}, {-17.3f, 4.2f}, {-17.5f, 3.6f}}, 18);
+		Turned(b, Mat::Bronze, {{-10.6f, 1.7f}, {-11.2f, 2.3f}, {-12.f, 1.8f}, {-13.f, 2.4f}, {-14.2f, 4.6f}, {-15.f, 5.f}, {-16.4f, 5.f}, {-17.f, 4.7f}}, 18); Turned(b, Mat::LanternRed, {{-16.6f, 4.3f}, {-17.3f, 4.2f}, {-17.5f, 3.6f}}, 18);
 		for (const float s : {-1.f, 1.f}) { b.Box(Mat::Gold, {-17.9f, s * 2.1f, 0.f}, {0.5f, 0.32f, 2.4f}, {}, false); b.Box(Mat::Gold, {-17.9f, 0.f, s * 2.1f}, {0.5f, 2.4f, 0.32f}, {}, false); } b.Box(Mat::Gold, {-18.f, 0.f, 0.f}, {0.5f, 2.9f, 0.34f}, {0.f, 0.f, 45.f}, false);
 		for (int i = 0; i < 5; ++i) { const float a = (72.f * static_cast<float>(i) + 20.f) * kDeg, l = 1.6f + 1.1f * static_cast<float>(i * 3 % 4); const Vec3 o(0.f, std::cos(a) * 4.9f, std::sin(a) * 4.9f); Rod(b, Mat::LanternRed, o + Vec3(-16.8f, 0.f, 0.f), o + Vec3(-16.8f + l, 0.f, 0.f), 0.75f, 0.5f, 7); b.Ball(Mat::LanternRed, o + Vec3(-16.8f + l, 0.f, 0.f), {0.9f, 0.75f, 0.75f}, 8, 6); }
 		// Two ribbons at the guard, and a small seal on the longer one.

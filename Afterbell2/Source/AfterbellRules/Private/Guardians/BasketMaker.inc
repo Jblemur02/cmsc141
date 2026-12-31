@@ -12,7 +12,7 @@ struct BasketMakerBody
 	static void Cane(Builder& b, Mat m, const std::vector<Vec3>& line, float r0, float r1, int sides = 6)
 	{
 		const float n = static_cast<float>(line.size() - 1);
-		for (size_t i = 0; i + 1 < line.size(); ++i) { Rod(b, m, line[i], line[i + 1], Lerp(r0, r1, static_cast<float>(i) / n), Lerp(r0, r1, static_cast<float>(i + 1) / n), sides); }
+		for (size_t i = 0; i + 1 < line.size(); ++i) { b.Tube(m, line[i], line[i + 1], Lerp(r0, r1, static_cast<float>(i) / n), Lerp(r0, r1, static_cast<float>(i + 1) / n), sides, false, i == 0 || i + 2 == line.size()); }
 	}
 
 	/** The Reed Whip: what she wove with. Four canes plaited round a cord, bound where they split, with the hooks of her traps in it. */

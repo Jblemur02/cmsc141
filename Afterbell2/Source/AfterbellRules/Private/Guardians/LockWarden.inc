@@ -34,7 +34,7 @@ struct LockWardenBody
 	static void Hoop(Builder& b, Mat m, const Vec3& at, float r, float thick, int n = 24)
 	{
 		const auto On = [&](int i) { const float a = 360.f / static_cast<float>(n) * static_cast<float>(i) * kDeg; return at + Vec3(0.f, std::cos(a) * r, std::sin(a) * r); };
-		for (int i = 0; i < n; ++i) { Rod(b, m, On(i), On(i + 1), thick, thick, 7); }
+		for (int i = 0; i < n; ++i) { b.Tube(m, On(i), On(i + 1), thick, thick, 7, false, false); }
 	}
 	/** A turned shape along X: (x, radius) pairs. */
 	static void Turned(Builder& b, Mat m, const std::vector<Vec2>& p, int sides = 12) { for (size_t i = 1; i < p.size(); ++i) { Rod(b, m, {p[i - 1].x, 0.f, 0.f}, {p[i].x, 0.f, 0.f}, p[i - 1].y, p[i].y, sides); } }
@@ -51,7 +51,7 @@ struct LockWardenBody
 		// The wheel. Its pegs are of wood, as on the big one.
 		const Vec3 hub(-88.f, 0.f, 0.f); Hoop(b, Mat::Bronze, hub, 8.6f, 0.95f); Turned(b, Mat::Bronze, {{-92.5f, 0.2f}, {-91.4f, 1.7f}, {-90.f, 1.3f}, {-89.2f, 2.9f}, {-86.6f, 2.9f}, {-85.f, 2.2f}, {-82.f, 2.3f}, {-81.f, 1.8f}});
 		for (int i = 0; i < 5; ++i) { const float a = 72.f * static_cast<float>(i) * kDeg, c = a + 14.f * kDeg; const Vec3 in = hub + Vec3(0.f, std::cos(a), std::sin(a)) * 2.4f, half = hub + Vec3(-0.7f, std::cos(c) * 5.6f, std::sin(c) * 5.6f), rim = hub + Vec3(0.f, std::cos(a), std::sin(a)) * 8.4f; Sweep(b, Mat::Bronze, {in, half, rim}, {{0.95f, 0.8f}, {0.7f, 0.6f}, {0.95f, 0.8f}}, {1.f, 0.f, 0.f}, 6); }
-		for (int i = 0; i < 8; ++i) { const float a = (22.5f + 45.f * static_cast<float>(i)) * kDeg; const Vec3 o(0.f, std::cos(a), std::sin(a)); Rod(b, Mat::Bronze, hub + o * 8.4f, hub + o * 10.4f, 1.0f, 0.7f, 8); Rod(b, Mat::WoodRed, hub + o * 10.2f, hub + o * 13.f, 0.65f, 0.9f, 8); b.Ball(Mat::WoodRed, hub + o * 13.f, {0.9f, 0.9f, 0.9f}, 8, 5); }
+		for (int i = 0; i < 8; ++i) { const float a = (22.5f + 45.f * static_cast<float>(i)) * kDeg; const Vec3 o(0.f, std::cos(a), std::sin(a)); Rod(b, Mat::Bronze, hub + o * 8.4f, hub + o * 10.4f, 1.0f, 0.7f, 8); Rod(b, Mat::WoodRed, hub + o * 10.2f, hub + o * 13.f, 0.65f, 0.9f, 8); b.Ball(Mat::WoodRed, hub + o * 13.f, {0.9f, 0.9f, 0.9f}, 8, 4); }
 		// The socket, and the board: three planks, no two of a length, held by straps.
 		Turned(b, Mat::Bronze, {{66.f, 2.3f}, {67.f, 3.1f}, {72.f, 3.3f}, {76.f, 4.6f}, {78.f, 4.2f}});
 		const float foot[3] = {74.4f, 73.2f, 75.f}, head[3] = {90.4f, 91.6f, 89.6f};
@@ -66,7 +66,7 @@ struct LockWardenBody
 		for (const float x : {77.f, 87.4f})
 		{
 			Plate(b, Mat::Steel, {x, 0.f, 0.f}, {1.35f, 14.1f, 1.9f}); for (const float s : {-1.f, 1.f}) { Rod(b, Mat::Steel, {x - 1.35f, s * 14.1f, 0.f}, {x + 1.35f, s * 14.1f, 0.f}, 1.9f, 1.9f, 10); }
-			for (const float y : {-11.f, -7.f, 7.f, 11.f}) { for (const float z : {-1.9f, 1.9f}) { b.Ball(Mat::Bronze, {x, y, z}, {0.85f, 0.85f, 0.55f}, 8, 5); } }
+			for (const float y : {-11.f, -7.f, 7.f, 11.f}) { for (const float z : {-1.9f, 1.9f}) { b.Ball(Mat::Bronze, {x, y, z}, {0.85f, 0.85f, 0.55f}, 7, 4); } }
 		}
 		// The tines: forged from one bar, ridged, each with a barb. The outer ones bend in again like the jaws of a trap.
 		const auto Tine = [&b](const std::vector<Vec3>& l, float wide) { std::vector<Vec2> h; const size_t n = l.size(); for (size_t i = 0; i < n; ++i) { const float u = static_cast<float>(i) / static_cast<float>(n - 1); h.push_back({wide * (u < 0.15f ? 0.62f + 2.5f * u : std::pow(std::max(0.f, 1.f - (u - 0.15f) / 0.85f), 0.72f)) + 0.05f, 0.45f * wide * (1.f - 0.8f * u)}); } Sweep(b, Mat::Steel, l, h, {0.f, 0.f, 1.f}); };

@@ -11,7 +11,14 @@ struct CopperHerdsmanBody
 	/** A bent rod with a joint on every corner, so that nothing gapes. */
 	static void Bent(Builder& b, Mat m, const std::vector<Vec3>& line, const std::vector<float>& r, int sides = 10)
 	{
-		for (size_t i = 0; i + 1 < line.size(); ++i) { b.Tube(m, line[i], line[i + 1], r[i], r[i + 1], sides, false, i == 0 || i + 2 == line.size()); if (i) { b.Ball(m, line[i], {r[i] * 0.995f, r[i] * 0.995f, r[i] * 0.995f}, sides, 6); } }
+		const size_t n = line.size(), w = static_cast<size_t>(sides) + 1; std::vector<Vec3> grid; const Vec3 first = Norm(line[1] - line[0]); Vec3 up = std::fabs(first.z) > 0.9f ? Vec3(1.f, 0.f, 0.f) : Vec3(0.f, 0.f, 1.f);
+		for (size_t i = 0; i < n; ++i)
+		{
+			const Vec3 way = Norm(line[std::min(i + 1, n - 1)] - line[i ? i - 1 : 0]); up = Norm(up - way * Dot(up, way)); const Vec3 side = Cross(up, way);
+			for (int s = 0; s <= sides; ++s) { const float a = kPi * 2.f * static_cast<float>(s % sides) / static_cast<float>(sides); grid.push_back(line[i] + (side * std::cos(a) + up * std::sin(a)) * r[i]); }
+		}
+		for (size_t i = 0; i + 1 < n; ++i) { b.Smoothed(m, std::vector<Vec3>(grid.begin() + static_cast<std::ptrdiff_t>(i * w), grid.begin() + static_cast<std::ptrdiff_t>((i + 2) * w)), sides + 1, 2, (line[i] + line[i + 1]) * 0.5f); }
+		for (const bool end : {false, true}) { const size_t i = end ? n - 1 : 0; const Vec3 out = end ? line[i] - line[i - 1] : line[0] - line[1]; for (size_t s = 0; s + 1 < w; ++s) { b.Tri(m, line[i], grid[i * w + s], grid[i * w + s + 1], out); } }
 	}
 
 	/** The Herd Crook: a staff of thorn, and on it the other horn of the lost one for a hook. The bell in it is the one the leaders follow. */
@@ -43,7 +50,7 @@ struct CopperHerdsmanBody
 		const Vec3 end = Horn(1.f); tip.push_back(end + Vec3(-3.4f, -4.4f, 0.3f)); tr.push_back(0.55f); tip.push_back(end + Vec3(-5.8f, -9.6f, 1.2f)); tr.push_back(0.08f);
 		Bent(b, Mat::DeadBark, bone, br, 12); Bent(b, Mat::Ink, tip, tr, 12); Bent(b, Mat::DeadBark, {{58.f, 0.f, 0.f}, Horn(0.f)}, {3.0f, 3.15f}, 12);
 		// Growth rings near the root, and a crack that was closed with copper clamps.
-		for (int i = 0; i < 9; ++i) { const float u = 0.035f + 0.034f * static_cast<float>(i); const Vec3 p = Horn(u), d = Norm(Horn(u + 0.01f) - p); Rod(b, Mat::DeadBark, p - d * 0.45f, p, Thick(u) * 0.98f, Thick(u) * 1.085f, 12); Rod(b, Mat::DeadBark, p, p + d * 0.45f, Thick(u) * 1.085f, Thick(u) * 0.98f, 12); }
+		for (int i = 0; i < 9; ++i) { const float u = 0.035f + 0.034f * static_cast<float>(i); const Vec3 p = Horn(u), d = Norm(Horn(u + 0.01f) - p); b.Tube(Mat::DeadBark, p - d * 0.45f, p, Thick(u) * 0.98f, Thick(u) * 1.085f, 12, false, false); b.Tube(Mat::DeadBark, p, p + d * 0.45f, Thick(u) * 1.085f, Thick(u) * 0.98f, 12, false, false); }
 		for (const float u : {0.42f, 0.50f, 0.735f}) { const Vec3 p = Horn(u), d = Norm(Horn(u + 0.01f) - p); Rod(b, Mat::Bronze, p - d * 0.9f, p + d * 0.9f, Thick(u) * 1.16f, Thick(u) * 1.14f, 12); }
 		// A strip of cloth, so that she would know him from afar.
 		{ const Vec3 p = Horn(0.42f); b.Cloth(Mat::ClothRed, {p + Vec3(1.f, 0.f, -2.7f), p + Vec3(-5.f, 0.9f, -3.5f), p + Vec3(-11.f, 0.2f, -2.8f), p + Vec3(-16.f, 1.3f, -3.6f), p + Vec3(-22.f, 0.7f, -2.9f)}, {0.f, 0.95f, 0.3f}, 1.7f); }
