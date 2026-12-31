@@ -1,0 +1,284 @@
+{
+ "skin": false,
+ "eye": false,
+ "size": {
+  "hip": 85.93295693957604,
+  "hipW": 11.20704480274002,
+  "waist": 12.375695335745547,
+  "shoulderZ": 29.213114754098356,
+  "shoulderW": 26.0,
+  "neck": 47.92152784806193,
+  "upper": 31.999999999999986,
+  "fore": 30.000000000000007,
+  "thigh": 35.84195971151523,
+  "shin": 42.82061960230669,
+  "ankle": 6.8441407745511995,
+  "lean": 2.176642534061133
+ },
+ "fabric": {
+  "keeperoffares_braid": [
+   "Rope",
+   [
+    1.75,
+    1.35,
+    0.72
+   ],
+   0.9,
+   0.25,
+   0.6
+  ],
+  "keeperoffares_coat": [
+   "Cloth",
+   [
+    0.02,
+    0.118,
+    0.118
+   ],
+   1,
+   0,
+   1
+  ],
+  "keeperoffares_coin": [
+   "Plain",
+   [
+    0.66,
+    0.43,
+    0.19
+   ],
+   0.74,
+   0.95,
+   0.1
+  ],
+  "keeperoffares_copper": [
+   "Bronze",
+   [
+    0.95,
+    0.8,
+    0.66
+   ],
+   0.95,
+   0.85,
+   0.2
+  ],
+  "keeperoffares_flush": [
+   "Plain",
+   [
+    0.62,
+    0.335,
+    0.255
+   ],
+   0.95,
+   0,
+   0.5
+  ],
+  "keeperoffares_gold": [
+   "Plain",
+   [
+    1.02,
+    0.68,
+    0.25
+   ],
+   0.62,
+   1,
+   0.1
+  ],
+  "keeperoffares_green": [
+   "Bronze",
+   [
+    0.55,
+    0.92,
+    0.8
+   ],
+   1.15,
+   0.5,
+   0.3
+  ],
+  "keeperoffares_hair": [
+   "Hair",
+   [
+    1.18,
+    1.1,
+    0.94
+   ],
+   1.0,
+   0,
+   1
+  ],
+  "keeperoffares_ink": [
+   "Plain",
+   [
+    0.03,
+    0.025,
+    0.03
+   ],
+   0.8,
+   0,
+   0.2
+  ],
+  "keeperoffares_iron": [
+   "Plain",
+   [
+    0.14,
+    0.14,
+    0.14
+   ],
+   0.95,
+   0.9,
+   0.3
+  ],
+  "keeperoffares_lacquer": [
+   "Plain",
+   [
+    0.04,
+    0.044,
+    0.05
+   ],
+   0.52,
+   0.1,
+   0.2
+  ],
+  "keeperoffares_leather": [
+   "Hide",
+   [
+    0.21,
+    0.115,
+    0.06
+   ],
+   0.85,
+   0,
+   0.4
+  ],
+  "keeperoffares_lining": [
+   "Cloth",
+   [
+    0.2,
+    0.035,
+    0.03
+   ],
+   1,
+   0,
+   1
+  ],
+  "keeperoffares_nail": [
+   "Plain",
+   [
+    0.55,
+    0.42,
+    0.3
+   ],
+   0.6,
+   0,
+   0
+  ],
+  "keeperoffares_oak": [
+   "Timber",
+   [
+    1.9,
+    1.55,
+    1.25
+   ],
+   0.85,
+   0,
+   0.5
+  ],
+  "keeperoffares_palm": [
+   "Plain",
+   [
+    0.82,
+    0.6,
+    0.47
+   ],
+   0.95,
+   0,
+   0.5
+  ],
+  "keeperoffares_patina": [
+   "Bronze",
+   [
+    0.62,
+    0.74,
+    0.6
+   ],
+   1.05,
+   0.7,
+   0.2
+  ],
+  "keeperoffares_sash": [
+   "Cloth",
+   [
+    0.26,
+    0.055,
+    0.036
+   ],
+   1,
+   0,
+   1
+  ],
+  "keeperoffares_scar": [
+   "Plain",
+   [
+    0.42,
+    0.22,
+    0.16
+   ],
+   0.9,
+   0,
+   0.4
+  ],
+  "keeperoffares_shirt": [
+   "Cloth",
+   [
+    0.62,
+    0.54,
+    0.42
+   ],
+   1,
+   0,
+   1
+  ],
+  "keeperoffares_skin": [
+   "Plain",
+   [
+    0.7,
+    0.5,
+    0.385
+   ],
+   0.98,
+   0,
+   0.5
+  ],
+  "keeperoffares_stone": [
+   "Rock",
+   [
+    1.15,
+    1.2,
+    1.22
+   ],
+   0.75,
+   0,
+   0.4
+  ],
+  "keeperoffares_ticket": [
+   "Paper",
+   [
+    1.15,
+    1.0,
+    0.72
+   ],
+   1,
+   0,
+   1
+  ],
+  "keeperoffares_trousers": [
+   "Cloth",
+   [
+    0.09,
+    0.082,
+    0.078
+   ],
+   1,
+   0,
+   1
+  ]
+ }
+}

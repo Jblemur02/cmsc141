@@ -3,58 +3,15 @@
 // Whoever adds a sculpted guardian changes nothing here: every check runs over all bodies there are.
 #include "ab/Cast.h"
 #include "rig.h"
+#include "skin.h"
 #include <algorithm>
 #include <cstring>
 using namespace ab;
 
-struct Sheet { std::string mat; std::vector<Vec3> pos; std::vector<uint8_t> which, much; std::vector<uint32_t> idx; };
-struct Skin
-{
-	std::vector<Frame3> bind;
-	std::vector<std::vector<Sheet>> lods;
-	size_t bytes = 0;
-	bool good = false;
-};
-/** Reads a body with the same rules as the editor's reader. */
-static Skin Read(const std::string& id)
-{
-	Skin s; const std::string d = ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Import/People/" + id + ".abm");
-	size_t at = 4; bool ok = d.size() > 12 && d.compare(0, 4, "ABM1") == 0; s.bytes = d.size();
-	const auto Take = [&](void* to, size_t n) { if (!ok || at + n > d.size()) { ok = false; return; } if (n) { std::memcpy(to, d.data() + at, n); } at += n; };
-	const auto One = [&] { uint32_t v = 0; Take(&v, 4); return v; };
-	const uint32_t bones = One(), lods = One();
-	if (!ok || bones > 64 || lods > 6) { return s; }
-	for (uint32_t i = 0; i < bones; ++i) { float f[12] = {}; Take(f, sizeof f); s.bind.push_back({{{f[3], f[4], f[5]}, {f[6], f[7], f[8]}, {f[9], f[10], f[11]}}, {f[0], f[1], f[2]}}); }
-	for (uint32_t l = 0; l < lods && ok; ++l)
-	{
-		s.lods.emplace_back();
-		const uint32_t n = One();
-		for (uint32_t k = 0; k < n && ok; ++k)
-		{
-			Sheet q; const uint32_t letters = One(); if (letters > 64) { ok = false; break; }
-			q.mat.resize(letters); Take(q.mat.data(), letters);
-			const uint32_t points = One(), corners = One(); if (points > 1000000 || corners > 6000000) { ok = false; break; }
-			q.pos.resize(points); Take(q.pos.data(), points * 12); at += points * (12 + 8 + 1);
-			q.which.resize(points * 4); Take(q.which.data(), points * 4); q.much.resize(points * 4); Take(q.much.data(), points * 4);
-			q.idx.resize(corners); Take(q.idx.data(), corners * 4);
-			s.lods.back().push_back(std::move(q));
-		}
-	}
-	s.good = ok && at == d.size() && !s.lods.empty();
-	return s;
-}
-static size_t Triangles(const std::vector<Sheet>& l) { size_t n = 0; for (const Sheet& q : l) { n += q.idx.size() / 3; } return n; }
-using Pose = std::array<Frame3, kGiantBones>;
-static Pose Bind(const Skin& s) { Pose p; p.fill(s.bind[static_cast<size_t>(Joint::Chest)]); for (size_t i = 0; i < s.bind.size(); ++i) { p[static_cast<size_t>(GiantBone(static_cast<int>(i)))] = s.bind[i]; } HalfBones(p); return p; }
+using namespace skin;
+
 /** Everyone with a guardian's skeleton and a body on disk. */
 static std::vector<Look> Guardians() { std::vector<Look> all; for (int l = 0; l < kLooks; ++l) { const FigureDef& d = GetFigure(static_cast<Look>(l)); if (d.giant && d.modelled) { all.push_back(static_cast<Look>(l)); } } return all; }
-/** Where the skin lies, the way the engine works it out. In the size of the file. */
-static std::vector<Vec3> Wear(const Sheet& q, const Pose& bind, const Pose& now)
-{
-	std::vector<Vec3> out(q.pos.size());
-	for (size_t i = 0; i < q.pos.size(); ++i) { for (size_t k = 0; k < 4; ++k) { const uint8_t w = q.much[i * 4 + k]; if (w) { const size_t b = q.which[i * 4 + k]; out[i] += now[b].Apply(bind[b].Inv(q.pos[i])) * (static_cast<float>(w) / 255.f); } } }
-	return out;
-}
 static void Settle(Animator& a, PoseInput in, float seconds) { const float t = in.t; for (float s = 0.f; s < seconds; s += 1.f / 60.f) { in.t = std::max(0.f, t - seconds + s); a.Tick(1.f / 60.f, in); } in.t = t; a.Tick(1.f / 60.f, in); }
 static Vec3 In(const Frame3& f, const Vec3& p) { return f.Inv(p); }
 
@@ -422,7 +379,7 @@ static void Sound()
 	for (const Look l : Guardians())
 	{
 		const FigureDef& d = GetFigure(l); Animator a;
-		float bent = 0.f, away = 0.f, step = 0.f, flip = 0.f; std::string crooked, jumpy, flipped; bool real = true, have = false; Pose last;
+		float bent = 0.f, away = 0.f, step = 0.f, flip = 0.f, tight = 100.f; std::string crooked, jumpy, flipped, pinched; bool real = true, have = false; Pose last;
 		Through(l, d, a, {2000.f, -900.f, 300.f}, [&](const std::string& act, Act)
 		{
 			Pose now; a.Bones(now); const Vec3 at = a.World(Joint::Pelvis).pos;
@@ -439,11 +396,19 @@ static void Sound()
 				if (Went(2) > step) { step = Went(2); jumpy = std::string(BoneName(first + 2)) + " in " + act; }
 				const float more = a.Shed(k / 2) ? 0.f : Went(1) - std::max(Went(0), Went(2)); if (more > flip) { flip = more; flipped = std::string(BoneName(first + 1)) + " in " + act; }
 			}
+			// The Keeper of Fares has fists as big as his head. Drawn back they pass beside his ribs, or the fingers come out through his coat.
+			for (const Joint hand : {Joint::HandL, Joint::HandR})
+			{
+				if (l != Look::KeeperOfFares) { break; }
+				const Vec3 v = a.World(Joint::Chest).Inv(a.World(hand).pos) * (1.f / d.scale);
+				if (v.x > -16.f && v.x < 4.f && v.z > 4.f && v.z < 36.f && std::fabs(v.y) < tight) { tight = std::fabs(v.y); pinched = act; }
+			}
 			last = now; have = true;
 		});
 		CHECKM(real && away < 900.f, "%s: no bone is lost, the farthest is %.3g cm away", d.id, static_cast<double>(away));
 		CHECKM(bent < 0.01f, "%s: all bones have square axes (%.3f off: %s)", d.id, static_cast<double>(bent), crooked.c_str());
 		CHECKM(step < 105.f, "%s: no hand jumps, the longest step in one frame is %.0f cm (%s)", d.id, static_cast<double>(step), jumpy.c_str());
+		CHECKM(tight > 32.f, "%s: no fist inside his ribs, the nearest is %.0f cm from the middle (%s)", d.id, static_cast<double>(tight), pinched.c_str());
 		CHECKM(flip < 50.f, "%s: no elbow changes sides, at most it outruns its arm by %.0f cm (%s)", d.id, static_cast<double>(flip), flipped.c_str());
 		std::printf("  %s: farthest bone %.0f, axes %.4f off (%s), longest step of a hand %.0f (%s), of an elbow beyond it %.0f (%s)\n", d.id, static_cast<double>(away), static_cast<double>(bent), crooked.c_str(), static_cast<double>(step), jumpy.c_str(), static_cast<double>(flip), flipped.c_str());
 	}

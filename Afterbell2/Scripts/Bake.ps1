@@ -3,12 +3,20 @@
   Remakes only some of the assets, for quick changes. Setup.ps1 has to have run once.
 .PARAMETER Steps
   Any of: tables looks textures materials kit figures people sky land far sounds map. Add rebuild-map to place every world square again.
+  The table assets keep the values they were given in the editor. Say fresh-tables instead of tables to take every number from the code again: the old ones move to Saved\OldTables.
 #>
 param([Parameter(Mandatory = $true)][string]$Steps, [string]$EngineRoot)
 . (Join-Path $PSScriptRoot 'Common.ps1')
 $ue = Get-Engine $EngineRoot
 $note = Join-Path $Root 'Saved\AfterbellSetup.txt'
 if (Test-Path $note) { Remove-Item $note }
+if ($Steps -match 'fresh-tables') {
+    $data = Join-Path $Root 'Content\Afterbell\Data'
+    $old = Join-Path $Root ('Saved\OldTables\' + (Get-Date -Format 'yyyy-MM-dd-HHmmss'))
+    New-Item -ItemType Directory -Force $old | Out-Null
+    foreach ($name in 'Weapons', 'Foes', 'Bosses', 'Attacks', 'DA_Encounters.uasset', 'DA_Tuning.uasset') { if (Test-Path (Join-Path $data $name)) { Move-Item (Join-Path $data $name) $old } }
+    $Steps = $Steps.Replace('fresh-tables', 'tables')
+}
 $script = (Join-Path $Root 'Content\Python\afterbell_setup.py').Replace('\', '/')
 $env:AFTERBELL_SETUP = "quit $Steps"
 $clock = [Diagnostics.Stopwatch]::StartNew()

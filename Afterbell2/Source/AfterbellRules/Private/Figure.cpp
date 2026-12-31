@@ -707,7 +707,16 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 	const auto Pole = [&](float side, float lift) { return chest.m.Apply(Vec3(-0.75f, side * (0.55f + 0.5f * Clamp01(lift)), -0.75f + 1.5f * lift)); };
 	const auto Fist = [&](Joint hand, const Vec3& blade, bool left) { Grasp(J(hand).m, blade, left); };
 	const Vec3 shoulderR = chest.Apply({0.f, p.shoulderW, p.shoulderZ}), shoulderL = chest.Apply({0.f, -p.shoulderW, p.shoulderZ});
-	Limb(shoulderR, chest.pos + s.hand[1], p.upper, p.fore, Pole(1.f, s.elbow), Joint::ArmR, Joint::ForeR, Joint::HandR, {}, false);
+	// The Keeper of Fares has a chest like a barrel and fists to match. A hand that is drawn back goes round it.
+	const auto Round = [&](const Vec3& hand, float side)
+	{
+		if (look != Look::KeeperOfFares) { return hand; }
+		Vec3 v = chest.Inv(hand);
+		const float out = side * v.y, close = Smooth(-20.f, 4.f, v.z) * (1.f - Smooth(36.f, 58.f, v.z)) * (1.f - Smooth(4.f, 26.f, v.x));
+		v.y = side * std::max(out, Lerp(out, 35.f, close));
+		return chest.Apply(v);
+	};
+	Limb(shoulderR, Round(chest.pos + s.hand[1], 1.f), p.upper, p.fore, Pole(1.f, s.elbow), Joint::ArmR, Joint::ForeR, Joint::HandR, {}, false);
 	const Mat3 grip = Hold(s.blade, s.edge);
 	const Vec3 palm = kPalm;
 	// An open hand hangs with its thumb to the front and its palm to the body.
@@ -727,7 +736,7 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 		const float w = Clamp01(std::fabs(s.join) / 18.f);
 		left = Mix(left, on + Norm(shoulderL - on) * 7.f, w);
 	}
-	Limb(shoulderL, left, p.upper, p.fore, Pole(-1.f, s.elbowL), Joint::ArmL, Joint::ForeL, Joint::HandL, {}, false);
+	Limb(shoulderL, Round(left, -1.f), p.upper, p.fore, Pole(-1.f, s.elbowL), Joint::ArmL, Joint::ForeL, Joint::HandL, {}, false);
 	Open(Joint::HandL, true);
 	if (std::fabs(s.join) > 12.f || s.lefty > 0.5f) { Fist(Joint::HandL, grip.x, true); }
 	else if (!bow) { Rein(0); }
