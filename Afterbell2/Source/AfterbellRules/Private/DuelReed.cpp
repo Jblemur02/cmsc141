@@ -689,7 +689,7 @@ void Duel::ReedBite(Fighter& f, const Strike& s, bool echo, float& dmg, float& g
 		else if (!FarShot::Near(*this, f)) { dmg *= 0.35f; g *= 0.4f; why = "Lost in the dust. Come closer"; }
 		else if (hand) { ExposeBoss(f, Clamp(reed.span - reed.t + 1.6f, 3.4f, 5.6f), "The herd has left him"); }
 		break;
-	case Boss::PillarBearer: dmg *= 0.32f; g *= 0.7f; deflect = true; why = "The pillar takes it"; break;
+	case Boss::PillarBearer: dmg *= 0.29f; g *= 0.55f; deflect = true; why = "The pillar takes it"; break;
 	case Boss::CaveListener:
 		if (reed.masked && hand && FarShot::Near(*this, f) && !FarShot::Powder(*this)) { ExposeBoss(f, boss.phase > 0 ? 5.2f : 4.6f, "It never heard you"); }
 		else { dmg *= 0.42f; g *= 0.7f; why = "It heard that coming"; }

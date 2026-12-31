@@ -13,7 +13,7 @@ static void Late(Ring& b, float lead, const Move& m, bool roll = false, Foe who 
 	b.Swings(id, m);
 	b.Go(m.FirstHit() - lead);
 	if (roll) { b.Roll(); } else { b.Step(); }
-	b.Go(std::max(lead, 0.f) + Tune().parryGrace + 0.06f);     // a blow without an answer is held for a moment
+	b.Go(std::max(lead, 0.f) + 0.06f + (lead < 0.f || lead > 0.2f ? Tune().parryGrace : 0.f));     // a blow without an answer is held for a moment
 }
 
 static void Window()
