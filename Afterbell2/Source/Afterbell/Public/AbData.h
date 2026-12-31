@@ -54,6 +54,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float RollRest = 0.15f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float RollPress = 0.35f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float RollBreath = 1.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float OpenTime = 0.90f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float OpenBossTime = 0.60f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float RiposteReach = 400.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float RiposteBite = 2.6f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float RiposteBossBite = 1.8f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float RiposteGuard = 3.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float RiposteKill = 0.34f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float HitStopRiposte = 0.110f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float BossHealth = 2.2f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float BossPosture = 1.6f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float BossPause = 0.85f;

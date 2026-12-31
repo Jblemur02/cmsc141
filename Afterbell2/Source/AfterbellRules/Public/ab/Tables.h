@@ -78,6 +78,13 @@ struct Tuning
 	float lagTime = 0.80f, lagBossTime = 0.50f, lagPace = 0.25f;
 	float answerTime = 1.5f, answerBite = 1.5f;
 	// The roll. A second press this soon after a quick step makes one, and each further one within `rollBreath` is worse.
+	// The riposte. Whoever has been parried stands open for openTime, guardians and captains shorter.
+	float openTime = 0.90f, openBossTime = 0.60f;
+	float riposteReach = 400.f;       // cm to the foe, however he stands
+	float riposteBite = 2.6f, riposteBossBite = 1.8f; // times a light attack
+	float riposteGuard = 3.0f;        // and what it does to a guard
+	float riposteKill = 0.34f;        // a common foe with this share of its health left, or less, dies of it
+	float hitStopRiposte = 0.110f;
 	float rollDistance = 620.f, rollTime = 0.62f, rollInvuln = 0.42f, rollRest = 0.15f, rollPress = 0.35f, rollBreath = 1.0f;
 	float bossHealth = 2.2f, bossPosture = 1.6f, bossPause = 0.85f;
 	// Movement.

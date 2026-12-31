@@ -42,7 +42,7 @@ const BindDef& GetBind(Bind b)
 		{"forward", "Move forward", "W", "", "Left stick"}, {"back", "Move back", "S", "", "Left stick"}, {"left", "Move left", "A", "", "Left stick"}, {"right", "Move right", "D", "", "Left stick"},
 		{"sprint", "Sprint, wall run", "LeftShift", "Gamepad_LeftThumbstick", ""}, {"jump", "Jump, climb, fly", "SpaceBar", "Gamepad_FaceButton_Bottom", ""},
 		{"slide", "Crouch, slide, drop", "LeftControl", "", "Dodge at a sprint, or with guard"}, {"dodge", "Dodge, air dash", "C", "Gamepad_FaceButton_Right", ""},
-		{"light", "Light attack, loose", "LeftMouseButton", "Gamepad_RightShoulder", ""}, {"guard", "Guard, parry, aim", "RightMouseButton", "Gamepad_LeftShoulder", ""},
+		{"light", "Light attack, riposte, loose", "LeftMouseButton", "Gamepad_RightShoulder", ""}, {"guard", "Guard, parry, aim", "RightMouseButton", "Gamepad_LeftShoulder", ""},
 		{"lock", "Lock on", "MiddleMouseButton", "Gamepad_RightThumbstick", ""}, {"heavy", "Heavy attack, other shoulder", "F", "Gamepad_RightTrigger", ""},
 		{"echo", "Spend a charge", "E", "Gamepad_LeftTrigger", ""}, {"awaken", "Awaken", "Q", "", "Guard and charge together"},
 		{"swap", "Swap weapon", "X", "Gamepad_FaceButton_Top", ""}, {"interact", "Interact, reload", "R", "Gamepad_FaceButton_Left", ""},

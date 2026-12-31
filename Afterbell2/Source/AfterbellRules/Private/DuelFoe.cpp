@@ -146,6 +146,7 @@ void Duel::FoeEnter(Fighter& f, Act a, float hold)
 {
 	if (f.act == Act::Dead) { return; }
 	f.act = a; f.t = 0.f; f.hold = hold; f.mv = nullptr;
+	if (a == Act::Attack) { f.opened = 0.f; }
 }
 
 void Duel::ExposeBoss(Fighter& f, float seconds, const char* why)
@@ -259,7 +260,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 	if (shotsOnly && striking == Weapon::Count) { dmg *= 0.05f; g *= 0.05f; }
 	const Vec3 dir = Norm(Flat(f.pos - from));
 	const float side = std::fabs(Wrap180(DirYaw(from - f.pos) - f.yaw));
-	const bool front = !ReedBare(f, s) && side < 70.f;
+	const bool front = !ReedBare(f, s) && side < 70.f && f.id != hero.riposte;     // a parry has thrown his shield aside
 	bool deflect = false;
 	const char* why = "";
 
@@ -524,7 +525,7 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 void Duel::FoeTick(Fighter& f, float dt)
 {
 	f.mark = std::max(0.f, f.mark - dt); f.split = std::max(0.f, f.split - dt); f.reveal = std::max(0.f, f.reveal - dt);
-	f.sinceParried += dt; f.cool -= dt;
+	f.sinceParried += dt; f.opened = std::max(0.f, f.opened - dt); f.cool -= dt;
 	const float t0 = f.t;
 	f.t += dt;
 	f.push = f.push * std::exp(-6.f * dt);

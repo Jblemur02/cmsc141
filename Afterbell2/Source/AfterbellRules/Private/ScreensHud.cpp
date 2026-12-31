@@ -318,7 +318,7 @@ void Screens::Stirrup(const Game& g)
 	if (g.steed.marked && Project(g, g.steed.goal + Vec3(0.f, 0.f, 260.f), sx, sy) && sx > 0.f && sx < w && sy > 90.f && sy < 900.f) { Beast(g.steed.who, sx, sy, 17.f, kPaper); canvas.Text(sx, sy + 22.f, 20.f, Num(static_cast<int>(Dist(g.steed.goal, g.stride.pos) / 100.f)) + " m", kPaper, Align::Centre, Face::Bold, true); }
 }
 
-/** After a perfect dodge: the edges of the sight go cold while the others are slow, and a mark by the foe says that the next hit counts for more. */
+/** After a perfect dodge: the edges of the sight go cold while the others are slow, and a mark over him says that his next hit counts for more. The same mark over a foe: he stands open to a riposte. */
 void Screens::Still(const Game& g)
 {
 	if (const float k = g.duel.LagLeft(); k > 0.f)
@@ -328,10 +328,14 @@ void Screens::Still(const Game& g)
 		canvas.Fade(0.f, 0.f, w, 150.f, c, z); canvas.Fade(0.f, 930.f, w, 150.f, z, c); canvas.Fade(0.f, 0.f, 260.f, 1080.f, c, z, true); canvas.Fade(w - 260.f, 0.f, 260.f, 1080.f, z, c, true);
 	}
 	constexpr Ink bright{1.f, 0.80f, 0.34f, 1.f};
-	const float left = Clamp01(g.duel.hero.answer / std::max(Tune().answerTime, 0.01f));
-	float sx = 0.f, sy = 0.f;
-	if (left <= 0.f || !Project(g, g.stride.pos + Vec3(0.f, 0.f, 205.f), sx, sy)) { return; }
-	canvas.Disc(sx, sy, 13.f, kNight.Dim(0.7f), 4); canvas.Disc(sx, sy, 8.f, bright, 4); canvas.Ring(sx, sy, 19.f, 3.f, bright, 0.f, 360.f * left);
+	const auto Mark = [&](const Vec3& at, float left)
+	{
+		float sx = 0.f, sy = 0.f;
+		if (left <= 0.f || !Project(g, at, sx, sy)) { return; }
+		canvas.Disc(sx, sy, 13.f, kNight.Dim(0.7f), 4); canvas.Disc(sx, sy, 8.f, bright, 4); canvas.Ring(sx, sy, 19.f, 3.f, bright, 0.f, 360.f * left);
+	};
+	Mark(g.stride.pos + Vec3(0.f, 0.f, 205.f), Clamp01(g.duel.hero.answer / std::max(Tune().answerTime, 0.01f)));
+	if (const Fighter* f = g.duel.OpenFoe()) { Mark(f->pos + Vec3(0.f, 0.f, f->height + 34.f), Clamp01(f->opened / g.duel.OpenSpan(*f))); }
 }
 
 void Screens::Bars(const Game& g)
@@ -348,6 +352,7 @@ void Screens::Bars(const Game& g)
 		float sx = x + 26.f * static_cast<float>(std::clamp(h.heals, 0, 9)) + 14.f;
 		const auto word = [&](const char* t, float left, float full, const Ink& c) { if (left <= 0.f) { return; } const float tw = canvas.Text(sx, y + 46.f, 20.f, t, c, Align::Left, Face::Bold, true); canvas.Box(sx, y + 46.f + 27.f * canvas.textScale, tw * Clamp01(left / full), 3.f, c); sx += tw + 20.f; };
 		word("Burning", h.burn, 3.f, kRed); word("Chilled", h.chill, 2.6f, kSky); word("Tethered", h.snare, 2.4f, kBronze); word("Shielded", h.shield, 8.f, kTeal); word("Counter", h.answer, Tune().answerTime, {1.f, 0.80f, 0.34f, 1.f});
+		if (const Fighter* f = g.duel.OpenFoe()) { word("Riposte", f->opened, g.duel.OpenSpan(*f), {1.f, 0.80f, 0.34f, 1.f}); }
 	}
 	// Echo charges: three cut diamonds that read by shape as well as colour.
 	for (int i = 0; i < 3; ++i)

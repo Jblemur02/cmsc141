@@ -516,6 +516,7 @@ private:
 	bool Clear(const Vec3& a, const Vec3& b) const;
 	void Shade(float dt, const Pad& pad);
 	void Lesson();                   // GameDodge.cpp
+	void Opening();
 	void Tumble();
 	// Scout, in SkillsScout.cpp.
 	void FindWays();

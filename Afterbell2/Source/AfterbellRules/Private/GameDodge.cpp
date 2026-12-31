@@ -12,6 +12,9 @@ void Game::Lesson()
 	if (comes && quests.Learn("hint-dodge")) { Say(NoteKind::Hint, "Out of the way", "{dodge} just before the blow lands: perfect dodge. {dodge} twice: roll."); }
 }
 
+/** Said once as well, when he has turned a blow for the first time. */
+void Game::Opening() { if (quests.Learn("hint-riposte")) { Say(NoteKind::Hint, "Strike now: riposte", "Whoever you parry stands open for a moment. {light} or {heavy} goes straight to him."); } }
+
 /** He goes the way the roll takes him. What was left of a sprint does not come on top of it. */
 void Game::Tumble()
 {

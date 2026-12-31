@@ -108,7 +108,7 @@ void Duel::HeroEnter(Act a, float hold)
 	if (a != Act::Attack) { hero.countering = false; plunging = false; }
 	// Whoever strikes out of a perfect dodge does not go on sliding away from the man he strikes.
 	if (hero.loose && a != Act::Free && a != Act::Dodge && a != Act::Roll) { hero.push = hero.push * 0.25f; }
-	hero.loose = false;
+	hero.loose = false; hero.riposte = -1;
 }
 
 bool Duel::HeroBegin(const Move& m, const HeroInput& in, bool heavy, bool finisher, float power, float rate)
@@ -291,6 +291,8 @@ void Duel::HeroStrikes(float t0, float t1)
 	if (!hero.mv) { return; }
 	const Move& m = *hero.mv;
 	const float reachMul = ModValue(ModEffect::Reach, 1.f) * (1.f + Perk(PerkKind::LongReach));
+	const bool riposte = hero.riposte >= 0;     // meant for one foe, and does not miss
+	if (riposte && (hero.paid || t0 > m.LastHit())) { hero.paid = true; return; }
 	for (size_t i = 0; i < m.strikes.size(); ++i)
 	{
 		const Strike& s = m.strikes[i];
@@ -317,21 +319,23 @@ void Duel::HeroStrikes(float t0, float t1)
 		for (Fighter& f : foes)
 		{
 			if (!f.Alive() || f.act == Act::Dormant) { continue; }
-			if (!Touch(s, hero.pos, hero.yaw, p0, p1, reachMul, f.pos, f.radius, f.height)) { continue; }
-			if (!Clear(hero.pos + Vec3(0.f, 0.f, 110.f), f.pos + Vec3(0.f, 0.f, std::min(110.f, f.height * 0.5f)))) { continue; }
+			if (riposte ? f.id != hero.riposte : !Touch(s, hero.pos, hero.yaw, p0, p1, reachMul, f.pos, f.radius, f.height)) { continue; }
+			if (!riposte && !Clear(hero.pos + Vec3(0.f, 0.f, 110.f), f.pos + Vec3(0.f, 0.f, std::min(110.f, f.height * 0.5f)))) { continue; }
 			const float hpBefore = f.hp;
 			const bool open = f.act == Act::GuardBroken, wasOpen = f.Open(), aware = f.aware;
 			float dmg = hero.power;
-			if (hero.countering) { dmg *= 1.25f * Mul(Stat::CounterDamage) * ModValue(ModEffect::CounterDamage, 1.f) * (1.f + Perk(PerkKind::Riposte)); }
+			if (hero.countering) { dmg *= (riposte ? RiposteBite(f) : 1.25f) * Mul(Stat::CounterDamage) * ModValue(ModEffect::CounterDamage, 1.f) * (1.f + Perk(PerkKind::Riposte)); }
 			if (hero.finisherMove) { dmg *= ModValue(ModEffect::FinisherDamage, 1.f) * (1.f + Perk(PerkKind::Finishers)); }
 			Strike blow = s;
 			const bool fresh = SignRun::Strike(*this, f, blow, dmg, static_cast<int>(i));
 			if (hero.serial != swing) { return; }     // the signature has begun another swing
-			if (!fresh) { continue; }
+			if (!fresh && !riposte) { continue; }
 			const uint64_t mine = (static_cast<uint64_t>(swing) << 6) | static_cast<uint64_t>(i);
 			const float bite = AnswerBite(mine);
 			const Vec3 there = f.pos;
-			const bool landed = HurtFoe(f, blow, hero.pos, hero.serial, static_cast<int>(i), false, dmg * bite, bite);
+			const float guardBefore = f.guard;
+			bool landed = HurtFoe(f, blow, hero.pos, hero.serial, static_cast<int>(i), false, dmg * bite, bite);
+			if (riposte) { landed = landed || f.hp < hpBefore || f.guard < guardBefore; Riposted(f, hpBefore); }
 			if (landed) { Answered(mine, Mix(hero.pos, there, 0.75f) + Vec3(0.f, 0.f, 110.f), Norm(Flat(there - hero.pos)), f.id); }
 			SignRun::Hit(*this, f, blow, !landed, hpBefore, wasOpen, aware);
 			if (hero.serial != swing) { return; }
@@ -361,6 +365,7 @@ void Duel::HeroStrikes(float t0, float t1)
 			if (std::find(sweepFoes.begin(), sweepFoes.end(), f.id) == sweepFoes.end()) { sweepFoes.push_back(f.id); }
 			if (hero.Current() == Weapon::TollGlaive && s.shape == Shape::Arc) { TrialMark(Weapon::TollGlaive, static_cast<int>(sweepFoes.size())); }
 		}
+		if (riposte) { return; }
 		for (Prop& p : props)
 		{
 			if (p.alive && StrikeProp(p, s, hero.pos, hero.yaw, hero.serial * 8u + static_cast<uint32_t>(i), p0, p1, reachMul)) { lastHitFoe = -1; ++signHits; }
@@ -583,6 +588,7 @@ void Duel::HeroStart(const HeroInput& in)
 		want = Want::None;
 		return;
 	}
+	if ((want == Want::Light || want == Want::Heavy) && (idle || chain || lightCancel) && RiposteStart(in)) { want = Want::None; return; }
 	switch (want)
 	{
 	case Want::Element:
@@ -889,7 +895,8 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 		if (hero.t < last)
 		{
 			float speed = m.lunge / last * hero.rate;
-			const Fighter* f = Find(lockId);
+			const Fighter* f = Find(hero.riposte >= 0 ? hero.riposte : lockId);
+			if (hero.riposte >= 0 && !hero.paid) { hero.invuln = std::max(hero.invuln, 0.05f); }     // nothing touches him until it has landed
 			if (!f || !f->Alive()) { f = Find(PickTarget(hero.pos, hero.yaw, 500.f)); }
 			if (f && speed > 0.f && Dist2D(f->pos, hero.pos) < f->radius + hero.radius + 55.f) { speed = 0.f; }
 			if (f && hero.t < m.FirstHit() && delta.aim < 0) { hero.yaw += Clamp(Wrap180(DirYaw(f->pos - hero.pos) - hero.yaw), -420.f * dt, 420.f * dt); }
@@ -1219,6 +1226,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 				}
 				Emit(Ev::Wave, hero.pos, {}, 2);
 			}
+			StandOpen(*by);
 		}
 		if (parryRow >= 3 && Has(Ability::StillWater))
 		{
@@ -1287,6 +1295,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 	if (hero.awake > 0.f) { dmg *= 0.85f; }
 	if (hero.act == Act::Reload) { dmg /= std::max(hero.mods.guard, 0.1f); }
 	hero.hp -= dmg;
+	for (Fighter& f : foes) { f.opened = 0.f; }     // the moment is gone
 	SignRun::Broken(*this);
 	pincerRun = 0; fullRow = 0;
 	brokeT = 0.f;

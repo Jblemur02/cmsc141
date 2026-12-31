@@ -455,7 +455,8 @@ void Game::Drain()
 		case Ev::Loose: if (static_cast<Style>(e.b) == Style::Greatbow) { lens.Shake(0.08f); } break;
 		case Ev::HeroHit: lens.Shake(Clamp(e.v / 60.f, 0.2f, 0.6f)); break;
 		case Ev::Hit: lens.Shake(0.10f); break;
-		case Ev::Parry: lens.Shake(0.22f); break;
+		case Ev::Parry: lens.Shake(0.22f); if (duel.OpenFoe()) { Opening(); } break;
+		case Ev::Riposte: lens.Shake(0.34f); break;
 		case Ev::PerfectDodge: lens.Shake(0.12f); break;
 		case Ev::Answer: lens.Shake(0.26f); break;
 		case Ev::Tumble: if (hush <= 0.f) { duel.noises.push_back({e.pos, 480.f * prog.wardrobe.Loudness() * (1.f - Perk(PerkKind::SoftLanding)) * Muffle()}); } break;
@@ -1619,7 +1620,7 @@ void Game::Tick(float dt, const Pad& pad)
 	LensInput li;
 	li.feet = stride.pos; li.vel = stride.vel; li.turn = pad.turn; li.look = pad.look; li.gait = stride.gait; li.sprinting = pad.sprint; li.grounded = stride.grounded;
 	li.pace = stride.Riding() ? Clamp01(stride.Pace() / 1900.f) : 0.f;
-	li.crouched = stride.crouched; li.still = duel.LagLeft();
+	li.crouched = stride.crouched; li.still = std::max(duel.LagLeft(), hero.riposte >= 0 ? 0.25f : 0.f);
 	li.hasHold = stride.hasHold; li.hold = stride.ledge; li.target = duel.Find(lock.id);
 	Frame(pad, li);
 	lens.Tick(dt, li, *probe, view);

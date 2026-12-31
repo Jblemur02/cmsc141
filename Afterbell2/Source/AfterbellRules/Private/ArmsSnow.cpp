@@ -341,6 +341,8 @@ void SummitParry(MeleeCall& c)
 	c.Mem().foe = c.foe->id;
 	c.Arm(1.0f);
 }
+/** The throw is his answer to the parry. There is no riposte after it. */
+void Closed(MeleeCall& c) { for (Fighter& f : c.duel.foes) { f.opened = 0.f; } }
 bool SummitPress(MeleeCall& c)
 {
 	SignMemory& m = c.Mem();
@@ -358,12 +360,14 @@ bool SummitPress(MeleeCall& c)
 		t.id = "summit_palm"; t.clip = Clip::Punch;
 		t.strikes = {ThrustOf(0.14f, 0.24f, 210.f, 60.f, hand * 1.8f, 30.f, SF_Heavy, 60.f)};
 		if (!c.Swing(t, false)) { return false; }
+		Closed(c);
 		c.GoOff(f->pos + Vec3(0.f, 0.f, 110.f), f); TrialRow(c, f);
 		return true;
 	}
 	t.id = "summit_throw"; t.clip = Clip::Overhead;
 	t.strikes = {DiscOf(0.16f, 0.26f, 40.f, 210.f, hand * 1.5f, 20.f, SF_None, 0.f)};
 	if (!c.Swing(t, false)) { return false; }
+	Closed(c);
 	c.Round(*f, 180.f, 0.18f, 10.f);         // he turns in under the arm. Against a wall he throws from where he stands
 	// Down the slope if there is one, otherwise to where Ren was standing.
 	const Vec3 to = steep ? Norm(down) : way * -1.f;
