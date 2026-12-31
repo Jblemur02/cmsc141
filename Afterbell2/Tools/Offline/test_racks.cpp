@@ -78,6 +78,28 @@ void Stand()
 	CHECK(seen.size() == 48);
 }
 
+/** Time goes by and nobody grows suspicious. How to keep out of sight is tried in other tests. Here the guards stand about, walk their rounds, and are in the way. */
+void Quiet(Chapter& c, float seconds, const Pad& p = {}) { for (float t = 0.f; t < seconds; t += 1.f / 60.f) { c.Tick(p); for (Fighter& f : c.d.foes) { f.doubt = 0.f; f.aware = false; } } }
+bool Sneak(Chapter& c, const Vec3& goal)
+{
+	float hand = 1.f;
+	for (int k = 0; k < 24; ++k)
+	{
+		std::vector<Vec3> way; Nav nav{c.world};
+		if (!nav.Path(c.g.stride.pos, goal, way, 105.f, 250000)) { return false; }
+		size_t i = 0; Vec3 mark = c.g.stride.pos; float slow = 0.f;
+		while (slow < 1.2f)
+		{
+			while (i < way.size() && Dist2D(way[i], c.g.stride.pos) < 45.f) { ++i; }
+			if (i >= way.size() || Dist2D(goal, c.g.stride.pos) < 110.f) { return true; }
+			Pad p; p.move = Norm(Flat(way[i] - c.g.stride.pos)); Quiet(c, 0.05f, p);
+			if (Dist2D(c.g.stride.pos, mark) > 40.f) { mark = c.g.stride.pos; slow = 0.f; } else { slow += 0.05f; }
+		}
+		Pad aside; aside.move = YawRight(DirYaw(goal - c.g.stride.pos)) * hand; hand = -hand; Quiet(c, 0.6f, aside);
+	}
+	return false;
+}
+
 /** From the road into the store on his own feet, a quarter of them each. Every other one is stolen while the garrison is there, the rest is taken from a free place. */
 void Walk(size_t quarter)
 {
@@ -89,15 +111,14 @@ void Walk(size_t quarter)
 		c.Fresh(o.road.size() > 1 ? o.road[o.road.size() - 2] : o.stand);
 		const bool stolen = (i / 4) % 2 == 0;
 		if (!stolen) { c.g.prog.freed.insert(o.id); c.d.ClearFoes(); }
-		// Whoever steals it keeps out of sight. Here they simply look the other way, and the place is still theirs.
-		c.also = [&] { if (stolen) { c.d.ClearFoes(-1); } };
-		c.Run(0.5f);
+		Quiet(c, 0.5f);
+		if (stolen) { CHECKM(c.d.foes.size() > 2, "%s is not guarded", n); }
 		const float from = c.time;
 		bool there = false;
-		for (int k = 0; k < 3 && !there; ++k) { there = c.Walk(o.rack, 200.f, 105.f); }
+		for (int k = 0; k < 3 && !there; ++k) { there = stolen ? Sneak(c, o.rack) : c.Walk(o.rack, 200.f, 105.f); }
 		CHECKM(there, "%s: no way to the rack, he stands %.0f m away", n, D(Dist(c.g.stride.pos, o.rack) / 100.f));
 		if (!there) { continue; }
-		for (int k = 0; k < 20 && c.d.InFight(); ++k) { c.Run(0.5f); }
+		for (int k = 0; k < 20 && c.d.InFight(); ++k) { Quiet(c, 0.5f); }
 		CHECKM(c.g.prog.freed.count(o.id) == (stolen ? 0u : 1u), "%s changed hands on the way", n);
 		const Origin before = c.g.OriginOf(o.arm);
 		CHECKM(before.trace == (stolen && !c.g.prog.freed.count(o.id) ? Sighting::Known : Sighting::Waits) && before.text.find(o.name) != std::string::npos, "%s: '%s'", n, before.text.c_str());
@@ -105,7 +126,7 @@ void Walk(size_t quarter)
 		c.Run(0.2f);
 		CHECKM(c.g.prog.Owns(o.arm) && c.g.prog.racks.count(o.id) && c.Told(std::string(GetWeapon(o.arm).name) + " is yours"), "%s: %s is not his", n, GetWeapon(o.arm).name);
 		CHECKM(c.g.prompt.verb != Verb::Arm, "%s: it can be taken again", n);
-		std::printf("  %s: %s, %.0f s on foot%s\n", n, GetWeapon(o.arm).name, D(c.time - from), stolen ? ", stolen" : "");
+		std::printf("  %s: %s, %.0f s on foot%s\n", n, GetWeapon(o.arm).name, D(c.time - from), stolen ? ", stolen from under their noses" : "");
 	}
 }
 
@@ -116,11 +137,13 @@ void Keep()
 	const Outpost& o = c.world.outposts[5];
 	// The bell-man and his friends are not what is tried here.
 	const auto Reach = [&] { c.Teleport(o.rack + YawDir(o.rackYaw) * 130.f, o.rackYaw + 180.f); c.Tick(); c.d.ClearFoes(-1); for (int k = 0; k < 40 && c.d.InFight(); ++k) { c.Run(0.25f); } c.Run(0.1f); };
+	// Free by the stroke of a pen: the roads around it hear of that when the game is loaded, and from then on a save must come back as it was.
+	const auto Again = [&] { std::string wrong; const std::string text = c.g.SaveText(); CHECKM(c.g.LoadGame(text, "", wrong), "%s", wrong.c_str()); c.d.invincible = true; c.Run(0.3f); };
 	const auto Silver = [&] { return c.g.prog.wardrobe.silver; };
 	// Stolen, saved, freed, looted, saved, and back to the rack.
 	c.Fresh(OnLand(0.f, -100.f)); Reach(); CHECK(c.Press(Verb::Arm)); c.Run(0.2f);
 	CHECK(c.g.prog.Owns(o.arm) && c.Reload() && c.g.prog.Owns(o.arm) && c.g.prog.racks.count(o.id) == 1);
-	c.d.ClearFoes(); c.g.prog.freed.insert(o.id); c.g.prog.keys.insert(o.id);
+	c.d.ClearFoes(); c.g.prog.freed.insert(o.id); c.g.prog.keys.insert(o.id); Again();
 	CHECK(c.Reload()); c.said.clear();
 	Reach(); CHECK(c.g.prompt.verb != Verb::Arm);
 	c.Touch("shrine-crownreach", Verb::Rest); c.Run(0.3f);
@@ -137,7 +160,7 @@ void Keep()
 	CHECK(c.g.Claim(o.arm) && c.g.prog.Owns(o.arm) && !c.g.Claim(o.arm) && c.g.Owing().empty() && Silver() == purse);
 	c.g.atShrine.clear(); CHECK(c.Reload()); Reach(); CHECKM(c.g.prompt.verb != Verb::Arm, "%s", "sent for and still in the rack");
 	// A save from before the racks: whoever robbed and freed the place finds the weapon in its rack.
-	c.Fresh(OnLand(0.f, -100.f)); c.g.prog.freed.insert(o.id); c.g.prog.looted.insert(o.id); CHECK(c.Reload());
+	c.Fresh(OnLand(0.f, -100.f)); c.g.prog.freed.insert(o.id); c.g.prog.looted.insert(o.id); Again();
 	Reach(); CHECK(c.Press(Verb::Arm)); c.Run(0.2f); CHECK(c.g.prog.Owns(o.arm));
 	// Gone from the rack and gone from his hands: a damaged save. A shrine has it.
 	c.g.prog.arms.reset(static_cast<size_t>(o.arm)); c.g.prog.slots[1] = c.g.prog.ranged = Weapon::Count; c.g.prog.slots[0] = Weapon::Refrain; c.d.hero.ranged = Weapon::Count;
@@ -181,7 +204,7 @@ void Trade()
 	static Chapter c; c.g.quests.more = {Sold}; c.Fresh(OnLand(0.f, -100.f));
 	Wardrobe& w = c.g.prog.wardrobe; w.silver = 1000; c.d.hero.heals = 0;
 	const auto Has = [&](const char* ware) { const std::vector<Bargain> all = c.g.Offers(c.g.StallHere()); for (size_t i = 0; i < all.size(); ++i) { if (all[i].ware == ware) { return static_cast<int>(i); } } return -1; };
-	const auto Open = [&](const char* who) { c.g.LeaveStall(); for (int k = 0; k < 9 && !c.g.StallHere().Open(); ++k) { c.Touch(who, Verb::Talk); c.Run(0.1f); } return c.g.StallHere().Open(); };
+	const auto Open = [&](const char* who) { c.g.LeaveStall(); for (int k = 0; k < 9 && c.g.atTrader.empty() && c.g.atStall.empty(); ++k) { c.Touch(who, Verb::Talk); c.Run(0.1f); } return c.g.StallHere().Open(); };
 	// Somebody of the town: only what the story gives her.
 	CHECK(Open("asha") && c.g.atStall == "asha" && c.g.atTrader.empty());
 	CHECK(Has("stones") >= 0 && Has("herbs") < 0 && Has("salvage") < 0 && Has("haggle") >= 0 && !c.g.StallHere().Cloth() && !c.g.Supplies(c.g.StallHere()));
