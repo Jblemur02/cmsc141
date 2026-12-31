@@ -171,7 +171,7 @@ static void StoryPages(Desk& d)
 			CHECK(d.Shows("The Last Ferry") && d.Shows("Chapter 4 of 6"));
 			// Down through all of it with the keys. Every quest that is open comes by, and so does the fold of every land with something done.
 			std::set<std::string> seen; std::string last; int still = 0;
-			for (int i = 0; i < 90 && still < 3; ++i)
+			for (int i = 0; i < 180 && still < 3; ++i)
 			{
 				for (const std::string& l : s.Labels()) { seen.insert(l); }
 				if (i % 9 == 4) { Look("journal on the way down"); }
