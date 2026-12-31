@@ -54,7 +54,7 @@ void TripCut(MeleeCall& c)
 {
 	SignMemory& m = c.Mem();
 	if (c.plunge || (c.hits == 0 && m.clock[1] <= 0.f)) { return; }
-	const Strike& s = c.Ren().mv->strikes.back();
+	const Strike& s = c.Ren().riposte >= 0 ? c.def.heavy.strikes.back() : c.Ren().mv->strikes.back();      // a riposte swings the whole head as well
 	if (!In(c, "trip_again")) { m.step = 0; m.value = s.damage * c.power; m.dir = {s.guard, 0.f, 0.f}; }
 	if (m.step < static_cast<int>(c.Mod(2.f))) { c.Arm(0.36f); }
 }
@@ -274,7 +274,11 @@ bool HeartBlock(MeleeCall& c)
 {
 	if (c.Mem().step != 1) { return false; }
 	c.blow->push = 0.f; c.blow->guard *= 0.5f;
-	if (c.foe && !c.shot) { c.Stagger(*c.foe, 0.7f, 20.f); }
+	if (c.foe && !c.shot)
+	{
+		c.Stagger(*c.foe, 0.7f, 20.f);
+		if (SignCall::Movable(*c.foe)) { c.Hurt(*c.foe, 9.f, 0.f, false); }      // there is no riposte after a block, but he has run onto the spike
+	}
 	Holds(c, c.at, c.foe);
 	return false;
 }

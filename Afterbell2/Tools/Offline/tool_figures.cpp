@@ -36,7 +36,7 @@ static Baked Bake(const Animator& a, const PoseInput& in)
 int main(int argc, char** argv)
 {
 	const std::string mode = argc > 2 ? argv[2] : "all";
-	if (mode == "bones" || mode == "roll")
+	if (mode == "bones" || mode == "roll" || mode == "riposte")
 	{
 		// Bone frames of one look in many poses, for Tools/Art/people/pose.py. A guardian of the far shore stands here as if he had his sculpted body already.
 		const std::string who = argc > 3 ? argv[3] : "Ren"; int look = 0;
@@ -98,6 +98,17 @@ int main(int argc, char** argv)
 			// A roll in twelve moments, 70 ms apart, for a strip.
 			in.act = Act::Roll; in.hold = Tune().rollTime + Tune().rollRest;
 			for (int i = 0; i < 12; ++i) { in.t = 0.07f * static_cast<float>(i); Line(("r" + std::to_string(i)).c_str(), in); }
+			std::fclose(f); return 0;
+		}
+		if (mode == "riposte")
+		{
+			// The three ways a riposte is struck, each in four moments: on the way, drawn back, landing, and after it.
+			const Clip ways[3] = {Clip::Thrust, Clip::HeavyDown, Clip::SlashR};
+			for (int i = 0; i < 12; ++i)
+			{
+				Move m = w.light[0]; m.clip = ways[i / 4]; m.strikes = {m.strikes[0]}; Strike& cut = m.strikes[0]; cut.t0 = 0.15f; cut.t1 = 0.22f; cut.shape = i < 4 ? Shape::Thrust : Shape::Arc; cut.a0 = i < 8 ? 35.f : 100.f; cut.a1 = i < 8 ? -35.f : -85.f; m.chainAt = m.cancelAt = 0.40f; m.total = 0.58f;
+				const float at[4] = {0.06f, 0.13f, 0.20f, 0.34f}; in.act = Act::Attack; in.move = &m; in.hold = m.total; in.t = at[i % 4]; Line(("r" + std::to_string(i)).c_str(), in);
+			}
 			std::fclose(f); return 0;
 		}
 		in.main = Gear::None; Line("empty", in); in.main = d.main;

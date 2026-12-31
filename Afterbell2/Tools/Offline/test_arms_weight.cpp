@@ -19,12 +19,12 @@ struct Plan { Weapon w; Answer answer; const char* row; int where; };
 const char* const kAny = "LLLH/HLLL/LLL/hLLL/HLL/hLL/h";
 const char* const kDeep = "LLLH/HLLL/hLLL/HLL/hLL/h";      // for what begins with a heavy blow
 const Plan kPlans[] = {
-	{Weapon::BlueSpindle, Answer::Parry, kAny, Dry}, {Weapon::Lockjaw, Answer::Parry, kAny, Leaves}, {Weapon::Egret, Answer::Parry, "LLLHs/LLs/LLLs/sLLH", Water}, {Weapon::Millrace, Answer::Parry, "rLLL/rHLL/rLLLH/LLLHr/LLLr/HLLr/LLLHLLLr", Water},
+	{Weapon::BlueSpindle, Answer::Parry, kAny, Dry}, {Weapon::Lockjaw, Answer::Parry, kAny, Leaves}, {Weapon::Egret, Answer::Parry, "LLLHs/LLs/LLLs/sLLH", Water}, {Weapon::Millrace, Answer::Parry, "rLLL/rHLL/rLLLH/LLLHr/LLLr/HLLr/LLLHLLLr/hLLr/LhLr", Water},
 	{Weapon::TeethOfTheWeir, Answer::Block, kAny, Water}, {Weapon::Rainsong, Answer::Parry, kAny, Rain}, {Weapon::RiceKnife, Answer::Parry, "hLLL/hLL/h", Dry}, {Weapon::TwinBanks, Answer::Parry, kAny, Pair},
 	{Weapon::WellDiver, Answer::Parry, kDeep, Dry}, {Weapon::CaravanGuard, Answer::Block, kAny, Pair}, {Weapon::LongRoad, Answer::Parry, "rLLL/rHLL/rLLLH/rhLL/LLLHr/LLLr/HLLr/LLLHLLLr", Dry}, {Weapon::LongRoad, Answer::Trade, "LLL/HLL/HHH/LHL", Saddle}, {Weapon::DuneWolf, Answer::Dodge, kAny, Dust}, {Weapon::BrassMirage, Answer::Parry, kAny, Dry},
 	{Weapon::Sandglass, Answer::Dodge, "bLLLH/bHLLL/bLLL/bhLLL/bhh", Dry}, {Weapon::QuarryTooth, Answer::Trade, kDeep, Dry}, {Weapon::TripHammer, Answer::Parry, "Htt/HttLLL/htt/httLLL/httH", Dry}, {Weapon::RiftLine, Answer::Parry, "HoHL/HoHLLL/hoh/hohL", Pair},
 	{Weapon::AnvilSong, Answer::Meet, kAny, Dry}, {Weapon::Liftmaster, Answer::Parry, kAny, Dry}, {Weapon::StoneHeart, Answer::Block, kAny, Dry}, {Weapon::FaultReader, Answer::Parry, "hLLL/hLL/h", Dry},
-	{Weapon::ColumnBreak, Answer::Parry, kAny, Walls}, {Weapon::PlumRain, Answer::Parry, "LLLLLLJLLLLL/LLLHJLLLLLLL/hJhhhh/hhJhhh/LLLJLLLLLLLL", Dry}, {Weapon::SapTap, Answer::Parry, kDeep, Dry}, {Weapon::BriarRose, Answer::Parry, "LLLK/LKH/LLLHLK/hLK/LKhh", Dry},
+	{Weapon::ColumnBreak, Answer::Parry, kAny, Walls}, {Weapon::PlumRain, Answer::Parry, "LLLLLLJLLLLL/LLLHJLLLLLLL/hJhhhh/hhJhhh/LLLJLLLLLLLL", Dry}, {Weapon::SapTap, Answer::Parry, kDeep, Dry}, {Weapon::BriarRose, Answer::Parry, "LLLK/LKH/LLLHLK/hLK/LKhh/LhLK/LhKH", Dry},
 	{Weapon::MemoryLeaf, Answer::Parry, kAny, Dry}, {Weapon::PrunersMoon, Answer::Parry, kDeep, Dry}, {Weapon::Honeycomb, Answer::Parry, "hLLL/hLL/h", Dry}, {Weapon::BloodPlum, Answer::Dodge, "SLLLH/SHLLL/SLLL/Shh", Dry},
 	{Weapon::Quicksilver, Answer::Parry, "qLL/qH/LLq/q/qh", Dry}, {Weapon::BeaconGlass, Answer::Parry, "hLLL/hLL/h", Walls}, {Weapon::MirrorGuard, Answer::Spell, kAny, Dry}, {Weapon::LighthouseKey, Answer::Parry, kDeep, Far},
 	{Weapon::FoamRunner, Answer::Dodge, kAny, Water}, {Weapon::SilverThread, Answer::Parry, "HELLL/HLLLE/HELL", Pair}, {Weapon::NightWatch, Answer::Parry, kDeep, Spirits}, {Weapon::BrokenYoke, Answer::Parry, kDeep, Dry},
