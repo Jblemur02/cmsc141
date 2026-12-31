@@ -74,7 +74,7 @@ void RangedQuests(std::vector<QuestDef>& defs)
 	Side("yew-stave", "A Straight Piece of Yew", "bowyer", Region::CedarVale, Goal::Use, "Bring the split yew down from the crags", {"yew-stave"}, "Do not thank me, thank the tree. Then practise until you can hold it.", "The Yew Longbow is strung for you. The bowyer sells arrows.", Weapon::YewLongbow, 12);
 	Side("leaking-kettle", "The Kettle Still Leaks", "lion-traveler", Region::Crownreach, Goal::Talk, "Find the gunsmith on the Ash Steps, near the shrine", {"gunsmith"}, "You found her? Did she laugh? She used to laugh at that.", "The gunsmith of the Ash Steps will talk to you.", Weapon::Count, 0);
 	defs.back().xp = 150;
-	Side("dry-powder", "Dry Powder", "gunsmith", Region::AshSteps, Goal::Clear, "Take the powder back on the west road. Two of them carry muskets", {"powder-thieves"}, "Loud, slow and it kicks. You will like it. Shot I sell by the dozen.", "The gunsmith sells shot, and a Gate Musket to whoever can pay for one.", Weapon::RoadCarbine, 10);
+	Side("dry-powder", "Dry Powder", "gunsmith", Region::AshSteps, Goal::Clear, "Take the powder back on the west road. Two of them carry muskets", {"powder-thieves"}, "Ten shot, on the house. Loud, slow and it kicks, you will like it. The gun costs silver. The Black Crucible has one for nothing, if you ask loudly.", "The gunsmith sells shot, and a Gate Musket to whoever can pay for one.", Weapon::Count, 10);
 	// Pell keeps his word, and pays the wager in steel.
 	for (QuestDef& q : defs) { if (q.id == "roof-key") { q.gift = Weapon::CourierKnives; q.rounds = 4; } }
 }
