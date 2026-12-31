@@ -167,7 +167,7 @@ void Racks(World& w)
 		for (int i = 0; i < kWeapons; ++i) { const ArmEntry& e = GetArm(static_cast<Weapon>(i)); if (e.found == Found::Outpost && o.name == e.source) { o.arm = static_cast<Weapon>(i); } }
 		// Inside the store, against the back wall, two steps to the right of the chest.
 		o.rackYaw = o.chestYaw;
-		o.rack = o.chest + YawRight(o.chestYaw) * 210.f - YawDir(o.chestYaw) * 80.f;
+		o.rack = o.chest + YawRight(o.chestYaw) * 150.f - YawDir(o.chestYaw) * 80.f;
 	}
 }
 

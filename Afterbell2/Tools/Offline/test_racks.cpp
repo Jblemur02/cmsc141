@@ -64,6 +64,20 @@ void Stand()
 		CHECKM(Dist2D(o.rack, o.chest) > 150.f && Dist2D(o.rack, o.spare) > 200.f, "%s: the rack stands in something", n);
 		bool room = false; for (int k = 0; k < 16; ++k) { const Vec3 p = o.rack + YawDir(22.5f * static_cast<float>(k)) * 110.f; room = room || c.world.Free({p.x, p.y, floor + 14.f}, 32.f, 164.f); }
 		CHECKM(room, "%s: nobody can stand in front of the rack", n);
+		// Whoever stands before the strongbox gets the strongbox, and whoever stands before the rack gets the rack.
+		c.g.prog.freed.insert(o.id); c.d.ClearFoes(-1);
+		for (const bool box : {true, false})
+		{
+			const Vec3& to = box ? o.chest : o.rack; const float yaw = box ? o.chestYaw : o.rackYaw;
+			c.Teleport(to + YawDir(yaw) * 115.f, yaw + 180.f); for (int k = 0; k < 40 && c.d.InFight(); ++k) { c.Run(0.25f); } c.Run(0.1f);
+			CHECKM(c.g.prompt.verb == (box ? Verb::Open : Verb::Arm), "%s: before the %s it says '%s'", n, box ? "strongbox" : "rack", c.g.prompt.text.c_str());
+		}
+		// From end to end it hangs in free air, not in the wall and not in the crates beside it.
+		{
+			const KitMesh& arm = GetGear(static_cast<Gear>(o.arm)); const float half = (arm.hi.x - arm.lo.x) * 0.5f;
+			const Vec3 mid = o.rack + Vec3(0.f, 0.f, 90.f) + YawDir(o.rackYaw) * 12.f;
+			for (const float side : {-1.f, 1.f}) { const RayHit h = c.world.Ray(mid, mid + YawRight(o.rackYaw) * (side * half)); CHECKM(!h.hit, "%s: %s, %.0f cm long, sticks in something %.0f cm from its middle", n, GetWeapon(o.arm).name, D(half * 2.f), D(h.dist)); }
+		}
 		// As itself, and then not at all.
 		for (const bool gone : {false, true})
 		{
@@ -73,7 +87,7 @@ void Stand()
 			int shown = 0; for (const Model& m : cast.models) { shown += m.gear && m.mesh == static_cast<int>(o.arm) && Dist(m.pos, o.rack) < 260.f ? 1 : 0; }
 			CHECKM(shown == (gone ? 0 : 1), "%s: %s is drawn %d times%s", n, GetWeapon(o.arm).name, shown, gone ? " after he took it" : "");
 		}
-		c.g.prog.met.clear(); c.d.ClearFoes();
+		c.g.prog.met.clear(); c.g.prog.freed.erase(o.id); c.d.ClearFoes();
 	}
 	CHECK(seen.size() == 48);
 }

@@ -822,7 +822,9 @@ static void Looks()
 		{
 			if (c.region != Region::CedarVale) { continue; }
 			r.Teleport(c.pos + Vec3(300.f, 0.f, 0.f), 180.f); r.Run(0.1f); cast.Tick(1.f / 60.f, r.g); fx.Build(r.g.stride.pos + Vec3(0.f, 0.f, 170.f), {0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}, r.g);
-			if (c.kind < 2) { CHECKM(Pieces(cast, c.kind == 0 ? Piece::BeamPole : Piece::Rock) == 1, "%s cannot be seen", c.id.c_str()); }
+			// Counted where the sign is: the racks of an outpost are made of the same poles.
+			int shown = 0; for (const Model& m : cast.models) { shown += !m.gear && m.mesh == static_cast<int>(c.kind == 0 ? Piece::BeamPole : Piece::Rock) && Dist2D(m.pos, c.pos) < 300.f ? 1 : 0; }
+			if (c.kind < 2) { CHECKM(shown == 1, "%s cannot be seen", c.id.c_str()); }
 			else { CHECKM(fx.quads[2].size() >= 9 * 4, "%d quads of tracks", static_cast<int>(fx.quads[2].size())); }
 		}
 		r.g.events.clear(); r.g.events.push_back({Ev::Omen, r.g.stride.pos + Vec3(5000.f, 0.f, 0.f), {1.f, 0.f, 0.f}, static_cast<int>(Omen::Birds), 0, 50.f, ""});

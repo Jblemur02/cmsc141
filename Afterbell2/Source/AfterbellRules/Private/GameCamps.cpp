@@ -191,7 +191,8 @@ void Game::CampPrompt(float& best)
 	// Hands for ropes, locks and keys count like the lamps and wheels of a quest: a little before a person at the same distance.
 	const auto Offer = [&](const Vec3& v, float reach, const Prompt& p)
 	{
-		const float d = Dist2D(v, stride.pos), score = d + (p.verb == Verb::Asleep ? 400.f : -120.f);
+		// The rack stands close beside the strongbox. Whoever stands before the rack means the rack.
+		const float d = Dist2D(v, stride.pos), score = d + (p.verb == Verb::Asleep ? 400.f : p.verb == Verb::Arm ? -160.f : -120.f);
 		if (d < reach && std::fabs(v.z - stride.pos.z) < 190.f && score < best) { best = score; prompt = p; }
 	};
 	for (size_t i = 0; i < world->outposts.size(); ++i)
