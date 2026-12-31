@@ -308,7 +308,7 @@ static void Pursuit()
 		int woke = 0;
 		Pad low; low.slide = true; r.Tick(low);
 		for (int k = 0; k < 60 * 25; ++k) { Pad q; const Vec3 at = Lead(r, i); if (Dist2D(at, r.g.stride.pos) > 3800.f) { q.move = Norm(Flat(at - r.g.stride.pos)); } r.Tick(q); for (const Fighter& f : r.d.foes) { woke += f.encounter == kParties + i && f.aware ? 1 : 0; } }
-		CHECKM(woke == 0, "they noticed a follower at forty metres"); CHECKM(P(r, i).out && Dist2D(from, Lead(r, i)) > 1500.f, "they walked %.0f m", D(Dist2D(from, Lead(r, i)) / kM));
+		CHECKM(woke == 0, "they noticed a follower at forty meters"); CHECKM(P(r, i).out && Dist2D(from, Lead(r, i)) > 1500.f, "they walked %.0f m", D(Dist2D(from, Lead(r, i)) / kM));
 	}
 	// A stone in the grass draws them off their way, and then they go on.
 	for (Fighter& f : r.d.foes) { if (f.encounter == kParties + i) { r.d.noises.push_back({f.pos + YawRight(f.yaw) * 700.f, 1250.f}); break; } }
@@ -528,9 +528,9 @@ static void Events()
 	const int xp = r.g.prog.level * 100000 + r.g.prog.xp;
 	r.Run(5.f); CHECK(Dist2D(r.g.passers[0].pos, P(r, i).pos) < 1500.f);
 	Win(i);
-	CHECK(r.d.allies.empty() && r.g.prog.rescued.count(id) == 1 && r.Said(NoteKind::Reward, "A traveller is safe") == 1 && r.g.prog.level * 100000 + r.g.prog.xp >= xp + 150);
+	CHECK(r.d.allies.empty() && r.g.prog.rescued.count(id) == 1 && r.Said(NoteKind::Reward, "A traveler is safe") == 1 && r.g.prog.level * 100000 + r.g.prog.xp >= xp + 150);
 	const Vec3 at = Lead(r, i);
-	r.Run(20.f); CHECKM(Dist2D(at, Lead(r, i)) > 500.f, "the traveller did not go home"); CHECK(r.Said(NoteKind::Reward, "A traveller is safe") == 1);
+	r.Run(20.f); CHECKM(Dist2D(at, Lead(r, i)) > 500.f, "the traveler did not go home"); CHECK(r.Said(NoteKind::Reward, "A traveler is safe") == 1);
 	r.g.prog.safe = r.g.stride.pos;
 	std::string e, text = r.g.SaveText(); CHECK(r.g.LoadGame(text, "", e) && r.g.SaveText() == text && r.g.prog.rescued.count(id) == 1);
 
@@ -739,7 +739,7 @@ static void Rides(int part)
 	}
 	else { CHECKM(saddle > d.time * 0.6f, "only %.0f s in the saddle", D(saddle)); }
 	CHECKM(d.walls > 0 && d.walls < d.signs, "%d of %d signs came from behind something", d.walls, d.signs);
-	CHECKM(d.near == 0, "%d appeared within sixty metres", d.near);
+	CHECKM(d.near == 0, "%d appeared within sixty meters", d.near);
 	CHECKM(d.inQuiet == 0, "%d came during a quiet time", d.inQuiet);
 	CHECKM(d.inRest == 0, "%d came into being in a place of rest", d.inRest);
 	CHECKM(d.twice == 0, "two hostile groups at once in %d frames", d.twice);
@@ -1183,7 +1183,7 @@ static void Wild(int seed)
 			bool plain = false; float close = d;
 			for (const Fighter& f : g.duel.foes) { if (f.encounter == id) { plain = plain || Plain(f.pos); close = std::min(close, Dist2D(f.pos, g.stride.pos)); } }
 			for (const Passer& q : g.passers) { if (q.party == static_cast<int>(i)) { plain = plain || Plain(q.pos); } }
-			if (close < 5900.f) { Bad("somebody appeared within sixty metres"); }
+			if (close < 5900.f) { Bad("somebody appeared within sixty meters"); }
 			if (d < 8400.f && std::fabs(Wrap180(DirYaw(at - g.stride.pos) - look)) > 100.f) { Bad("somebody appeared close behind her"); }
 			if (plain) { Bad("somebody appeared in plain view"); }
 			if (up > 0 && (g.quiet > 0.5f || g.roads.InRest(p.pos))) { Bad("enemies came in a time or place of rest"); }

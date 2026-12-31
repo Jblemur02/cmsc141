@@ -126,7 +126,7 @@ const PerkPool& GetPool(Home h)
 		{"Boots", "Slip blows with them worn", {0, 8, 15, 25, 40}, {P::SoftLanding, P::Grip, P::SureFall, N}, {P::QuickStep, P::SoftSteps, N}, P::HardLanding},
 		{"Chest armor", "Block blows with it worn", {0, 10, 20, 35, 50}, {P::Footing, P::Temper, P::Warded, N}, {P::Unshaken, P::ThickHide, N}, P::LastPlate},
 		{"Charms", "Touch foes with an element while it is worn", {0, 10, 20, 35, 50}, {P::WideFire, P::DeepFrost, P::LongCharge, P::FarLeap, N}, {P::MoreLeaps, P::QuickBreath, N}, P::RainInHand},
-		{"Saddles", "Ride with it, in metres", {0, 400, 900, 1600, 2500}, {P::LightRein, P::LongGallop, P::SaddleEdge, P::DeepBags, N}, {P::HighGirth, P::CloseAtHeel, N}, P::Trample},
+		{"Saddles", "Ride with it, in meters", {0, 400, 900, 1600, 2500}, {P::LightRein, P::LongGallop, P::SaddleEdge, P::DeepBags, N}, {P::HighGirth, P::CloseAtHeel, N}, P::Trample},
 		{"Pouches", "Heal or draw a foe off with a stone while it is worn", {0, 5, 10, 18, 30}, {P::StoneLoop, P::QuickStopper, P::PickingHand, P::StrongHerb, N}, {P::FifthDose, P::WalkingDose, N}, P::CleanWater},
 		{"Blades", "Beat foes with a blade in hand", {0, 10, 20, 35, 50}, {P::KeenLight, P::LongReach, P::QuickWind, P::FirmGuard, N}, {P::Finishers, P::Openings, P::KillHeal, N}, P::Flow},
 		{"Knives and claws", "Beat foes with knives, fans or claws in hand", {0, 10, 20, 35, 50}, {P::KeenLight, P::Unseen, P::LongReach, N}, {P::Openings, P::KillHeal, N}, P::DoubleCut},

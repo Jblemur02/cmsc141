@@ -47,7 +47,7 @@ int main()
 		Yard near({400.f, 0.f, 0.f}); near.in.crouched = false; near.in.seen = 1.f;
 		Yard far({1300.f, 0.f, 0.f}); far.in.crouched = false; far.in.seen = 1.f;
 		const float a = near.Until(10.f), b = far.Until(10.f);
-		CHECKM(a > 0.05f && a < 0.8f, "%s", "a guard who looks at her from four metres knows at once");
+		CHECKM(a > 0.05f && a < 0.8f, "%s", "a guard who looks at her from four meters knows at once");
 		CHECKM(b > a * 1.8f, "%s", "at the edge of his sight it takes much longer");
 	}
 	{

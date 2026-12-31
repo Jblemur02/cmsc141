@@ -107,22 +107,22 @@ void ThirdChimney(QuestLog& q)
 {
 	using namespace kit;
 	QuestDef d; d.id = "third-chimney"; d.name = "The Third Chimney"; d.giver = "halvard"; d.region = Region::WhiteCrown; d.xp = 350;
-	const std::vector<Vec3> way = {OnLand(1547.f, -258.6f), OnLand(1543.f, -252.f), OnLand(1531.f, -250.f), OnLand(1523.f, -249.f)};
 	d.steps = {Wait("still", "Wait by the buried house behind the tea house until the wind drops", "calm", OnLand(1545.f, -262.f), 900.f),
 		Use("dig", "Dig where the snow is warm", {"warm-snow-1", "warm-snow-2", "warm-snow-3"}),
-		Escort("down", "Bring Grandfather Nilo down to Halvard. He has sworn that he can walk", "nilo", way, {"thin-wolves"}, "Nilo has gone back to his roof. He says he only wanted to look at it. Go and get him.")};
+		Clear("wolves", "The wolves have smelled a warm house. Drive them off his doorstep", "thin-wolves"),
+		Talk("tell", "Nilo is on his roof and complaining. Tell Halvard", "halvard")};
 	d.thanks = "Fourteen."; d.change = "The third chimney on the north side smokes again. Nilo leaves the door open, whatever the weather."; d.on = {LayerOf(Region::WhiteCrown, 7)}; d.off = {LayerOf(Region::WhiteCrown, 2)};
 	q.defs.push_back(d);
 
 	FolkBook& f = q.folk;
 	f.Ask("third-chimney", {"Eleven, twelve, thirteen. I count the chimneys every morning. A house that smokes is alive.", "There ought to be fourteen. Old Nilo, on the north side. Nothing since the night before last, and all you can see of him is his roof.", "Wait until the wind drops before you dig. What you take out in a wind, it puts back."});
-	f.Say("halvard", "at:third-chimney=down", {"Is that him? Is he complaining? If he complains, he is well."});
+	f.Say("halvard", "at:third-chimney=tell", {"Was that him? Is he complaining? If he complains, he is well. Fourteen."});
 	f.Say("halvard", "active:third-chimney", {"Thirteen. I counted again. Dig where it is warm. Somebody has to be under the warm part."});
 	f.Say("halvard", "active:hoarfang", {"Not the big one over the door first. Everybody takes that one, and then stands under it.", "Fourteen. I have said it out loud all morning. People have asked me to stop."});
 	f.Say("halvard", "rain", {"Rain puts out the lazy ones first. Nine. No, ten, she has only gone to fetch wood."});
 	f.Say("halvard", "done:third-chimney", {"Fourteen. I have said it out loud all morning. People have asked me to stop.", "Two of them smoke badly. I know whose. I say nothing. I look up while I am saying it."});
 	f.Only("nilo", "past:third-chimney=dig");
-	f.Say("nilo", "at:third-chimney=down", {"I was not buried. I was inside. There is a difference, and I will explain it to you on the way down."});
+	f.Say("nilo", "active:third-chimney", {"I was not buried. I was inside. There is a difference, and I will explain it to you when I am warm."});
 	f.Say("nilo", "done:third-chimney rain", {"Rain. On snow. I am leaving the door open, so that it can see I am in."});
 	f.Say("nilo", "done:third-chimney", {"I burned the table on the first day, and the chair on the second. Then I sat on the floor and was angry at the chair.", "Halvard waves at my chimney every morning. I wave back with the lid."});
 	f.Stand("nilo", "done:third-chimney", OnLand(1546.f, -259.4f), 200.f);

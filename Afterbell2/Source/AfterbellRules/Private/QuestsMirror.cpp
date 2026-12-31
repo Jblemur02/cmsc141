@@ -17,7 +17,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 		d.steps = {
 			Wait("tide", "Go to Tobin at the top of the keepers' way, above the cove, and wait with him for low water", "low-tide", At("mate-tobin"), 900.f),
 			Deliver("stones", "Tobin counts the water. Run the keepers' way along the cliff and over the stones to Jorunn's crew at the fallen light", "mate-tobin", "skipper-jorunn", 120.f, "The stones are under water again. Tobin is ready to count from the beginning."),
-			Carry("lens", "Carry the lens up the tower in three parts: from Bertil's boat, from a boat by the road, from the gallery below the cliff edge", {"lens-foot", "lens-cap", "lens-belt"}, "lens-frame", true, "It has broken into splinters. Marit takes a deep breath and grinds another. Set your feet."),
+			Carry("lens", "Carry the lens up the tower in three parts: from Bertil's boat, from a boat by the road, from the gallery below the cliff edge", {"lens-foot", "lens-cap", "lens-belt"}, "lens-frame", true, "It has broken into splinters. Astrid takes a deep breath and grinds another. Set your feet."),
 			Clear("wreckers", "Somebody would like the coast to stay dark. Keep the wreckers off the tower", "mirror-tower"),
 			Wait("dark", "Wait for night with the two crews, round their one fire below the tower", "night", OnLand(1590.f, 4706.f), 1500.f),
 			Decide("oil", "Carry the last jar of oil up the tower and fill one of the two lamps", "one-lamp", "last-oil")};
@@ -67,10 +67,10 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Stand("tower-keeper", "done:two-crews night", OnLand(1592.4f, 4722.f), 10.f);
 
 	folk.Say("mate-tobin", "at:two-crews=tide", {"Not yet. Listen. When it stops sucking at the stones, then.", "Sit down. It goes quicker if nobody watches."});
-	folk.Say("mate-tobin", "at:two-crews=stones", {"Low water. Now! One. Two. Three. Tell Jorunn that Marit is mending it!", "Again? Then again. Now! One. Two."});
+	folk.Say("mate-tobin", "at:two-crews=stones", {"Low water. Now! One. Two. Three. Tell Jorunn that Astrid is mending it!", "Again? Then again. Now! One. Two."});
 	folk.Say("mate-tobin", "past:two-crews=stones", {"She came up the keepers' way in her stockings, with her boots round her neck. I had counted to ninety-one.", "I still count. I got to four thousand yesterday. Nobody interrupted."});
 	folk.Say("mate-tobin", "", {"I count the water. It is not a gift. It is only boredom.", "Jorunn is over there at the fallen light. The stones are dry for a minute and a half, twice a day. We shout."});
-	folk.Say("skipper-jorunn", "at:two-crews=stones", {"Marit is mending it? Then I will come up. Not for Bertil. Take my place by the wall, it is almost dry."});
+	folk.Say("skipper-jorunn", "at:two-crews=stones", {"Astrid is mending it? Then I will come up. Not for Bertil. Take my place by the wall, it is almost dry."});
 	folk.Say("skipper-jorunn", "past:two-crews=stones !done:two-crews night", {"Bertil's crew sings flat. We have sung the same song at each other since eight. It is nearly in time."});
 	folk.Say("skipper-jorunn", "past:two-crews=stones !done:two-crews", {"That side of the fire is theirs. This side is ours. The boy goes back and forth. He says there is only one fire.", "My youngest has slept at the neighbors' for nine nights. She will be calling them Mother."});
 	folk.Say("skipper-jorunn", "done:two-crews ending:any night", {"No bell, no boat at four in the morning. The youngest sleeps through. I do not. I lie there and listen to nobody counting."});
@@ -122,7 +122,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Say("sail-mender", "at:key-without-door=mirrors", {"From the far end. He always began at the light and walked back toward the sun, so that everything was ready before it came.", "The one by the light first, then the middle one, and the west one last. I watched him from the window. With my back to it, in the glass."});
 	folk.Say("sail-mender", "at:key-without-door=wall", {"Behind a stone? He told my mother there was damp in that wall."});
 	folk.Say("sail-mender", "at:key-without-door=told", {"A key for a door two men high, and no such door. Those are names of ships on it, thirty-one of them. So it was not the drink. Take it. Let me say them first."});
-	folk.Say("sail-mender", "done:key-without-door done:two-crews night", {"Marit's light goes over the sail while I sew, every twenty seconds. I put one stitch in for each."});
+	folk.Say("sail-mender", "done:key-without-door done:two-crews night", {"Astrid's light goes over the sail while I sew, every twenty seconds. I put one stitch in for each."});
 	folk.Say("sail-mender", "done:key-without-door beaten:reef_knight", {"I hear that what came to the light will not come any more. I told him. I said it to the wall, with the damp in it."});
 	folk.Say("sail-mender", "done:key-without-door rain", {"I sew in the rain now. One gets to see how it comes in."});
 	folk.Say("sail-mender", "done:key-without-door", {"Thirty-one names, and he stopped at thirty-one. I say them while I sew. It gives an even stitch.", "It is quite big, from the front."});
@@ -167,7 +167,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Say("@mirror", "chose:one-lamp=harbor done:two-crews", {"They came into the harbor side by side at two in the morning. Somewhere past the bar the arguing had turned into the song.", "The small Anna came in at Gannet Head. Four people, no oars, one belt short."});
 	folk.Say("@mirror", "chose:one-lamp=sea done:two-crews", {"The small Anna came in down the light like a bead on a string. My sister was on the oar. What there was of the oar.", "The two crews sat out there for six more nights. When they came home, they had one song and one pot."});
 	folk.Say("@mirror", "active:two-crews past:two-crews=lens", {"I saw glass up there on the heights. It winked at me. I have put a clean shirt on, one never knows."});
-	folk.Say("@mirror", "active:two-crews", {"Marit wants it lit again? Then somebody will have to carry it. That will be you, I suppose."});
+	folk.Say("@mirror", "active:two-crews", {"Astrid wants it lit again? Then somebody will have to carry it. That will be you, I suppose."});
 	folk.Say("@mirror", "done:close-shave !done:two-crews", {"Barnabas has his reflection back. It is a better listener than he is."});
 	folk.Say("@mirror", "freed:beacon-tower !done:two-crews", {"They have stopped burning coal up there at noon. Now it is dark at night and light by day, like anywhere else. One misses the smell."});
 	folk.Say("@mirror", "freed:silver-docks !done:two-crews", {"The docks are free. Now all we need is boats that find them."});

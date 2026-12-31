@@ -71,7 +71,7 @@ void PlacesStillwater(World& w)
 	s.PutAt(Piece::Stall, s.On(121.f, 5434.f), 0.f, {1.f, 1.f, 1.f}, LayerOf(kHere, 5)); s.PutAt(Piece::Tent, s.On(122.f, 5472.f), 180.f, {0.8f, 0.8f, 0.8f}, LayerOf(kHere, 5)); s.PutAt(Piece::Sacks, s.On(118.4f, 5431.f), 30.f, {1.f, 1.f, 1.f}, LayerOf(kHere, 5));
 
 	// --- The Coin That Comes Back ---
-	s.Person("strand-mender", "Tove, net mender", s.On(-167.f, 5477.f), 3, "Every knot twice. The lake undoes one of them.").yaw = 0.f;
+	s.Person("strand-mender", "Griet, net mender", s.On(-167.f, 5477.f), 3, "Every knot twice. The lake undoes one of them.").yaw = 0.f;
 	s.PutAt(Piece::NetRack, s.On(-171.6f, 5480.f), 90.f); s.PutAt(Piece::NetRack, s.On(-171.6f, 5471.f), 90.f);
 	s.PutAt(Piece::WindChimes, s.On(-164.f, 5470.6f), 0.f, {0.6f, 0.6f, 0.6f}, LayerOf(kHere, 6)); s.PutAt(Piece::LampLit, s.On(-164.f, 5483.6f), 0.f, {0.5f, 0.5f, 0.5f}, LayerOf(kHere, 6));
 	Wanted(w, "wet-coin", "a wet coin", s.On(-165.f, 5479.6f), 0.f, "coin");
@@ -93,7 +93,7 @@ void PlacesStillwater(World& w)
 	{ Fieldwork p(w, 488.6f, 5422.f, 180.f, 5.f); WorkMark& m = p.Add(MarkKind::Raft, "raft-callers", "Stranded raft", "", 0.f, 0.f); m.goal = Vec3(438.f, 5422.f, kLake) * kM; Clear(462.f, 5422.f, 28.f); }
 
 	// --- What has to be found here: see the end of QuestsStillwater.cpp ---
-	s.Fight("full-sum", "Gerrit Full-Sum", 640.f, 5559.f, {Foe::Bulwark, Foe::Watchman, Foe::Slinger}, 11.f);
+	s.Fight("full-sum", "Rutger Full-Sum", 640.f, 5559.f, {Foe::Bulwark, Foe::Watchman, Foe::Slinger}, 11.f);
 	s.PutAt(Piece::CoveredCart, s.On(647.f, 5553.f), 40.f); s.PutAt(Piece::CrateStack, s.On(645.f, 5564.f), 10.f);
 	s.Person("strand-boatwright", "Ansgar, boatwright", s.On(-186.f, 5494.f), 1, "It floats. I would not promise you more than that about anything.").yaw = 0.f;
 	s.PutAt(Piece::Skiff, s.On(-191.f, 5492.f, 40.f), 80.f, {0.8f, 0.8f, 0.8f}); s.PutAt(Piece::Crate, s.On(-184.6f, 5496.4f), 10.f, {0.8f, 1.6f, 0.8f}); s.PutAt(Piece::BrazierLit, s.On(-189.f, 5498.4f), 0.f, {0.7f, 0.7f, 0.7f});

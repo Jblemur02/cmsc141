@@ -130,6 +130,11 @@ void Game::Gifts()
 	{
 		const QuestDef* d = quests.Def(id);
 		if (d && d->gift != Weapon::Count) { Hand(d->gift, d->rounds, d->thanks.c_str()); }
+		if (d && (d->silver > 0 || d->salvage > 0))
+		{
+			prog.wardrobe.silver += d->silver; prog.wardrobe.salvage += d->salvage;
+			Say(NoteKind::Reward, d->name, (d->silver > 0 ? std::to_string(d->silver) + " silver" : std::string()) + (d->silver > 0 && d->salvage > 0 ? ", " : "") + (d->salvage > 0 ? std::to_string(d->salvage) + " salvage" : std::string()) + ".");
+		}
 		// The gunsmith does not make her ask twice.
 		if (id == "leaking-kettle") { quests.Start("dry-powder"); }
 		if (id == "dry-powder") { duel.Fill(Ammo::Shot, 10); }

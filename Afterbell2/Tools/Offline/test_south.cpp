@@ -157,9 +157,8 @@ void Sandals(South& r)
 	r.Near(r.Pos("sandal-1"), 900.f); CHECK(r.Walk(r.Pos("sandal-1"), 60.f, 150.f) && r.Press(Verb::Use)); r.Run(0.4f);
 	CHECK(r.Walk(r.Pos("sandal-2"), 60.f, 150.f) && r.Press(Verb::Use)); r.Run(0.4f); CHECK(r.Got(q) == 2 && r.Die(q) && r.Reload() && r.Got(q) == 2);
 	r.Near(r.Pos("sandal-3"), 900.f); CHECK(r.Walk(r.Pos("sandal-3"), 60.f, 150.f) && r.Press(Verb::Use)); r.Run(0.4f);
-	// He waits for the night.
-	CHECK(r.At(q) == "night" && !r.Shown("basko")); r.Near(OnLand(206.f, 3006.f), 300.f); CHECK(r.Reload() && r.At(q) == "night" && r.Press(Verb::Sit)); r.Run(1.f);
-	CHECK(r.At(q) == "ask"); r.Run(2.f); CHECK(r.Shown("basko") && r.Reload());
+	// Whoever has read the bank finds him on it, by day as well.
+	CHECK(r.At(q) == "ask" && r.Tells("mill-girl", "He has a stick")); r.Near(OnLand(206.f, 3006.f), 300.f); r.Run(2.f); CHECK(r.Shown("basko") && r.Reload());
 	CHECK(r.Step(q) && r.At(q) == "sack" && r.Told("They come in pairs") && r.Tells("basko", "They would like that"));
 	// Home with the sack: put down on the way, lost by a death, taken up again where it lay.
 	CHECK(r.Touch("sandal-sack", Verb::Lift) && g.quests.hands == "sandal-sack"); CHECK(r.Go(OnLand(222.f, 3006.f), 12.f) && r.Press(Verb::Drop)); r.Run(0.3f); CHECK(r.Reload() && r.Touch("sandal-sack", Verb::Lift));
@@ -288,11 +287,11 @@ void RoadEnd(South& r)
 	Game& g = r.g;
 	const char* q = "road-end";
 	r.Fresh(r.Pos("halima") + Vec3(300.f, 0.f, 0.f)); g.SetHour(12.f);
-	CHECK(r.Ask("halima", q) && r.At(q) == "cloths" && r.Tells("halima", "The split one last"));
+	CHECK(r.Ask("halima", q) && r.At(q) == "cloths" && r.Tells("halima", "We lost a tent"));
 	r.Teleport(OnLand(-1262.f, 3524.f)); CHECK(r.Walk(r.Pos("mast-tall"), 60.f, 160.f) && r.Press(Verb::Use)); r.Run(0.5f); CHECK(r.Got(q) == 1);
-	// The wrong one next, and it all comes down.
-	CHECK(r.Walk(r.Pos("mast-split"), 60.f, 160.f) && r.Press(Verb::Use)); r.Run(0.5f); CHECK(r.Got(q) == 0 && r.Told("quite clear about the order"));
-	CHECK(r.Touch("mast-tall", Verb::Use)); r.Run(0.5f); CHECK(r.Touch("mast-lean", Verb::Use)); r.Run(0.5f); CHECK(r.Got(q) == 2 && r.Die(q) && r.Reload() && r.Got(q) == 2 && r.Touch("mast-split", Verb::Use)); r.Run(0.5f);
+	// In whatever order he comes to them.
+	CHECK(r.Walk(r.Pos("mast-lean"), 60.f, 160.f) && r.Press(Verb::Use)); r.Run(0.5f);
+	CHECK(r.Got(q) == 2 && r.Die(q) && r.Reload() && r.Got(q) == 2 && r.Touch("mast-split", Verb::Use)); r.Run(0.5f);
 	CHECK(r.At(q) == "wind" && r.Told("thirty notches"));
 	r.Near(OnLand(-1343.f, 3448.f), 300.f); g.wind = {}; r.Run(0.2f); CHECK(r.Reload()); if (r.At(q) == "wind") { CHECK(r.Press(Verb::Sit)); } r.Run(6.f); CHECKM(r.At(q) == "end", "he is at %s", r.At(q).c_str());
 	CHECK(r.Walk(OnLand(-1388.f, 3422.f), 60.f, 500.f)); r.Run(0.5f); CHECK(r.At(q) == "lance" && r.Reload());
@@ -404,12 +403,12 @@ void Shot(South& r, const char* q, const char* keeper, const char* asks, const c
 }
 void Marks(South& r)
 {
-	Shot(r, "sleeping-bird", "fenna", "a difficult year", "third float", Weapon::Kingfisher);
+	Shot(r, "sleeping-bird", "lieke", "a difficult year", "third float", Weapon::Kingfisher);
 	Shot(r, "six-jars", "rafiq", "exercise for the donkey", "a jar in the air", Weapon::Oasis);
 }
 void Trials(South& r)
 {
-	Shot(r, "both-banks", "joss", "round his net pole", "I think it was a compliment", Weapon::TwinBanks);
+	Shot(r, "both-banks", "gijs", "round his net pole", "I think it was a compliment", Weapon::TwinBanks);
 	Shot(r, "three-shifts", "kaveh", "hold your hat", "the noon shift off", Weapon::ShadeSeeker);
 }
 } // namespace

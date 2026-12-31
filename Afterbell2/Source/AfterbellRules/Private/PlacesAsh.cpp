@@ -39,7 +39,7 @@ void PlacesAsh(World& w)
 	s.Person("pilar", "Pilar, burn nurse", s.On(382.f, -1199.f), 2, "Do not touch anything until I have counted to ten.").yaw = 30.f;
 	s.Person("joss", "Joss, apprentice", s.On(384.6f, -1201.f), 0, "They are not stuck. I am only not done holding them.").yaw = 20.f;
 	w.AddThing(ThingKind::Relic, "salve-jar", "the jar of willow salve", Region::AshSteps, Vec3(401.f, -1151.f, 128.f) * kM, 0.f, "bowl");
-	s.Fight("lane-husks", "Husks in the lane", 356.f, -1172.f, {Foe::Husk, Foe::Husk}, 9.f);
+	s.Fight("ash-lane", "Husks in the lane", 356.f, -1172.f, {Foe::Husk, Foe::Husk}, 9.f);
 
 	// For the weapons that are found here: lamps where there is no house, what sits on the bronze, and a runner by the stairs.
 	s.Fight("false-lamps", "The two who carry false lamps", 292.f, -1012.f, {Foe::Veiled, Foe::Veiled}, 11.f);

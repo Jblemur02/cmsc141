@@ -54,7 +54,7 @@ void WhoPaid(QuestLog& q)
 	f.Say("queue-caller", "at:who-paid=caller", {"Its key lies on the low barge by the causeway. Wind it. When it strikes they will look up, and then somebody has to say something."});
 	f.Say("queue-caller", "at:who-paid=key", {"I have come over already. One of us has to look as if this were planned.", "The low barge, left of the causeway. Everything lies on it that was paid for and never fetched. Do not look too long."});
 	f.Say("queue-caller", "at:who-paid=hold", {"The collectors sell the places. A clock that runs is bad for them. Stay in front of me, please, I bruise."});
-	f.Say("queue-caller", "at:who-paid=queue", {"The bell, and I say it. Or the wheel, and I say the next number. I can say both. I have practised both, at home, to the wall."});
+	f.Say("queue-caller", "at:who-paid=queue", {"The bell, and I say it. Or the wheel, and I say the next number. I can say both. I have practiced both, at home, to the wall."});
 	f.Say("queue-caller", "chose:queue=tell", {"I said it. Then I said it again for the ones at the back. My voice held. It has nothing to do now, so I read to Agnes's husband.", "Sometimes I still call one. At home. Nobody comes, and that is how it should be."});
 	f.Say("queue-caller", "chose:queue=call", {"4,104 is a baker. She cried, and then she handed out rolls. One a night. I can do one a night.", "They ask if it is true that the boat comes. I say: I call the numbers. That is true."});
 	f.Say("queue-caller", "", {"Four thousand one hundred and three. Is four thousand one hundred and three here?", "I call each of them three times. Then I wait, for as long as I would want to be waited for."});
@@ -74,7 +74,7 @@ void WhoPaid(QuestLog& q)
 	f.Say("queue-child", "", {"I was seven when I got it. I fold faster now.", "There is a grown-up in front of me who talks to his shoe."});
 	f.Stand("queue-child", "chose:queue=tell", OnLand(472.4f, 5247.f), 200.f, OnLand(466.4f, 5233.f));
 	f.Say("queue-mason", "active:who-paid chose:queue=tell", {"So. Then I could be home by Thursday. I have been saying Thursday to myself since the bell. What day is it today?"});
-	f.Say("queue-mason", "chose:queue=tell", {"Four years. Ilka is nine. I asked her to stop a moment so that I could look, and she said: Papa, you are holding up the road.", "I stand in the door and let people through. It wears off, Berta says. Like dust."});
+	f.Say("queue-mason", "chose:queue=tell", {"Four years. Anke is nine. I asked her to stop a moment so that I could look, and she said: Papa, you are holding up the road.", "I stand in the door and let people through. It wears off, Berta says. Like dust."});
 	f.Say("queue-mason", "chose:queue=call", {"I have written home that we have moved up. I have written that it is warm. Then I did not know what else to write, so I drew the soup.", "I do the bread for the whole bench now. Straight slices. They clap."});
 	f.Say("queue-mason", "", {"I cut stone. Here there is nothing to cut. I cut my bread very straight.", "I have a girl in the Basalt March. She was five when I sat down here. I hear that the K is giving her trouble."});
 	f.Stand("queue-mason", "chose:queue=tell", OnLand(-768.4f, 5047.f), 270.f);
@@ -99,8 +99,8 @@ void LostCoin(QuestLog& q)
 		Carry("throw", "Swim out with the coin to the lamp over the deep place, and let it go there", {"wet-coin"}, "deep-place"),
 		Wait("dawn", "Wait at the net racks of the Strandline for the morning", "dawn", OnLand(-164.f, 5476.f), 900.f),
 		Hunt("prints", "Follow the wet feet from the shore. They went back without the coin", {"wet-1", "wet-2", "wet-3", "wet-4"}, "fare-returners", "They have slipped away between the houses. They have to come back for their bag."),
-		Carry("bag", "Bring the bag of returned fares to Tove", {"fare-bag"}, "strand-mender")};
-	d.thanks = "It did not come back this morning. I looked for it. I was nearly sorry."; d.change = "Nobody puts the fares back in the nets of the Strandline. Tove ties the coins in, one to a knot, and they ring.";
+		Carry("bag", "Bring the bag of returned fares to Griet", {"fare-bag"}, "strand-mender")};
+	d.thanks = "It did not come back this morning. I looked for it. I was nearly sorry."; d.change = "Nobody puts the fares back in the nets of the Strandline. Griet ties the coins in, one to a knot, and they ring.";
 	d.on = {LayerOf(kHere, 6)}; d.quiet = {"fare-returners"};
 	q.defs.push_back(d);
 
@@ -163,7 +163,7 @@ void Number212(QuestLog& q)
 void Found_(QuestLog& q, const World& w)
 {
 	Bounty(q, w, "debt-collector", kHere, Weapon::DebtCollector, "One Place, Sold Eleven Times",
-		"Wanted: Gerrit Full-Sum. Sells places in the queue to people who have one, and rounds up. Took the shore road east with a cart. Do not lend him anything.",
+		"Wanted: Rutger Full-Sum. Sells places in the queue to people who have one, and rounds up. Took the shore road east with a cart. Do not lend him anything.",
 		OnLand(527.f, 5444.f), {{OnLand(530.f, 5500.f), "A strip of tokens, torn off a roll. Not one of them has a number. The wheels go on uphill to the north, away from the water."},
 			{OnLand(604.f, 5484.f), "A receipt: one place, sold eleven times. The ink is still wet on the eleventh. The wheels turn east here, toward the slope with the crates."}},
 		"full-sum", "You owe me for the time you spent looking. I round up.");
@@ -208,7 +208,7 @@ void Talk(QuestLog& q)
 	f.Say("@stillwater", "ending:keep", {"The boat lies still at berth four. Children climb on it. In seven years nobody dared to touch the rope.", "They say that two of you went in, and that there is one stone with both names on it now. Good handwriting, I hear."});
 	f.Say("@stillwater", "chose:queue=tell", {"I have three relatives back. I had only sent two.", "It is dark out there on the island. You get used to it. I can see the stars over it now, and I am not sure that I like them.", "He came in with the chair still under his arm. He has not put it down yet.", "The benches are for sale. One side worn, one side new."});
 	f.Say("@stillwater", "chose:queue=call", {"4,104. It went through the whole Row. We came out of our doors.", "The hall is lit up like a wedding. I row my mother her supper, and I row home by that light.", "My uncle is forty numbers off. By her count that is forty evenings. He has had his collar starched.", "The collectors are gone. A place in the queue costs what it should: nothing, and your patience."});
-	f.Say("@stillwater", "past:who-paid=key open:queue", {"The clock struck. It has not struck since I have had grey hair. What time is it?"});
+	f.Say("@stillwater", "past:who-paid=key open:queue", {"The clock struck. It has not struck since I have had gray hair. What time is it?"});
 	f.Say("@stillwater", "note:note-manifest open:queue", {"You have been up at the terrace. You are walking like somebody who carries a full cup.", "Over there they still believe in the boat. I row out twice a week with bread and I say nothing. It is a long way to row."});
 	f.Say("@stillwater", "rung:stillwater", {"The bell rang, and for a while nobody on the lake said a number."});
 	f.Say("@stillwater", "freed:ledger-hall", {"You can walk past the Ledger Hall again. The copyists wave. They have ink up to here."});

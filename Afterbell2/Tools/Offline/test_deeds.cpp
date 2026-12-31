@@ -376,7 +376,7 @@ void Waiting(Try& r)
 		CHECK(r.Reload()); if (u == "low-tide") { for (int i = 0; i < 60 * 600 && !g.tideHigh; ++i) { r.Tick(); } }
 		// Somewhere else it can be as late as it likes.
 		r.Run(1.f); CHECK(g.quests.Active(quest));
-		if (u == "dusk" || u == "night" || u == "dawn") { const float was = g.Hour(); g.SetHour(u == "dusk" ? 19.f : u == "night" ? 22.f : 6.f); r.Run(0.5f); CHECKM(g.quests.Active(quest), "%s has come for him forty metres away", until); g.SetHour(was); r.Tick(); }
+		if (u == "dusk" || u == "night" || u == "dawn") { const float was = g.Hour(); g.SetHour(u == "dusk" ? 19.f : u == "night" ? 22.f : 6.f); r.Run(0.5f); CHECKM(g.quests.Active(quest), "%s has come for him forty meters away", until); g.SetHour(was); r.Tick(); }
 		// Beside the keeper there is somebody to talk to. That he could sit down here as well does not come first.
 		Blow(); r.Teleport(P(2.f, 0.8f)); r.Tick(); CHECKM(g.quests.Done(quest) || g.prompt.verb == Verb::Talk, "%s: beside the keeper the prompt is '%s'", until, g.prompt.text.c_str());
 		Blow(); r.Teleport(P(-3.f, 0.f)); r.Tick();

@@ -462,7 +462,7 @@ static void Shy(Play& r)
 			stepped += Dist2D(r.g.guest.pos, was) > 60.f ? 1 : 0;
 			r.g.duel.ClearFoes(-1); CHECKM(Befriend(), "%s: %s never comes afterwards", GetElement(static_cast<Element>(e)).name, Name(m));
 			// Far enough away nobody minds.
-			if (m == 0) { Meet(1700.f); const float t0 = r.g.meet.trust; r.Throw(static_cast<Element>(e)); r.Run(0.6f); CHECKM(r.g.meet.trust >= t0, "%s is heard at seventeen metres", GetElement(static_cast<Element>(e)).name); }
+			if (m == 0) { Meet(1700.f); const float t0 = r.g.meet.trust; r.Throw(static_cast<Element>(e)); r.Run(0.6f); CHECKM(r.g.meet.trust >= t0, "%s is heard at seventeen meters", GetElement(static_cast<Element>(e)).name); }
 		}
 
 		// Called and cast in the same breath, in either order: one animal, one cast, and both happen.

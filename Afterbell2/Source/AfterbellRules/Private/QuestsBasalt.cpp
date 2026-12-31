@@ -28,8 +28,8 @@ void TwoHands(QuestLog& q)
 	ChoiceDef c;
 	c.id = "last-timber"; c.quest = "two-hands"; c.title = "One timber, two roofs";
 	c.question = "Everybody is out of both. The floor will move again tonight, and the roof without a timber comes down: on sixty bales, or on forty envelopes of winter pay.";
-	c.side[0] = {"goods", "gallery-pit", "Set it in the caravan's gallery", "The bales come up to Rimside. The winter pay stays under the stone, and the crew works until spring for bread.", "It takes the weight with a groan. Thirty metres off the other roof sits down, quite gently, like a tired man.", {LayerOf(kHere, 4), LayerOf(kHere, 5)}, {LayerOf(kHere, 0)}, {}, {}, ""};
-	c.side[1] = {"pay", "tunnel-pit", "Set it in the quarrymen's tunnel", "Forty people get their winter. The caravan has crossed the salt for nothing, and stays to carry stone.", "It takes the weight with a groan. Thirty metres off the other roof sits down, and for a while it smells of thistle oil.", {LayerOf(kHere, 4), LayerOf(kHere, 6)}, {LayerOf(kHere, 0)}, {}, {}, ""};
+	c.side[0] = {"goods", "gallery-pit", "Set it in the caravan's gallery", "The bales come up to Rimside. The winter pay stays under the stone, and the crew works until spring for bread.", "It takes the weight with a groan. Thirty meters off the other roof sits down, quite gently, like a tired man.", {LayerOf(kHere, 4), LayerOf(kHere, 5)}, {LayerOf(kHere, 0)}, {}, {}, ""};
+	c.side[1] = {"pay", "tunnel-pit", "Set it in the quarrymen's tunnel", "Forty people get their winter. The caravan has crossed the salt for nothing, and stays to carry stone.", "It takes the weight with a groan. Thirty meters off the other roof sits down, and for a while it smells of thistle oil.", {LayerOf(kHere, 4), LayerOf(kHere, 6)}, {LayerOf(kHere, 0)}, {}, {}, ""};
 	q.choices.push_back(c);
 
 	FolkBook& f = q.folk;
@@ -57,7 +57,7 @@ void TwoHands(QuestLog& q)
 	f.Say("rope-hand", "", {"I talk to the rope. It is the only one down here that answers for itself.", "Two cars stuck, one parted. If you jump from the first to the second, do not look at the third."});
 
 	f.Say("caravan-lead", "at:two-hands=timber", {"Sixty bales of thistle oil and salt cloth. Eleven families wove it. I carry it, I do not own it.", "Eskil will not say it, so I do: his people are owed that money. I just do not see why we should pay it."});
-	f.Say("caravan-lead", "chose:last-timber=goods", {"Every bale. One is a little flat. I have told it that so am I.", "I sell to the crew on credit. Halvard writes it down. I have asked him not to measure it in hands."});
+	f.Say("caravan-lead", "chose:last-timber=goods", {"Every bale. One is a little flat. I have told it that so am I.", "I sell to the crew on credit. Otto writes it down. I have asked him not to measure it in hands."});
 	f.Say("caravan-lead", "chose:last-timber=pay", {"Eleven families, and I shall tell them it is under a hill. So I carry stone. A bale is heavier than it looks, a stone is exactly as heavy.", "The crew brought us soup on the first evening. I counted the spoons. One each, and one over."});
 	f.Say("caravan-lead", "", {"Eleven mules, sixty bales. The mules have gone home by themselves. I still count them every evening.", "We were under there when it moved. It sounds like somebody pulling out a chair."});
 	f.Stand("caravan-lead", "chose:last-timber=goods", OnLand(-1031.8f, 4424.8f), 270.f);
@@ -66,7 +66,7 @@ void TwoHands(QuestLog& q)
 	q.goods.push_back({"caravan-lead", "chose:last-timber=goods", "salvage", "Offcuts of salt cloth, stiff as a plate", 14});
 
 	f.Say("pay-clerk", "at:two-hands=timber", {"Forty envelopes in an iron chest. I wrote the names on them, so I know who cannot spell his own.", "Ottilie's cloth belongs to people we never met. That should make it easier. It does not."});
-	f.Say("pay-clerk", "chose:last-timber=goods", {"Under eleven metres of stone. I could point to it. I do, on some evenings.", "Nobody has left. They say it is the bread. It is not the bread."});
+	f.Say("pay-clerk", "chose:last-timber=goods", {"Under eleven meters of stone. I could point to it. I do, on some evenings.", "Nobody has left. They say it is the bread. It is not the bread."});
 	f.Say("pay-clerk", "chose:last-timber=pay", {"All forty, by noon. One came back to say there was a coin too many. There was not. He wanted to be asked.", "The street has lamps again. I sleep badly, with all that light, and I like it."});
 	f.Say("pay-clerk", "", {"The quarrymen's own tunnel. Dug on Sundays. It goes under the fault and comes out on the lake side.", "Winter pay is counted in autumn. By now everybody has spent it in his head."});
 	f.Stand("pay-clerk", "chose:last-timber=goods", OnLand(-1020.f, 4628.f), 270.f); f.Stand("pay-clerk", "chose:last-timber=pay", OnLand(-1024.f, 4418.4f), 90.f);
@@ -87,7 +87,7 @@ void LastShift(QuestLog& q)
 		Use("hat", "Walk out along the arm of the great crane beside the stalls and take the flat hat off its hook", {"flat-hat"}),
 		Talk("give", "Bring Corneel his hat", "old-liftmaster"),
 		Wait("dark", "Wait at the lift head until it is dark. A shift ends at night", "night", OnLand(-956.f, 4440.f), 1100.f),
-		Order("ring", "Ring the shift out, down both shafts: the bell of the rim, then of the ledge, then of the floor", {"shift-rim", "shift-ledge", "shift-floor"}, "The bell above answers too early, and the count is off. Rim, ledge, floor."),
+		Use("ring", "Ring the shift out on all three bells: the rim, the ledge below it and the floor of the second shaft", {"shift-rim", "shift-ledge", "shift-floor"}),
 		Talk("tell", "Tell Corneel that the last car is up", "old-liftmaster")};
 	d.thanks = "Nineteen names, nineteen ticks. I have put the chalk away."; d.change = "Every night three bells ring the shift out in the Long Drop, one after the other.";
 	q.defs.push_back(d);
@@ -97,7 +97,7 @@ void LastShift(QuestLog& q)
 	f.Say("old-liftmaster", "at:last-shift=hat", {"Out on the arm, over the drop. Do not look for the hat, look for the crow. The crow likes it."});
 	f.Say("old-liftmaster", "at:last-shift=give", {"That is it. There is an egg in it. We shall leave the egg here in the warm. At dark, then. Stay by the lift head until the light goes."});
 	f.Say("old-liftmaster", "at:last-shift=dark", {"Not yet. The book says dark, not dim."});
-	f.Say("old-liftmaster", "at:last-shift=ring", {"Rim, ledge, floor. The way the cars go. I will stand here and tick them off."});
+	f.Say("old-liftmaster", "at:last-shift=ring", {"Rim, ledge, floor. Begin where you like. The book only says all three, and that I tick them off."});
 	f.Once("old-liftmaster", "at:last-shift=tell", "shift-over", "I heard all three. Nineteen men, up. They are at home asleep, of course, but now they are allowed to be.");
 	f.Say("old-liftmaster", "at:last-shift=tell", {"This is the chain of my brake. It held on for forty years. You swing it. I am done holding."});
 	f.Say("old-liftmaster", "done:last-shift night", {"Listen. That was the floor. Somebody rings it every night now, and nobody will say who. The handwriting is Jonna's."});
@@ -116,17 +116,17 @@ void NewestName(QuestLog& q)
 	d.steps = {
 		Read("column", "Read the newest name in the column of those who left, across the road", {"note-basalt-anvil"}),
 		Hunt("chalk", "Follow the chalk along the road to the lake", {"chalk-1", "chalk-2", "chalk-3"}, "letter-hounds", "The hounds have gone off with nothing. They will be back round that boulder."),
-		Escort("walk", "Walk Ilka back to her mother", "name-girl", {OnLand(-560.f, 5128.f), OnLand(-608.f, 5119.f), OnLand(-650.f, 5107.f), OnLand(-690.f, 5093.5f), OnLand(-730.f, 5079.f), OnLand(-766.f, 5054.f)}, {}, "She has run back to the last road stone and climbed it. She is waiting there."),
+		Escort("walk", "Walk Anke back to her mother", "name-girl", {OnLand(-560.f, 5128.f), OnLand(-608.f, 5119.f), OnLand(-650.f, 5107.f), OnLand(-690.f, 5093.5f), OnLand(-730.f, 5079.f), OnLand(-766.f, 5054.f)}, {}, "She has run back to the last road stone and climbed it. She is waiting there."),
 		Use("line", "Cut one more line in the column below her name. She dictates", {"blank-line"})};
-	d.thanks = "I have told her that the K was wrong. She says it was the stone."; d.change = "Ilka's name stays on the column, with one line more than anybody else's.";
+	d.thanks = "I have told her that the K was wrong. She says it was the stone."; d.change = "Anke's name stays on the column, with one line more than anybody else's.";
 	d.on = {LayerOf(kHere, 7)}; d.quiet = {"letter-hounds"};
 	q.defs.push_back(d);
 
 	FolkBook& f = q.folk;
-	f.Ask("newest-name", {"That column across the road. Whoever leaves the quarry cuts his name in it on his last day. I correct the spelling.", "The newest one is my girl's. Ilka. She is nine. The K looks the wrong way, so it was not me who taught her.", "Her father has stood in the queue at the lake since she was five. I think she has gone to take his place. I have stone dust in my knees. How far does a nine-year-old get?"});
+	f.Ask("newest-name", {"That column across the road. Whoever leaves the quarry cuts his name in it on his last day. I correct the spelling.", "The newest one is my girl's. Anke. She is nine. The K looks the wrong way, so it was not me who taught her.", "Her father has stood in the queue at the lake since she was five. I think she has gone to take his place. I have stone dust in my knees. How far does a nine-year-old get?"});
 	f.Hail("letter-cutter", "!active:newest-name !done:newest-name", "Did you pass a child? This high, with a chisel?");
 	f.Say("letter-cutter", "at:newest-name=column", {"Fourth row from the ground. She had to kneel for it."});
-	f.Say("letter-cutter", "at:newest-name=chalk", {"She writes on everything. Follow whatever is spelt wrong, north, towards the lake."});
+	f.Say("letter-cutter", "at:newest-name=chalk", {"She writes on everything. Follow whatever is spelled wrong, north, toward the lake."});
 	f.Say("letter-cutter", "at:newest-name=walk", {"North, along the road. Bring the chisel too. It is my good one."});
 	f.Say("letter-cutter", "at:newest-name=line", {"Go on, let her say it. I will hold my tongue and the lamp."});
 	f.Say("letter-cutter", "chose:queue=tell done:newest-name", {"He is home. He stands in the kitchen door and lets people go first.", "I am cutting a second line under his name. It costs him nothing. I have thought about it."});
@@ -139,11 +139,11 @@ void NewestName(QuestLog& q)
 	f.Say("chalk-3", "", {"HEL, and a long white line where the chalk slid off the stone."});
 	f.Say("name-girl", "at:newest-name=walk", {"They could not climb. I can. Then I could not get down.", "I was going to stand in the queue for Papa. He could come home then, and I would only be nine for a short while."});
 	f.Say("name-girl", "done:newest-name chose:queue=tell", {"Papa is home. He holds my hand and looks at who is behind us."});
-	f.Say("name-girl", "done:newest-name", {"Now it says: Ilka. Came back. Nobody else on there has got two lines.", "I cut the K again on the inside of the door. There are two now, and one of them is right."});
+	f.Say("name-girl", "done:newest-name", {"Now it says: Anke. Came back. Nobody else on there has got two lines.", "I cut the K again on the inside of the door. There are two now, and one of them is right."});
 	f.Say("name-girl", "", {"I am not lost. I know exactly where I am. I just have not been here before."});
 	f.Only("name-girl", "at:newest-name=walk"); f.Only("name-girl", "past:newest-name=walk");
 	f.Stand("name-girl", "past:newest-name=walk", OnLand(-767.4f, 5053.f), 250.f);
-	f.Ask("note-basalt-anvil", {"Every quarryman cuts his name here on his last day. The newest says ILKA. The K looks the wrong way. Below it a second line: CAME BACK."}, "done:newest-name");
+	f.Ask("note-basalt-anvil", {"Every quarryman cuts his name here on his last day. The newest says ANKE. The K looks the wrong way. Below it a second line: CAME BACK."}, "done:newest-name");
 }
 
 /** The five weapons of the march that are found and not told: a notice, a smith, two signs, six coins and a hill of columns. */
@@ -185,7 +185,7 @@ void Found_(QuestLog& q, const World& w)
 		{OnLand(-606.f, 4557.f), OnLand(-613.4f, 4548.7f), OnLand(-623.1f, 4531.f), OnLand(-614.6f, 4514.1f), OnLand(-606.3f, 4486.9f), OnLand(-606.1f, 4460.2f), OnLand(-598.f, 4441.5f)}, "", 90.f);
 	q.folk.Ask("column-break", {"I count the columns from down here. From up there you could check me. I am not allowed up there, I am ten.", "There are six flags. My grandfather went past all of them while his soup was hot, with the big hammer on his back. You may have the hammer. It is in the way."});
 	q.folk.Say("column-counter", "done:column-break", {"And? Two hundred and eleven? You did not count. Nobody ever counts."});
-	q.folk.Say("column-counter", "done:newest-name", {"Ilka says that she has been to the lake. She has been to the last road stone. I counted."});
+	q.folk.Say("column-counter", "done:newest-name", {"Anke says that she has been to the lake. She has been to the last road stone. I counted."});
 	q.folk.Say("column-counter", "", {"Two hundred and eleven. Or I have counted that one twice.", "They have six sides, all of them. One has five. I am not telling anybody which."});
 }
 
@@ -200,7 +200,7 @@ void Talk(QuestLog& q)
 	f.Say("@basalt", "done:two-hands chose:last-timber=goods", {"Bread and no pay. Still, it is good bread. Ottilie puts something in the flour.", "Our tunnel went at midnight. The chest is under there. I like to think that it is still being guarded.", "Salt cloth on every table in Rimside. We look like people with money.", "Eskil walks to the end of our tunnel every evening. It is a short walk now."});
 	f.Say("@basalt", "done:two-hands chose:last-timber=pay", {"Paid. In full, in autumn. I bought a lamp, and then I bought oil for it, and then I sat and looked at it.", "The caravan people stack stone as if somebody were going to unwrap it.", "Under the fault and out on the lake side in the time it takes to eat an apple. I timed it. I had two apples.", "Eskil asked for a receipt, and then he hugged me. In that order."});
 	f.Say("@basalt", "at:two-hands=timber", {"Both roofs are down to splinters. Nobody is under them. That is the good news, and we have used it up."});
-	f.Say("@basalt", "active:two-hands", {"Halvard has sent somebody down who climbs. High time.", "I heard the props. Three cracks and nobody swore."});
+	f.Say("@basalt", "active:two-hands", {"Otto has sent somebody down who climbs. High time.", "I heard the props. Three cracks and nobody swore."});
 	f.Say("@basalt", "done:last-shift", {"We were rung out last night. I had been home since spring. I felt better all the same.", "The lifts are slower since the bells. People wait for the last note."});
 	f.Say("@basalt", "freed:mallet-works", {"The mallet works is ours again. You can tell by the noise. Before, it was the wrong noise."});
 	f.Say("@basalt", "rung:basalt", {"The bell answered. A pebble fell into my soup. I kept it."});

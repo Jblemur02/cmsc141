@@ -208,7 +208,7 @@ void Harbor()
 		// Wound up and thrown. A light one comes to him, to a heavy one he goes himself, and the skiff takes him along.
 		const auto Scene = [](Yard& y, Foe k, float held) { const int id = y.Put(k, 800.f, 0.f, true, false, 900.f); y.Of(id).pinned = 2.f; y.in.lock = id; y.Heavy(held, 0.f); y.Run(0.3f); return Vec2{y.Far(id), y.d.hero.pos.x}; };
 		const auto r = Both<Vec2>(Weapon::HarborRope, [&](Yard& y) { return Scene(y, Foe::Watchman, 0.4f); }), g = Both<Vec2>(Weapon::HarborRope, [&](Yard& y) { return Scene(y, Foe::Bulwark, 0.4f); });
-		CHECKM(r.on.x < 300.f && r.off.x > 420.f && r.on.y < 200.f, "%.0f cm against %.0f, and he moved %.0f", static_cast<double>(r.on.x), static_cast<double>(r.off.x), static_cast<double>(r.on.y)); Say("Harbor Rope", "cm to a light man eight metres off", r.off.x, r.on.x);
+		CHECKM(r.on.x < 300.f && r.off.x > 420.f && r.on.y < 200.f, "%.0f cm against %.0f, and he moved %.0f", static_cast<double>(r.on.x), static_cast<double>(r.off.x), static_cast<double>(r.on.y)); Say("Harbor Rope", "cm to a light man eight meters off", r.off.x, r.on.x);
 		CHECKM(g.on.y > 400.f && g.off.y < 250.f, "he went %.0f cm, %.0f without", static_cast<double>(g.on.y), static_cast<double>(g.off.y)); Say("Harbor Rope", "cm he is drawn to a big one", g.off.y, g.on.y);
 		{ Yard y(Weapon::HarborRope); Scene(y, Foe::Watchman, 0.4f); CHECK(y.Beats(Beat::Ready) >= 1 && y.Offs() == 1 && y.Swung("harbor_cast") == 1 && y.Best() == 1); }
 		{ Yard y(Weapon::HarborRope); Scene(y, Foe::Watchman, 0.05f); CHECK(y.Offs() == 0 && y.Swung("harbor_cast") == 0); }                    // a quick heavy is only swung
@@ -273,7 +273,7 @@ void Ash()
 		// He burns already. The next sweep reaches somebody nobody else's whip would.
 		const auto Scene = [](Yard& y, bool fire) { const int a = y.Put(Foe::Watchman, 260.f, 0.f, true, false, 900.f), b = y.Put(Foe::Watchman, 480.f, 320.f, true, false, 900.f); y.Of(a).pinned = y.Of(b).pinned = 9.f; if (fire) { y.Of(a).burn = 5.f; } y.in.lock = a; y.Light(2, 0.f); y.Run(0.1f); return y.Lost(b); };
 		const auto r = Both<float>(Weapon::FurnaceTongue, [&](Yard& y) { return Scene(y, true); });
-		CHECKM(r.on > 8.f && r.off <= 0.f, "%.0f against %.0f", static_cast<double>(r.on), static_cast<double>(r.off)); Say("Furnace Tongue", "what somebody six metres off loses", r.off, r.on);
+		CHECKM(r.on > 8.f && r.off <= 0.f, "%.0f against %.0f", static_cast<double>(r.on), static_cast<double>(r.off)); Say("Furnace Tongue", "what somebody six meters off loses", r.off, r.on);
 		{ Yard y(Weapon::FurnaceTongue); Scene(y, true); CHECK(y.Beats(Beat::Ready) >= 1 && y.Offs() == 1 && y.Swung("furnace_long") == 1 && y.Best() == 1); }
 		{ Yard y(Weapon::FurnaceTongue); Scene(y, false); CHECK(y.Offs() == 0 && y.Beats(Beat::Ready) == 0); }
 		{ Yard y(Weapon::FurnaceTongue); const int a = y.Put(Foe::Watchman, 260.f, 0.f, true, false, 900.f); y.in.lock = a; y.Heavy(0.2f, 0.f); CHECK(y.Of(a).burn > 1.f && y.Offs() == 0); }       // the heavy crack makes its own fire
@@ -434,7 +434,7 @@ void Court()
 		Land ledge; ledge.height = [](const Vec3& p) { return p.y > 380.f ? 180.f : 0.f; };
 		const auto Scene = [&](Yard& y) { const int id = y.Put(Foe::Watchman, 620.f, 0.f, true, false, 900.f); y.Of(id).pinned = 9.f; y.in.lock = id; y.d.hero.pos.z = 420.f; y.vz = 0.f; y.Run(0.05f); y.in.heavy = true; y.Tick(); y.Run(1.0f); return y.Lost(id); };
 		const auto r = Both<float>(Weapon::KiteTail, Scene);
-		CHECKM(r.on > 15.f && r.off <= 0.f, "%.0f against %.0f", static_cast<double>(r.on), static_cast<double>(r.off)); Say("Kite Tail", "a falling cut on a man six metres away", r.off, r.on);
+		CHECKM(r.on > 15.f && r.off <= 0.f, "%.0f against %.0f", static_cast<double>(r.on), static_cast<double>(r.off)); Say("Kite Tail", "a falling cut on a man six meters away", r.off, r.on);
 		{ Yard y(Weapon::KiteTail); Scene(y); CHECKM(y.Beats(Beat::Ready) >= 1 && y.Offs() == 1 && y.Best() == 1, "%d %d %d", y.Beats(Beat::Ready), y.Offs(), y.Best()); }
 		const auto Up = [&](Yard& y) { y.d.Bind(&y.book, &ledge); y.Learn(Ability::Rainfall); y.d.hero.pos.z = 420.f; y.Tick(); y.in.move = {0.f, 1.f, 0.f}; y.in.heavy = true; y.Tick(); for (int i = 0; i < 60 && y.d.hero.pos.z > 182.f; ++i) { y.Tick(); } y.in.move = {}; return y.d.hero.pos.y; };
 		const auto k = Both<float>(Weapon::KiteTail, Up); CHECKM(k.on > 380.f && k.off < 330.f, "%.0f cm against %.0f", static_cast<double>(k.on), static_cast<double>(k.off)); Say("Kite Tail", "cm to the side: the ledge begins at 380", k.off, k.on);
@@ -518,7 +518,7 @@ void ToldThree()
 	Told(Weapon::ColdForged, "what 0.8 s of guard in the snow is worth", 10.f, [](Yard& y) { const int a = y.Put(Foe::Watchman, 200.f, 0.f, true, false, 900.f), b = y.Put(Foe::Watchman, 240.f, 260.f, true, false, 900.f); y.Of(a).pinned = y.Of(b).pinned = 99.f; y.d.freezing = true; y.in.lock = a; y.in.guard = y.in.guardHeld = true; y.Tick(); y.Run(0.8f); y.in.guardHeld = false; y.Tick(); y.Light(1, 0.4f); return y.Lost(a) + y.Lost(b); });
 	Land slope; slope.height = [](const Vec3& p) { return -0.35f * p.y; };
 	Told(Weapon::QuietSummit, "cm a man flies down the slope", 100.f, [&slope](Yard& y) { const int id = y.Put(Foe::Watchman, 170.f, 0.f, true, false, 900.f); y.d.Bind(&y.book, &slope); y.Parry(id, SF_None, 0.05f); const Vec3 was = y.Of(id).pos; y.Light(1, 0.f); y.Run(0.6f); return Dist2D(y.Of(id).pos, was); });
-	Told(Weapon::KiteTail, "a falling cut on a man nine metres away", 15.f, [](Yard& y) { const int id = y.Put(Foe::Watchman, 900.f, 0.f, true, false, 900.f); y.Of(id).pinned = 9.f; y.in.lock = id; y.d.hero.pos.z = 520.f; y.vz = 0.f; y.Run(0.05f); y.in.heavy = true; y.Tick(); y.Run(1.2f); return y.Lost(id); });
+	Told(Weapon::KiteTail, "a falling cut on a man nine meters away", 15.f, [](Yard& y) { const int id = y.Put(Foe::Watchman, 900.f, 0.f, true, false, 900.f); y.Of(id).pinned = 9.f; y.in.lock = id; y.d.hero.pos.z = 520.f; y.vz = 0.f; y.Run(0.05f); y.in.heavy = true; y.Tick(); y.Run(1.2f); return y.Lost(id); });
 	Told(Weapon::WinchKey, "s without a weapon, at the end of the longer key", 1.f, [](Yard& y) { const int id = y.Put(Foe::Halberdier, -465.f, 60.f, true, false, 900.f); y.Of(id).pinned = 9.f; y.Strikes(id, 1.4f); y.Heavy(0.05f, 0.f); return y.Of(id).unarmed; });
 }
 

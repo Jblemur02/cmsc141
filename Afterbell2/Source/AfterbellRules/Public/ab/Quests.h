@@ -67,6 +67,7 @@ struct QuestDef
 	Region region = Region::Crownreach;
 	std::vector<QuestStep> steps;
 	int xp = 300;
+	int silver = 0, salvage = 0;         // what they can spare. Whoever gives a weapon gives nothing besides
 	std::string thanks;                  // what the giver says afterwards
 	std::string change;                  // what is different in the world
 	std::vector<Layer> on, off;

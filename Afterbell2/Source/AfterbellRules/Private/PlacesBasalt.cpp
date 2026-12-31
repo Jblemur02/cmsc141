@@ -32,7 +32,7 @@ void PlacesBasalt(World& w)
 	Settler s(w, kHere, 4301u);
 
 	// --- Two Hands' Width ---
-	s.Person("basalt-foreman", "Halvard, foreman", s.On(-972.5f, 4438.f), 5, "Two hands wide, this morning. Mine are not small hands.").yaw = 270.f;
+	s.Person("basalt-foreman", "Otto, foreman", s.On(-972.5f, 4438.f), 5, "Two hands wide, this morning. Mine are not small hands.").yaw = 270.f;
 	// Three ledges beside the second shaft, one above the other, and a scaffold on each that wants its screw turned.
 	struct Ledge { const char* id; const char* name; float y; };
 	for (const Ledge& l : {Ledge{"prop-low", "The low prop", 4562.f}, Ledge{"prop-mid", "The middle prop", 4544.f}, Ledge{"prop-high", "The high prop", 4524.6f}})
@@ -86,7 +86,7 @@ void PlacesBasalt(World& w)
 	// --- The Newest Name ---
 	s.PutAt(Piece::BlockStack, s.On(-764.f, 5046.f), 20.f, {0.7f, 0.7f, 0.6f}); s.PutAt(Piece::Crate, s.On(-768.6f, 5051.4f), 60.f, {1.f, 1.5f, 0.75f}); s.PutAt(Piece::Torch, s.On(-762.f, 5051.f), 0.f);
 	s.Person("letter-cutter", "Berta, letter cutter", s.On(-770.4f, 5050.f), 1, "I cut whatever they bring me. Mostly they bring me names.").yaw = 270.f;
-	s.Person("name-girl", "Ilka", s.On(-556.f, 5131.f), 2, "I am not lost. I know exactly where I am, I just have not been here before.").yaw = 0.f;
+	s.Person("name-girl", "Anke", s.On(-556.f, 5131.f), 2, "I am not lost. I know exactly where I am, I just have not been here before.").yaw = 0.f;
 	Wanted(w, "chalk-1", "Chalk on a road stone", s.On(-735.f, 5073.f), 0.f, "sign"); Wanted(w, "chalk-2", "Chalk on a road stone", s.On(-690.f, 5096.f), 60.f, "sign"); Wanted(w, "chalk-3", "Chalk on a broken block", s.On(-640.f, 5107.f), 120.f, "sign");
 	s.Fight("letter-hounds", "Hounds round a boulder", -585.f, 5124.f, {Foe::Hound, Foe::Hound, Foe::Hound}, 12.f);
 	Wanted(w, "blank-line", "The line below her name", s.On(-792.f, 5030.f), 0.f, "table", 300.f);

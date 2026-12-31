@@ -39,7 +39,7 @@ void Unpaid(QuestLog& q)
 	f.Say("shade-02", "chose:masons=names", {"I cut mine very small. My wife always said that I take up too much room."}); f.Say("shade-03", "chose:masons=names", {"I read them in the evening, from the left. When I am through I am not tired, so I start again."});
 	for (const char* id : {"shade-00", "shade-01", "shade-02", "shade-03"}) { f.Say(id, "active:unpaid", {"I had a name. It was short. People shouted it across the river."}); f.Only(id, "!chose:masons=rest"); }
 	f.Only("mason", "!chose:masons=rest");
-	f.Call("shade-00", "chose:masons=names", "Rurik, heel stones"); f.Call("shade-01", "chose:masons=names", "Bertil, and his dog"); f.Call("shade-02", "chose:masons=names", "Jory, ropes"); f.Call("shade-03", "chose:masons=names", "Sten the younger, mortar");
+	f.Call("shade-00", "chose:masons=names", "Rurik, heel stones"); f.Call("shade-01", "chose:masons=names", "Nils, and his dog"); f.Call("shade-02", "chose:masons=names", "Jory, ropes"); f.Call("shade-03", "chose:masons=names", "Sten the younger, mortar");
 	f.Say("scribe", "at:unpaid=roll", {"If they carve, I will check the spelling. If they wash it, I will not have read it. I would like you to know that I can do both."});
 	f.Say("scribe", "chose:masons=names", {"Two Jorys and no Jarl. The Court's own list had two Jarls. I have written to nobody about it, with great satisfaction.", "They ask me to read it out on rest days. I do the dog as well."});
 	f.Say("scribe", "chose:masons=rest", {"I have a page with nothing on it. I keep it with the others, in its place, between two men who were paid.", "It is quiet by the winches. I bring my lamp there to write. Nobody looks over my shoulder. I had not known that I would miss it."});
@@ -93,16 +93,16 @@ void BucketFull(QuestLog& q)
 {
 	using namespace kit;
 	QuestDef d; d.id = "a-bucket-full"; d.name = "A Bucket Full"; d.giver = "arne"; d.region = Region::HangingCourt; d.xp = 350;
-	const std::vector<Vec3> way = {OnLand(913.f, 675.f), OnLand(926.f, 668.f), OnLand(934.f, 655.f), OnLand(941.f, 640.f), OnLand(951.4f, 629.6f)};
 	d.steps = {Carry("water", "Carry the full bucket from the well to the hook under the masons' bench", {"water-bucket"}, "bench-water", true, "The bucket is empty. Arne has let it down again, and it stands by the well."),
-		Escort("home", "Fetch Arne. He will not leave the well until somebody says that it was enough", "arne", way, {"well-husks"}, "Arne has run back to the well, to see whether it is still there. Fetch him.")};
+		Clear("path", "Something has followed the drops back to the well. Clear the path, or he will never dare to walk it", "well-husks"),
+		Talk("enough", "Arne will not leave the well until somebody says that it was enough. Tell him", "arne")};
 	d.thanks = "Was it enough?"; d.change = "A bucket stands under the masons' bench. It is always full, and there is no ring under it."; d.on = {LayerOf(Region::HangingCourt, 6)};
 	q.defs.push_back(d);
 
 	FolkBook& f = q.folk;
 	f.Ask("a-bucket-full", {"They said, run and fetch water. I ran. It was a nice day for it.", "When I came round the corner there was no bridge. So I thought, they will be thirsty when they are back up, and I went for another one.", "It goes through my hands now. Can you take it? The hook is under the bench. Not the left one. That one is for hats."});
 	f.Say("arne", "at:a-bucket-full=water", {"Do not run with it. I ran with the first one. There was hardly anything left in it for them."});
-	f.Say("arne", "at:a-bucket-full=home", {"Did they say it was enough? Say what they said. Say it the way they said it."});
+	f.Say("arne", "at:a-bucket-full=path", {"There are three on the path. They have no buckets. I looked."}); f.Say("arne", "at:a-bucket-full=enough", {"Did they say it was enough? Say what they said. Say it the way they said it."});
 	f.Say("arne", "done:a-bucket-full chose:masons=rest", {"Was it enough? You did not even spill. I always spill.", "They went without me. The scribe says that is the custom, somebody has to put the light out. I like being asked.", "I drink from the bucket myself now. It is good water. They were right about it."});
 	f.Say("arne", "done:a-bucket-full", {"Was it enough? You did not even spill. I always spill.", "The big one ruffled my hair. It went right through. We laughed about it for a week.", "I still go to the well. I walk, now."});
 	f.Stand("arne", "done:a-bucket-full", OnLand(951.4f, 629.6f), 200.f);

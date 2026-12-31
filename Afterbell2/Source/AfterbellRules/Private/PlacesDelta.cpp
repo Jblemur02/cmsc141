@@ -103,9 +103,9 @@ void PlacesDelta(World& w)
 	// Who waits at the end of the paper on the board, and who has a line over the water.
 	s.Fight("delta-poacher", "Marten, poacher", 156.f, 2996.f, {Foe::Halberdier, Foe::Hound, Foe::Slinger}, 13.f);
 	s.Put(Piece::Tent, 150.f, 3003.f, 120.f, 0.f, 0.5f); s.Put(Piece::NetRack, 160.f, 3003.f, 20.f); s.Put(Piece::Brazier, 154.f, 2999.f, 0.f, 0.f, 0.5f);
-	Here("fenna", "Fenna, float maker", 173.f, 2844.5f, 20.f, 3, "I carve floats. The kingfisher sits on them and thinks he has caught something.");
+	Here("lieke", "Lieke, float maker", 173.f, 2844.5f, 20.f, 3, "I carve floats. The kingfisher sits on them and thinks he has caught something.");
 	// One of two brothers. The other keeps the net pole on the far bank, and they have the river between them.
-	Here("joss", "Joss of the near bank", 204.5f, 2959.f, 200.f, 2, "He is saying that it is my fault. Can you hear him? He is saying it very clearly.");
+	Here("gijs", "Gijs of the near bank", 204.5f, 2959.f, 200.f, 2, "He is saying that it is my fault. Can you hear him? He is saying it very clearly.");
 	s.Put(Piece::NetRack, 161.f, 2991.6f, 60.f);
 	// A boundary stone at the foot of the terraces, with something scratched into it.
 	s.Put(Piece::FieldStone, 323.f, 3125.f, 30.f, 0.f, 0.8f);

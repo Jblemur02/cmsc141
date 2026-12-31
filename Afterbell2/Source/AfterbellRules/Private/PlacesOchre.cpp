@@ -69,7 +69,7 @@ void PlacesOchre(World& w)
 	Here("smith-ochre", "Smith Nadira", -1108.f, 3516.f, 250.f, 3, "Brass, mostly. Iron gets thirsty out here. Bring silver and salvage.");
 
 	// Whoever is wanted, and whoever has something that a smith wants.
-	s.Fight("ochre-wolf", "Basma of the grey pack", -1420.f, 3050.f, {Foe::Halberdier, Foe::Hound, Foe::Hound, Foe::Hound}, 14.f);
+	s.Fight("ochre-wolf", "Basma of the gray pack", -1420.f, 3050.f, {Foe::Halberdier, Foe::Hound, Foe::Hound, Foe::Hound}, 14.f);
 	s.Put(Piece::Tent, -1427.f, 3056.f, 40.f, 0.f, 0.5f); s.Put(Piece::Brazier, -1419.f, 3055.f, 0.f, 0.f, 0.5f);
 	s.Fight("ochre-brass", "People who did not pay for it", -1195.f, 3120.f, {Foe::Watchman, Foe::Slinger, Foe::Hound}, 12.f);
 	s.Put(Piece::Tent, -1203.f, 3113.f, 60.f, 0.f, 0.5f); s.Put(Piece::CrateStack, -1191.f, 3113.6f, 20.f, 0.f, 0.7f);

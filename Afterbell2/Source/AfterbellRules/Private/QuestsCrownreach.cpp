@@ -20,7 +20,7 @@ void PellsSeal(QuestLog& q)
 	FolkBook& f = q.folk;
 	f.Say("hall-box", "", {"It is not even locked. Two hundred letters, and on top the seal that went missing the night the bell struck three."});
 	f.Say("hall-letter-1", "", {"To Sen, at the open window. \"We are well. The boy has your ears.\" It is dated the week of the flood."});
-	f.Say("hall-letter-2", "", {"To the captain. \"I know that I have turned, because I have stopped being cold. A sealed order would bring us home. Joss, market post.\""});
+	f.Say("hall-letter-2", "", {"To the captain. \"I know that I have turned, because I have stopped being cold. A sealed order would bring us home. Emil, market post.\""});
 	f.Say("hall-letter-3", "", {"To nobody. \"No gate opens to paper without the seal, and no courier runs without it. I have looked everywhere but up. Pell.\""});
 
 	ChoiceDef c; c.id = "pell-seal"; c.quest = "pells-seal"; c.title = "One seal, one hand";
@@ -31,7 +31,7 @@ void PellsSeal(QuestLog& q)
 		"\"Nine,\" he says. \"I will write them myself. I have all the names. That is the trouble with me, I have all the names.\"", {LayerOf(Region::Crownreach, 5)}, {}, {"market-watch"}, {}, ""};
 	q.choices.push_back(c);
 	q.stopDefs.push_back({"courier-hall", "The Courier's Hall", OnLand(-170.f, -38.f, 0.1f), 90.f});
-	for (const char* man : {"joss", "holm", "varga"}) { f.Only(man, "chose:pell-seal=captain"); }
+	for (const char* man : {"emil", "holm", "varga"}) { f.Only(man, "chose:pell-seal=captain"); }
 
 	// Both of them want it, and both of them say so.
 	f.Hail("pell", "at:pells-seal=whose", "Is that my seal? Where was it? No. Do not say up.");
@@ -49,16 +49,16 @@ void PellsSeal(QuestLog& q)
 	f.Once("@crownreach", "chose:pell-seal=pell ending:none", "heard-post-street", "I had a letter this morning. From myself, before the flood. I give very good advice.");
 	// With the captain.
 	f.Say("captain", "chose:pell-seal=captain ending:take", {"Somebody brought me the seal. It is not in the report. I wrote the report."});
-	f.Once("captain", "chose:pell-seal=captain ending:none", "heard-three", "Three are home. Joss slept nineteen hours, and then he asked who had done his rounds.");
+	f.Once("captain", "chose:pell-seal=captain ending:none", "heard-three", "Three are home. Emil slept nineteen hours, and then he asked who had done his rounds.");
 	f.Say("captain", "chose:pell-seal=captain ending:none", {"Six more to write. I spell the names slowly.", "Three men at the brazier, complaining. I could listen to it all night."});
 	f.Say("pell", "chose:pell-seal=captain ending:none", {"He asked me first. I want that known. Nine men, he said, and I said take it.", "I still run. I could not tell you what for. The box is on the roof, and so is my ladder.", "A gate opened for me by mistake this morning. I stood there like a cow."});
-	f.Say("sen", "chose:pell-seal=captain ending:none", {"Joss's mother has three loaves in her window. One of them is mine, she says. We will see.", "They walked him home under a blanket. He kept saying that it scratched. He was so pleased."});
+	f.Say("sen", "chose:pell-seal=captain ending:none", {"Emil's mother has three loaves in her window. One of them is mine, she says. We will see.", "They walked him home under a blanket. He kept saying that it scratched. He was so pleased."});
 	f.Once("quartermaster", "chose:pell-seal=captain ending:none", "heard-soup", "Three more bowls from tonight. I have never been so glad to be short.");
 	f.Once("@crownreach", "chose:pell-seal=captain ending:none", "heard-pardon-street", "The market post is empty, and nobody was hurt. I walked past it twice to be sure.");
-	f.Say("joss", "ending:take", {"I do not know you, but you walk like good news. Go on through."});
-	f.Say("joss", "night", {"I have the lamp and a blanket. The blanket scratches. I would not change it."});
-	f.Say("joss", "rain", {"I am wet and I mind. It is wonderful."});
-	f.Say("joss", "", {"I stood here for a year and could not have told you the colour of the wall. It is yellow.", "My mother baked three loaves. I only have the one mouth."});
+	f.Say("emil", "ending:take", {"I do not know you, but you walk like good news. Go on through."});
+	f.Say("emil", "night", {"I have the lamp and a blanket. The blanket scratches. I would not change it."});
+	f.Say("emil", "rain", {"I am wet and I mind. It is wonderful."});
+	f.Say("emil", "", {"I stood here for a year and could not have told you the color of the wall. It is yellow.", "My mother baked three loaves. I only have the one mouth."});
 	f.Say("holm", "", {"I was cold this morning. You have no idea how good that is.", "He wrote my pardon by hand. He spelled me with two Ls. I am keeping both."});
 	f.Say("varga", "", {"I still walk the round in my sleep. My wife steers me back.", "Up in the Vale they whistle for their lost ones. Down here we have a captain with a pen."});
 }

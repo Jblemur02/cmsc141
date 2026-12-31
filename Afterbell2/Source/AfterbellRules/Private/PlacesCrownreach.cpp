@@ -36,7 +36,7 @@ void PlacesCrownreach(World& w)
 		s.PutAt(Piece::Banner, OnLand(at.x, at.y, 1.3f), 0.f, {0.2f, 0.2f, 0.16f}, post);
 	}
 	// The captain's side: three men who have come home, and a light at the post they came home from.
-	s.Person("joss", "Joss, of the market post", OnLand(3.2f, 43.f), 4, "Nineteen hours I slept. My mother counted.").yaw = 180.f;
+	s.Person("emil", "Emil, of the market post", OnLand(3.2f, 43.f), 4, "Nineteen hours I slept. My mother counted.").yaw = 180.f;
 	s.Person("holm", "Holm, of the watch", OnLand(213.4f, -88.6f), 4, "I was cold this morning. You have no idea how good that is.").yaw = 250.f;
 	s.Person("varga", "Varga, of the watch", OnLand(206.6f, -95.4f), 4, "I still walk the round in my sleep. My wife steers me back.").yaw = 40.f;
 	s.Put(Piece::LanternPost, 5.8f, 41.8f, 180.f, 0.f, 1.f, pardon);

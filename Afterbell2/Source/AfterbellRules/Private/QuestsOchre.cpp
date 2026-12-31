@@ -34,7 +34,7 @@ void QuestsOchre(QuestLog& q, const World& w)
 		"Nine drivers, eleven camels, four hundred bolts of blue. They went out on the salt in spring. Camels can be sold, and blue can be sold.",
 		"Idris says the road was lost. He is a good man, he feeds us all. But a road does not get lost. Harun knotted his flags. I taught him the knots.",
 		"One knot, look east. Two knots, look for the next. Three, stop here. The first mast stands where the hill ends. Will you go and read it?"});
-	f.Say("driver-flag-1", "", {"Two knots, pulled tight in good weather. The cloth streams south and west, over the salt, towards the next mast."});
+	f.Say("driver-flag-1", "", {"Two knots, pulled tight in good weather. The cloth streams south and west, over the salt, toward the next mast."});
 	f.Say("driver-flag-2", "", {"Two knots, and a third begun and undone again. He heard something here. The cloth still points the same way."});
 	f.Say("driver-flag-3", "", {"Three knots. Stop here. They were tied in a hurry, and by somebody with a wet hand."});
 	f.Say("nine-cart", "", {"The drivers' ledger. On the last page, in another hand: to the elder of the bazaar, for the road of the nine, three hundred. You buckle it to the lead mule."});
@@ -104,7 +104,7 @@ void QuestsOchre(QuestLog& q, const World& w)
 		QuestDef d; d.id = "road-end"; d.name = "Where the Road Stops"; d.giver = "halima"; d.region = Region::OchreExpanse; d.xp = 450;
 		QuestStep stop = Go("end", "Go where the three cloths point, to the place where the road stops", OnLand(-1388.f, 3422.f), 700.f);
 		d.steps = {
-			Order("cloths", "Tie her red cloths as she used to: first the tall mast, then the one that leans, and the split one last", {"mast-tall", "mast-lean", "mast-split"}, "The cloths tangle and come down. She was quite clear about the order."),
+			Use("cloths", "Tie her three red cloths to the masts on the far side of the road: the tall one, the split one and the one that leans", {"mast-tall", "mast-split", "mast-lean"}),
 			Wait("wind", "Stand by the leaning mast and wait for the wind to lift all three", "wind", OnLand(-1343.f, 3448.f), 900.f),
 			stop,
 			Carry("lance", "Somebody left a lance here, standing up. Bring it to Halima", {"road-lance"}, "halima")};
@@ -115,8 +115,8 @@ void QuestsOchre(QuestLog& q, const World& w)
 	}
 	f.Ask("road-end", {"Thirty years an outrider on this road, and always turned round at the same stone. Those were the orders. Turn round at the stone.",
 		"So I do not know where it stops. It annoys me at night. It is like a word you nearly have.",
-		"I had three red cloths. The tall mast, the one that leans, then the split one. In a good wind they point along the road, and they point past the stone. Tie them for me."});
-	f.Say("halima", "at:road-end=cloths", {"Tall, leaning, split. The split one last, or it takes the others with it. We lost a tent like that."});
+		"I had three red cloths. One for the tall mast, one for the split one, one for the one that leans. In a good wind they point along the road, and they point past the stone. Tie them for me."});
+	f.Say("halima", "at:road-end=cloths", {"Two knots, and then one more. We lost a tent to two knots."});
 	f.Say("halima", "at:road-end=wind", {"Now you wait. That was most of the work, you know. The riding was only in between."});
 	f.Say("halima", "at:road-end=end", {"Past the stone? Do not tell me from here. Go and look, and then come and tell me."});
 	f.Say("halima", "at:road-end=lance", {"What is that you have there? Bring it here. No, wait. Walk slowly. I want to look at it coming."});
@@ -160,7 +160,7 @@ void QuestsOchre(QuestLog& q, const World& w)
 	// --- What can be earned here besides ---------------------------------------------------------------------------------
 	constexpr Region here = Region::OchreExpanse;
 	Bounty(q, w, "grey-pack", here, Weapon::DuneWolf, "She Only Has to Whistle",
-		"Wanted: Basma of the Grey Pack. She whistles, and your goats go with her. Last bell heard west of the pan, where the salt meets the dunes. Stop your ears.",
+		"Wanted: Basma of the Gray Pack. She whistles, and your goats go with her. Last bell heard west of the pan, where the salt meets the dunes. Stop your ears.",
 		OnLand(-1147.f, 3468.f),
 		{{OnLand(-1290.f, 3060.f), "A goat's bell with the tongue taken out. Hounds went by on both sides of it, in step. South, into the dunes."},
 			{OnLand(-1370.f, 3030.f), "A whistle, bitten through. Somebody practiced until it broke. The tracks go over the next ridges, south and a little east."}},

@@ -148,7 +148,7 @@ void Seal(Shore& r)
 		r.Old("roof-key", r.Of("pell").pos + Vec3(300.f, 0.f, 0.f));
 		CHECKM(g.quests.Active("pells-seal"), "%s", "an old save is not offered the seal");
 		r.sides["pell-seal"] = side;
-		CHECK(!r.On(LayerOf(Region::Crownreach, 4)) && !r.On(LayerOf(Region::Crownreach, 5)) && !r.Shown("joss") && !g.quests.Quiet("market-watch"));
+		CHECK(!r.On(LayerOf(Region::Crownreach, 4)) && !r.On(LayerOf(Region::Crownreach, 5)) && !r.Shown("emil") && !g.quests.Quiet("market-watch"));
 		CHECK(r.Whole("pells-seal", "whose"));
 		// Asked back once, and no is an answer.
 		CHECK(r.Touch(side ? "captain" : "pell", Verb::Talk)); r.Near(r.Of(side ? "gate-book" : "pell-bag").pos, 130.f); CHECK(r.Press(Verb::Decide)); r.Run(0.2f); g.Answer(false); r.Run(0.3f);
@@ -157,13 +157,13 @@ void Seal(Shore& r)
 		for (int again = 0; again < 2; ++again)
 		{
 			CHECK(r.On(LayerOf(Region::Crownreach, 4)) == (side == 0) && r.On(LayerOf(Region::Crownreach, 5)) == (side == 1));
-			CHECK(r.Shown("joss") == (side == 1) && g.quests.Quiet("market-watch") == (side == 1));
+			CHECK(r.Shown("emil") == (side == 1) && g.quests.Quiet("market-watch") == (side == 1));
 			CHECK(r.Reload());
 		}
 		CHECK(side ? r.Speaks("captain", "Three are home") : r.Speaks("captain", "nothing to close them with"));
 		CHECK(r.Speaks("sen", side ? "three loaves" : "he still owes me a pot"));
 		CHECK(r.Speaks("old-ferry-hand", "post for the boats") == (side == 0) && r.Speaks("quartermaster", "Three more bowls") == (side == 1));
-		if (side) { CHECK(r.Speaks("joss", "It is yellow")); }
+		if (side) { CHECK(r.Speaks("emil", "It is yellow")); }
 	}
 	CHECK(r.Whole("blank-stone"));
 	CHECKM(g.prog.Owns(Weapon::SealCutter) && r.Shown("note-childs-seal") && r.On(LayerOf(Region::Crownreach, 6)) && Dist2D(r.Of("nao").pos, OnLand(2.f, -57.f)) < 100.f, "%s", "the bench is not what it was made to be");

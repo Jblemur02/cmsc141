@@ -130,7 +130,7 @@ void Timber(East& r, int side)
 	CHECK(r.Through(mine, far_) && r.Through(far_, mine) && !r.Through(lost, far_));
 	CHECK(r.Touch("source-stone", Verb::Wake)); r.Run(0.5f); CHECKM(g.prog.Has(Element::Stone), "%s", "the stone in the frame stays shut");
 	CHECK(g.quests.Quiet("basalt-bench"));
-	CHECK(r.Speaks("basalt-foreman", side ? "Forty paid" : "slices") && r.Speaks("rope-hand", "never cut") && r.Speaks("caravan-lead", side ? "Eleven families" : "Every bale") && r.Speaks("pay-clerk", side ? "by noon" : "eleven metres"));
+	CHECK(r.Speaks("basalt-foreman", side ? "Forty paid" : "slices") && r.Speaks("rope-hand", "never cut") && r.Speaks("caravan-lead", side ? "Eleven families" : "Every bale") && r.Speaks("pay-clerk", side ? "by noon" : "eleven meters"));
 	CHECKM(r.Goods(side ? "pay-clerk" : "caravan-lead") == 2 && r.Goods(side ? "caravan-lead" : "pay-clerk") == 0 && r.Asks(side ? "pay-clerk" : "caravan-lead") == 23, "%d goods for %d", r.Goods(side ? "pay-clerk" : "caravan-lead"), r.Asks(side ? "pay-clerk" : "caravan-lead"));
 	CHECK(!r.Near_("caravan-lead", -1004.4f, 4618.f) && !r.Near_("pay-clerk", -1037.4f, 4618.f));
 	// The goods lift, up and down.
@@ -185,9 +185,8 @@ void Shift(East& r)
 	// Sitting down, called away, and sitting down again.
 	CHECK(r.Speaks("old-liftmaster", "dark, not dim")); r.Lost("last-shift", 0);
 	CHECK(r.Step("last-shift") && r.At("last-shift") == "ring" && r.g.quests.Holds("night"));
-	CHECK(r.Touch("shift-rim", Verb::Use) && r.Got("last-shift") == 1 && r.Touch("shift-floor", Verb::Use) && r.Got("last-shift") == 0 && r.Told("Rim, ledge, floor"));
-	CHECK(r.Touch("shift-rim", Verb::Use) && r.Touch("shift-ledge", Verb::Use)); r.Lost("last-shift", 2);
-	CHECK(r.Touch("shift-floor", Verb::Use) && r.At("last-shift") == "tell");
+	CHECK(r.Touch("shift-rim", Verb::Use) && r.Got("last-shift") == 1 && r.Touch("shift-floor", Verb::Use) && r.Got("last-shift") == 2); r.Lost("last-shift", 2);
+	CHECK(r.Touch("shift-ledge", Verb::Use) && r.At("last-shift") == "tell");
 	CHECK(r.Says("old-liftmaster").find("Nineteen men") != std::string::npos && r.Reload() && r.Play("last-shift"));
 	CHECK(g.prog.Owns(Weapon::Liftmaster));
 	CHECK(r.Reload() && g.prog.Owns(Weapon::Liftmaster));

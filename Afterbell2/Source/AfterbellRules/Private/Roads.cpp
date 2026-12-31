@@ -36,7 +36,7 @@ const BandDef& GetBand(Band b)
 		{"relief", "a search party", "Looking for the stranger", 260.f, true, false, true},
 		{"merchant", "a merchant", "Selling along the road", 125.f, false, false, true},
 		{"caravan", "a caravan", "Going to market", 110.f, false, false, false},
-		{"traveller", "a traveller", "Going home", 120.f, false, false, false},
+		{"traveller", "a traveler", "Going home", 120.f, false, false, false},
 		{"walkers", "farmers", "Going to the fields", 120.f, false, false, true}};
 	return defs[static_cast<int>(b)];
 }

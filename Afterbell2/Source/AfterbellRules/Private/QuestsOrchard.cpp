@@ -201,9 +201,9 @@ void QuestsOrchard(QuestLog& q, const World& w)
 	folk.Ask("mourner", {"I weep for money. It is honest work. By the hour, or by the relative.",
 		"Seven people up here have nobody, so I hung each of them a coin with a hole in it. Whoever touches one has visited. My arm is not what it was.",
 		"Visit all seven for me, from the stone. Quietly, please. They have had enough bells."});
-	folk.Say("hired-mourner", "done:mourner", {"Seven visits in one minute. I sat down and wept, and nobody had paid me. It was quite refreshing.", "I practise the sigh in the mornings. This one is for uncles."});
+	folk.Say("hired-mourner", "done:mourner", {"Seven visits in one minute. I sat down and wept, and nobody had paid me. It was quite refreshing.", "I practice the sigh in the mornings. This one is for uncles."});
 	folk.Say("hired-mourner", "rain", {"Rain is bad for trade. Everybody looks as if they had hired somebody."});
-	folk.Say("hired-mourner", "", {"I weep for money. It is honest work.", "I practise the sigh in the mornings. This one is for uncles."});
+	folk.Say("hired-mourner", "", {"I weep for money. It is honest work.", "I practice the sigh in the mornings. This one is for uncles."});
 	RegionTrial(q, w, "last-basket", land, Weapon::BloodPlum, "The Last Basket", "plum-foreman", TrialKind::Fight, {OnLand(1672.f, 3142.f)}, "orchard-basket", 150.f);
 	folk.Ask("last-basket", {"One basket. That is what is left of a harvest. They come for it three times every evening, and each time there are more of them.",
 		"My pickers used to stand on that stone and hold it. It was a custom. There was a prize, a sword the color of the fruit. Nobody has asked for it lately."});

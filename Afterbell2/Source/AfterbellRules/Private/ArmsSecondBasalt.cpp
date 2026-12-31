@@ -502,7 +502,7 @@ void ArmsBasalt(ArmBook& b)
 		s.accent.glow = {4.6f, 2.2f, 1.2f};
 		s.accent.habit = {9.f, 1.8f, {0.f, 0.f, -6.f}, {-7.f, 0.f, 0.f}, 1};
 		s.accent.windup = {-4.f, -28.f, 0.f};
-		s.trial.text = "Break fragments from stone or armour five times in one fight"; s.trial.goal = 5; s.trial.finisher = "Fallen Order";
+		s.trial.text = "Break fragments from stone or armor five times in one fight"; s.trial.goal = 5; s.trial.finisher = "Fallen Order";
 		s.trial.mods[0] = {"Loose Drum", "Three more fragments fly", ModEffect::Sign, 3.f};
 		s.trial.mods[1] = {"Coarse Grain", "Fragments hit 35% harder", ModEffect::SignForce, 1.35f};
 	}

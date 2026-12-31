@@ -72,8 +72,7 @@ void Tongs(QuestLog& q)
 	QuestDef d; d.id = "steady-hands"; d.name = "Steady Hands"; d.giver = "pilar"; d.region = Region::AshSteps; d.xp = 450; d.gift = Weapon::TongsOfMercy;
 	const std::vector<Vec3> way = {OnLand(383.f, -1199.f), OnLand(367.f, -1189.f), OnLand(367.f, -1172.f), OnLand(362.f, -1160.f), OnLand(363.4f, -1144.4f)};
 	d.steps = {Carry("salve", "Bring the jar of willow salve down from the second step. It is glass, so do not fall", {"salve-jar"}, "joss", true, "The jar is broken. Pilar has scraped together another. It stands where the first one stood."),
-		Defend("breaths", "Stand by Joss while the salve works. Something on the slope has smelled him", OnLand(381.f, -1202.4f), 1100.f, {{Foe::Hound, Foe::Hound}, {Foe::Husk, Foe::Hound, Foe::Husk}}, "joss", "They got to him. Pilar has him behind the tent. Go back and stand closer."),
-		Escort("walk", "Walk Joss down to the soot-marked widow. He wants to tell her himself", "joss", way, {"lane-husks"}, "Joss has sat down at the last place where nothing hurt. Go back and walk with him."),
+		Escort("walk", "Walk Joss down to the soot-marked widow. He wants to tell her himself", "joss", way, {"ash-lane"}, "Joss has sat down at the last place where nothing hurt. Go back and walk with him."),
 		Talk("tell", "Hear what the widow has to say", "ash-widow")};
 	d.thanks = "He slept. The tongs are yours, then. She will not have them in the house, and neither will he."; d.change = "Joss has the use of both hands. On the seventh day he splits the widow's wood with them, badly.";
 	q.defs.push_back(d);
@@ -85,7 +84,6 @@ void Tongs(QuestLog& q)
 	f.Say("pilar", "active:steady-hands", {"Seven. Eight. Do not talk to me at eight."});
 	f.Say("pilar", "night", {"Nights are for listening. If I can hear all of them breathe, I sit down."});
 	f.Say("pilar", "done:steady-hands", {"He slept. I counted to ten and then I just went on. I got quite far.", "Somebody ought to tie the men to the furnace, instead of the other way round. No. That came out wrong."});
-	f.Say("joss", "at:steady-hands=breaths", {"It is cold. That is good, is it? She is counting. Do not let anything come up here before ten."});
 	f.Say("joss", "active:steady-hands", {"I had hold of three. I had the third one by the belt. The belt was very old."});
 	f.Say("joss", "done:steady-hands", {"I can hold a spoon. You would not believe how much there is to a spoon.", "I split her wood on the seventh day. She turns it round afterwards so that the good side shows."});
 	f.Say("ash-widow", "at:steady-hands=tell", {"By the belt. I sewed that belt. Then somebody had hold of him, at the end. No, take the tongs away, please, before I ask to see them."});

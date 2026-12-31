@@ -43,9 +43,7 @@ void Tongs(Shore& r)
 	// The jar is glass. A blow takes it, and there is another where it stood. Then down the stairs with it, on foot.
 	CHECK(r.Touch("salve-jar", Verb::Lift)); r.Run(0.3f); r.DieAt(q); CHECK(g.quests.hands.empty() && r.Shown("salve-jar"));
 	CHECK(r.Touch("salve-jar", Verb::Lift)); CHECK(r.Bring("joss", {OnLand(394.f, -1159.f), OnLand(360.f, -1159.f), OnLand(366.f, -1172.f), OnLand(367.f, -1188.f)}));
-	CHECK(r.At(q) == "breaths" && r.Reload());
-	r.Near(OnLand(381.f, -1202.4f), 200.f); r.Run(4.f); r.DieAt(q);
-	CHECK(r.Play(q, "walk"));
+	CHECK(r.At(q) == "walk" && r.Reload());
 	r.Near(OnLand(383.f, -1199.f), 200.f); r.Beside([&] { return g.ThingPos(static_cast<size_t>(r.world.ThingIndex("joss"))); }, 60.f, [&] { return Dist2D(g.ThingPos(static_cast<size_t>(r.world.ThingIndex("joss"))), OnLand(367.f, -1189.f)) < 300.f; }); r.DieAt(q);
 	CHECK(r.Play(q, "tell")); CHECK(!g.prog.Owns(Weapon::TongsOfMercy));
 	CHECK(r.Speaks("ash-widow", "I sewed that belt")); r.Run(0.5f);
@@ -104,9 +102,8 @@ void Chimney(Shore& r)
 	r.Fresh(OnLand(1510.f, -246.f)); CHECK(!r.Shown("nilo") && !r.Shown("warm-snow-1"));
 	CHECK(r.Play(q, "still")); r.Near(OnLand(1545.f, -262.f), 300.f); CHECK(r.Reload()); if (r.At(q) == "still") { CHECK(r.Step(q)); }
 	CHECK(r.At(q) == "dig" && r.Shown("warm-snow-1")); CHECK(r.Touch("warm-snow-2", Verb::Use) && r.Reload() && r.Got(q) == 1); r.DieAt(q); CHECK(r.Got(q) == 1);
-	CHECK(r.Play(q, "down")); CHECK(r.Shown("nilo"));
-	r.Near(OnLand(1547.f, -258.f), 200.f); r.Beside([&] { return g.ThingPos(static_cast<size_t>(r.world.ThingIndex("nilo"))); }, 40.f, [&] { return Dist2D(g.ThingPos(static_cast<size_t>(r.world.ThingIndex("nilo"))), OnLand(1543.f, -252.f)) < 200.f; }); r.DieAt(q);
-	CHECK(r.Play(q)); CHECK(r.Speaks("halvard", "Fourteen") && !r.On(LayerOf(Region::WhiteCrown, 2)) && r.On(LayerOf(Region::WhiteCrown, 7)));
+	CHECK(r.Play(q, "wolves")); CHECK(r.Shown("nilo") && r.Reload()); r.Near(OnLand(1547.f, -258.f), 200.f); r.Run(1.f); r.DieAt(q);
+	CHECK(r.Play(q, "tell")); CHECK(r.Speaks("nilo", "I was inside")); CHECK(r.Play(q)); CHECK(r.Speaks("halvard", "Fourteen") && !r.On(LayerOf(Region::WhiteCrown, 2)) && r.On(LayerOf(Region::WhiteCrown, 7)));
 	r.Away(OnLand(1540.f, -262.f)); CHECK(r.Stands("nilo", 1546.f, -259.4f)); CHECK(r.Speaks("nilo", "burned the table")); CHECK(r.Reload() && r.Shown("nilo"));
 }
 
@@ -123,7 +120,7 @@ void Unpaid(Shore& r)
 		CHECK(r.Touch("masons-roll", Verb::Lift)); if (side) { r.DieAt(q); } CHECK(r.Reload());
 		CHECK(r.Play(q)); CHECK(g.quests.Chosen("masons") == (side ? "rest" : "names") && r.Crash());
 		CHECK(r.On(LayerOf(Region::HangingCourt, 4)) == (side == 0) && r.On(LayerOf(Region::HangingCourt, 5)) == (side == 1) && r.Shown("mason") == (side == 0) && r.Shown("shade-02") == (side == 0));
-		if (!side) { CHECK(r.Speaks("mason", "Thirty-one")); CHECK(r.Speaks("shade-01", "The dog is on the wall")); const int i = r.world.ThingIndex("shade-01"); CHECK(g.quests.Name(r.world.things[static_cast<size_t>(i)]) == "Bertil, and his dog"); }
+		if (!side) { CHECK(r.Speaks("mason", "Thirty-one")); CHECK(r.Speaks("shade-01", "The dog is on the wall")); const int i = r.world.ThingIndex("shade-01"); CHECK(g.quests.Name(r.world.things[static_cast<size_t>(i)]) == "Nils, and his dog"); }
 		// The scribe still has his own errand, with the masons gone.
 		CHECK(r.Play("three-names")); CHECK(r.Speaks("scribe", side ? "nothing on it" : "Two Jorys")); CHECK(r.Speaks("smith-court", side ? "hung up their hammers" : "wall of names"));
 	}
@@ -154,7 +151,7 @@ void Bucket(Shore& r)
 		if (side) { r.sides["masons"] = side == 1 ? 1 : 0; r.Old("old-bridge", "unpaid", OnLand(942.f, 645.f)); CHECK(r.Play("unpaid")); }
 		CHECK(r.Play(q, "water")); CHECK(r.Touch("water-bucket", Verb::Lift)); r.Run(0.3f);
 		if (!side) { r.DieAt(q); CHECK(r.Shown("water-bucket") && r.Touch("water-bucket", Verb::Lift)); }
-		CHECK(r.Bring("bench-water")); CHECK(r.At(q) == "home");
+		CHECK(r.Bring("bench-water")); CHECK(r.At(q) == "path" && r.Speaks("arne", "They have no buckets")); CHECK(r.Play(q, "enough"));
 		CHECK(r.Play(q)); CHECK(r.On(LayerOf(Region::HangingCourt, 6)) && r.Speaks("arne", "Was it enough")); r.Away(OnLand(944.f, 640.f)); CHECK(r.Stands("arne", 951.4f, 629.6f));
 		CHECK(r.Speaks("arne", side == 1 ? "went without me" : "ruffled my hair")); if (side == 2) { CHECK(r.Speaks("mason", "there you are")); }
 	}

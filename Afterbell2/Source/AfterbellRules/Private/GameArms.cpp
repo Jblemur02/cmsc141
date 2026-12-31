@@ -284,7 +284,7 @@ void Game::ArmsWork(float dt)
 		case kFromMark:
 			if (k >= world->marks.size()) { break; }
 			// A hollow place is found and not opened.
-			if (d.by == Weapon::FaultReader) { Say(NoteKind::Toast, "Something hollow", std::to_string(static_cast<int>(Dist2D(d.at, stride.pos) / 100.f)) + " metres " + Way8(d.at - stride.pos)); break; }
+			if (d.by == Weapon::FaultReader) { Say(NoteKind::Toast, "Something hollow", std::to_string(static_cast<int>(Dist2D(d.at, stride.pos) / 100.f)) + " meters " + Way8(d.at - stride.pos)); break; }
 			if (!marks.marks[k].on) { MarkDone(k); }
 			else if (world->marks[k].kind == MarkKind::Raft) { marks.marks[k].held += 260.f; events.push_back({Ev::Wave, RaftPos(k), d.dir, 1, 0, 0.f, ""}); }
 			break;
@@ -301,7 +301,7 @@ void Game::ArmsWork(float dt)
 		{
 			const Thing& t = world->things[k];
 			if (d.by == Weapon::LostVerse) { patrolT = 30.f; tracksT = 0.f; }
-			else if (d.by == Weapon::FaultReader) { Say(NoteKind::Toast, "Something hollow", std::to_string(static_cast<int>(Dist2D(t.pos, stride.pos) / 100.f)) + " metres " + Way8(t.pos - stride.pos)); }
+			else if (d.by == Weapon::FaultReader) { Say(NoteKind::Toast, "Something hollow", std::to_string(static_cast<int>(Dist2D(t.pos, stride.pos) / 100.f)) + " meters " + Way8(t.pos - stride.pos)); }
 			else if (quests.Use(t, tideHigh)) { Say(NoteKind::Toast, t.name, t.kind == ThingKind::Lamp ? "It burns." : "It turns, and nobody stands beside it."); wantSave = true; }
 			break;
 		}
