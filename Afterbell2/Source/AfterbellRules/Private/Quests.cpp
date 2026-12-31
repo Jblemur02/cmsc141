@@ -408,6 +408,8 @@ void QuestLog::Apply(World& w) const
 {
 	const auto Both = [&w](Layer on, Layer off, bool v) { w.SetLayer(on, v); w.SetLayer(off, !v); };
 	for (int r = 0; r < kRegions; ++r) { for (int k = 0; k < kOwn; ++k) { w.SetLayer(LayerOf(static_cast<Region>(r), k), k < kOwn / 2); } }
+	// What a choice brings is not there until it is made. A quest may have a say in the same layer, and that comes after this, and the choice itself last of all.
+	for (const ChoiceDef& c : choices) { for (const ChoiceSide& side : c.side) { for (const Layer l : side.on) { w.SetLayer(l, false); } for (const Layer l : side.off) { w.SetLayer(l, true); } } }
 	for (const QuestDef& d : defs)
 	{
 		if (d.kind == QuestKind::Main) { continue; }
@@ -431,11 +433,7 @@ void QuestLog::Apply(World& w) const
 	Both(Layer::StillwaterOpen, Layer::StillwaterShut, prog->FarBells() >= 5);
 	Both(Layer::CityForgets, Layer::CityBefore, prog->ending == Ending::TakeSister);
 	w.SetLayer(Layer::CityRemembers, prog->ending == Ending::KeepMemories);
-	for (const ChoiceDef& c : choices)
-	{
-		for (const ChoiceSide& side : c.side) { for (const Layer l : side.on) { w.SetLayer(l, false); } for (const Layer l : side.off) { w.SetLayer(l, true); } }
-		if (const ChoiceSide* side = c.Side(Chosen(c.id))) { for (const Layer l : side->on) { w.SetLayer(l, true); } for (const Layer l : side->off) { w.SetLayer(l, false); } }
-	}
+	for (const ChoiceDef& c : choices) { if (const ChoiceSide* side = c.Side(Chosen(c.id))) { for (const Layer l : side->on) { w.SetLayer(l, true); } for (const Layer l : side->off) { w.SetLayer(l, false); } } }
 	w.SetLayer(Layer::FerryGone, prog->ending != Ending::None);
 }
 

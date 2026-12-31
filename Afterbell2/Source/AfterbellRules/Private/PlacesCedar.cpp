@@ -22,7 +22,8 @@ void PlacesCedar(World& w)
 	// Kept: lamps along the shrine road, which it lights one after the other, and the one who walks it.
 	for (const Vec3& at : {Vec3(240.6f, 872.f, 0.f), Vec3(236.6f, 846.f, 0.f), Vec3(223.6f, 817.f, 0.f), Vec3(220.f, 786.f, 0.f), Vec3(210.8f, 760.f, 0.f), Vec3(203.f, 750.f, 0.f)}) { s.Put(Piece::LampLit, at.x, at.y, 0.f, 0.f, 0.6f, kept); }
 	s.Put(Piece::LanternPost, 208.4f, 746.f, 90.f, 0.f, 1.f, kept);
-	s.Person("road-spirit", "The one who walks the road", OnLand(238.f, 866.f), 1, "It has no eyes to speak of. It turns its face to your steps, and bows.");
+	// By day it stands beside the bell.
+	s.Person("road-spirit", "The one who walks the road", OnLand(242.f, 895.6f), 1, "It has no eyes to speak of. It turns its face to your steps, and bows.");
 	// Let go: pilgrims who have come to hear a bell ring by itself, with a kettle and somewhere to sit.
 	s.Put(Piece::Stall, 282.f, 896.f, 200.f, 0.f, 1.f, gone);
 	s.Put(Piece::BrazierLit, 277.f, 901.f, 0.f, 0.f, 0.4f, gone);

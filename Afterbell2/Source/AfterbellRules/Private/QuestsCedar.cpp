@@ -44,8 +44,8 @@ void WhatTheBellIsFor(QuestLog& q)
 	f.Stand("road-spirit", "chose:vale-spirit=keep night", OnLand(238.f, 866.f), 200.f, OnLand(226.f, 826.f));
 	f.Sound("at:spirit-road=listen night", OnLand(230.f, 860.f), "humming", 24.f, 6000.f);
 	f.Sound("chose:vale-spirit=keep night", OnLand(244.5f, 893.f), "shrine", 70.f, 5000.f);
-	// Twelve hours apart, counted from the afternoon in which every journey begins: at three in the night, and at three in the afternoon, when it is not night.
-	f.Sound("chose:vale-spirit=go night", shrine, "bell", 12.f * Sky::kHour, 14000.f);
+	// A night has nine hours. Whatever is heard every nine hours is heard once in each of them, however long he has sat somewhere before.
+	f.Sound("chose:vale-spirit=go night", shrine, "bell", 9.f * Sky::kHour, 14000.f);
 
 	// It keeps the road.
 	f.Say("road-spirit", "night", {"It walks beside you for nine steps. Then it stops, turns its face to the bell, and waits until you have gone on."});
