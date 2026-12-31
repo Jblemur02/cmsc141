@@ -41,14 +41,16 @@ void PellsSeal(QuestLog& q)
 	// With Pell.
 	f.Say("pell", "chose:pell-seal=pell ending:take", {"A stranger found my seal, they tell me. Long legs, bad boots. I would like to shake his hand."});
 	f.Say("pell", "chose:pell-seal=pell ending:none", {"Forty doors before noon. One man came down in his nightshirt and kissed the envelope.", "I have put a ladder in the hall. I have not used it. It is there.", "Eleven letters had nobody left behind the door. I read those out to the door."});
-	f.Say("captain", "chose:pell-seal=pell ending:none", {"Pell has his seal again. Good. I have nine pardons written, and nothing to close them with.", "At dusk I walk to the market post and stand where they can see me. It is not in the rules. I looked."});
+	f.Once("captain", "chose:pell-seal=pell ending:none", "heard-nine", "Pell has his seal again. Good. I have nine pardons written, and nothing to close them with.");
+	f.Say("captain", "chose:pell-seal=pell ending:none", {"Nine pardons in the drawer. I take them out and correct the spelling.", "At dusk I walk to the market post and stand where they can see me. It is not in the rules. I looked."});
 	f.Say("sen", "chose:pell-seal=pell night ending:none", {"I read it again at night. It is the same letter, and I am glad every time."});
 	f.Say("sen", "chose:pell-seal=pell ending:none", {"A letter, Ren! Seven years late, and he still owes me a pot.", "The boy has my ears, it says. Poor boy."});
 	f.Once("old-ferry-hand", "chose:pell-seal=pell ending:none", "heard-post-quay", "There is post for the boats again. There are no boats, but there is post. I have signed for all of it.");
 	f.Once("@crownreach", "chose:pell-seal=pell ending:none", "heard-post-street", "I had a letter this morning. From myself, before the flood. I give very good advice.");
 	// With the captain.
 	f.Say("captain", "chose:pell-seal=captain ending:take", {"Somebody brought me the seal. It is not in the report. I wrote the report."});
-	f.Say("captain", "chose:pell-seal=captain ending:none", {"Three are home. Joss slept nineteen hours, and then he asked who had done his rounds.", "Six more to write. I spell the names slowly."});
+	f.Once("captain", "chose:pell-seal=captain ending:none", "heard-three", "Three are home. Joss slept nineteen hours, and then he asked who had done his rounds.");
+	f.Say("captain", "chose:pell-seal=captain ending:none", {"Six more to write. I spell the names slowly.", "Three men at the brazier, complaining. I could listen to it all night."});
 	f.Say("pell", "chose:pell-seal=captain ending:none", {"He asked me first. I want that known. Nine men, he said, and I said take it.", "I still run. I could not tell you what for. The box is on the roof, and so is my ladder.", "A gate opened for me by mistake this morning. I stood there like a cow."});
 	f.Say("sen", "chose:pell-seal=captain ending:none", {"Joss's mother has three loaves in her window. One of them is mine, she says. We will see.", "They walked him home under a blanket. He kept saying that it scratched. He was so pleased."});
 	f.Once("quartermaster", "chose:pell-seal=captain ending:none", "heard-soup", "Three more bowls from tonight. I have never been so glad to be short.");
@@ -80,7 +82,7 @@ void BlankStone(QuestLog& q)
 	f.Ask("blank-stone", {"Everybody's thumb is the same until the wax dries. Then you are only yourself.",
 		"I cut a child's seal seven years ago. Nobody fetched it. I cut it again every evening, and every morning the stone is smooth.",
 		"And now there are three doors in town with a seal I did not cut, and those hold. Go and read them for me. My eyes are for things this near."});
-	f.Hail("toma", "!active:blank-stone !done:blank-stone ending:none", "You, with the wet boots. Put your thumb on this for me.");
+	f.Hail("toma", "!active:blank-stone !done:blank-stone ending:none", "You, with the wet boots! When you have stopped running, put your thumb on this for me.");
 	f.Say("toma", "at:blank-stone=doors", {"Two in the west lane, one at the tea house. Read them twice. The second time you read what is there."});
 	f.Say("false-seal-1", "", {"\"SEALED BY THE WATCH. THIS HOUSE IS EMPTY.\" Behind the door somebody is frying onions."});
 	f.Say("false-seal-2", "", {"\"SEALED BY THE WATCH. THIS HOUSE IS EMPTY.\" A child inside is told to hush, twice, by another child."});

@@ -3,7 +3,40 @@
 // Cedar Vale: what its chapter needs in the world. Who says and wants what is in QuestsCedar.cpp.
 namespace ab
 {
-void PlacesCedar(World&)
+void PlacesCedar(World& w)
 {
+	const Region here = Region::CedarVale;
+	Settler s(w, here, 5201u);
+	const Layer kept = LayerOf(here, 4), gone = LayerOf(here, 5), reeds = LayerOf(here, 6);
+	const auto Lay = [&](const char* id, const char* name, const Vec3& at, const char* look, float reach = 0.f) { Thing& t = w.AddThing(ThingKind::Relic, id, name, here, at, 0.f, look); if (reach > 0.f) { t.reach = reach; } };
+
+	// Where the spirit goes at night, and where it turns back. Nobody can hear the shrine bell from further out.
+	Lay("turn-road", "Look at the frost on the road", OnLand(206.f, 770.f), "tracks");
+	Lay("turn-east", "Look at the sandals", OnLand(318.f, 905.f), "tracks");
+	Lay("turn-gates", "Look at the bowl on the path", OnLand(214.f, 950.f), "bowl");
+	// The small bell beside the shrine, and the last gate before the wood.
+	s.Put(Piece::BellFrame, 244.5f, 893.f, 90.f, 0.f, 0.38f);
+	Lay("spirit-cord", "the spirit's cord", OnLand(253.6f, 889.8f), "bundle");
+	Lay("cord-bell", "The small bell", OnLand(246.2f, 893.f), "table");
+	Lay("cord-gate", "The last gate", OnLand(231.f, 933.4f), "table");
+	// Kept: lamps along the shrine road, which it lights one after the other, and the one who walks it.
+	for (const Vec3& at : {Vec3(240.6f, 872.f, 0.f), Vec3(236.6f, 846.f, 0.f), Vec3(223.6f, 817.f, 0.f), Vec3(220.f, 786.f, 0.f), Vec3(210.8f, 760.f, 0.f), Vec3(203.f, 750.f, 0.f)}) { s.Put(Piece::LampLit, at.x, at.y, 0.f, 0.f, 0.6f, kept); }
+	s.Put(Piece::LanternPost, 208.4f, 746.f, 90.f, 0.f, 1.f, kept);
+	s.Person("road-spirit", "The one who walks the road", OnLand(238.f, 866.f), 1, "It has no eyes to speak of. It turns its face to your steps, and bows.");
+	// Let go: pilgrims who have come to hear a bell ring by itself, with a kettle and somewhere to sit.
+	s.Put(Piece::Stall, 282.f, 896.f, 200.f, 0.f, 1.f, gone);
+	s.Put(Piece::BrazierLit, 277.f, 901.f, 0.f, 0.f, 0.4f, gone);
+	s.Put(Piece::Sacks, 285.f, 901.f, 40.f, 0.f, 1.f, gone);
+	s.Put(Piece::Sacks, 279.6f, 905.f, 100.f, 0.f, 0.8f, gone);
+	s.Put(Piece::LampLit, 276.f, 896.f, 0.f, 0.f, 0.5f, gone);
+	s.Person("fumi", "Fumi, who sells tea to pilgrims", OnLand(278.8f, 895.4f), 3, "Barley tea. It is mostly the kettle you are paying for.").yaw = 250.f;
+	s.Person("wada", "Wada, pilgrim", OnLand(275.2f, 902.4f), 2, "Eleven nights I have been here. I have slept through nine of them.").yaw = 300.f;
+	s.Fight("vale-shapes", "Shapes that stand and listen", 366.f, 930.f, {Foe::Veiled, Foe::Veiled}, 15.f);
+
+	// Isko's three reeds: one by the road, one on the crown of the split crag, and one between the gates.
+	s.Person("isko", "Isko, with three reeds", OnLand(240.f, 902.f), 2, "Low, high, and the one between.").yaw = 290.f;
+	const Vec3 low = OnLand(211.f, 800.f), high = Vec3(301.2f, 796.8f, 96.2f) * kM, mid = OnLand(240.f, 929.f);
+	Lay("reed-low", "Set the low reed", low, "table"); Lay("reed-high", "Set the high reed", high, "table"); Lay("reed-mid", "Set the middle reed", mid, "table");
+	for (const Vec3& at : {low, high, mid}) { s.PutAt(Piece::Withy, at + Vec3(0.f, 0.f, 20.f), 30.f, {0.5f, 0.5f, 0.7f}, reeds); s.PutAt(Piece::Reeds, at + Vec3(0.f, 60.f, 0.f), 80.f, {0.25f, 0.25f, 0.8f}, reeds); }
 }
 } // namespace ab
