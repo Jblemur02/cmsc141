@@ -28,7 +28,7 @@ int main()
 		}
 		std::printf("%3.0f frames a second: %s\n   %d flashes on a weapon, %.0f cm off at worst\n", static_cast<double>(1.f / dt), s.Report().c_str(), flashes, static_cast<double>(worst));
 		using W = Spar::Way;
-		for (const W w : {W::Standing, W::MidSwing, W::Late}) { const auto& t = s.tally[static_cast<int>(w)]; CHECKM(t.tried > 5 && t.hit == 0 && t.parried >= t.tried * 3 / 4, "way %d", static_cast<int>(w)); }
+		for (const W w : {W::Standing, W::MidSwing, W::Late}) { const auto& t = s.tally[static_cast<int>(w)]; CHECKM(t.parried > 3 && t.hit == 0 && t.blocked == 0 && t.parried + t.cut >= t.tried - 1, "way %d: of %d blows %d parried, %d cut short, %d blocked, %d hit", static_cast<int>(w), t.tried, t.parried, t.cut, t.blocked, t.hit); }
 		CHECK(s.ripostes > 5 && s.kills > 3);
 		CHECKM(flashes > 10 && off == 0, "%d of %d flashes are not on the weapon", off, flashes);
 	}

@@ -43,6 +43,8 @@ void Spar::Before(Game& g, Pad& pad, float dt)
 void Spar::After(const Game& g)
 {
 	const auto Now = [&]() -> Tally& { return tally[static_cast<int>(way)]; };
+	const Fighter* f = g.duel.Find(foe);
+	if (open && due > 0.f && (!f || f->act != Act::Attack)) { ++Now().cut; open = waiting = false; swing = -1.f; }
 	for (const Event& e : g.events)
 	{
 		switch (e.type)
@@ -51,17 +53,18 @@ void Spar::After(const Game& g)
 			if (e.a != foe || waiting || !hands) { break; }
 			// Each time another way, so that all of them come up against every blow.
 			way = static_cast<Way>(asked % static_cast<int>(Way::Count)); ++asked;
-			red = e.b == 1; due = e.v; waiting = true;
+			red = e.b == 1; due = e.v; waiting = open = true;
 			late = way == Way::Late ? -0.045f : 0.06f;
 			swing = way == Way::MidSwing && !red ? 0.20f : -1.f;
 			if (red) { way = Way::Dodge; }
 			++Now().tried;
 			break;
-		case Ev::Parry: ++Now().parried; answer = 0.12f; break;
-		case Ev::Block: ++Now().blocked; break;
-		case Ev::Dodged: ++Now().dodged; break;
-		case Ev::PerfectDodge: ++Now().perfect; break;
-		case Ev::HeroHit: ++Now().hit; break;
+		case Ev::Parry: ++Now().parried; answer = 0.12f; open = false; break;
+		// A shield that stops Ren's own stroke is told in the same way, but further from him.
+		case Ev::Block: if (Dist2D(e.pos, g.duel.hero.pos) < 20.f) { ++Now().blocked; open = false; } break;
+		case Ev::Dodged: ++Now().dodged; open = false; break;
+		case Ev::PerfectDodge: ++Now().perfect; open = false; break;
+		case Ev::HeroHit: ++Now().hit; open = false; break;
 		case Ev::Riposte: ++ripostes; break;
 		case Ev::Kill: ++kills; break;
 		default: break;
@@ -76,7 +79,7 @@ std::string Spar::Report() const
 	for (int i = 0; i < static_cast<int>(Way::Count); ++i)
 	{
 		const Tally& t = tally[i]; char line[160];
-		std::snprintf(line, sizeof line, "%s: %d flashes, %d parried, %d blocked, %d dodged (%d perfect), %d hit; ", names[i], t.tried, t.parried, t.blocked, t.dodged, t.perfect, t.hit);
+		std::snprintf(line, sizeof line, "%s: %d flashes, %d parried, %d blocked, %d dodged (%d perfect), %d hit, %d cut short; ", names[i], t.tried, t.parried, t.blocked, t.dodged, t.perfect, t.hit, t.cut);
 		s += line;
 	}
 	char line[64]; std::snprintf(line, sizeof line, "%d ripostes, %d kills", ripostes, kills);

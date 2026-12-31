@@ -108,7 +108,7 @@ float FarShot::Ward(const Duel& d, const Fighter& f, const Shot& s, float& hold,
 		if (s.echo) { return 1.f; }
 		opens = true; why = "The herd has left him";
 		return 1.f;
-	case Boss::PillarBearer: hold = 0.7f; why = "The pillar takes it"; return 0.32f;
+	case Boss::PillarBearer: hold = 0.55f; why = "The pillar takes it"; return 0.29f;
 	case Boss::CaveListener:
 		if (d.reed.masked && !s.echo && near_ && GetRanged(s.arm).style != Style::Musket) { opens = true; why = "It never heard you"; return 1.f; }
 		hold = 0.7f; why = "It heard that coming";
@@ -116,7 +116,7 @@ float FarShot::Ward(const Duel& d, const Fighter& f, const Shot& s, float& hold,
 	case Boss::Graftmother: if (z.lit > 0) { hold = 0.4f; why = "The root feeds her"; return 0.45f; } hold = 0.7f; return 0.7f;
 	case Boss::WaxNotary: hold = 0.4f; why = "The deed holds"; return 0.35f;
 	case Boss::Lensmaker: if (Doing("lens_noon")) { hold = 0.3f; why = "The glare hides him"; return 0.2f; } hold = 0.5f; return 0.42f;
-	case Boss::ReefKnight: if (z.mode != 2) { hold = 0.3f; why = "The tide holds him up"; return 0.25f; } hold = 0.5f; why = "Strike the foot he stands on"; return 0.5f;
+	case Boss::ReefKnight: if (z.mode != 2) { hold = 0.3f; why = "The tide holds him up"; return 0.25f; } hold = 0.4f; why = "Strike the foot he stands on"; return 0.40f;
 	case Boss::Archivist: if (Doing("arch_read")) { hold = 0.3f; why = "He is reading"; return 0.25f; } hold = 0.5f; return 0.42f;
 	case Boss::KeeperOfFares:
 		if (z.mode != 2) { hold = 0.5f; why = "The scales are even"; return 0.4f; }

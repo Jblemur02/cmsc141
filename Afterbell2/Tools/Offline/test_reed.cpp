@@ -402,7 +402,7 @@ static void Contest()
 				Scene s(static_cast<uint32_t>(i + 1)); for (const Ability a : {Ability::LastWord, Ability::ReturnStroke, Ability::BlueShift}) { for (const int k : s.book.CheapestRoute(s.graph.NodeOf(a), 6).order) { s.book.Buy(k, 6, 1); } }
 				s.d.hero.slots[1] = Weapon::TollGlaive; s.Begin(who, 2800.f); Bot bot; bot.skill = 0.97f; bot.useMechanic = mech > 0; bot.rng = Rng(static_cast<uint32_t>(i) * 31u + 31u);
 				float t = 0.f; while (t < 400.f && !s.seen[Ev::BossDown] && !s.seen[Ev::HeroDown]) { bot.Think(s, 1.f / 60.f); s.Tick(); t += 1.f / 60.f; }
-				if (mech) { with += t / static_cast<float>(n); won += s.seen[Ev::BossDown] > 0; } else { without += t / static_cast<float>(n); lost += s.seen[Ev::BossDown] == 0; }
+				if (mech) { with += t / static_cast<float>(n); won += s.seen[Ev::BossDown] > 0; } else { const bool won2 = s.seen[Ev::BossDown] > 0; without += (won2 ? t : 400.f) / static_cast<float>(n); lost += won2 ? 0 : 1; }      // to fall early is no quick way through
 			}
 		}
 		CHECKM(won == n && with > 60.f && with < 180.f, "%s falls to a good player in %.0f s (%d of %d)", GetBoss(who).name, D(with), won, n);
