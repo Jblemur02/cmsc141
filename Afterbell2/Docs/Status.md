@@ -22,7 +22,7 @@
 
 | What | How | Result |
 |---|---|---|
-| Rules: fights, guardians, weapons, skills, quests, saves, menus, reachable places | 175 automatic tests on Linux, outside Unreal | All passed at `b07193d` (31 December) |
+| Rules: fights, guardians, weapons, skills, quests, saves, menus, reachable places | 179 automatic tests on Linux, outside Unreal | All passed at `234fa6c` (31 December) |
 | Parries, dodges, ripostes | A player who presses at exact moments, at 30, 60 and 144 pictures per second, on Linux | Every parry from 120 ms before a blow to 60 ms after it counted, also in the middle of a swing |
 | Compile, asset bake, map, Development package | On the PC, Unreal 5.8.4 | Worked for `65133f5`. **Not yet done for the new sounds, the brighter picture, the parry, the riposte and the roll** |
 | Packaged game with real key presses | New game, walking, jumping, pages, riding, element, sword swings | Worked. The RTX 4080 SUPER stayed at 50 °C with the picture capped at 60 per second |
