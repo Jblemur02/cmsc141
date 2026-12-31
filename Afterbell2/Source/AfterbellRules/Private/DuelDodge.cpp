@@ -79,10 +79,11 @@ float Duel::ShotLag(const Shot& s) const
 /** A blow or a shot has gone past him. When he dodged at the very last moment everybody else goes slowly for a moment. */
 void Duel::Slipped(const Strike& s, const Vec3& dir, Fighter* by, Shot* shot)
 {
+	if (hero.riposte >= 0) { return; }     // he is not getting out of the way, he is on his way to somebody
 	const Tuning& T = Tune();
 	const uint64_t blow = shot ? (static_cast<uint64_t>(shot->serial) << 6) | 63u : blowNow;
 	const bool perfect = hero.clean > 0.f && (blow == 0 || blow != hero.slipped);
-	Emit(Ev::Dodged, hero.pos, dir, by ? by->id : -1, perfect ? 1 : 0);
+	Emit(Ev::Dodged, hero.pos, dir, by ? by->id : -1, perfect ? 2 : 0);     // 2: the greater event speaks for it
 	if (by && !shot) { by->evaded = true; }
 	if (Can(PerkKind::DoubleCut)) { hero.twice = 3.f; }
 	if (perfect)

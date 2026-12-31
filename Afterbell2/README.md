@@ -34,6 +34,7 @@ Every action can be changed under **Pause > Controls**.
 | Roll | Left Alt, or dodge twice, or dodge while sprinting | B twice, or B while sprinting in a fight |
 | Light, heavy attack | Left mouse, F | RB, RT |
 | Guard, parry | Right mouse | LB |
+| Riposte | Light or heavy attack right after a parry | The same |
 | Spend a charge, awaken | E, Q | LT, LB + LT |
 | Element, choose one, second form | T, hold T, guard + T | LB + RT |
 | Spirit arts | 1 to 4 | D-pad |

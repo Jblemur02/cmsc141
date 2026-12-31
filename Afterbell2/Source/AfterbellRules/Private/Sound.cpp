@@ -481,6 +481,7 @@ std::vector<Item> MakeItems()
 	One("hurt", 0.45f, 0.85f, [](Mix1& m, int) { Tone(m, 0.f, 0.35f, 190.f, 62.f, 1.f, 0.08f); Hiss(m, 0.f, 0.2f, 1100.f, 380.f, 0.9f, 0.8f, 0, 0.035f); });
 	One("dodged", 0.5f, 0.6f, [](Mix1& m, int) { Hiss(m, 0.f, 0.34f, 900.f, 3800.f, 2.f, 1.f, 1); Tone(m, 0.05f, 0.4f, 880.f, 1318.f, 0.10f, 0.15f, 0.03f); });
 	One("dodge_perfect", 0.9f, 0.7f, [](Mix1& m, int) { Hiss(m, 0.f, 0.30f, 3600.f, 500.f, 2.f, 0.9f, 1); Modes(m, 0.04f, 1046.f, kGlass, 0.25f, 0.9f); });
+	One("riposte", 1.0f, 1.f, [](Mix1& m, int) { Hiss(m, 0.f, 0.16f, 5200.f, 900.f, 2.f, 0.9f, 1); Modes(m, 0.07f, 622.f, kBronze, 0.35f, 1.f); Tone(m, 0.08f, 0.22f, 150.f, 60.f, 0.9f, 0.01f); });
 	One("dodge_roll", 0.6f, 0.6f, [](Mix1& m, int) { Hiss(m, 0.f, 0.45f, 500.f, 1300.f, 1.3f, 0.8f, 1); Tone(m, 0.16f, 0.2f, 130.f, 70.f, 0.6f, 0.06f); });
 	One("kill", 1.4f, 0.8f, [](Mix1& m, int) { Hiss(m, 0.f, 0.9f, 2600.f, 500.f, 1.2f, 0.5f, 0, 0.25f); Modes(m, 0.f, 523.f, kBell, 0.22f, 0.25f); Tone(m, 0.f, 0.5f, 110.f, 45.f, 0.8f, 0.12f); Room(m, 0.6f, 1.8f); });
 	One("boss_down", 8.f, 0.97f, [](Mix1& m, int) { Tone(m, 0.f, 2.f, 80.f, 28.f, 1.2f, 0.6f); Modes(m, 0.1f, 73.4f, kBell, 0.6f, 1.2f); Hiss(m, 0.f, 3.f, 1800.f, 200.f, 0.8f, 0.4f, 0, 0.9f); Voices(m, 0.8f, 5.f, 146.8f, 0.5f); Voices(m, 0.8f, 5.f, 220.f, 0.35f); Room(m, 0.8f, 3.4f); });
@@ -759,10 +760,11 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::Block: return e.b == 3 ? H("block", 0.35f, 1.4f) : H("block", e.b ? 0.6f : 0.9f, e.b ? 1.15f : 1.f);
 	case Ev::Parry: return H("parry", 1.f, 1.f, true);
 	case Ev::GuardBreak: return H("guard_break");
-	case Ev::Dodged: return e.b ? Heard() : H("dodged", 0.8f, 1.f, true);
+	case Ev::Dodged: return e.b == 2 ? Heard() : H("dodged", 0.8f, 1.f, true);
 	case Ev::PerfectDodge: return H("dodge_perfect", 1.f, 1.f, true);
 	case Ev::Tumble: return H("dodge_roll", 0.8f, 1.f - 0.09f * static_cast<float>(e.b), true);
 	case Ev::Answer: return H("expose", 0.9f, 1.5f, true);
+	case Ev::Riposte: return H("riposte", 1.f, 1.f, true);
 	case Ev::Kill: return H("kill", 0.8f);
 	case Ev::BossDown: return H("boss_down", 1.f, 1.f, true);
 	case Ev::BossPhase: return H("phase", 1.f, 1.f, true);

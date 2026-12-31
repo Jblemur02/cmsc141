@@ -62,7 +62,8 @@ enum class Ev : uint8_t
 	Nock, Loose, Report, Stick, Load, Dry, Pick, Infuse,
 	Raise, Bound, Snap, Worked, Thaw, // a wall comes up, a thread ties and lets go, a mark answers, ice cracks (b 0) and melts (b 1)
 	Sign,                            // a weapon's own art: a is the weapon, b a Beat, see SignState.h
-	PerfectDodge, Tumble, Answer     // slipped at the last moment (at the place he left), a roll (b: how many before it), and the hit that pays it back
+	PerfectDodge, Tumble, Answer,    // slipped at the last moment (at the place he left), a roll (b: how many before it), and the hit that pays it back
+	Riposte                          // the answer to a parry has landed: a is the foe, b 1 when it died of it, v what it took
 };
 struct Event
 {
@@ -136,6 +137,7 @@ struct Fighter
 	float bare = 0.f, caged = 0.f, afloat = 0.f, keel = 0.f; // seconds with its shield thrown up, in a cage and on the water, and the height it was lifted from
 	Vec3 drift;                      // where the water carries it
 	float pinned = 0.f, dazed = 0.f, unarmed = 0.f; // seconds held in place, without sight of Ren, and without a weapon to use
+	float opened = 0.f;              // seconds it still stands open to a riposte
 	std::vector<uint64_t> hitBy;
 	bool Alive() const { return act != Act::Dead; }
 	bool IsBoss() const { return boss != Boss::Count; }
@@ -295,6 +297,8 @@ struct Hero
 	uint64_t answered = 0;           // the strike that did
 	float sinceStep = 9.f, sinceRoll = 9.f; // since a quick step began, and since a roll was over
 	int rolls = 0;                   // rolls just before this one, up to 2
+	int riposte = -1;                // the foe his riposte goes to, until the blow is over
+	bool paid = false;               // and whether it has landed
 	/** So far through a dodge that something else may begin. */
 	bool Past(float after) const { return (act == Act::Dodge && (t > after || loose)) || (act == Act::Roll && loose); }
 	Weapon ranged = Weapon::Count;   // the third slot
@@ -461,9 +465,12 @@ public:
 	/** Multiplier for host motion during hit stop. */
 	float MotionScale() const { return hitStop > 0.f ? 0.06f : 1.f; }
 	/** How fast time goes for this foe and all that belongs to him. Below 1 after a perfect dodge. Ren is never slowed. */
-	float Lag(const Fighter& f) const { return LagOf(f.IsBoss()); }
+	float Lag(const Fighter& f) const { return f.id == hero.riposte && !hero.paid ? 0.05f : LagOf(f.IsBoss()); }     // whoever a riposte is on its way to waits for it
 	float LagOf(bool guardian) const { return Lerp(1.f, Tune().lagPace, Smooth(0.f, 0.08f, guardian ? lagBoss : lag)); }
 	/** 1 just after a perfect dodge, 0 once everybody moves as usual. */
+	/** The foe that stands open to him, and for how long one like it does. */
+	const Fighter* OpenFoe() const;
+	float OpenSpan(const Fighter& f) const;
 	float LagLeft() const { return Clamp01(lag / std::max(Tune().lagTime, 0.01f)); }
 	float Now() const { return clock; }
 	int PickTarget(const Vec3& from, float yaw, float range, int skip = -1) const;
@@ -556,6 +563,12 @@ private:
 	void HeroStrikes(float t0, float t1);
 	void HeroDodge(const HeroInput& in);
 	// DuelDodge.cpp: the roll, and dodging at the last moment.
+	// DuelRiposte.cpp
+	void StandOpen(Fighter& f);
+	bool Lunge(const Fighter& f, Vec3& stand) const;
+	bool RiposteStart(const HeroInput& in);
+	float RiposteBite(const Fighter& f) const;
+	void Riposted(Fighter& f, float before);
 	void HeroRoll(const HeroInput& in, bool second);
 	void RollTick(float dt);
 	void LeaveShape();

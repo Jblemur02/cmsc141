@@ -169,6 +169,7 @@ void MarginHit(MeleeCall& c)
 	if (m.value < 1.f || c.foe->id != m.foe) { return; }
 	m.value = 0.f; m.foe = -1; m.count = 0;
 	if (!c.killed && SignCall::Movable(*c.foe)) { c.Trip(*c.foe, 0.9f); }      // as good as a parry: he had answered before the question
+	if (!c.killed) { c.foe->opened = c.duel.OpenSpan(*c.foe); }                // and so he stands open like one who was parried
 	c.Lift();
 	Done(c, c.at, c.foe);
 }

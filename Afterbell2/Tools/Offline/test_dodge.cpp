@@ -1,38 +1,10 @@
 // Getting out of the way: the dodge at the last moment, and the roll. First on the bench, one blow at a time, then in the whole game with the player's keys.
-#include "ab/Cast.h"
-#include "ab/Fx.h"
 #include "ab/Screens.h"
 #include "ab/Sound.h"
-#include "rig.h"
+#include "play.h"
 #include "type.h"
 using namespace ab;
-
-static std::string gJson;
-static float gStep = 1.f / 120.f;
-static double D(float v) { return static_cast<double>(v); }
-static Strike Round(float at, uint16_t flags = 0, float lasts = 0.05f) { Strike s; s.t0 = at; s.t1 = at + lasts; s.shape = Shape::Disc; s.reach = 1400.f; s.damage = 20.f; s.guard = 20.f; s.flags = flags; return s; }
-static Move Blow(std::vector<Strike> strikes, float total = 1.4f) { Move m; m.id = "test"; m.clip = Clip::SlashR; m.total = total; m.strikes = std::move(strikes); return m; }
-
-struct Ring : Bench
-{
-	uint32_t swings = 5000;
-	explicit Ring(std::initializer_list<Ability> have = {})
-	{
-		std::string err;
-		graph.Load(gJson, err); book.Bind(&graph);
-		for (const Ability a : have) { for (const int i : book.CheapestRoute(graph.NodeOf(a), 12).order) { book.Buy(i, 12, 1); } }
-		d.Reset(3); d.Bind(&book, &world); d.Rest();
-		in.lock = -1;
-	}
-	int Put(Foe k, float x, float y = 0.f) { const int id = d.AddFoe(k, {x, y, 0.f}, 180.f, 1); Fighter& f = *d.Find(id); f.aware = true; f.cool = 99.f; return id; }
-	/** The foe begins this blow now. */
-	void Swings(int id, const ab::Move& m) { Fighter& f = *d.Find(id); f.act = Act::Attack; f.mv = &m; f.t = 0.f; f.hold = m.total; f.serial = ++swings; f.cool = 99.f; }
-	void Go(float s) { Run(s, gStep); }
-	int N(Ev e) const { const auto i = seen.find(e); return i == seen.end() ? 0 : i->second; }
-	const Event* Last(Ev e) const { const Event* at = nullptr; for (const Event& x : log) { if (x.type == e) { at = &x; } } return at; }
-	void Step(const Vec3& way = {0.f, 1.f, 0.f}) { in.dodge = true; in.move = way; Tick(gStep); in.move = {}; }
-	void Roll(const Vec3& way = {0.f, 1.f, 0.f}) { in.roll = true; in.move = way; Tick(gStep); in.move = {}; }
-};
+using namespace bout;
 
 /** A blow that reaches everywhere lands `lead` seconds after the press. */
 static void Late(Ring& b, float lead, const Move& m, bool roll = false, Foe who = Foe::Watchman)
@@ -308,47 +280,6 @@ static void Figures()
 	}
 }
 
-struct Play : Rig
-{
-	Prefs prefs; Controls controls; Hands hands; Cast cast; Effects fx;
-	/** On an open, level stretch of road, looking along it. */
-	Play()
-	{
-		g.NewGame(); g.SkipIntro();
-		for (const Ability a : {Ability::ThreadStep}) { for (const int i : g.book.CheapestRoute(g.graph.NodeOf(a), 12).order) { g.book.Buy(i, 12, 1); } }
-		for (const std::vector<Vec3>& line : world.roads)
-		{
-			for (size_t i = 0; i + 1 < line.size(); ++i)
-			{
-				const Vec3 way = Norm(Flat(line[i + 1] - line[i])); const Vec3 a = OnLand(line[i].x / kM, line[i].y / kM); bool open = true;
-				for (int k = -8; k < 24 && open; ++k)
-				{
-					const Vec3 q = a + way * (100.f * static_cast<float>(k)); const float z = world.Ground(q + Vec3(0.f, 0.f, 110.f), 220.f);
-					open = z > -1e8f && std::fabs(z - a.z) < 45.f && world.Free({q.x, q.y, z + 30.f}, 70.f, 150.f);
-				}
-				if (!open) { continue; }
-				Teleport(a, DirYaw(way)); g.duel.ClearFoes(); for (int k = 0; k < 20; ++k) { Tick(); }
-				if (!g.duel.foes.empty()) { continue; }
-				g.lens.yaw = DirYaw(way); return;
-			}
-		}
-		CHECKM(false, "no open road");
-	}
-	int Quads() { fx.Build(g.lens.eye, {0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}, g); size_t n = 0; for (const auto& q : fx.quads) { n += q.size(); } return static_cast<int>(n / 4); }
-	/** One frame with these keys down, through the player's own settings. */
-	void Keys(std::initializer_list<Bind> down, float ahead = 1.f)
-	{
-		for (bool& b : hands.down) { b = false; }
-		for (bool& b : hands.hit) { b = false; }
-		for (const Bind k : down) { hands.down[static_cast<int>(k)] = hands.hit[static_cast<int>(k)] = true; }
-		hands.moveY = ahead;
-		if (g.TimeScale() <= 0.f) { return; }
-		const Pad p = controls.Read(1.f / 60.f, hands, g, prefs);
-		Tick(p);
-	}
-	int Foe1(float ahead, float aside) { const int id = d.AddFoe(Foe::Watchman, g.stride.pos + YawDir(g.lens.yaw) * ahead + YawRight(g.lens.yaw) * aside, g.lens.yaw + 180.f, 1); Fighter& f = *d.Find(id); f.aware = true; f.cool = 99.f; return id; }
-};
-
 static void Whole()
 {
 	{ // The key has a default of its own and reaches him through the settings.
@@ -409,7 +340,7 @@ static void Whole()
 		CHECK(shown);
 	}
 	{ // Each has a sound of its own, and the plain one is silent under the perfect one.
-		Duel d; const Heard plain = Hear(Event{Ev::Dodged, {}, {}, 1, 0, 0.f, ""}, d), under = Hear(Event{Ev::Dodged, {}, {}, 1, 1, 0.f, ""}, d), perfect = Hear(Event{Ev::PerfectDodge, {}, {}, 1, 0, 0.8f, ""}, d), roll = Hear(Event{Ev::Tumble, {}, {}, 0, 0, 0.f, ""}, d);
+		Duel d; const Heard plain = Hear(Event{Ev::Dodged, {}, {}, 1, 0, 0.f, ""}, d), under = Hear(Event{Ev::Dodged, {}, {}, 1, 2, 0.f, ""}, d), perfect = Hear(Event{Ev::PerfectDodge, {}, {}, 1, 0, 0.8f, ""}, d), roll = Hear(Event{Ev::Tumble, {}, {}, 0, 0, 0.f, ""}, d);
 		CHECK(plain.sound == FindSound("dodged") && plain.sound >= 0 && under.sound < 0); CHECK(perfect.sound >= 0 && perfect.sound == FindSound("dodge_perfect")); CHECK(roll.sound >= 0 && roll.sound == FindSound("dodge_roll"));
 		CHECK(Hear(Event{Ev::Answer, {}, {}, 1, 0, 0.f, ""}, d).sound >= 0);
 	}

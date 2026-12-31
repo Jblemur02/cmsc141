@@ -184,6 +184,10 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 		case Ev::Hit: Sparks(e.pos.z > g.stride.pos.z + 60.f ? e.pos : mid, e.dir, e.b ? 26 : 16, kSpark, 900.f, 5.f); break;
 		case Ev::HeroHit: Sparks(e.pos, e.dir, 18, kDanger, 620.f, 6.f); break;
 		case Ev::Block: Sparks(e.pos.z > g.stride.pos.z + 60.f ? e.pos : mid, -e.dir, 12, {6.f, 5.f, 3.8f, 1.f}, 700.f, 4.f); break;
+		case Ev::Riposte:
+			Sparks(e.pos, e.dir, 70, kGold, 1700.f, 8.f); Sparks(e.pos, -e.dir, 16, kSpark, 700.f, 5.f); Hoop(e.pos, 18.f, 260.f, 0.34f, 20.f, kGold, e.dir); Hoop(e.pos, 8.f, 120.f, 0.20f, 10.f, kSpark, e.dir);
+			if (!softFlash) { Mote m; m.p = e.pos; m.life = 0.14f; m.size = 130.f; m.c = {7.f, 4.6f, 1.6f, 1.f}; motes.push_back(m); }
+			break;
 		case Ev::Parry:
 			Sparks(e.pos, -e.dir, 40, {8.f, 8.5f, 8.f, 1.f}, 1250.f, 5.f);
 			Hoop(e.pos, 10.f, 150.f, 0.26f, 10.f, kEcho, e.dir);
@@ -198,7 +202,7 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 			if (static_cast<Cue>(e.b) == Cue::LowBell || static_cast<Cue>(e.b) == Cue::Chant || static_cast<Cue>(e.b) == Cue::Inhale) { Hoop(e.pos, 140.f, 30.f, std::max(e.v * 0.8f, 0.3f), 7.f, kGold, up); }
 			else if (e.a >= 0) { Sparks(e.pos, up, 5, {4.f, 3.6f, 2.8f, 1.f}, 180.f, 4.f); }
 			break;
-		case Ev::Dodged: if (e.b) { break; } Puff(e.pos + up * 20.f, 3, 26.f, kDust, 200.f); Hoop(mid, 30.f, 90.f, 0.2f, 5.f, kEcho, e.dir); break;
+		case Ev::Dodged: if (e.b == 2) { break; } Puff(e.pos + up * 20.f, 3, 26.f, kDust, 200.f); Hoop(mid, 30.f, 90.f, 0.2f, 5.f, kEcho, e.dir); break;
 		case Ev::PerfectDodge:
 			// A ring runs out from the place where he stood, and one closes on him.
 			Hoop(e.pos + up * 5.f, 30.f, 460.f, 0.55f, 22.f, kEcho); Hoop(g.stride.pos + up * 100.f, 170.f, 40.f, 0.24f, 6.f, kEcho, up); Hoop(mid, 26.f, 120.f, 0.30f, 9.f, kIce, e.dir);
@@ -493,6 +497,14 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 	const Vec3 lift(0.f, 0.f, 7.f), flat(0.f, 0.f, 1.f);
 
 	// Cues first: they must never be the ones cut when a sheet is full.
+	if (const Fighter* f = g.duel.OpenFoe())
+	{
+		// A glint over the chest of the one who stands open. It shrinks as his moment runs out.
+		const float left = Clamp01(f->opened / g.duel.OpenSpan(*f)), beat = 0.85f + 0.15f * std::sin(clock * 26.f), k = (softFlash ? 0.5f : 1.f) * beat, tall = f->height * 0.62f;
+		const Vec3 at = f->pos + Vec3(0.f, 0.f, tall) + Norm(eye - f->pos - Vec3(0.f, 0.f, tall)) * (f->radius + 12.f), span = (right + up) * (tall * (0.22f + 0.30f * left)), across = (right - up) * (tall * (0.22f + 0.30f * left));
+		Dot3(Sheet::Glow, at, tall * (0.24f + 0.16f * left) * beat, {kGold.r * k, kGold.g * k, kGold.b * k, 1.f}, right, up);
+		Line(at - span, at + span, 3.2f, {kGold.r * k, kGold.g * k, kGold.b * k, 1.f}, eye); Line(at - across, at + across, 3.2f, {kGold.r * k, kGold.g * k, kGold.b * k, 1.f}, eye);
+	}
 	for (const Fighter& f : g.duel.foes)
 	{
 		if (f.act != Act::Attack || !f.mv || f.hidden) { continue; }
