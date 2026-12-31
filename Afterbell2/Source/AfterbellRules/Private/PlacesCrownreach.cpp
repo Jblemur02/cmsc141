@@ -50,9 +50,9 @@ void PlacesCrownreach(World& w)
 	Lay("seal-chalk", "Hand him the chalk", OnLand(3.4f, -65.4f, 0.56f), "bowl", 170.f);
 	Lay("seal-gouge", "Hand him the gouge", OnLand(3.4f, -63.9f, 0.56f), "bundle", 170.f);
 	Lay("seal-needle", "Hand him the needle", OnLand(3.4f, -62.4f, 0.56f), "box", 170.f);
-	s.Put(Piece::Crate, 6.6f, -58.8f, 10.f, 0.f, 0.5f, bench);
+	s.Put(Piece::Crate, 6.6f, -58.8f, 10.f, 0.f, 0.4f, bench);
 	s.Put(Piece::LampLit, 7.4f, -57.6f, 0.f, 0.f, 0.45f, bench);
-	s.Discovery("note-childs-seal", "A child's seal on a cushion", OnLand(6.6f, -58.8f, 0.52f), "Four strokes, cut for a child, never fetched. Every morning three of them have gone smooth again. The fourth has a mistake in it, and stays.");
+	s.Discovery("note-childs-seal", "A child's seal on a cushion", OnLand(6.6f, -58.8f, 0.4f), "Four strokes, cut for a child, never fetched. Every morning three of them have gone smooth again. The fourth has a mistake in it, and stays.");
 	// Doors that nobody is supposed to live behind: two in the lane south of the market street, and the tea house.
 	Lay("false-seal-1", "Read the seal on the door", OnLand(-40.6f, -46.5f), "notice");
 	Lay("false-seal-2", "Read the seal on the door", OnLand(-40.6f, 12.3f), "notice");

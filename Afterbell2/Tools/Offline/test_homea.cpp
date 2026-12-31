@@ -99,7 +99,9 @@ struct Shore : Chapter
 		CHECKM(Dies() && !g.trial.On() && g.quests.Active(quest) && Got(quest) == got, "%s: a lost fight costs him something", id);
 		CHECKM(Crash() && g.quests.Active(quest) && Got(quest) == got && !g.prog.Owns(w), "%s: after a crash it is not where it was", id);
 		if (way) { way(); }
-		CHECKM(Play(quest), "%s stays where it is: '%s'", id, g.quests.Line(quest).c_str());
+		const bool played = Play(quest);
+		if (!played && g.quests.State(quest)) { for (const std::string& t : first.targets) { std::printf("  %s %s\n", t.c_str(), g.quests.State(quest)->got.count(t) ? "has been seen to" : "is still to do"); } }
+		CHECKM(played, "%s stays where it is: '%s'", id, g.quests.Line(quest).c_str());
 		for (int again = 0; again < 2; ++again) { CHECKM(g.quests.Done(quest) && g.prog.Owns(w), "%s: %s is not his", id, GetWeapon(w).name); CHECK(Reload()); }
 		if (!after.empty()) { CHECKM(Speaks(def->giver, after), "%s: %s has nothing to say about it", id, def->giver.c_str()); }
 		if (paper || loose) { for (const std::string& t : first.targets) { CHECKM(!Shown(t), "%s: %s is still there", id, t.c_str()); } }
@@ -332,6 +334,9 @@ void Lead(Shore& r)
 	CHECKM(r.Climb(OnLand(-1312.f, 249.f), r.Of("sounding-lead-want-1").pos, 60.f), "nobody gets up the tower: %.0f %.0f %.0f", r.g.stride.pos.x / 100, r.g.stride.pos.y / 100, r.g.stride.pos.z / 100);
 	r.Earn("sounding-lead", Weapon::SoundingLead, "The sea is tidying", [&r]
 	{
+		// The chain is taken from those who have it, after a fight.
+		for (const Encounter& e : r.world.encounters) { if (e.id == "chain-men") { r.Near(e.pos, e.radius + 300.f); CHECK(r.Stand(e.pos, 90.f, [&] { return r.g.prog.cleared.count(e.id) > 0; })); } }
+		CHECK(r.Touch("sounding-lead-want-2", Verb::Use)); r.Run(0.3f);
 		// The sand lies under water for half of the time, and says so.
 		while (!r.g.tideHigh || r.g.tideLeft < 10.f) { r.Tick(); }
 		r.Near(r.Of("sounding-lead-want-3").pos, 130.f); r.Run(0.3f); CHECKM(r.g.prompt.verb != Verb::Use, "%s", "he digs under water");

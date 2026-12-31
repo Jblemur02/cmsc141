@@ -79,6 +79,8 @@ City Look(Rig& r)
 		CHECKM(r.Touch(id, Verb::Talk), "%s does not talk", id);
 		for (size_t i = at; i < r.said.size(); ++i) { if (r.said[i].kind == NoteKind::Talk && !c.line.count(id)) { c.name[id] = r.said[i].a; c.line[id] = r.said[i].b; } }
 	}
+	// The first word is about the tin sparrows on the roofs, and only after it does the stall open.
+	CHECK(r.Touch("fruit-seller", Verb::Talk)); r.Tick();
 	for (const Thing& t : r.world.things)
 	{
 		if (t.region != Region::Crownreach || t.kind != ThingKind::Resident || t.look >= 20 || t.id.rfind("crowd-", 0) != 0 || c.crowd.size() > 12) { continue; }
