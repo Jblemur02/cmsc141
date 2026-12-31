@@ -61,7 +61,7 @@ void PlacesBasalt(World& w)
 	s.PutAt(Piece::Sacks, s.On(-1034.6f, 4425.4f), 30.f, {1.f, 1.f, 1.f}, LayerOf(kHere, 5)); s.PutAt(Piece::CrateStack, s.On(-1005.6f, 4616.f), 20.f, {1.f, 1.f, 1.f}, LayerOf(kHere, 0));
 	// Pay day: every door of the street has a lamp, and somebody has lit the brazier in the road.
 	for (const float x : {-1012.f, -1024.6f, -1037.f, -1049.4f, -1062.f, -1074.f}) { s.PutAt(Piece::LampLit, s.On(x, 4414.8f), 0.f, {0.62f, 0.62f, 0.62f}, LayerOf(kHere, 6)); }
-	s.PutAt(Piece::BrazierLit, s.On(-1027.f, 4415.6f), 0.f, {1.f, 1.f, 1.f}, LayerOf(kHere, 6)); s.PutAt(Piece::Crate, s.On(-1036.f, 4616.8f), 14.f, {0.8f, 0.8f, 0.7f}, LayerOf(kHere, 0));
+	s.PutAt(Piece::BrazierLit, s.On(-1028.4f, 4420.6f), 0.f, {1.f, 1.f, 1.f}, LayerOf(kHere, 6)); s.PutAt(Piece::Crate, s.On(-1036.f, 4616.8f), 14.f, {0.8f, 0.8f, 0.7f}, LayerOf(kHere, 0));
 	// Where the mended lift comes down there is a stone that hangs in a frame.
 	{
 		Fieldwork p(w, -1004.f, 4587.6f, 0.f, 4.f);
@@ -97,7 +97,7 @@ void PlacesBasalt(World& w)
 	s.PutAt(Piece::CrateStack, s.On(-1270.f, 4476.f), 30.f); s.PutAt(Piece::Tent, s.On(-1274.f, 4466.f), 0.f, {0.6f, 0.6f, 0.6f});
 	s.Person("rim-smith", "Imke, smith of the rim", s.On(-1050.f, 4400.f), 3, "I shoe mules, winches and quarrymen.").yaw = 200.f;
 	s.PutAt(Piece::Furnace, s.On(-1052.6f, 4402.f), 20.f, {0.4f, 0.4f, 0.4f}); s.PutAt(Piece::BrazierLit, s.On(-1053.f, 4398.f), 0.f, {0.7f, 0.7f, 0.7f}); s.PutAt(Piece::Armory, s.On(-1048.4f, 4395.4f), 90.f, {0.7f, 0.7f, 0.7f});
-	s.Fight("strap-thieves", "The harness thieves", -790.f, 4474.f, {Foe::Watchman, Foe::Slinger, Foe::Hound}, 11.f);
+	s.Fight("strap-thieves", "The harness thieves", -800.f, 4470.f, {Foe::Watchman, Foe::Slinger, Foe::Hound}, 11.f);
 	s.PutAt(Piece::CoveredCart, s.On(-796.f, 4468.f), 60.f); s.PutAt(Piece::BrazierLit, s.On(-788.f, 4469.f), 0.f, {0.7f, 0.7f, 0.7f});
 	s.PutAt(Piece::Rock, s.On(-604.4f, 4919.4f), 10.f, {1.5f, 1.5f, 1.6f}); s.PutAt(Piece::Rock, s.On(-605.f, 4924.6f), 80.f, {1.2f, 1.2f, 1.f});
 	// Where ropes are tested: two scaffolds with a coin on a line in front of each, and four on posts.

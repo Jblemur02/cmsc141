@@ -76,7 +76,7 @@ void PlacesStillwater(World& w)
 	s.PutAt(Piece::WindChimes, s.On(-164.f, 5470.6f), 0.f, {0.6f, 0.6f, 0.6f}, LayerOf(kHere, 6)); s.PutAt(Piece::LampLit, s.On(-164.f, 5483.6f), 0.f, {0.5f, 0.5f, 0.5f}, LayerOf(kHere, 6));
 	Wanted(w, "wet-coin", "a wet coin", s.On(-165.f, 5479.6f), 0.f, "coin");
 	Clear(-108.f, 5480.f, 6.f); s.PutAt(Piece::LakeLamp, Vec3(-108.f, 5480.f, kLake) * kM, 0.f);
-	Wanted(w, "deep-place", "the deep place under the lamp", Vec3(-109.4f, 5480.f, kLake) * kM, 0.f, "table", 420.f);
+	Wanted(w, "deep-place", "the deep place under the lamp", Vec3(-108.42f, 5480.f, kLake + 0.26f) * kM, 0.f, "table", 420.f);
 	Wanted(w, "wet-1", "Wet footprints on dry boards", s.On(-149.f, 5486.f), 200.f, "tracks"); Wanted(w, "wet-2", "The same feet, going uphill", s.On(-168.f, 5500.f), 230.f, "tracks"); Wanted(w, "wet-3", "A puddle behind the last house", s.On(-192.f, 5520.f), 220.f, "tracks"); Wanted(w, "wet-4", "Feet, and now they are in a hurry", s.On(-224.f, 5545.f), 230.f, "tracks");
 	s.Fight("fare-returners", "Those who put the fares back", -252.f, 5562.f, {Foe::Watchman, Foe::Veiled, Foe::Slinger}, 13.f);
 	s.PutAt(Piece::CrateStack, s.On(-258.f, 5566.f), 20.f); s.PutAt(Piece::Lamp, s.On(-255.f, 5569.f), 0.f, {0.6f, 0.6f, 0.6f});
@@ -101,7 +101,7 @@ void PlacesStillwater(World& w)
 	s.PutAt(Piece::BrazierLit, s.On(-332.f, 5496.f), 0.f); s.PutAt(Piece::Pots, s.On(-334.f, 5489.f), 0.f, {0.5f, 0.5f, 0.5f});
 	s.PutAt(Piece::WindChimes, s.On(-301.f, 5454.4f), 0.f); s.PutAt(Piece::Torch, s.On(-297.f, 5454.f), 0.f);
 	// A row of poles along the shore, each with a coin on it, for somebody who watches and says nothing.
-	s.Person("bell-watch", "Zelda, watches the bell", s.On(-168.4f, 5494.f), 0, "I saw it. I always see it. Nobody ever asks.").yaw = 0.f;
+	s.Person("bell-watch", "Zilla, watches the bell", s.On(-168.4f, 5494.f), 0, "I saw it. I always see it. Nobody ever asks.").yaw = 0.f;
 	for (const Vec2& p : {Vec2{-140.f, 5484.f}, Vec2{-137.f, 5488.f}, Vec2{-139.f, 5493.f}, Vec2{-141.f, 5498.f}, Vec2{-142.f, 5479.f}}) { s.PutAt(Piece::Crate, s.On(p.x, p.y), 0.f, {0.14f, 0.14f, 5.6f}); }
 }
 } // namespace ab

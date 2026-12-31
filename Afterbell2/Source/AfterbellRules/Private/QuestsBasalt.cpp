@@ -158,7 +158,7 @@ void Found_(QuestLog& q, const World& w)
 
 	q.folk.Ask("stone-heart", {"You stand about a lot under loose stone. I could make you something to kneel behind.", "Bring me a slab of the bed rock out of the pit, a drum hoop off the middle ledge, and the harness that was stolen from my mules.", "The thieves sit by the rim road, on the way to the bell. They have not got a mule. I do not know what they want with it."});
 	Commission(q, w, "stone-heart", kHere, Weapon::StoneHeart, "Something to Kneel Behind", "rim-smith",
-		{{"a slab of bed rock", OnLand(-1066.f, 4644.f), "dig"}, {"a drum hoop", OnLand(-989.4f, 4539.f), "climb"}, {"the mule harness", OnLand(-789.f, 4477.f), "guarded:strap-thieves"}},
+		{{"a slab of bed rock", OnLand(-1066.f, 4644.f), "dig"}, {"a drum hoop", OnLand(-989.f, 4541.4f), "climb"}, {"the mule harness", OnLand(-800.f, 4473.f), "guarded:strap-thieves"}},
 		"Slab, hoop, straps. It weighs what a mule weighs. Do not carry it, let it stand, and stand behind it.");
 	q.folk.Say("rim-smith", "done:stone-heart", {"Kneel behind it. I have hit it with everything I own.", "The mules send their regards. They have no harness, and they are bearing it well."});
 	q.folk.Say("rim-smith", "chose:last-timber=pay", {"Paid, all forty. They all want new heels at once. Nobody has walked anywhere for a year, and now they are off to the shop."});

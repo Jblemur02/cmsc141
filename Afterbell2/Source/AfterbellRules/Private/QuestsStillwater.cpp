@@ -73,7 +73,7 @@ void WhoPaid(QuestLog& q)
 	f.Say("queue-child", "chose:queue=call", {"I fold a boat for every number she calls. I have to fold slowly now or I get ahead of her.", "When I am called I shall be a hundred and eleven. I shall want a seat by the window."});
 	f.Say("queue-child", "", {"I was seven when I got it. I fold faster now.", "There is a grown-up in front of me who talks to his shoe."});
 	f.Stand("queue-child", "chose:queue=tell", OnLand(472.4f, 5247.f), 200.f, OnLand(466.4f, 5233.f));
-	f.Say("queue-mason", "active:who-paid chose:queue=tell", {"So. Then I could be home by Thursday. I have been saying Thursday to myself since she rang. Which is it today?"});
+	f.Say("queue-mason", "active:who-paid chose:queue=tell", {"So. Then I could be home by Thursday. I have been saying Thursday to myself since the bell. What day is it today?"});
 	f.Say("queue-mason", "chose:queue=tell", {"Four years. Ilka is nine. I asked her to stop a moment so that I could look, and she said: Papa, you are holding up the road.", "I stand in the door and let people through. It wears off, Berta says. Like dust."});
 	f.Say("queue-mason", "chose:queue=call", {"I have written home that we have moved up. I have written that it is warm. Then I did not know what else to write, so I drew the soup.", "I do the bread for the whole bench now. Straight slices. They clap."});
 	f.Say("queue-mason", "", {"I cut stone. Here there is nothing to cut. I cut my bread very straight.", "I have a girl in the Basalt March. She was five when I sat down here. I hear that the K is giving her trouble."});
