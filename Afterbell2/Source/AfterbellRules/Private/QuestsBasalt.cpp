@@ -1,4 +1,4 @@
-#include "QuestKit.h"
+#include "SourceKit.h"
 
 // The Basalt March: "Two Hands' Width", its errands and its people. What stands for it in the world is in PlacesBasalt.cpp.
 namespace ab
@@ -146,6 +146,49 @@ void NewestName(QuestLog& q)
 	f.Ask("note-basalt-anvil", {"Every quarryman cuts his name here on his last day. The newest says ILKA. The K looks the wrong way. Below it a second line: CAME BACK."}, "done:newest-name");
 }
 
+/** The five weapons of the march that are found and not told: a notice, a smith, two signs, six coins and a hill of columns. */
+void Found_(QuestLog& q, const World& w)
+{
+	Bounty(q, w, "black-glass", kHere, Weapon::BlackGlass, "The Glazier",
+		"Wanted: Brun the Glazier. Breaks windows by night, mends them by day, at double. Eleven houses. Gone west by the ramp road. Mind your boots.",
+		OnLand(-1005.6f, 4412.f), {{OnLand(-1096.f, 4400.6f), "Black splinters, laid across the road in a neat row. Whoever steps on them is heard. The row bends off to the south, where the ramp road forks."},
+			{OnLand(-1180.f, 4414.f), "A whole pane, leaning on a stone, with the price scratched into it. It has been wiped this morning. The boots go down the slope to the south-east."}},
+		"glass-cutter", "Careful. That was a good pane. And that was also a good pane.");
+	q.defs.back().thanks = "Sixteen windows in Rimside are whole again. They pay in what he left: his offcuts, with handles.";
+
+	q.folk.Ask("stone-heart", {"You stand about a lot under loose stone. I could make you something to kneel behind.", "Bring me a slab of the bed rock out of the pit, a drum hoop off the middle ledge, and the harness that was stolen from my mules.", "The thieves sit by the rim road, on the way to the bell. They have not got a mule. I do not know what they want with it."});
+	Commission(q, w, "stone-heart", kHere, Weapon::StoneHeart, "Something to Kneel Behind", "rim-smith",
+		{{"a slab of bed rock", OnLand(-1066.f, 4644.f), "dig"}, {"a drum hoop", OnLand(-989.4f, 4539.f), "climb"}, {"the mule harness", OnLand(-789.f, 4477.f), "guarded:strap-thieves"}},
+		"Slab, hoop, straps. It weighs what a mule weighs. Do not carry it, let it stand, and stand behind it.");
+	q.folk.Say("rim-smith", "done:stone-heart", {"Kneel behind it. I have hit it with everything I own.", "The mules send their regards. They have no harness, and they are bearing it well."});
+	q.folk.Say("rim-smith", "chose:last-timber=pay", {"Paid, all forty. They all want new heels at once. Nobody has walked anywhere for a year, and now they are off to the shop."});
+	q.folk.Say("rim-smith", "chose:last-timber=goods", {"The crew brings me old nails to straighten, and they pay in turns at the bellows. I have never had so much wind."});
+	q.folk.Say("rim-smith", "", {"I shoe mules, winches and quarrymen. The mules hold still.", "Everything here is cut to two hands. I have small hands. I charge the same."});
+
+	Cache(q, w, "fault-reader", kHere, Weapon::FaultReader, "Where It Hums",
+		{{OnLand(-806.f, 5008.f), "Two prongs and a handle, scratched into a stone where the roads fork. The longer prong points north, toward the edge of the fault."},
+			{OnLand(-702.f, 4930.f), "The fork again. Under it: EAR TO THE GROUND. IT HUMS WHERE IT IS HOLLOW. The long prong points on along the edge, to two stones on the lip."}},
+		OnLand(-606.f, 4922.f), "still");
+	q.defs.back().thanks = "Somebody has wrapped it in a sock, so that it should not talk to itself.";
+
+	const auto Post = [](float x, float y) { return OnLand(x, y, 2.75f); };
+	Marksman(q, w, "high-tension", kHere, Weapon::HighTension, "Six Coins on a Line", "rope-tester", OnLand(-920.f, 4396.f),
+		{{Post(-901.f, 4383.f), {}, 0.f, 0}, {Post(-893.f, 4388.f), {}, 0.f, 0}, {Post(-895.f, 4403.f), {}, 0.f, 0}, {Post(-904.f, 4417.f), {}, 0.f, 0},
+			{OnLand(-898.6f, 4396.f, 3.6f), Vec3(0.f, 0.f, 200.f), 5.f, 0}, {OnLand(-902.6f, 4409.f, 3.6f), Vec3(0.f, 0.f, 200.f), 6.f, 0}},
+		55.f, "wind");
+	q.folk.Ask("high-tension", {"Four coins on posts. Two on a line, and those go up and down like the cars.", "If you can hit what rides on a rope, in this wind, then you may have what holds one still. It bites into the rope and does not let go."});
+	q.folk.Say("rope-tester", "done:high-tension", {"It held. I have written it down. I write down very few people."});
+	q.folk.Say("rope-tester", "done:two-hands", {"Jonna's splice has carried nine tons since Tuesday. I have hung one more hen on it every day. The hens are getting used to it."});
+	q.folk.Say("rope-tester", "", {"It holds or it does not. I write down which.", "The one that parted was mine. I had written: holds. I go over that page a good deal."});
+
+	RegionTrial(q, w, "column-break", kHere, Weapon::ColumnBreak, "Two Hundred and Eleven", "column-counter", TrialKind::Climb,
+		{OnLand(-700.f, 4478.f), OnLand(-680.f, 4478.f), OnLand(-668.f, 4484.f), OnLand(-650.f, 4490.f), OnLand(-626.f, 4478.f), OnLand(-608.f, 4460.f), OnLand(-596.f, 4442.f)}, "", 110.f);
+	q.folk.Ask("column-break", {"I count the columns from down here. From up there you could check me. I am not allowed up there, I am ten.", "There are six flags. My grandfather went past all of them while his soup was hot, with the big hammer on his back. You may have the hammer. It is in the way."});
+	q.folk.Say("column-counter", "done:column-break", {"And? Two hundred and eleven? You did not count. Nobody ever counts."});
+	q.folk.Say("column-counter", "done:newest-name", {"Ilka says that she has been to the lake. She has been to the last road stone. I counted."});
+	q.folk.Say("column-counter", "", {"Two hundred and eleven. Or I have counted that one twice.", "They have six sides, all of them. One has five. I am not telling anybody which."});
+}
+
 /** What everybody in the march says about it. The special ones come first. */
 void Talk(QuestLog& q)
 {
@@ -169,9 +212,10 @@ void Talk(QuestLog& q)
 }
 } // namespace
 
-void QuestsBasalt(QuestLog& q, const World&)
+void QuestsBasalt(QuestLog& q, const World& w)
 {
 	TwoHands(q); LastShift(q); NewestName(q);
+	Found_(q, w);
 	Talk(q);
 }
 } // namespace ab

@@ -311,8 +311,35 @@ void Rafts(East& r)
 	int n = 0; for (const WorkMark& m : r.world.marks) { if (m.kind == MarkKind::Raft && (m.id == "raft-strand" || m.id == "raft-callers")) { ++n; CHECKM(World::WaterAt(m.pos.x, m.pos.y) < m.pos.z + 40.f && World::WaterAt(m.goal.x, m.goal.y) > World::Height(m.goal.x, m.goal.y) + 150.f, "%s lies in the wet or goes nowhere", m.id.c_str()); } }
 	CHECKM(n == 2, "%d rafts", n);
 }
-void SourcesBasalt(East&) {}
-void SourcesLake(East&) {}
+
+/** Every weapon of a region that is not told but found: begun, lost and loaded in the middle, won, and still his after that. */
+void Finds(East& r, Region here, size_t count, const char* fire)
+{
+	Game& g = r.g;
+	r.Fresh(r.Of(fire) + Vec3(300.f, 0.f, 0.f));
+	std::vector<std::string> ids; for (const SourceDef& s : g.quests.sources) { if (s.region == here) { ids.push_back(s.id); } }
+	CHECKM(ids.size() == count, "%zu ways to a weapon here", ids.size());
+	for (const std::string& id : ids)
+	{
+		const SourceDef* s = nullptr; for (const SourceDef& k : g.quests.sources) { if (k.id == id) { s = &k; } }
+		const QuestDef& d = *g.quests.Def(id); const std::string first = d.steps[0].id; const float t0 = r.time;
+		CHECKM(!g.prog.Owns(s->prize) && !g.quests.State(id), "%s: he has it already", id.c_str());
+		// Whoever finds a sign or a box needs nobody to send him.
+		if (s->kind == Found::Cache) { r.Touch(d.steps[0].targets[0], Verb::Use); r.Run(0.3f); } else { r.Play(id, first); }
+		CHECKM(r.At(id) == first, "%s: it does not begin", id.c_str());
+		int had = r.Got(id);
+		if (s->kind != Found::Marksman && s->kind != Found::Trial && had == 0) { r.Touch(d.steps[0].targets[0], Verb::Use); r.Run(0.3f); had = r.Got(id); CHECKM(had == 1, "%s: the first thing counts as %d", id.c_str(), had); }
+		if (!s->stone.empty()) { CHECKM(r.Touch(s->stone, Verb::Trial) && g.trial.source == id, "%s: the stone does not begin it", id.c_str()); r.Run(2.f); }
+		r.Lost(id.c_str(), had);
+		CHECKM(r.Play(id) && g.prog.Owns(s->prize), "%s: %s is not his", id.c_str(), GetWeapon(s->prize).name);
+		CHECKM(r.Reload() && g.prog.Owns(s->prize) && g.quests.Done(id), "%s: a reload takes it away", id.c_str());
+		std::printf("  %s: %s after %.0f s\n", id.c_str(), GetWeapon(s->prize).name, r.time - t0);
+	}
+	// Everybody who gave him something has a word about it.
+	for (const std::string& id : ids) { const QuestDef& d = *g.quests.Def(id); const Thing* by = d.giver.empty() ? nullptr : r.world.FindThing(d.giver); if (by && by->kind == ThingKind::Resident) { CHECKM(!r.Says(d.giver).empty(), "%s has nothing to say", d.giver.c_str()); } }
+}
+void SourcesBasalt(East& r) { Finds(r, kMarch, 5, "shrine-basalt"); }
+void SourcesLake(East& r) { Finds(r, kReach, 4, "shrine-stillwater"); }
 } // namespace
 
 int main(int argc, char** argv)

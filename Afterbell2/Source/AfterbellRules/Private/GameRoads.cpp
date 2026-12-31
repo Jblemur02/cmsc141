@@ -56,7 +56,8 @@ const char* Heading(const Vec3& d)
 
 const char* OmenText(Omen o) { return o < Omen::Count ? kOmens[static_cast<int>(o)] : ""; }
 
-const char* Game::HunterName(Region r) const { return kNamed[static_cast<size_t>(r) % kNames].name; }
+const char* HunterOf(Region r) { return kNamed[static_cast<size_t>(r) % kNames].name; }
+const char* Game::HunterName(Region r) const { return HunterOf(r); }
 bool Game::HunterAlive(Region r) const { return !prog.hunted.count(std::string(GetRegion(r).id) + "-hunter"); }
 bool Game::ClueShown(const Traffic::Clue& c) const { return HunterAlive(c.region) && !prog.hunted.count(c.id); }
 bool Game::Owes(int party) const { return (roads.parties[static_cast<size_t>(party)].told & kThanks) != 0u; }
@@ -411,6 +412,7 @@ void Game::March(size_t i, float dt)
 		Say(NoteKind::Title, HunterName(p.region), "Dead. The land is a little wider now.");
 		Say(NoteKind::Reward, "A hunter's hoard", piece + "320 silver, " + std::to_string(scrap) + " salvage, " + (piece.empty() ? "4" : "2") + " ingots.");
 		GiveXp(400, "");
+		quests.Tidy();
 		wantSave = true;
 	}
 	if (foes > 0 && up == 0 && p.duty != Duty::Gone && p.alarm <= 0.f)

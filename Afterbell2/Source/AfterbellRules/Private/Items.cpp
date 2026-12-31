@@ -25,6 +25,9 @@ const std::vector<ItemPart>& ItemOf(const std::string& look)
 		{"coil", {{Piece::Barrel, {}, {}, {0.7f, 0.7f, 0.16f}}, {Piece::Barrel, {0.f, 0.f, 15.f}, {}, {0.6f, 0.6f, 0.12f}}}},
 		{"timber", {{Piece::BeamPole, {0.f, -96.f, 8.f}, {0.f, 90.f, 0.f}, {0.6f, 1.3f, 1.3f}}}},
 		{"coin", {{Piece::FareCoin, {0.f, 0.f, 6.f}, {82.f, 0.f, 0.f}, {1.f, 0.7f, 0.7f}}}},
+		{"scratch", {{Piece::LooseSlab, {0.f, 0.f, 5.f}, {0.f, 20.f, 0.f}, {0.34f, 0.34f, 0.6f}}, {Piece::FareCoin, {4.f, 0.f, 12.f}, {90.f, 0.f, 0.f}, {0.5f, 0.5f, 0.5f}}}},
+		{"mound", {{Piece::Gravel, {0.f, 0.f, 6.f}, {}, {0.7f, 0.7f, 4.f}}, {Piece::LooseSlab, {-46.f, 12.f, 22.f}, {68.f, 0.f, 0.f}, {0.18f, 0.3f, 0.5f}}}},
+		{"stalks", {{Piece::Reeds, {}, {}, {0.55f, 0.55f, 0.6f}}, {Piece::WeedTuft, {34.f, 8.f, 0.f}, {}, {0.7f, 0.7f, 1.f}}}},
 		{"table", {}},
 		{"dummy", {}},
 	};

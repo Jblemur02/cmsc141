@@ -72,6 +72,9 @@ struct Errand
 	float Left() const { return at.empty() ? 0.f : at.back() - s; }
 };
 
+/** The named hunter of a region. */
+AFTERBELLRULES_API const char* HunterOf(Region r);
+
 /** The living roads: every way, and everyone on it. Costs next to nothing for the ones that are far away. */
 class AFTERBELLRULES_API Traffic
 {

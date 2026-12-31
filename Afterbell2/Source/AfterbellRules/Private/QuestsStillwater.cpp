@@ -1,4 +1,4 @@
-#include "QuestKit.h"
+#include "SourceKit.h"
 
 // Stillwater Reach: "Who Paid", its errands and its people. What stands for it in the world is in PlacesStillwater.cpp.
 namespace ab
@@ -154,6 +154,45 @@ void Number212(QuestLog& q)
 	f.Stand("queue-213", "chose:queue=tell", OnLand(521.6f, 5401.6f), 180.f);
 }
 
+/** The four weapons of the reach that are found and not told. */
+void Found_(QuestLog& q, const World& w)
+{
+	Bounty(q, w, "debt-collector", kHere, Weapon::DebtCollector, "One Place, Sold Eleven Times",
+		"Wanted: Gerrit Full-Sum. Sells places in the queue to people who have one, and rounds up. Took the shore road east with a cart. Do not lend him anything.",
+		OnLand(527.f, 5444.f), {{OnLand(530.f, 5500.f), "A strip of tokens, torn off a roll. Not one of them has a number. The wheels go on uphill to the north, away from the water."},
+			{OnLand(604.f, 5484.f), "A receipt: one place, sold eleven times. The ink is still wet on the eleventh. The wheels turn east here, toward the slope with the crates."}},
+		"full-sum", "You owe me for the time you spent looking. I round up.");
+	q.defs.back().thanks = "The board has been paid in small change, by eleven people. On top of it lies what he collected with.";
+
+	q.folk.Ask("boatwright", {"You swim like somebody who has never been told about oars. I could cut you one, with an edge on it.", "I need an ash pole from the hill behind the houses, copper nails out of the wreck on the beach, and a pot of pitch.", "The pitch boilers up west will not sell. They boil it for the counters' boats, and they throw things."});
+	Commission(q, w, "boatwright", kHere, Weapon::Boatwright, "An Oar With an Edge", "strand-boatwright",
+		{{"an ash pole", OnLand(-284.f, 5516.f), "cut"}, {"a handful of copper nails", OnLand(-153.f, 5440.f), "lies"}, {"a pot of pitch", OnLand(-328.f, 5489.f), "guarded:pitch-boilers"}},
+		"Pole, nails, pitch. There. It rows, it steers, and it takes the head off a reed. Two rafts lie on the shore and wait for somebody who has one.");
+	q.folk.Say("strand-boatwright", "done:boatwright", {"One raft lies below the houses here, the other across, below the stalls. Put the blade in and lean. They want to float."});
+	q.folk.Say("strand-boatwright", "chose:queue=tell", {"Eight skiffs sold in one evening. They all wanted to row themselves. They all rowed in circles, with a lamp. It was the best night I have ever had."});
+	q.folk.Say("strand-boatwright", "chose:queue=call", {"I built a bench for the hall. Oak. They have asked me for forty. I said: forty, and then you will never leave. They did not laugh."});
+	q.folk.Say("strand-boatwright", "ending:any", {"A boat that takes one fare one way. I would be ashamed to have built that."});
+	q.folk.Say("strand-boatwright", "", {"It floats. I would not promise you more than that about anything.", "The paper ones have been out there for seven years. I go and look at them. I cannot find the seam."});
+
+	Cache(q, w, "paper-crane", kHere, Weapon::PaperCrane, "Cranes That Do Not Migrate",
+		{{OnLand(-64.f, 5178.f), "A folded crane, scratched small into the edge of a shelf. Its beak points along the street of lists, to where the street ends."},
+			{OnLand(-130.f, 5314.6f), "The crane again, and now it flies. The beak points at the houses on the west shore. Beside it: PAST THE LAST ROOF."},
+			{OnLand(-243.f, 5448.6f), "Seven cranes, all of them flying west, away from the water. The last one hangs from a string with small bells on it. IT TURNS IN THE WIND."}},
+		OnLand(-300.f, 5451.f), "wind");
+	q.defs.back().thanks = "Forty cranes, folded from sheet iron. On the last wing somebody has written: for when paper is not enough.";
+
+	const auto Pole = [](float x, float y) { return OnLand(x, y, 5.95f); };
+	Marksman(q, w, "final-witness", kHere, Weapon::FinalWitness, "What She Saw", "bell-watch", OnLand(-166.f, 5491.f),
+		{{Pole(-140.f, 5484.f), {}, 0.f, 0}, {Pole(-137.f, 5488.f), {}, 0.f, 0}, {Pole(-139.f, 5493.f), {}, 0.f, 0}, {Pole(-141.f, 5498.f), {}, 0.f, 0}, {Pole(-142.f, 5479.f), {}, 0.f, 0},
+			{Vec3(-146.f, 5490.f, 30.f) * kM, Vec3(0.f, 250.f, 0.f), 7.f, 0}},
+		60.f, "silent");
+	q.folk.Ask("final-witness", {"I watch the bell. At night somebody rows by without a lamp, and I say nothing, and in the morning I am sorry.", "Six coins, over the water. No gun. People are asleep, and the lake carries. Hit them, and you may have my grandmother's bow. She said something, once."});
+	q.folk.Say("bell-watch", "done:final-witness", {"I shouted, last night. Only: hey. He put a lamp on. It was my neighbor."});
+	q.folk.Say("bell-watch", "done:lost-coin", {"So I was right about the barefoot ones. Two of them, one limps. I had written it down. Nobody asked."});
+	q.folk.Say("bell-watch", "chose:queue=tell", {"I counted them as they rowed home. Four hundred lamps by midnight, and then I had to blink."});
+	q.folk.Say("bell-watch", "", {"I saw it. I always see it. Nobody ever asks.", "Coins hang better than cups. The gulls stole the cups."});
+}
+
 void Talk(QuestLog& q)
 {
 	FolkBook& f = q.folk;
@@ -176,9 +215,10 @@ void Talk(QuestLog& q)
 }
 } // namespace
 
-void QuestsStillwater(QuestLog& q, const World&)
+void QuestsStillwater(QuestLog& q, const World& w)
 {
 	WhoPaid(q); LostCoin(q); Number212(q);
+	Found_(q, w);
 	Talk(q);
 }
 } // namespace ab
