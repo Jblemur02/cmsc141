@@ -74,7 +74,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Say("skipper-jorunn", "past:two-crews=stones !done:two-crews night", {"Bertil's crew sings flat. We have sung the same song at each other since eight. It is nearly in time."});
 	folk.Say("skipper-jorunn", "past:two-crews=stones !done:two-crews", {"That side of the fire is theirs. This side is ours. The boy goes back and forth. He says there is only one fire.", "My youngest has slept at the neighbors' for nine nights. She will be calling them Mother."});
 	folk.Say("skipper-jorunn", "done:two-crews ending:any night", {"No bell, no boat at four in the morning. The youngest sleeps through. I do not. I lie there and listen to nobody counting."});
-	folk.Say("skipper-jorunn", "chose:one-lamp=harbor done:two-crews", {"Home at two in the morning. She woke up, looked at me and asked whether I had brought anything.", "I row the road now, as Bertil says. He walks it. We are both called Anna, in a way."});
+	folk.Say("skipper-jorunn", "chose:one-lamp=harbor done:two-crews", {"Home at two in the morning. She woke up, looked at me and asked whether I had brought anything.", "We share this road now, he and I. We are both called Anna, in a way."});
 	folk.Say("skipper-jorunn", "chose:one-lamp=sea done:two-crews", {"She took her first steps while I sat on that grass. I have had it described to me by four people. They do not agree.", "I would have filled the same lamp. I have said so to everybody, some of them twice."});
 	folk.Say("skipper-jorunn", "rain", {"The wet side of the cove. Bertil has the fire, of course he has."});
 	folk.Say("skipper-jorunn", "", {"The Anna. No, the other Anna. There was one stencil in the village.", "If Bertil had carried the lantern, we would both be at home. Tell him that. No, do not."});
@@ -119,7 +119,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 		"And he had three mirrors out there that he turned every evening, after the lamp was out. A man with nothing to light. Go and see what they look at."});
 	folk.Say("sail-mender", "at:key-without-door=entry", {"It hangs on the landward side. Read it there, please. Do not bring it here."});
 	folk.Say("sail-mender", "at:key-without-door=low-sun", {"Whatever comes to a light. He wrote that? He never said whatever. He said weather.", "At dusk. He went out at dusk, with his hat on, as if to church."});
-	folk.Say("sail-mender", "at:key-without-door=mirrors", {"From the far end. He always began at the light and walked back towards the sun, so that everything was ready before it came.", "The one by the light first, then the middle one, and the west one last. I watched him from the window. With my back to it, in the glass."});
+	folk.Say("sail-mender", "at:key-without-door=mirrors", {"From the far end. He always began at the light and walked back toward the sun, so that everything was ready before it came.", "The one by the light first, then the middle one, and the west one last. I watched him from the window. With my back to it, in the glass."});
 	folk.Say("sail-mender", "at:key-without-door=wall", {"Behind a stone? He told my mother there was damp in that wall."});
 	folk.Say("sail-mender", "at:key-without-door=told", {"A key for a door two men high, and no such door. Those are names of ships on it, thirty-one of them. So it was not the drink. Take it. Let me say them first."});
 	folk.Say("sail-mender", "done:key-without-door done:two-crews night", {"Marit's light goes over the sail while I sew, every twenty seconds. I put one stitch in for each."});
@@ -147,7 +147,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Ask("close-shave", {"You could do with a trim. I could do with a face. Look in my glass: chair, wall, you. And I am standing right here.",
 		"It got up on Tuesday, in the middle of a customer, took a towel and walked off through the frame. It has my scissors.",
 		"I have shaved three men since then without seeing my hands. They have been very brave. Will you fetch it back, or at least the glass?"});
-	folk.Say("shave-1", "", {"Gray hair on the planks, cut very straight. The trail goes towards the lower gate."});
+	folk.Say("shave-1", "", {"Gray hair on the planks, cut very straight. The trail goes downhill, along the houses."});
 	folk.Say("shave-2", "", {"A towel, folded with the seam outside. Nobody folds like that who is facing the right way. It points downhill."});
 	folk.Say("shave-3", "", {"Two rows of footprints side by side. The left foot is on the right. They go on into the trees, and somebody there is clicking a pair of scissors."});
 	folk.Say("barber", "at:close-shave=trail", {"Left-handed. That is how you know it from me. I part my hair on the other side.", "If it offers you a shave, say no."});
@@ -164,7 +164,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Say("@mirror", "night done:two-crews", {"Count with me. Eighteen, nineteen, twenty, there. I cannot get to bed any more.", "It goes over my bedroom wall once in twenty seconds. I have moved the wedding picture so that it is in the way."});
 	folk.Say("@mirror", "ending:keep done:two-crews", {"A light is only a way of saying a name to somebody who is far off. My uncle said that. He was usually wrong."});
 	folk.Say("@mirror", "ending:take done:two-crews", {"You look at the light as if you had forgotten which side of it you belong on. It happens on this coast. It is mostly the glass."});
-	folk.Say("@mirror", "chose:one-lamp=harbor done:two-crews", {"They came up the harbor side by side at two in the morning, singing. Nobody was angry. It was in tune.", "The small Anna came in at Gannet Head. Four people, no oars, one belt short."});
+	folk.Say("@mirror", "chose:one-lamp=harbor done:two-crews", {"They came into the harbor side by side at two in the morning. Somewhere past the bar the arguing had turned into the song.", "The small Anna came in at Gannet Head. Four people, no oars, one belt short."});
 	folk.Say("@mirror", "chose:one-lamp=sea done:two-crews", {"The small Anna came in down the light like a bead on a string. My sister was on the oar. What there was of the oar.", "The two crews sat out there for six more nights. When they came home, they had one song and one pot."});
 	folk.Say("@mirror", "active:two-crews past:two-crews=lens", {"I saw glass up there on the heights. It winked at me. I have put a clean shirt on, one never knows."});
 	folk.Say("@mirror", "active:two-crews", {"Marit wants it lit again? Then somebody will have to carry it. That will be you, I suppose."});

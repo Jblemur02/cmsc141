@@ -70,7 +70,7 @@ void QuestsOrchard(QuestLog& q, const World& w)
 	for (const char* id : {"wax-1", "wax-2", "wax-3", "wax-4"})
 	{
 		folk.Only(id, "!past:four-hundred-lines=tablets");
-		folk.Say(id, "past:four-hundred-lines=read active:four-hundred-lines", {"Its head has turned since this morning. Towards the roots.", "There is a thumbprint in its cheek. It is a child's."});
+		folk.Say(id, "past:four-hundred-lines=read active:four-hundred-lines", {"Its head has turned since this morning. Toward the roots.", "There is a thumbprint in its cheek. It is a child's."});
 		folk.Say(id, "", {"It is warm to the touch. It has your collar, nearly.", "It stands as people stand who have forgotten what they came for.", "Somebody has hung a shopping basket on its arm. The turnips in it are old."});
 	}
 
