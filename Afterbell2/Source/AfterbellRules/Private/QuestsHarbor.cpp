@@ -120,7 +120,7 @@ void HarborArms(QuestLog& q, const World& w)
 	q.defs.back().change = "Old Pinch breaks nothing any more. The boats in the harbor still have all their nails.";
 
 	f.Ask("sounding-lead", {"Everybody out there will tell you how deep it is. I make the thing that knows.",
-		"Lead from the top of the ruined tower. A chain from the men who close the coast road with it, north of here. And sand from the flats that has never seen the sun, for the mould.",
+		"Lead from the top of the ruined tower. The chain with which certain men close the coast road. And sand from the flats that has never seen the sun, for the mould.",
 		"In any order you like. Lead is patient. I am not, but I have learned to look it."});
 	Commission(q, w, "sounding-lead", here, Weapon::SoundingLead, "How Deep It Is", "ulla",
 		{{"lead from the ruined tower", Vec3(-1319.2f, 248.6f, 18.7f) * kM, "climb"}, {"the chain men's chain", OnLand(-1140.f, 250.f), "guarded:chain-men"}, {"sand that has seen no sun", OnLand(-1353.f, 244.f), "dig"}},
