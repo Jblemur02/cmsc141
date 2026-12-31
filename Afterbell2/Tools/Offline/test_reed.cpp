@@ -1,6 +1,7 @@
 // The first six guardians of the far shore and what they leave behind.
 // Every mechanic is played twice, once used and once ignored, and every awakening is swung twice, awake and not. What is measured is what changed.
 #include "rig.h"
+#include "skin.h"
 #include "ab/Cast.h"
 #include "ab/Fx.h"
 #include <array>
@@ -739,11 +740,13 @@ static void Bodies()
 		// Standing: as tall and as wide as the rules say it is, near enough that no blow passes through thin air.
 		Animator a; a.Reset(l); PoseInput in; in.main = d.main; in.off = d.off; in.hands = d.hands; for (int i = 0; i < 60; ++i) { a.Tick(1.f / 60.f, in); }
 		float top = 0.f, low = 1e9f, wide = 0.f, deep = 0.f, mass = 0.f, high = 0.f; size_t points = 0;
-		for (int j = 0; j < kJoints; ++j)
+		const auto Point = [&](const Vec3& q) { top = std::max(top, q.z); low = std::min(low, q.z); wide = std::max(wide, std::fabs(q.y)); deep = std::max(deep, std::fabs(q.x)); mass += std::fabs(q.y); high += q.z; ++points; };
+		if (d.modelled) { for (const Vec3& q : skin::Points(a)) { Point(q); } }
+		for (int j = 0; j < kJoints && !d.modelled; ++j)
 		{
 			if (j == static_cast<int>(Joint::Grip) || j == static_cast<int>(Joint::GripL)) { continue; }
 			const Frame3& f = a.joints[static_cast<size_t>(j)];
-			for (const MeshPart& m : d.parts[static_cast<size_t>(j)].parts) { for (const Vec3& v : m.pos) { const Vec3 q = f.Apply(v * d.scale); top = std::max(top, q.z); low = std::min(low, q.z); wide = std::max(wide, std::fabs(q.y)); deep = std::max(deep, std::fabs(q.x)); mass += std::fabs(q.y); high += q.z; ++points; } }
+			for (const MeshPart& m : d.parts[static_cast<size_t>(j)].parts) { for (const Vec3& v : m.pos) { Point(f.Apply(v * d.scale)); } }
 		}
 		CHECKM(points > 200 && top > b.height * 0.8f && top < b.height * 1.35f && low > -30.f, "%s stands %.0f cm for %.0f in the rules, lowest %.0f", b.name, D(top), D(b.height), D(low));
 		CHECKM(wide > b.radius * 0.6f && wide < b.radius * 3.2f, "%s is %.0f cm wide for a radius of %.0f", b.name, D(wide * 2.f), D(b.radius));

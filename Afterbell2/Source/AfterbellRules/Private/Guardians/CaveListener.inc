@@ -44,29 +44,29 @@ struct CaveListenerBody
 	/** One turn of cord round the place where beak and bone cross. */
 	static void Turn(Builder& b, const Vec3& at, const Vec3& along, float reach, float high, float r)
 	{
-		constexpr int kSteps = 14; Vec3 last;
-		for (int i = 0; i <= kSteps; ++i) { const float a = 2.f * kPi * static_cast<float>(i) / static_cast<float>(kSteps), c = std::cos(a), s = std::sin(a); const Vec3 p = at + along * (std::copysign(std::pow(std::fabs(c), 0.7f), c) * reach) + Vec3(0.f, 0.f, std::copysign(std::pow(std::fabs(s), 0.7f), s) * high); if (i) { Rod(b, Mat::Rope, last, p, r, r, 6); b.Ball(Mat::Rope, p, {r, r, r}, 6, 4); } last = p; }
+		constexpr int kSteps = 12; Vec3 last;
+		for (int i = 0; i <= kSteps; ++i) { const float a = 2.f * kPi * static_cast<float>(i) / static_cast<float>(kSteps), c = std::cos(a), s = std::sin(a); const Vec3 p = at + along * (std::copysign(std::pow(std::fabs(c), 0.7f), c) * reach) + Vec3(0.f, 0.f, std::copysign(std::pow(std::fabs(s), 0.7f), s) * high); if (i) { const Vec3 lap = Norm(p - last) * (r * 0.5f); b.Tube(Mat::Rope, last - lap, p + lap, r, r, 5, false, false); } last = p; }
 	}
 	/** Models of the weapons, if they are to be made anew here. True when `g` was one of them. */
 	static bool Arm(Gear g, Builder& b)
 	{
 		if (g != Gear::HollowPicks) { return false; }
 		// The shin of something large, bored through like a flute: he knocks with one end and hears with the other. Behind the hand it still has its joint.
-		std::vector<Vec3> bone; for (int i = 0; i <= 44; ++i) { const float x = -15.5f + 57.f * static_cast<float>(i) / 44.f; bone.push_back({x, 0.08f * std::sin((x + 6.f) * 0.075f), 0.f}); }
-		Swept(b, Mat::Sand, bone, 16, [&](int i, float a)
+		std::vector<Vec3> bone; constexpr int kBone = 26; for (int i = 0; i <= kBone; ++i) { const float u = static_cast<float>(i) / static_cast<float>(kBone), x = -15.5f + 57.f * (u - 0.10f * std::sin(2.f * kPi * u)); /* closer together at the ends */ bone.push_back({x, 0.08f * std::sin((x + 6.f) * 0.075f), 0.f}); }
+		Swept(b, Mat::Sand, bone, 12, [&](int i, float a)
 		{
-			const float x = bone[static_cast<size_t>(i)].x, end = std::exp(-(x + 13.6f) * (x + 13.6f) / 5.f), far = std::exp(-(x - 41.f) * (x - 41.f) / 40.f), close = i == 0 ? 0.25f : i == 1 ? 0.72f : i == 44 ? 0.55f : 1.f;
+			const float x = bone[static_cast<size_t>(i)].x, end = std::exp(-(x + 13.6f) * (x + 13.6f) / 5.f), far = std::exp(-(x - 41.f) * (x - 41.f) / 40.f), close = i == 0 ? 0.25f : i == 1 ? 0.72f : i == kBone ? 0.55f : 1.f;
 			const float r = 1.42f + 0.010f * (x + 12.f) + 1.0f * end + 0.75f * far + 0.025f * std::cos(3.f * a + 0.05f * x), split = 1.f - 0.30f * end * std::pow(std::fabs(std::cos(a)), 8.f);
 			return Vec2{(r + 0.55f * end) * close, r * split * close};
 		});
 		// Four holes for the fingers of somebody who still knew a tune. Each has a worn rim.
-		for (int i = 0; i < 4; ++i) { const float x = 12.f + 4.7f * static_cast<float>(i), z = 1.62f + 0.010f * (x + 12.f); b.Lathe(Mat::Mask, {x, 0.f, z - 0.2f}, {{1.05f, 0.f}, {0.98f, 0.22f}, {0.80f, 0.27f}, {0.62f, 0.10f}}, 12); b.Lathe(Mat::Ink, {x, 0.f, z - 0.4f}, {{0.66f, 0.f}, {0.64f, 0.32f}, {0.01f, 0.30f}}, 10); }
+		for (int i = 0; i < 4; ++i) { const float x = 12.f + 4.7f * static_cast<float>(i), z = 1.62f + 0.010f * (x + 12.f); b.Lathe(Mat::Mask, {x, 0.f, z - 0.2f}, {{1.05f, 0.f}, {0.90f, 0.27f}, {0.62f, 0.10f}}, 9); b.Lathe(Mat::Ink, {x, 0.f, z - 0.4f}, {{0.65f, 0.31f}, {0.01f, 0.30f}}, 8); }
 		// Tallies: every stroke somebody who knocked.
-		for (int i = 0; i < 11; ++i) { const float x = 10.6f + 1.15f * static_cast<float>(i) + (i > 4 ? 0.9f : 0.f) + (i > 8 ? 0.9f : 0.f), a = -0.6f + 0.05f * static_cast<float>(i % 3), r = 1.41f + 0.010f * (x + 12.f); const float tilt = i == 4 ? 1.1f : 0.f; Rod(b, Mat::Ink, {x - tilt, -std::cos(a - 0.45f) * r, std::sin(a - 0.45f) * r}, {x + tilt, -std::cos(a + 0.45f) * r, std::sin(a + 0.45f) * r}, 0.13f, 0.09f, 5); }
+		for (int i = 0; i < 11; ++i) { const float x = 10.6f + 1.15f * static_cast<float>(i) + (i > 4 ? 0.9f : 0.f) + (i > 8 ? 0.9f : 0.f), a = -0.6f + 0.05f * static_cast<float>(i % 3), r = 1.41f + 0.010f * (x + 12.f); const float tilt = i == 4 ? 1.1f : 0.f; Rod(b, Mat::Ink, {x - tilt, -std::cos(a - 0.45f) * r, std::sin(a - 0.45f) * r}, {x + tilt, -std::cos(a + 0.45f) * r, std::sin(a + 0.45f) * r}, 0.13f, 0.09f, 4); }
 		// The grip: a strap of leather wound on, tied off with cord at both ends.
-		PillarBearerBody::Wound(b, Mat::Leather, -10.6f, 7.6f, 1.62f, 2.3f, 0.34f); for (const float x : {-10.9f, 7.9f}) { PillarBearerBody::Wound(b, Mat::Rope, x - 0.8f, x + 0.8f, 1.72f, 0.5f, 0.28f); }
+		PillarBearerBody::Wound(b, Mat::Leather, -10.6f, 7.6f, 1.62f, 2.3f, 0.34f); for (const float x : {-10.9f, 7.9f}) { PillarBearerBody::Corded(b, x - 0.8f, x + 0.8f, 1.76f, 3); }
 		// A loop for the wrist, through the hole in the joint.
-		{ Vec3 last{-13.6f, 0.f, 1.2f}; for (int i = 1; i <= 16; ++i) { const float u = static_cast<float>(i) / 16.f, a = u * 2.f * kPi; const Vec3 p{-13.6f - 5.2f * (1.f - std::cos(a)) * 0.8f, 1.5f * std::sin(a), 1.2f * std::cos(a) - 2.2f * std::sin(u * kPi)}; Rod(b, Mat::Leather, last, p, 0.34f, 0.34f, 6); b.Ball(Mat::Leather, p, {0.34f, 0.34f, 0.34f}, 6, 4); last = p; } }
+		{ Vec3 last{-13.6f, 0.f, 1.2f}; for (int i = 1; i <= 12; ++i) { const float u = static_cast<float>(i) / 12.f, a = u * 2.f * kPi; const Vec3 p{-13.6f - 5.2f * (1.f - std::cos(a)) * 0.8f, 1.5f * std::sin(a), 1.2f * std::cos(a) - 2.2f * std::sin(u * kPi)}; const Vec3 lap = Norm(p - last) * 0.15f; b.Tube(Mat::Leather, last - lap, p + lap, 0.34f, 0.34f, 5, false, false); last = p; } }
 		// The beak. Flint is not ground but struck: every blow has left a hollow with a sharp border.
 		{
 			constexpr int kRows = 15; Rng chip(17u); std::vector<std::array<Vec3, 6>> rows;
@@ -92,11 +92,11 @@ struct CaveListenerBody
 		// The blunt end he knocks with: the burr of an antler, polished by the rock.
 		{
 			std::vector<Vec3> l; for (int i = 0; i <= 14; ++i) { const float u = static_cast<float>(i) / 14.f; l.push_back({36.6f + 0.6f * u, -2.6f - 11.6f * u, 0.f}); }
-			Swept(b, Mat::Sand, l, 16, [](int i, float a) { const float u = static_cast<float>(i) / 14.f, burr = std::exp(-(u - 0.72f) * (u - 0.72f) / 0.006f), r = 2.3f + 0.7f * u + burr * (0.75f + 0.35f * std::sin(9.f * a)) + (u < 0.62f ? 0.14f * std::sin(7.f * a + 5.f * u) : 0.f), end = i == 14 ? 0.05f : i == 13 ? 0.62f : i == 12 ? 0.88f : 1.f; return Vec2{r * end, r * end}; });
+			Swept(b, Mat::Sand, l, 14, [](int i, float a) { const float u = static_cast<float>(i) / 14.f, burr = std::exp(-(u - 0.72f) * (u - 0.72f) / 0.006f), r = 2.3f + 0.7f * u + burr * (0.75f + 0.35f * std::sin(9.f * a)) + (u < 0.62f ? 0.14f * std::sin(7.f * a + 5.f * u) : 0.f), end = i == 14 ? 0.05f : i == 13 ? 0.62f : i == 12 ? 0.88f : 1.f; return Vec2{r * end, r * end}; });
 		}
 		// Lashed crosswise and then round and round, and tied on top.
 		for (int i = 0; i < 4; ++i) { const float o = -1.5f + 1.f * static_cast<float>(i); for (const float s : {-1.f, 1.f}) { const Vec3 way = Norm(Vec3(1.f, s * 0.95f, 0.f)); Turn(b, Vec3(36.6f, 0.f, 0.f) + Vec3(-way.y, way.x, 0.f) * o, way, 4.5f, 2.75f + 0.12f * static_cast<float>(i % 2), 0.46f); } }
-		PillarBearerBody::Wound(b, Mat::Rope, 28.6f, 32.4f, 2.12f, 0.95f, 0.5f); PillarBearerBody::Wound(b, Mat::Rope, 40.2f, 42.2f, 2.30f, 0.95f, 0.5f);
+		PillarBearerBody::Corded(b, 28.6f, 32.4f, 2.30f, 4); PillarBearerBody::Corded(b, 40.2f, 42.2f, 2.50f, 2);
 		b.Ball(Mat::Rope, {35.4f, 1.f, 3.2f}, {1.2f, 1.0f, 0.75f}, 10, 7); Rod(b, Mat::Rope, {35.f, 1.4f, 3.2f}, {32.6f, 3.4f, 3.f}, 0.42f, 0.3f, 6); Rod(b, Mat::Rope, {35.2f, 0.4f, 3.2f}, {33.f, -2.2f, 3.1f}, 0.42f, 0.3f, 6);
 		return true;
 	}
