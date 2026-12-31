@@ -478,7 +478,7 @@ void Staying(Try& r)
 	{ std::set<std::string> names; bool plain = true; for (int i = 0; i < kLayers; ++i) { const std::string n = LayerName(static_cast<Layer>(i)); names.insert(n); plain = plain && n.find('_') == std::string::npos; } CHECK(plain && static_cast<int>(names.size()) == kLayers); }
 	const auto On = [&](Layer l) { return r.world.layers.test(static_cast<size_t>(l)); };
 	const auto Beats = [&] { int n = 0; for (int i = 0; i < 60 * 12; ++i) { r.Tick(); for (const Event& e : g.events) { n += e.type == Ev::PropHit && std::string(e.tag) == "place" && e.a == FindSound("winch") && Hear(e, g.duel).sound == FindSound("winch") ? 1 : 0; } } return n; };
-	Cast c; const auto Angle = [&](int i) { for (const Model& m : c.models) { if (m.key == Cast::kGhostKey - 490000 - i) { return i ? m.rot.yaw : m.rot.roll; } } return -999.f; };
+	Cast c; const auto Angle = [&](int i) { for (const Model& m : c.models) { if (m.key == Cast::kGhostKey - 490000 - (static_cast<int>(g.quests.folk.wheels.size()) - 2 + i)) { return i ? m.rot.yaw : m.rot.roll; } } return -999.f; };
 	const auto Turned = [&](int i) { c.Tick(1.f / 60.f, g); const float a = Angle(i); for (int k = 0; k < 30; ++k) { r.Tick(); c.Tick(1.f / 60.f, g); } return a < -900.f ? -999.f : Wrap180(Angle(i) - a); };
 	r.Teleport(P(0.f, -8.f)); r.Tick();
 	CHECK(On(first) && !On(last) && Beats() == 0);

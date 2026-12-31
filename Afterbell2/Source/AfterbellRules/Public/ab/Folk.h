@@ -33,8 +33,8 @@ struct FolkName { std::string who, when, name; };
 struct FolkLock { std::string who, when, say; };
 /** What a place sounds like while something is true: `sound` from the sound bank, every so many seconds, for whoever is within `reach`. */
 struct FolkSound { std::string when; Vec3 at; std::string sound; float every = 9.f, reach = 4000.f; };
-/** A piece that turns while something is true, `turn` degrees a second: a mill wheel (upright), sails, or the head of a lighthouse. It stands still, and still stands there, while it is not. */
-struct FolkWheel { std::string when; Piece piece = Piece::Winch; Vec3 at; float yaw = 0.f, turn = 20.f; Vec3 scale{1.f, 1.f, 1.f}; bool upright = false; };
+/** A piece that turns while something is true, `turn` degrees a second: a mill wheel (upright), sails, or the head of a lighthouse. It stands still, and still stands there, while it is not: but if `only` says something, it is there no longer than that holds. */
+struct FolkWheel { std::string when; Piece piece = Piece::Winch; Vec3 at; float yaw = 0.f, turn = 20.f; Vec3 scale{1.f, 1.f, 1.f}; bool upright = false; std::string only{}; };
 
 /** Everybody's lines and places. It only holds the tables; QuestLog knows what is true. */
 class AFTERBELLRULES_API FolkBook
@@ -61,7 +61,7 @@ public:
 	void Call(std::string who, std::string when, std::string name) { names.push_back({std::move(who), std::move(when), std::move(name)}); }
 	void Lock(std::string who, std::string when, std::string say) { locks.push_back({std::move(who), std::move(when), std::move(say)}); }
 	void Sound(std::string when, const Vec3& at, std::string sound, float every, float reach) { sounds.push_back({std::move(when), at, std::move(sound), every, reach}); }
-	void Turn(std::string when, Piece piece, const Vec3& at, float yaw, float turn, bool upright = false, const Vec3& scale = {1.f, 1.f, 1.f}) { wheels.push_back({std::move(when), piece, at, yaw, turn, scale, upright}); }
+	void Turn(std::string when, Piece piece, const Vec3& at, float yaw, float turn, bool upright = false, const Vec3& scale = {1.f, 1.f, 1.f}, std::string only = {}) { wheels.push_back({std::move(when), piece, at, yaw, turn, scale, upright, std::move(only)}); }
 };
 /** The word a region goes by in ids and conditions: crownreach, cedar, harbor, ash, white, court, delta, ochre, basalt, orchard, mirror, stillwater. */
 AFTERBELLRULES_API const char* RegionWord(Region r);

@@ -144,7 +144,9 @@ enum class Piece : uint8_t
 	// The second shore, east: Orchard of Names, Mirror Coast and Stillwater Reach.
 	NameTree, FruitTree, GreatTree, RootBridge, RootRamp, RootColumn, TreeHouse, NameWall, SapPress,
 	Lighthouse, LighthouseRuin, SaltMirror, TideHall, TideArcade, CliffWalk, SaltCones, LimeHouse,
-	Terminal, PaperBoats, PaperBarge, Archive, ArchiveTower, FareGate, PageLines, LakeLamp, Causeway, LakeHouse, Count
+	Terminal, PaperBoats, PaperBarge, Archive, ArchiveTower, FareGate, PageLines, LakeLamp, Causeway, LakeHouse,
+	// The lens that turns on the coast tower, and what it throws at night.
+	LensHead, LightSweep, Count
 };
 constexpr int kPieces = static_cast<int>(Piece::Count);
 struct KitMesh

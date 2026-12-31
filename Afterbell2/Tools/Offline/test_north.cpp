@@ -1,4 +1,4 @@
-// parts: lay names_a names_b orchard
+// parts: lay names_a names_b orchard crews_a crews_b coast
 // The Orchard of Names and the Mirror Coast, played from a clean slot with the keys a player has: every quest to its end, every choice both ways, left in the middle and taken up again.
 #include "chapter.h"
 #include "ab/Cast.h"
@@ -128,6 +128,137 @@ void Grove()
 		std::printf("  Joost: %s\n  a deer: %s\n", c.Says("sapling-boy").c_str(), c.Says("pen-deer-2").c_str());
 	}
 }
+/** How often a piece is drawn from where he stands, and how far it has turned. */
+int Seen(Chapter& c, Piece p, float* yaw = nullptr) { static Cast cast; int n = 0; cast.Tick(1.f / 60.f, c.g); for (const Model& m : cast.models) { if (!m.gear && m.mesh == static_cast<int>(p)) { ++n; if (yaw) { *yaw = m.rot.yaw; } } } return n; }
+
+/** Hands full, along a line, on foot. True when it is still whole at the end of it. */
+bool Bear(Chapter& c, const std::string& what, const std::vector<Vec3>& way)
+{
+	for (const Vec3& p : way)
+	{
+		if (!c.Go(p, 40.f, [&] { return Dist2D(c.g.stride.pos, p) < 90.f && std::fabs(c.g.stride.pos.z - p.z) < 260.f; }, 0.8f)) { std::printf("  stuck at (%.1f, %.1f, %.2f) on the way to (%.1f, %.1f, %.2f), in his hands: '%s'\n", static_cast<double>(c.g.stride.pos.x / kM), static_cast<double>(c.g.stride.pos.y / kM), static_cast<double>(c.g.stride.pos.z / kM), static_cast<double>(p.x / kM), static_cast<double>(p.y / kM), static_cast<double>(p.z / kM), c.g.quests.hands.c_str()); return false; }
+		if (c.g.quests.hands != what) { std::printf("  lost it before (%.1f, %.1f)\n", static_cast<double>(p.x / kM), static_cast<double>(p.y / kM)); return false; }
+	}
+	return true;
+}
+
+/** The deed of the Mirror Coast, to one of its two ends. */
+void Crews(int side)
+{
+	Chapter c; Game& g = c.g; const char* const q = "two-crews"; const Region land = Region::MirrorCoast;
+	c.sides["one-lamp"] = side;
+	c.Fresh(OnLand(1580.f, 4712.f));
+	CHECK(c.On(LayerOf(land, 0)) && !c.On(LayerOf(land, 4)) && Seen(c, Piece::LensHead) == 0 && Seen(c, Piece::LightSweep) == 0 && !c.Shown("small-cook"));
+	c.Near(c.world.FindThing("source-light")->pos, 130.f); c.Run(0.3f); CHECKM(g.prompt.verb == Verb::Asleep, "at the lamp the prompt is '%s'", g.prompt.text.c_str());
+	CHECK(c.Play(q, "stones"));
+	// Too late once, away in the middle once, and then along the cliff in earnest: every step of it, with the water coming.
+	const Vec3 her = c.world.FindThing("skipper-jorunn")->pos;
+	CHECK(c.Touch("mate-tobin", Verb::Talk)); c.Run(0.2f); CHECK(g.quests.timed == q);
+	for (int i = 0; i < 60 * 105 && g.quests.timed == q; ++i) { c.Tick(); }
+	CHECK(g.quests.timed.empty() && c.Told("under water again") && c.At(q) == "stones");
+	CHECK(c.Reload() && c.At(q) == "stones" && g.quests.timed.empty());
+	if (g.tideHigh) { for (int i = 0; i < 60 * 70 && g.tideHigh; ++i) { c.Tick(); } }
+	CHECK(c.Touch("mate-tobin", Verb::Talk)); c.Run(0.2f);
+	if (side == 0)
+	{
+		std::vector<Vec3> line; for (const Route& r : c.world.routes) { if (std::string(r.id) == "trial-cliffs") { line = r.way; } }
+		std::vector<Vec3> way = {line[0]};
+		for (const Placement& p : c.world.items) { if (p.piece == Piece::CliffWalk && p.pos.y > 512000.f) { way.push_back(p.pos); } }
+		for (const Placement& p : c.world.items) { if (p.piece == Piece::Quay && p.region == land && Dist2D(p.pos, way.back()) < 1100.f) { way.push_back(p.pos - YawDir(p.yaw) * (50.f * p.scale.x)); } }
+		bool ok = true; size_t at = 0;
+		// On the straights he runs.
+		for (; at < way.size() && ok; ++at)
+		{
+			float still = 0.f, spent = 0.f; Vec3 mark = g.stride.pos; ok = false;
+			while (!ok && spent < 14.f)
+			{
+				const Vec3 off = Flat(way[at] - g.stride.pos); Pad j; j.move = Norm(off); j.sprint = Len(off) > 350.f; still += 1.f / 60.f; spent += 1.f / 60.f;
+				if (still > 0.7f) { if (Dist(mark, g.stride.pos) < 40.f) { j.jump = j.jumpHeld = true; } mark = g.stride.pos; still = 0.f; }
+				c.Tick(j); ok = Dist2D(g.stride.pos, way[at]) < 130.f;
+			}
+		}
+		std::printf("  %zu of %zu marks along the cliff, %.0f s of %.0f\n", at, way.size(), static_cast<double>(g.quests.clock), static_cast<double>(g.quests.limit));
+		CHECKM(ok && g.quests.timed == q, "the way along the cliff ends at (%.1f, %.1f, %.2f)", static_cast<double>(g.stride.pos.x / kM), static_cast<double>(g.stride.pos.y / kM), static_cast<double>(g.stride.pos.z / kM));
+	}
+	c.Near(her, 300.f); CHECK(c.Touch("skipper-jorunn", Verb::Talk)); c.Run(0.4f);
+	CHECK(c.At(q) == "lens" && c.Reload() && c.At(q) == "lens");
+	CHECK(Dist2D(g.ThingPos(static_cast<size_t>(c.world.ThingIndex("skipper-jorunn"))), OnLand(1590.f, 4706.f)) < 600.f);
+	// Dropped: broken, and it lies where it lay. Then up the stair with it, on foot and with care.
+	const Vec3 frame = c.world.FindThing("lens-frame")->pos, foot = OnLand(1604.f, 4699.4f);
+	CHECK(c.Touch("lens-foot", Verb::Lift)); c.Run(0.4f); CHECK(g.quests.hands == "lens-foot");
+	const std::vector<Vec3> stair = {OnLand(1592.f, 4698.f), foot, frame + Vec3(0.f, -330.f, -60.f)};
+	// Off the gallery with it, eight metres down onto the grass.
+	CHECK(Bear(c, "lens-foot", stair)); { Pad p; p.move = {-1.f, 0.f, 0.f}; for (int i = 0; i < 150; ++i) { c.Tick(p); } }
+	CHECK(g.quests.hands.empty() && c.Told("splinters") && c.Got(q) == 0 && Dist2D(c.world.FindThing("lens-foot")->pos, OnLand(1584.f, 4704.4f)) < 60.f);
+	CHECK(c.Touch("lens-foot", Verb::Lift)); c.Run(0.4f);
+	CHECK(Bear(c, "lens-foot", {OnLand(1592.f, 4698.f), foot, frame + Vec3(0.f, -330.f, -60.f), frame + Vec3(0.f, -120.f, 0.f)})); CHECK(c.Press(Verb::Place)); c.Run(0.3f); CHECK(c.Got(q) == 1 && c.Crash() && c.Got(q) == 1);
+	// The one below the edge of the cliff: down the wreckers' stair with empty hands and up again with full ones.
+	{
+		std::vector<Vec3> way; Vec3 stair, slab;
+		for (const Placement& p : c.world.items) { if (p.pos.x < 165000.f || p.pos.y > 476000.f || p.pos.y < 470000.f) { continue; } if (p.piece == Piece::CliffWalk) { way.push_back(p.pos); } if (p.piece == Piece::Stairs) { stair = p.pos; } if (p.piece == Piece::Slab && p.pos.z > 10000.f) { slab = p.pos; } }
+		CHECK(way.size() == 4 && stair.x > 0.f && slab.x > 0.f);
+		std::vector<Vec3> down = {OnLand(1658.f, 4712.f), slab, stair + Vec3(0.f, 0.f, 200.f)}; down.insert(down.end(), way.begin(), way.end());
+		c.Teleport(OnLand(1650.f, 4712.f)); c.Run(0.3f); bool ok = true; for (const Vec3& p : down) { ok = ok && c.Go(p, 20.f, [&] { return Dist2D(g.stride.pos, p) < 90.f; }, 0.7f); }
+		CHECKM(ok && g.stride.pos.z < 9800.f && g.stride.pos.z > 9600.f, "the gallery ends for him at (%.1f, %.1f, %.2f)", static_cast<double>(g.stride.pos.x / kM), static_cast<double>(g.stride.pos.y / kM), static_cast<double>(g.stride.pos.z / kM));
+		CHECK(c.Go(c.world.FindThing("lens-belt")->pos, 20.f, [&] { return g.prompt.verb == Verb::Lift; }, 0.6f) && c.Press(Verb::Lift)); c.Run(0.4f); CHECK(g.quests.hands == "lens-belt");
+		std::vector<Vec3> up(down.rbegin(), down.rend()); up.push_back(OnLand(1625.f, 4703.f)); up.push_back(foot); up.push_back(frame + Vec3(0.f, -330.f, -60.f)); up.push_back(frame + Vec3(0.f, -120.f, 0.f));
+		CHECK(Bear(c, "lens-belt", up)); CHECK(c.Press(Verb::Place)); c.Run(0.3f); CHECK(c.Got(q) == 2);
+	}
+	CHECK(c.Play(q, "wreckers") && Seen(c, Piece::LensHead) == 1);
+	c.Run(1.f); CHECK(c.Crash() && c.At(q) == "wreckers");
+	CHECK(Fell(c, "mirror-tower", [&] { return c.At(q) != "wreckers"; })); c.Run(0.5f);
+	CHECK(c.Play(q, "oil") && g.quests.Holds("night"));
+	CHECK(c.Touch("last-oil", Verb::Lift)); c.Run(0.4f);
+	CHECK(Bear(c, "last-oil", {OnLand(1595.f, 4712.f), foot, frame + Vec3(0.f, -330.f, -60.f)}));
+	const Vec3 burner = c.world.FindThing(side == 0 ? "lamp-harbor" : "lamp-sea")->pos;
+	CHECK(c.Go(burner, 10.f, [&] { return g.prompt.verb == Verb::Decide; }, 0.5f) && c.Press(Verb::Decide)); g.Answer(false); c.Run(0.3f); CHECK(c.At(q) == "oil" && g.quests.Chosen("one-lamp").empty());
+	CHECK(c.Reload() && c.At(q) == "oil");
+	CHECK(c.Play(q) && g.quests.Chosen("one-lamp") == (side == 0 ? "harbor" : "sea"));
+	CHECK(c.On(LayerOf(land, 4)) && !c.On(LayerOf(land, 0)) && c.On(LayerOf(land, side == 0 ? 5 : 6)) && !c.On(LayerOf(land, side == 0 ? 6 : 5)) && g.quests.Quiet("mirror-wreckers") && c.Reload());
+	// The light goes round at night and stands dark by day, and it is seen from three regions.
+	{
+		g.prog.hour = 23.f; c.Run(0.2f); float a = 0.f, b = 0.f; const int now = Seen(c, Piece::LightSweep, &a); for (int i = 0; i < 60; ++i) { c.Tick(); Seen(c, Piece::LightSweep, &b); }
+		CHECKM(now == 1 && std::fabs(Wrap180(b - a) - 18.f) < 1.5f, "%d lights, turned by %.1f degrees in a second", now, static_cast<double>(Wrap180(b - a)));
+		for (const Region r : {Region::OrchardOfNames, Region::StillwaterReach, Region::MirrorCoast})
+		{
+			Vec3 at; float near = 1e9f;
+			for (float x = 200.f; x < 1800.f; x += 20.f) { for (float y = 3300.f; y < 5600.f; y += 20.f) { const Vec3 p = OnLand(x, y); if (World::RegionAt(p) != r || World::WaterAt(p.x, p.y) > p.z - 10.f) { continue; } const float far_ = std::fabs(Dist2D(p, frame) - 100000.f); if (far_ < near) { near = far_; at = p; } } }
+			c.Teleport(at); c.Run(0.2f);
+			CHECKM(Seen(c, Piece::LightSweep) == 1, "from %s, %.0f m away, there is no light", RegionWord(r), static_cast<double>(Dist2D(at, frame) / kM)); std::printf("  from %s it is %.0f m\n", RegionWord(r), static_cast<double>(Dist2D(at, frame) / kM));
+		}
+		c.Teleport(OnLand(1580.f, 4712.f)); g.prog.hour = 12.f; c.Run(0.2f); CHECK(Seen(c, Piece::LightSweep) == 0 && Seen(c, Piece::LensHead) == 1);
+	}
+	CHECK(c.Touch("source-light", Verb::Wake)); c.Run(0.5f); CHECK(g.prog.Has(Element::Light));
+	std::set<std::string> said;
+	for (const char* who : {"tower-keeper", "skipper-jorunn", "skipper-bertil", "ships-boy", "small-cook", "mirror-folk-00"}) { const std::string s = c.Says(who); CHECKM(s.size() > 20, "%s says '%s'", who, s.c_str()); said.insert(s); std::printf("  %s: %s\n", who, s.c_str()); }
+	CHECK(said.size() == 6);
+}
+
+/** The two small ones of the coast. */
+void Coast()
+{
+	{
+		Chapter c; Game& g = c.g; c.Fresh(OnLand(1620.f, 5120.f));
+		CHECK(c.Play("key-without-door", "mirrors"));
+		// Towards the light from the sun, as one would think, and it runs away. Then as the old man did it.
+		CHECK(c.Touch("crank-west", Verb::Use)); c.Run(0.3f); CHECK(c.Got("key-without-door") == 0 && c.Told("runs off over the grass"));
+		CHECK(c.Says("sail-mender").find("began at the light") != std::string::npos);
+		CHECK(c.Touch("crank-door", Verb::Use)); c.Run(0.3f); CHECK(c.Got("key-without-door") == 1 && c.Crash() && c.Got("key-without-door") == 1);
+		CHECK(c.Play("key-without-door")); CHECK(g.prog.Owns(Weapon::LighthouseKey) && c.On(LayerOf(Region::MirrorCoast, 7)) && c.Reload());
+		std::printf("  Sidonie: %s\n", c.Says("sail-mender").c_str());
+	}
+	{
+		Chapter c; Game& g = c.g; c.Fresh(OnLand(1296.f, 4846.f));
+		CHECK(c.Play("close-shave", "trail")); CHECK(c.Touch("shave-1", Verb::Use)); c.Run(0.4f); CHECK(c.Got("close-shave") == 1 && c.Reload() && c.Shown("shave-2") && !c.Shown("shave-3"));
+		CHECK(c.Touch("shave-2", Verb::Use)); c.Run(0.4f); CHECK(c.Touch("shave-3", Verb::Use)); c.Run(0.4f);
+		CHECK(Fell(c, "mirror-barber", [&] { return c.At("close-shave") != "trail"; })); c.Run(0.5f);
+		// Across the wood and through the gate with a sheet of glass. The first one does not survive a fall.
+		CHECK(c.Touch("barber-mirror", Verb::Lift)); c.Run(0.4f); c.Teleport(g.stride.pos + Vec3(0.f, 0.f, 1500.f)); c.Run(2.5f); CHECK(g.quests.hands.empty() && c.Got("close-shave") <= 0 && c.Told("sprung from edge to edge"));
+		CHECK(c.Crash() && c.At("close-shave") == "glass");
+		CHECK(c.Play("close-shave")); CHECK(g.quests.Done("close-shave") && !g.quests.Stock("barber").empty() && c.Reload());
+		std::printf("  Barnabas: %s\n", c.Says("barber").c_str());
+	}
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -138,5 +269,8 @@ int main(int argc, char** argv)
 	if (Now("names_a")) { Names(0); }
 	if (Now("names_b")) { Names(1); }
 	if (Now("orchard")) { Grove(); }
+	if (Now("crews_a")) { Crews(0); }
+	if (Now("crews_b")) { Crews(1); }
+	if (Now("coast")) { Coast(); }
 	return Done("north");
 }

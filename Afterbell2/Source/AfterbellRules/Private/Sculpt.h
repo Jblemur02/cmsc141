@@ -96,6 +96,8 @@ void PageLinesPiece(Builder& b);
 void LakeLampPiece(Builder& b);
 void CausewayPiece(Builder& b);
 void LakeHousePiece(Builder& b);
+void LensHeadPiece(Builder& b);
+void LightSweepPiece(Builder& b);
 // PiecesDelta.cpp
 void AddDeltaPieces(const std::function<void(Piece, const char*, const std::function<void(Builder&)>&)>& put);
 
