@@ -40,5 +40,11 @@ void PlacesAsh(World& w)
 	s.Person("joss", "Joss, apprentice", s.On(384.6f, -1201.f), 0, "They are not stuck. I am only not done holding them.").yaw = 20.f;
 	w.AddThing(ThingKind::Relic, "salve-jar", "the jar of willow salve", Region::AshSteps, Vec3(401.f, -1151.f, 128.f) * kM, 0.f, "bowl");
 	s.Fight("lane-husks", "Husks in the lane", 356.f, -1172.f, {Foe::Husk, Foe::Husk}, 9.f);
+
+	// For the weapons that are found here: lamps where there is no house, what sits on the bronze, and a runner by the stairs.
+	s.Fight("false-lamps", "The two who carry false lamps", 292.f, -1012.f, {Foe::Veiled, Foe::Veiled}, 11.f);
+	s.Put(Piece::LanternPost, 271.f, -1062.f, 40.f); s.Put(Piece::LanternPost, 286.4f, -1041.f, 200.f); s.Put(Piece::LampLit, 304.f, -1004.f, 0.f, 0.f, 0.9f); s.Put(Piece::LampLit, 281.f, -1003.f, 0.f, 0.f, 0.9f);
+	s.Fight("bronze-husks", "Husks round a burst bell", 330.f, -1244.f, {Foe::Husk, Foe::Husk, Foe::Husk}, 10.f); s.Put(Piece::BellFrame, 334.f, -1248.f, 30.f, 0.f, 0.7f); s.Put(Piece::Litter, 329.f, -1246.f, 10.f);
+	s.Person("tilde", "Tilde, ore runner", s.On(366.f, -1163.f), 1, "Up with the ore, down with the empties. I run on the spot while I wait. It keeps the knees warm.").yaw = 200.f;
 }
 } // namespace ab

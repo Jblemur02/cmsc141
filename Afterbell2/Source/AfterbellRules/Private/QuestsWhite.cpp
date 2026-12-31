@@ -1,4 +1,4 @@
-#include "QuestKit.h"
+#include "SourceKit.h"
 
 // White Crown: five choristers and a buried monastery, seven cups, and a chimney that does not smoke. What stands for it in the world is in PlacesWhite.cpp.
 namespace ab
@@ -104,7 +104,7 @@ void ThirdChimney(QuestLog& q)
 	using namespace kit;
 	QuestDef d; d.id = "third-chimney"; d.name = "The Third Chimney"; d.giver = "halvard"; d.region = Region::WhiteCrown; d.xp = 350;
 	const std::vector<Vec3> way = {OnLand(1547.f, -258.6f), OnLand(1543.f, -252.f), OnLand(1531.f, -250.f), OnLand(1523.f, -249.f)};
-	d.steps = {Wait("still", "Wait by the buried house east of the pagoda until the wind drops", "calm", OnLand(1545.f, -262.f), 900.f),
+	d.steps = {Wait("still", "Wait by the buried house behind the tea house until the wind drops", "calm", OnLand(1545.f, -262.f), 900.f),
 		Use("dig", "Dig where the snow is warm", {"warm-snow-1", "warm-snow-2", "warm-snow-3"}),
 		Escort("down", "Bring Grandfather Nilo down to Halvard. He has sworn that he can walk", "nilo", way, {"thin-wolves"}, "Nilo has gone back to his roof. He says he only wanted to look at it. Go and get him.")};
 	d.thanks = "Fourteen."; d.change = "The third chimney on the north side smokes again. Nilo leaves the door open, whatever the weather."; d.on = {LayerOf(Region::WhiteCrown, 7)}; d.off = {LayerOf(Region::WhiteCrown, 2)};
@@ -123,12 +123,50 @@ void ThirdChimney(QuestLog& q)
 	f.Stand("nilo", "done:third-chimney", OnLand(1546.f, -259.4f), 200.f);
 	q.goods.push_back({"nilo", "done:third-chimney", "herbs", "Whatever hung from Nilo's rafters", 22});
 }
+/** The weapons of the Crown that nobody tells a long story about. */
+void Sources(QuestLog& q, const World& w)
+{
+	using namespace kit;
+	constexpr Region here = Region::WhiteCrown;
+	FolkBook& f = q.folk;
+	Bounty(q, w, "white-hare", here, Weapon::WhiteHare, "The Hare with Purses",
+		"Nine purses gone since the first snow. Nobody seen. Hare prints under every window, as long as a hand. The last ones begin south-east of here, in the snow past the bell.",
+		OnLand(1484.f, -252.f),
+		{{OnLand(1455.f, -205.f), "Hare prints. The toes point to the village, but the snow is kicked the other way. This hare walks backward, to the south."},
+			{OnLand(1430.f, -190.f), "The prints stop at a stone and go on beside it. Behind the stone lie an empty purse and a candle end. Hares do not need candles. South-west, downhill."}},
+		"white-hare", "He takes his feet off first. They are carved, with a strap. He puts them side by side in the snow, and then he looks at you.");
+	q.defs.back().thanks = "Nine purses, and a dagger that nobody misses."; q.defs.back().change = "Nine purses hang on the board in White Crown. Eight have been fetched.";
+	f.Ask("cold-forged", {"Anybody can forge hot. It is the cold that has to be let in slowly, like a cat.", "I need ice that the sun has never seen, from under the slope behind Ebba's table. And a rope that has held somebody. There is one high up, east of the bell.", "And the chain of the bread sledge. The wardens have it."});
+	Commission(q, w, "cold-forged", here, Weapon::ColdForged, "Let the Cold In", "smith-white",
+		{{"ice that has seen no sun", OnLand(1530.f, -330.f), "dig"}, {"a rope that has held somebody", OnLand(1520.f, -130.f), "climb"}, {"the chain of the bread sledge", OnLand(1429.f, -269.f), "guarded:chain-wardens"}},
+		"The chain is in the hilt, the rope is round it, and the ice has gone. That is how you know that it is in there.");
+	Cache(q, w, "blue-vein", here, Weapon::BlueVein, "A Vein of Blue",
+		{{OnLand(1560.f, -300.f), "A hair of blue in the ice, as thin as thread. By day you lose it after two steps. It runs uphill, to the north."},
+			{OnLand(1572.f, -297.f), "Here the blue is as wide as a finger, and somebody has followed it with a knife. The scratches go on uphill. A small moon is cut beside them."}},
+		OnLand(1585.f, -298.f), "night");
+	q.defs.back().thanks = "The vein runs into a disc, and the disc comes loose in your hand."; q.defs.back().change = "The ice above the village is white all the way through now.";
+	f.Ask("hoarfang", {"An icicle over a door is a chimney the wrong way round. I take them down before they come down.", "There are six on the tea house. Six marks, from the stone, and no gun. Look up at the mountain and you will see why no gun."});
+	const auto Ice = [](float x, float y, float z) { return Vec3(x, y, z) * kM; };
+	Marksman(q, w, "hoarfang", here, Weapon::Hoarfang, "Six Icicles", "halvard", OnLand(1540.f, -262.f),
+		{{Ice(1532.2f, -275.4f, 268.f), {}, 0.f, 0}, {Ice(1537.4f, -274.2f, 268.f), {}, 0.f, 0}, {Ice(1534.3f, -279.6f, 265.2f), {}, 0.f, 0}, {Ice(1541.6f, -277.4f, 265.2f), {}, 0.f, 0}, {Ice(1542.2f, -283.4f, 265.2f), {}, 0.f, 0}, {Ice(1529.6f, -273.5f, 265.2f), {}, 0.f, 0}},
+		55.f, "silent");
+	q.defs.back().thanks = "Six, and the mountain did not even turn over. Here. I am too old for the string."; q.defs.back().change = "The door of the tea house is safe until the next frost.";
+	f.Ask("quiet-summit", {"On a floor anybody can stand. Here the hill pushes as well, so you have to ask it first.", "Six wardens come to my ring and do not bow. Three times two. Go in from the top, be polite to the slope, and be rude to them."});
+	RegionTrial(q, w, "quiet-summit", here, Weapon::QuietSummit, "Three Times Two", "brida", TrialKind::Fight, {OnLand(1498.f, -330.f)}, "slope-ring", 150.f);
+	q.defs.back().thanks = "You asked the hill first. I saw it. These are for hands that ask."; q.defs.back().change = "The ring on the slope is empty. Brida bows to it all the same.";
+	f.Say("brida", "active:quiet-summit", {"Uphill foot first. If you fall, fall to the top. It is shorter."});
+	f.Say("brida", "night", {"I wrestle the door shut every night. It is two falls to one, for the door."});
+	f.Say("brida", "done:quiet-summit chose:last-page=stay", {"The monastery has asked me to teach the guests to fall. Nineteen beds and a slope. They need it.", "I bowed to you on your way out. You were busy looking at your hands."});
+	f.Say("brida", "done:quiet-summit", {"I bowed to you on your way out. You were busy looking at your hands."});
+	f.Say("halvard", "active:hoarfang", {"Not the big one over the door first. Everybody takes that one, and then stands under it."});
+}
 } // namespace
 
-void QuestsWhite(QuestLog& q, const World&)
+void QuestsWhite(QuestLog& q, const World& w)
 {
 	OneMore(q);
 	SevenCups(q);
 	ThirdChimney(q);
+	Sources(q, w);
 }
 } // namespace ab

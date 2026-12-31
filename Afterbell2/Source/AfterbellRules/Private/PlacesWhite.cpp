@@ -58,5 +58,13 @@ void PlacesWhite(World& w)
 	s.Person("halvard", "Halvard, sweep", s.On(1520.f, -248.f), 3, "Eleven, twelve, thirteen. I count the chimneys every morning.").yaw = 0.f;
 	s.Person("nilo", "Grandfather Nilo", s.On(1547.4f, -259.f), 5, "I was not buried. I was inside.").yaw = 180.f;
 	s.Fight("thin-wolves", "Thin wolves", 1545.f, -246.f, {Foe::Hound, Foe::Hound}, 9.f);
+
+	// For the weapons that are found here: a thief with carved feet, a sledge that lost its chain, a vein of blue ice, and a ring on the slope.
+	s.Fight("white-hare", "The White Hare", 1412.f, -205.f, {Foe::Veiled, Foe::Veiled}, 10.f); s.Put(Piece::Crate, 1408.f, -202.f, 30.f, 0.f, 0.8f); s.Put(Piece::Sacks, 1409.6f, -200.6f, 80.f);
+	s.Fight("chain-wardens", "Wardens by a broken sledge", 1430.f, -270.f, {Foe::Halberdier, Foe::Slinger}, 10.f); s.Put(Piece::Cart, 1426.f, -273.f, 130.f);
+	for (const auto& [x, y] : {std::pair{1560.f, -302.f}, std::pair{1572.f, -299.f}, std::pair{1585.f, -300.f}}) { s.Put(Piece::IceSlab, x, y, 100.f, -0.3f, 0.35f); }
+	s.Fight("slope-ring", "Wardens who do not bow", 1498.f, -330.f, {Foe::Halberdier, Foe::Veiled, Foe::Halberdier, Foe::Bulwark, Foe::Veiled, Foe::Halberdier}, 11.f);
+	for (int i = 0; i < 6; ++i) { const Vec3 d = YawDir(60.f * static_cast<float>(i) + 30.f); s.Put(Piece::Withy, 1498.f + d.x * 11.f, -330.f + d.y * 11.f, 60.f * static_cast<float>(i)); }
+	s.Person("brida", "Brida, wrestler", s.On(1505.f, -317.f), 4, "I bow to doors. They have thrown more people than I have.").yaw = 240.f;
 }
 } // namespace ab

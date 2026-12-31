@@ -1,6 +1,6 @@
 // The second half of the first shore: what follows the deeds on the Ash Steps, in White Crown and at the Hanging Court, and the stories told there.
 // Every quest is played with keys from a clean slot, both ways where there are two, with a death and a reload in the middle of each kind of step.
-// parts: heat tongs hymn cups chimney unpaid arch bucket
+// parts: heat tongs hymn cups chimney unpaid arch bucket faults bounties smiths boxes marks trials
 #include "homeb.h"
 #include <cstring>
 using namespace ab;
@@ -159,13 +159,126 @@ void Bucket(Shore& r)
 		CHECK(r.Speaks("arne", side == 1 ? "went without me" : "ruffled my hair")); if (side == 2) { CHECK(r.Speaks("mason", "there you are")); }
 	}
 }
+// ---- The other ways to a weapon --------------------------------------------------------------------------------------
+
+/** He has it, it was said, and it is still so after a reload. */
+void Paid(Shore& r, const char* quest, Weapon w, const char* said)
+{
+	CHECKM(r.g.quests.Done(quest) && r.g.prog.Owns(w), "%s does not give him %s", quest, GetWeapon(w).name);
+	CHECKM(r.Told(said), "%s: nobody says '%s'", quest, said);
+	CHECK(r.Reload() && r.g.prog.Owns(w) && r.g.quests.Done(quest));
+}
+void Did(Shore& r, const char* quest) { const QuestDef* d = r.g.quests.Def(quest); r.g.quests.Start(quest); QuestSave& s = r.g.prog.quests[quest]; s.done = true; s.step = static_cast<int>(d->steps.size()); r.Run(0.2f); }
+
+void Faultless(Shore& r)
+{
+	r.Fresh(OnLand(345.f, -1128.f));
+	int n = 0, mine = 0;
+	for (const std::string& f : SourceFaults(r.g.quests, r.world)) { std::printf("  %s\n", f.c_str()); ++n; }
+	CHECKM(n == 0, "%d things are wrong", n);
+	// Every weapon of the three regions that is found by something other than a guardian or a rack has its quest.
+	for (int i = 0; i < kWeapons; ++i)
+	{
+		const Weapon w = static_cast<Weapon>(i); if (w == Weapon::Refrain || IsTrophy(w)) { continue; }
+		const ArmEntry& a = GetArm(w); if (a.region != Region::AshSteps && a.region != Region::WhiteCrown && a.region != Region::HangingCourt) { continue; }
+		if (a.found != Found::Quest && a.found != Found::Hunt && a.found != Found::Commission && a.found != Found::Cache && a.found != Found::Marksman && a.found != Found::Trial) { continue; }
+		int gives = 0; for (const QuestDef& d : r.g.quests.defs) { gives += d.gift == w ? 1 : 0; }
+		CHECKM(gives == 1, "%s is given by %d quests", a.name, gives); ++mine;
+	}
+	CHECKM(mine == 17, "%d weapons belong here", mine);
+}
+
+void Bounties(Shore& r)
+{
+	struct Hunt3 { const char* id; Weapon w; const char* lair; const char* first; const char* twist; const char* last; };
+	for (const Hunt3& h : {Hunt3{"flint-chorus", Weapon::FlintChorus, "false-lamps", "burning by day", "there are two of you", "no lamps"}, Hunt3{"white-hare", Weapon::WhiteHare, "white-hare", "walks backward", "his feet off", "Nine purses"}, Hunt3{"pendulum", Weapon::Pendulum, "swinging-man", "Eleven steps on", "quite politely", "hat was not needed"}})
+	{
+		const std::string id = h.id; const Encounter* lair = nullptr; for (const Encounter& e : r.world.encounters) { if (e.id == h.lair) { lair = &e; } }
+		CHECK(lair != nullptr); if (!lair) { continue; }
+		r.Fresh(r.world.FindThing(id + "-board")->pos + Vec3(500.f, 0.f, 0.f));
+		r.Near(lair->pos, lair->radius + 300.f); r.Run(1.f); CHECKM(r.Out(h.lair) == 0, "%s is out before anybody has read the board", h.lair);
+		CHECK(r.Touch(id + "-board", Verb::Use)); r.Run(0.3f); CHECK(r.g.quests.Active(id) && r.Marked(id));
+		// The whole trail on foot, from the board to where they are.
+		const Vec3 a = r.world.FindThing(id + "-sign-1")->pos, b = r.world.FindThing(id + "-sign-2")->pos;
+		CHECKM(r.Walk(a, 150.f, 200.f), "%s: no way to the first sign", h.id); CHECK(r.Touch(id + "-sign-1", Verb::Use)); r.Run(0.3f); CHECK(r.Told(h.first)); CHECKM(r.Walk(b, 90.f, 200.f), "%s: no way to the second sign", h.id); CHECK(r.Touch(id + "-sign-2", Verb::Use)); r.Run(0.3f);
+		CHECK(r.Reload() && r.Got(id) == 2); r.DieAt(h.id); CHECK(r.Got(id) == 2);
+		r.Teleport(b); r.Run(0.3f); CHECKM(r.Walk(lair->pos, 120.f, lair->radius + 400.f), "%s: no way to the lair", h.id); r.Stand(lair->pos, 150.f, [&] { return r.g.quests.Done(id); }); r.Run(0.5f);
+		if (!r.g.quests.Done(id)) { for (const Fighter& f : r.g.duel.foes) { std::printf("  foe %s at %.0f %.0f %.0f aware %d hp %.0f, he at %.0f %.0f %.0f\n", f.Alive() ? "stands" : "lies", f.pos.x / 100.f, f.pos.y / 100.f, f.pos.z / 100.f, f.aware, f.hp, r.g.stride.pos.x / 100.f, r.g.stride.pos.y / 100.f, r.g.stride.pos.z / 100.f); } }
+		CHECK(r.Told(h.twist)); Paid(r, h.id, h.w, h.last); CHECK(!r.Shown(id + "-board"));
+	}
+}
+
+void Smiths(Shore& r)
+{
+	struct Work { const char* id; Weapon w; const char* smith; const char* guards; const char* first; const char* last; };
+	for (const Work& k : {Work{"foundry-bell", Weapon::FoundryBell, "smith", "bronze-husks", "heard it with his feet", "goes on for a long time"}, Work{"cold-forged", Weapon::ColdForged, "smith-white", "chain-wardens", "like a cat", "the ice has gone"}, Work{"sky-measure", Weapon::SkyMeasure, "smith-court", "rule-keepers", "depth of the nothing", "does not mind what is under it"}})
+	{
+		const std::string id = k.id;
+		r.Fresh(r.world.FindThing(k.smith)->pos + Vec3(300.f, 300.f, 0.f)); if (id == "foundry-bell") { Did(r, "stolen-tools"); }
+		CHECK(!r.Shown(id + "-want-1") && r.Out(k.guards) == 0); for (int i = 0; i < 4 && !r.g.quests.Active(id); ++i) { CHECK(r.Touch(k.smith, Verb::Talk)); r.Run(0.2f); } CHECK(r.Told(k.first) && r.At(id) == "find");
+		CHECK(r.g.quests.Markers(id).size() == 3);
+		for (int i = 1; i <= 3; ++i)
+		{
+			const std::string want = id + "-want-" + std::to_string(i);
+			r.Near(r.world.FindThing(want)->pos, 900.f); r.Run(0.5f); r.Stand(r.g.stride.pos, 60.f, [&] { return !r.Foes(); });
+			CHECKM(r.Touch(want, Verb::Use), "%s cannot be taken", want.c_str()); r.Run(0.3f); CHECK(r.Reload()); if (i == 2) { CHECK(r.Got(id) == 2); r.DieAt(k.id); CHECK(r.Got(id) == 2 && !r.Shown(id + "-want-1")); }
+		}
+		CHECK(r.At(id) == "forge" && r.Play(id)); r.Run(0.3f); Paid(r, k.id, k.w, k.last);
+	}
+	// Where they lie high, he can get there on his own feet.
+	r.Fresh(OnLand(360.f, -1159.f)); CHECK(r.Walk(Vec3(437.6f, -1150.f, 136.f) * kM, 60.f)); r.Fresh(OnLand(1500.f, -236.f)); CHECK(r.Walk(OnLand(1520.f, -131.f), 120.f)); r.Fresh(OnLand(1093.f, 566.f)); CHECK(r.Walk(Vec3(1051.f, 566.f, 175.6f) * kM, 60.f));
+}
+
+void Boxes(Shore& r)
+{
+	struct Box { const char* id; Weapon w; int signs; const char* first; const char* last; const char* key; };
+	for (const Box& b : {Box{"smoke-needle", Weapon::SmokeNeedle, 2, "drew the smoke", "still wet", "wind"}, Box{"blue-vein", Weapon::BlueVein, 2, "thin as thread", "comes loose in your hand", "night"}, Box{"falling-seal", Weapon::FallingSeal, 2, "Seven paving stones", "on a shaft", ""}})
+	{
+		const std::string id = b.id;
+		r.Fresh(r.world.FindThing(id + "-sign-1")->pos + Vec3(400.f, 0.f, 0.f)); r.g.prog.hour = 12.f; r.Run(0.2f); CHECK(!r.g.quests.State(id));
+		CHECK(r.Touch(id + "-sign-1", Verb::Use)); r.Run(0.3f); CHECK(r.g.quests.Active(id) && r.Told(b.first)); CHECK(r.Reload()); r.DieAt(b.id); CHECK(r.Got(id) == 1);
+		CHECK(r.Walk(r.world.FindThing(id + "-sign-2")->pos, 240.f, 200.f) || r.Touch(id + "-sign-1", Verb::Use)); CHECK(r.Touch(id + "-sign-2", Verb::Use)); r.Run(0.3f);
+		CHECKM(r.Walk(r.world.FindThing(id + "-cache")->pos, 90.f, 220.f), "%s: no way to the box", b.id);
+		if (std::strcmp(b.key, "night") == 0) { r.g.prog.hour = 12.f; r.Run(0.3f); CHECKM(r.g.prompt.verb == Verb::Asleep, "by day it says '%s'", r.g.prompt.text.c_str()); }
+		CHECK(r.Play(id)); Paid(r, b.id, b.w, b.last); CHECK(!r.Shown(id + "-cache"));
+		// Whoever stumbles over it needs no sign.
+		if (!*b.key) { r.Fresh(r.world.FindThing(id + "-cache")->pos + Vec3(400.f, 0.f, 0.f)); CHECK(r.Touch(id + "-cache", Verb::Use)); r.Run(0.3f); CHECK(r.g.quests.Done(id) && r.g.prog.Owns(b.w)); }
+	}
+}
+
+void Marks(Shore& r)
+{
+	struct Range { const char* id; Weapon w; const char* keeper; const char* before; const char* first; const char* last; };
+	for (const Range& k : {Range{"cinder-kite", Weapon::CinderKite, "gunsmith", "dry-powder", "lost six kites", "ball off the roof"}, Range{"hoarfang", Weapon::Hoarfang, "halvard", "third-chimney", "wrong way round", "too old for the string"}, Range{"updraft", Weapon::Updraft, "agda", "", "with a bow", "needed six arrows"}})
+	{
+		const std::string id = k.id;
+		r.Fresh(r.world.FindThing(k.keeper)->pos + Vec3(0.f, 400.f, 0.f)); if (*k.before) { Did(r, k.before); }
+		for (int i = 0; i < 4 && !r.g.quests.Active(id); ++i) { CHECK(r.Touch(k.keeper, Verb::Talk)); r.Run(0.2f); } CHECK(r.Told(k.first) && r.g.quests.Active(id));
+		// Too slow the first time, and nothing is lost.
+		CHECK(r.Touch(id + "-stone", Verb::Trial)); r.Run(1.5f); CHECK(r.g.trial.On()); for (int i = 0; i < 60 * 90 && r.g.trial.On(); ++i) { r.Tick(); } CHECK(!r.g.trial.On() && !r.g.quests.Done(id) && r.Reload());
+		r.DieAt(k.id); const float at = r.time; CHECK(r.Play(id)); std::printf("  %s: %.0f s\n", k.id, static_cast<double>(r.time - at)); Paid(r, k.id, k.w, k.last);
+	}
+}
+
+void Trials(Shore& r)
+{
+	struct Test { const char* id; Weapon w; const char* keeper; const char* first; const char* last; };
+	for (const Test& k : {Test{"redline", Weapon::Redline, "tilde", "did it with a cold", "My uncle hung it"}, Test{"quiet-summit", Weapon::QuietSummit, "brida", "Three times two", "asked the hill first"}})
+	{
+		const std::string id = k.id;
+		r.Fresh(r.world.FindThing(k.keeper)->pos + Vec3(300.f, 0.f, 0.f));
+		for (int i = 0; i < 4 && !r.g.quests.Active(id); ++i) { CHECK(r.Touch(k.keeper, Verb::Talk)); r.Run(0.2f); } CHECK(r.Told(k.first) && r.g.quests.Active(id)); r.DieAt(k.id);
+		CHECK(r.Touch(id + "-stone", Verb::Trial)); r.Run(4.f); CHECK(r.g.trial.On()); r.Die(); CHECK(!r.g.trial.On() && !r.g.quests.Done(id));
+		int tries = 0; float took = 0.f; while (tries < 4 && !r.g.quests.Done(id)) { r.Teleport(r.world.FindThing(id + "-stone")->pos); r.Run(1.f); r.Clear(200.f); const float at = r.time; r.Course(id); took = r.time - at; ++tries; r.Run(0.5f); } CHECKM(tries < 3 && r.g.quests.Done(id), "%s takes him %d tries", k.id, tries); std::printf("  %s: %.0f s, %d tries\n", k.id, static_cast<double>(took), tries); Paid(r, k.id, k.w, k.last);
+	}
+}
 } // namespace
 
 int main(int argc, char** argv)
 {
 	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const char* what = argc > 1 ? argv[1] : "all";
-	const std::pair<const char*, void (*)(Shore&)> parts[] = {{"heat", Heat}, {"tongs", Tongs}, {"hymn", Hymn}, {"cups", Cups}, {"chimney", Chimney}, {"unpaid", Unpaid}, {"arch", Arch}, {"bucket", Bucket}};
+	const std::pair<const char*, void (*)(Shore&)> parts[] = {{"heat", Heat}, {"tongs", Tongs}, {"hymn", Hymn}, {"cups", Cups}, {"chimney", Chimney}, {"unpaid", Unpaid}, {"arch", Arch}, {"bucket", Bucket}, {"faults", Faultless}, {"bounties", Bounties}, {"smiths", Smiths}, {"boxes", Boxes}, {"marks", Marks}, {"trials", Trials}};
 	for (const auto& [name, part] : parts) { if (!std::strcmp(what, "all") || !std::strcmp(what, name)) { static Shore r; part(r); } }
 	return Done("homeb");
 }

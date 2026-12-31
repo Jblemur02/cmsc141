@@ -1,4 +1,4 @@
-#include "QuestKit.h"
+#include "SourceKit.h"
 
 // The Hanging Court: what the masons are owed, an arch that somebody is afraid of, and a bucket that is seven hundred years late. The places are in PlacesCourt.cpp.
 namespace ab
@@ -73,7 +73,7 @@ void TapTwice(QuestLog& q)
 	q.defs.push_back(d);
 
 	FolkBook& f = q.folk;
-	f.Ask("tap-twice", {"I tap everything twice. Once to ask, once in case it was only being polite.", "Somebody has to pass that arch, or they stop the water. Three stones carry it: first the heel on the hill, then the heel at the gap, last of all the crown. Tap them in that order.",
+	f.Ask("tap-twice", {"I tap everything twice. Once to ask, once in case it was only being polite.", "Somebody has to pass that arch, or they stop the water. Tap the three stones that carry it. First the heel on the hill, then the heel at the gap, then the crown.",
 		"I would go myself. I have written that sentence in nine reports. I fell off one of these, you see. Not far. It was mostly the noise."});
 	f.Say("ondrej", "at:tap-twice=stones", {"Hill, gap, crown. If one of them sounds like a pot, come back quickly, and do not run."});
 	f.Say("ondrej", "at:tap-twice=answer", {"All three? Like a bell, or like a bell in a sack? Like a bell. Then it is sound, and I have no reason left to stand here. You go in front."});
@@ -103,12 +103,45 @@ void BucketFull(QuestLog& q)
 	f.Say("arne", "done:a-bucket-full", {"Was it enough? You did not even spill. I always spill.", "The big one ruffled my hair. It went right through. We laughed about it for a week.", "I still go to the well. I walk, now."});
 	f.Stand("arne", "done:a-bucket-full", OnLand(951.4f, 629.6f), 200.f);
 }
+/** The weapons of the Court that nobody tells a long story about. */
+void Sources(QuestLog& q, const World& w)
+{
+	using namespace kit;
+	constexpr Region here = Region::HangingCourt;
+	FolkBook& f = q.folk;
+	Bounty(q, w, "pendulum", here, Weapon::Pendulum, "Every Eleventh Step",
+		"Something swings on the south slope. Two carts and a shrine are broken, all at the height of a head. It begins south-west of this board. Bring an old hat.",
+		OnLand(924.4f, 652.4f),
+		{{OnLand(885.f, 600.f), "A dent in the rock at the height of a head. Eleven steps on there is another. Whoever it is has a very even walk. He goes uphill, to the south."},
+			{OnLand(855.f, 627.f), "Here he stood still and let it swing. There is a ring in the grass, as neat as a plate. The next dents go down the far side, still to the south."}},
+		"swinging-man", "He swings the weight to the left and waits, quite politely, until it has come back.");
+	q.defs.back().thanks = "The hat was not needed."; q.defs.back().change = "Nothing swings on the south slope. The dents are there for good.";
+	f.Ask("sky-measure", {"I make hinges for doors with nothing behind them. The first thing that you need is the depth of the nothing.", "So, a pike with marks on it. I want a hazel shaft from the north slope, and the plumb line that hangs on the old channel.", "And my brass rule. Three sentries measure their soup with it, up behind the ruins."});
+	Commission(q, w, "sky-measure", here, Weapon::SkyMeasure, "The Depth of Nothing", "smith-court",
+		{{"a hazel shaft", OnLand(1020.f, 640.f), "cut"}, {"a mason's plumb line", Vec3(1050.f, 566.f, 175.6f) * kM, "climb"}, {"Hesk's brass rule", OnLand(965.f, 687.f), "guarded:rule-keepers"}},
+		"Straight, marked, and it does not mind what is under it. I tied a string to it. You can take that off.");
+	Cache(q, w, "falling-seal", here, Weapon::FallingSeal, "It Fell Through",
+		{{OnLand(975.f, 600.f), "Seven paving stones are broken in a ring, and the middle one is clean. Something heavy landed here, and did not stay. It bounced to the north-east."},
+			{OnLand(1003.f, 622.f), "A wall with a hole through it, and the print of half a seal beside the hole. It rolled on along the slope, toward the gap in the aqueduct."}},
+		OnLand(1040.f, 585.f), "");
+	q.defs.back().thanks = "Half a seal, on a shaft. Somebody has already asked himself what else it could be good for."; q.defs.back().change = "The seal has stopped falling.";
+	f.Ask("updraft", {"I light the lamps of the bridge. For a hundred years there was no bridge, so my family lit them with a bow.", "Five of them, over the gap. The wind comes up out of there and takes hold of whatever flies. I count it on my fingers. Give it to the count of three."});
+	const auto Lamp = [](float x, float y, float z) { return Vec3(x, y, z) * kM; };
+	Marksman(q, w, "updraft", here, Weapon::Updraft, "Five Lamps over the Gap", "agda", Lamp(1066.f, 899.f, 298.f),
+		{{Lamp(1044.f, 886.f, 303.f), {}, 0.f, 0}, {Lamp(1040.f, 900.f, 305.f), {}, 0.f, 0}, {Lamp(1034.f, 893.f, 306.f), {}, 0.f, 0}, {Lamp(1046.f, 912.f, 302.f), {}, 0.f, 0}, {Lamp(1036.f, 880.f, 304.f), Lamp(0.f, 0.f, 1.6f), 5.f, 0}},
+		60.f, "wind");
+	q.defs.back().thanks = "Five. My grandmother needed six arrows. I will tell her seven."; q.defs.back().change = "Five lamps burn over the gap, and Agda has an evening off.";
+	f.Say("agda", "active:updraft", {"One finger, two fingers. Now. No, that was a big one that pretended to be small."});
+	f.Say("agda", "done:updraft done:old-bridge", {"I could walk over and light them now. I do, on some days. Then I come back and light them again, from here.", "You waited for the wind. Most people argue with it."});
+	f.Say("agda", "done:updraft", {"All five. On nights like that you can see where a bridge ought to be."});
+}
 } // namespace
 
-void QuestsCourt(QuestLog& q, const World&)
+void QuestsCourt(QuestLog& q, const World& w)
 {
 	Unpaid(q);
 	TapTwice(q);
 	BucketFull(q);
+	Sources(q, w);
 }
 } // namespace ab

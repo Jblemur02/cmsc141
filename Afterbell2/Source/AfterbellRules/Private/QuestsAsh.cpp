@@ -1,4 +1,4 @@
-#include "QuestKit.h"
+#include "SourceKit.h"
 
 // The Ash Steps: the crew or the molds, and a boy who cannot let go of his tongs. What stands for it in the world is in PlacesAsh.cpp.
 namespace ab
@@ -89,11 +89,50 @@ void Tongs(QuestLog& q)
 	f.Stand("joss", "done:steady-hands", OnLand(363.4f, -1144.4f), 60.f);
 	f.Stand("joss", "at:steady-hands=tell", OnLand(363.4f, -1144.4f), 40.f);
 }
+/** The weapons of the Steps that nobody tells a long story about. */
+void Sources(QuestLog& q, const World& w)
+{
+	using namespace kit;
+	constexpr Region here = Region::AshSteps;
+	FolkBook& f = q.folk;
+	Bounty(q, w, "flint-chorus", here, Weapon::FlintChorus, "Lamps Without a House",
+		"Four men have walked off the road at night, toward a lit window. There is no house there. The first lamp post stands downhill, south-east of this board.",
+		OnLand(326.f, -1116.f),
+		{{OnLand(270.f, -1060.f), "A lamp post, burning by day. The wick is cut at a slant, with a very good blade. The next light is up the slope, north-east of here."},
+			{OnLand(285.f, -1040.f), "A second post. Two pairs of boots have waited here, back to back. Sparks have burned small holes in the grass, all the way along the slope to the east."}},
+		"false-lamps", "Both lamps go out at the same moment. Steel strikes steel in the dark, and there are two of you.");
+	q.defs.back().thanks = "Two sabers and no lamps. The board has been told."; q.defs.back().change = "The road is dark at night again, and nobody walks off it.";
+	f.Ask("foundry-bell", {"A bell burst here once. My father heard it with his feet, he was that deaf. I would like to make one that nobody has to hang up.",
+		"The clapper lies west of the ore tracks, and husks sit round it as if it were warm.", "I need a strap as well, there is one on the top step. And sand, from beside the first furnace."});
+	Commission(q, w, "foundry-bell", here, Weapon::FoundryBell, "A Bell for One Hand", "smith",
+		{{"the clapper of the burst bell", OnLand(329.f, -1243.f), "guarded:bronze-husks"}, {"a mule's shoulder strap", Vec3(438.6f, -1149.f, 136.f) * kM, "climb"}, {"a bag of furnace sand", OnLand(292.f, -1200.f), "dig"}},
+		"Sand, bronze, leather. Now cover your ears. No, it is not loud. It only goes on for a long time.");
+	Cache(q, w, "smoke-needle", here, Weapon::SmokeNeedle, "Under the Smoke",
+		{{OnLand(410.f, -1106.f), "A needle, scratched into the brick, with a chimney over it. Whoever did it drew the smoke more carefully than the chimney. It blows to the north-east."},
+			{OnLand(420.f, -1085.f), "The needle again, at the edge of the ash. It points back at the third furnace, at the side that nobody sees. Below it: WHEN IT BLOWS."}},
+		OnLand(412.f, -1080.f), "wind");
+	q.defs.back().thanks = "A rapier, wrapped in a wet cloth. The cloth is still wet."; q.defs.back().change = "The smoke behind the third furnace hides nothing any more. It goes on trying.";
+	f.Ask("cinder-kite", {"I sell guns, so you can believe me: in ash the bow is better. Powder cakes. A string only gets dirty.", "The children lost six kites over the steps. Stand on the stone below the stairs and bring them down. The ash wind drags two of them about."});
+	const auto Kite = [](float x, float y, float z) { return Vec3(x, y, z) * kM; };
+	Marksman(q, w, "cinder-kite", here, Weapon::CinderKite, "Six Lost Kites", "gunsmith", OnLand(360.f, -1168.f),
+		{{Kite(384.f, -1168.f, 133.f), {}, 0.f, 0}, {Kite(394.f, -1176.f, 136.f), Kite(0.f, 2.f, 0.f), 6.f, 0}, {Kite(376.f, -1190.f, 131.f), {}, 0.f, 0}, {Kite(396.f, -1160.f, 139.f), Kite(0.f, 2.f, 0.f), 5.f, 0}, {Kite(388.f, -1150.f, 134.f), {}, 0.f, 0}, {Kite(380.f, -1140.f, 131.f), {}, 0.f, 0}},
+		50.f, "");
+	q.defs.back().thanks = "Six. The children want to know whether you could also get the ball off the roof."; q.defs.back().change = "Six kites have gone back to six children. One of them had not noticed yet.";
+	f.Ask("redline", {"Four steps up with the ore, round the top, off the edge and back to the stone. Sixty seconds is a good run. I once did it with a cold.", "The poleaxe hangs in my hut. My uncle won it here. I have been trying to lose it to somebody since I was twelve."});
+	RegionTrial(q, w, "redline", here, Weapon::Redline, "The Ore Run", "tilde", TrialKind::Race,
+		{OnLand(355.f, -1157.f), Vec3(396.f, -1159.f, 128.f) * kM, Vec3(437.f, -1162.f, 136.f) * kM, Vec3(437.f, -1146.f, 136.f) * kM, OnLand(376.f, -1122.f), OnLand(340.f, -1160.f), OnLand(355.f, -1159.f)}, "", 60.f);
+	q.defs.back().thanks = "Take it, take it. My uncle hung it so high that I need a chair to be ashamed of it."; q.defs.back().change = "Tilde runs with nothing on her mind, and is a second slower.";
+	f.Say("tilde", "active:redline", {"The third step is the honest one. On the first two everybody is quick."});
+	f.Say("tilde", "rain", {"Wet steps. I run them anyway. It is only the stopping that is difficult."});
+	f.Say("tilde", "done:redline chose:ash-heat=molds", {"No more ore for the forge. I run up with nothing and down with nothing. It is still four steps.", "You were quicker than my uncle. I have told him. He is dead, he took it well."});
+	f.Say("tilde", "done:redline", {"You were quicker than my uncle. I have told him. He is dead, he took it well."});
+}
 } // namespace
 
-void QuestsAsh(QuestLog& q, const World&)
+void QuestsAsh(QuestLog& q, const World& w)
 {
 	OneFire(q);
 	Tongs(q);
+	Sources(q, w);
 }
 } // namespace ab
