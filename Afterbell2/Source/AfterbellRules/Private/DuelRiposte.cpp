@@ -90,7 +90,7 @@ bool Duel::RiposteStart(const HeroInput& in)
 	Strike blow;
 	blow.t0 = std::max(0.15f, span + 0.05f); blow.t1 = blow.t0 + 0.07f;
 	for (const Strike& s : w.light[0].strikes) { const float times = s.shape == Shape::Shot ? static_cast<float>(std::max(s.shots, 1)) : 1.f; blow.damage += s.damage * times; blow.guard += s.guard * times; }
-	blow.guard *= Tune().riposteGuard; blow.push = 240.f;
+	blow.guard *= Tune().riposteGuard; blow.push = 360.f;
 	Move m = w.light[0];
 	m.id = quick ? "return_stroke" : "riposte"; m.clip = Manner(w); m.cue = Cue::None; m.lunge = 0.f;
 	blow.reach = kStand + hero.radius + foe->radius * 2.f + 60.f;

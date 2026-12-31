@@ -169,10 +169,14 @@ static void Weapons()
 		}
 	}
 	{ // What a signature puts on top counts once. The Long Road's pass out of a run is worth more than two of its cuts already.
-		Ring b; b.d.hero.slots[0] = Weapon::LongRoad; b.d.hero.active = 0; const int id = b.Put(Foe::Watchman, 230.f); Fatten(*b.d.Find(id)); CHECK(b.Parry(id, kBlow));
-		b.in.sprinting = true; while (b.d.Find(id)->opened > 0.05f) { const Vec3 in = Flat(b.d.Find(id)->pos - b.d.hero.pos); b.in.move = Norm(YawRight(DirYaw(in)) + Norm(in) * Clamp((Len2D(in) - 200.f) / 60.f, -0.8f, 0.8f)); b.Tick(gStep); } b.in.sprinting = false; b.in.move = {};
-		const float hp = b.d.Find(id)->hp; b.in.light = true; b.Go(0.45f); const float took = hp - b.d.Find(id)->hp, own = GetWeapon(Weapon::LongRoad).light[0].strikes[0].damage * 2.6f;
-		CHECKM(b.N(Ev::Riposte) == 1 && std::string(b.Last(Ev::Swing)->tag) == "long_road_pass" && took > own + 20.f && took < own + 90.f, "%d ripostes by %s: %.0f, of which %.0f are his own", b.N(Ev::Riposte), b.Last(Ev::Swing)->tag, D(took), D(own));
+		float took[2] = {0.f, 0.f}; std::string last;
+		for (const int run : {0, 1})
+		{
+			Ring b; b.d.hero.slots[0] = Weapon::LongRoad; b.d.hero.active = 0; const int id = b.Put(Foe::Watchman, 230.f); Fatten(*b.d.Find(id)); CHECK(b.Parry(id, kBlow));
+			b.in.sprinting = run > 0; while (run && b.d.Find(id)->opened > 0.05f) { const Vec3 in = Flat(b.d.Find(id)->pos - b.d.hero.pos); b.in.move = Norm(YawRight(DirYaw(in)) + Norm(in) * Clamp((Len2D(in) - 200.f) / 60.f, -0.8f, 0.8f)); b.Tick(gStep); } b.in.sprinting = false; b.in.move = {};
+			const float hp = b.d.Find(id)->hp; b.in.light = true; b.Go(0.45f); took[run] = hp - b.d.Find(id)->hp; CHECK(b.N(Ev::Riposte) == 1); last = b.Last(Ev::Swing)->tag;
+		}
+		CHECKM(last == "long_road_pass" && took[1] > took[0] + 20.f && took[1] < took[0] + 95.f, "by %s: %.0f, and %.0f without the run", last.c_str(), D(took[1]), D(took[0]));
 	}
 	std::printf("%d weapons: %d go in with the point, %d come down, %d sweep\n", arms, points, falls, sweeps);
 	CHECK(points > 0 && falls > 0 && sweeps > 0);

@@ -584,7 +584,7 @@ Way WellUsed(Weapon w)
 	case Weapon::LionsAnswer: return [](Minute& m) { m.answer = [&m] { if (!m.Runs()) { m.Up(0.08f); return; } m.Until(); m.in.heavy = m.in.heavyHeld = true; m.Step(); m.in.heavyHeld = false; m.Step(); m.Until(); m.in.guard = m.in.guardHeld = true; m.Step(); m.For(0.9f); m.in.guardHeld = false; m.Step(); m.Until(); }; m.Plain(); };
 	case Weapon::WatchmansRest: return [](Minute& m) { m.answer = [&m] { m.Up(0.95f); }; m.Plain(); };
 	case Weapon::TenNails: return [](Minute& m) { m.L(); m.H(); m.L(); m.H(); m.L(); };
-	case Weapon::Saprunner: return [](Minute& m) { m.answer = [&m] { if (m.Runs()) { m.Up(0.08f); return; } while (m.Coming() > 0.25f && m.Coming() < 9.f) { m.Step(); } m.Side(m.To(), 0.42f); }; m.Plain(); };
+	case Weapon::Saprunner: return [](Minute& m) { m.answer = [&m] { if (m.Runs()) { m.Up(0.08f); return; } while (m.Coming() > 0.25f && m.Coming() < 9.f && !m.Over()) { m.Step(); } m.Side(m.To(), 0.42f); }; m.Plain(); };
 	case Weapon::ForkedPath: return [](Minute& m) { m.answer = [&m] { m.Aside(YawRight(m.d.hero.yaw) * (m.blows % 2 ? 1.f : -1.f)); m.L(); }; m.Plain(); };
 	case Weapon::TimberDebt: return [](Minute& m) { m.H(0.1f); if (m.Mem().armed > 0.f) { m.L(); } };
 	case Weapon::RootAndBranch: return [](Minute& m) { m.Plain(); if (m.Mem().armed > 0.f) { m.in.move = YawRight(m.d.hero.yaw); m.in.dodge = true; m.Step(); m.in.move = {}; m.Until(); } };
@@ -611,6 +611,7 @@ Way WellUsed(Weapon w)
 float InAMinute(Weapon w, int who, Way way, bool falls = false) { Minute m(w, who, falls); while (!m.Over()) { way(m); } return m.Lost(m.foe); }
 void Balance()
 {
+	Tune().riposteReach = 0.f;     // every weapon has the same riposte. Here it is only about what each does for itself.
 	const Way plain = [](Minute& m) { m.Plain(); };
 	std::printf("\n  %-18s %-13s   %-24s   %-24s   %-24s\n  %-18s %-13s", "Damage in a minute", "family", "a guard", "an elite", "a guardian", "", "");
 	for (int k = 0; k < 3; ++k) { std::printf("   %5s %5s %5s %5s ", "base", "art", "best", "share"); }
