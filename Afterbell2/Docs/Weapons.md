@@ -170,7 +170,7 @@ Of 150 weapons 150 do what their line says, 0 wait for a thing in the world, and
 | Black Glass | Throwing knives | Basalt March | Bounty hunt | A missed blade fractures into a brief noisy patch underfoot. | Works |  | own | own | own |
 | High Tension | Crossbow | Basalt March | Marksman trial | A tether bolt briefly secures a moving lift at its current height. | Works | lift | own | own | own |
 | Rook's Nest | Longbow | Orchard of Names | Root Chapel | Attach an audible decoy to a moving target's equipment. | Works |  | own | own | own |
-| Seed Vault | Sling | Orchard of Names | Hidden cache | A missed seed sprouts a temporary climbable vine on marked soil. | Works | soil (not yet) | own | own | own |
+| Seed Vault | Sling | Orchard of Names | Hidden cache | A missed seed sprouts a temporary climbable vine on marked soil. | Works | soil | own | own | own |
 | Mourner | Throwing knives | Orchard of Names | Marksman trial | A quiet hit on an alarm rope delays the next bell strike. | Works | alarm_rope | own | own | own |
 | Ternwing | Shortbow | Mirror Coast | Tern Rock | A shot at the top of a jump briefly steadies midair aim. | Works |  | own | own | own |
 | Moon Pool | Chakram | Mirror Coast | Hidden cache | Throw across still water to split the returning disc's reflection. | Works | reflection | own | own | own |

@@ -312,7 +312,10 @@ std::string QuestLog::Talk(const Thing& t)
 		notes.push_back({NoteKind::Hint, s->goal == Goal::Race ? "Go!" : "The bread is warm", s->text});
 	}
 	if (s && s->goal == Goal::Guide && !spiritOut) { spirit = At("blind-spirit"); spiritOut = true; notes.push_back({NoteKind::Hint, "Whistle", "Press interact away from people to whistle. The spirit walks toward what it hears within 25 m."}); }
-	return fresh || !s ? t.text : Aside(t, d->id, std::string(s->text) + ".");
+	if (fresh || !s) { return t.text; }
+	std::string task = s->text;
+	if (task.empty() || task.back() != '.') { task += "."; }
+	return Aside(t, d->id, task);
 }
 
 bool QuestLog::Use(const Thing& t, bool tideHigh)

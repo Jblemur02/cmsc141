@@ -394,6 +394,8 @@ void Errands()
 	CHECKM(!g.prog.Owns(Weapon::RoadCarbine) && r.Of(Ammo::Shot) == 10, "%d rounds", r.Of(Ammo::Shot));
 	CHECK(Reload(r) && g.quests.Done("dry-powder") && r.Of(Ammo::Shot) == 10);
 
+	// Her errand about the kites comes before the shop. It is played in test_homeb.
+	r.Touch("gunsmith", Verb::Talk); r.Tick(); r.Touch("gunsmith", Verb::Talk); r.Tick();
 	// What she sells: shot by the lot, and one Gate Musket. Prices are asked for what still fits.
 	CHECK(Stall("gunsmith"));
 	g.prog.wardrobe.silver = 5;
@@ -618,7 +620,8 @@ void Volley()
 		m = r.d.Find(id); m->aware = true; m->maxHp = m->hp = 4000.f;
 		for (float turn = 0.f; turn < 360.f; turn += 20.f)
 		{
-			const Vec3 to = m->pos + YawDir(m->yaw + turn) * 900.f;
+			// Closer than ten meters the ball is there before he has left its way, so he stands at twelve.
+			const Vec3 to = m->pos + YawDir(m->yaw + turn) * 1200.f;
 			const float z = r.world.Ground(to + Vec3(0.f, 0.f, 200.f), 400.f);
 			if (z < -1e8f || !r.world.Free({to.x, to.y, z + 20.f}, 40.f, 160.f)) { continue; }
 			r.Warp(to, m->yaw + turn + 180.f);
