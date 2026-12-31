@@ -9,7 +9,8 @@ namespace
 {
 std::string Rumour(const ArmEntry& a)
 {
-	const std::string land = GetRegion(a.region).name;
+	std::string land = GetRegion(a.region).name;
+	if (land.rfind("The ", 0) == 0) { land[0] = 't'; }
 	switch (a.found)
 	{
 	case Found::Trophy: return "A guardian of " + land + " carries it, and does not lend it.";

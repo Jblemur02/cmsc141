@@ -284,6 +284,45 @@ static void FullJournal(Desk& d)
 	d.aspect = 16.f / 9.f; d.prefs.Reset(); s.folds = 0u; s.byKind = false; s.Home(Page::None); d.Idle();
 }
 
+/** The whole catalogue: what waits, what he knows, what is only a rumour. At a shrine he can send for what waits, once, and on the road he cannot. */
+static void Collection(Desk& d)
+{
+	Screens& s = d.s; Game& g = d.r.g;
+	g.NewGame(); d.r.Run(7.f); g.SkipIntro(); g.notes.clear();
+	const Outpost* free = nullptr; const Outpost* seen = nullptr; const Outpost* never = nullptr;
+	for (const Outpost& o : d.r.world.outposts) { if (o.region != Region::Crownreach) { continue; } if (!free) { free = &o; } else if (!seen) { seen = &o; } else if (!never) { never = &o; } }
+	CHECK(free && seen && never); if (!never) { return; }
+	g.prog.freed.insert(free->id); g.prog.met.insert(seen->id);
+	const std::string name = GetWeapon(free->arm).name;
+	const auto Into = [&] { s.Home(Page::None); s.Open(Page::Trophies); d.Idle(); if (d.Shows("What you own")) { s.Press("What you own"); d.Idle(); } s.Press("Collection"); d.Idle(); };
+	for (const float size : {0.8f, 1.f, 1.3f})
+	{
+		for (const float a : {16.f / 9.f, 21.f / 9.f, 4.f / 3.f})
+		{
+			d.aspect = a; d.prefs.Set(Opt::TextScale, size); Into();
+			// It opens at what waits for him.
+			CHECKM(d.Shows("It waits for you") && d.Shows(name.c_str()) && d.Shows("Send for it") && d.Shows("Show on map"), "aspect %.2f, text %.1f", static_cast<double>(a), static_cast<double>(size));
+			for (const Weapon w : {free->arm, seen->arm, never->arm})
+			{
+				s.Press(GetWeapon(w).name); d.Idle(); const int out = d.Outside(true), on = Clash(d, true);
+				CHECKM(out == 0 && on == 0, "%s at aspect %.2f, text %.1f: %d outside, %d on each other", GetWeapon(w).name, static_cast<double>(a), static_cast<double>(size), out, on);
+				CHECKM(d.Shows(w == free->arm ? "It waits for you" : w == seen->arm ? "You know where" : "Only a rumour") && d.Shows("Show on map") == (w != never->arm), "%s says too much or too little", GetWeapon(w).name);
+			}
+		}
+	}
+	d.aspect = 16.f / 9.f; d.prefs.Reset();
+	s.Press(name.c_str()); d.Idle(); s.Press("Send for it"); d.Idle(); CHECK(!g.prog.Owns(free->arm));
+	g.atShrine = "shrine-crownreach"; s.Home(Page::Shrine); d.Idle(); CHECK(d.Shows("1 weapon waits"));
+	s.Press("Trophies and loadout"); d.Idle(); s.Press(name.c_str()); d.Idle(); s.Press("Send for it"); d.Idle();
+	CHECK(g.prog.Owns(free->arm) && g.prog.racks.count(free->id) && !d.Shows("Send for it") && !d.Shows("It waits for you") && g.Owing().empty());
+	// All twelve sheets of it: every weapon once.
+	std::set<std::string> all; Into();
+	for (int i = 0; i < 14; ++i) { for (const std::string& l : s.Labels()) { all.insert(l); } s.Press("Next"); d.Idle(); }
+	int there = 0; for (int i = 0; i < kWeapons; ++i) { there += all.count(GetWeapon(static_cast<Weapon>(i)).name) ? 1 : 0; }
+	CHECKM(there == kWeapons, "%d of %d weapons in the collection", there, kWeapons);
+	s.Press("What you own"); d.Idle(); g.atShrine.clear(); s.Home(Page::None); d.Idle(); d.wants.clear();
+}
+
 static void Menus(Desk& d)
 {
 	Screens& s = d.s; Game& g = d.r.g;
@@ -1021,7 +1060,7 @@ static void Powers(Desk& d)
 int main()
 {
 	Desk d;
-	Menus(d); StoryPages(d); FullJournal(d); d.r.g.NewGame(); d.r.g.SkipIntro(); for (int i = 0; i < 9; ++i) { d.r.g.prog.AwardBoss(static_cast<Boss>(i)); } SkillMap(d); Counts(d); WorldMap(d); Settings(d); Hands_(d); Guardian(d); Show(d); Shooting(d); OtherSave(d); Road(d); Powers(d);
+	Menus(d); StoryPages(d); FullJournal(d); Collection(d); d.r.g.NewGame(); d.r.g.SkipIntro(); for (int i = 0; i < 9; ++i) { d.r.g.prog.AwardBoss(static_cast<Boss>(i)); } SkillMap(d); Counts(d); WorldMap(d); Settings(d); Hands_(d); Guardian(d); Show(d); Shooting(d); OtherSave(d); Road(d); Powers(d);
 	for (const std::string& id : d.sounds) { bool found = false; for (const SoundDef& s : Sounds()) { found = found || id == s.id; } CHECKM(found, "no sound called %s", id.c_str()); }
 	return Done("screens");
 }

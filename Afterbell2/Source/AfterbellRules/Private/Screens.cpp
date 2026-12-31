@@ -484,7 +484,7 @@ void Screens::ShrinePage(Game& g)
 	const auto row = [&](int id, const char* label, std::string_view side = {}, bool dead = false) { const bool r = Button(id, 120.f, y, 560.f, 62.f, label, side, false, dead); y += 74.f; return r; };
 	if (row(1, "Learn skills", Num(g.Unspent()) + " points")) { Open(Page::Skills); return; }
 	const size_t waiting = g.Owing().size();
-	if (row(2, "Trophies and loadout", waiting ? Num(static_cast<int>(waiting)) + (waiting == 1 ? " weapon waits" : " weapons wait") : std::string(GetWeapon(g.duel.hero.slots[0]).name))) { every = waiting > 0; if (waiting) { onlyRanged = false; } Open(Page::Trophies); return; }
+	if (row(2, "Trophies and loadout", waiting ? Num(static_cast<int>(waiting)) + (waiting == 1 ? " weapon waits" : " weapons wait") : std::string(GetWeapon(g.duel.hero.slots[0]).name))) { every = waiting > 0; Open(Page::Trophies); if (waiting) { onlyRanged = false; sheet = 0; pick = -1; } return; }
 	if (row(3, "Spirit arts")) { Open(Page::Arts); return; }
 	if (row(4, "Travel", Num(static_cast<int>(g.Stops().size())) + " places")) { Open(Page::Travel); return; }
 	if (row(5, "Face a boss again", Num(g.prog.BossCount()) + " of " + Num(kBosses), g.prog.BossCount() == 0)) { Open(Page::Rematch); return; }
@@ -581,7 +581,7 @@ void Screens::TrophyPage(Game& g)
 		if (Button(290, 90.f, 914.f, 250.f, 48.f, "Previous", "", false, sheet == 0) && sheet > 0) { --sheet; pick = list[static_cast<size_t>(sheet * rows)]; return; }
 		if (Button(291, 360.f, 914.f, 250.f, 48.f, "Next", Num(sheet + 1) + " of " + Num(sheets), false, sheet == sheets - 1) && sheet < sheets - 1) { ++sheet; pick = list[static_cast<size_t>(sheet * rows)]; return; }
 	}
-	if (Button(293, 360.f, 968.f, 250.f, 48.f, every ? "What you own" : "Collection", {}, every)) { every = !every; onlyRanged = false; sheet = 0; pick = 0; return; }
+	if (Button(293, 360.f, 968.f, 250.f, 48.f, every ? "What you own" : "Collection", {}, every)) { every = !every; onlyRanged = false; sheet = 0; pick = every ? -1 : 0; return; }
 	if (Button(292, 90.f, 968.f, 250.f, 48.f, onlyRanged ? "All weapons" : "Ranged weapons", {}, onlyRanged)) { onlyRanged = !onlyRanged; every = false; sheet = 0; pick = onlyRanged && g.prog.ranged != Weapon::Count ? static_cast<int>(g.prog.ranged) : 0; return; }
 	const float x = 670.f, pw = w - x - 90.f;
 	Panel(x, 130.f, pw, 886.f, 0.75f);

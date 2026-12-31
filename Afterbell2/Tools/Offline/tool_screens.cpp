@@ -222,7 +222,7 @@ int main(int argc, char** argv)
 		// She trades with whoever has helped her. The whole catalogue at a shrine, with something that waits, a place he knows and one he has only heard of.
 		for (const QuestDef& q : g.quests.defs) { if (q.giver == "gunsmith") { g.prog.quests[q.id].done = true; } }
 		g.prog.freed.insert("potters-yard"); g.prog.met.insert("lion-gate"); g.atShrine = "shrine-crownreach"; s.Home(Page::None); s.Open(Page::Trophies); s.Press("Collection"); shot("collection");
-		s.Press("Gutter Star"); shot("collection-rumour"); g.atShrine.clear();
+		s.Press("Dockhand's Friend"); shot("collection-rumour"); s.Press("Lion's Answer"); shot("collection-known"); g.atShrine.clear();
 		g.prog.wardrobe.silver = 24; g.atStall = "gunsmith"; s.Home(Page::None); shot("supply"); g.atStall.clear();
 	}
 	// Weapons of the catalogue: one whose art is ready, on the page with its picture, and one that has none yet and says so.
