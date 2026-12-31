@@ -13,7 +13,7 @@ enum class Mat : uint8_t
 	Snow, Ice, Basalt, Lava, Water, Mirror, Porcelain, PorcelainBlue, Rope, Rock, Sand, Sail,
 	SpiritCyan, SpiritGold, SpiritViolet,
 	Skin, Hair, Ivory, Ink, Hakama, Leather, RobeRed, ArmorDark, Mask, Steel, SkinPale, ClothGrey, Fur,
-	PaperDim, LanternRed, Needles, Weeds, Flame, SoulFlame, Count
+	PaperDim, LanternRed, Needles, Weeds, Flame, SoulFlame, Salt, RedEarth, RedRock, Mud, Blossom, Count
 };
 constexpr int kMats = static_cast<int>(Mat::Count);
 enum class Pattern : uint8_t { Plain, Tiles, Planks, Blocks, Weave, Ground, Foliage, Bark, Swirl, Water, Paper };
@@ -130,7 +130,21 @@ enum class Piece : uint8_t
 	// Dressing: small things without collision that World::Dress scatters, and the far karst towers.
 	WeedTuft, GrassTuft, Gravel, LooseSlab, Litter, Sacks, Pots, Karst, Reeds,
 	// What the guardians of the far shore fight with. The rules put these up and take them down.
-	RootHeart, RootLit, SealCut, SealPress, SealRead, SunLamp, SunDish, AnchorFoot, NamePage, Briar, ThornHedge, FareCoin, TideSheet, Count
+	RootHeart, RootLit, SealCut, SealPress, SealRead, SunLamp, SunDish, AnchorFoot, NamePage, Briar, ThornHedge, FareCoin, TideSheet,
+	// What the elements work on, the far shore's sources, and what the powers put up. Fieldworks.cpp.
+	MillTower, MillSails, BronzeSwitch, GateFrame, Portcullis, VineCurtain, FordPost, IceSlab, IceCracked, Raft, StonePlate, CrackedSlab, RootBank, RootUp, RootDown, LensStand, StoneStep, FieldStone,
+	MillWheel, LiftStone, OrchardWell, LampTower, Rampart, IceWall, BrambleHedge, OilJar, Loft,
+	// Ground for the right mount, and its marks. Trails.cpp says what each asks for.
+	FallenTree, LongCedar, Shoal, MudBank, Scree, Withy, WithyLit, Beacon, BeaconLit, Skerry, Snare, SnareCut, TrailMark,
+	// The second shore, west: the delta, the salt road, the quarry, and the crossing that leads to them.
+	StiltHouse, ReedHall, Boardwalk, SluiceGate, WaterMill, MarketBarge, LanternRaft, NetRack,
+	Tent, ShadeSail, WindMast, WindFlag, RockArch, Hoodoo, SaltHeap, WellSweep,
+	QuarryHouse, Derrick, LiftFrame, LiftCar, LiftRope, BasaltColumns, BlockStack, ChainBridge,
+	CrossingSpan, CrossingSlope, CrossingStub, CrossingStump, CrossingPier, CrossingGate, CrossingLeaf, Willow, Palm,
+	// The second shore, east: Orchard of Names, Mirror Coast and Stillwater Reach.
+	NameTree, FruitTree, GreatTree, RootBridge, RootRamp, RootColumn, TreeHouse, NameWall, SapPress,
+	Lighthouse, LighthouseRuin, SaltMirror, TideHall, TideArcade, CliffWalk, SaltCones, LimeHouse,
+	Terminal, PaperBoats, PaperBarge, Archive, ArchiveTower, FareGate, PageLines, LakeLamp, Causeway, LakeHouse, Count
 };
 constexpr int kPieces = static_cast<int>(Piece::Count);
 struct KitMesh

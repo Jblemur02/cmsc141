@@ -29,6 +29,7 @@ public:
 	/** Tags of whatever the hero stands on. */
 	uint32 FloorTags(const FHitResult& Hit) const;
 	static bool Ours(const FHitResult& Hit);
+	static bool Ours(const AActor* Actor);
 };
 
 /** Everything that makes up a running game. */

@@ -299,7 +299,7 @@ void Smoke()
 		CHECKM(Dist(at, r.At(Joint::Chest)) < 260.f, "the light is %.0f cm away", Dist(at, r.At(Joint::Chest)));
 		r.fx.Build(eye, {0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}, r.g);
 		brightest = 0.f; for (const FxVertex& v : r.fx.quads[0]) { if (Dist(v.p, at) < 160.f) { brightest = std::max(brightest, (v.c.r + v.c.g + v.c.b) * v.c.a); } }
-		const auto Middle = [&](size_t& n) { r.fx.Build(eye, {0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}, r.g); Vec3 sum; n = 0; for (const FxVertex& v : r.fx.quads[2]) { if (Dist(v.p, at) < 900.f) { sum += v.p; ++n; } } return n ? sum * (1.f / static_cast<float>(n)) : Vec3(); };
+		const auto Middle = [&](size_t& n) { r.g.tracks.clear(); r.fx.Build(eye, {0.f, 1.f, 0.f}, {0.f, 0.f, 1.f}, r.g); Vec3 sum; n = 0; for (const FxVertex& v : r.fx.quads[2]) { if (Dist(v.p, at) < 900.f) { sum += v.p; ++n; } } return n ? sum * (1.f / static_cast<float>(n)) : Vec3(); };
 		size_t n = 0; r.For(0.7f); const Vec3 first = Middle(n);
 		CHECKM(n > 60, "%zu corners of smoke", n);
 		r.For(1.1f); const Vec3 later = Middle(n); moved = later - first;

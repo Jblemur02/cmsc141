@@ -818,7 +818,10 @@ static void Trophy()
 	std::vector<int> ids; for (int i = 0; i < 3; ++i) { const Vec3 at = r.g.stride.pos + Vec3(560.f + 170.f * static_cast<float>(i), 30.f * static_cast<float>(i - 1), 0.f); ids.push_back(r.g.duel.AddFoe(Foe::Watchman, {at.x, at.y, World::Height(at.x, at.y)}, 90.f, 1)); Fighter* f = r.g.duel.Find(ids.back()); f->hp = f->maxHp = 900.f; f->cool = 99.f; }
 	r.g.duel.hero.charges = 3; { Pad p; p.awaken = true; r.Tick(p); r.Run(0.6f); } CHECK(r.g.duel.hero.Awake(Weapon::SluiceFork));
 	int up = 0;
-	for (int go = 0; go < 3 && up < 3; ++go) { r.g.stride.yaw = 0.f; { Pad p; p.heavy = true; r.Tick(p); } for (int i = 0; i < 110; ++i) { r.Tick(); int now = 0; for (const int id : ids) { const Fighter* f = r.g.duel.Find(id); now += f && f->act == Act::Lifted; } up = std::max(up, now); } }
+	for (int go = 0; go < 3 && up < 3; ++go) { r.g.stride.yaw = 0.f; { Pad p; p.heavy = true; r.Tick(p); } for (int i = 0; i < 110; ++i) {
+		// Which way each of them circles depends on how many people have been on the road before, so they are kept in one line until the water comes.
+		if (std::none_of(r.g.duel.shots.begin(), r.g.duel.shots.end(), [](const Shot& s) { return s.hero && s.wave; })) { for (size_t k = 0; k < ids.size(); ++k) { if (Fighter* f = r.g.duel.Find(ids[k]); f && f->act == Act::Free) { f->pos = r.g.stride.pos + YawDir(r.g.duel.hero.yaw) * (430.f + 150.f * static_cast<float>(k)); f->pos.z = World::Height(f->pos.x, f->pos.y); f->vel = {}; } } }
+		r.Tick(); int now = 0; for (const int id : ids) { const Fighter* f = r.g.duel.Find(id); now += f && f->act == Act::Lifted; } up = std::max(up, now); } }
 	const int w = static_cast<int>(Weapon::SluiceFork); CHECKM(up == 3 && r.g.prog.mastery[w].best >= 3, "%d afloat through the keys, the trial stands at %d", up, r.g.prog.mastery[w].best);
 	r.g.prog.mastery[w].foes = 5; r.g.prog.mastery[w].counter = true; r.g.prog.mastery[w].modifier = 1; for (const int id : ids) { if (Fighter* f = r.g.duel.Find(id)) { f->hp = 0.f; } } r.g.duel.ClearFoes(0); r.Run(6.f);
 	std::string err; const std::string text = r.g.SaveText(); CHECK(r.g.LoadGame(text, "", err));
@@ -827,7 +830,7 @@ static void Trophy()
 
 int main(int argc, char** argv)
 {
-	gJson = ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Data/Afterbell-Skills.json");
+	gJson = ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Data/Afterbell-Skills-v2.json");
 	const std::string only = argc > 1 ? argv[1] : "";
 	struct Part { const char* name; void (*run)(); };
 	const Part parts[] = {{"bodies", Bodies}, {"fair", Fair}, {"rough", Rough}, {"locks", Locks}, {"baskets", Baskets}, {"volleys", Volleys}, {"herd", Herd}, {"cracks", Cracks}, {"stones", Stones}, {"contest", Contest},

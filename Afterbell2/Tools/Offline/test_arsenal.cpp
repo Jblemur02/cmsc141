@@ -28,7 +28,7 @@ int main()
 
 	{ // Only what was found can be carried, and it survives a save.
 		Progress p; SkillBook b, c; std::string err; SkillGraph graph;
-		CHECK(graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills.json"), err)); b.Bind(&graph); c.Bind(&graph);
+		CHECK(graph.Load(ReadAll(AB_ROOT "/Content/Afterbell/Data/Afterbell-Skills-v2.json"), err)); b.Bind(&graph); c.Bind(&graph);
 		CHECK(!p.Owns(Weapon::StreetShortbow) && !p.Equip(1, Weapon::StreetShortbow));
 		CHECK(p.Grant(Weapon::StreetShortbow) && !p.Grant(Weapon::StreetShortbow) && !p.Grant(Weapon::TollGlaive) && !p.Grant(Weapon::Refrain) && !p.Grant(Weapon::Count));
 		CHECK(!p.Equip(1, Weapon::StreetShortbow) && p.Equip(2, Weapon::StreetShortbow) && !p.Owns(Weapon::TollGlaive));

@@ -4,6 +4,7 @@
 #include "ab/Arsenal.h"
 #include "ab/DuelReed.h"
 #include "ab/Tables.h"
+#include <string_view>
 #include <vector>
 
 namespace ab
@@ -15,7 +16,9 @@ struct RayHit
 	float dist = 0.f;
 	uint32_t tags = 0;
 };
-enum SurfaceTag : uint32_t { ST_Rough = 1, ST_NoClimb = 2, ST_Beam = 4, ST_Wire = 8, ST_Mirror = 16, ST_Water = 32, ST_Hot = 64 };
+enum SurfaceTag : uint32_t { ST_Rough = 1, ST_NoClimb = 2, ST_Beam = 4, ST_Wire = 8, ST_Mirror = 16, ST_Water = 32, ST_Hot = 64,
+	ST_Mud = 128, ST_Sand = 256, ST_Scree = 512, ST_Shallow = 1024, ST_Trail = 2048,   // footing that not every mount takes
+	ST_Ice = 4096 };                                                                     // firm, but not for long
 
 /** Everything the rules need to know about solid geometry. Unreal and the offline tests each supply one. */
 struct IWorldProbe
@@ -53,7 +56,9 @@ enum class Ev : uint8_t
 	Rewind, Deflect, LastCrossing, HeroDown, FightStart, FightEnd, MasteryKill, EliteCounter, Trial, Fear, Deny,
 	Cast, Bolt, Burst, Burn,
 	Doubt, Spotted, Lost, Found, Slay, Toss, Clack, Alarm,
-	Nock, Loose, Report, Stick, Load, Dry, Pick, Infuse
+	Omen, Thunder, Bang,             // a sign of who is coming, the sky, and a gun
+	Nock, Loose, Report, Stick, Load, Dry, Pick, Infuse,
+	Raise, Bound, Snap, Worked, Thaw // a wall comes up, a thread ties and lets go, a mark answers, ice cracks (b 0) and melts (b 1)
 };
 struct Event
 {
@@ -67,8 +72,10 @@ struct Event
 enum class PropKind : uint8_t
 {
 	WebAnchor, DeadTree, ChainLink, Vent, Slab, Pillar, WireAnchor, Decoy, SaltWard, Barrier, RainMark, TideMark,
+	Ember, Steam,
 	Basket, Omen, Beast, Crack, Rubble, Cage, Ridge,
-	Root, SealStand, SunLamp, Reflector, AnchorFoot, Page, Briar, Thorn, Trace, Count
+	Root, SealStand, SunLamp, Reflector, AnchorFoot, Page, Briar, Thorn, Trace,
+	Rampart, Hedge, Whirl, Surge, Fissure, Embers, Mirage, OilJar, Count
 };
 struct Prop
 {
@@ -98,7 +105,10 @@ struct Fighter
 	bool airborne = false, light = false, elite = false, giant = false, hidden = false, aware = false, shadow = true;
 	float mark = 0.f, split = 0.f, reveal = 0.f, slow = 0.f, cool = 0.f, strafe = 1.f, sinceParried = 9.f, chargeYaw = 0.f;
 	float wet = 0.f, burn = 0.f, chill = 0.f, react = 0.f; // what the elements have done to it, in seconds left
+	float bind = 0.f, knot = 0.f, oil = 0.f;               // feet tied, no thread holds again yet, lamp oil on it
+	bool fanned = false;             // wind has carried this fire on once already
 	bool struckTree = false, missedCharge = false, evaded = false;
+	float tied = 0.f, tagged = 0.f, search = 17.f; // feet in a snare, followed by the overlay, and how long he looks before he gives up
 	// Stealth. `doubt` fills to 1, and then it knows.
 	Mind mind = Mind::Calm;
 	Role role = Role::None;
@@ -110,9 +120,12 @@ struct Fighter
 	bool errand = false;             // running to `goal`, whatever happens round it
 	bool march = false;                   // called by the bell: straight down his beat at a run, then the search begins
 	Vec3 goal, was;
-	float stuck = 0.f, detour = 0.f;
+	float stuck = 0.f, detour = 0.f, snag = 0.f;   // snag grows each time the way round something was no way round
+	bool baited = false;             // it was her stone that he heard
 	bool asleep = false, keep = false, found = false, carried = false, stowed = false; // a body: knocked out, stays, seen by a friend, on her shoulder, out of sight
 	bool warped = false;             // the rules moved this fighter, so the host must follow
+	float pace = 0.f;                // on the road: walks to `goal` at this speed while nothing is wrong
+	bool mounted = false;            // rides, until somebody unhorses him
 	bool spent = false;              // a musketeer who has fired and not loaded again
 	float lift = 0.f;                // degrees above level that he aims
 	float bare = 0.f, caged = 0.f, afloat = 0.f, keel = 0.f; // seconds with its shield thrown up, in a cage and on the water, and the height it was lifted from
@@ -122,6 +135,9 @@ struct Fighter
 	bool IsBoss() const { return boss != Boss::Count; }
 	bool Open() const { return act == Act::Exposed || act == Act::GuardBroken; }
 	const char* title = nullptr;     // a rank that replaces the plain name
+	bool spared = false;             // has looked away once already
+	float away = 0.f;                // seconds it still looks elsewhere
+	float trod = 0.f;                // seconds until a horse can knock it down again
 	const char* Name() const { return title ? title : IsBoss() ? GetBoss(boss).name : GetFoe(kind).name; }
 };
 
@@ -135,6 +151,8 @@ struct Shot
 	uint32_t serial = 0;
 	uint16_t flags = 0;
 	bool lure = false;               // a stone thrown to be heard
+	bool tether = false;             // a cord that snares whoever it hits
+	int skips = 0;                   // times it has already flown on to another foe
 	bool landed = false;             // it has struck somebody
 	// Loosed by hand: everything below is only read when `arm` names a weapon.
 	Weapon arm = Weapon::Count;
@@ -164,8 +182,8 @@ struct Stuck
 	bool quiet = false;              // from a hit that nobody heard
 };
 /** Something that can be heard for one moment. */
-struct Noise { Vec3 pos; float reach = 900.f; bool shot = false; };
-struct SlayMark { int id = -1; Way way = Way::None; bool fatal = true; };
+struct Noise { Vec3 pos; float reach = 900.f; bool lure = false, shot = false; };
+struct SlayMark { int id = -1; Way way = Way::None; bool fatal = true, twin = false; };
 
 /** A cut that lands later: echoes, repeated bells, falling volleys and eruptions. */
 struct Later
@@ -193,6 +211,7 @@ struct HeroInput
 	bool light = false, lightHeld = false, heavy = false, heavyHeld = false;
 	bool guard = false, guardHeld = false, dodge = false, echo = false, echoHeld = false;
 	bool awaken = false, swap = false, sheathe = false, heal = false, cast = false;
+	bool castOther = false;          // with `cast`: the second form of the element
 	int art = -1;                    // equipped slot 0..3
 	int lock = -1;                   // foe id
 	bool airborne = false, sprinting = false, traversing = false, landing = false, mounted = false;
@@ -202,13 +221,15 @@ struct HeroInput
 	float seen = 1.f;                // how far she can be seen, against standing in plain light
 	bool crouched = false, covered = false, hanging = false; // low, behind reeds or a screen, and from a ledge
 	bool slay = false, knock = false; // a takedown, and the button still held, which only puts to sleep
+	bool beat = false;               // the press fell on a hoof beat
+	float saddle = 0.f;              // where the horse under her faces
 	bool ranged = false, reload = false, shoulder = false;  // draw or lower the ranged weapon, load it, look over the other shoulder
 	bool aim = false, loose = false; // both held: look along it, and pull or press the trigger
 	Vec3 eye;                        // where the look begins. Zero looks from her own shoulder
 	bool braking = false;            // the horse is being reined in
 };
 
-struct Ally { int id = 0; Vec3 pos; float hp = 60.f; };
+struct Ally { int id = 0; Vec3 pos; float hp = 60.f; float raise = 0.f; }; // `raise` fills while Ren kneels by a fallen one
 
 struct Hero
 {
@@ -226,10 +247,19 @@ struct Hero
 	Element element = Element::Lightning, infused = Element::Lightning;
 	float elementCool[kElements] = {};
 	int elementDepth[kElements] = {}; // 1 once mastered
+	bool elementOther[kElements] = {}; // its second form is open
+	float glow = 0.f;                // seconds in which her own light gives her away
 	float burn = 0.f, chill = 0.f;   // seconds left of each
 	float dive = 0.f;                // a wall kick has primed the next plunge
 	bool wading = false;
 	float infuse = 0.f;              // seconds the last cast stays on the blade
+	float snare = 0.f;               // seconds a net, root or cord still holds her
+	float shield = 0.f;              // seconds in which blocking costs nothing
+	float damp = 0.f;                // seconds in which wet armor will put out one burn
+	float flow = 0.f;                // seconds in which the next heavy is a finisher
+	float twice = 0.f;               // seconds in which the next light lands twice
+	bool furrow = false;             // the heavy under way will send a wave along the ground
+	uint32_t weighed = 0;            // the last swing that gave guard back
 
 	Act act = Act::Free;
 	float t = 0.f, hold = 0.f;
@@ -261,6 +291,19 @@ struct Hero
 	Way way = Way::None;
 	bool gentle = false;
 	bool Busy() const { return act != Act::Free && act != Act::Guard; }
+};
+
+/** What the skills of the second chart remember between blows. Times are seconds left. */
+struct Knack
+{
+	float primed = 0.f;              // Conductor: the next lightning leaps without rain
+	float rime = 0.f;                // Rime: ice waits for the next foe that steps forward
+	int rimed = -1;                  // the foe that was cut, who is not the next one
+	float sheet = 0.f;               // Breakwater: one thrown weapon will be turned
+	Element second = Element::Count; // Double Current: on the blade beside the last cast, for one hit
+	float flank = 0.f;               // Saddle Guard: until another glancing blow can be caught
+	float twin = 0.f;                // Twin Shadow: to reach the second foe
+	bool twinned = false;            // this takedown is already the second
 };
 
 /** The live state of one boss fight. */
@@ -332,16 +375,28 @@ public:
 	std::vector<Event> events;
 	std::vector<Stuck> lodged;       // arrows, bolts and blades that can be pulled out again
 	BossFight boss;
+	Knack knack;
 	ReedFight reed;                // the six guardians and weapons of DuelReed.cpp
 	ReedArms reedArms;
 	DeltaFight delta;
 	DeltaArms arms;
 	bool invincible = false;         // practice and debug only
 	bool raining = false;            // open ground is wet
+	int blocks = 0;                  // blows taken on the guard so far
+	int castHits = 0;                // casts that have reached a foe so far
 	bool freezing = false, scorching = false;   // blows struck in the snow chill, spells in the ash burn
 	const Wardrobe* gear = nullptr;  // what she wears
 	bool Two(ArmorSet s) const { return gear && gear->Two(s); }
 	bool Four(ArmorSet s) const { return gear && gear->Four(s); }
+	/** What her gear adds with the weapon in hand. 0 without it. */
+	float Perk(PerkKind k) const { return gear ? gear->Perk(k, hero.Current()) : 0.f; }
+	bool Can(PerkKind k) const { return Perk(k) > 0.f; }
+	/** A crossbow or musket has just been made ready, on the beat or off it. */
+	void Reloaded(Weapon w, bool timed) { if (gear) { GuardUp(gear->ReloadGuard(w, timed)); } }
+	/** A long drop ends here, and the ground passes it on. */
+	void Quake(const Vec3& at, float radius);
+	/** A spirit has been raised or set free. */
+	void Thanks();
 	float noise = 0.f;
 	std::vector<Noise> noises;       // heard once, then forgotten
 	Quiver bag;                      // used until the host points `quiver` at the one that is saved
@@ -349,6 +404,11 @@ public:
 	Foresight foresight;                // what a shot would do now, while she aims
 	float assist = 0.f;              // 0..1, from the options
 	bool shotsOnly = false;          // a trial in which blades pass through
+	std::vector<Vec3> bystanders;    // bodies that are not in the fight, so nothing is raised inside them
+	std::vector<Vec3> lodes;         // bronze that draws a bolt when no foe is in sight
+	float waterline = -1e9f;         // walls stand on ground above this
+	bool brisk = false;              // a field trial shortens every cooldown
+	uint32_t credit = 0u;            // elements that did something to a foe in this fight
 
 	Duel() = default;
 	Duel(const Duel&) = delete;      // moves in progress point into the object
@@ -360,8 +420,9 @@ public:
 	int StartBoss(Boss b, const Vec3& pos, float yaw, const Vec3& centre, float arena, bool rematch, float scale = 1.f);
 	void EndBoss();
 	static constexpr int kEveryone = -1;
-	/** Removes one group, or everyone. A guardian who has just fallen must stay to be seen when only the practice posts are cleared. */
+	/** Removes one group, or everyone. Bosses, practice posts and trials have numbers below zero of their own, and a guardian who has just fallen must stay to be seen when only the practice posts are cleared. */
 	void ClearFoes(int encounter = kEveryone);
+	void Remove(int id);
 	void Rest();                     // refills at a shrine
 	/** After a defeat or a fight that was broken off: nothing aimed, nothing half loaded, and her arrows gathered up. */
 	void StandDown();
@@ -383,11 +444,30 @@ public:
 	/** Rain, a puddle or a wave has soaked it, so lightning jumps from it. */
 	bool Soaked(const Fighter& f) const;
 	/** A leap from the saddle that ends in a heavy cut. False when the foe cannot be reached. */
-	bool SaddleStrike(int id);
-	float ElementCooldown(Element e) const { return GetElement(e).cooldown - (hero.elementDepth[static_cast<int>(e)] > 0 ? 1.f : 0.f); }
+	bool SaddleStrike(int id, float pace = 0.f);
+	float ElementCooldown(Element e) const { return brisk ? 1.4f : (GetElement(e).cooldown - (hero.elementDepth[static_cast<int>(e)] > 0 ? 1.f : 0.f)) * (1.f - Perk(PerkKind::QuickBreath)); }
+	/** Lamp oil over everyone near: fire takes hold of it at once. */
+	void Oil(const Vec3& at, float reach);
+	/** A jar of it that breaks when struck. */
+	int AddJar(const Vec3& at) { return AddProp(PropKind::OilJar, at, 34.f, 90.f, 1.f, 1e9f); }
+	/** A cast was asked for and waits for the blow under way to end. */
+	bool Calling() const { return want == Want::Element; }
+	/** The raised wall between two points, or -1, and where the line meets it. */
+	int WallBetween(const Vec3& a, const Vec3& b, Vec3* at = nullptr) const;
 	static Move AltFinisher(Weapon w);
+	/** Seconds a cast stays on her blade. */
+	float InfuseTime() const { return kInfuseTime * Mul(Stat::InfusionTime) + Perk(PerkKind::LongCharge); }
+	/** What Reach does for any weapon that shoots: its guard damage, the speed of its shots and how far its aim wanders. */
+	float RangedGuard(float guard) const { return guard * Mul(Stat::RangedPosture); }
+	float ShotSpeed(float speed) const { return speed * Mul(Stat::ShotSpeed); }
+	float AimSway(float degrees) const { return degrees / Mul(Stat::AimSteady); }
+	/** Steam stands somewhere between these points, so neither can see the other. */
+	bool Fogged(const Vec3& a, const Vec3& b) const;
+	/** The next search of this encounter ends after so many seconds. The one after it is as long as ever. */
+	void CutShort(int encounter, float seconds);
 	/** The unaware foe a takedown would take now, if any. */
 	SlayMark SlayTarget(bool crouched, bool covered, bool airborne, bool hanging) const;
+	SlayMark TwinTarget() const;
 	/** A stone that falls where it is thrown and is heard there. */
 	void Toss(const Vec3& from, const Vec3& vel);
 	/** It knows. Friends within earshot learn it too. */
@@ -454,7 +534,45 @@ private:
 	void Arc(const Fighter& from, int count, float damage, float guard);
 	void React(Fighter& f, bool heavy);
 	void Shock(Fighter& f, float seconds, float bossGuard);
+	// DuelPowers.cpp: the far shore's elements, every second form, and what elements do to each other.
+	static void Span(Element e, bool other, float& wide, float& range);
+	bool CastPower(Element e, bool other, bool deep, int aimId, const Vec3& hand, float yaw, const HeroInput& in);
+	/** False, with the reason said, when the cast could not do its work here. Nothing is spent then. */
+	bool CastFits(Element e, bool other, const HeroInput& in);
+	Vec3 Lode(const Vec3& hand, const HeroInput& in) const;
+	bool PlanWall(float yaw, bool airborne, Prop& out) const;
+	void Batter(size_t wall, float damage, bool shatter);
+	bool Shielded(Shot& s, const Vec3& a, const Vec3& b);
+	bool WallTakes(Fighter& f, const Strike& s, float t0, float t1);
+	bool Ram(Fighter& f, float dt);
+	void PowerTick(float dt);
+	void Kindle(Fighter& f, float seconds);
+	void Cool(Fighter& f, float seconds);
+	void Fan(Fighter& f, const Vec3& dir);
+	void EdgeFar(Element e, Fighter& f, float& dmg, float& guard);
+	void ReactFar(Fighter& f);
+	bool Fooled(Fighter& f, Vec3& to, float& dist);
+	void Credit(Element e) { credit |= 1u << static_cast<int>(e); }
+	bool wantOther = false;
+	Prop plan;                       // the wall the cast under way will raise
 	void HeroEnter(Act a, float hold);
+	// Torrent, in SkillsTorrent.cpp.
+	bool Charged(Shot* shot);
+	void BeforeCast(Element next);
+	void AfterCast(Element e, const HeroInput& in);
+	void Edge(Element e, Fighter& f, float& dmg, float& guard);
+	void BladeSkills(Fighter& f, bool heavy);
+	void Broke(const Fighter& f);
+	bool Sheet(Shot& s);
+	void Feet(Fighter& f, float dt);
+	void TorrentTick(float dt);
+	/** Twin Shadow: the first foe has just fallen and the hand may go on to the next. */
+	bool Chained() const { return knack.twin > 0.f && hero.act == Act::Slay && hero.prey < 0; }
+	// Rider, in SkillsRider.cpp.
+	bool CatchFlank(const Strike& s, const Vec3& from, const Fighter* by, Shot* shot);
+	/** What a blow on the guard costs her, after her armor, her weapon and the saddle. */
+	float GuardCost(float guard, bool shot) const { return hero.shield > 0.f ? 0.f : guard * (1.f - Perk(PerkKind::FirmGuard)) * (shot && Two(ArmorSet::PrismMail) ? 0.4f : 1.f) / (saddled ? Mul(Stat::MountedGuard) : 1.f); }
+	bool PastShield() const { return hero.act == Act::Attack && hero.mv && std::string_view(hero.mv->id) == "stirrup_cut"; }
 	void HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot);
 	bool HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t serial, int window, bool echo, float dmgMul, float guardMul, bool clean = false);
 	void FoeTick(Fighter& f, float dt);
@@ -482,8 +600,16 @@ private:
 	float ModValue(ModEffect e, float none) const;
 	void GainCharge(int n);
 	void GuardUp(float v) { hero.guard = std::min(hero.guard + v, book ? hero.MaxGuard(*book) : 100.f); }
-	void HealUp(float v) { hero.hp = std::min(hero.hp + v, book ? hero.MaxHp(*book) : 100.f); }
+	void HealUp(float v) { if (hero.act == Act::Dead) { return; } hero.hp = std::min(hero.hp + v, book ? hero.MaxHp(*book) : 100.f); }
 	void TrialMark(Weapon w, int value);
+	// What perks and sets do beyond changing a number. DuelGear.cpp.
+	void GearTick(float dt, const HeroInput& in);
+	void GearCut(Fighter& f, const Strike& s, bool open);
+	void GearParry(const Strike& s, Fighter* by, const Shot* shot);
+	bool FliesOn(Shot& s, Fighter& f, bool hit);
+	void Wave(const Vec3& at, const Vec3& dir, float damage, float guard, float radius, bool now);
+	void Snare(float seconds);
+	void Root(Fighter& f, float seconds, float bossGuard);
 	Vec3 HeroTarget() const;
 
 	const SkillBook* book = nullptr;
@@ -523,7 +649,8 @@ private:
 	std::vector<Shot> newShots;         // projectiles made while the list is being walked
 	int tokens = 0;
 	float seen = 1.f;                   // from the last input
-	bool ducked = false, covered = false;
+	bool ducked = false, covered = false, saddled = false, onBeat = false;
+	float saddleYaw = 0.f;
 	std::vector<Noise> heard;           // this slice's noises
 	float in_pitch = 0.f, guardWant = 0.f, dodgeCool = 0.f, fearT = 7.f;
 	Vec3 aim_point, input_move;

@@ -19,8 +19,8 @@ bool FAbCatalogueTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Skill map"), Book->Skills != nullptr);
 	if (Book->Skills)
 	{
-		TestEqual(TEXT("Skill nodes"), Book->Skills->Nodes.Num(), 600);
-		TestEqual(TEXT("Skill links"), Book->Skills->LinkCount, 738);
+		TestEqual(TEXT("Skill nodes"), Book->Skills->Nodes.Num(), 1200);
+		TestEqual(TEXT("Skill links"), Book->Skills->LinkCount, 1476);
 	}
 	TestEqual(TEXT("Weapons"), Book->Weapons.Num(), static_cast<int32>(ab::kWeapons));
 	TestEqual(TEXT("Bosses"), Book->Bosses.Num(), static_cast<int32>(ab::kBosses));

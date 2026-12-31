@@ -223,11 +223,11 @@ static void Parts()
 }
 
 /** Fists on the reins: thumbs up, wrists in line with the forearm, the rein under the little finger, and room between them. */
-static void Reins()
+static void ReinHands()
 {
-	for (const float pace : {0.f, 170.f, 1300.f})
+	for (int who = 0; who < kMounts; ++who) for (const float pace : {0.f, 170.f, 1300.f})
 	{
-		HorseRig h; h.Reset(Mount::Sable); HorseInput hi; hi.pace = pace; hi.ridden = true; Animator a; a.Reset(Look::Ren); PoseInput in; in.gait = Gait::Ride; in.main = Gear::None; in.armed = false; in.horse = &h;
+		HorseRig h; h.Reset(static_cast<Mount>(who)); HorseInput hi; hi.pace = pace; hi.ridden = true; Animator a; a.Reset(Look::Ren); PoseInput in; in.gait = Gait::Ride; in.main = Gear::None; in.armed = false; in.horse = &h;
 		float thumb = 1.f, wrist = 1.f, apart = 0.f, room = 1e9f;
 		for (int i = 0; i < 360; ++i)
 		{
@@ -236,7 +236,7 @@ static void Reins()
 			for (const bool left : {true, false}) { const Frame3 hand = a.World(left ? Joint::HandL : Joint::HandR), fore = a.World(left ? Joint::ForeL : Joint::ForeR); thumb = std::min(thumb, hand.m.y.z * (left ? 1.f : -1.f)); wrist = std::min(wrist, Dot(hand.m.z, fore.m.z)); apart = std::max(apart, Dist(a.Rein(left), hand.pos)); }
 			room = std::min(room, Dist(a.World(Joint::HandL).Apply({-4.f, 0.f, -8.f}), a.World(Joint::HandR).Apply({-4.f, 0.f, -8.f})));
 		}
-		CHECKM(thumb > 0.75f && wrist > 0.55f && apart < 14.f && room > 9.f, "at %.0f his thumbs point up (%.2f), his wrists are straight (%.2f), the rein is in the fist (%.0f cm) and the fists do not touch (%.0f cm)", static_cast<double>(pace), static_cast<double>(thumb), static_cast<double>(wrist), static_cast<double>(apart), static_cast<double>(room));
+		CHECKM(thumb > 0.75f && wrist > 0.55f && apart < 14.f && room > 9.f, "on %s at %.0f his thumbs point up (%.2f), his wrists are straight (%.2f), the rein is in the fist (%.0f cm) and the fists do not touch (%.0f cm)", GetMount(static_cast<Mount>(who)).name, static_cast<double>(pace), static_cast<double>(thumb), static_cast<double>(wrist), static_cast<double>(apart), static_cast<double>(room));
 	}
 }
 /** A bow or a musket needs both hands: while it is aimed or loaded in the saddle neither fist may be pulled to the reins. */
@@ -573,6 +573,6 @@ static void Endings()
 
 int main()
 {
-	Files(); Hinges(); Stretch(); Parts(); Sound(); Swings(); Signs(); Endings(); Reins(); Loose(); Lefty(); Fists(); Chains(); Glass();
+	Files(); Hinges(); Stretch(); Parts(); Sound(); Swings(); Signs(); Endings(); ReinHands(); Loose(); Lefty(); Fists(); Chains(); Glass();
 	return Done("bodies");
 }

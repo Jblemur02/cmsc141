@@ -1,6 +1,8 @@
 // The map: everything stands on something, and every main objective can be walked to.
 #include "check.h"
 #include "nav.h"
+#include "ab/FarPlan.h"
+#include "ab/Progress.h"
 #include <cstdlib>
 #include <initializer_list>
 #include <map>
@@ -18,13 +20,22 @@ int main(int argc, char** argv)
 	std::map<std::string, int> ids;
 	for (const Thing& t : w.things) { ++count[t.kind]; ++ids[t.id]; }
 	for (const auto& [id, n] : ids) { CHECKM(n == 1, "id %s used %d times", id.c_str(), n); }
-	CHECKM(count[ThingKind::HiddenShrine] == 58, "%d hidden shrines", count[ThingKind::HiddenShrine]);
-	CHECKM(count[ThingKind::Shrine] == 6, "%d travel shrines", count[ThingKind::Shrine]);
-	CHECKM(count[ThingKind::RegionBell] == 6, "%d bells", count[ThingKind::RegionBell]);
-	CHECKM(count[ThingKind::Lookout] >= 7, "%d lookouts", count[ThingKind::Lookout]);
-	std::map<Region, int> perRegion;
-	for (const Thing& t : w.things) { if (t.kind == ThingKind::HiddenShrine) { ++perRegion[t.region]; } }
-	for (int r = 0; r < kShoreRegions; ++r) { CHECKM(perRegion[static_cast<Region>(r)] >= 8, "%s has %d hidden shrines", GetRegion(static_cast<Region>(r)).name, perRegion[static_cast<Region>(r)]); }
+	CHECKM(count[ThingKind::Lookout] == 20, "%d lookouts", count[ThingKind::Lookout]);
+	// One travel shrine and one bell for every land that has a village, and as many hidden shrines as Afterbell-World.json lists.
+	const int listed[kRegions] = {8, 13, 10, 10, 11, 6, 10, 15, 10, 10, 7, 6};
+	std::map<Region, std::map<ThingKind, int>> per;
+	std::string shrines[kRegions];
+	for (const Thing& t : w.things) { ++per[t.region][t.kind]; if (t.kind == ThingKind::Shrine) { shrines[static_cast<int>(t.region)] = t.id; } }
+	int promised = 0, shore = 0;
+	for (int r = 0; r < kRegions; ++r)
+	{
+		const Region at = static_cast<Region>(r);
+		const char* name = GetRegion(at).name;
+		promised += listed[r]; shore += FarShore(at) ? 0 : per[at][ThingKind::HiddenShrine];
+		CHECKM(per[at][ThingKind::Shrine] == 1 && per[at][ThingKind::RegionBell] == 1, "%s has %d travel shrines and %d bells", name, per[at][ThingKind::Shrine], per[at][ThingKind::RegionBell]);
+		CHECKM(FarShore(at) ? per[at][ThingKind::HiddenShrine] == listed[r] : per[at][ThingKind::HiddenShrine] >= 8, "%s has %d hidden shrines", name, per[at][ThingKind::HiddenShrine]);
+	}
+	CHECKM(shore == 58 && count[ThingKind::HiddenShrine] == promised && promised == kHiddenShrines, "%d hidden shrines of %d", count[ThingKind::HiddenShrine], promised);
 
 	// Footing. Things that stand on quest scenery are checked with that scenery switched on.
 	for (const Thing& t : w.things)
@@ -44,12 +55,11 @@ int main(int argc, char** argv)
 			}
 			CHECKM(room, "no room to stand at %s (%s)", t.id.c_str(), t.text.c_str());
 		}
-		for (const Thing& o : w.things) { if (&o != &t && t.kind == ThingKind::HiddenShrine && o.kind == ThingKind::HiddenShrine) { CHECKM(Dist(o.pos, t.pos) > 800.f, "%s and %s are too close", o.id.c_str(), t.id.c_str()); } }
+		for (const Thing& o : w.things) { if (&o != &t && t.kind == ThingKind::HiddenShrine && o.kind == ThingKind::HiddenShrine) { CHECKM(Dist(o.pos, t.pos) > (FarShore(t.region) || FarShore(o.region) ? 6000.f : 800.f), "%s and %s are too close", o.id.c_str(), t.id.c_str()); } }
 	}
 	for (const Encounter& e : w.encounters) { const float g = w.Ground(e.pos + Vec3(0.f, 0.f, 60.f), 400.f); CHECKM(std::fabs(g - e.pos.z) < 40.f, "encounter %s at %.0f, ground %.0f", e.id.c_str(), e.pos.z, g); }
 	for (const Arena& a : w.arenas)
 	{
-		if (!GetBoss(a.boss).built || !a.Open()) { CHECKM(static_cast<int>(a.boss) >= kShoreBosses, "%s has nowhere to fight", GetBoss(a.boss).name); continue; }
 		int open = 0;
 		for (int i = 0; i < 48; ++i)
 		{
@@ -59,12 +69,111 @@ int main(int argc, char** argv)
 		}
 		CHECKM(open >= 44, "%s's arena is only %d/48 clear", GetBoss(a.boss).name, open);
 	}
+	// Reeds hide whoever crouches in them, so on the second shore none may grow under a floor or inside a wall.
+	int reeds = 0;
+	for (const Placement& i : w.items)
+	{
+		if (i.piece != Piece::Reeds || i.pos.y < kFarShore) { continue; }
+		const float h = World::Height(i.pos.x, i.pos.y), over = w.Ground({i.pos.x, i.pos.y, h + 900.f}, 900.f);
+		++reeds;
+		CHECKM(over < h + 60.f && w.Free({i.pos.x, i.pos.y, h + 20.f}, 30.f, 100.f), "reeds at (%.0f, %.0f) m grow in a building", i.pos.x / 100, i.pos.y / 100);
+	}
+	CHECKM(reeds > 700, "%d beds of reeds on the second shore", reeds);
+	// Its people stand and stroll on dry, open ground: not through a brazier, a heap of salt or a tent.
+	int people = 0;
+	for (const Thing& t : w.things)
+	{
+		if (t.kind != ThingKind::Resident || t.pos.y < kFarShore) { continue; }
+		++people;
+		const Vec3 from = t.path.size() > 1 ? t.path[0] : t.pos, to = t.path.size() > 1 ? t.path[1] : t.pos;
+		int in = 0; Vec3 at;
+		for (int k = 0; k <= 60; ++k)
+		{
+			const Vec3 q = Mix(from, to, static_cast<float>(k) / 60.f);
+			const float g = w.Ground(q + Vec3(0.f, 0.f, 160.f), 500.f);
+			if (g < -1e8f || World::WaterAt(q.x, q.y) > g || !w.Free({q.x, q.y, g + 14.f}, 30.f, 164.f)) { ++in; at = q; }
+		}
+		CHECKM(in == 0, "%s walks through something %d times of 61, last at (%.1f, %.1f) m", t.id.c_str(), in, at.x / 100, at.y / 100);
+	}
+	CHECKM(people > 80, "%d people on the second shore", people);
+	// Nothing stands in the way on its roads. A horse needs two lanes' width of the four metres round the middle, whatever it has to go round.
+	if (shard == 0)
+	{
+		int metres = 0;
+		for (size_t k = 0; k < w.roads.size(); ++k)
+		{
+			const std::vector<Vec3>& road = w.roads[k];
+			for (size_t i = 0; i + 1 < road.size(); ++i)
+			{
+				if (road[i].y < kFarShore) { continue; }
+				const int n = std::max(1, static_cast<int>(Dist2D(road[i], road[i + 1]) / 100.f));
+				const Vec3 across = YawRight(DirYaw(road[i + 1] - road[i]));
+				for (int j = 0; j <= n; ++j)
+				{
+					const Vec3 p = Mix(road[i], road[i + 1], static_cast<float>(j) / static_cast<float>(n));
+					int run = 0, best = 0;
+					for (int o = -5; o <= 5; ++o)
+					{
+						const Vec3 q = p + across * (40.f * static_cast<float>(o));
+						const float g = w.Ground({q.x, q.y, std::max(p.z, World::Height(q.x, q.y)) + 170.f}, 600.f);
+						run = g > -1e8f && w.Free({q.x, q.y, g + 55.f}, 62.f, 150.f) ? run + 1 : 0; best = std::max(best, run);
+					}
+					++metres;
+					CHECKM(best >= 4, "road %zu is blocked at (%.1f, %.1f) m", k, p.x / 100, p.y / 100);
+				}
+			}
+		}
+		CHECKM(metres > 20000, "%d m of road looked at", metres);
+		// The bridges as well, bank to bank and back again: no step a horse would balk at, and nothing across the planks.
+		for (int s = 0; s < kFarSpans; ++s)
+		{
+			const Vec3 from = Span(s).from, to = Span(s).to, across = YawRight(DirYaw(to - from));
+			const int n = static_cast<int>(Dist2D(from, to) / 50.f);
+			float last = World::Height(from.x, from.y);
+			for (int j = 0; j <= n; ++j)
+			{
+				const Vec3 p = Mix(from, to, static_cast<float>(j) / static_cast<float>(n));
+				const float mid = w.Ground({p.x, p.y, last + 170.f}, 600.f);
+				int run = 0, best = 0;
+				for (int o = -5; o <= 5; ++o)
+				{
+					const Vec3 q = p + across * (40.f * static_cast<float>(o));
+					const float g = w.Ground({q.x, q.y, last + 170.f}, 600.f);
+					run = std::fabs(g - last) < 45.f && w.Free({q.x, q.y, g + 55.f}, 62.f, 150.f) ? run + 1 : 0; best = std::max(best, run);
+				}
+				CHECKM(std::fabs(mid - last) < 45.f && best >= 4, "the %s is broken at (%.1f, %.1f) m: a step of %.0f cm, %d lanes", Span(s).name, p.x / 100, p.y / 100, mid - last, best);
+				if (mid > -1e8f) { last = mid; }
+			}
+			CHECKM(std::fabs(last - World::Height(to.x, to.y)) < 60.f, "the %s ends %.0f cm off its bank", Span(s).name, last - World::Height(to.x, to.y));
+		}
+	}
+
+	// The roads of the second shore and its bridges are one web, so whoever stands on any of them can walk to every shrine, gate, garrison and to the boat.
+	if (shard == 0)
+	{
+		std::vector<std::vector<Vec3>> ways;
+		for (const std::vector<Vec3>& road : w.roads) { if (road.size() > 1 && road[0].y > kFarShore) { ways.push_back(road); } }
+		for (int s = 0; s < kFarSpans; ++s) { ways.push_back({Span(s).from, Span(s).to}); }
+		const auto Off = [&ways](size_t i, const Vec3& p) { float best = 1e12f; Vec3 a, b; for (size_t k = 0; k + 1 < ways[i].size(); ++k) { best = std::min(best, SegSeg(Flat(p), Flat(p), Flat(ways[i][k]), Flat(ways[i][k + 1]), a, b)); } return best; };
+		std::vector<bool> in(ways.size(), false);
+		std::vector<size_t> open = {0}; in[0] = true;
+		while (!open.empty())
+		{
+			const size_t i = open.back(); open.pop_back();
+			for (size_t o = 0; o < ways.size(); ++o)
+			{
+				if (in[o] || std::min({Off(i, ways[o].front()), Off(i, ways[o].back()), Off(o, ways[i].front()), Off(o, ways[i].back())}) > 60.f) { continue; }
+				in[o] = true; open.push_back(o);
+			}
+		}
+		for (size_t i = 0; i < ways.size(); ++i) { CHECKM(in[i], "the way from (%.0f, %.0f) to (%.0f, %.0f) m is cut off from the others", ways[i].front().x / 100, ways[i].front().y / 100, ways[i].back().x / 100, ways[i].back().y / 100); }
+	}
 
 	// Ground routes, with no parkour at all. Legs run between shrines, then out to each objective.
 	w.SetLayer(Layer::BridgeRaised, true); w.SetLayer(Layer::BridgeFallen, false); w.SetLayer(Layer::CourtSealed, false);
 	Nav nav{w};
 	std::vector<Vec3> path;
-	const auto At = [&w](const char* id) { return w.FindThing(id)->pos; };
+	const auto At = [&w](const std::string& id) { return w.FindThing(id)->pos; };
 	const auto Walk = [&](const std::string& what, const Vec3& a, const Vec3& b, float reach = 230.f)
 	{
 		if (job++ % shards != shard) { return; }
@@ -84,7 +193,6 @@ int main(int argc, char** argv)
 		Walk(what + " arrival", from, end, 380.f);
 	};
 	const Vec3 home = At("shrine-crownreach");
-	const char* shrines[kShoreRegions] = {"shrine-crownreach", "shrine-cedar", "shrine-harbor", "shrine-ash", "shrine-white", "shrine-court"};
 	Road("Crownreach to Cedar Vale", home, {2, 3}, At(shrines[1]));
 	Road("Crownreach to the Harbor", home, {4}, At(shrines[2]));
 	Road("Crownreach to the Ash Steps", home, {0}, At(shrines[3]));
@@ -95,18 +203,32 @@ int main(int argc, char** argv)
 	Road("Harbor to the Ash Steps", At(shrines[2]), {9}, At(shrines[3]));
 	Road("Aqueduct to the bridge head", At(shrines[5]), {6}, OnLand(1070.f, 896.f));
 	const Vec3 head = OnLand(1070.f, 896.f);
+	// The second shore is wide and full of water, so its roads are walked leg by leg, and everything else from the road that passes nearest.
+	int legs = 0;
+	for (size_t k = 0; k < w.roads.size(); ++k)
+	{
+		const std::vector<Vec3>& road = w.roads[k];
+		for (size_t i = 0; i + 1 < road.size(); ++i)
+		{
+			const Vec3 a = OnLand(road[i].x / kM, road[i].y / kM), b = OnLand(road[i + 1].x / kM, road[i + 1].y / kM);
+			if (a.y < kFarShore || b.y < kFarShore || Dist2D(a, b) < 300.f || World::WaterAt(a.x, a.y) > a.z || World::WaterAt(b.x, b.y) > b.z) { continue; }
+			++legs; Walk("road " + std::to_string(k) + " leg " + std::to_string(i), a, b, 260.f);
+		}
+	}
+	CHECKM(legs > 400, "%d legs of road on the second shore", legs);
+	for (int r = kShoreRegions; r < kRegions; ++r) { const Vec3 at = At(shrines[r]); Walk("from " + shrines[r] + " to its road", at, NearestRoad(w, at)); }
+	const auto From = [&](int r, const Vec3& to) { return r == 5 ? head : r < kShoreRegions ? At(shrines[r]) : NearestRoad(w, to); };
 	for (const Arena& a : w.arenas)
 	{
-		if (!GetBoss(a.boss).built || !a.Open()) { CHECKM(static_cast<int>(a.boss) >= kShoreBosses, "%s has nowhere to fight", GetBoss(a.boss).name); continue; }
 		const int r = static_cast<int>(GetBoss(a.boss).region);
-		Walk(std::string("arena of ") + GetBoss(a.boss).name, r == 5 ? head : At(shrines[r]), a.pos, 400.f);
-		Walk(std::string("respawn gate of ") + GetBoss(a.boss).name, r == 5 ? head : At(shrines[r]), a.gate, 300.f);
+		Walk(std::string("arena of ") + GetBoss(a.boss).name, From(r, a.pos), a.pos, 400.f);
+		Walk(std::string("respawn gate of ") + GetBoss(a.boss).name, From(r, a.gate), a.gate, 300.f);
 	}
 	for (const Thing& t : w.things)
 	{
 		const bool main = t.kind == ThingKind::RegionBell || t.kind == ThingKind::Lamp || t.kind == ThingKind::Winch || t.kind == ThingKind::Vent || t.kind == ThingKind::Chorister || t.kind == ThingKind::Evacuee
 			|| t.kind == ThingKind::LostSpirit || (t.kind == ThingKind::Resident && t.reach >= 200.f) || t.kind == ThingKind::TrialStone;
-		if (main && t.id != "path-keeper" && t.camp < 0) { Walk(t.id, At(shrines[static_cast<int>(t.region)]), t.pos, t.reach + 60.f); }
+		if (main && t.id != "path-keeper" && t.camp < 0) { const int r = static_cast<int>(t.region); Walk(t.id, r < kShoreRegions ? At(shrines[r]) : From(r, t.pos), t.pos, t.reach + 60.f); }
 	}
 	return Done("world");
 }

@@ -1,6 +1,7 @@
 #pragma once
 #include "ab/Kit.h"
 #include "ab/Duel.h"
+#include "ab/Marks.h"
 #include "ab/Tables.h"
 #include <bitset>
 #include <unordered_map>
@@ -21,12 +22,14 @@ constexpr int kTileVerts = 65;
 constexpr float kDress = 16.f * kM;         // a square of dressing
 constexpr float kTideRise = 170.f;           // how far the harbor rises
 constexpr float kTideEdge = -1000.f * kM, kTideFade = 100.f * kM; // north of the edge the rivers stay level
+constexpr float kCoveEast = 5000.f * kM, kCoveNorth = 850.f * kM;  // the salt pans of the Mirror Coast lie beyond both of these
 
 /** Parts of the world that quests switch on and off. Each becomes a Data Layer in Unreal. */
 enum class Layer : uint8_t
 {
 	Always, RoofShut, RoofOpen, DocksDark, DocksLit, TideHigh, FurnaceBlocked, FurnaceClear, ChoirLost, ChoirFound,
-	BridgeFallen, BridgeRaised, CourtSealed, CourtOpen, CityBefore, CityForgets, FerryGone, Mill, MillFixed, BrazierCold, BrazierLit, Count
+	BridgeFallen, BridgeRaised, CourtSealed, CourtOpen, CityBefore, CityForgets, FerryGone, Mill, MillFixed, BrazierCold, BrazierLit, SnareSet, SnareCut, BeaconDark, BeaconLit,
+	CrossingShut, CrossingOpen, Count
 };
 constexpr int kLayers = static_cast<int>(Layer::Count);
 AFTERBELLRULES_API const char* LayerName(Layer l);
@@ -43,7 +46,9 @@ struct Placement
 
 enum class ThingKind : uint8_t
 {
-	Shrine, HiddenShrine, Lookout, RegionBell, Resident, Lamp, Winch, Vent, Chorister, LostSpirit, Discovery, Supply, TrialStone, Relic, Evacuee, Source, Count
+	Shrine, HiddenShrine, Lookout, RegionBell, Resident, Lamp, Winch, Vent, Chorister, LostSpirit, Discovery, Supply, TrialStone, Relic, Evacuee, Source,
+	Berth, // a boat that takes one somewhere: `text` is the id of the thing it lands at
+	Count
 };
 struct Thing
 {
@@ -57,6 +62,12 @@ struct Thing
 	int look = 0;                         // outfit or animal kind
 	int camp = -1;                        // only here once this outpost is free
 };
+/** False when a thing is certainly further than `r` from `at`. People walk away from the spot they are filed under. */
+inline bool Near(const Thing& t, const Vec3& at, float r)
+{
+	if (t.path.size() > 1) { r += Dist2D(t.path[0], t.path[1]); }
+	return std::fabs(t.pos.x - at.x) <= r && std::fabs(t.pos.y - at.y) <= r;
+}
 struct Encounter
 {
 	std::string id, name;
@@ -95,7 +106,22 @@ struct Arena
 	bool Open() const { return Dist2D(gate, pos) > 1.f; } // false until somebody has built it into the land
 };
 struct Sway { Vec3 a, b; };               // cable end points
-struct Route { const char* id; const char* name; std::vector<Vec3> way; };
+/** Something that carries people. A round goes on for ever, like the lantern rafts of the delta. Anything else waits at one end until its brake is let off. */
+struct Carrier
+{
+	std::string id, name;
+	Region region = Region::Crownreach;
+	Piece car = Piece::LiftCar;
+	std::vector<Vec3> path;               // where the middle of its deck goes
+	bool round = false;                   // a closed line, and the first point follows the last
+	int cars = 1;                         // on a round, evenly spaced. Otherwise two at most, and they change places
+	Vec3 beside;                          // from the first car's line to the second's
+	float yaw = 0.f;                      // how a waiting car stands. Rafts look where they go
+	float speed = 160.f;
+	Vec3 half;                            // half of the deck, along and across the car
+	float rope = 0.f;                     // height where its rope ends, or zero
+};
+struct Route { const char* id; const char* name; std::vector<Vec3> way; float limit = 0.f; }; // seconds for a race over it, or zero for the usual pace
 
 /** The whole map: terrain function, building placement, points of interest and an exact collision model. */
 class AFTERBELLRULES_API World : public IWorldProbe
@@ -106,10 +132,13 @@ public:
 	std::vector<Thing> things;
 	std::vector<Encounter> encounters;
 	std::vector<Outpost> outposts;
+	std::vector<WorkMark> marks;              // what the elements work on
+	std::vector<Gatework> works;             // and what that moves
 	Arena arenas[kBosses];
 	std::vector<Vec3> bars;               // swing bar tips, for hints
 	std::vector<Vec3> anchors;            // lit bell anchors for Sky Hook
 	std::vector<Route> routes;
+	std::vector<Carrier> carriers;
 	std::vector<std::vector<Vec3>> roads; // the ground network, in world space
 	Vec3 start;
 	float startYaw = 90.f;
@@ -131,8 +160,8 @@ public:
 	float MeshHeight(float x, float y) const;
 	static Mat GroundMat(float x, float y, float z, float up);
 	static float WaterAt(float x, float y);
-	/** How much of the tide reaches this far up the river mouth, 0..1. The water material uses the same formula. */
-	static float TideShare(float x) { return Clamp01((kTideEdge - x) / kTideFade); }
+	/** How much of the tide reaches a place, 0..1: the harbor on the first shore and the salt pans on the second. The water material uses the same formula. */
+	static float TideShare(float x, float y) { return std::max(Clamp01((kTideEdge - x) / kTideFade), Clamp01((y - kCoveEast) / kTideFade) * Clamp01((x - kCoveNorth) / kTideFade)); }
 	static Region RegionAt(const Vec3& p);
 	static Vec3 Centre(Region r);
 	const Thing* FindThing(const std::string& id) const;
@@ -151,8 +180,19 @@ public:
 	Vec3 Resolve(const Vec3& feet, float radius, float height) const;
 	size_t SolidCount() const { return solids.size(); }
 
+	/** Solid things that come, go or move while the game runs: gates, ice, raised walls. The same key replaces the old one. */
+	void SetLoose(int key, Piece p, const Vec3& cm, float yaw, const Vec3& scale = {1.f, 1.f, 1.f});
+	void DropLoose(int key);
+	void ClearLoose() { loose.clear(); }
+	/** Leaves keys from..to out of every question until it is called again with false. */
+	void MuteLoose(int from, int to, bool mute);
+	/** The key of the loose thing under these feet, or -1. */
+	int LooseUnder(const Vec3& feet) const;
+
 private:
 	struct Solid { Hull hull; Layer layer; int item; };
+	struct Shift { int key; Piece piece; Vec3 pos; float yaw; Vec3 scale; bool mute; Vec3 lo, hi; std::vector<Solid> solids; };
+	std::vector<Shift> loose;
 	std::vector<Solid> solids;
 	std::unordered_map<int64_t, std::vector<int>> cells;
 	mutable std::vector<float> grid;
@@ -169,6 +209,9 @@ public:
 	Region building = Region::Crownreach;
 	void BuildOutposts();
 	void BuildRanged();                   // who teaches, sells and carries what is fired
+	void BuildMarks();
+	/** Fallen trees, shoals and the rest of the ground that asks for the right mount. */
+	void BuildByways();
 };
 /** Vec3 in metres with height taken from the terrain plus a lift. */
 AFTERBELLRULES_API Vec3 OnLand(float mx, float my, float lift = 0.f);

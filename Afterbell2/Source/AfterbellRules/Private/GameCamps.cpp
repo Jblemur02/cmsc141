@@ -86,7 +86,22 @@ void Game::Garrison(float dt)
 				}
 				if (runner) { p.runner = runner->id; p.wait = 0.f; }
 			}
-			if (runner && !runner->errand && (p.wait += dt) > 0.8f && runner->act == Act::Free) { runner->errand = true; runner->goal = o.rope; runner->faces = DirYaw(o.bell - o.rope); p.wait = 0.f; }
+			if (runner && !runner->errand && (p.wait += dt) > 0.8f && runner->act == Act::Free)
+			{
+				runner->errand = true; runner->faces = DirYaw(o.bell - o.rope); p.wait = 0.f;
+				// He has lived here for years and does not have to feel his way.
+				p.way.clear();
+				if (!Traffic::Thread(*world, runner->pos, o.rope, 100.f, p.way)) { p.way = {o.rope}; }
+				else { std::reverse(p.way.begin(), p.way.end()); p.way.front() = o.rope; }
+			}
+			if (runner && runner->errand)
+			{
+				// A corner is cut only where nothing stands in it.
+				const auto Past = [&] { const float to = Dist2D(runner->pos, p.way.back()); return to < 60.f || (to < 260.f && Traffic::Walkable(*world, runner->pos, p.way[p.way.size() - 2])); };
+				while (p.way.size() > 1 && Past()) { p.way.pop_back(); }
+				// He runs at the next step and does not stop on it.
+				runner->goal = p.way.size() > 1 ? p.way.back() + Norm(Flat(p.way.back() - runner->pos)) * 150.f : o.rope;
+			}
 			if (runner && runner->errand && runner->act == Act::Free && Dist2D(runner->pos, o.rope) < 150.f)
 			{
 				const float was = p.toll;
@@ -138,8 +153,9 @@ void Game::Liberate(size_t i)
 		else if (f.asleep) { ++spared; }
 	}
 	prog.freed.insert(o.id);
+	roads.Free(static_cast<int>(i), prog.freed, prog.hunted, prog.rescued);
 	Armory(o);
-	prog.wardrobe.silver += 80 + 50 * tier; prog.wardrobe.salvage += 3 + 2 * tier;
+	prog.wardrobe.silver += 80 + 50 * tier; prog.wardrobe.salvage += SalvageYield(3 + 2 * tier);
 	GiveXp(260 + 140 * tier, "");
 	Say(NoteKind::Title, o.name, spared > 0 ? "The garrison lays down its arms." : "The garrison is gone.");
 	Say(NoteKind::Reward, "A safe road", "You can travel here, and there are people on it again.");
@@ -216,14 +232,15 @@ void Game::CampUse()
 		const ArmorSet set = static_cast<ArmorSet>(static_cast<int>(o.region));
 		const GearSlot slot = static_cast<GearSlot>(tier);
 		const bool fresh = w.Grant(set, slot);
-		const int silver = 120 + 70 * tier;
-		w.silver += silver; w.salvage += 6 + 3 * tier; w.ingots += 1 + tier / 2;
+		const int silver = 120 + 70 * tier, scrap = SalvageYield(6 + 3 * tier);
+		w.silver += silver; w.salvage += scrap; w.ingots += 1 + tier / 2;
 		char b[96];
-		std::snprintf(b, sizeof(b), "%d silver, %d salvage.", silver, 6 + 3 * tier);
+		std::snprintf(b, sizeof(b), "%d silver, %d salvage.", silver, scrap);
 		Say(NoteKind::Reward, fresh ? GetSet(set).piece[tier] : "Strongbox", b);
 		if (!o.story.empty()) { Say(NoteKind::Talk, "", o.story); }
 		events.push_back({Ev::Reveal, o.chest + Vec3(0.f, 0.f, 60.f), {}, 0, 0, 0.f, ""});
 		GiveXp(120 + 60 * tier, "");
+		Reward("chest-" + o.id, o.size == Camp::Fortress ? 1 : 0, Rarity::Uncommon);
 		Rounds(1 + tier / 2);
 		Armory(o);
 		wantSave = true;

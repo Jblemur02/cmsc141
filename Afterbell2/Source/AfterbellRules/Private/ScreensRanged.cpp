@@ -212,12 +212,14 @@ float Screens::RangedLines(const Game& g, Weapon wp, float x, float y, float tw)
 /** Arrows by the bundle. */
 void Screens::SupplyPage(Game& g)
 {
-	const Thing* t = g.world->FindThing(g.atStall);
-	const auto Leave = [&] { back = false; talk = {}; g.atStall.clear(); Home(Page::None); wants.push_back({Want::Unpause, 0}); };
-	if (!t) { Leave(); return; }
+	// Either somebody who has only this, or the chest beside a trader's cloth, and then the way out leads back to the cloth.
+	const Thing* t = g.atStall.empty() ? nullptr : g.world->FindThing(g.atStall);
+	const Stall cloth = g.atStall.empty() ? g.StallHere() : Stall();
+	const auto Leave = [&] { back = false; if (cloth.Open()) { Back(); return; } talk = {}; g.atStall.clear(); Home(Page::None); wants.push_back({Want::Unpause, 0}); };
+	if (!t && !cloth.Open()) { Leave(); return; }
 	canvas.Box(0.f, 0.f, w, 1080.f, kNight.Dim(0.45f)); canvas.Fade(0.f, 0.f, w * 0.85f, 1080.f, kNight.Dim(0.9f), kNight.Dim(0.f), true);
-	canvas.Text(120.f, 100.f, 58.f, t->name, kPaper, Align::Left, Face::Title);
-	canvas.Para(122.f, 176.f, 760.f, 24.f, talk.b.empty() ? "Arrows, bolts and shot. Silver only." : talk.b, kDim);
+	canvas.Text(120.f, 100.f, 58.f, t ? t->name : cloth.who, kPaper, Align::Left, Face::Title);
+	canvas.Para(122.f, 176.f, 760.f, 24.f, talk.b.empty() || cloth.Open() ? "Arrows, bolts and shot. Silver only." : talk.b, kDim);
 	const int silver = g.prog.wardrobe.silver;
 	canvas.Text(120.f, 262.f, 27.f, Num(silver) + " silver", kBronze, Align::Left, Face::Bold);
 	float y = 312.f;
@@ -239,7 +241,7 @@ void Screens::SupplyPage(Game& g)
 	}
 	if (g.AtSmith() && Button(41, 180.f, y + 10.f, 600.f, 60.f, "Improve what you carry")) { Open(Page::Gear); return; }
 	if (g.AtSmith()) { y += 80.f; }
-	if (Button(42, 180.f, y + 10.f, 600.f, 60.f, "Leave") || back) { Leave(); }
+	if (Button(42, 180.f, y + 10.f, 600.f, 60.f, cloth.Open() ? "Back to the cloth" : "Leave") || back) { Leave(); }
 	Hint("Shrines give practice arrows, bolts, knives, stones and darts for nothing. Shot has to be bought or found.");
 }
 } // namespace ab

@@ -84,8 +84,8 @@ void UAbMovement::TickComponent(float DeltaTime, ELevelTick TickType, FActorComp
 		if (Jump > 15000.0) { Host->AwaitGround(); }
 		Velocity = Step > 0.f ? (Feet() - Before) / Step : FVector::ZeroVector;
 		Moved = Feet() - Before;
-		// A warp ends on its feet, so a floor there must count at once. Scripted moves decide for themselves.
-		if (!S.Scripted()) { S.grounded = FindLanding(12.f); }
+		// A warp ends on its feet, so a floor there must count at once. Scripted moves decide for themselves, and a raft is a floor only the rules know.
+		if (!S.Scripted() && G.Aboard() < 0) { S.grounded = FindLanding(12.f); }
 		return;
 	}
 	Intent = AbTo::Vec((S.vel + G.HeroExtra()) * G.duel.MotionScale());

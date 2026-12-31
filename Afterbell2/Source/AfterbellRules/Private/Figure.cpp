@@ -260,7 +260,7 @@ PoseInput PoseOf(const Hero& h, const Stride& st)
 	if (st.Riding())
 	{
 		// She faces where the horse does and turns at the waist to strike. The blade stays put away until then.
-		p.yaw = st.yaw; p.grounded = true;
+		p.yaw = st.yaw; p.grounded = true; p.low = st.reins.low;
 		p.twist = h.act == Act::Attack || h.act == Act::Cast || h.act == Act::Charge ? Clamp(Wrap180(h.yaw - st.yaw), -75.f, 75.f) : shoots ? Wrap180(h.yaw - st.yaw) : 0.f;
 		p.armed = h.act == Act::Attack || h.act == Act::Charge || h.act == Act::Guard || shoots;
 	}
@@ -442,6 +442,7 @@ Stance Animator::Want(const PoseInput& in, const FigureDef& d, float& rate)
 
 	// Crouching folds the knees and brings the weight forward, whatever the feet are doing.
 	crouch = Damp(crouch, in.low && in.gait == Gait::Ground ? 1.f : 0.f, 10.f, 1.f / 60.f);
+	duck = Damp(duck, in.low && in.gait == Gait::Ride ? 1.f : 0.f, 12.f, 1.f / 60.f);
 	if (crouch > 0.01f)
 	{
 		const float k = crouch;
@@ -591,7 +592,7 @@ void Animator::Sit(Stance& s, const PoseInput& in, const FigureDef& d, float w) 
 	const Vec3 hip = Mix(calm, level, ease) - Vec3(0.f, 0.f, d.p.hip);
 	s.hip = Mix(s.hip, hip, w);
 	s.pelvis = Mix(s.pelvis, s.pelvis + Vec3(pitch * 0.55f, 0.f, roll * 0.9f), w);
-	s.chest = Mix(s.chest, s.chest + Vec3(-pitch * 0.5f, in.twist * 0.8f, -roll * 0.45f), w);
+	s.chest = Mix(s.chest, s.chest + Vec3(-pitch * 0.5f - 58.f * duck, in.twist * 0.8f, -roll * 0.45f), w);
 	s.head.y = Lerp(s.head.y, s.head.y - in.twist * 0.15f, w);
 	s.whole = s.whole * (1.f - w); s.lift *= 1.f - w; s.knees = w;
 	for (int i = 0; i < 2; ++i)
@@ -609,10 +610,20 @@ void Animator::Sit(Stance& s, const PoseInput& in, const FigureDef& d, float w) 
 		if (i == 1 && busy) { continue; }
 		if (i == 0 && in.act == Act::Heal) { continue; }
 		if ((in.act == Act::Aim || in.act == Act::Reload) && (i == 1 || in.aim.style != Style::Thrown)) { continue; }
-		const Vec3 rein = Local(h.On(HB::Neck1, S.horn + Vec3(17.f, i ? 13.f : -13.f, 17.f)));
+		const Vec3 rein = Local(h.On(HB::Neck1, S.horn + Vec3(S.hold.x, i ? S.hold.y : -S.hold.y, S.hold.z)));
 		s.hand[i] = Mix(s.hand[i], rein - chest, w);
-		// Thumbs up and a little inward, wrists straight. The rein comes in from below.
-		s.rein[i] = Norm(Vec3(-0.30f, i ? -0.20f : 0.20f, 0.93f)) * w;
+		// A low neck, or one stretched out at speed, is further than her arms: she bends down to it and lifts her face again.
+		float bent = 0.f;
+		for (int n = 0; n < 4; ++n)
+		{
+			const Vec3 shoulder = chest + (pelvis * Mat3::From(R(s.chest))).Apply({0.f, i ? d.p.shoulderW : -d.p.shoulderW, d.p.shoulderZ});
+			const float lean = std::min((Dist(shoulder, rein) - (d.p.upper + d.p.fore) * 0.985f) * 1.5f, 32.f - bent);
+			if (lean < 0.1f) { break; }
+			bent += lean; s.chest.x -= lean * w; s.head.x += lean * 0.75f * w;
+		}
+		// Thumbs up and a little inward, wrists straight. The rein comes in from below. Where the arms reach far down the thumbs lean back with them.
+		const Vec3 up = Norm(Vec3(-0.30f, i ? -0.20f : 0.20f, 0.93f)), arm = Norm(rein - chest - (pelvis * Mat3::From(R(s.chest))).Apply({0.f, i ? d.p.shoulderW : -d.p.shoulderW, d.p.shoulderZ}));
+		s.rein[i] = Norm(up - arm * (Dot(up, arm) * 0.4f)) * w;
 	}
 }
 void Animator::Limb(const Vec3& a, const Vec3& target, float l0, float l1, const Vec3& pole, Joint upper, Joint lower, Joint end, const Vec3& fwd, bool leg)

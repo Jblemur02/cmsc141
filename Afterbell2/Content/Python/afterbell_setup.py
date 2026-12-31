@@ -17,7 +17,7 @@ TEXTURES = BAKED + "/Textures"
 SOUNDS = BAKED + "/Sounds"
 LAYERS = ROOT + "/Data/Layers"
 MAP = ROOT + "/Maps/Afterbell"
-SETS = ["Bark", "Blanket", "Blocks", "BlocksDark", "BlocksMoss", "Bronze", "Cloth", "Earth", "Grass", "Hair", "Hide", "Paper", "Plain", "Plaster", "Rock", "Rope", "Sand", "Slabs", "Snow", "Tile", "Timber", "TimberRed"]
+SETS = ["Bark", "Blanket", "Blocks", "BlocksDark", "BlocksMoss", "Bronze", "Cloth", "Dun", "Earth", "Grass", "Hair", "Hide", "Lynx", "Paper", "Plain", "Plaster", "Ram", "Rock", "Rope", "Sand", "Slabs", "Snow", "Stag", "Stripes", "Tile", "Timber", "TimberRed", "Wolf"]
 CARDS = ["Leaves", "Needles", "Weeds"]
 WEATHER = MATERIALS + "/MPC_Weather"
 
@@ -326,10 +326,10 @@ def water():
     g.out(g.code("return Base.rgb;", {"Base": base}, 3), P.MP_BASE_COLOR)
     g.out(g.scalar("Roughness", 0.06), P.MP_ROUGHNESS)
     g.out(g.scalar("Specular", 0.6), P.MP_SPECULAR)
-    # The harbor tide. Keep this in step with World::TideShare: full height 100 m south of x = -1000 m.
+    # The tide. Keep this in step with World::TideShare: the harbor south of x = -1000 m, the salt pans east of y = 5000 m and north of x = 850 m.
     where = g.node(unreal.MaterialExpressionTruncateLWC)
     g.join(g.node(unreal.MaterialExpressionWorldPosition), where, "")
-    g.out(g.code("return float3(0, 0, Tide * saturate((-100000.0 - Here.x) / 10000.0));",
+    g.out(g.code("return float3(0, 0, Tide * max(saturate((-100000.0 - Here.x) / 10000.0), saturate((Here.y - 500000.0) / 10000.0) * saturate((Here.x - 85000.0) / 10000.0)));",
                  {"Tide": g.scalar("Tide", 0.0, 0), "Here": where}, 3), P.MP_WORLD_POSITION_OFFSET)
     return g.done(U.MATUSAGE_INSTANCED_STATIC_MESHES, U.MATUSAGE_STATIC_MESH)
 
@@ -358,6 +358,15 @@ float Paved = Weights.r, Grass = saturate((Colour.g - 0.5 + Fray * 0.9) * 2.6 + 
 Grass *= 1.0 - Paved;
 float Coast = saturate((170.0 - Here.z) / 60.0) * (1.0 - Paved);
 float Ash = saturate((520.0 - length(Here.xy / 100.0 - float2(380.0, -1260.0))) / 130.0);
+// Beyond the strait the same pictures carry other ground, by place: red desert, black quarry, mud under the reeds, and salt where there would be snow.
+// The shapes follow FarLand.cpp, which also gives the vertices their weights.
+float2 Spot = Here.xy / 100.0;
+float Beyond = saturate((Spot.y - 2255.0) / 20.0), South = Beyond * saturate((-545.0 - Spot.x) / 70.0 + Far.r - 0.5), March = saturate((Spot.y - 4068.0) / 60.0 + Far.g - 0.5);
+float Red = South * (1.0 - March), Black = South * March;
+float Reed = Beyond * saturate((Spot.x + 560.0) / 40.0) * saturate((740.0 - Spot.x) / 60.0) * saturate((3230.0 - Spot.y) / 60.0) * saturate((900.0 - Here.z) / 400.0);
+float Dune = Red * saturate((470.0 - length((Spot - float2(-1600.0, 2780.0)) * float2(0.9, 0.8))) / 60.0), Strand = Beyond * saturate((560.0 - length(Spot - float2(150.0, 5450.0))) / 40.0) * saturate((3060.0 - Here.z) / 40.0);
+float3 One = 1.0, Soil = lerp(lerp(lerp(One, float3(2.1, 1.30, 0.85), Red), float3(0.55, 0.52, 0.52), Black), float3(0.60, 0.64, 0.66), Reed), Cliff = lerp(lerp(One, float3(1.60, 0.82, 0.50), Red), float3(0.40, 0.38, 0.38), Black), Beach = lerp(One, float3(0.34, 0.33, 0.33), Black);
+Coast = max(Coast * (1.0 - Reed) * (1.0 - Beyond * Snow), max(Dune, Strand) * (1.0 - Grass) * (1.0 - Paved));
 float2 A = Metres / 6.0;
 float Close = saturate(1.0 - Depth / 2600.0);
 BRANCH if (Paved > 0.3 && Close > 0.0)
@@ -375,13 +384,17 @@ BRANCH if (Paved > 0.3 && Close > 0.0)
 float3 C1 = Texture2DSample(SlabsC, SHARED, A).rgb, M1 = Texture2DSample(SlabsM, SHARED, A).rgb; float2 N1 = UnpackNormalMap(Texture2DSample(SlabsN, SHARED, A)).xy;
 float2 E = Metres / 4.0;
 float3 C2 = Texture2DSample(EarthC, SHARED, E).rgb, M2 = Texture2DSample(EarthM, SHARED, E).rgb; float2 N2 = UnpackNormalMap(Texture2DSample(EarthN, SHARED, E)).xy;
+C2 *= Soil;
 float3 C3 = Texture2DSample(GrassC, SHARED, E * 1.03).rgb * float3(1.18, 1.30, 1.05), M3 = Texture2DSample(GrassM, SHARED, E * 1.03).rgb; float2 N3 = UnpackNormalMap(Texture2DSample(GrassN, SHARED, E * 1.03)).xy;
 float3 C5 = Texture2DSample(SnowC, SHARED, E).rgb, M5 = Texture2DSample(SnowM, SHARED, E).rgb; float2 N5 = UnpackNormalMap(Texture2DSample(SnowN, SHARED, E)).xy;
+C5 *= lerp(One, float3(0.94, 0.88, 0.80), Beyond);
 float3 C6 = Texture2DSample(SandC, SHARED, E).rgb, M6 = Texture2DSample(SandM, SHARED, E).rgb; float2 N6 = UnpackNormalMap(Texture2DSample(SandN, SHARED, E)).xy;
+C6 *= Beach;
 // Rock faces are painted from the side as well, so cliffs do not smear.
 float3 G = normalize(Normal), Face = pow(abs(G), 4.0); Face /= Face.x + Face.y + Face.z;
 float2 Px = float2(Here.y, -Here.z) / 800.0, Py = float2(Here.x, -Here.z) / 800.0, Pz = Metres / 8.0;
 float3 C4 = Texture2DSample(RockC, SHARED, Px).rgb * Face.x + Texture2DSample(RockC, SHARED, Py).rgb * Face.y + Texture2DSample(RockC, SHARED, Pz).rgb * Face.z;
+C4 *= Cliff;
 float3 M4 = Texture2DSample(RockM, SHARED, Px).rgb * Face.x + Texture2DSample(RockM, SHARED, Py).rgb * Face.y + Texture2DSample(RockM, SHARED, Pz).rgb * Face.z;
 float2 Nx = UnpackNormalMap(Texture2DSample(RockN, SHARED, Px)).xy, Ny = UnpackNormalMap(Texture2DSample(RockN, SHARED, Py)).xy, Nz = UnpackNormalMap(Texture2DSample(RockN, SHARED, Pz)).xy;
 float3 Turn4 = float3(0, Nx.x, -Nx.y) * Face.x + float3(Ny.x, 0, -Ny.y) * Face.y + float3(Nz, 0) * Face.z;
@@ -400,12 +413,13 @@ float Off = saturate((Depth - 2500.0) / 9000.0);
 BRANCH if (Off > 0.0)
 {
   float3 Big = Texture2DSample(RockC, SHARED, Px * 0.23).rgb * Face.x + Texture2DSample(RockC, SHARED, Py * 0.23).rgb * Face.y + Texture2DSample(RockC, SHARED, Pz * 0.23).rgb * Face.z;
+  Big *= Cliff;
   float3 Turf = Texture2DSample(GrassC, SHARED, E * 0.19).rgb * float3(0.90, 1.12, 0.72);
   C = lerp(C, C1 * W1 + C2 * W2 + Turf * W3 + (Big * 0.7 + C4 * 0.3) * W4 + C5 * W5 + C6 * W6, Off * 0.85);
 }
 C *= lerp(0.72, 1.22, Far.r) * lerp(0.86, 1.12, Mid.g);
 C = lerp(C, dot(C, float3(0.3, 0.6, 0.1)) * float3(0.42, 0.37, 0.36), Ash * (1.0 - W5));
-float Soaked = Wet * (1.0 - W5) * (1.0 - W3 * 0.55) * saturate(G.z * 1.3);
+float Soaked = max(Wet, Reed * W2 * 0.8) * (1.0 - W5) * (1.0 - W3 * 0.55) * saturate(G.z * 1.3);
 float Pool = Puddle * saturate((G.z - 0.955) * 40.0) * (W1 + W2) * saturate((Mid.b * 0.75 + Far.b * 0.85 - 0.60 - M.b * 0.8) * 8.0);
 float2 Rings = 0;
 float Look = saturate(1.0 - Depth / 1400.0);
@@ -757,7 +771,7 @@ def main(rebuild_map=False, only=()):
             raise RuntimeError("There is no step called " + name)
     want = lambda name: not only or name in only
     if want("tables"):
-        refused = bake.bake_skills(content("Afterbell", "Data", "Afterbell-Skills.json"))
+        refused = bake.bake_skills(content("Afterbell", "Data", "Afterbell-Skills-v2.json"))
         if refused:
             raise RuntimeError("The skill map was refused: " + str(refused))
         say("%d data assets created" % bake.bake_tables())
