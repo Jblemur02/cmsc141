@@ -3,7 +3,43 @@
 // The Hanging Court: what its chapter needs in the world. Who says and wants what is in QuestsCourt.cpp.
 namespace ab
 {
-void PlacesCourt(World&)
+void PlacesCourt(World& w)
 {
+	Settler s(w, Region::HangingCourt, 5203u);
+	const auto Own = [](int k) { return LayerOf(Region::HangingCourt, k); };
+	const Layer names = Own(4), rest = Own(5), water = Own(6), taps = Own(7);
+
+	// The bench of the masons, the stone at the foot of the bridge and the basin beside it.
+	s.Put(Piece::Stall, 945.f, 626.f, 180.f); s.Put(Piece::LampLit, 942.6f, 628.f, 0.f, 0.f, 0.8f);
+	w.AddThing(ThingKind::Relic, "masons-roll", "the roll with thirty-one names", Region::HangingCourt, OnLand(945.f, 630.f), 20.f, "page");
+	s.Put(Piece::BlockStack, 938.f, 611.f, 20.f, 0.f, 0.7f); s.Put(Piece::NameWall, 942.4f, 609.f, 90.f, 0.f, 1.f, names);
+	w.AddThing(ThingKind::Relic, "heel-stone", "The heel stone of the bridge", Region::HangingCourt, OnLand(941.f, 613.4f), 180.f, "table");
+	s.Put(Piece::FrostBasin, 930.f, 613.f, 0.f, 0.f, 0.8f);
+	w.AddThing(ThingKind::Relic, "ink-basin", "The basin where they washed their chisels", Region::HangingCourt, OnLand(932.4f, 614.6f), 0.f, "table");
+	// Paid: the names at the foot and at both sides of the bridge head. At rest: lamps on the empty bench, and chimes instead of hammers.
+	for (const float k : {-1.f, 1.f})
+	{
+		s.PutAt(Piece::NameWall, Vec3(1053.f, 893.f + 11.f * k, 298.f) * kM, 0.f, {1.f, 1.f, 1.f}, names);
+		s.PutAt(Piece::LampLit, Vec3(1053.f, 893.f + 11.f * k, 298.f) * kM, 0.f, {1.f, 1.f, 1.f}, rest);
+	}
+	for (int i = 0; i < 5; ++i) { s.Put(Piece::LampLit, 940.f + 2.6f * static_cast<float>(i), 623.4f, 0.f, 0.f, 0.6f, rest); }
+	s.Put(Piece::WindChimes, 935.f, 625.f, 30.f, 0.f, 0.8f, rest);
+
+	// The channel of the aqueduct can be walked from the hillside on planks. Three stones in the arch still have their marks.
+	for (int i = 0; i < 2; ++i) { s.PutAt(Piece::Boardwalk, Vec3(1082.6f + 7.8f * static_cast<float>(i), 566.f, 175.4f) * kM, 0.f); }
+	const char* const stone[3][2] = {{"heel-hill", "The heel stone on the hill side"}, {"heel-gap", "The heel stone on the gap side"}, {"crown-stone", "The crown stone"}};
+	const float at[3] = {1077.f, 1043.f, 1060.f};
+	for (int i = 0; i < 3; ++i) { w.AddThing(ThingKind::Relic, stone[i][0], stone[i][1], Region::HangingCourt, Vec3(at[i], 566.f, 175.6f) * kM, 90.f, "name").reach = 170.f; s.PutAt(Piece::LampLit, Vec3(at[i], 568.f, 175.6f) * kM, 0.f, {0.6f, 0.6f, 0.6f}, taps); }
+	s.Person("ondrej", "Ondrej, arch inspector", s.On(1096.4f, 568.f), 3, "I tap everything twice. Once to ask, once in case it was only being polite.").yaw = 180.f;
+	s.Put(Piece::Tent, 1104.f, 560.f, 200.f, 0.f, 0.7f); s.Put(Piece::Crate, 1099.f, 564.f, 20.f);
+
+	// A well that outlived its village, and the boy who was sent there seven hundred years ago.
+	s.Put(Piece::WellSweep, 906.f, 682.f, 40.f);
+	w.AddThing(ThingKind::Relic, "water-bucket", "the full bucket", Region::HangingCourt, OnLand(909.f, 679.f), 0.f, "bucket");
+	w.AddThing(ThingKind::Relic, "bench-water", "The hook under the bench", Region::HangingCourt, OnLand(948.6f, 628.4f), 180.f, "table");
+	s.Put(Piece::Barrel, 949.f, 626.6f, 0.f, 0.f, 0.5f, water); s.Put(Piece::Pots, 947.f, 628.f, 0.f, 0.f, 0.8f, water);
+	Thing& boy = s.Person("arne", "Arne, water boy", s.On(912.f, 676.f), 23, "They said, run and fetch water. I ran.");
+	boy.yaw = 40.f;
+	s.Fight("well-husks", "Husks by the well path", 926.f, 668.f, {Foe::Husk, Foe::Husk, Foe::Husk}, 10.f);
 }
 } // namespace ab
