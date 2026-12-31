@@ -1,7 +1,13 @@
 """What every sound is made of. A recipe returns samples and the level (loudest moment, in decibels) it is brought to."""
 import numpy as np
 
+from scipy.signal import iirpeak, lfilter
+
 from kit import *
+
+def signal_peak(f, width):
+    return iirpeak(min(f, R * 0.45), 1.0 / width, fs=R)
+
 
 TAKES = "abcdefgh"
 STEP = -17.0
@@ -276,6 +282,10 @@ def fights(id, rng):
         m.add(cut("default_place_node_metal.1", 1.35, 0.05, 700)).add(cut("default_dig_metal", 1.0, 0.07, 800), 0.004, -1).add(cut("default_tool_breaks.2", 1.2, 0.05, 900), 0.0, -8)
         m.add(blade(1870, 0.42, 1.8, rng, 0.7), 0.0, -8).add(blade(2240, 0.34, 1.6, rng, 0.7), 0.012, -11).add(fade(bp(noise(0.3, rng), 4200, 9500), 0.01, 0.03, 0.06), 0.01, -21).add(thud(120, 0.03, rng), 0.0, -9)
         return room(m.x, 0.8, -19, rng, 7000), -9.5
+    if id == "riposte":
+        # In before the other blade is back: a rush, a deep cut, and the ring of the draw.
+        m.add(air(0.20, 2300, rng, 0.6, 0.22), 0.0, -6).add(cutting(rng, True), 0.10, -1).add(cut("default_dig_metal", 1.0, 0.07, 700), 0.10, -2).add(flesh(rng, True), 0.105, 0).add(lp(rec("perc_impact1"), 1800), 0.10, -3).add(blade(1560, 0.5, 1.5, rng, 0.6), 0.11, -12)
+        return room(m.x, 1.1, -18, rng, 5600), -9.0
     if id == "block":
         m.add(cut("doors_steel_door_close", 1.35, 0.05)).add(cut("default_dug_metal.2", 1.5, 0.06), 0.0, -3).add(chop(rng, (0.7, 0.8), 1500), 0.0, -5).add(thud(104, 0.045, rng), 0.0, -2).add(blade(980, 0.07, 0.5, rng, 0.5), 0.0, -16)
         return room(m.x, 0.35, -25, rng), -11.0
@@ -564,6 +574,134 @@ def news(id, rng):
     raise KeyError(id)
 
 
+# ---- Voices without words: breath, animals, people far away ----
+
+def throat(pitch, rng, wobble=0.012, rough=0.0, tilt=1.0):
+    """A larynx: one puff of air per turn, never two alike. `pitch` is a curve in hertz, one value per sample."""
+    n = len(pitch)
+    shake = 1 + wobble * lp(rng.standard_normal(n), 9, 1) / 0.02 * 0.5
+    f = pitch * np.clip(shake, 0.8, 1.2)
+    if rough:
+        f = f * (1 + rough * 0.25 * np.sign(np.sin(np.cumsum(2 * np.pi * f / 2) / R)))     # every second turn is late
+    ph = np.cumsum(f) / R % 1.0
+    open_ = 0.62
+    puff = np.where(ph < open_, np.sin(np.pi * ph / open_) ** 2 * (1 - 0.35 * ph), 0.0)
+    x = np.diff(puff, prepend=0.0) * 40
+    air_ = rng.standard_normal(n) * (0.25 + puff) * 0.16
+    return lp(x, 5200 / tilt, 1) + air_
+
+
+def mouth(x, forms, width=(0.10, 0.09, 0.09, 0.10), gain=(1.0, 0.7, 0.35, 0.2)):
+    """The resonances of a throat and a mouth over a source."""
+    y = np.zeros(len(x))
+    for f, w, g in zip(forms, width, gain):
+        b, a = signal_peak(f, w)
+        y += g * lfilter(b, a, x)
+    return y
+
+
+def curve(points, seconds):
+    """A line through (share of the time, value), rounded."""
+    n = int(seconds * R)
+    t = np.linspace(0, 1, n)
+    y = np.interp(t, [p[0] for p in points], [p[1] for p in points])
+    k = max(3, int(0.03 * R)) | 1
+    return np.convolve(np.pad(y, k // 2, "edge"), np.hanning(k) / np.hanning(k).sum(), "valid")[:n]
+
+
+def sigh(seconds, a, b, rng, forms, sharp=0.3):
+    """Air through an open mouth."""
+    n = int(seconds * R)
+    e = curve([(0, 0), (sharp, 1), (0.6, 0.75), (1, 0)], seconds)
+    x = bp(rng.standard_normal(n), a, b, 1)
+    return (0.5 * x / x.std() + mouth(x / x.std(), forms, (0.25, 0.22, 0.2, 0.2))) * e ** 1.5
+
+
+def lips(seconds, rate, rng, low=300, high=2600):
+    """A horse blows through loose lips: they flap, slower and slower."""
+    n = int(seconds * R)
+    ph = np.cumsum(curve([(0, rate), (1, rate * 0.62)], seconds) * (1 + 0.05 * lp(rng.standard_normal(n), 14, 1) / 0.03)) / R
+    flap = np.clip(np.sin(2 * np.pi * ph), 0, 1) ** 1.5
+    x = bp(rng.standard_normal(n), low, high, 1)
+    return x * (0.22 + flap) * curve([(0, 0), (0.05, 1), (0.5, 0.6), (1, 0)], seconds)
+
+
+def voices(id, rng):
+    m = Mix(9.0)
+    if id == "breath":
+        m.add(sigh(0.36, 350, 1900, rng, (620, 1300, 2300)), 0.0, -3).add(sigh(0.40, 250, 1400, rng, (480, 1000, 2000), 0.2), 0.34, 0); return m.x, -15.0
+    if id == "pant":
+        m.add(sigh(0.20, 700, 3200, rng, (900, 1900, 2900)), 0.0, -2).add(sigh(0.24, 500, 2400, rng, (700, 1500, 2500), 0.2), 0.22, 0); return m.x, -16.0
+    if id == "snort":
+        m.add(lips(0.85, 25, rng)).add(sigh(0.5, 300, 1500, rng, (520, 1100, 2100), 0.08), 0.0, -4).add(sand(rng, (0.5, 0.6), 700), 0.0, -14); return room(m.x, 0.4, -26, rng), -13.0
+    if id == "chuff":
+        for i in range(4): m.add(mouth(throat(curve([(0, 74), (1, 60)], 0.10), rng, 0.03, 0.3), (330, 720, 1500)) * np.hanning(int(0.10 * R)), 0.105 * i, -1.5 * i).add(sigh(0.09, 250, 1300, rng, (450, 900, 1700)), 0.105 * i, -3 - 1.5 * i)
+        return m.x, -15.0
+    if id.startswith("call_"):
+        who = id[5:]
+        # Pitch over time, resonances, seconds, roughness, how much of it is breath.
+        d = {"sable": ([(0, 520), (0.08, 980), (0.25, 1150), (0.55, 860), (0.8, 560), (1, 300)], (900, 1750, 2900, 4100), 1.45, 0.5, -11),
+             "bracken": ([(0, 96), (0.15, 150), (0.6, 140), (1, 88)], (360, 820, 1700, 2600), 1.35, 0.45, -9),
+             "rill": ([(0, 290), (0.12, 560), (0.3, 610), (0.8, 585), (1, 360)], (560, 1120, 2300, 3300), 2.5, 0.0, -18),
+             "flint": ([(0, 262), (0.5, 235), (1, 190)], (620, 1450, 2500, 3500), 1.05, 0.25, -10),
+             "slate": ([(0, 196), (0.15, 246), (0.7, 232), (1, 180)], (720, 1650, 2700, 3700), 0.95, 0.35, -12),
+             "veil": ([(0, 430), (0.2, 640), (0.7, 520), (1, 300)], (980, 2100, 3300, 4300), 0.75, 0.6, -6)}[who]
+        pitch, forms, n, rough, hush = d
+        x = mouth(throat(curve(pitch, n), rng, 0.02, rough), forms)
+        t = np.arange(len(x)) / R
+        if who in ("sable", "flint", "slate"):                 # whinny, nicker, bleat: the voice flutters
+            k = {"sable": 12.0, "flint": 13.0, "slate": 9.5}[who]
+            x *= np.clip(0.55 + 0.6 * np.sin(2 * np.pi * np.cumsum(curve([(0, k * 1.15), (1, k * 0.85)], n)[:len(t)]) / R), 0.04, 1.2) ** (1.0 if who == "sable" else 1.6)
+        x *= curve([(0, 0), (0.06, 1), (0.65, 0.8), (1, 0)], n)[:len(x)]
+        m.add(x).add(sigh(n, forms[0] * 0.7, forms[2], rng, forms[:3], 0.15), 0.0, hush)
+        if who == "sable": m.add(lips(0.5, 23, rng), 1.35, -9)
+        if who == "bracken": m.add(mouth(throat(curve([(0, 118), (0.3, 142), (1, 86)], 0.6), rng, 0.03, 0.5), forms) * np.hanning(int(0.6 * R)), 1.45, -3)
+        if who == "veil": m.add(mouth(throat(curve([(0, 520), (0.3, 600), (1, 260)], 0.5), rng, 0.03, 0.8), forms) * np.hanning(int(0.5 * R)), 0.55, -4)
+        return room(m.x, 1.8 if who == "rill" else 0.7, -17 if who == "rill" else -22, rng, 4200), -11.0
+    if id == "howl":
+        x = mouth(throat(curve([(0, 270), (0.14, 505), (0.25, 540), (0.7, 520), (0.9, 430), (1, 300)], 2.9), rng, 0.012), (520, 1040, 2100, 3000), gain=(1.0, 0.45, 0.12, 0.06)) * curve([(0, 0), (0.12, 1), (0.75, 0.8), (1, 0)], 2.9)
+        y = mouth(throat(curve([(0, 330), (0.2, 610), (0.7, 580), (1, 390)], 2.0), rng, 0.015), (600, 1200, 2300, 3100), gain=(1.0, 0.45, 0.12, 0.06)) * curve([(0, 0), (0.2, 1), (0.7, 0.7), (1, 0)], 2.0)
+        m.add(x).add(y, 1.1, -7)
+        return lp(room(m.x, 3.0, -8, rng, 2400), 3400, 1)[:int(5.0 * R)], -12.0
+    if id == "meow":
+        x = throat(curve([(0, 480), (0.25, 690), (0.6, 640), (1, 430)], 0.7), rng, 0.01)
+        a = mouth(x, (700, 1900, 3100, 4300)); b = mouth(x, (1050, 1500, 2900, 4100)); k = curve([(0, 0), (0.45, 1), (1, 0.2)], 0.7)[:len(x)]
+        m.add((a * (1 - k) + b * k) * curve([(0, 0), (0.12, 0.7), (0.5, 1), (1, 0)], 0.7)[:len(x)]); return m.x, -14.5
+    if id == "talk":
+        for i, (f, w) in enumerate((((520, 1450, 2500, 3400), 0.15), ((680, 1150, 2450, 3400), 0.17), ((380, 1900, 2550, 3400), 0.13))):
+            m.add(mouth(throat(curve([(0, 128 - 6 * i), (0.4, 136 - 8 * i), (1, 112 - 6 * i)], w), rng, 0.02), f) * np.hanning(int(w * R)) ** 0.6, 0.15 * i, -1.5 * i)
+        return lp(m.x, 2600, 1), -19.0
+    if id in ("humming", "song"):
+        tune = [(0.0, 294, .62), (.6, 349, .62), (1.2, 330, .62), (1.8, 262, .62), (2.4, 294, 1.2)] if id == "humming" else [(0.05, 220, .9), (.85, 261.6, .8), (1.55, 293.7, 1.5), (2.9, 261.6, .85), (3.65, 220, .85), (4.4, 196, .9), (5.15, 220, 2.0)]
+        for i, (t, f, n) in enumerate(tune):
+            for part, (k, g) in enumerate(((1.0, 0), (0.5, -5)) if id == "song" and i > 1 else ((1.0, 0),)):
+                n1 = n + 0.12
+                vib = 1 + 0.008 * np.sin(2 * np.pi * 5.2 * np.arange(int(n1 * R)) / R) * np.linspace(0, 1, int(n1 * R))
+                x = throat(curve([(0, f * k * 0.96), (0.08, f * k), (1, f * k)], n1) * vib, rng, 0.006, 0.0, 1.8)
+                shut = id == "humming"
+                m.add(mouth(x, (290, 1050, 2200) if shut else (520, 1000, 2500), gain=(1.0, 0.12, 0.04) if shut else (1.0, 0.5, 0.15)) * curve([(0, 0), (0.12, 1), (0.8, 0.85), (1, 0)], n1), t + 0.05 * part, g)
+        return room(m.x, 2.4, -12, rng, 2600)[:int(8.6 * R)], -14.0
+    if id == "whistle":
+        n = 0.86
+        f = curve([(0, 1500), (0.22, 2250), (0.27, 2300), (0.34, 2280), (0.7, 1900), (1, 1580)], n)
+        e = curve([(0, 0), (0.05, 1), (0.22, 0.9), (0.265, 0.08), (0.31, 1), (0.8, 0.8), (1, 0)], n)
+        ph = 2 * np.pi * np.cumsum(f * (1 + 0.004 * lp(rng.standard_normal(len(f)), 12, 1) / 0.03)) / R
+        hiss = rng.standard_normal(len(f))
+        breath_ = lp(hiss, 220, 1) * np.sin(ph) / 0.05                     # air that takes the whistle's pitch
+        m.add((np.sin(ph) + 0.05 * np.sin(2 * ph) + 0.25 * breath_ + 0.05 * hiss) * e)
+        return room(m.x, 1.6, -17, rng, 5200), -11.5
+    if id == "birds":
+        # A flock goes up: wings, and one or two that complain.
+        for b in range(6):
+            t, gap = 0.10 * b * rng.uniform(0.5, 1.4), rng.uniform(0.070, 0.10)
+            for i in range(14):
+                w = fade(bp(noise(0.05, rng), 350, 2600, 1), 0.012, 0.006, 0.012)
+                m.add(w, t + gap * i * (1 + 0.012 * i), -3 - 1.3 * i + rng.uniform(-3, 2)).add(cloth(0.05, rng, 1), t + gap * i, -14 - 1.3 * i)
+        for i in range(2): m.add(speed(rec("misc_crow"), rng.uniform(1.0, 1.15))[:int(0.6 * R)], 0.3 + 0.55 * i, -10 - 4 * i)
+        return room(m.x, 1.0, -20, rng, 4000), -14.0
+    raise KeyError(id)
+
+
 NOTES = None        # set by build.py: one note of a recorded instrument, mono
 
 
@@ -588,10 +726,11 @@ def table():
         for id in ids.split():
             t[id] = (lambda rng, id=id, make=make: make(rng, id), longest)
     for ids, make, longest in (
-            ("parry block guard_break hurt kill boss_down phase unblockable expose pincer echo echo_hit awaken awaken_end swap ground wave volley break art down fear rewind", fights, 9.0),
+            ("parry riposte block guard_break hurt kill boss_down phase unblockable expose pincer echo echo_hit awaken awaken_end swap ground wave volley break art down fear rewind", fights, 9.0),
             ("cue_none cue_elbow cue_taps cue_lowbell cue_crouch cue_inhale cue_arms cue_draw cue_chant cue_dive cue_scrape cue_flash cue_fan cue_stomp", cues, 2.4),
             ("string_pull string_loose string_deep latch winding bolt_seat powder ball ram ready dry musket report whirl blow stick clatter gather alarm clack winch gates grind bolt switch plate sails afloat crumble rockfall crack rootfall knock deepknock cage arrowfall herd gallop harness", arms, 4.5),
             ("thunder storm arc fire kindle frost freeze ice_crack ice_gone glasswall gale gust react flood surge heave thread bind unbind thicket dawn fades lens mark reveal heal wake owed", powers, 7.0),
+            ("breath pant snort chuff howl meow talk humming song whistle birds call_sable call_bracken call_rill call_flint call_slate call_veil", voices, 9.0),
             ("ui_move ui_ok ui_back deny note skill level quest doubt spotted lost found toll shrine bell horn", news, 9.0)):
         for id in ids.split():
             t[id] = (lambda rng, id=id, make=make: make(id, rng), longest)

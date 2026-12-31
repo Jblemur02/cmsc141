@@ -4,9 +4,9 @@ Every sound of the game is one asset in the sound book, named by its id in `Sour
 
 | Where it comes from | What |
 |---|---|
-| `Tools/Sound/recipes.py` | Feet, hooves, blades, blows, elements, tools, doors, pages, bells: layers cut out of real recordings, filtered, given weight and a room |
+| `Tools/Sound/recipes.py` | Feet, hooves, blades, blows, elements, tools, doors, pages, bells: layers cut out of real recordings, filtered, given weight and a room. Breath, whistles and the calls of animals: a modelled throat, mouth and lips |
 | `Tools/Sound/loops.py` | The air of each land (rain, wind, surf, water, fire) and all music. The tunes are the game's own, written down by `tool_sounds --notes`; recorded instruments play them |
-| `Source/AfterbellRules/Private/Sound.cpp` | Voices of animals, whistles and hums: synthesized |
+| `Source/AfterbellRules/Private/Sound.cpp` | The list of sounds, the tunes, and a synthesized stand-in for each |
 
 The files the game imports are in `Content/Afterbell/Import/Sounds`. The `sounds` step of `Scripts/Bake.ps1` prefers them over the synthesized ones.
 
