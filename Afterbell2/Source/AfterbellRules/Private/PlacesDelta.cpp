@@ -71,16 +71,18 @@ void PlacesDelta(World& w)
 	Here("loy", "Loy, lanterns", 229.5f, 2885.9f, 180.f, 1, "Lanterns. I light one and blow out two. That is the trade at the moment.");
 	Here("eel-boy", "Benn, eel boy", 212.5f, 2928.f, 60.f, 5, "I sit with the eels. Somebody has to. They get ideas.");
 
-	// The upper terraces: the seed beds by the farm above the sluice road.
+	// The upper terraces: the seed beds below the farm, in two rows along the sluice road and clear of it.
+	const Vec3 row = Norm(Vec3(28.f, 22.5f, 0.f)), down(-row.y, row.x, 0.f);
+	const float turn = DirYaw(row);
 	for (int i = 0; i < 6; ++i)
 	{
-		const float x = 337.f + 6.4f * static_cast<float>(i / 2), y = 3137.f + 7.6f * static_cast<float>(i % 2);
-		for (const float k : {-1.f, 1.f}) { s.Put(Piece::Fence, x, y + 3.1f * k, 90.f, -0.6f, 1.f); }
-		s.Put(Piece::Gravel, x + 0.4f, y - 0.5f, 33.f * static_cast<float>(i), 0.f, 1.6f, L(1)); s.Put(Piece::LooseSlab, x - 1.f, y + 0.8f, 80.f * static_cast<float>(i), 0.f, 0.9f, L(1));
-		s.PutAt(Piece::WaterSheet, s.On(x, y, 0.25f), 0.f, {0.044f, 0.044f, 1.f}, L(5));
-		for (int k = 0; k < 6; ++k) { s.PutAt(Piece::GrassTuft, s.On(x - 1.9f + 1.9f * static_cast<float>(k % 3), y - 1.2f + 2.4f * static_cast<float>(k / 3), 0.2f), 60.f * static_cast<float>(k), {0.7f, 0.7f, 1.3f}, L(5)); }
+		const Vec3 bed = Vec3(347.f, 3144.2f, 0.f) + row * (7.f * static_cast<float>(i / 2)) + down * (8.f + 7.6f * static_cast<float>(i % 2));
+		for (const float k : {-3.1f, 3.1f}) { s.Put(Piece::Fence, bed.x + down.x * k, bed.y + down.y * k, 90.f + turn, -0.6f, 1.f); }
+		s.Put(Piece::Gravel, bed.x + 0.4f, bed.y - 0.5f, 33.f * static_cast<float>(i), 0.f, 1.6f, L(1)); s.Put(Piece::LooseSlab, bed.x - 1.f, bed.y + 0.8f, 80.f * static_cast<float>(i), 0.f, 0.9f, L(1));
+		s.PutAt(Piece::WaterSheet, s.On(bed.x, bed.y, 0.25f), turn, {0.044f, 0.044f, 1.f}, L(5));
+		for (int k = 0; k < 6; ++k) { const Vec3 tuft = bed + row * (1.9f * static_cast<float>(k % 3 - 1)) + down * (2.4f * static_cast<float>(k / 3) - 1.2f); s.PutAt(Piece::GrassTuft, s.On(tuft.x, tuft.y, 0.2f), 60.f * static_cast<float>(k), {0.7f, 0.7f, 1.3f}, L(5)); }
 	}
-	for (const Vec3& p : {Vec3(333.5f, 3133.5f, 0.f), Vec3(353.5f, 3148.5f, 0.f), Vec3(333.5f, 3148.5f, 0.f)}) { s.PutAt(Piece::LampLit, s.On(p.x, p.y), 0.f, {0.45f, 0.45f, 0.45f}, L(5)); }
+	for (const Vec3& p : {Vec3(335.f, 3140.f, 0.f), Vec3(351.f, 3151.5f, 0.f), Vec3(335.6f, 3149.5f, 0.f)}) { s.PutAt(Piece::LampLit, s.On(p.x, p.y), 0.f, {0.45f, 0.45f, 0.45f}, L(5)); }
 	s.Put(Piece::Stall, 327.5f, 3143.f, 90.f, 0.f, 1.f, L(5)); s.Put(Piece::Sacks, 329.5f, 3140.4f, 10.f, 0.f, 1.2f, L(5));
 	Here("ama", "Ama, seed-keeper", 331.f, 3141.5f, 90.f, 3, "I sleep on the seed rice. It is not soft. It is not meant to be.");
 
@@ -91,7 +93,7 @@ void PlacesDelta(World& w)
 	Item("levee-leak", "the leak", s.On(569.4f, 2724.8f), 0.f, "table", 300.f);
 	s.PutAt(Piece::WaterSheet, s.On(567.4f, 2723.5f, 0.05f), 20.f, {0.02f, 0.03f, 1.f}, L(2)); s.Put(Piece::Gravel, 569.f, 2724.f, 40.f, 0.f, 1.5f, L(2));
 	Here("heron-ghost", "A man with wet sleeves", 566.6f, 2729.5f, 80.f, 23, "Mind the soft place. I have nearly done.");
-	Item("heron-board", "the name board", Vec3(598.f * kM, 2727.f * kM, World::WaterAt(598.f * kM, 2727.f * kM) - 20.f), 0.f, "bundle", 330.f);
+	Item("heron-board", "the name board", Vec3(600.f * kM, 2731.f * kM, World::WaterAt(600.f * kM, 2731.f * kM) - 26.f), 0.f, "bundle", 330.f);
 	s.PutAt(Piece::Slab, s.On(568.f, 2728.4f, 1.5f), 80.f, {0.5f, 0.2f, 0.16f}, L(6)); s.PutAt(Piece::Bollard, s.On(568.f, 2728.4f), 0.f, {0.6f, 0.6f, 1.8f}, L(6)); s.PutAt(Piece::LampLit, s.On(565.f, 2726.f), 0.f, {0.4f, 0.4f, 0.4f}, L(6));
 
 	// The region's smith works at the head of the quay, under a roof of nets.
@@ -102,9 +104,8 @@ void PlacesDelta(World& w)
 	s.Fight("delta-poacher", "Marten, poacher", 156.f, 2996.f, {Foe::Halberdier, Foe::Hound, Foe::Slinger}, 13.f);
 	s.Put(Piece::Tent, 150.f, 3003.f, 120.f, 0.f, 0.5f); s.Put(Piece::NetRack, 160.f, 3003.f, 20.f); s.Put(Piece::Brazier, 154.f, 2999.f, 0.f, 0.f, 0.5f);
 	Here("fenna", "Fenna, float maker", 173.f, 2844.5f, 20.f, 3, "I carve floats. The kingfisher sits on them and thinks he has caught something.");
-// Two brothers, one river, and a beam between them that carries one man at a time.
+	// One of two brothers. The other keeps the net pole on the far bank, and they have the river between them.
 	Here("joss", "Joss of the near bank", 204.5f, 2959.f, 200.f, 2, "He is saying that it is my fault. Can you hear him? He is saying it very clearly.");
-	Here("tibor", "Tibor of the far bank", 163.f, 2972.f, 20.f, 2, "I am not talking to him. Tell him that. Tell him loudly.");
 	s.Put(Piece::NetRack, 161.f, 2991.6f, 60.f);
 	// A boundary stone at the foot of the terraces, with something scratched into it.
 	s.Put(Piece::FieldStone, 323.f, 3125.f, 30.f, 0.f, 0.8f);

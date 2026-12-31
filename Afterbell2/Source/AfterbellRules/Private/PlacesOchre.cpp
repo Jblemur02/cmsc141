@@ -23,9 +23,9 @@ void PlacesOchre(World& w)
 	s.Put(Piece::BrazierLit, -1125.6f, 3464.f, 0.f, 0.f, 0.62f, L(5)); s.Put(Piece::Pots, -1127.2f, 3463.4f, 100.f, 0.f, 1.1f, L(5));
 	for (int i = 0; i < 4; ++i) { s.Put(Piece::Sacks, -1118.6f + 0.4f * static_cast<float>(i % 2), 3462.f + 1.4f * static_cast<float>(i), 50.f * static_cast<float>(i), 0.f, 1.3f, L(5)); s.PutAt(Piece::LampLit, s.On(-1129.f + 3.4f * static_cast<float>(i), 3471.8f), 0.f, {0.36f, 0.36f, 0.36f}, L(5)); }
 
-	// The road is shut with whatever was at hand. When the nine are accounted for, it is open, and there are carts on it again.
-	s.Put(Piece::CrateStack, -1156.4f, 3449.f, 30.f, 0.f, 1.f, L(0)); s.Put(Piece::Fence, -1159.f, 3447.6f, 60.f, 0.f, 0.8f, L(0)); s.Put(Piece::Cart, -1153.6f, 3444.8f, 80.f, 0.f, 1.f, L(0));
-	for (const int k : {4, 5}) { s.Put(Piece::CoveredCart, -1156.f, 3441.4f, -70.f, 0.f, 1.f, L(k)); s.Put(Piece::CoveredCart, -1138.5f, 3318.f, -60.f, 0.f, 1.f, L(k)); s.Put(Piece::LanternPost, -1159.5f, 3436.f, 0.f, 0.f, 1.f, L(k)); }
+	// The road is half shut with whatever was at hand. When the nine are accounted for, it is open, and there are carts on it again.
+	s.Put(Piece::CrateStack, -1160.4f, 3449.6f, 30.f, 0.f, 1.f, L(0)); s.Put(Piece::Fence, -1163.6f, 3450.8f, 160.f, 0.f, 0.8f, L(0)); s.Put(Piece::Cart, -1147.5f, 3449.f, 68.f, 0.f, 1.f, L(0));
+	for (const int k : {4, 5}) { s.Put(Piece::CoveredCart, -1156.f, 3441.4f, -70.f, 0.f, 1.f, L(k)); s.Put(Piece::CoveredCart, -1126.f, 3318.f, -60.f, 0.f, 1.f, L(k)); s.Put(Piece::LanternPost, -1159.5f, 3436.f, 0.f, 0.f, 1.f, L(k)); }
 	{ const std::vector<Vec3> walk = {s.On(-1160.5f, 3425.f), s.On(-1163.f, 3396.f), s.On(-1158.f, 3367.f), s.On(-1163.f, 3396.f)}; Here("caravan-hand", "Caravan hand", walk[0].x / kM, walk[0].y / kM, 270.f, 1, "Mind the wheel.", walk); }
 	{ const std::vector<Vec3> walk = {s.On(-1141.f, 3322.f), s.On(-1128.f, 3298.f), s.On(-1108.f, 3262.f), s.On(-1128.f, 3298.f)}; Here("caravan-boy", "Boy with a switch", walk[0].x / kM, walk[0].y / kM, 270.f, 5, "I am in charge of the last mule.", walk); }
 

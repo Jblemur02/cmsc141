@@ -72,7 +72,7 @@ void QuestsDelta(QuestLog& q, const World& w)
 	f.Say("freed-eel-rack-trader", "chose:delta-gates=market", {"Water in the beds, and lamps to fry by. I have named a pan after you."});
 	f.Say("freed-eel-rack-trader", "chose:delta-gates=terraces", {"No beds this year. I trap in the river, like my grandmother. She hated it too."});
 	f.Stand("ama", "chose:delta-gates=market done:delta-water !night", OnLand(327.f, 3136.f), 200.f);
-	f.Stand("eel-boy", "chose:delta-gates=terraces done:delta-water", OnLand(334.f, 3152.5f), 30.f);
+	f.Stand("eel-boy", "chose:delta-gates=terraces done:delta-water", OnLand(334.4f, 3145.6f), 30.f);
 	f.Say("@delta", "ending:take", {"First time on the water? Step where the boards are dark.", "We had a hero here once. I would not know him if I stood on his foot."});
 	f.Say("@delta", "night", {"Leave the third lamp from the left. That one is for somebody."});
 	f.Say("@delta", "rain", {"More water. Yes. We noticed."});
@@ -185,11 +185,8 @@ void QuestsDelta(QuestLog& q, const World& w)
 	f.Say("fenna", "night", {"He sleeps with his beak on his chest. I know people who do that. They are less blue."});
 	f.Say("fenna", "done:sleeping-bird", {"He took a fish off the third float this morning. Afterwards he looked at the float for a long time.", "He is awake. He is not pleased about it, but it was not you."});
 	f.Say("fenna", "", {"I carve floats. The kingfisher sits on them and thinks he has caught something."});
-	f.Say("joss", "night", {"We stop when it gets dark. Shouting at night is rude."});
+	f.Say("joss", "night", {"We stop when it gets dark. Shouting at night is rude. His lamp is still on. I used to put it out for him."});
 	f.Say("joss", "done:both-banks", {"He shouted something when you came back over the beam. I think it was a compliment. I have shouted it back to him.", "He says your left foot was wet. He has always been like that."});
 	f.Say("joss", "", {"He is saying that it is my fault. Can you hear him? He is saying it very clearly."});
-	f.Say("tibor", "night", {"His lamp is still on. He forgets it. I used to put it out for him."});
-	f.Say("tibor", "done:both-banks", {"I saw it. Over, round and back. I had only got as far as his soup. I had a great deal more to say about his soup."});
-	f.Say("tibor", "", {"I am not talking to him. Tell him that. Tell him loudly."});
 }
 } // namespace ab
