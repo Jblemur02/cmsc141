@@ -2,6 +2,7 @@
 #include "ab/Choices.h"
 #include "ab/Folk.h"
 #include "ab/Progress.h"
+#include "ab/Sources.h"
 #include "ab/World.h"
 
 namespace ab
@@ -20,6 +21,8 @@ enum class Goal : uint8_t
 	Order,    // things in the right order
 	Wait,     // for the tide, the hour or the wind
 	Befriend, // an animal, on foot. The target is a mount's id
+	Trail,    // signs that lead somewhere, none of which has to be read. What counts is the encounter in `foes`, the named hunter in `hunted`, or the thing `to`
+	Trial,    // a trial stone, whenever it was won
 };
 enum class QuestKind : uint8_t { Main, Deed, Side };
 
@@ -52,6 +55,7 @@ struct QuestStep
 	bool fragile = false;                // Carry: breaks in a fall or under a blow
 	int beast = 0;                       // Herd: 0 mules, 1 deer
 	Piece behind = Piece::Count;         // Escort: the cart that rolls behind
+	std::string hunted;                  // Trail: a named hunter of the roads
 };
 /** A place the player can fast travel to besides the six shrines. */
 struct Stop { const char* id; const char* name; Vec3 pos; float yaw; };
@@ -117,6 +121,9 @@ public:
 
 	std::vector<ChoiceDef> choices;
 	std::vector<StallGood> goods;
+	std::vector<SourceDef> sources;      // the weapons that are found by a bounty, a commission, a box or a trial. Private/SourceKit.h
+	/** What a quest is, if it is one of the ways in which weapons are found. */
+	const SourceDef* SourceOf(const std::string& quest) const { for (const SourceDef& s : sources) { if (s.id == quest) { return &s; } } return nullptr; }
 	std::vector<void (*)(QuestLog&, const World&)> more; // chapters that somebody else brings, bound after the game's own. The tests try every kind of step that way
 	FolkBook folk;
 	std::map<std::string, QuestRun> runs;
@@ -136,6 +143,12 @@ public:
 	bool Active(const std::string& id) const { const QuestSave* s = State(id); return s && !s->done; }
 	bool Done(const std::string& id) const { const QuestSave* s = State(id); return s && s->done; }
 	const QuestStep* Current(const std::string& id) const;
+	/** The same without looking for the quest first. */
+	const QuestStep* Now(const QuestDef& d) const { const QuestSave* s = State(d.id); return s && !s->done && s->step < static_cast<int>(d.steps.size()) ? &d.steps[static_cast<size_t>(s->step)] : nullptr; }
+	/** A trail that begins with whichever of its signs he finds. */
+	bool Loose(const QuestDef& d) const { return d.giver.empty() && d.begins.empty() && d.part.empty() && !d.steps.empty() && d.steps[0].goal == Goal::Trail && !State(d.id) && Holds(d.when); }
+	/** The quest that a board or a letter would begin. */
+	const QuestDef* Papers(const Thing& t) const;
 	void Start(const std::string& id);
 	/** True when a thing should show an interaction prompt because of a quest. */
 	bool Wants(const Thing& t) const;

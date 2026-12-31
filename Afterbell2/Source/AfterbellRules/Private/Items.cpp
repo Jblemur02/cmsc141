@@ -21,6 +21,9 @@ const std::vector<ItemPart>& ItemOf(const std::string& look)
 		{"tracks", {{Piece::Gravel, {0.f, 0.f, 1.f}, {}, {0.5f, 0.9f, 1.f}}, {Piece::Gravel, {90.f, 14.f, 1.f}, {0.f, 30.f, 0.f}, {0.4f, 0.7f, 1.f}}}},
 		{"wheel", {{Piece::Winch, {}, {}, {0.7f, 0.7f, 0.7f}}}},
 		{"notice", {{Piece::Slab, {0.f, 0.f, 120.f}, {82.f, 0.f, 0.f}, {0.11f, 0.15f, 0.08f}}, {Piece::Bollard, {-6.f, 0.f, 0.f}, {}, {0.3f, 0.3f, 1.6f}}}},
+		{"scratch", {{Piece::LooseSlab, {0.f, 0.f, 5.f}, {0.f, 20.f, 0.f}, {0.34f, 0.34f, 0.6f}}, {Piece::FareCoin, {4.f, 0.f, 12.f}, {90.f, 0.f, 0.f}, {0.5f, 0.5f, 0.5f}}}},
+		{"mound", {{Piece::Gravel, {0.f, 0.f, 6.f}, {}, {0.7f, 0.7f, 4.f}}, {Piece::LooseSlab, {-46.f, 12.f, 22.f}, {68.f, 0.f, 0.f}, {0.18f, 0.3f, 0.5f}}}},
+		{"stalks", {{Piece::Reeds, {}, {}, {0.55f, 0.55f, 0.6f}}, {Piece::WeedTuft, {34.f, 8.f, 0.f}, {}, {0.7f, 0.7f, 1.f}}}},
 		{"table", {}},
 		{"dummy", {}},
 	};
