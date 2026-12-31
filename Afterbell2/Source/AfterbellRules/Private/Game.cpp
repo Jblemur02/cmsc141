@@ -1628,11 +1628,10 @@ void Game::Tick(float dt, const Pad& pad)
 		Lesson();
 		quests.Tick(dt, stride.pos, duel.InFight(), tideHigh);
 		if (quests.changed) { quests.changed = false; ApplyWorld(); wantSave = true; }
-		if (!quests.finished.empty()) { Gifts(); }
-		if (quests.xpEarned > 0) { const int x = quests.xpEarned; quests.xpEarned = 0; GiveXp(x, "Quest complete"); }
+		Pay();
 		Tracks(dt);
 		FindPrompt();
-		if (pad.interact && !hi.reload) { Interact(); }
+		if (pad.interact && !hi.reload) { Interact(); Pay(); }
 		const Region now = World::RegionAt(stride.pos);
 		if (now != here) { if (FarShore(now)) { Landed(); } if (here != Region::Count && !duel.InFight()) { Say(NoteKind::Title, GetRegion(now).name, GetRegion(now).tagline); } here = now; }
 		if ((safeT -= dt) <= 0.f) { safeT = 2.f; if (SafeGround() && aboard < 0 && (stride.gait == Gait::Ground || (stride.Riding() && steed.state == Ride::Ridden)) && World::RegionAt(stride.pos) == here && world->LooseUnder(stride.pos) < 0) { prog.safe = stride.pos; prog.safeYaw = stride.yaw; } }

@@ -584,6 +584,7 @@ private:
 	void Grip(const Pad& pad, HeroInput& hi);
 	void Provision(const Thing& shrine);
 	void Hand(Weapon w, int rounds, const char* from);
+	void Pay();
 	void Gifts();
 	void Claims();
 	void TakeBack();

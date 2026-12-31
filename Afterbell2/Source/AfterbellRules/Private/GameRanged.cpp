@@ -121,6 +121,13 @@ void Game::Hand(Weapon w, int rounds, const char* from)
 	wantSave = true;
 }
 
+/** What a quest pays is his in the same frame in which it ends. No save may hold the one without the other: a menu can be open in the next frame, and the game closed from there. */
+void Game::Pay()
+{
+	if (!quests.finished.empty()) { Gifts(); }
+	if (quests.xpEarned > 0) { const int x = quests.xpEarned; quests.xpEarned = 0; GiveXp(x, "Quest complete"); }
+}
+
 /** What people promised at the start of an errand. */
 void Game::Gifts()
 {

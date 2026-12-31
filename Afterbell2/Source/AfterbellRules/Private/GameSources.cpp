@@ -96,6 +96,12 @@ int Game::CourseTick(float dt, std::string& why)
 	{
 		if (Dist2D(stride.pos, s->mark) > kMarkWide || std::fabs(stride.pos.z - s->mark.z) > 300.f) { why = "You left the mark."; return -1; }
 		CourseWind(dt);
+		// Whoever has a small pouch has shot it empty long before the time is up. There is a box beside the stone, and it is his own again afterwards.
+		if (const Weapon w = duel.hero.Current(); IsRanged(w))
+		{
+			const Ammo a = GetRanged(w).ammo;
+			if (a != Ammo::None && (trial.lent == Ammo::None || trial.lent == a) && prog.quiver.Of(a) == 0 && duel.Fill(a, 5) > 0) { trial.lent = a; }
+		}
 		// Every shot is followed from where it was. One that is gone has flown on a little before it struck something.
 		std::vector<Trial::Flight> now;
 		for (const Shot& shot : duel.shots) { if (shot.hero && shot.arm != Weapon::Count && !shot.lure && shot.wait <= 0.f) { now.push_back({shot.id, shot.pos, shot.vel, false}); } }

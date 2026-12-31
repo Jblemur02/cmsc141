@@ -557,6 +557,7 @@ void Game::Answer(bool yes)
 	if (t && t->kind != ThingKind::Resident) { events.push_back({Ev::PropHit, t->pos + Vec3(0.f, 0.f, 90.f), {}, 0, 0, 1.f, "lift"}); }
 	ApplyWorld();
 	PlaceFolk(false);
+	Pay();
 	wantSave = true;
 }
 

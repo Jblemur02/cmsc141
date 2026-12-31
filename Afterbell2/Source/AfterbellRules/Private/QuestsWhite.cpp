@@ -153,7 +153,7 @@ void Sources(QuestLog& q, const World& w)
 	f.Ask("hoarfang", {"An icicle over a door is a chimney the wrong way round. I take them down before they come down.", "There are six on the tea house. Six marks, from the stone, and no gun. Look up at the mountain and you will see why no gun."});
 	const auto Ice = [](float x, float y, float z) { return Vec3(x, y, z) * kM; };
 	Marksman(q, w, "hoarfang", here, Weapon::Hoarfang, "Six Icicles", "halvard", OnLand(1540.f, -262.f),
-		{{Ice(1532.2f, -275.4f, 268.f), {}, 0.f, 0}, {Ice(1537.4f, -274.2f, 268.f), {}, 0.f, 0}, {Ice(1534.3f, -279.6f, 265.2f), {}, 0.f, 0}, {Ice(1541.6f, -277.4f, 265.2f), {}, 0.f, 0}, {Ice(1542.2f, -283.4f, 265.2f), {}, 0.f, 0}, {Ice(1529.6f, -273.5f, 265.2f), {}, 0.f, 0}},
+		{{Ice(1532.2f, -275.4f, 268.f), {}, 0.f, 0}, {Ice(1537.4f, -274.2f, 268.f), {}, 0.f, 0}, {Ice(1534.3f, -279.6f, 264.2f), {}, 0.f, 0}, {Ice(1541.6f, -277.4f, 265.2f), {}, 0.f, 0}, {Ice(1543.6f, -283.4f, 265.2f), {}, 0.f, 0}, {Ice(1529.6f, -273.5f, 265.2f), {}, 0.f, 0}},
 		55.f, "silent");
 	q.defs.back().thanks = "Six, and the mountain did not even turn over. Here. I am too old for the string."; q.defs.back().change = "The door of the tea house is safe until the next frost.";
 	f.Ask("quiet-summit", {"On a floor anybody can stand. Here the hill pushes as well, so you have to ask it first.", "Six wardens come to my ring and do not bow. Three times two. Go in from the top, be polite to the slope, and be rude to them."});

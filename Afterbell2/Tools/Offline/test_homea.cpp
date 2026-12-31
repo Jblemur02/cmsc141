@@ -226,6 +226,8 @@ void Oil(Shore& r)
 	for (int side = 0; side < 2; ++side)
 	{
 		r.Old("tide-lamps", r.Of("mara").pos + Vec3(700.f, 0.f, 0.f));
+		// She does not shout into a fight, and there may be somebody on the quay who wants one.
+		for (int k = 0; k < 60 * 12 && !r.Told("We have to talk about oil"); ++k) { r.Tick(); }
 		CHECKM(r.Told("We have to talk about oil") && r.On(Layer::DocksLit) && !r.On(Layer::DocksDark) && !r.On(living) && !r.On(dead), "%s", "an old save is not offered the oil");
 		r.sides["harbor-oil"] = side; r.lost.clear();
 		CHECK(!r.Shown("juro") && r.Whole("short-oil", "cask") && r.Shown("juro") && r.Speaks("juro", "Frying stops at nine"));
