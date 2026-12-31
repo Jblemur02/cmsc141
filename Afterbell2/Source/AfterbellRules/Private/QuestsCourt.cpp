@@ -116,7 +116,7 @@ void Sources(QuestLog& q, const World& w)
 	Bounty(q, w, "pendulum", here, Weapon::Pendulum, "Every Eleventh Step",
 		"Something swings on the south slope. Two carts and a shrine are broken, all at the height of a head. It begins south-west of this board. Bring an old hat.",
 		OnLand(924.4f, 652.4f),
-		{{OnLand(885.f, 600.f), "A dent in the rock at the height of a head. Eleven steps on there is another. Whoever it is has a very even walk. He goes uphill, to the south."},
+		{{OnLand(885.f, 600.f), "A dent in the rock at the height of a head. Eleven steps on there is another. Whoever it is has a very even walk. He goes on to the south-east."},
 			{OnLand(855.f, 627.f), "Here he stood still and let it swing. There is a ring in the grass, as neat as a plate. The next dents go down the far side, still to the south."}},
 		"swinging-man", "He swings the weight to the left and waits, quite politely, until it has come back.");
 	q.defs.back().thanks = "The hat was not needed."; q.defs.back().change = "Nothing swings on the south slope. The dents are there for good.";
