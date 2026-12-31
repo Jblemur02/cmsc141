@@ -22,7 +22,7 @@
 
 | What | How | Result |
 |---|---|---|
-| Rules: fights, guardians, weapons, skills, quests, saves, menus, reachable places | 179 automatic tests on Linux, outside Unreal | All passed at `234fa6c` (31 December) |
+| Rules: fights, guardians, weapons, skills, quests, saves, menus, reachable places | 179 automatic tests on Linux, outside Unreal | All passed at `93a41f7` (31 December) |
 | Parries, dodges, ripostes | A player who presses at exact moments, at 30, 60 and 144 pictures per second, on Linux | Every parry from 120 ms before a blow to 60 ms after it counted, also in the middle of a swing |
 | Compile, asset bake, map, Development package | On the PC, Unreal 5.8.4 | Worked for `cc05479`. All 407 sounds were imported from the recordings; nobody has listened to them in the packaged game yet |
 | Parry and riposte in the packaged game | One fight on the starting roof at 60 pictures per second | One parry and one riposte, both worked. **A long fight against several kinds of foes has not been run there** |
