@@ -110,6 +110,7 @@ struct Fighter
 	float bind = 0.f, knot = 0.f, oil = 0.f;               // feet tied, no thread holds again yet, lamp oil on it
 	bool fanned = false;             // wind has carried this fire on once already
 	bool struckTree = false, missedCharge = false, evaded = false;
+	float iced = 0.f;                // Rime holds his feet. What a weapon does to them is `slow`
 	float tied = 0.f, tagged = 0.f, search = 17.f; // feet in a snare, followed by the overlay, and how long he looks before he gives up
 	// Stealth. `doubt` fills to 1, and then it knows.
 	Mind mind = Mind::Calm;

@@ -124,10 +124,10 @@ void Duel::Feet(Fighter& f, float dt)
 	if (knack.rime > 0.f && f.id != knack.rimed && f.Alive() && f.aware && !f.IsBoss() && Len2D(f.vel) > 60.f && Dist(f.pos, hero.pos) < 1100.f && Dot(Flat(f.vel), Flat(hero.pos - f.pos)) > 0.f)
 	{
 		knack.rime = 0.f;
-		f.slow = 1.4f;
+		f.iced = 1.4f;
 		Emit(Ev::Art, f.pos, {}, -1, f.id, 70.f, "Rime");
 	}
-	if (f.slow > 0.f) { f.slow -= dt; f.vel = f.vel * 0.3f; }
+	if (f.iced > 0.f) { f.iced -= dt; f.vel = f.vel * 0.3f; }
 	if (f.tied > 0.f) { f.tied -= dt; f.vel = {}; }
 }
 
