@@ -2,7 +2,7 @@
 
 An open-world parkour and sword-combat game for Windows, made with Unreal Engine 5. You can also play it in a browser, streamed from a Windows PC.
 
-**Where it stands:** the game's rules, world, story, menus, models and sounds are written and pass their tests outside Unreal. The Unreal project is complete as source code, but nobody has compiled or opened it in Unreal yet. There is no packaged game to download. [Docs/Status.md](Docs/Status.md) lists what is done, what was tested and what is left.
+**Where it stands:** it compiles in Unreal Engine 5.8.4, builds its map, and has been packaged and played on Windows as a Development build. Work on it goes on: [Docs/Status.md](Docs/Status.md) lists what is done, what was tested and what is left. There is no download yet.
 
 ## Play it on your Windows PC
 
@@ -12,12 +12,13 @@ An open-world parkour and sword-combat game for Windows, made with Unreal Engine
    ```powershell
    Set-ExecutionPolicy -Scope Process Bypass
    .\Scripts\Setup.ps1
+   .\Scripts\Package.ps1
    ```
 
-   This compiles the project and makes its models, sounds, materials and map. The first run takes a long time.
-3. Open `Afterbell.uproject` and press **Play**.
+   The first run takes a long time.
+3. Start `Packaged\Development\Windows\Afterbell2.exe`.
 
-To get a standalone game, run `.\Scripts\Package.ps1`. To play in a browser, see [Docs/BrowserPlay.md](Docs/BrowserPlay.md).
+You can also open `Afterbell2.uproject` and press **Play**.
 
 ## Controls
 
@@ -26,21 +27,25 @@ Every action can be changed under **Pause > Controls**.
 | Action | Keyboard and mouse | Gamepad (Xbox names) |
 |---|---|---|
 | Move, look | WASD, mouse | Left stick, right stick |
-| Sprint, wall run | Shift | L3 |
+| Sprint, wall run, gallop | Shift | L3 |
 | Jump, climb, fly | Space | A |
-| Slide, drop from a wall | Ctrl | B while sprinting or on a wall |
+| Crouch, slide, drop from a wall, brake | Ctrl | B at a sprint, LB + B |
 | Dodge, air dash | C | B |
 | Light, heavy attack | Left mouse, F | RB, RT |
 | Guard, parry | Right mouse | LB |
 | Spend a charge, awaken | E, Q | LT, LB + LT |
-| Lock on, change target | Middle mouse, wheel | R3, flick the right stick |
-| Swap weapon, sheathe | X, V | Y, LB + Y |
-| Interact, heal | R, H | X, X with nothing in reach |
-| Draw or put away the ranged weapon | Z | LB + L3 |
-| Aim, loose, other shoulder | Right mouse, left mouse, F | LB, RB, R3 |
-| Reload | R while aiming or with nothing in reach, N anywhere | X while aiming, or with nothing in reach once she is healed |
+| Element, choose one, second form | T, hold T, guard + T | LB + RT |
 | Spirit arts | 1 to 4 | D-pad |
-| Skill map, map, pause | K, M, Esc | Pause menu, View, Menu |
+| Lock on, change target | Middle mouse, wheel | R3, flick the right stick |
+| Swap weapon, sheathe | X, Y | Y, LB + Y |
+| Takedown from behind, hold to spare | G | X at his back |
+| Throw a stone | B | LB + R3 |
+| Draw or put away the ranged weapon | Z | LB, then L3 |
+| Aim, loose, other shoulder | Right mouse, left mouse, F | LB, RB, R3 |
+| Reload | R while aiming, N anywhere | X while aiming |
+| Mount, choose a mount | V, hold V | LB + X |
+| Interact, heal | R, H | X, X with nothing in reach |
+| Skill map, gear, map, journal, pause | K, I, M, J, Esc | Pause menu, View, Menu |
 
 In a browser, P also pauses, because the browser keeps Esc for itself.
 
@@ -56,4 +61,5 @@ The skill map has two charts. Tab (left stick pressed) changes the chart, / (Y) 
 | `Content` | The skill list, fonts, textures and the setup script. `Setup.ps1` makes the rest |
 | `Scripts` | Setup, packaging, tests and browser play |
 | `Tools/Offline` | Tests that run without Unreal |
-| `Docs` | Build guide, browser play, design notes, status and credits |
+| `Tools/Sound` | Builds the sounds and the music, see [Docs/Sounds.md](Docs/Sounds.md) |
+| `Docs` | The brief, build guide, weapons, sounds and status |
