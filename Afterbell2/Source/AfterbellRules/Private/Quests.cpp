@@ -337,7 +337,7 @@ void QuestLog::Befriended(const std::string& mount)
 	for (const QuestDef& d : defs)
 	{
 		const QuestStep* s = Current(d.id);
-		if (s && s->goal == Goal::Befriend && s->targets[0] == mount) { Advance(d); }
+		if (s && s->goal == Goal::Befriend && !s->targets.empty() && s->targets[0] == mount) { Advance(d); }
 	}
 }
 void QuestLog::Beaten(Boss) { Settle(); }

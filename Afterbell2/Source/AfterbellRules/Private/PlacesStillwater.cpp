@@ -40,6 +40,8 @@ void PlacesStillwater(World& w)
 		s.PutAt(Piece::PaperBarge, barge, 60.f, {1.2f, 1.2f, 0.34f});
 		Wanted(w, "clock-key", "the key of the terminal clock", barge + Vec3(0.f, 0.f, 11.f), 60.f, "box", 360.f);
 	}
+	// Steps down into the water beside the gates, for the boats that used to land here. The shore is too steep for somebody with his hands full.
+	s.PutAt(Piece::Stairs, Vec3(220.9f, 5434.f, 26.2f) * kM, 180.f, {1.1f, 0.7f, 1.3f}); s.PutAt(Piece::Torch, s.On(214.6f, 5437.6f), 0.f, {0.8f, 0.8f, 0.8f});
 	s.PutAt(Piece::Winch, Inside(87.2f, 5450.f), 0.f, {0.8f, 0.8f, 0.8f});
 	Wanted(w, "hall-clock", "the works of the clock", Inside(88.4f, 5450.f), 0.f, "table", 260.f);
 	// In front of the hall: the closing bell on one side of the doors, and on the other the wheel that turns the numbers.
@@ -69,7 +71,7 @@ void PlacesStillwater(World& w)
 	s.PutAt(Piece::Stall, s.On(121.f, 5434.f), 0.f, {1.f, 1.f, 1.f}, LayerOf(kHere, 5)); s.PutAt(Piece::Tent, s.On(122.f, 5472.f), 180.f, {0.8f, 0.8f, 0.8f}, LayerOf(kHere, 5)); s.PutAt(Piece::Sacks, s.On(118.4f, 5431.f), 30.f, {1.f, 1.f, 1.f}, LayerOf(kHere, 5));
 
 	// --- The Coin That Comes Back ---
-	s.Person("net-mender", "Tove, net mender", s.On(-167.f, 5477.f), 3, "Every knot twice. The lake undoes one of them.").yaw = 0.f;
+	s.Person("strand-mender", "Tove, net mender", s.On(-167.f, 5477.f), 3, "Every knot twice. The lake undoes one of them.").yaw = 0.f;
 	s.PutAt(Piece::NetRack, s.On(-171.6f, 5480.f), 90.f); s.PutAt(Piece::NetRack, s.On(-171.6f, 5471.f), 90.f);
 	s.PutAt(Piece::WindChimes, s.On(-164.f, 5470.6f), 0.f, {0.6f, 0.6f, 0.6f}, LayerOf(kHere, 6)); s.PutAt(Piece::LampLit, s.On(-164.f, 5483.6f), 0.f, {0.5f, 0.5f, 0.5f}, LayerOf(kHere, 6));
 	Wanted(w, "wet-coin", "a wet coin", s.On(-165.f, 5479.6f), 0.f, "coin");
@@ -89,5 +91,17 @@ void PlacesStillwater(World& w)
 	// Two rafts that somebody pulled up out of the wet and forgot. Water floats them, and an oar blade turns them.
 	{ Fieldwork p(w, -149.f, 5445.f, 0.f, 5.f); WorkMark& m = p.Add(MarkKind::Raft, "raft-strand", "Stranded raft", "", 0.f, 0.f); m.goal = Vec3(-96.f, 5445.f, kLake) * kM; Clear(-120.f, 5445.f, 30.f); }
 	{ Fieldwork p(w, 488.6f, 5422.f, 180.f, 5.f); WorkMark& m = p.Add(MarkKind::Raft, "raft-callers", "Stranded raft", "", 0.f, 0.f); m.goal = Vec3(438.f, 5422.f, kLake) * kM; Clear(462.f, 5422.f, 28.f); }
+
+	// --- What has to be found here: see the end of QuestsStillwater.cpp ---
+	s.Fight("full-sum", "Gerrit Full-Sum", 640.f, 5559.f, {Foe::Bulwark, Foe::Watchman, Foe::Slinger}, 11.f);
+	s.PutAt(Piece::CoveredCart, s.On(647.f, 5553.f), 40.f); s.PutAt(Piece::CrateStack, s.On(645.f, 5564.f), 10.f);
+	s.Person("strand-boatwright", "Ansgar, boatwright", s.On(-186.f, 5494.f), 1, "It floats. I would not promise you more than that about anything.").yaw = 0.f;
+	s.PutAt(Piece::Skiff, s.On(-191.f, 5492.f, 40.f), 80.f, {0.8f, 0.8f, 0.8f}); s.PutAt(Piece::Crate, s.On(-184.6f, 5496.4f), 10.f, {0.8f, 1.6f, 0.8f}); s.PutAt(Piece::BrazierLit, s.On(-189.f, 5498.4f), 0.f, {0.7f, 0.7f, 0.7f});
+	s.Fight("pitch-boilers", "The pitch boilers", -330.f, 5492.f, {Foe::Watchman, Foe::Slinger, Foe::Hound}, 11.f);
+	s.PutAt(Piece::BrazierLit, s.On(-332.f, 5496.f), 0.f); s.PutAt(Piece::Pots, s.On(-334.f, 5489.f), 0.f, {0.5f, 0.5f, 0.5f});
+	s.PutAt(Piece::WindChimes, s.On(-301.f, 5454.4f), 0.f); s.PutAt(Piece::Torch, s.On(-297.f, 5454.f), 0.f);
+	// A row of poles along the shore, each with a coin on it, for somebody who watches and says nothing.
+	s.Person("bell-watch", "Zelda, watches the bell", s.On(-168.4f, 5494.f), 0, "I saw it. I always see it. Nobody ever asks.").yaw = 0.f;
+	for (const Vec2& p : {Vec2{-140.f, 5484.f}, Vec2{-137.f, 5488.f}, Vec2{-139.f, 5493.f}, Vec2{-141.f, 5498.f}, Vec2{-142.f, 5479.f}}) { s.PutAt(Piece::Crate, s.On(p.x, p.y), 0.f, {0.14f, 0.14f, 5.6f}); }
 }
 } // namespace ab

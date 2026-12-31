@@ -13,12 +13,11 @@ void WhoPaid(QuestLog& q)
 {
 	QuestDef d;
 	d.id = "who-paid"; d.name = "Who Paid"; d.giver = "copyist"; d.kind = QuestKind::Deed; d.region = kHere; d.xp = 450;
-	// While he searches the archive she answers for the shelves, and nothing else.
-	d.when = "!at:last-ferry=archive !at:boat-owes=archive";
+	// It begins with the page the main line sends him to. Until he has read that, she only answers for the shelves.
+	d.when = "note:note-manifest";
 	d.steps = {
-		Read("manifest", "Find and read the first manifest. It is kept at the press on the Reading Terrace, behind both guardians of the lake", {"note-manifest"}),
 		Talk("caller", "Find the caller of numbers at the rails, where Callers' Row meets the spit", "queue-caller"),
-		Carry("key", "Swim out to the low barge left of the causeway, and bring the clock key from it to the works in the terminal", {"clock-key"}, "hall-clock"),
+		Carry("key", "Swim out to the low barge left of the causeway, and carry the clock key up the landing steps to the works in the terminal", {"clock-key"}, "hall-clock"),
 		Defend("hold", "The clock strikes, and the collectors hear it. Hold the doors of the terminal, and Ysolde with them", OnLand(116.f, 5450.f), 1700.f, {{Foe::Watchman, Foe::Watchman}, {Foe::Watchman, Foe::Veiled}, {Foe::Halberdier, Foe::Watchman, Foe::Slinger}}, "queue-caller", "They have stopped the clock again. Go back to the doors."),
 		Decide("queue", "Ring the closing bell and tell them, or turn the wheel to the next number and let them wait", "queue"),
 		Use("lamp-1", "See to the lamp by the ticket windows. It wants oil, or it wants to go out", {"hall-lamp-1"}),
@@ -40,13 +39,9 @@ void WhoPaid(QuestLog& q)
 	const char* lamps[] = {"lamp-1", "lamp-2", "lamp-3"};
 	for (int i = 0; i < 3; ++i) { f.Show(LayerOf(kHere, i + 1), "!chose:queue=tell"); f.Show(LayerOf(kHere, i + 1), std::string("!past:who-paid=") + lamps[i]); }
 
-	f.Ask("who-paid", {"You read. I can tell by how you hold your head. I copy, that is something else.", "Somewhere under all these lists there is a first one, and it says who paid. I have copied that line for nineteen years, and I always looked at the next one.", "There is a queue across the water, four thousand people with a number. Whoever reads the first list ought to go and look at them. I would come along, but I have the ink on."}, "!note:note-manifest");
 	f.Ask("who-paid", {"So it says who paid. I copied that page four times and never looked.", "There is a queue across the water. Four thousand one hundred and seventeen people with a number, for a boat that takes one fare.", "Ysolde calls the numbers, at the rails. Somebody who has read the list ought to go and stand in front of her. I would come along, but I have the ink on."}, "note:note-manifest");
-	// These come before everything the main line has given her to say, because the shelves are hers as well.
-	const std::vector<std::string> shelves = {"Year, then shore, then hour. Pull them in any other order and they lock.", "One page went up to the loft to dry and never came down.", "There is a box in the barge below the terrace. It is still dry, and nobody has asked how."};
+	// These come before what the main line has given her to say once he has read the page.
 	std::vector<FolkRule> first;
-	first.push_back({"copyist", "at:who-paid=manifest at:last-ferry=archive", shelves, {}}); first.push_back({"copyist", "at:who-paid=manifest at:boat-owes=archive", shelves, {}});
-	first.push_back({"copyist", "at:who-paid=manifest", {"The press is on the terrace, behind the Archivist. He signs things out. He does not sign them in again."}, {}});
 	first.push_back({"copyist", "at:who-paid=caller", {"Ysolde, at the rails. You will hear her before you see her."}, {}});
 	first.push_back({"copyist", "at:who-paid=key", {"A clock that was paid for and never collected. I have the receipt here. I have forty of that receipt."}, {}});
 	first.push_back({"copyist", "at:who-paid=queue", {"I can write down what you tell them. I cannot tell you what to tell them."}, {}});
@@ -94,28 +89,28 @@ void WhoPaid(QuestLog& q)
 void LostCoin(QuestLog& q)
 {
 	QuestDef d;
-	d.id = "lost-coin"; d.name = "The Coin That Comes Back"; d.giver = "net-mender"; d.region = kHere; d.xp = 320; d.gift = Weapon::LostFare;
+	d.id = "lost-coin"; d.name = "The Coin That Comes Back"; d.giver = "strand-mender"; d.region = kHere; d.xp = 320; d.gift = Weapon::LostFare;
 	d.steps = {
 		Carry("throw", "Swim out with the coin to the lamp over the deep place, and let it go there", {"wet-coin"}, "deep-place"),
 		Wait("dawn", "Wait at the net racks of the Strandline for the morning", "dawn", OnLand(-164.f, 5476.f), 900.f),
 		Hunt("prints", "Follow the wet feet from the shore. They went back without the coin", {"wet-1", "wet-2", "wet-3", "wet-4"}, "fare-returners", "They have slipped away between the houses. They have to come back for their bag."),
-		Carry("bag", "Bring the bag of returned fares to Tove", {"fare-bag"}, "net-mender")};
+		Carry("bag", "Bring the bag of returned fares to Tove", {"fare-bag"}, "strand-mender")};
 	d.thanks = "It did not come back this morning. I looked for it. I was nearly sorry."; d.change = "Nobody puts the fares back in the nets of the Strandline. Tove ties the coins in, one to a knot, and they ring.";
 	d.on = {LayerOf(kHere, 6)}; d.quiet = {"fare-returners"};
 	q.defs.push_back(d);
 
 	FolkBook& f = q.folk;
 	f.Ask("lost-coin", {"This one. Look at the notch. I threw it in at the turn of the year, off the pier, and in the morning it was in the net.", "I have thrown it four hundred times. It was my mother's fare. She did not take the boat in the end, she took up nets, and she wanted the lake to have its coin.", "Off the pier is not deep enough, perhaps. There is a lamp over the deep place. You swim, I can see that by the state of your boots."});
-	f.Hail("net-mender", "!active:lost-coin !done:lost-coin", "You there with the dry hair. Do you swim?");
-	f.Say("net-mender", "at:lost-coin=throw", {"Right under the lamp. Let it go, do not throw it. It has been thrown enough."});
-	f.Say("net-mender", "at:lost-coin=dawn", {"Now we sit here until it is light. If it is in the net tomorrow, then I want to see its feet."});
-	f.Say("net-mender", "at:lost-coin=prints", {"There. The same notch. And that puddle was not made by a coin."});
-	f.Say("net-mender", "at:lost-coin=bag", {"Somebody pays them to put back what the lake has been given. Bring me the bag. I would like to know whom I owe."});
-	f.Say("net-mender", "done:lost-coin chose:queue=tell", {"It has not come back. Since they were told over there, people come down to the pier at night and drop theirs in. Plop. Plop. I sleep well with that."});
-	f.Say("net-mender", "done:lost-coin chose:queue=call", {"It has not come back. Klaas sends me his number to look after, every winter. I tie it in beside the coins."});
-	f.Say("net-mender", "done:lost-coin", {"It did not come back this morning. I looked for it. I was nearly sorry.", "Two hundred and six fares in that bag. A sling was the only net I could think of that lets go."});
-	f.Say("net-mender", "rain", {"Rain is the lake putting something back as well. Nobody sends anyone after the rain."});
-	f.Say("net-mender", "", {"Every knot twice. The lake undoes one of them.", "I do not say what the nets are for. You did not ask, and I noticed."});
+	f.Hail("strand-mender", "!active:lost-coin !done:lost-coin", "You there with the dry hair. Do you swim?");
+	f.Say("strand-mender", "at:lost-coin=throw", {"Right under the lamp. Let it go, do not throw it. It has been thrown enough."});
+	f.Say("strand-mender", "at:lost-coin=dawn", {"Now we sit here until it is light. If it is in the net tomorrow, then I want to see its feet."});
+	f.Say("strand-mender", "at:lost-coin=prints", {"There. The same notch. And that puddle was not made by a coin."});
+	f.Say("strand-mender", "at:lost-coin=bag", {"Somebody pays them to put back what the lake has been given. Bring me the bag. I would like to know whom I owe."});
+	f.Say("strand-mender", "done:lost-coin chose:queue=tell", {"It has not come back. Since they were told over there, people come down to the pier at night and drop theirs in. Plop. Plop. I sleep well with that."});
+	f.Say("strand-mender", "done:lost-coin chose:queue=call", {"It has not come back. Klaas sends me his number to look after, every winter. I tie it in beside the coins."});
+	f.Say("strand-mender", "done:lost-coin", {"It did not come back this morning. I looked for it. I was nearly sorry.", "Two hundred and six fares in that bag. A sling was the only net I could think of that lets go."});
+	f.Say("strand-mender", "rain", {"Rain is the lake putting something back as well. Nobody sends anyone after the rain."});
+	f.Say("strand-mender", "", {"Every knot twice. The lake undoes one of them.", "I do not say what the nets are for. You did not ask, and I noticed."});
 	f.Say("wet-1", "", {"Two people, barefoot. They came out of the lake heavy and stood by the net for a while."});
 	f.Say("wet-2", "", {"Uphill. One of them limps. The other one waited for him."});
 	f.Say("wet-3", "", {"A puddle, and a receipt in it: returned, one fare, with a notch. Two strokes for wages."});

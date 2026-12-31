@@ -1,5 +1,5 @@
 // The Basalt March and Stillwater Reach as they are played: every quest from its giver to what it leaves behind, both ways of both choices, and lost and taken up again in the middle.
-// parts: goods pay shafts shift name tell call lamps coin shoe rafts sources-basalt sources-lake
+// parts: goods pay shafts shift name tell call coin shoe rafts sources-basalt sources-lake
 #include "chapter.h"
 #include <cstring>
 
@@ -55,6 +55,9 @@ struct East : Chapter
 		const Carrier* c = nullptr; for (const Carrier& k : world.carriers) { if (k.id == lift) { c = &k; } }
 		if (!c) { return false; }
 		const Vec3 a = c->path[static_cast<size_t>(from)], b = c->path[static_cast<size_t>(1 - from)];
+		// Only one car, and it is at the other end: it has to be called.
+		const auto Here = [&] { for (const Game::Car& k : g.cars) { if (&world.carriers[static_cast<size_t>(k.carrier)] == c && Dist(k.pos, a) < 60.f) { return true; } } return false; };
+		if (!Here()) { if (!Press(Verb::Use)) { std::printf("  %s cannot be called: '%s'\n", lift, g.prompt.text.c_str()); return false; } for (int i = 0; i < 60 * 40 && !Here(); ++i) { Tick(); } }
 		for (int i = 0; i < 60 * 40 && g.Aboard() < 0; ++i) { Pad p; const Vec3 off = Flat(a - g.stride.pos); p.move = Norm(off) * (Len(off) > 260.f ? 1.f : 0.45f); Tick(p); if (Len(off) < 60.f) { break; } }
 		Run(0.3f);
 		if (g.Aboard() < 0) { std::printf("  not aboard %s: %.1f %.1f %.1f\n", lift, g.stride.pos.x / 100, g.stride.pos.y / 100, g.stride.pos.z / 100); return false; }
@@ -88,7 +91,7 @@ void Quarry(East& r, bool slowly)
 		CHECK(r.Touch("lift-coil", Verb::Lift));
 		CHECKM(r.Walk(Vec3(-972.f, 4434.f, World::Height(-972.f * kM, 4434.f * kM) / kM) * kM, 60.f, 200.f), "%s", "no way from the rack to the lift");
 		CHECK(r.Ride("lift-rim", 0) && g.quests.hands == "lift-coil");
-		CHECKM(r.Walk(r.Of("lift-winch"), 60.f, 160.f) && g.quests.hands == "lift-coil", "from the lift to the winch he comes as far as %.1f %.1f %.1f", g.stride.pos.x / 100, g.stride.pos.y / 100, g.stride.pos.z / 100);
+		CHECKM(r.Go(r.Of("lift-winch"), 60.f, [&] { return g.prompt.verb == Verb::Place; }) && g.quests.hands == "lift-coil", "from the lift to the winch he comes as far as %.1f %.1f %.1f", g.stride.pos.x / 100, g.stride.pos.y / 100, g.stride.pos.z / 100);
 		CHECK(r.Press(Verb::Place)); r.Run(0.3f);
 	}
 	else { CHECK(r.Step("two-hands")); }
@@ -111,7 +114,7 @@ void Timber(East& r, int side)
 	// Both stand at their own hole, and each of them speaks for the other as well.
 	CHECK(r.Touch("last-timber", Verb::Lift)); r.Lost("two-hands", 0);
 	// Asked back once, and a no is a no.
-	CHECK(r.Touch("last-timber", Verb::Lift)); r.Near(r.Of(mine), 180.f); CHECK(r.Press(Verb::Decide) || r.Touch(mine, Verb::Decide)); CHECK(g.choosing); g.Answer(false); r.Run(0.3f);
+	CHECK(r.Touch("last-timber", Verb::Lift)); r.Near(r.Of(mine), 180.f); CHECK(r.Press(Verb::Decide) || r.Touch(mine, Verb::Decide)); CHECK(!g.asking.choice.empty()); g.Answer(false); r.Run(0.3f);
 	CHECK(r.At("two-hands") == "timber" && g.quests.Chosen("last-timber").empty());
 	CHECK(r.Step("two-hands") && g.quests.Chosen("last-timber") == (side ? "pay" : "goods") && r.At("two-hands") == "slate");
 	CHECK(r.Reload() && r.Fall() && g.quests.Chosen("last-timber") == (side ? "pay" : "goods"));
@@ -133,24 +136,28 @@ void Timber(East& r, int side)
 	// The goods lift, up and down.
 	const Carrier* lift = nullptr; for (const Carrier& c : r.world.carriers) { if (c.id == "lift-goods") { lift = &c; } }
 	CHECK(lift); if (!lift) { return; }
-	r.Near(lift->path[1], 600.f);
-	CHECK(r.Ride("lift-goods", 1) && r.Ride("lift-goods", 0));
+	// The car is open to the ledge and to the floor of the shaft.
+	r.Teleport(lift->path[1] + Vec3(0.f, 450.f, 0.f)); r.Run(0.3f); CHECK(r.Ride("lift-goods", 1));
+	const Vec3 lip = lift->path[0] + Vec3(0.f, -900.f, 0.f); CHECKM(r.Go(lip, 12.f, [&] { return Dist2D(g.stride.pos, lip) < 120.f; }) && g.stride.pos.z > lip.z - 60.f, "from the car to the ledge: %.1f %.1f %.1f", g.stride.pos.x / 100, g.stride.pos.y / 100, g.stride.pos.z / 100); CHECK(r.Ride("lift-goods", 0));
 }
 void Goods(East& r) { Timber(r, 0); }
 void Pay(East& r) { Timber(r, 1); }
 
-/** From the pit floor to all three ledges and the arm of the crane, with his hands and feet. */
+/** From the foot of the second shaft to all three ledges, with his hands and feet. */
 void Shafts(East& r)
 {
 	Game& g = r.g;
-	r.Fresh(r.Of("last-timber")); r.Begin("two-hands");
+	r.Fresh(OnLand(-968.f, 4589.f)); r.Begin("two-hands");
 	const auto Up = [&](const char* id, float seconds)
 	{
+		// To the foot of the stone that leans against the wall, up over it, and across to the prop.
 		const Vec3 to = r.Of(id); float stuck = 0.f; int side = 1;
+		r.Go(Vec3(-992.f * kM, to.y + 1900.f, 0.f), 20.f); r.Go(Vec3(-992.f * kM, to.y + 1500.f, 0.f), 4.f);
 		for (float t = 0.f; t < seconds; t += 1.f / 60.f)
 		{
 			if (Dist2D(g.stride.pos, to) < 170.f && std::fabs(g.stride.pos.z - to.z) < 180.f && g.stride.gait == Gait::Ground) { return true; }
-			Pad p; const Vec3 way = Norm(Flat(to - g.stride.pos)); p.move = way; p.jumpHeld = true; p.sprint = true;
+			const bool low = g.stride.pos.z < to.z - 150.f;
+			Pad p; const Vec3 way = low ? Norm(Vec3(-992.f * kM - g.stride.pos.x, -900.f, 0.f)) : Norm(Flat(to - g.stride.pos)); p.move = way; p.jumpHeld = true; p.jump = low && g.stride.gait == Gait::Ground;
 			if (g.stride.gait == Gait::Climb || g.stride.gait == Gait::Ledge) { p.move = -g.stride.wall; p.sprint = false; }
 			stuck = Len(g.stride.vel) < 60.f ? stuck + 1.f / 60.f : 0.f;
 			if (stuck > 0.4f) { p.jump = true; p.move = Norm(way + YawRight(DirYaw(way)) * (0.8f * static_cast<float>(side))); if (stuck > 0.9f) { side = -side; stuck = 0.f; } }
@@ -202,6 +209,16 @@ void Name(East& r)
 	CHECK(r.Reload() && r.On(LayerOf(kMarch, 7)) && !r.Says("letter-cutter").empty() && !r.Says("name-girl").empty());
 }
 
+/** The main line has brought him to the archive. */
+void Far(East& r)
+{
+	Game& g = r.g;
+	for (const Boss b : {Boss::Bellkeeper, Boss::GateSculptor, Boss::Archivist, Boss::KeeperOfFares}) { g.prog.AwardBoss(b); }
+	g.quests.Learn("crossed");
+	QuestSave& s = g.prog.quests["last-ferry"]; s.at = "clerks"; s.step = g.quests.StepOf(*g.quests.Def("last-ferry"), "clerks");
+	std::string error; CHECK(g.LoadGame(g.SaveText(), "", error)); r.d.invincible = true; r.Run(0.5f);
+	CHECK(r.At("last-ferry") == "archive");
+}
 /** The deed of the reach, from before he has read anything. */
 void Queue(East& r, int side)
 {
@@ -209,22 +226,23 @@ void Queue(East& r, int side)
 	r.sides["queue"] = side;
 	r.Fresh(r.Of("copyist") + Vec3(200.f, 0.f, 0.f));
 	CHECK(r.Shown("queue-first") && r.Shown("queue-caller") && r.On(LayerOf(kReach, 0)) && !r.On(LayerOf(kReach, 4)) && !r.On(LayerOf(kReach, 5)));
-	CHECK(r.Asked("who-paid", "copyist") && r.At("who-paid") == "manifest" && r.Speaks("copyist", "press is on the terrace"));
+	// It begins with the page. The main line shows him where that is, and she has nothing to ask of somebody who has not read it.
+	CHECK(!r.Asked("who-paid", "copyist"));
+	Far(r); CHECK(r.Speaks("copyist", "Year, then shore, then hour")); mainline::Archive(r);
+	CHECK(r.Touch("note-manifest", Verb::Read)); r.Run(0.3f); r.Press(Verb::Read); r.Run(0.2f); r.Press(Verb::Read); r.Run(0.3f);
+	CHECK(r.Asked("who-paid", "copyist") && r.At("who-paid") == "caller" && r.Speaks("copyist", "Ysolde"));
 	if (side == 0) { r.Lost("who-paid", 0); }
-	// The list is behind both guardians of the lake.
-	mainline::Win(r, Boss::KeeperOfFares); mainline::Win(r, Boss::Archivist);
-	CHECK(r.Step("who-paid") && r.At("who-paid") == "caller" && r.Speaks("copyist", "Ysolde"));
 	CHECK(r.Says("queue-caller").find("something") != std::string::npos && r.Reload() && r.Step("who-paid") && r.At("who-paid") == "key");
 	// Through the water with it, and a rest on the bank.
 	CHECK(r.Touch("clock-key", Verb::Lift) && g.quests.hands == "clock-key");
 	if (side == 0) { r.Lost("who-paid", 0); CHECK(r.Touch("clock-key", Verb::Lift)); }
-	CHECKM(r.Go(Vec3(212.f, 5452.f, 0.f) * kM, 60.f, [&] { return g.stride.grounded && g.stride.pos.z > 2900.f; }) && g.quests.hands == "clock-key", "with the key he swims as far as %.1f %.1f %.1f, holding '%s'", g.stride.pos.x / 100, g.stride.pos.y / 100, g.stride.pos.z / 100, g.quests.hands.c_str());
-	CHECKM(r.Walk(OnLand(130.f, 5447.f), 60.f, 200.f) && r.Walk(r.Of("hall-clock"), 60.f, 190.f), "no way from the shore to the clock: %.1f %.1f", g.stride.pos.x / 100, g.stride.pos.y / 100);
+	r.Go(Vec3(226.f, 5434.f, 0.f) * kM, 10.f); CHECKM(r.Go(Vec3(212.f, 5434.f, 0.f) * kM, 40.f, [&] { return g.stride.grounded && g.stride.pos.z > 2900.f; }) && g.quests.hands == "clock-key", "with the key he swims as far as %.1f %.1f %.1f, holding '%s'", g.stride.pos.x / 100, g.stride.pos.y / 100, g.stride.pos.z / 100, g.quests.hands.c_str());
+	CHECKM(r.Walk(OnLand(130.f, 5447.f), 60.f, 200.f) && (r.Walk(r.Of("hall-clock"), 60.f, 250.f), r.Go(r.Of("hall-clock"), 8.f, [&] { return g.prompt.verb == Verb::Place; }, 0.5f)), "no way from the shore to the clock: %.1f %.1f", g.stride.pos.x / 100, g.stride.pos.y / 100);
 	CHECK(r.Press(Verb::Place)); r.Run(0.4f); CHECK(r.At("who-paid") == "hold" && r.Near_("queue-caller", 112.f, 5450.f));
 	if (side == 0) { r.Near(g.quests.Current("who-paid")->at, 300.f); r.Stand(g.quests.Current("who-paid")->at, 90.f, [&] { return r.Got("who-paid") == 1; }); r.Run(4.f); r.Lost("who-paid", 1); }
 	CHECK(r.Step("who-paid") && r.At("who-paid") == "queue" && r.Speaks("queue-caller", "to the wall"));
 	const char* what = side ? "number-wheel" : "closing-bell";
-	CHECK(r.Touch(what, Verb::Decide) && g.choosing); g.Answer(false); r.Run(0.3f); CHECK(g.quests.Chosen("queue").empty());
+	CHECK(r.Touch(what, Verb::Decide) && !g.asking.choice.empty()); g.Answer(false); r.Run(0.3f); CHECK(g.quests.Chosen("queue").empty());
 	CHECK(r.Step("who-paid") && g.quests.Chosen("queue") == (side ? "call" : "tell"));
 	CHECK(r.Fall() && r.Reload() && r.At("who-paid") == "lamp-1");
 	// Three lamps, one after the other. Told, each of them goes out in his hand. Kept, each of them stays.
@@ -245,35 +263,22 @@ void Queue(East& r, int side)
 void Tell(East& r) { Queue(r, 0); }
 void Call(East& r) { Queue(r, 1); }
 
-/** She still answers for the shelves while he is in them for the main line, whatever else he has promised her. */
-void Lamps(East& r)
-{
-	r.Fresh(r.Of("copyist") + Vec3(200.f, 0.f, 0.f));
-	CHECK(r.Asked("who-paid", "copyist"));
-	// The main line comes to her while the deed waits: the shelves first.
-	Game& g = r.g;
-for (const Boss b : {Boss::Bellkeeper, Boss::GateSculptor, Boss::Archivist, Boss::KeeperOfFares}) { g.prog.AwardBoss(b); }
-	g.quests.Learn("crossed");
-	QuestSave& s = g.prog.quests["last-ferry"]; s.at = "clerks"; s.step = g.quests.StepOf(*g.quests.Def("last-ferry"), "clerks");
-	std::string error; CHECK(g.LoadGame(g.SaveText(), "", error)); r.d.invincible = true; r.Run(0.5f); CHECK(r.At("last-ferry") == "archive" && r.Speaks("copyist", "Year, then shore, then hour"));
-}
-
 /** The Coin That Comes Back. */
 void Coin(East& r)
 {
 	Game& g = r.g;
-	r.Fresh(r.Of("net-mender") + Vec3(200.f, 0.f, 0.f));
-	CHECK(r.Asked("lost-coin", "net-mender") && r.Touch("wet-coin", Verb::Lift)); r.Lost("lost-coin", 0);
+	r.Fresh(r.Of("strand-mender") + Vec3(200.f, 0.f, 0.f));
+	CHECK(r.Asked("lost-coin", "strand-mender") && r.Touch("wet-coin", Verb::Lift)); r.Lost("lost-coin", 0);
 	CHECK(r.Touch("wet-coin", Verb::Lift));
 	// Down the bank and out to the lamp, swimming, with the coin.
 	CHECKM(r.Go(r.Of("deep-place"), 90.f, [&] { return g.prompt.verb == Verb::Place; }) && g.stride.gait == Gait::Swim, "he comes as far as %.1f %.1f with '%s'", g.stride.pos.x / 100, g.stride.pos.y / 100, g.quests.hands.c_str());
 	CHECK(r.Press(Verb::Place)); r.Run(0.3f); CHECK(r.At("lost-coin") == "dawn"); r.Lost("lost-coin", 0);
-	CHECK(r.Step("lost-coin") && r.At("lost-coin") == "prints" && r.Speaks("net-mender", "same notch"));
+	CHECK(r.Step("lost-coin") && r.At("lost-coin") == "prints" && r.Speaks("strand-mender", "same notch"));
 	CHECK(r.Touch("wet-1", Verb::Use) && r.Touch("wet-2", Verb::Use)); r.Lost("lost-coin", 2);
 	CHECK(r.Out("fare-returners") == 0 && r.Step("lost-coin") && r.At("lost-coin") == "bag");
 	CHECK(r.Touch("fare-bag", Verb::Lift)); r.Lost("lost-coin", 0);
 	CHECK(!r.On(LayerOf(kReach, 6)) && r.Play("lost-coin") && g.prog.Owns(Weapon::LostFare) && r.On(LayerOf(kReach, 6)));
-	CHECK(r.Reload() && r.Speaks("net-mender", "nearly sorry"));
+	CHECK(r.Reload() && r.Speaks("strand-mender", "nearly sorry"));
 }
 
 /** Number 212, and what becomes of the two of them either way. */
@@ -283,19 +288,19 @@ void Shoe(East& r)
 	r.Fresh(r.Of("queue-213") + Vec3(0.f, 200.f, 0.f));
 	CHECK(r.Asked("number-212", "queue-213")); r.Lost("number-212", 0);
 	CHECK(r.Step("number-212") && r.At("number-212") == "wife" && r.Reload() && r.Step("number-212") && r.At("number-212") == "soup");
-	// Jumping with a full bowl spills it, and there is another one.
+	// A blow spills it, and there is another one.
 	CHECK(r.Touch("soup-bowl", Verb::Lift)); r.Lost("number-212", 0);
-	CHECK(r.Touch("soup-bowl", Verb::Lift)); for (int i = 0; i < 90; ++i) { Pad p; p.move = {1.f, 0.f, 0.f}; p.jump = i == 20; p.jumpHeld = true; r.Tick(p); } r.Run(0.5f);
-	CHECKM(g.quests.hands.empty() && r.At("number-212") == "soup" && r.Told("Spilt"), "he jumps with a bowl of soup and has '%s' in his hands", g.quests.hands.c_str());
+	CHECK(r.Touch("soup-bowl", Verb::Lift)); r.d.invincible = false; { const int foe = r.d.AddFoe(Foe::Watchman, r.g.stride.pos + Vec3(170.f, 0.f, 0.f), 180.f, 900, 1.f); for (int i = 0; i < 60 * 20 && !g.quests.hands.empty(); ++i) { r.d.hero.hp = std::max(r.d.hero.hp, 60.f); r.Tick(); } if (Fighter* f = r.d.Find(foe)) { f->hp = 0.f; } r.d.ClearFoes(-1); } r.d.invincible = true; r.Run(1.5f);
+	CHECKM(g.quests.hands.empty() && r.At("number-212") == "soup" && r.Told("Spilt"), "hit with a bowl of soup he has '%s' in his hands", g.quests.hands.c_str());
 	CHECK(r.Touch("soup-bowl", Verb::Lift)); g.quests.Learn("hint-fragile");
 	// Down the road with it, at a walk.
 	CHECK(r.Go(OnLand(518.f, 5420.f), 40.f, {}, 0.5f)); CHECK(r.Go(OnLand(519.f, 5440.f), 40.f, {}, 0.5f)); CHECK(r.Go(OnLand(513.6f, 5463.f), 40.f, {}, 0.5f));
 	CHECKM(r.Go(r.Of("queue-213"), 30.f, [&] { return g.prompt.verb == Verb::Place; }, 0.5f) && g.quests.hands == "soup-bowl", "with the bowl as far as %.1f %.1f", g.stride.pos.x / 100, g.stride.pos.y / 100);
-	CHECK(r.Press(Verb::Place)); r.Run(0.3f); CHECK(r.At("number-212") == "back" && r.Says("queue-213").find("queue for") != std::string::npos && r.Play("number-212") && r.Reload());
+	CHECK(r.Press(Verb::Place)); r.Run(0.3f); CHECKM(r.At("number-212") == "back", "with the bowl on her fence he is at %s", r.At("number-212").c_str()); { const std::string hot = r.Says("queue-213"); CHECKM(hot.find("queue for") != std::string::npos, "%s", hot.c_str()); } CHECK(r.Play("number-212") && r.Reload());
 	CHECK(r.Speaks("queue-213", "the shoe and I") && r.Speaks("wife-212", "quite an event"));
 	// Told: the queue is gone, and nobody asks for a place in it.
 	g.prog.chosen["queue"] = "tell"; g.quests.changed = true; r.Run(0.5f);
-	CHECK(r.Near_("queue-213", 521.6f, 5401.6f) && r.Speaks("queue-213", "only ever seen my number") && r.Speaks("wife-212", "Four chairs"));
+	CHECK(r.Near_("queue-213", 521.6f, 5401.6f)); CHECK(r.Speaks("queue-213", "only ever seen my number")); CHECK(r.Speaks("wife-212", "Four chairs"));
 	r.Fresh(r.Of("queue-213")); g.prog.chosen["queue"] = "tell"; g.quests.changed = true; r.Run(0.5f); r.Says("queue-213"); r.Says("queue-213"); CHECK(!g.quests.State("number-212"));
 }
 
@@ -314,7 +319,7 @@ int main(int argc, char** argv)
 {
 	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const char* what = argc > 1 ? argv[1] : "all";
-	const std::pair<const char*, void (*)(East&)> parts[] = {{"goods", Goods}, {"pay", Pay}, {"shafts", Shafts}, {"shift", Shift}, {"name", Name}, {"tell", Tell}, {"call", Call}, {"lamps", Lamps}, {"coin", Coin}, {"shoe", Shoe}, {"rafts", Rafts}, {"sources-basalt", SourcesBasalt}, {"sources-lake", SourcesLake}};
+	const std::pair<const char*, void (*)(East&)> parts[] = {{"goods", Goods}, {"pay", Pay}, {"shafts", Shafts}, {"shift", Shift}, {"name", Name}, {"tell", Tell}, {"call", Call}, {"coin", Coin}, {"shoe", Shoe}, {"rafts", Rafts}, {"sources-basalt", SourcesBasalt}, {"sources-lake", SourcesLake}};
 	for (const auto& [name, part] : parts) { if (!std::strcmp(what, "all") || !std::strcmp(what, name)) { static East r; part(r); } }
 	return Done("east");
 }

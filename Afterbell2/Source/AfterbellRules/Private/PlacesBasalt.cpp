@@ -41,6 +41,9 @@ void PlacesBasalt(World& w)
 		Wanted(w, l.id, l.name, s.On(-985.f, l.y), 90.f, "wheel", 260.f);
 		s.PutAt(Piece::LampLit, s.On(-988.6f, l.y), 0.f, {0.45f, 0.45f, 0.45f}, LayerOf(kHere, 4));
 	}
+	// Whoever stands on the floor climbs up to them: rough stone set against each step of the wall.
+	struct Buttress { float y, top, deep, high; };
+	for (const Buttress& b : {Buttress{4574.f, 37.95f, 1.5f, 21.f}, Buttress{4557.2f, 47.25f, 1.6f, 26.f}, Buttress{4537.f, 57.4f, 3.f, 26.f}}) { s.PutAt(Piece::Slab, Vec3(-992.f, b.y, b.top) * kM, 0.f, {0.9f, b.deep, b.high}); }
 	s.PutAt(Piece::Fence, s.On(-984.f, 4427.f), 90.f, {1.f, 0.6f, 1.f});
 	Wanted(w, "lift-coil", "the new lift rope", s.On(-984.f, 4428.4f), 0.f, "coil");
 	s.PutAt(Piece::Winch, s.On(-973.4f, 4515.4f), 0.f, {1.1f, 1.1f, 1.1f});
@@ -88,5 +91,19 @@ void PlacesBasalt(World& w)
 	s.Fight("letter-hounds", "Hounds round a boulder", -585.f, 5124.f, {Foe::Hound, Foe::Hound, Foe::Hound}, 12.f);
 	Wanted(w, "blank-line", "The line below her name", s.On(-792.f, 5030.f), 0.f, "table", 300.f);
 	s.PutAt(Piece::LampLit, s.On(-789.f, 5031.6f), 0.f, {0.4f, 0.4f, 0.4f}, LayerOf(kHere, 7));
+
+	// --- What has to be found here: see the end of QuestsBasalt.cpp ---
+	s.Fight("glass-cutter", "Brun the Glazier", -1264.f, 4470.f, {Foe::Veiled, Foe::Slinger, Foe::Watchman}, 11.f);
+	s.PutAt(Piece::CrateStack, s.On(-1270.f, 4476.f), 30.f); s.PutAt(Piece::Tent, s.On(-1274.f, 4466.f), 0.f, {0.6f, 0.6f, 0.6f});
+	s.Person("rim-smith", "Imke, smith of the rim", s.On(-1050.f, 4400.f), 3, "I shoe mules, winches and quarrymen.").yaw = 200.f;
+	s.PutAt(Piece::Furnace, s.On(-1052.6f, 4402.f), 20.f, {0.4f, 0.4f, 0.4f}); s.PutAt(Piece::BrazierLit, s.On(-1053.f, 4398.f), 0.f, {0.7f, 0.7f, 0.7f}); s.PutAt(Piece::Armory, s.On(-1048.4f, 4395.4f), 90.f, {0.7f, 0.7f, 0.7f});
+	s.Fight("strap-thieves", "The harness thieves", -790.f, 4474.f, {Foe::Watchman, Foe::Slinger, Foe::Hound}, 11.f);
+	s.PutAt(Piece::CoveredCart, s.On(-796.f, 4468.f), 60.f); s.PutAt(Piece::BrazierLit, s.On(-788.f, 4469.f), 0.f, {0.7f, 0.7f, 0.7f});
+	s.PutAt(Piece::Rock, s.On(-604.4f, 4919.4f), 10.f, {1.5f, 1.5f, 1.6f}); s.PutAt(Piece::Rock, s.On(-605.f, 4924.6f), 80.f, {1.2f, 1.2f, 1.f});
+	// Where ropes are tested: two scaffolds with a coin on a line in front of each, and four on posts.
+	s.Person("rope-tester", "Dirk, tests ropes", s.On(-923.f, 4392.6f), 5, "It holds or it does not. I write down which.").yaw = 20.f;
+	for (const Vec2& p : {Vec2{-896.f, 4396.f}, Vec2{-900.f, 4409.f}}) { s.PutAt(Piece::Scaffold, s.On(p.x, p.y), 0.f, {0.9f, 0.9f, 0.9f}); }
+	for (const Vec2& p : {Vec2{-901.f, 4383.f}, Vec2{-893.f, 4388.f}, Vec2{-895.f, 4403.f}, Vec2{-904.f, 4417.f}}) { s.PutAt(Piece::Crate, s.On(p.x, p.y), 0.f, {0.14f, 0.14f, 2.4f}); }
+	s.Person("column-counter", "Pock, counts columns", s.On(-702.f, 4474.f), 2, "Two hundred and eleven. Or I have counted that one twice.").yaw = 90.f;
 }
 } // namespace ab

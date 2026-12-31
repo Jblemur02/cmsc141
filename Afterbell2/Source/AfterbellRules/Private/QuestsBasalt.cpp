@@ -19,6 +19,7 @@ void TwoHands(QuestLog& q)
 		Defend("hold", "Hold the winch while Jonna splices the rope. Hammering carries, and the west ramp has heard it", OnLand(-968.f, 4506.f), 1500.f, {{Foe::Husk, Foe::Husk}, {Foe::Husk, Foe::Halberdier}, {Foe::Husk, Foe::Husk, Foe::Halberdier}}, "rope-hand", "They have cut the splice open again. Go back to the winch."),
 		Decide("timber", "Carry the last timber on the pit floor to the caravan's gallery, or to the quarrymen's tunnel", "last-timber", "last-timber"),
 		Make("slate", Goal::Befriend, "Stand still at the foot of the second shaft. The lift comes down, and somebody with horns is in it")};
+	d.steps.back().targets = {GetMount(Mount::Slate).id};
 	d.mount = static_cast<int>(Mount::Slate); d.stands = OnLand(-984.f, 4587.f); d.faces = 100.f;
 	d.quiet = {"basalt-bench"};
 	d.thanks = "It moved again last night. One hand. The props moved with it, all three."; d.change = "The goods lift runs from the ledge to the floor, the west ramp is quiet, and one of the two galleries is a short cut for good.";
