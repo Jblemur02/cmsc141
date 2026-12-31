@@ -480,6 +480,7 @@ std::vector<Item> MakeItems()
 	One("guard_break", 1.1f, 0.95f, [](Mix1& m, int) { Modes(m, 0.f, 310.f, kBronze, 0.6f, 1.2f); for (int i = 0; i < 9; ++i) { Hiss(m, 0.02f * static_cast<float>(i), 0.09f, 3200.f - 240.f * static_cast<float>(i), 900.f, 1.4f, 0.7f, 0, 0.02f); } Tone(m, 0.f, 0.7f, 120.f, 38.f, 1.1f, 0.18f); Room(m, 0.4f, 1.f); });
 	One("hurt", 0.45f, 0.85f, [](Mix1& m, int) { Tone(m, 0.f, 0.35f, 190.f, 62.f, 1.f, 0.08f); Hiss(m, 0.f, 0.2f, 1100.f, 380.f, 0.9f, 0.8f, 0, 0.035f); });
 	One("dodged", 0.5f, 0.6f, [](Mix1& m, int) { Hiss(m, 0.f, 0.34f, 900.f, 3800.f, 2.f, 1.f, 1); Tone(m, 0.05f, 0.4f, 880.f, 1318.f, 0.10f, 0.15f, 0.03f); });
+	One("glint", 0.6f, 0.5f, [](Mix1& m, int) { Modes(m, 0.f, 3520.f, kGlass, 0.25f, 0.5f); Hiss(m, 0.f, 0.05f, 9000.f, 6000.f, 0.8f, 0.4f, 0, 0.003f); });
 	One("dodge_perfect", 0.9f, 0.7f, [](Mix1& m, int) { Hiss(m, 0.f, 0.30f, 3600.f, 500.f, 2.f, 0.9f, 1); Modes(m, 0.04f, 1046.f, kGlass, 0.25f, 0.9f); });
 	One("dodge_roll", 0.6f, 0.6f, [](Mix1& m, int) { Hiss(m, 0.f, 0.45f, 500.f, 1300.f, 1.3f, 0.8f, 1); Tone(m, 0.16f, 0.2f, 130.f, 70.f, 0.6f, 0.06f); });
 	One("kill", 1.4f, 0.8f, [](Mix1& m, int) { Hiss(m, 0.f, 0.9f, 2600.f, 500.f, 1.2f, 0.5f, 0, 0.25f); Modes(m, 0.f, 523.f, kBell, 0.22f, 0.25f); Tone(m, 0.f, 0.5f, 110.f, 45.f, 0.8f, 0.12f); Room(m, 0.6f, 1.8f); });
@@ -761,6 +762,7 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::GuardBreak: return H("guard_break");
 	case Ev::Dodged: return e.b ? Heard() : H("dodged", 0.8f, 1.f, true);
 	case Ev::PerfectDodge: return H("dodge_perfect", 1.f, 1.f, true);
+	case Ev::Glint: return H("glint", e.b ? 0.55f : 0.5f, e.b ? 0.72f : 1.f, true);
 	case Ev::Tumble: return H("dodge_roll", 0.8f, 1.f - 0.09f * static_cast<float>(e.b), true);
 	case Ev::Answer: return H("expose", 0.9f, 1.5f, true);
 	case Ev::Kill: return H("kill", 0.8f);

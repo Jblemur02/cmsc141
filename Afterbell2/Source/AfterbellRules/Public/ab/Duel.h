@@ -62,7 +62,8 @@ enum class Ev : uint8_t
 	Nock, Loose, Report, Stick, Load, Dry, Pick, Infuse,
 	Raise, Bound, Snap, Worked, Thaw, // a wall comes up, a thread ties and lets go, a mark answers, ice cracks (b 0) and melts (b 1)
 	Sign,                            // a weapon's own art: a is the weapon, b a Beat, see SignState.h
-	PerfectDodge, Tumble, Answer     // slipped at the last moment (at the place he left), a roll (b: how many before it), and the hit that pays it back
+	PerfectDodge, Tumble, Answer,     // slipped at the last moment (at the place he left), a roll (b: how many before it), and the hit that pays it back
+	Glint                            // a weapon flashes shortly before its blow. b 1: this one cannot be turned. v: seconds until it lands
 };
 struct Event
 {
@@ -144,6 +145,7 @@ struct Fighter
 	bool spared = false;             // has looked away once already
 	float away = 0.f;                // seconds it still looks elsewhere
 	float trod = 0.f;                // seconds until a horse can knock it down again
+	uint32_t glintOf = 0, glints = 0; // the attack whose blows have flashed, and which of them
 	const char* Name() const { return title ? title : IsBoss() ? GetBoss(boss).name : GetFoe(kind).name; }
 };
 
@@ -618,6 +620,12 @@ private:
 	float GuardCost(float guard, bool shot) const { return hero.shield > 0.f ? 0.f : guard * (1.f - Perk(PerkKind::FirmGuard)) * (shot && Two(ArmorSet::PrismMail) ? 0.4f : 1.f) / (saddled ? Mul(Stat::MountedGuard) : 1.f); }
 	bool PastShield() const { return hero.act == Act::Attack && hero.mv && std::string_view(hero.mv->id) == "stirrup_cut"; }
 	void HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot);
+	bool MayTurn() const;
+	void GuardPressed();
+	void Land(const Strike& s, const Vec3& from, Fighter* by, Shot* shot);
+	void OwedTick(float dt);
+	float BlowAt(const Fighter& f, const Strike& s) const;
+	void Glints(Fighter& f);
 	bool HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t serial, int window, bool echo, float dmgMul, float guardMul, bool clean = false);
 	void FoeTick(Fighter& f, float dt);
 	void Watch(Fighter& f, float dt);
@@ -702,6 +710,11 @@ private:
 	int parryArm = 0;
 	uint64_t heroHitBy[6] = {};         // the last blows that reached him. Several foes can strike at once, and slowly
 	int heroHitNext = 0;
+	/** A blow that has got to him and that he can still answer. */
+	struct Owed { Strike s; Vec3 from; int by = -1; bool shot = false; Shot bolt; uint64_t blow = 0; float left = 0.f; };
+	std::vector<Owed> owed;
+	float guardSpan = 0.f, in_yaw = 0.f;
+	float late = 0.f;                   // how long ago the blow that hurts him now has come
 	uint64_t blowNow = 0;               // the one that is reaching him at this moment
 	bool hidingHero = false;
 	Weapon striking = Weapon::Count;    // the weapon of the shot that is landing

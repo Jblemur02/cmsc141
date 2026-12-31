@@ -199,6 +199,17 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 			else if (e.a >= 0) { Sparks(e.pos, up, 5, {4.f, 3.6f, 2.8f, 1.f}, 180.f, 4.f); }
 			break;
 		case Ev::Dodged: if (e.b) { break; } Puff(e.pos + up * 20.f, 3, 26.f, kDust, 200.f); Hoop(mid, 30.f, 90.f, 0.2f, 5.f, kEcho, e.dir); break;
+		case Ev::Glint:
+		{
+			// On the weapon itself, two thirds of the way out, where the eye already is.
+			Vec3 at = e.pos;
+			for (const std::unique_ptr<Body>& b : cast.bodies) { if (b->key == e.a && b->main != Gear::None && b->fade > 0.2f) { Vec3 p, q; b->anim.Blade(p, q); at = Mix(p, q, 0.68f); } }
+			const Tint c = e.b ? Tint{14.f, 1.2f, 0.7f, 1.f} : Tint{11.f, 10.f, 7.f, 1.f};
+			Mote m; m.p = at; m.life = softFlash ? 0.22f : 0.16f; m.size = softFlash ? 26.f : 44.f; m.c = c; motes.push_back(m);
+			Hoop(at, 34.f, 5.f, 0.16f, 3.f, c, e.dir);
+			Sparks(at, up, e.b ? 8 : 5, c, 240.f, 3.f);
+			break;
+		}
 		case Ev::PerfectDodge:
 			// A ring runs out from the place where he stood, and one closes on him.
 			Hoop(e.pos + up * 5.f, 30.f, 460.f, 0.55f, 22.f, kEcho); Hoop(g.stride.pos + up * 100.f, 170.f, 40.f, 0.24f, 6.f, kEcho, up); Hoop(mid, 26.f, 120.f, 0.30f, 9.f, kIce, e.dir);

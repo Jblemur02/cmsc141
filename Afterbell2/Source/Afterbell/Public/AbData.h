@@ -38,6 +38,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float HealAmount = 45.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float HalfDrawWindow = 0.090f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float DodgeDistance = 420.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float ParryGrace = 0.090f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float GlintLead = 0.30f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float PerfectDodge = 0.130f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float PerfectInvuln = 0.30f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Combat") float PerfectGuard = 0.20f;

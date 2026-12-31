@@ -41,7 +41,7 @@ static void Late(Ring& b, float lead, const Move& m, bool roll = false, Foe who 
 	b.Swings(id, m);
 	b.Go(m.FirstHit() - lead);
 	if (roll) { b.Roll(); } else { b.Step(); }
-	b.Go(std::max(lead, 0.f) + 0.06f);
+	b.Go(std::max(lead, 0.f) + Tune().parryGrace + 0.06f);     // a blow without an answer is held for a moment
 }
 
 static void Window()
@@ -54,7 +54,8 @@ static void Window()
 		{
 			for (const float lead : {0.04f, 0.07f, 0.11f}) { Ring b; Late(b, lead, m, roll); CHECKM(b.N(Ev::PerfectDodge) == 1 && b.N(Ev::Dodged) == 1 && b.d.hero.hp >= 100.f, "%s %.2f s before it", roll ? "roll" : "step", D(lead)); }
 			{ Ring b; Late(b, 0.155f, m, roll); CHECKM(b.N(Ev::PerfectDodge) == 0 && b.N(Ev::Dodged) == 1 && b.d.hero.hp >= 100.f, "%s 0.155 s before it is only a dodge", roll ? "roll" : "step"); }
-			{ Ring b; Late(b, -0.04f, m, roll); CHECKM(b.N(Ev::PerfectDodge) == 0 && b.N(Ev::HeroHit) == 1 && b.d.hero.hp < 100.f, "%s after it is too late", roll ? "roll" : "step"); }
+			{ Ring b; Late(b, -0.05f, m, roll); CHECKM(b.N(Ev::PerfectDodge) == 1 && b.N(Ev::HeroHit) == 0 && b.d.hero.hp >= 100.f, "%s 0.05 s after it still counts", roll ? "roll" : "step"); }
+			{ Ring b; Late(b, -0.14f, m, roll); CHECKM(b.N(Ev::PerfectDodge) == 0 && b.N(Ev::HeroHit) == 1 && b.d.hero.hp < 100.f, "%s 0.14 s after it is too late", roll ? "roll" : "step"); }
 		}
 		{ Ring b; Late(b, 0.25f, m); CHECKM(b.N(Ev::PerfectDodge) == 0 && b.N(Ev::HeroHit) == 1, "a step far too early does not help"); }
 	}
@@ -234,7 +235,7 @@ static void Rolls()
 	const float span = Tune().rollTime + Tune().rollRest;
 	for (const float at : {0.05f, 0.30f, 0.45f})
 	{
-		const Move m = Blow({Round(0.6f)}); Ring b; const int id = b.Put(Foe::Watchman, 170.f); b.in.lock = id; b.Swings(id, m); b.Go(0.6f - at); b.Roll(); b.Go(at + 0.04f);
+		const Move m = Blow({Round(0.6f)}); Ring b; const int id = b.Put(Foe::Watchman, 170.f); b.in.lock = id; b.Swings(id, m); b.Go(0.6f - at); b.Roll(); b.Go(at + 0.04f + Tune().parryGrace);
 		CHECKM((b.d.hero.hp >= 100.f) == (at < 0.4f), "a blow %.2f s into the roll leaves him %.0f", D(at), D(b.d.hero.hp));
 	}
 	for (const Vec3 way : {Vec3(1.f, 0.f, 0.f), Vec3(0.f, 1.f, 0.f), Vec3(-1.f, 0.f, 0.f), Vec3(0.f, -1.f, 0.f), Vec3()})

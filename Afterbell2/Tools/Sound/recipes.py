@@ -282,6 +282,10 @@ def fights(id, rng):
         m.add(cut("default_place_node_metal.1", 1.35, 0.05, 700)).add(cut("default_dig_metal", 1.0, 0.07, 800), 0.004, -1).add(cut("default_tool_breaks.2", 1.2, 0.05, 900), 0.0, -8)
         m.add(blade(1870, 0.42, 1.8, rng, 0.7), 0.0, -8).add(blade(2240, 0.34, 1.6, rng, 0.7), 0.012, -11).add(fade(bp(noise(0.3, rng), 4200, 9500), 0.01, 0.03, 0.06), 0.01, -21).add(thud(120, 0.03, rng), 0.0, -9)
         return room(m.x, 0.8, -19, rng, 7000), -9.5
+    if id == "glint":
+        # Light runs along an edge: a fine, short ring that is heard through a fight and is gone before the blow.
+        m.add(blade(3150, 0.22, 2.2, rng, 0.5), 0.0, -2).add(blade(4720, 0.12, 1.6, rng, 0.5), 0.012, -8).add(fade(hp(noise(0.05, rng), 6500), 0.002, 0.0, 0.03), 0.0, -20)
+        return room(m.x, 0.5, -24, rng, 7000), -17.0
     if id == "riposte":
         # In before the other blade is back: a rush, a deep cut, and the ring of the draw.
         m.add(air(0.20, 2300, rng, 0.6, 0.22), 0.0, -6).add(cutting(rng, True), 0.10, -1).add(cut("default_dig_metal", 1.0, 0.07, 700), 0.10, -2).add(flesh(rng, True), 0.105, 0).add(lp(rec("perc_impact1"), 1800), 0.10, -3).add(blade(1560, 0.5, 1.5, rng, 0.6), 0.11, -12)
@@ -726,7 +730,7 @@ def table():
         for id in ids.split():
             t[id] = (lambda rng, id=id, make=make: make(rng, id), longest)
     for ids, make, longest in (
-            ("parry riposte block guard_break hurt kill boss_down phase unblockable expose pincer echo echo_hit awaken awaken_end swap ground wave volley break art down fear rewind", fights, 9.0),
+            ("parry riposte glint block guard_break hurt kill boss_down phase unblockable expose pincer echo echo_hit awaken awaken_end swap ground wave volley break art down fear rewind", fights, 9.0),
             ("cue_none cue_elbow cue_taps cue_lowbell cue_crouch cue_inhale cue_arms cue_draw cue_chant cue_dive cue_scrape cue_flash cue_fan cue_stomp", cues, 2.4),
             ("string_pull string_loose string_deep latch winding bolt_seat powder ball ram ready dry musket report whirl blow stick clatter gather alarm clack winch gates grind bolt switch plate sails afloat crumble rockfall crack rootfall knock deepknock cage arrowfall herd gallop harness", arms, 4.5),
             ("thunder storm arc fire kindle frost freeze ice_crack ice_gone glasswall gale gust react flood surge heave thread bind unbind thicket dawn fades lens mark reveal heal wake owed", powers, 7.0),

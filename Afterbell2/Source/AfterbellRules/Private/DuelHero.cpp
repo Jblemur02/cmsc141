@@ -784,7 +784,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	hero.invuln = std::max(0.f, hero.invuln - dt); hero.clean = std::max(0.f, hero.clean - dt); hero.answer = std::max(0.f, hero.answer - dt);
 	hero.parryT -= dt; slipT -= dt; borrowed -= dt; dodgeCool -= dt;
 	hero.push = hero.push * std::exp(-(hero.act == Act::Dodge ? 3.2f : 7.f) * dt);
-	in_pitch = in.aimPitch; aim_point = in.aimPoint;
+	in_yaw = in.aimYaw; in_pitch = in.aimPitch; aim_point = in.aimPoint;
 	const float artRate = ModValue(ModEffect::ArtHaste, 1.f);
 	for (float& c : hero.artCool) { c = std::max(0.f, c - dt * artRate); }
 	for (float& c : hero.elementCool) { c = std::max(0.f, c - dt * Mul(Stat::ElementRecovery)); }
@@ -813,6 +813,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	const bool pressed = in.guardHeld && !wasGuard;
 	wasGuard = in.guardHeld;
 	guardWant = pressed ? Tune().inputBuffer : guardWant - dt;
+	if (pressed && !in.traversing) { GuardPressed(); }
 	const bool lightCancel = hero.act == Act::Attack && hero.mv && !hero.heavyMove && hero.t >= hero.mv->cancelAt;
 	const bool halfDraw = hero.act == Act::Charge && !plunging && Has(Ability::HalfDraw);
 	if (hero.act == Act::GuardBroken && pressed && Has(Ability::LastThread) && !lastThread)
@@ -826,10 +827,8 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	else if (in.guardHeld && !in.traversing && !in.airborne && (hero.act == Act::Free || lightCancel || halfDraw || hero.Past(0.26f)))
 	{
 		const bool fresh = guardWant > 0.f;
-		const bool mash = hero.sinceGuard < 0.24f * (1.f - Perk(PerkKind::QuickHands));
-		const float window = halfDraw ? Tune().halfDrawWindow : (mash ? 0.06f : Tune().parryWindow + Tune().parryExtra + Perk(PerkKind::WideParry));
 		HeroEnter(Act::Guard, 0.f);
-		hero.parryT = fresh ? window : 0.f;
+		hero.parryT = std::max(fresh ? guardSpan : 0.f, hero.parryT);
 		if (fresh) { hero.sinceGuard = 0.f; }
 		guardWant = 0.f;
 	}
@@ -1150,10 +1149,18 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 	if (hero.invuln > 0.f) { Slipped(s, dir, by, shot); return; }
 	const bool facing = std::fabs(Wrap180(DirYaw(from - hero.pos) - hero.yaw)) < 105.f || Can(PerkKind::Turtle);
 	const bool guarding = (hero.act == Act::Guard || signGuard > 0.f) && facing;
+	// What he can see in front of the camera he can turn, even when he stands with his side to it.
+	const bool turning = hero.parryT > 0.f && (signGuard > 0.f || MayTurn()) && (facing || std::fabs(Wrap180(DirYaw(from - hero.pos) - in_yaw)) < 75.f);
 	Fighter* const sender = by;
 
-	if (guarding && !unblock && hero.parryT > 0.f)
+	if (turning && !unblock)
 	{
+		if (hero.act == Act::Attack || hero.act == Act::Charge)
+		{
+			// His own swing gives way to it.
+			hero.yaw = DirYaw(from - hero.pos);
+			HeroEnter(wasGuard ? Act::Guard : Act::Free, 0.f);
+		}
 		hero.sinceParry = 0.f;
 		hero.guard = std::max(hero.guard, 0.f);
 		GuardUp(hero.MaxGuard(*book) * 0.40f + Perk(PerkKind::SteadyHeart));
@@ -1306,6 +1313,6 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 	}
 	const bool braced = hero.act == Act::Reload && hero.mods.guard >= 1.5f && !(s.flags & SF_Heavy);
 	if (hero.act != Act::Awaken && hero.act != Act::Rush && !braced) { HeroEnter(Act::Stagger, ((s.flags & SF_Heavy) ? 0.55f : 0.34f) * (1.f - Perk(PerkKind::Unshaken)) / Mul(Stat::PoiseRecovery)); hero.combo = 0; }
-	hero.invuln = std::max(hero.invuln, 0.32f);
+	hero.invuln = std::max(hero.invuln, 0.32f - late);     // from when the blow came, or the next one of a row would find him still safe
 }
 } // namespace ab

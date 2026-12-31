@@ -71,6 +71,8 @@ struct Tuning
 	float healAmount = 45.f;
 	float halfDrawWindow = 0.090f;
 	float dodgeDistance = 420.f;
+	// How long after a blow got to him a press still turns it, and how long before it the weapon flashes.
+	float parryGrace = 0.090f, glintLead = 0.30f;
 	// The perfect dodge: how soon after the press the blow has to come, what the world does then, and what the answer is worth.
 	float perfectDodge = 0.130f, perfectInvuln = 0.30f, perfectGuard = 0.20f;
 	float lagTime = 0.80f, lagBossTime = 0.50f, lagPace = 0.25f;

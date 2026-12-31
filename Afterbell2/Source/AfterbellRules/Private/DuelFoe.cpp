@@ -26,7 +26,7 @@ void Duel::Reset(uint32_t seed)
 	clock = hitStop = fightT = carry = lag = lagBoss = 0.f;
 	lockId = -1;
 	want = Want::None;
-	newShots.clear(); noises.clear(); heard.clear();
+	newShots.clear(); noises.clear(); heard.clear(); owed.clear();
 	rangedWant = reloadWant = 0.f; striking = Weapon::Count; landing = -1; wasLoose = false; primes = 0; packed = Quiver();   // nor does a key that was pressed in it
 	SignRun::Forget(*this, true);
 	credit = 0u; brisk = false; wantOther = false;
@@ -501,7 +501,7 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 		Mark(key);
 		parryArm = arm;
 		blowNow = key;
-		HurtHero(s, f.pos, &f, nullptr);
+		Land(s, f.pos, &f, nullptr);
 		blowNow = 0;
 		if (f.act != Act::Attack || !f.mv) { return; }
 	}
@@ -602,6 +602,7 @@ void Duel::FoeTick(Fighter& f, float dt)
 		{
 			for (Prop& p : props) { if (p.kind == PropKind::Decoy && p.alive && p.order < 2 && Dist(p.pos, f.pos) < 320.f) { p.life = 0.f; Emit(Ev::PropBroken, p.pos, {}, p.id, static_cast<int>(p.kind)); } }
 		}
+		Glints(f);
 		FoeStrikes(f, t0, f.t);
 		if (f.act != Act::Attack) { return; }
 		// Past half health the Bellkeeper's halo cracks and his last cut rings twice. The Ferryman borrows it.
@@ -993,7 +994,7 @@ void Duel::ShotTick(float dt)
 				continue;
 			}
 			if (Sheet(s)) { continue; }
-			HurtHero(k, a, Find(s.from), &s);
+			Land(k, a, Find(s.from), &s);
 		}
 	}
 	shots.insert(shots.end(), newShots.begin(), newShots.end());
@@ -1017,7 +1018,7 @@ void Duel::LaterTick(float dt)
 			Emit(Ev::Swing, l.pos, YawDir(l.yaw), static_cast<int>(l.clip), 1, 0.f, l.tag);
 			const bool here = Touch(l.strike, l.pos, l.yaw, 0.f, 1.f, 1.f, hero.pos, hero.radius, hero.height);
 			if (!here && !(Ghosting() && Touch(l.strike, l.pos, l.yaw, 0.f, 1.f, 1.f, hero.left, hero.radius, hero.height))) { continue; }
-			if (WallBetween(l.pos + Vec3(0.f, 0.f, 110.f), (here ? hero.pos : hero.left) + Vec3(0.f, 0.f, 110.f)) < 0) { HurtHero(l.strike, l.pos, Find(l.from), nullptr); }
+			if (WallBetween(l.pos + Vec3(0.f, 0.f, 110.f), (here ? hero.pos : hero.left) + Vec3(0.f, 0.f, 110.f)) < 0) { Land(l.strike, l.pos, Find(l.from), nullptr); }
 			continue;
 		}
 		Vec3 at = l.pos;
@@ -1088,6 +1089,7 @@ void Duel::Sub(float dt, const HeroInput& in)
 	SignRun::Before(*this, mine);
 	RangedPress(dt, mine);
 	HeroTick(dt, mine);
+	OwedTick(dt);
 	SignRun::After(*this, dt, in);
 	tokens = 0;
 	for (const Fighter& f : foes) { tokens += f.act == Act::Attack && !f.IsBoss() && f.kind != Foe::Slinger && f.kind != Foe::Chanter && f.kind != Foe::Musketeer ? 1 : 0; }

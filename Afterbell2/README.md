@@ -50,6 +50,8 @@ Every action can be changed under **Pause > Controls**.
 
 Dodge just before a blow or a shot lands for a perfect dodge: everybody else slows down for a moment and the next hit counts for half as much again. It also works against blows that cannot be blocked. A roll goes further and is safe for longer, but there is a short rest after it, and each further roll in a row is worse.
 
+**Parry:** press guard as the blow lands. The foe's weapon flashes just before: pale means it can be parried, red means get out of the way. It works in the middle of your own swing too. A parry knocks a piece out of the foe's guard bar (bronze, under his health); if the bar did not move you were early and only blocked.
+
 In a browser, P also pauses, because the browser keeps Esc for itself.
 
 The skill map has two charts. Tab (left stick pressed) changes the chart, / (Y) searches, the wheel zooms. Learned skills can be refunded for free at a safe place.

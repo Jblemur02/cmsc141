@@ -33,6 +33,8 @@ void UAbTuning::Apply() const
 	T.healAmount = HealAmount;
 	T.halfDrawWindow = HalfDrawWindow;
 	T.dodgeDistance = DodgeDistance;
+	T.parryGrace = ParryGrace;
+	T.glintLead = GlintLead;
 	T.perfectDodge = PerfectDodge;
 	T.perfectInvuln = PerfectInvuln;
 	T.perfectGuard = PerfectGuard;
@@ -95,6 +97,8 @@ void UAbTuning::Fill()
 	HealAmount = T.healAmount;
 	HalfDrawWindow = T.halfDrawWindow;
 	DodgeDistance = T.dodgeDistance;
+	ParryGrace = T.parryGrace;
+	GlintLead = T.glintLead;
 	PerfectDodge = T.perfectDodge;
 	PerfectInvuln = T.perfectInvuln;
 	PerfectGuard = T.perfectGuard;

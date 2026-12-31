@@ -382,13 +382,27 @@ Stance Animator::Rest(const PoseInput& in, const FigureDef& d) const
 	return s;
 }
 
+/** From when to when a blow is seen. The rules count a point or a hammer from the first moment on and an edge when it gets to him, so on a foe the arm has to have gone out by then. */
+static Vec3 ShownAt(const Move& m, size_t i, bool foe)
+{
+	const ab::Strike& k = m.strikes[i];
+	if (!foe || k.shape == Shape::Shot) { return {k.t0, k.t1, 0.f}; }
+	constexpr float kBehind = 0.050f, kReach = 0.150f;     // how far the joints trail the pose, and how long an arm takes to go out
+	const auto Ends = [&](size_t n) { const ab::Strike& w = m.strikes[n]; return w.shape == Shape::Arc ? w.t1 - kBehind : std::min(w.t1, w.t0 - 0.02f); };
+	const float to = Ends(i);
+	float from = k.shape == Shape::Arc ? k.t0 - kBehind : to - kReach;
+	if (i > 0) { from = std::max(from, std::min(Ends(i - 1) + 0.03f, to - 0.05f)); }
+	return {from, to, 0.f};
+}
+
 void Animator::Strike(Stance& s, const PoseInput& in, const FigureDef& d) const
 {
 	(void)d;
 	const Move& m = *in.move;
 	const Stance rest = s;
 	if (m.strikes.empty()) { Warn(s, m.cue, Smooth(0.f, m.total * 0.4f, in.t) * (1.f - Smooth(m.total * 0.7f, m.total, in.t)), in.t, m.total, in); return; }
-	const float first = std::max(m.FirstHit(), 0.02f), last = m.LastHit();
+	const bool foe = look != Look::Ren;
+	const float first = std::max(ShownAt(m, 0, foe).x, 0.02f), last = ShownAt(m, m.strikes.size() - 1, foe).y;
 	if (in.t < first)
 	{
 		const float w = Smooth(0.f, first * 0.72f, in.t);
@@ -406,11 +420,12 @@ void Animator::Strike(Stance& s, const PoseInput& in, const FigureDef& d) const
 	for (size_t i = 0; i < m.strikes.size(); ++i)
 	{
 		const ab::Strike& k = m.strikes[i];
-		if (in.t <= k.t1) { s = Cut(rest, m, k, (in.t - k.t0) / std::max(k.t1 - k.t0, 0.01f), in, static_cast<int>(i)); return; }
-		if (i + 1 < m.strikes.size() && in.t < m.strikes[i + 1].t0)
+		const Vec3 span = ShownAt(m, i, foe);
+		if (in.t <= span.y) { s = Cut(rest, m, k, (in.t - span.x) / std::max(span.y - span.x, 0.01f), in, static_cast<int>(i)); return; }
+		if (i + 1 < m.strikes.size() && in.t < ShownAt(m, i + 1, foe).x)
 		{
-			const float gap = m.strikes[i + 1].t0 - k.t1;
-			s = Blend(Cut(rest, m, k, 1.08f, in, static_cast<int>(i)), Cut(rest, m, m.strikes[i + 1], -0.12f, in, static_cast<int>(i) + 1), Smooth(0.f, 1.f, (in.t - k.t1) / std::max(gap, 0.01f)));
+			const float gap = ShownAt(m, i + 1, foe).x - span.y;
+			s = Blend(Cut(rest, m, k, 1.08f, in, static_cast<int>(i)), Cut(rest, m, m.strikes[i + 1], -0.12f, in, static_cast<int>(i) + 1), Smooth(0.f, 1.f, (in.t - span.y) / std::max(gap, 0.01f)));
 			return;
 		}
 	}

@@ -467,7 +467,9 @@ void Screens::Hud(float dt, Game& g)
 		const bool locked = g.lock.id == f.id;
 		if (!locked && f.hp >= f.maxHp && f.guard >= f.maxGuard && f.mark <= 0.f) { continue; }
 		if (!Project(g, f.pos + Vec3(0.f, 0.f, f.height + 34.f), sx, sy)) { continue; }
-		canvas.Box(sx - 47.f, sy - 3.f, 94.f, 12.f, kNight.Dim(0.7f)); canvas.Box(sx - 45.f, sy - 1.f, 90.f * Clamp01(f.hp / f.maxHp), 5.f, kRed); canvas.Box(sx - 45.f, sy + 5.f, 90.f * Clamp01(f.guard / std::max(f.maxGuard, 1.f)), 2.f, kBronze);
+		canvas.Box(sx - 47.f, sy - 3.f, 94.f, 17.f, kNight.Dim(0.7f)); canvas.Box(sx - 45.f, sy - 1.f, 90.f * Clamp01(f.hp / f.maxHp), 6.f, kRed);
+		// As thick as his health: whether a parry was one is read from here.
+		canvas.Box(sx - 45.f, sy + 7.f, 90.f * Clamp01(f.guard / std::max(f.maxGuard, 1.f)), 5.f, f.Open() ? kSky : kBronze);
 		if (locked) { canvas.Text(sx, sy - 32.f, 20.f, f.Name(), kPaper, Align::Centre, Face::Bold, true); }
 		if (f.mark > 0.f) { canvas.Ring(sx + 60.f, sy + 3.f, 7.f, 2.5f, kSchool[4]); }
 	}
