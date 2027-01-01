@@ -790,16 +790,15 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 		Fist(Joint::HandL, grip.y, true); J(Joint::Grip) = {grip, J(Joint::HandL).Apply(palm)};
 		if (s.nock > 0.f)
 		{
-			// The string is pulled straight back from the mark, so both hands come onto that line. What an arm cannot reach, the bow makes up for by turning to the fingers.
+			// The string is pulled straight back from the mark, so the hand with the bow comes onto the line of the one that pulls. What the arm cannot reach, the bow makes up for by turning to the fingers.
 			const auto Pull = [&] { return J(Joint::Grip).Apply({0.f, 0.f, 1.8f}) - J(Joint::HandR).Apply({-3.f, 0.f, -9.f}); };
-			Vec3 to[2] = {left, chest.pos + s.hand[1]};
+			Vec3 to = left;
 			for (int pass = 0; pass < 2; ++pass)
 			{
 				const Vec3 pull = Pull(), off = (pull - grip.x * Dot(pull, grip.x)) * s.nock;
-				to[0] = to[0] - off * 0.7f; to[1] += off * 0.3f;
-				Limb(shoulderL, to[0], p.upper, p.fore, Pole(-1.f, s.elbowL), Joint::ArmL, Joint::ForeL, Joint::HandL, {}, false);
-				Limb(shoulderR, to[1], p.upper, p.fore, Pole(1.f, s.elbow), Joint::ArmR, Joint::ForeR, Joint::HandR, {}, false);
-				Open(Joint::HandL, true); Open(Joint::HandR, false);
+				to = to - off;
+				Limb(shoulderL, to, p.upper, p.fore, Pole(-1.f, s.elbowL), Joint::ArmL, Joint::ForeL, Joint::HandL, {}, false);
+				Open(Joint::HandL, true);
 				Fist(Joint::HandL, grip.y, true); J(Joint::Grip) = {grip, J(Joint::HandL).Apply(palm)};
 			}
 			const Mat3 square = Hold(Norm(Mix(grip.x, Norm(Pull(), grip.x), s.nock), grip.x), grip.y);

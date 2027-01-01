@@ -40,9 +40,6 @@
 
 - The Crown of Dust looks for pressure plates, and there are none in the open world yet. Everything else about it works
 - How hard the quests are for a person is not known. The tests play them with a hero who cannot die or with weakened foes
-- Potter's Wheel and Minnow may be too weak
-- Bows do not bend when drawn
-- Ren's coat clips in some poses, and the Keel Eater's hand snaps once in its climb
-- A guardian's title briefly covers him when his fight starts
-- The camera can end up behind a signpost
-- A white glow shows on Sable's back while galloping
+- Ren's coat clips in some poses
+- A white glow showed on Sable's back while galloping. The blade on Ren's back was the cause as far as the code tells, and it no longer glows there. Nobody has looked at it in Unreal since
+- Left Alt with Space no longer opens the menu of the window on Windows. That is written but untried

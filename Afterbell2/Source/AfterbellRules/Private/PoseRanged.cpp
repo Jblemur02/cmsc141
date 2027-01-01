@@ -25,7 +25,7 @@ Hands Shoot(const PoseInput& in, float clock)
 	{
 	case Style::Shortbow:
 		// Quick and low: the bow leans over and the string only comes to the chest.
-		h.l = {52.f, -8.f, 26.f}; h.r = Mix({42.f, -3.f, 27.f}, {-1.f, 11.f, 27.f}, p); h.edge = {0.f, 0.54f, 0.84f};
+		h.l = {52.f, -8.f, 28.f}; h.r = Mix({42.f, -1.f, 29.f}, {2.f, 15.f, 30.f}, p); h.edge = {0.f, 0.54f, 0.84f};
 		h.hips = 34.f; h.turn = 24.f; h.bend = -7.f; h.sink = -18.f; h.elbow = 0.45f; h.lead = {24.f, -12.f, 0.f}; h.rear = {-20.f, 16.f, 0.f}; h.heel = -16.f;
 		if (after > 0.f) { h.r = Mix(h.r, {4.f, 24.f, 34.f}, after); }
 		break;
