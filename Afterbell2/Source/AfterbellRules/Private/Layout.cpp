@@ -783,7 +783,7 @@ void Maker::Wilds()
 
 void World::Build()
 {
-	items.clear(); things.clear(); moved.clear(); marks.clear(); works.clear(); loose.clear(); encounters.clear(); bars.clear(); anchors.clear(); routes.clear(); roads.clear(); giants.clear(); carriers.clear();
+	items.clear(); things.clear(); moved.clear(); marks.clear(); works.clear(); crafts.clear(); loose.clear(); encounters.clear(); bars.clear(); anchors.clear(); routes.clear(); roads.clear(); giants.clear(); carriers.clear();
 	RoadLines(roads);
 	// A guardian without an arena yet waits, out of reach, on the ground that was levelled for it.
 	for (int i = 0; i < kBosses; ++i) { Arena& a = arenas[i]; a = Arena(); a.boss = static_cast<Boss>(i); a.pos = a.gate = Centre(GetBoss(a.boss).region); }
@@ -808,6 +808,7 @@ void World::Build()
 	StoryPlaces(*this);
 	PlacesCrownreach(*this); PlacesCedar(*this); PlacesHarbor(*this); PlacesAsh(*this); PlacesWhite(*this); PlacesCourt(*this);
 	PlacesDelta(*this); PlacesOchre(*this); PlacesBasalt(*this); PlacesOrchard(*this); PlacesMirror(*this); PlacesStillwater(*this);
+	BuildCraft();
 	Furnish(*this);
 	Racks(*this);
 	for (const Layer l : {Layer::Always, Layer::RoofShut, Layer::DocksDark, Layer::FurnaceBlocked, Layer::ChoirLost, Layer::BridgeFallen, Layer::CourtSealed, Layer::CityBefore, Layer::Mill, Layer::CrossingShut, Layer::StillwaterShut, Layer::SnareSet, Layer::BeaconDark}) { SetLayer(l, true); }

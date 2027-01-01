@@ -60,7 +60,7 @@ float Duel::ModValue(ModEffect e, float none) const
 {
 	const Weapon w = hero.Current();
 	const int m = hero.modifier[static_cast<int>(w)];
-	if (m < 1 || !hero.masteryDone[static_cast<int>(w)]) { return none; }
+	if (m < 1) { return none; }
 	const Modifier& mod = GetWeapon(w).mods[m - 1];
 	return mod.effect == e ? mod.value : none;
 }

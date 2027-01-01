@@ -515,6 +515,8 @@ public:
 	float Sees(const Fighter& f) const;
 	/** Someone was seen or heard at `at`: everyone in the encounter goes to look. */
 	void Warn(int encounter, const Vec3& at, float doubt);
+	/** He has run into a trip line: an ordinary foe goes down, an elite loses posture. False for whoever does not fall over such things. */
+	bool Trip(Fighter& f);
 	/** How many of a kind her pouches hold. */
 	int Room(Ammo a) const { return static_cast<int>(std::lround(static_cast<float>(GetAmmo(a).capacity) * hero.mods.capacity)); }
 	/** Fills the pouch up to `upTo`. Returns how many went in. */

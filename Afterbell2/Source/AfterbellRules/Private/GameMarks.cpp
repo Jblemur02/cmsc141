@@ -21,7 +21,7 @@ const char* MarkHint(const WorkMark& m)
 	case MarkKind::Ford: return "Two wave stones and slow water. Stillwater would hold for eight seconds.";
 	case MarkKind::Mill: return "The sails still turn. Hollow Gale would turn them.";
 	case MarkKind::Raft: return "A raft, high and dry. Floodgate would float it.";
-	case MarkKind::Plate: return "A mason's plate. It stays down under a Rampart.";
+	case MarkKind::Plate: return "The gate stays up for as long as this stays down. A Rampart would hold it, or a weighted pack.";
 	case MarkKind::Slab: return "The slab is cracked right through. Rampart would finish it.";
 	case MarkKind::Root: return "A root, out of reach. Green Thread would bring it down.";
 	case MarkKind::Lens: return "A bronze eye with nothing to look at. First Dawn would wake it.";
@@ -79,6 +79,7 @@ void Game::MarksReset()
 	for (size_t i = 0; i < world->works.size(); ++i) { int left = 0; marks.works[i] = MarksLeft(world->works[i].id, left) > 0 && left == 0 ? 1.f : 0.f; }
 	world->ClearLoose();
 	Solids();
+	CraftReset();
 }
 
 /** How many marks move this, and how many of them are still to do. */

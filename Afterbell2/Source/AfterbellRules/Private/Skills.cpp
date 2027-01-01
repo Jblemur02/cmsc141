@@ -66,8 +66,44 @@ bool ParseGate(const std::string& text, SkillGate& gate)
 }
 } // namespace
 
-/** Repairs, ranged weapons and companions are built elsewhere. Their abilities start to act there. */
-bool Acts(Ability a) { return a < Ability::FieldKit; }
+/** What the last three paths really do by now, in the order of the list. Whoever builds one says so here, and the skill page stops warning about it. */
+bool Acts(Ability a)
+{
+	static constexpr bool kBuilt[] = {
+		true,  // Field Kit
+		true,  // Oil Flask
+		true,  // Quick Splice
+		true,  // Spring Wire
+		true,  // Dry Powder
+		true,  // Splint
+		true,  // Mirror Polish
+		true,  // Counterweight
+		true,  // Recast
+		true,  // Masterwork
+		false, // Sight Line
+		false, // Pinpoint
+		false, // Shallow Arc
+		false, // Return Flight
+		false, // Bell Ringer
+		false, // Cut Cord
+		false, // Volley Step
+		false, // Skyward
+		false, // Bank Shot
+		false, // Clear Lane
+		false, // Rally
+		false, // Shared Cover
+		false, // Stay Close
+		false, // Second Chance
+		false, // Danger Call
+		false, // Steadfast
+		false, // Lantern Line
+		false, // Hold Fast
+		false, // Relief
+		false, // Last Escort
+	};
+	static_assert(sizeof(kBuilt) == static_cast<size_t>(kAbilityCount) - static_cast<size_t>(Ability::FieldKit));
+	return a < Ability::FieldKit || (a < Ability::Count && kBuilt[static_cast<size_t>(a) - static_cast<size_t>(Ability::FieldKit)]);
+}
 
 int SkillGraph::Find(const std::string& id) const
 {

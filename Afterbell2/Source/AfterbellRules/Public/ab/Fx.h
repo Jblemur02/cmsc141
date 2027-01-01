@@ -47,6 +47,8 @@ private:
 	void PowerEvent(const Event& e, const Game& g);
 	void PowerDrip(const Game& g);
 	void PowerBuild(const Vec3& eye, const Vec3& right, const Vec3& up, const Game& g);
+	/** The light of the mirrors, and a glint on whatever wants his hands. */
+	void CraftBuild(const Vec3& eye, const Vec3& right, const Vec3& up, const Game& g);
 	void Puff(const Vec3& at, int n, float size, const Tint& c, float speed);
 	void Smoke(const Vec3& at, const Vec3& dir, int n, float size);
 	void Rise(const Vec3& at, int n, float radius, const Tint& c);
