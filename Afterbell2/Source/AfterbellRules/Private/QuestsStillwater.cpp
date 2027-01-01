@@ -30,7 +30,7 @@ void WhoPaid(QuestLog& q)
 	ChoiceDef c;
 	c.id = "queue"; c.quest = "who-paid"; c.title = "Four thousand tokens, one boat";
 	c.question = "It departs when full, it takes one fare, and it is not coming for them. They could be told tonight. Or a number could be called, as on every evening, in a warm hall with soup.";
-	c.side[0] = {"tell", "closing-bell", "Ring the closing bell and tell them", "They go home, those who still have one. The terminal empties, and the lamps go out behind them.", "For a breath nobody moves. Then a man folds his chair, and it is the loudest thing on the lake.", {LayerOf(kHere, 4)}, {LayerOf(kHere, 0)}, {}, {}, ""};
+	c.side[0] = {"tell", "closing-bell", "Ring the closing bell and tell them", "They go home, those who still have one. The terminal empties, and the lamps go out behind them. What somebody in the queue still wants of you goes home with them.", "For a breath nobody moves. Then a man folds his chair, and it is the loudest thing on the lake.", {LayerOf(kHere, 4)}, {LayerOf(kHere, 0)}, {}, {}, ""};
 	c.side[1] = {"call", "number-wheel", "Turn the wheel to the next number", "They stay, warm and fed and one step nearer. The hall stays lit. Nobody has lied to them who did not lie before.", "4,104. Somewhere at the back a woman says: here. Four thousand people move up by one.", {LayerOf(kHere, 5)}, {}, {}, {}, ""};
 	q.choices.push_back(c);
 

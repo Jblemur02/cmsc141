@@ -299,7 +299,7 @@ Written by `tool_quests` from the tables of the game. Do not edit it by hand: ch
 
 **Choice `queue`, in `who-paid`: Four thousand tokens, one boat** It departs when full, it takes one fare, and it is not coming for them. They could be told tonight. Or a number could be called, as on every evening, in a warm hall with soup.
 
-- `tell`: Ring the closing bell and tell them. They go home, those who still have one. The terminal empties, and the lamps go out behind them.
+- `tell`: Ring the closing bell and tell them. They go home, those who still have one. The terminal empties, and the lamps go out behind them. What somebody in the queue still wants of you goes home with them.
 - `call`: Turn the wheel to the next number. They stay, warm and fed and one step nearer. The hall stays lit. Nobody has lied to them who did not lie before.
 
 ## What else comes and goes

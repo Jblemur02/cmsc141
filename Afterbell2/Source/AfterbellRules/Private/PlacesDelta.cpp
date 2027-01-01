@@ -78,6 +78,8 @@ void PlacesDelta(World& w)
 	{
 		const Vec3 bed = Vec3(347.f, 3144.2f, 0.f) + row * (7.f * static_cast<float>(i / 2)) + down * (8.f + 7.6f * static_cast<float>(i % 2));
 		for (const float k : {-3.1f, 3.1f}) { s.Put(Piece::Fence, bed.x + down.x * k, bed.y + down.y * k, 90.f + turn, -0.6f, 1.f); }
+		// Once there is water in it a bed is closed at both ends as well. It lies on a slope, and the lower edge would hang in the air.
+		for (const float k : {-2.9f, 2.9f}) { s.Put(Piece::Fence, bed.x + row.x * k, bed.y + row.y * k, turn, -0.55f, 1.f, L(5)); }
 		s.Put(Piece::Gravel, bed.x + 0.4f, bed.y - 0.5f, 33.f * static_cast<float>(i), 0.f, 1.6f, L(1)); s.Put(Piece::LooseSlab, bed.x - 1.f, bed.y + 0.8f, 80.f * static_cast<float>(i), 0.f, 0.9f, L(1));
 		s.PutAt(Piece::WaterSheet, s.On(bed.x, bed.y, 0.25f), turn, {0.044f, 0.044f, 1.f}, L(5));
 		for (int k = 0; k < 6; ++k) { const Vec3 tuft = bed + row * (1.9f * static_cast<float>(k % 3 - 1)) + down * (2.4f * static_cast<float>(k / 3) - 1.2f); s.PutAt(Piece::GrassTuft, s.On(tuft.x, tuft.y, 0.2f), 60.f * static_cast<float>(k), {0.7f, 0.7f, 1.3f}, L(5)); }
