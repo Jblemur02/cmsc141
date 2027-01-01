@@ -77,8 +77,9 @@ RangedDef Family(const std::string& f)
 	}
 	else if (f == "Dart tube")
 	{
-		d.style = Style::Tube; d.ammo = Ammo::Dart; d.raise = 0.18f; d.draw = 0.14f; d.recover = 0.60f; d.control = 0.80f; d.speed = 3200.f; d.fall = 520.f; d.reach = 1900.f;
-		d.damage = 8.f; d.guard = 2.f; d.push = 20.f; d.sway = 0.9f; d.settle = 0.45f; d.quiet = 1600.f; d.report = 90.f; d.armour = 0.10f; d.blunt = true;
+		// Quiet and light, but in an open fight no more of a toy than a sling.
+		d.style = Style::Tube; d.ammo = Ammo::Dart; d.raise = 0.18f; d.draw = 0.14f; d.recover = 0.53f; d.control = 0.80f; d.speed = 3200.f; d.fall = 520.f; d.reach = 1900.f;
+		d.damage = 12.f; d.guard = 11.f; d.push = 40.f; d.sway = 0.9f; d.settle = 0.45f; d.quiet = 1600.f; d.report = 90.f; d.armour = 0.30f; d.blunt = true;
 	}
 	return d;
 }

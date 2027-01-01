@@ -80,7 +80,7 @@ void Cast::Ranged(float dt, const Game& g)
 				const bool pulled = held && aims && h.aim.pull > 0.02f;
 				const Vec3 on = Draw(dt, b, pulled ? &fingers : nullptr, false, h.aim.sinceShot);
 				// On the string while it is drawn, and in the fingers on its way there.
-				if (held && aims && have > 0 && h.aim.sinceShot > 0.16f && h.aim.raise > 0.4f) { const Vec3 tail = b.bent && pulled ? grip.Apply(on) : fingers, way = grip.Apply(Vec3(3.f, 0.f, 1.8f) * k) - tail; Show(kBelt + 5, Gear::Arrow, tail + Norm(way) * (5.f * k), Toward(way, grip.m.y), k); }
+				if (held && aims && have > 0 && h.aim.sinceShot > 0.16f && h.aim.raise > 0.4f) { const Vec3 tail = b.bent && pulled ? grip.Apply(on) : fingers, way = grip.Apply(Vec3(3.f, 0.f, 1.8f) * k) - tail; const float longer = d.style == Style::Greatbow ? 1.2f : 1.f; Show(kBelt + 5, Gear::Arrow, tail + Norm(way) * (5.f * k * longer), Toward(way, grip.m.y), k * longer); }
 			}
 			else if (d.style == Style::Crossbow)
 			{

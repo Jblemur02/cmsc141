@@ -55,6 +55,8 @@ int main()
 	r.Teleport(OnLand(2.8f, -84.f), 90.f); r.g.SetHour(19.2f);
 	for (int i = 0; i < 300; ++i) { r.Frame({}, false); }
 	r.Look(25.f, OnLand(2.8f, 60.f), true); most = std::max(most, r.Report("the capital at evening"));
+	for (const QuestDef& q : r.g.quests.defs) { r.g.quests.Start(q.id); }
+	r.Look(10.f, OnLand(2.8f, -84.f), true); most = std::max(most, r.Report("with every quest begun")); int on = 0; for (const auto& q : r.g.prog.quests) { on += q.second.step >= 0; } std::printf("  %zu quests in the book, %d begun\n", r.g.quests.defs.size(), on);
 	r.g.sky.rain = 1.f; r.Look(10.f, OnLand(2.8f, -84.f), true); most = std::max(most, r.Report("and in the rain"));
 	{ // The largest garrison, every one of them awake.
 		const Outpost* big = nullptr; for (const Outpost& o : r.world.outposts) { if (!big || o.guards.size() > big->guards.size()) { big = &o; } }

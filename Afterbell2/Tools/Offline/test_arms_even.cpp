@@ -134,6 +134,7 @@ void Even()
 	std::map<std::string, std::vector<Weapon>> families;
 	for (int i = kBosses + 1; i < kWeapons; ++i) { const Weapon w = static_cast<Weapon>(i); if (IsRanged(w)) { families[GetArm(w).family].push_back(w); } }
 	const std::vector<Weapon> mine = OnShelf(Shelf::Ranged);
+	std::map<std::string, std::array<float, kPartners>> light;
 	for (const auto& fam : families)
 	{
 		if (std::none_of(fam.second.begin(), fam.second.end(), [&](Weapon w) { return std::find(mine.begin(), mine.end(), w) != mine.end(); })) { continue; }
@@ -145,6 +146,7 @@ void Even()
 			for (int p = 0; p < kPartners; ++p) { row[static_cast<size_t>(p)] = Minute(w, static_cast<Partner>(p), Knows(w)); mean[p] += row[static_cast<size_t>(p)].hurt / Worth(w) / static_cast<float>(fam.second.size()); }
 			all.push_back(row);
 		}
+		for (int p = 0; p < kPartners; ++p) { light[fam.first][static_cast<size_t>(p)] = mean[p]; }
 		std::printf("  %-16s a minute costs a guard %.0f, an elite %.0f, a guardian %.0f\n", fam.first.c_str(), static_cast<double>(mean[0]), static_cast<double>(mean[1]), static_cast<double>(mean[2]));
 		for (size_t i = 0; i < all.size(); ++i)
 		{
@@ -155,6 +157,11 @@ void Even()
 			if (fam.second.size() < 2) { continue; }
 			for (int p = 0; p < kPartners; ++p) { CHECKM(k[p] >= 0.8f && k[p] <= 1.25f, "%s does %.3f to the %s of what its family does", GetArm(w).name, static_cast<double>(k[p]), kWho[p]); }
 		}
+	}
+	// The only dart tube has no family to be even with. The sling is its neighbour: as light, as quiet and as quick.
+	if (light.count("Dart tube") && light.count("Sling"))
+	{
+		for (int p = 0; p < kPartners; ++p) { const float k = light["Dart tube"][static_cast<size_t>(p)] / std::max(light["Sling"][static_cast<size_t>(p)], 1.f); CHECKM(k > 0.75f && k < 1.25f, "a dart tube does %.2f to the %s of what a sling does", static_cast<double>(k), kWho[p]); }
 	}
 }
 } // namespace

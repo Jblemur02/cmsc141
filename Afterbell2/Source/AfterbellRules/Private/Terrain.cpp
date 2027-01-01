@@ -375,7 +375,7 @@ void World::SetLoose(int key, Piece p, const Vec3& cm, float yaw, const Vec3& sc
 	Shift m{key, p, cm, yaw, scale, it != loose.end() && it->mute, {1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}, {}};
 	for (const Hull& h : GetPiece(p).solids)
 	{
-		m.solids.push_back({h.Moved(cm, yaw, scale), Layer::Always, -1});
+		m.solids.push_back({h.Moved(cm, yaw, scale), Layer::Always, -1, Slim(p)});
 		const Hull& now = m.solids.back().hull;
 		m.lo = {std::min(m.lo.x, now.lo.x), std::min(m.lo.y, now.lo.y), std::min(m.lo.z, now.lo.z)};
 		m.hi = {std::max(m.hi.x, now.hi.x), std::max(m.hi.y, now.hi.y), std::max(m.hi.z, now.hi.z)};

@@ -72,7 +72,7 @@ public:
 	void ShowElement(Element e) { Open(Page::Arts); pick = 10 + static_cast<int>(e); focus = 300 + static_cast<int>(e); }
 	/** Where the name of a guardian stood in the last frame, and where he stood himself, for tests. Empty when there was none. */
 	/** How strongly the blow of this foe was announced at the edge in the last frame, 0..1. */
-	float Warned(int foe) const { for (const Sign& s : hints) { if (s.foe == foe) { return s.show; } } return 0.f; }
+	float Warned(int foe) const { for (const Comer& s : hints) { if (s.foe == foe) { return s.show; } } return 0.f; }
 	struct Plate { float x0 = 0.f, y0 = 0.f, x1 = 0.f, y1 = 0.f; } plate, giant;
 	/** Presses a focusable item by its label, for tests. */
 	bool Press(std::string_view label) { force = std::string(label); return true; }
@@ -80,8 +80,8 @@ public:
 	int Focus() const { return focus; }
 
 private:
-	struct Sign { int foe; float show; };
-	std::vector<Sign> hints;
+	struct Comer { int foe; float show; bool red; };
+	std::vector<Comer> hints;
 	struct Item { int id; float x, y, w, h; bool grabX; };
 	struct Toast { std::string a, b; float t = 0.f; Ink c; };
 	struct Card { std::string a, b; float t = 0.f; bool big = false; int side = 0; float slip = 0.f; };

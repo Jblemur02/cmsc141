@@ -380,7 +380,7 @@ static void Sound()
 	for (const Look l : Guardians())
 	{
 		const FigureDef& d = GetFigure(l); Animator a;
-		float bent = 0.f, away = 0.f, step = 0.f, flip = 0.f, tight = 100.f; std::string crooked, jumpy, flipped, pinched; bool real = true, have = false; Pose last;
+		float bent = 0.f, away = 0.f, step = 0.f, flip = 0.f, tight = 100.f; std::string crooked, jumpy, flipped, pinched, slipped; float slip = 0.f; Mat3 lay[2]; bool real = true, have = false; Pose last;
 		Through(l, d, a, {2000.f, -900.f, 300.f}, [&](const std::string& act, Act)
 		{
 			Pose now; a.Bones(now); const Vec3 at = a.World(Joint::Pelvis).pos;
@@ -397,6 +397,15 @@ static void Sound()
 				if (Went(2) > step) { step = Went(2); jumpy = std::string(BoneName(first + 2)) + " in " + act; }
 				const float more = a.Shed(k / 2) ? 0.f : Went(1) - std::max(Went(0), Went(2)); if (more > flip) { flip = more; flipped = std::string(BoneName(first + 1)) + " in " + act; }
 			}
+			// What a hand holds may run along its arm for a moment, and then it lies on it the other way round. It turns there, and does not snap.
+			const Mat3 chest = a.World(Joint::Chest).m;
+			for (int k = 0; k < 2; ++k)
+			{
+				const Mat3 h = a.World(k ? Joint::HandR : Joint::HandL).m, v{chest.Inv(h.x), chest.Inv(h.y), chest.Inv(h.z)}; const Mat3& w = lay[k];
+				const float turn = have ? std::acos(Clamp((Dot(v.x, w.x) + Dot(v.y, w.y) + Dot(v.z, w.z) - 1.f) * 0.5f, -1.f, 1.f)) / kDeg : 0.f;
+				if (turn > slip) { slip = turn; slipped = std::string(k ? "right in " : "left in ") + act; }
+				lay[k] = v;
+			}
 			// The Keeper of Fares has fists as big as his head. Drawn back they pass beside his ribs, or the fingers come out through his coat.
 			for (const Joint hand : {Joint::HandL, Joint::HandR})
 			{
@@ -408,7 +417,9 @@ static void Sound()
 		});
 		CHECKM(real && away < 900.f, "%s: no bone is lost, the farthest is %.3g cm away", d.id, static_cast<double>(away));
 		CHECKM(bent < 0.01f, "%s: all bones have square axes (%.3f off: %s)", d.id, static_cast<double>(bent), crooked.c_str());
-		CHECKM(step < 105.f, "%s: no hand jumps, the longest step in one frame is %.0f cm (%s)", d.id, static_cast<double>(step), jumpy.c_str());
+		CHECKM(step < (l == Look::GateSculptor ? 105.f : 82.f), "%s: no hand jumps, the longest step in one frame is %.0f cm (%s)", d.id, static_cast<double>(step), jumpy.c_str());
+		CHECKM(slip < 75.f, "%s: no hand turns over at once, the most is %.0f degrees in one frame (%s)", d.id, static_cast<double>(slip), slipped.c_str());
+		std::printf("  %s: a hand turns %.0f degrees in a frame at most (%s)\n", d.id, static_cast<double>(slip), slipped.c_str());
 		CHECKM(tight > 32.f, "%s: no fist inside his ribs, the nearest is %.0f cm from the middle (%s)", d.id, static_cast<double>(tight), pinched.c_str());
 		CHECKM(flip < 50.f, "%s: no elbow changes sides, at most it outruns its arm by %.0f cm (%s)", d.id, static_cast<double>(flip), flipped.c_str());
 		std::printf("  %s: farthest bone %.0f, axes %.4f off (%s), longest step of a hand %.0f (%s), of an elbow beyond it %.0f (%s)\n", d.id, static_cast<double>(away), static_cast<double>(bent), crooked.c_str(), static_cast<double>(step), jumpy.c_str(), static_cast<double>(flip), flipped.c_str());

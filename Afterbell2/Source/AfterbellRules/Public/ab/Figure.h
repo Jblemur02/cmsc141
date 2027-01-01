@@ -208,6 +208,7 @@ struct Stance
 	float join = 0.f;                       // left hand sits on the shaft
 	float pivot = 90.f, lift = 0.f;
 	float lefty = 0.f, slide = 0.f;         // 1 when the left hand leads and has the weapon, held this far along it
+	float nock = 0.f;                       // 1 while the string is drawn: the bow stands square to the hand that draws it
 };
 
 /** Turns rules state into joint frames. One per visible character. Frames are relative to the feet, X forward. */
@@ -267,8 +268,8 @@ private:
 	Vec3 claw[4], point[4];                 // hands of the further arms and the blades in them, measured from the chest
 	Vec3 elbow[6];                          // to which side each arm bends
 	float elbowMost = 360.f;                // degrees an elbow may swing in this frame
-	Vec3 went[2];                           // where the left and the right hand were going, seen from the chest
-	float handMost = 1000.f;                // centimetres the left one may outrun the right one in this frame
+	Mat3 wrists[2];                         // how the left and the right hand lay, seen from the chest
+	float wristMost = 360.f;                // degrees a hand may turn in this frame
 };
 /** Length of a held thing from the hand to its tip. */
 AFTERBELLRULES_API float GearReach(Gear g);

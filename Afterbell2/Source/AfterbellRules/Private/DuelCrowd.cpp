@@ -1,6 +1,5 @@
 // Several foes at once: who may strike while somebody else does.
 #include "ab/Duel.h"
-#include <cstdlib>
 
 namespace ab
 {
@@ -11,21 +10,26 @@ constexpr float kApart = 0.42f;      // a guard has to come down and go up again
 
 float Duel::Coming(const Fighter& f, bool* red) const
 {
-	if (f.act != Act::Attack || !f.mv) { return 9.f; }
+	float first = 9.f;
+	const auto Is = [&](float at, bool unblockable) { if (at >= 0.f && at < first) { first = at; if (red) { *red = unblockable; } } };
+	for (const Shot& q : shots)
+	{
+		const float speed = Len(q.vel);
+		if (!q.hero && q.from == f.id && speed > 1.f && Dot(q.vel, hero.pos - q.pos) > 0.f) { Is(Dist2D(q.pos, hero.pos) / speed, (q.flags & SF_Unblockable) != 0); }
+	}
+	if (f.act != Act::Attack || !f.mv) { return first; }
 	for (const Strike& s : f.mv->strikes)
 	{
-		if (s.shape == Shape::Shot || s.damage <= 0.f) { continue; }
-		const float at = BlowAt(f, s) - f.t;
-		if (at < 0.f || Dist2D(hero.pos, f.pos) > s.reach + f.mv->lunge + 300.f) { continue; }
-		if (red) { *red = (s.flags & SF_Unblockable) != 0; }
-		return at;
+		if (s.damage <= 0.f) { continue; }
+		const float gap = Dist2D(hero.pos, f.pos); const bool shot = s.shape == Shape::Shot;
+		if (shot && s.t0 < f.t) { continue; }
+		if (shot || gap < s.reach + f.mv->lunge + 300.f) { Is(shot ? s.t0 + gap / std::max(s.speed, 1.f) - f.t : BlowAt(f, s) - f.t, (s.flags & SF_Unblockable) != 0); }
 	}
-	return 9.f;
+	return first;
 }
 
 bool Duel::Room(const Fighter& f, const Move& m) const
 {
-	if (std::getenv("AB_NOROOM")) { return true; }   // TEMP
 	// A missile is met when it arrives, and a blow when the weapon gets there.
 	const auto When = [this](const Fighter& g, const Strike& s) { return s.shape == Shape::Shot ? s.t0 + Dist2D(hero.pos, g.pos) / std::max(s.speed, 1.f) : BlowAt(g, s); };
 	for (const Strike& mine : m.strikes)

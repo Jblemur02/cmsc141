@@ -48,18 +48,20 @@ bool Screens::Nameplate(const Game& g, Card& c, float a)
 
 void Screens::Warn(const Game& g, float dt)
 {
-	std::vector<Sign> now;
+	std::vector<Comer> now;
 	for (const Fighter& f : g.duel.foes)
 	{
 		bool red = false;
-		const float left = f.Alive() ? g.duel.Coming(f, &red) : 9.f;
-		if (left > 0.75f) { continue; }
+		const auto was = std::find_if(hints.begin(), hints.end(), [&f](const Comer& s) { return s.foe == f.id; });
+		float left = f.Alive() ? g.duel.Coming(f, &red) : 9.f;
+		// What has just arrived fades. It does not go out.
+		const bool over = left > 0.75f;
+		if (over) { if (was == hints.end()) { continue; } left = 0.f; red = was->red; }
 		float x = 0.f, y = 0.f;
 		const bool seen = Project(g, f.pos + Vec3(0.f, 0.f, f.height * 0.66f), x, y) && x > 0.f && x < w && y > 0.f && y < 1080.f;
-		const auto was = std::find_if(hints.begin(), hints.end(), [&f](const Sign& s) { return s.foe == f.id; });
-		const float show = Clamp01((was != hints.end() ? was->show : 0.f) + dt * (seen ? -5.f : 9.f));
+		const float show = Clamp01((was != hints.end() ? was->show : 0.f) + dt * (seen || over ? -5.f : 9.f));
 		if (show <= 0.f) { continue; }
-		now.push_back({f.id, show});
+		now.push_back({f.id, show, red});
 		// The same two colours as the flash on the weapon, and it widens as the blow comes nearer.
 		const float turn = Wrap180(DirYaw(f.pos - g.stride.pos) - g.lens.yaw), wide = Lerp(34.f, 14.f, Clamp01(left / 0.75f)), a = show * (left < Tune().glintLead ? 1.f : 0.55f);
 		const Ink c = red ? kRed : kPaper;

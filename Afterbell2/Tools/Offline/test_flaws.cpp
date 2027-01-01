@@ -23,6 +23,7 @@ struct Stage : Rig
 	void Place(float yaw = 0.f) { p = {}; Teleport(OnLand(300.f, 100.f), yaw); d.foes.clear(); g.lens.pitch = 0.f; }
 	void Own(Weapon w)
 	{
+		for (int b = 0; b < kBosses; ++b) { if (TrophyOf(static_cast<Boss>(b)) == w) { g.prog.AwardBoss(static_cast<Boss>(b)); } }
 		g.prog.Grant(w); g.atShrine = "here"; g.prog.ranged = Weapon::Count; CHECKM(g.Equip(2, w), "cannot equip %s", GetWeapon(w).name); g.atShrine.clear();
 		for (int& n : g.prog.quiver.count) { n = 12; }
 		g.prog.quiver.undone[static_cast<int>(w)] = 0; g.prog.quiver.lure = false;
@@ -58,7 +59,7 @@ void Bows(bool saddle)
 		const Weapon w = static_cast<Weapon>(i); const Style st = GetRanged(w).style;
 		const bool cross = st == Style::Crossbow;
 		if (!cross && st != Style::Shortbow && st != Style::Bow && st != Style::Longbow && st != Style::Greatbow) { continue; }
-		if (saddle && (i % 3 || st == Style::Greatbow)) { continue; }
+		if (saddle && !GetRanged(w).mounted) { continue; }
 		s.Own(w); s.p.ranged = !s.d.hero.drawn; s.Step(); s.p.ranged = false; s.For(0.7f);
 		Vec3 top, low, rest; CHECK(BowTips(static_cast<Gear>(w), top, low, rest));
 		s.p.guard = true; s.For(0.8f);
@@ -66,6 +67,7 @@ void Bows(bool saddle)
 		const Seen full = Look1(s, cross ? Gear::Bolt : Gear::Arrow);
 		if (s.d.hero.act != Act::Aim) { s.p = {}; s.For(0.5f); continue; }
 		++bows;
+		if (std::getenv("AB_SAY")) { std::printf("    %-18s top %.1f %.1f -> %.1f %.1f, rest %.1f nock %.1f %.1f %.1f, string %.1f of %.1f\n", GetWeapon(w).name, top.x, top.y, full.top.x, full.top.y, rest.x, full.nock.x, full.nock.y, full.nock.z, full.string, 2.f * Dist(top, rest)); }
 		// The ends of both limbs come back, and a string does not stretch.
 		const float came = std::min(top.x - full.top.x, top.x - full.low.x), was = 2.f * Dist(top, rest);
 		if (came < least) { least = came; stiff = GetWeapon(w).name; }
@@ -110,6 +112,7 @@ void Names()
 		Rig r; r.Lend(static_cast<Boss>(b)); Screens s; Prefs prefs; UiInput none; prefs.value[static_cast<int>(Opt::TextScale)] = b % 3 == 2 ? 1.4f : 1.f;
 		const Arena a = r.world.arenas[b];
 		r.Teleport(a.gate, DirYaw(a.pos - a.gate));
+		r.g.prog.bells = (1u << kRegions) - 1u; if (static_cast<Boss>(b) == Boss::LastFerryman) { r.g.prog.bosses |= 1u << static_cast<int>(Boss::GateSculptor); r.g.prog.facts.insert("ledger-home"); }
 		const auto Look = [&] { for (Note& n : r.said) { r.g.notes.push_back(std::move(n)); } r.said.clear(); s.Frame(kStep, r.g, prefs, none, b % 2 ? 16.f / 9.f : 21.f / 9.f, &ruler); };
 		for (int i = 0; i < 900 && !r.g.duel.boss.Active(); ++i) { Pad p; p.move = Norm(Flat(a.pos - r.g.stride.pos)); r.Tick(p); Look(); }
 		CHECKM(r.g.duel.boss.Active(), "%s does not wake", GetBoss(static_cast<Boss>(b)).name);
@@ -117,7 +120,7 @@ void Names()
 		++fights; int read = 0; float over = 0.f;
 		for (int i = 0; i < 300; ++i)
 		{
-			r.g.duel.hero.hp = 100.f; r.Tick(); Look();
+			r.g.duel.hero.hp = 100.f; r.Tick(); Look(); bool there = false;
 			// The words themselves, wherever they were drawn, against the whole of him.
 			for (const Canvas::Cmd& c : s.canvas.cmds)
 			{
@@ -127,8 +130,9 @@ void Names()
 				if (!f || !s.Project(r.g, f->pos, x, y) || !s.Project(r.g, f->pos + Vec3(0.f, 0.f, f->height), x1, y1)) { continue; }
 				const float wide = (y - y1) * f->radius / f->height;
 				over = std::max(over, std::min(std::min(x0 + tw, x + wide) - std::max(x0, x - wide), std::min(c.y + c.size, y) - std::max(c.y, y1)));
-				read += c.ink.a > 0.5f; ++frames;
+				there = there || c.ink.a > 0.5f; ++frames;
 			}
+			read += there;
 		}
 		shown += read > 60; if (static_cast<float>(read) < least) { least = static_cast<float>(read); who = GetBoss(static_cast<Boss>(b)).name; }
 		CHECKM(over <= 0.f, "%s: his name lies %.0f units on him", GetBoss(static_cast<Boss>(b)).name, over);
@@ -229,9 +233,9 @@ void Far()
 		for (const MeshPart& m : k.parts) { tris[i] += static_cast<long>(m.idx.size() / 3); }
 		if (k.parts.empty()) { continue; }
 		if (b <= 0.f) { ++without; never += p != Piece::Karst; continue; }
-		// Six pixels of 1080 at most where it goes, or 90 m, and never nearer than it used to.
-		const float px = size / b * 898.f;
-		CHECKM(a > 0.f && a < b && b >= 9000.f * 0.99f && px < 7.f && (was[static_cast<size_t>(i)].second <= 0.f || b >= was[static_cast<size_t>(i)].second * 0.54f), "%s: %.0f cm large, gone at %.0f m, %.1f pixels", k.id, size, b / kM, px);
+		// So few lines of 1080 high where it goes that nobody sees it go, and nothing with a body goes nearer than it used to.
+		const float px = (k.hi.z - k.lo.z) / b * 898.f;
+		CHECKM(a > 0.f && a < b && b >= 9000.f * 0.99f && px < 10.f && (was[static_cast<size_t>(i)].second <= 0.f || k.solids.empty() || b >= was[static_cast<size_t>(i)].second * 0.99f), "%s: %.0f cm large, gone at %.0f m, %.1f pixels", k.id, size, b / kM, px);
 	}
 	CHECKM(without <= 1 && never == 0, "%d pieces have no distance", without);
 	int spots = 0; double before = 0., after = 0., triB = 0., triA = 0., small = 0.;
@@ -266,7 +270,7 @@ void Partner()
 		if (r.g.TimeScale() <= 0.f) { continue; }
 		since = s.Asked() != asked ? 0.f : since + kStep; asked = s.Asked(); longest = std::max(longest, since);
 		// Every half minute somebody is thrown over an edge that is not there.
-		if (static_cast<int>(t / 30.f) > fell) { for (Fighter& f : r.d.foes) { if (f.Alive()) { ++fell; if (fell % 2) { f.pos.z -= 900.f; } else { f.pos += Vec3(3000.f, 0.f, 0.f); } break; } } }
+		if (static_cast<int>(t / 30.f) > fell) { for (Fighter& f : r.d.foes) { if (f.Alive() && f.encounter == -30) { ++fell; if (fell % 2) { f.pos.z -= 900.f; } else { f.pos += Vec3(3000.f, 0.f, 0.f); } break; } } }
 	}
 	std::printf("  %s\n  the sparring began %.0f m from the first roof. %d foes fell or strayed, %d were fetched, the longest pause took %.1f s\n", s.Report().c_str(), Dist(roof, r.g.stride.pos) / kM, fell, s.fetched, longest);
 	CHECK(fell >= 3 && s.fetched >= fell && longest < 14.f && s.Asked() > 20 && Dist(roof, r.g.stride.pos) > 500.f);

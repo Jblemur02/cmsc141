@@ -15,12 +15,12 @@ Girth GirthOf(Piece p)
 	const float x = k.hi.x - k.lo.x, y = k.hi.y - k.lo.y, z = k.hi.z - k.lo.z;
 	// Nothing below the height of his belt ever hides him, and the camera goes over it.
 	if (k.parts.empty() || z < 90.f || z > 1200.f || std::max(x, y) > 330.f) { return {}; }
-	bool slim = !k.solids.empty() || std::min(x, y) < 60.f;
+	bool slim = !k.solids.empty() || std::min(x, y) < 60.f || std::max(x, y) < 120.f;
 	for (const Hull& h : k.solids)
 	{
 		const float a = h.hi.x - h.lo.x, b = h.hi.y - h.lo.y, tall = h.hi.z - h.lo.z;
-		const bool post = a <= 64.f && b <= 64.f, board = std::min(a, b) <= 26.f && std::max(a, b) <= 210.f, foot = h.hi.z < 95.f && std::max(a, b) <= 170.f, arm = tall <= 34.f && std::min(a, b) <= 34.f;
-		slim = slim && (post || board || foot || arm);
+		const bool post = a <= 72.f && b <= 72.f, board = std::min(a, b) <= 46.f && std::max(a, b) <= (std::min(a, b) <= 26.f ? 210.f : 130.f), foot = h.hi.z < 95.f && std::max(a, b) <= 170.f, arm = tall <= 34.f && std::min(a, b) <= 34.f, head = h.lo.z > 190.f && std::max(a, b) <= 110.f;
+		slim = slim && (post || board || foot || arm || head);
 	}
 	return {slim, slim ? std::max({std::fabs(k.lo.x), std::fabs(k.hi.x), std::fabs(k.lo.y), std::fabs(k.hi.y)}) : 0.f};
 }
@@ -82,7 +82,7 @@ void DrawReach(Piece p, float& fades, float& gone)
 	// Blades and stalks fill a fraction of their box, and there are thousands of them.
 	bool stalks = k.solids.empty() && light == 1.f;
 	for (const MeshPart& m : k.parts) { stalks = stalks && GetMat(m.mat).pattern == Pattern::Foliage; }
-	if (stalks) { gone = std::max(gone * 0.55f, 9000.f); }
+	if (stalks) { gone = std::max(gone * 0.4f, 9000.f); }
 	fades = gone * 0.8f;
 }
 } // namespace ab
