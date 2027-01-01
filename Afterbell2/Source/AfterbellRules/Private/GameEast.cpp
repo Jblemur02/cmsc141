@@ -33,7 +33,7 @@ const EastPlace& GetEast(int i)
 		{S::Nagare, G::Chest, W::Freed, "stag-crossing", "Won at dice by the captain of Stag Crossing, Cedar Vale", 0.f, 0.f, 0.f, 0},
 		// The shinobi, where only a climber or a thief gets to. The first piece stands by the first street.
 		{S::Sumikage, G::Head, W::Shrine, "Among crates on the flat-roofed hall", "At the hidden shrine on the flat-roofed hall, Crownreach. The Veiled watch it", 0.f, 0.f, 0.f, 0},
-		{S::Sumikage, G::Bracers, W::Box, "", "In an old armor box by the Upper Market Shrine, Crownreach", 7.5f, -101.f, 200.f, 0},
+		{S::Sumikage, G::Bracers, W::Box, "", "In an old armor box by the Upper Market Shrine, Crownreach", 10.5f, -103.f, 200.f, 0},
 		{S::Sumikage, G::Boots, W::Shrine, "At the very top of the bell tower", "At the hidden shrine on top of the bell tower, Crownreach", 0.f, 0.f, 0.f, 0},
 		{S::Sumikage, G::Chest, W::Chest, "lantern-quay", "Strongbox of Lantern Quay, Crownreach", 0.f, 0.f, 0.f, 0},
 		// The master: hidden places along the harbor.

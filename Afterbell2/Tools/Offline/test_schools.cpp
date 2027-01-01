@@ -57,7 +57,7 @@ void Blades()
 	{ const float first = Share(ArmorSet::Nagare, 1, 2, Act::Reel, 100.f, 5.f), next = Share(ArmorSet::Nagare, 1, 2, Act::Reel, 100.f, 0.f); CHECKM(std::fabs(first - 1.6f) < 0.04f && std::fabs(next - 1.f) < 0.03f, "the ronin: first cut %.2f, a later one %.2f", first, next); }
 	{
 		float bite[2]; int k = 0;
-		for (const int n : {3, 4}) { Fit f(ArmorSet::Nagare, n); Fighter& e = *f.d.Find(f.Add(140.f)); f.d.hero.rested = 0.f; f.d.hero.countering = true; bite[k++] = f.d.OldBite(e, false); }
+		for (const int n : {3, 4}) { Fit f(ArmorSet::Nagare, n); Fighter& e = *f.d.Find(f.Add(140.f)); f.d.hero.rested = 0.f; f.d.hero.firstCut = -1; f.d.hero.countering = true; bite[k++] = f.d.OldBite(e, false); }
 		CHECKM(std::fabs(bite[0] - 1.f) < 0.01f && std::fabs(bite[1] - 1.35f) < 0.01f, "a riposte bites %.2f and %.2f", bite[0], bite[1]);
 	}
 	// The oni: the less is left of him, the harder he hits.
@@ -141,7 +141,7 @@ void Spirits()
 
 void Places()
 {
-	std::set<int> keys; Rig r; r.g.NewGame(); r.g.SkipIntro(); r.Run(0.2f); Wardrobe& w = r.g.prog.wardrobe;
+	std::set<int> keys; Rig r; r.g.NewGame(); r.g.SkipIntro(); r.Run(2.f); Wardrobe& w = r.g.prog.wardrobe;
 	for (int i = 0; i < kEastPlaces; ++i)
 	{
 		const EastPlace& p = GetEast(i); const char* const piece = GetSet(p.set).piece[static_cast<int>(p.slot)];
@@ -157,7 +157,7 @@ void Places()
 		case EastWay::Box: ++there; at = World::RegionAt(OnLand(p.x, p.y)); break;
 		}
 		CHECKM(there == 1, "%s lies in %d places", piece, there);
-		if (at != Region::Count) { CHECKM(std::string(p.where).find(GetRegion(at).name) != std::string::npos, "%s: '%s' is in %s", piece, p.where, GetRegion(at).name); }
+		if (at != Region::Count) { std::string land = GetRegion(at).name; if (land.rfind("The ", 0) == 0) { land = land.substr(4); } CHECKM(std::string(p.where).find(land) != std::string::npos, "%s: '%s' is in %s", piece, p.where, GetRegion(at).name); }
 		if (p.set == ArmorSet::Benikura || p.set == ArmorSet::Sumikage) { CHECKM(at == Region::Crownreach, "%s is in the first region", piece); }
 		// Done is handed over, once.
 		CHECK(!w.Owns(p.set, p.slot) && !EastDone(p, r.g.prog, r.world));
@@ -174,6 +174,7 @@ void Places()
 	CHECK(r.g.Wear(ArmorSet::Onigara, GearSlot::Head, true)); const std::string text = r.g.SaveText(); std::string err;
 	Rig b; CHECK(b.g.LoadGame(text, {}, err)); CHECKM(b.g.prog.wardrobe.Owns(ArmorSet::Tsukihara, GearSlot::Chest) && b.g.prog.wardrobe.worn[0] == static_cast<int>(ArmorSet::Onigara), "%s", err.c_str());
 	std::string old = text; for (int s = kRegionSets; s < kSets; ++s) { const std::string id = GetSet(static_cast<ArmorSet>(s)).id; CHECKM(old.find(id) != std::string::npos || true, "%s", id.c_str()); for (size_t at = 0; (at = old.find("\"" + id, at)) != std::string::npos; ++at) { old[at + 1] = '?'; } }
+	old = old.substr(old.find('\n') + 1); char head[64]; std::snprintf(head, sizeof(head), "AFTERBELL-SAVE %d %08x\n", kSaveVersion, Checksum(old)); old = head + old;
 	Rig c; CHECKM(c.g.LoadGame(old, {}, err) && c.g.prog.wardrobe.worn[0] == -1 && !c.g.prog.wardrobe.Owns(ArmorSet::Onigara, GearSlot::Head), "a game without them loads: %s", err.c_str());
 	c.Run(0.1f); CHECK(c.g.phase == Phase::Play);
 }

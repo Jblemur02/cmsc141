@@ -85,6 +85,10 @@ void Drape::Step(float dt, const Vec3* edge, const Vec3& wind, const Vec3& out, 
 		}
 		for (int r = 1; r < rows; ++r) { for (int c = 0; c < n; ++c) { Keep(p[at(r, c)], bars, out, floor); } }
 	}
+	// However fast he was: cloth does not stretch. What lags behind is drawn after its chain.
+	const auto reel = [&](int r, int c, float slack) { Vec3& q = p[at(r, c)]; const Vec3 o = q - p[at(r - 1, c)]; const float l = Len(o), most = link * slack; if (l > most) { const Vec3 m = o * ((most - l) / l); q += m; old[at(r, c)] += m * 0.9f; } };
+	for (int r = 1; r < rows; ++r) { for (int c = 0; c < n; ++c) { reel(r, c, 1.06f); Keep(p[at(r, c)], bars, out, floor); } }
+	for (int r = 1; r < rows; ++r) { for (int c = 0; c < n; ++c) { reel(r, c, 1.18f); } }
 	// No point moves faster than cloth can.
 	for (size_t i = static_cast<size_t>(n); i < p.size(); ++i) { const Vec3 v = p[i] - old[i]; const float l = Len(v), most = 1900.f * dt; if (l > most) { old[i] = p[i] - v * (most / l); } }
 }
