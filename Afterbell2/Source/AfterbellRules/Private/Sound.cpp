@@ -836,6 +836,22 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::Toss: return H("toss", 0.6f);
 	case Ev::Clack: return e.tag == std::string_view("coin") ? H("hit_coin", 0.7f, e.b ? 1.25f : 1.f) : H("clack", 0.9f);
 	case Ev::Alarm: return H("alarm", 1.f);
+	case Ev::Reach:
+		switch (static_cast<ReachCue>(e.a))
+		{
+		case ReachCue::Lined: return H("ready", 0.35f, 1.3f, true);
+		case ReachCue::Buckle: return H("bolt_seat", 0.9f, 1.15f);
+		case ReachCue::Call: return H("gather", 0.7f, 0.8f);
+		case ReachCue::Bell: return H("toll", 0.9f, 1.25f);
+		case ReachCue::Tie: return H("unbind", 0.9f);
+		case ReachCue::Step: return H("dodged", 0.6f, 1.2f, true);
+		case ReachCue::Dive: return H("expose", 0.8f, 1.2f);
+		case ReachCue::Bank: return H("parry", 0.8f, 0.9f);
+		case ReachCue::Lane: return H("stick", 0.8f, 1.5f);
+		case ReachCue::Latch: return H("latch", 1.f);
+		case ReachCue::Crash: return H("break");
+		default: return {};
+		}
 	case Ev::Omen:
 	{
 		// The host hears it a few steps away. How far it really is, is in the voice, and so is a wall between.

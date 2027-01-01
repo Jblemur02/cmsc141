@@ -1603,6 +1603,7 @@ void Game::Tick(float dt, const Pad& pad)
 	duel.freezing = here == Region::WhiteCrown; duel.scorching = here == Region::AshSteps;
 	duel.country = here;
 	MarksReady(pad);
+	ReachReady();
 	duel.Step(dt, hi);
 	world->MuteLoose(kWallKey, kWallKey + 9, false);
 	if (stride.braced) { duel.hero.push = duel.hero.push * 0.2f; }
@@ -1626,6 +1627,7 @@ void Game::Tick(float dt, const Pad& pad)
 		Bosses();
 		ArmsWork(dt);
 		MarksTick(dt);
+		ReachTick(dt);
 		Trials(dt);
 		Twists();
 		Story(dt);

@@ -79,6 +79,7 @@ void Game::MarksReset()
 	for (size_t i = 0; i < world->works.size(); ++i) { int left = 0; marks.works[i] = MarksLeft(world->works[i].id, left) > 0 && left == 0 ? 1.f : 0.f; }
 	world->ClearLoose();
 	Solids();
+	ReachReset();
 }
 
 /** How many marks move this, and how many of them are still to do. */

@@ -202,6 +202,7 @@ void Cast::Tick(float dt, const Game& g)
 	}
 
 	Fieldworks(g);
+	Reaches(g);
 	Courses(g);
 	// Props that the duel creates.
 	for (const Prop& p : g.duel.props)

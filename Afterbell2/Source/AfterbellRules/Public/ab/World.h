@@ -145,6 +145,7 @@ public:
 	std::vector<Outpost> outposts;
 	std::vector<WorkMark> marks;              // what the elements work on
 	std::vector<Gatework> works;             // and what that moves
+	std::vector<ReachMark> reachMarks;            // what only a good shot makes use of
 	Arena arenas[kBosses];
 	std::vector<Vec3> bars;               // swing bar tips, for hints
 	std::vector<Vec3> anchors;            // lit bell anchors for Sky Hook
@@ -228,6 +229,7 @@ public:
 	void BuildOutposts();
 	void BuildRanged();                   // who teaches, sells and carries what is fired
 	void BuildMarks();
+	void BuildReach();                    // ReachPlaces.cpp: watch bells, hoists and plates
 	/** Fallen trees, shoals and the rest of the ground that asks for the right mount. */
 	void BuildByways();
 };

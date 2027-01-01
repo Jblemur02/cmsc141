@@ -1426,6 +1426,7 @@ const Recipe& RecipeOf(Piece p)
 		Put(Piece::FareGate, "FareGate", FareGatePiece); Put(Piece::PageLines, "PageLines", PageLinesPiece); Put(Piece::LakeLamp, "LakeLamp", LakeLampPiece); Put(Piece::Causeway, "Causeway", CausewayPiece); Put(Piece::LakeHouse, "LakeHouse", LakeHousePiece);
 		Put(Piece::LensHead, "LensHead", LensHeadPiece); Put(Piece::LightSweep, "LightSweep", LightSweepPiece);
 		AddDeltaPieces(Put);
+		AddReachPieces(Put);
 	}
 	return list[static_cast<int>(p)];
 }

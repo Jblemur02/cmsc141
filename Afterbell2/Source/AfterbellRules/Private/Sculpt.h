@@ -101,6 +101,9 @@ void LightSweepPiece(Builder& b);
 // PiecesDelta.cpp
 void AddDeltaPieces(const std::function<void(Piece, const char*, const std::function<void(Builder&)>&)>& put);
 
+// PiecesReach.cpp
+void AddReachPieces(const std::function<void(Piece, const char*, const std::function<void(Builder&)>&)>& put);
+
 // Fieldworks.cpp
 void MillTowerPiece(Builder& b);
 void MillSailsPiece(Builder& b);

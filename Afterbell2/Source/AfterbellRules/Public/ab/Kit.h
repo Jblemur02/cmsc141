@@ -146,7 +146,9 @@ enum class Piece : uint8_t
 	Lighthouse, LighthouseRuin, SaltMirror, TideHall, TideArcade, CliffWalk, SaltCones, LimeHouse,
 	Terminal, PaperBoats, PaperBarge, Archive, ArchiveTower, FareGate, PageLines, LakeLamp, Causeway, LakeHouse,
 	// The lens that turns on the coast tower, and what it throws at night.
-	LensHead, LightSweep, Count
+	LensHead, LightSweep,
+	// For a good shot: a hanging load and the plate that turns an arrow into a locker. PiecesReach.cpp.
+	Hoist, HoistLoad, LoadSpill, BankPlate, Locker, LockerOpen, Count
 };
 constexpr int kPieces = static_cast<int>(Piece::Count);
 struct KitMesh

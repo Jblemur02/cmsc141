@@ -1,6 +1,7 @@
 #pragma once
 #include "ab/Gear.h"
 #include "ab/Ranged.h"
+#include "ab/Reach.h"
 #include "ab/Arsenal.h"
 #include "ab/DuelReed.h"
 #include "ab/SignState.h"
@@ -64,7 +65,8 @@ enum class Ev : uint8_t
 	Sign,                            // a weapon's own art: a is the weapon, b a Beat, see SignState.h
 	PerfectDodge, Tumble, Answer,    // slipped at the last moment (at the place he left), a roll (b: how many before it), and the hit that pays it back
 	Riposte,                         // the answer to a parry has landed: a is the foe, b 1 when it died of it, v what it took
-	Glint                            // a weapon flashes shortly before its blow. b 1: this one cannot be turned. v: seconds until it lands
+	Glint,                           // a weapon flashes shortly before its blow. b 1: this one cannot be turned. v: seconds until it lands
+	Reach                            // an ability of that path has done something: a is a ReachCue, b whom or what it met
 };
 struct Event
 {
@@ -147,6 +149,7 @@ struct Fighter
 	bool spared = false;             // has looked away once already
 	float away = 0.f;                // seconds it still looks elsewhere
 	float trod = 0.f;                // seconds until a horse can knock it down again
+	float strap = 0.f;               // seconds until the buckle of its shield can be shot loose again
 	uint32_t glintOf = 0, glints = 0; // the attack whose blows have flashed, and which of them
 	const char* Name() const { return title ? title : IsBoss() ? GetBoss(boss).name : GetFoe(kind).name; }
 };
@@ -177,6 +180,10 @@ struct Shot
 	float mend = 0.f;                // guard given back by a prime hit
 	int gain = 0;                    // charges given by a prime kill
 	uint32_t mark = 0;               // free for the signature
+	bool charged = false;            // a full pull, or a steady aim with what has no string
+	bool arched = false, banked = false, lane = false;   // thrown over cover, turned by a plate, already passed somebody who stood open
+	bool back = false, along = false;   // called back, and still on the way it came
+	Vec3 origin, touch;              // where it was loosed, and where its line met the last body
 };
 /** An arrow in a wall or a body, waiting to be pulled out. */
 struct Stuck
@@ -190,6 +197,8 @@ struct Stuck
 	float yaw = 0.f;                 // its bearing, against the body's
 	float reach = 130.f, t = 0.f;
 	bool quiet = false;              // from a hit that nobody heard
+	bool missed = false;             // it hit no one, and flew from `origin`
+	Vec3 origin;
 };
 /** Something that can be heard for one moment. */
 struct Noise { Vec3 pos; float reach = 900.f; bool lure = false, shot = false; };
@@ -430,6 +439,8 @@ public:
 	float assist = 0.f;              // 0..1, from the options
 	bool shotsOnly = false;          // a trial in which blades pass through
 	std::vector<Vec3> hung;          // what a course has hung up to be shot at. They only tell the eye how far away it looks
+	std::vector<ReachSpot> spots;    // bells, ties, plates and latches near him. The host fills it, see Reach.h
+	std::vector<ReachHit> spotHits;  // the ones he has hit. The host takes them out
 	SignMemory memory[kWeapons];     // what each signature remembers, see SignCall.h
 	std::vector<GroundMark> marks;   // and what they have left on the ground
 	IWorldThings* things = nullptr;  // answers for cranks, skiffs and flames. Nobody has to
@@ -539,7 +550,8 @@ private:
 	friend struct MeleeCall;
 	friend struct SignRun;           // SignRun.h: when it is asked
 	friend struct FarShot;           // RangedBoss.h: what flies, against all of them
-	struct Contact { int foe = -1; bool wall = false, passed = false; Vec3 pos, normal{0.f, 0.f, 1.f}; };
+	friend struct ReachRun;          // ReachRun.h: the path of Reach
+	struct Contact { int foe = -1; bool wall = false, passed = false, banked = false; Vec3 pos, normal{0.f, 0.f, 1.f}; };
 	void RangedPress(float dt, HeroInput& in);
 	void AimTick(float dt, const HeroInput& in);
 	void DrawRanged(bool on);

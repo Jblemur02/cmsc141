@@ -1,5 +1,6 @@
 // Bows, crossbows, muskets and everything thrown: the pull, the aim, the reload, the flight and what is left in the wall.
 #include "RangedBoss.h"
+#include "ReachRun.h"
 #include "ab/ArmSheet.h"
 
 namespace ab
@@ -91,7 +92,7 @@ void Duel::RangedPress(float dt, HeroInput& in)
 	const RangedDef& d = GetRanged(w);
 	const bool up = hero.act == Act::Aim, loading = hero.act == Act::Reload;
 	if (d.style == Style::None) { if (a.raise > 0.f || a.pressed) { RangedRest(); a.pressed = false; } return; }
-	if (!up && !loading) { a.pull = a.full = 0.f; a.ring = a.tap = false; if (!(a.rolled && a.sinceRoll < 0.8f)) { a.raise = std::max(0.f, a.raise - dt * 6.f); a.steady = 0.f; } }
+	if (!up && !loading) { a.pull = a.full = a.held = 0.f; a.ring = a.tap = false; if (!(a.rolled && a.sinceRoll < 0.8f)) { a.raise = std::max(0.f, a.raise - dt * 6.f); a.steady = 0.f; } }
 	RangedCall c{*this, in, d, w};
 	const RangedSign& sign = Sign(w);
 
@@ -145,7 +146,7 @@ void Duel::StartReload(const HeroInput& in)
 	const RangedDef& d = GetRanged(w);
 	const uint8_t left = quiver->undone[static_cast<int>(w)];
 	if (d.style == Style::Sling) { hero.aim.load = 0.f; hero.aim.span = 0.9f; }     // another kind of stone from the bag
-	else if (d.stages == 0 || left == 0) { return; }
+	else if (d.stages == 0 || left == 0) { ReachRun::CallBack(*this); return; }
 	else if (quiver->Of(d.ammo) < 1) { Emit(Ev::Dry, hero.pos + Vec3(0.f, 0.f, 120.f), {}, static_cast<int>(w), 1, 0.f, "empty"); return; }
 	else if (in.mounted && !d.mounted) { Emit(Ev::Deny, hero.pos, {}, 0, 0, 0.f, "saddle"); return; }
 	HeroEnter(Act::Reload, 1e9f);
@@ -165,6 +166,7 @@ void Duel::RangedDodge(const HeroInput& in, bool side, bool aiming)
 	const bool keep = Sign(w).dodge && Sign(w).dodge(c);
 	a.pull = a.full = a.load = 0.f; a.tap = a.ring = false;
 	a.rolled = keep && aiming;
+	a.stepped = false;
 	if (a.rolled) { a.sinceRoll = 0.f; a.steady = steady; a.ring = ring; }
 	uint8_t& left = quiver->undone[static_cast<int>(w)];
 	if (d.style == Style::Crossbow && left == 0 && !keep)
@@ -242,7 +244,8 @@ Shot Duel::Make(const HeroInput& in, float pull, bool real)
 	s.lure = d.style == Style::Sling && quiver->lure;
 	const float push = Pulls(d.style) ? 0.35f + 0.65f * pull : 1.f;
 	s.damage = d.damage * push * (full ? 1.f + d.steady * a.steady : 1.f);
-	s.guard = d.guard * push;
+	s.guard = RangedGuard(d.guard * push);
+	s.charged = full && !a.hip && (Pulls(d.style) || a.steady >= 0.6f);
 	if (s.prime)
 	{
 		s.damage *= ModValue(ModEffect::FinisherDamage, 1.f);
@@ -253,9 +256,10 @@ Shot Duel::Make(const HeroInput& in, float pull, bool real)
 	const Vec3 muzzle = Muzzle(in), look = Look(in.aimYaw + a.yaw, in.aimPitch + a.pitch);
 	Vec3 to = SightPoint(in, muzzle, true, nullptr);
 	if (Dot(to - muzzle, look) < 60.f) { to = muzzle + look * 400.f; }
-	const float top = d.speed * hero.mods.speed;
-	s.pos = muzzle;
+	const float top = ShotSpeed(d.speed * hero.mods.speed);
+	s.pos = s.origin = muzzle;
 	s.vel = Launch(muzzle, to, top, top * (Pulls(d.style) ? 0.45f + 0.55f * pull : 1.f), d.fall, d.reach);
+	ReachRun::Arc(*this, in, s);
 	if (Sign(w).loose)
 	{
 		RangedCall c{*this, in, d, w};
@@ -305,6 +309,7 @@ void Duel::Loose(const HeroInput& in, float pull)
 	a.recover = d.recover;
 	if (Throws(d.style)) { a.row = a.sinceShot < 0.9f ? std::min(a.row + 1, 3) : 1; a.recover *= 1.f - 0.22f * static_cast<float>(a.row - 1); }
 	a.sinceShot = 0.f; a.pull = a.full = 0.f; a.steady *= 0.25f; a.ring = a.rolled = a.fresh = false;
+	ReachRun::Loosed(*this, in);
 }
 
 /** One slice with the weapon up, or with both hands busy loading it. */
@@ -396,11 +401,12 @@ void Duel::AimTick(float dt, const HeroInput& in)
 
 	// The reticle: wide while she walks or has only just raised it, small once a full pull is held still.
 	const bool set = Pulls(d.style) ? a.pull >= kFull : a.raise >= 1.f;
-	const bool still = pace < 0.1f && !in.airborne;
-	if (set && (still || c.firm)) { a.steady = std::min(1.f, a.steady + dt / std::max(d.settle * c.settle, 0.02f)); }
+	const bool still = pace < 0.1f && !in.airborne, lined = ReachRun::Lined(*this, dt, in);
+	if (set && lined) { a.steady = std::max(a.steady, kLined); }
+	if (set && (still || c.firm || lined)) { a.steady = std::min(1.f, a.steady + dt / std::max(d.settle * c.settle, 0.02f)); }
 	else if (!still && !c.firm) { a.steady = std::max(0.f, a.steady - dt * 1.8f); }
 	if (Pulls(d.style) && a.full > 4.f) { a.steady = std::min(a.steady, Clamp01(1.f - (a.full - 4.f) * 0.5f)); }   // arms tire
-	const float wide = d.sway * hero.mods.sway * c.sway * (1.f + 0.9f * (in.mounted ? 0.f : pace)) * (a.hip ? 2.4f : 1.f) * (in.airborne && !c.firm ? 1.5f : 1.f) * (in.crouched ? 0.8f : 1.f);
+	const float wide = AimSway(d.sway * hero.mods.sway) * c.sway * (1.f + 0.9f * (in.mounted || lined ? 0.f : pace)) * (a.hip ? 2.4f : 1.f) * (in.airborne && !c.firm ? 1.5f : 1.f) * (in.crouched ? 0.8f : 1.f);
 	const float spread = wide * (1.f - 0.86f * a.steady);
 	a.spread = c.snap ? std::min(a.spread, spread) : Damp(a.spread, spread, a.spread <= 0.f ? 1e3f : 9.f, dt);
 	a.wave += dt;
@@ -416,6 +422,7 @@ bool Duel::Advance(Shot& s, float dt, Contact& c, bool seenOnly) const
 	s.vel.z -= s.fall * dt;
 	const Vec3 dir = Norm(b - a);
 	RayHit h = probe ? probe->Ray(a, b) : RayHit();
+	if (ReachRun::Bounce(*this, s, a, b, h, c.pos, c.normal)) { c.banked = true; return false; }
 	if (h.hit && s.through > 0)
 	{
 		// A screen, a door leaf or a curtain has a back as well. A wall is thicker than her arrow is long.
@@ -437,7 +444,7 @@ bool Duel::Advance(Shot& s, float dt, Contact& c, bool seenOnly) const
 		Vec3 c1, c2;
 		if (SegSeg(a, b, f.pos + Vec3(0.f, 0.f, f.radius * 0.5f), f.pos + Vec3(0.f, 0.f, std::max(f.height - f.radius * 0.5f, f.radius)), c1, c2) > s.radius + f.radius) { continue; }
 		const float at = Dist(a, c1);
-		if (at < first) { first = at; c.foe = f.id; c.pos = Mix(c1, c2, 0.35f); }
+		if (at < first) { first = at; c.foe = f.id; c.pos = Mix(c1, c2, 0.35f); s.touch = c1; }
 	}
 	if (c.foe >= 0) { s.flown += first; s.pos = c.pos; c.normal = -dir; return true; }
 	s.flown += Dist(a, b);
@@ -474,7 +481,7 @@ Duel::Verdict Duel::Judge(const Shot& s, const Fighter& f) const
 	if (f.kind == Foe::Copy) { if (const Fighter* b = Find(boss.fighter)) { return Judge(s, *b); } }
 	if (f.kind == Foe::Singer) { if (!boss.Active() || boss.order[boss.breath % 4] != f.mvIndex || f.act != Act::Charge) { v.fate = Fate::Turned; v.why = "Out of turn"; } return v; }
 	const RangedDef& d = GetRanged(s.arm);
-	const bool front = std::fabs(Wrap180(DirYaw(Flat(-s.vel)) - f.yaw)) < 70.f && f.bare <= 0.f, open = f.Open(), fresh = Unaware(f);
+	const bool buckle = ReachRun::Buckle(*this, s, f), front = std::fabs(Wrap180(DirYaw(Flat(-s.vel)) - f.yaw)) < 70.f && f.bare <= 0.f && !buckle, open = f.Open(), fresh = Unaware(f);
 	const bool plate = f.kind == Foe::Bulwark && front && !s.heavy && !open;
 	float ward = 1.f, hold = 1.f;
 	bool opens = false;
@@ -498,7 +505,7 @@ Duel::Verdict Duel::Judge(const Shot& s, const Fighter& f) const
 	const float every = ward * (1.f - 0.04f * static_cast<float>(hero.fear)) * (f.split > 0.f ? 1.2f : 1.f) * (open ? 1.4f : 1.f);
 	v.damage = s.damage * v.scale * every * (s.echo ? Mul(Stat::EchoDamage) : Mul(s.heavy ? Stat::HeavyDamage : Stat::LightDamage)) * (f.act == Act::Reload ? kReloadHurt : 1.f) * (gear ? gear->Bite(s.arm) : 1.f) + more * every;
 	v.share = Clamp01(v.damage / std::max(f.hp, 1.f));
-	if (fresh && !plate && !f.elite && !f.giant && !s.echo && d.quiet > 0.f && s.pull >= 0.8f && s.flown <= d.quiet) { v.fate = Fate::Quiet; v.damage = f.hp; v.share = 1.f; return v; }
+	if (fresh && !plate && !buckle && !f.elite && !f.giant && !s.echo && d.quiet > 0.f && s.pull >= 0.8f && s.flown <= d.quiet) { v.fate = Fate::Quiet; v.damage = f.hp; v.share = 1.f; return v; }
 	if (fresh && f.elite && d.quiet > 0.f) { v.why = "Too strong for a quiet hit"; }
 	if (f.kind == Foe::Dummy) { v.fate = Fate::Hit; return v; }
 	if (v.damage >= f.hp) { v.fate = Fate::Kill; }
@@ -526,14 +533,14 @@ void Duel::Foresee(const HeroInput& in)
 	Contact c;
 	// A disc turns round at the end of its reach. Everything else flies on and drops.
 	const bool disc = d.style == Style::Chakram;
-	for (int i = 0; i < 80 && s.flown < d.reach * (disc ? 1.f : 1.8f); ++i) { const Vec3 was = s.pos; const bool met = Advance(s, 1.f / 40.f, c, true); if (!s.lure && FarShot::Shows(*this, s, was, foresight)) { return; } if (met) { break; } }
+	for (int i = 0; i < 80 && s.flown < d.reach * (disc ? 1.f : 1.8f); ++i) { const Vec3 was = s.pos; const bool met = Advance(s, 1.f / 40.f, c, true); if (ReachRun::Shows(*this, s, was, foresight)) { return; } if (!s.lure && FarShot::Shows(*this, s, was, foresight)) { return; } if (met) { break; } }
 	if (const Fighter* f = disc ? Find(c.foe) : nullptr) { if (s.flown > d.reach + s.radius + f->radius) { c.foe = -1; } }
 	foresight.land = s.pos;
 	if (const Fighter* f = Find(c.foe))
 	{
 		const Verdict v = Judge(s, *f);
 		foresight.fate = v.fate; foresight.foe = c.foe; foresight.why = v.why;
-		foresight.share = v.share;
+		foresight.share = v.share; foresight.hint = ReachRun::Hint(*this, s, *f);
 	}
 	else if (s.lure) { foresight.fate = Fate::Lure; }
 	else if (over >= 0) { foresight.fate = c.wall ? Fate::Cover : Fate::Far; if (d.fall > 1.f && s.flown > d.reach) { foresight.fate = Fate::Far; } }
@@ -574,7 +581,7 @@ void Duel::Kindle(const Shot& s, Fighter* f, const Vec3& at)
 void Duel::Leave(const Shot& s, const Vec3& at, const Vec3& dir, Fighter* f, bool quiet, float reach)
 {
 	Stuck k;
-	k.id = nextId++; k.ammo = s.ammo; k.arm = s.arm; k.pos = at; k.dir = dir; k.reach = reach; k.quiet = quiet;
+	k.id = nextId++; k.ammo = s.ammo; k.arm = s.arm; k.pos = at; k.dir = dir; k.reach = reach; k.quiet = quiet; k.missed = !f; k.origin = s.origin;
 	if (f)
 	{
 		k.foe = f->id;
@@ -593,8 +600,10 @@ void Duel::ShotLands(Shot& s, Fighter& f, const Contact& c)
 	const Verdict v = Judge(s, f);
 	const bool strong = f.elite || f.IsBoss(), windup = f.act == Act::Attack && f.mv && f.t < f.mv->FirstHit(), opened = f.Open(), aware = f.aware, post = f.kind == Foe::Dummy;
 	const bool infused = s.infused, quiet = v.fate == Fate::Quiet, plate = f.kind == Foe::Bulwark && v.why[0] == 'P';
+	const bool dived = ReachRun::Diving(f);
 	bool landed = true;
 	s.landed = true;
+	ReachRun::Unbuckle(*this, s, f);
 	striking = s.arm; landing = s.id;
 	if (quiet)
 	{
@@ -615,6 +624,7 @@ void Duel::ShotLands(Shot& s, Fighter& f, const Contact& c)
 		if (d.style == Style::Sling && !plate) { Shock(f, 0.9f, 12.f); }
 	}
 	const bool killed = !f.Alive();
+	if (landed) { ReachRun::Ground(*this, s, f, dived); ReachRun::Pass(*this, s, f, opened); }
 	if (infused) { Kindle(s, &f, c.pos); s.infused = false; }
 	if (!s.echo && !post)
 	{
@@ -625,7 +635,7 @@ void Duel::ShotLands(Shot& s, Fighter& f, const Contact& c)
 		if (landed && s.pull >= kFull && PlainTrial(s.arm)) { TrialMark(s.arm, ++fullRow); }
 	}
 	float reach = 130.f;
-	if (Sign(s.arm).impact)
+	if (Sign(s.arm).impact && !s.back)
 	{
 		const HeroInput none;
 		RangedCall call{*this, none, d, s.arm};
@@ -659,16 +669,19 @@ void Duel::FlyShot(Shot& s, float dt)
 	if (s.home)
 	{
 		// Back to the hand that threw it.
-		const Vec3 to = hero.pos + Vec3(0.f, 0.f, 125.f) - s.pos;
-		if (Len(to) < 60.f + d.speed * dt) { s.life = 0.f; hero.aim.away = std::min(hero.aim.away, 0.02f); Emit(Ev::Pick, s.pos, {}, static_cast<int>(Ammo::None), 0, 0.f, "caught"); return; }
+		const float most = ShotSpeed(d.speed * hero.mods.speed);
+		const Vec3 to = ReachRun::Way(*this, s) - s.pos;
+		if (!s.along && (Len(to) < 60.f + most * dt || (s.back && s.life < 0.1f))) { s.life = 0.f; hero.aim.away = std::min(hero.aim.away, 0.02f); ReachRun::Caught(*this, s); Emit(Ev::Pick, s.pos, {}, static_cast<int>(s.ammo), 0, 0.f, "caught"); return; }
 		const float yaw = DirYaw(s.vel), off = Wrap180(DirYaw(to) - yaw);
-		s.vel = Look(yaw + Clamp(off, -2000.f * dt, 2000.f * dt), std::fabs(off) > 60.f ? 0.f : std::atan2(to.z, Len2D(to)) / kDeg) * std::min(d.speed, Len(s.vel) + (std::fabs(off) < 40.f ? 5200.f : 0.f) * dt);
+		s.vel = Look(yaw + Clamp(off, -2000.f * dt, 2000.f * dt), std::fabs(off) > 60.f ? 0.f : std::atan2(to.z, Len2D(to)) / kDeg) * std::min(most, Len(s.vel) + (std::fabs(off) < 40.f ? 5200.f : 0.f) * dt);
 	}
-	else if (disc) { s.vel = Norm(s.vel) * (d.speed * (1.f - 0.65f * Smooth(0.6f, 1.f, s.flown / d.reach))); }     // it hangs before it turns
+	else if (disc && !s.arched) { s.vel = Norm(s.vel) * (ShotSpeed(d.speed * hero.mods.speed) * (1.f - 0.65f * Smooth(0.6f, 1.f, s.flown / d.reach))); }     // it hangs before it turns
 	Contact c;
 	const Vec3 from = s.pos;
 	const bool met = Advance(s, dt, c, false);
 	if (!s.lure && FarShot::Meets(*this, s, from)) { return; }     // something of the arena stood nearer
+	if (ReachRun::Meets(*this, s, from)) { return; }
+	if (c.banked) { Emit(Ev::Reach, c.pos, c.normal, static_cast<int>(ReachCue::Bank)); }
 	if (met)
 	{
 		if (c.foe >= 0 && !s.lure) { ShotLands(s, *Find(c.foe), c); return; }
@@ -685,7 +698,7 @@ void Duel::FlyShot(Shot& s, float dt)
 			Emit(Ev::Stick, c.pos, c.normal, static_cast<int>(s.ammo), GetAmmo(s.ammo).recover && !s.infused && !s.echo ? 0 : 3, 0.f);
 			const bool spentFire = s.infused;
 			if (s.infused) { Kindle(s, nullptr, c.pos); s.infused = false; }
-			if (disc && !s.home) { s.home = true; s.last = -1; s.serial = nextSerial++; s.pierce = 9; s.pos = c.pos + c.normal * 8.f; s.vel = c.normal * d.speed; }
+			if (disc && !s.home) { s.home = true; s.last = -1; s.serial = nextSerial++; s.pierce = 9; s.fall = 0.f; s.pos = c.pos + c.normal * 8.f; s.vel = c.normal * d.speed; }
 			else
 			{
 				s.life = 0.f;
@@ -693,7 +706,7 @@ void Duel::FlyShot(Shot& s, float dt)
 				if (!s.echo && !spentFire && (disc || GetAmmo(s.ammo).recover) && !FarShot::Owed(*this, s)) { Leave(s, c.pos - Norm(s.vel) * (disc ? 6.f : 0.f), Norm(s.vel), nullptr, false, 130.f); }
 			}
 		}
-		if (Sign(s.arm).impact)
+		if (Sign(s.arm).impact && !s.back)
 		{
 			const HeroInput none;
 			RangedCall call{*this, none, d, s.arm};
@@ -704,7 +717,7 @@ void Duel::FlyShot(Shot& s, float dt)
 		return;
 	}
 	if (c.passed) { Emit(Ev::Stick, c.pos, c.normal, static_cast<int>(s.ammo), 2, 0.f); }
-	if (disc && !s.home && s.flown > d.reach) { s.home = true; s.last = -1; s.serial = nextSerial++; s.pierce = 9; }
+	if (disc && !s.home && s.flown > d.reach) { s.home = true; s.last = -1; s.serial = nextSerial++; s.pierce = 9; s.fall = 0.f; }
 }
 
 /** Arrows in fallen bodies and in walls come back to whoever walks past them. */
