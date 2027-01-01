@@ -31,6 +31,11 @@ struct Body
 	float left = 1e9f;               // seconds a ghost still lives
 	Vec3 last;
 	Move ghost;
+	/** Takes over what shows on Ren. His ghosts and decoys wear the same as he does. */
+	void Clothe(const Wardrobe& k)
+	{
+		for (int i = 0; i < kGearSlots; ++i) { dress[i] = static_cast<int8_t>(k.Shown(static_cast<GearSlot>(i))); fitting[i] = static_cast<int8_t>(k.worn[i] < 0 ? 0 : Wardrobe::Fittings(k.rank[k.worn[i]][i])); }
+	}
 };
 /** One rigid model that the rules create or move at run time. */
 struct Model

@@ -40,6 +40,7 @@ void Cast::Ghost(const Game& g, const Event& e)
 		const Weapon w = g.duel.hero.Current();
 		b.pose = PoseOf(g.duel.hero, g.stride);
 		b.ghost = GetWeapon(w).light[2];
+		b.Clothe(g.prog.wardrobe);
 	}
 	if (foe && f->mv) { b.ghost = *f->mv; }
 	b.pose.pos = e.pos; b.pose.yaw = Len2D(e.dir) > 0.01f ? DirYaw(e.dir) : b.pose.yaw; b.pose.vel = {};
@@ -98,8 +99,7 @@ void Cast::Tick(float dt, const Game& g)
 		b.pose.horse = under; b.pose.loaded = g.load >= 0; b.pose.bears = !g.quests.hands.empty();
 		b.main = b.pose.main; b.off = b.pose.off; b.awake = g.duel.hero.awake;
 		b.halo = g.duel.hero.Awake(Weapon::TollGlaive);
-		const Wardrobe& k = g.prog.wardrobe;
-		for (int i = 0; i < kGearSlots; ++i) { b.dress[i] = static_cast<int8_t>(k.Shown(static_cast<GearSlot>(i))); b.fitting[i] = static_cast<int8_t>(k.worn[i] < 0 ? 0 : Wardrobe::Fittings(k.rank[k.worn[i]][i])); }
+		b.Clothe(g.prog.wardrobe);
 		b.pose.vel = g.stride.vel + g.duel.hero.vel;
 	}
 
@@ -222,7 +222,7 @@ void Cast::Tick(float dt, const Game& g)
 		{
 			Body& b = Take(kGhostKey - 1 - p.id, Look::Ren);
 			if (b.fresh) { b.pose = PoseOf(g.duel.hero, g.stride); b.pose.act = Act::Free; b.pose.move = nullptr; b.pose.gait = Gait::Ground; b.pose.grounded = true; b.pose.vel = {}; }
-			b.pose.pos = p.pos; b.main = b.pose.main; b.off = b.pose.off;
+			b.pose.pos = p.pos; b.main = b.pose.main; b.off = b.pose.off; b.Clothe(g.prog.wardrobe);
 			b.veil = Veil::Echo; b.shadow = false; b.fade = 0.55f * Clamp01(p.life * 3.f);
 			break;
 		}

@@ -66,6 +66,8 @@ private:
 		float Fade = -1.f;
 		bool bHalo = false, bShadow = true, bSeen = false;
 		UAbBodyMesh* Skin = nullptr;              // the modelled body, if this look has one
+		UAbBodyMesh* Worn[4] = {};                // what it wears on head, arms, feet and chest
+		int8 Dress[4] = {-1, -1, -1, -1}, Fitting[4] = {};
 		TArray<UStaticMeshComponent*> Parts;      // one per joint, then main hand, off hand, halo
 	};
 	struct FProp { int32 Key = 0, Mesh = -1; bool bGear = false, bSeen = false; uint8 Veil = 255; UStaticMeshComponent* Shape = nullptr; };

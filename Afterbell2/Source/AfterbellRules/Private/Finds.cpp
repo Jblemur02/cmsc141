@@ -163,13 +163,13 @@ void Wardrobe::Overflow()
 int Wardrobe::Shown(GearSlot g) const
 {
 	const int i = static_cast<int>(g);
-	if (worn[i] < 0) { return -1; }
+	if (worn[i] < 0 || look[i] == kOwnClothes) { return -1; }
 	return look[i] >= 0 && Owns(static_cast<ArmorSet>(look[i]), g) ? look[i] : worn[i];
 }
 bool Wardrobe::Pretend(GearSlot g, int set)
 {
 	if (set >= kSets || (set >= 0 && !Owns(static_cast<ArmorSet>(set), g))) { return false; }
-	look[static_cast<int>(g)] = static_cast<int8_t>(set < 0 ? -1 : set);
+	look[static_cast<int>(g)] = static_cast<int8_t>(set < 0 && set != kOwnClothes ? -1 : set);
 	return true;
 }
 Tally Wardrobe::Sum(Weapon hand) const
@@ -227,7 +227,7 @@ void Wardrobe::Settle(const bool mine[kWeapons])
 	// How much there is room for depends on the saddle, so this waits until it hangs. Only a damaged file has more.
 	for (size_t i = finds.size(); i-- > 0 && !Fits();) { if (!Hanging(finds[i].id)) { finds.erase(finds.begin() + static_cast<std::ptrdiff_t>(i)); } }
 	for (size_t i = 0; i < finds.size() && Stashed() > kStash; ++i) { finds[i].stashed = false; }
-	for (int g = 0; g < kGearSlots; ++g) { if (look[g] >= kSets || (look[g] >= 0 && !Owns(static_cast<ArmorSet>(look[g]), static_cast<GearSlot>(g)))) { look[g] = -1; } }
+	for (int g = 0; g < kGearSlots; ++g) { if (look[g] >= kSets || look[g] < kOwnClothes || (look[g] >= 0 && !Owns(static_cast<ArmorSet>(look[g]), static_cast<GearSlot>(g)))) { look[g] = -1; } }
 	Overflow();
 }
 } // namespace ab

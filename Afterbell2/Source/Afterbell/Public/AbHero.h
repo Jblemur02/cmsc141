@@ -55,5 +55,5 @@ public:
 	static float Aspect(const APlayerController* Controller);
 
 private:
-	bool bWasTitle = true;
+	bool bWasTitle = true, bWasMirror = false;
 };

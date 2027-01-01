@@ -162,7 +162,19 @@ void Looks()
 	t.Gear(); t.Press("Night Heron coat +6"); t.Press("Look"); const Tally was = k.Sum(Weapon::Refrain);
 	t.Press("Like Kilnplate cuirass"); CHECKM(seen()->dress[3] == static_cast<int>(ArmorSet::Kilnplate) && k.worn[3] == static_cast<int>(ArmorSet::NightHeron), "shows %d", seen()->dress[3]);
 	const Tally now = k.Sum(Weapon::Refrain); CHECK(std::fabs(now.protection - was.protection) < 1e-6f && std::fabs(now.push - was.push) < 1e-6f && std::fabs(now.noise - was.noise) < 1e-6f);
+	t.Press("His own clothes"); CHECKM(seen()->dress[3] == -1 && k.look[3] == Wardrobe::kOwnClothes && k.worn[3] == static_cast<int>(ArmorSet::NightHeron), "shows %d", seen()->dress[3]);
+	const Tally bare = k.Sum(Weapon::Refrain); CHECK(std::fabs(bare.protection - was.protection) < 1e-6f);
 	t.Press("Its own look"); CHECK(seen()->dress[3] == static_cast<int>(ArmorSet::NightHeron));
+	// The camera comes to the window, and he stands in it. At the town gate nothing is in its way.
+	Vec3 eye; float yaw = 0.f, pitch = 0.f, fov = 0.f;
+	CHECK(t.s.Mirror(t.g, eye, yaw, pitch, fov));
+	Lens had = t.g.lens; t.g.lens.eye = eye; t.g.lens.yaw = yaw; t.g.lens.pitch = pitch; t.g.lens.fov = fov;
+	float headX = 0.f, headY = 0.f, footX = 0.f, footY = 0.f;
+	CHECK(t.s.Project(t.g, t.g.stride.pos + Vec3(0.f, 0.f, 184.f), headX, headY) && t.s.Project(t.g, t.g.stride.pos, footX, footY));
+	CHECKM(std::fabs(headX - footX) < 30.f && headX > 950.f && headX < 1210.f && headY > 160.f && headY < 330.f && footY > 850.f && footY < 995.f, "head at %.0f %.0f, feet at %.0f %.0f", static_cast<double>(headX), static_cast<double>(headY), static_cast<double>(footX), static_cast<double>(footY));
+	t.g.lens = had;
+	t.s.Home(Page::System); t.Idle(); CHECK(!t.s.Mirror(t.g, eye, yaw, pitch, fov));
+	t.s.Home(Page::None); t.Idle(); CHECK(!t.s.Mirror(t.g, eye, yaw, pitch, fov));
 }
 
 /** The numbers a comparison promises are the numbers afterwards. */

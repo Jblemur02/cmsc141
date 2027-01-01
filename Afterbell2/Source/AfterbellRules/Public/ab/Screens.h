@@ -51,6 +51,8 @@ public:
 	void Frame(float dt, Game& g, Prefs& p, const UiInput& in, float aspect, const Canvas::Ruler* ruler);
 	/** A slow look over the rooftops while the title is up. */
 	static void TitleView(double seconds, const World& world, Vec3& eye, float& yaw, float& pitch);
+	/** Where the camera stands while the gear page shows him in its window. False when it stays where it is. `fov` is vertical. */
+	bool Mirror(const Game& g, Vec3& eye, float& yaw, float& pitch, float& fov) const;
 	/** Where a world point lands on the page. False when it is behind the camera. */
 	bool Project(const Game& g, const Vec3& p, float& x, float& y) const;
 	/** Square map picture, north up, sRGB bytes with alpha. */
@@ -90,6 +92,8 @@ private:
 	void Panel(float x, float y, float w, float h, float a = 0.92f);
 	void Head(std::string_view title, std::string_view hint = {});
 	void Back0() { canvas.Box(0.f, 0.f, w, 1080.f, {0.035f, 0.055f, 0.062f, 0.93f}); }
+	/** The same, but for a window in it. No width, no window. ScreensMirror.cpp */
+	void Cover(float x, float y, float gw, float gh);
 	bool Tabs();
 	void Hint(std::string_view text);
 	std::string KeyOf(Bind b) const;
@@ -189,6 +193,8 @@ private:
 	float lastShot = 0.f;
 	bool ok = false, click = false, held = false, dragging = false, back = false, typing = false;
 	float dragX = 0.f, dragY = 0.f, dragged = 0.f;
+	float glassX = 0.f, glassY = 0.f, glassW = 0.f, glassH = 0.f;  // the window he is seen through
+	float turned = 0.f, turnedAt = 0.f;  // how far he was turned in it, and when
 	// Cached route for the selected node, and what every node costs from here.
 	int routeFor = -2, routeBosses = -1, turnedFor = -1;
 	std::vector<uint8_t> routeOwned;

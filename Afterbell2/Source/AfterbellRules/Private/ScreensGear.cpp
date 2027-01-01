@@ -169,13 +169,16 @@ float Screens::PerkRows(float x, float y, float most, float end, const Traits& t
 // --- Gear -----------------------------------------------------------------------------------------------------------
 void Screens::GearPage(Game& g)
 {
-	Back0();
+	// A wide page has room for him beside everything else. On a narrow one he takes the place of the list while his looks are chosen.
+	const bool wide = w >= 1800.f, seen = wide || (gearMode == 2 && pick < kGearSlots);
+	const float glass = wide ? 312.f : 0.f, all = w - 228.f - (wide ? glass + 24.f : 0.f), aw = std::min(424.f, all * (wide ? 0.28f : 0.25f)), bw = std::min(440.f, all * 0.27f);
+	const float x1 = 90.f + aw + 24.f, x2 = x1 + bw + 24.f + (wide ? glass + 24.f : 0.f);
+	Cover(wide ? x1 + bw + 24.f : x1, kListTop, !seen ? 0.f : wide ? glass : bw, 850.f);
 	if (Tabs()) { return; }
 	Wardrobe& k = g.prog.wardrobe;
 	canvas.Text(90.f, 106.f, 23.f, Num(k.silver) + " silver     " + Num(k.salvage) + " salvage     " + Num(k.ingots) + (k.ingots == 1 ? " ingot     " : " ingots     ") + Num(k.seals) + (k.seals == 1 ? " seal" : " seals"), kBronze, Align::Left, Face::Bold);
 	canvas.Text(w - 90.f, 106.f, 23.f, "Bag " + Num(k.Carried()) + " of " + Num(k.BagRoom()) + (g.AtSmith() ? "     Smith at hand" : ""), kDim, Align::Right);
 
-	const float all = w - 228.f, aw = std::min(424.f, all * 0.25f), bw = std::min(440.f, all * 0.27f), x1 = 90.f + aw + 24.f, x2 = x1 + bw + 24.f;
 	// Coming back into a column returns to what was chosen there, not to whatever lies level with the button that was left.
 	const int side = GearSide();
 	if (navX != 0 && side != gearSide && side == 0) { focus = 100 + pick; }
@@ -261,8 +264,9 @@ void Screens::GearPage(Game& g)
 	if (!there) { gearItem = n ? list[0].key : -1; for (const Entry& e : list) { if (e.key == worn) { gearItem = worn; } } }
 	if (into) { for (int i = 0; i < n; ++i) { if (list[static_cast<size_t>(i)].key == gearItem) { focus = 1000 + i; } } }
 	gearSide = GearSide();
-	Roll_(0, 1000, n, shown, x1, kListTop, bw, pitch);
-	for (int i = listTop[0]; i < n && i < listTop[0] + shown; ++i)
+	const bool listed = wide || !seen;
+	if (listed) { Roll_(0, 1000, n, shown, x1, kListTop, bw, pitch); }
+	for (int i = listTop[0]; listed && i < n && i < listTop[0] + shown; ++i)
 	{
 		const Entry& e = list[static_cast<size_t>(i)];
 		const bool go = Slab(1000 + i, x1, kListTop + pitch * static_cast<float>(i - listTop[0]), bw, 51.f, "", e.name, e.side, e.t, gearItem == e.key, false);
@@ -449,11 +453,12 @@ void Screens::GearLook(Game& g, float tx, float y, float tw, float end)
 {
 	Wardrobe& k = g.prog.wardrobe;
 	const GearSlot part = static_cast<GearSlot>(std::clamp(pick, 0, kGearSlots - 1));
-	y += canvas.Para(tx, y, tw, 21.f, "Whatever you wear here can look like any piece you own for the same place. Protection, perks and sets stay those of the piece you wear.", kDim) + 14.f;
+	y += canvas.Para(tx, y, tw, 21.f, "Whatever you wear here can look like any piece you own for the same place, or not show at all. Protection, perks and sets stay those of the piece you wear.", kDim) + 14.f;
 	const float half = (tw - 14.f) * 0.5f;
 	int n = 0;
 	const auto cell = [&](int id, const std::string& name, bool on) { const float cx = tx + (half + 14.f) * static_cast<float>(n % 2), cy = y + 56.f * static_cast<float>(n / 2); ++n; return cy + 50.f <= end && Slab(id, cx, cy, half, 48.f, "", name, on ? "Shown" : "", Rarity::Count, on); };
-	if (cell(340, "Its own look", k.look[pick] < 0)) { g.Pretend(part, -1); }
+	if (cell(340, "Its own look", k.look[pick] == -1)) { g.Pretend(part, -1); }
+	if (cell(360, "His own clothes", k.look[pick] == Wardrobe::kOwnClothes)) { g.Pretend(part, Wardrobe::kOwnClothes); }
 	for (int s = 0; s < kSets; ++s) { if (k.Owns(static_cast<ArmorSet>(s), part) && cell(341 + s, std::string("Like ") + GetSet(static_cast<ArmorSet>(s)).piece[pick], k.look[pick] == s)) { g.Pretend(part, s); } }
 	y += 56.f * static_cast<float>((n + 1) / 2) + 10.f;
 	if (k.worn[pick] < 0 && y + 30.f < end) { canvas.Text(tx, y, 21.f, "Nothing is worn here, so nothing shows.", kDim); }

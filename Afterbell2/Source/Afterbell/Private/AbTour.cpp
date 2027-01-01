@@ -167,6 +167,16 @@ void UAbTour::Plan()
 	Add(TEXT("menu-gear"), 1.5f, Page(ab::Page::Gear));
 	Add(TEXT("menu-options"), 1.5f, Page(ab::Page::Options));
 	Add(TEXT("menu-keys"), 1.5f, Page(ab::Page::Keys));
+	// Every set of armor in the window of the gear page, with all its fittings.
+	for (int32 I = 0; I < ab::kSets; ++I)
+	{
+		Add(*FString::Printf(TEXT("armor-%02d"), I), 3.f, [I](FAbCore& C)
+		{
+			ab::Wardrobe& Own = C.Game.prog.wardrobe;
+			for (int32 P = 0; P < ab::kGearSlots; ++P) { Own.Grant(static_cast<ab::ArmorSet>(I), static_cast<ab::GearSlot>(P)); Own.Wear(static_cast<ab::ArmorSet>(I), static_cast<ab::GearSlot>(P)); Own.rank[I][P] = 10; }
+			C.Screens.Home(ab::Page::Gear);
+		});
+	}
 }
 
 /** The world has streamed in, and in the editor's version of the game no shader or mesh is still being made. */

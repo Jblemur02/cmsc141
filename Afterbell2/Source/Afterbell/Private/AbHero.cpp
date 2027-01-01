@@ -133,7 +133,12 @@ void AAbCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float DeltaTime)
 	FMinimalViewInfo& View = OutVT.POV;
 	const float Shape = Aspect(PCOwner);
 	const bool bTitle = G.phase == ab::Phase::Title;
-	if (bTitle)
+	// On the gear page the camera stands before him, so that he is seen in the window of the page.
+	ab::Vec3 Before;
+	float Turn = 0.f, Tilt = 0.f, Wide = 50.f;
+	const bool bMirror = !bTitle && Host->Core().Screens.Mirror(G, Before, Turn, Tilt, Wide);
+	if (bMirror) { View.Location = AbTo::Vec(Before); View.Rotation = FRotator(Tilt, Turn, 0.f); View.FOV = ab::Lens::Horizontal(Wide, Shape); }
+	else if (bTitle)
 	{
 		ab::Vec3 Eye;
 		float Yaw = 0.f, Pitch = 0.f;
@@ -145,9 +150,9 @@ void AAbCameraManager::UpdateViewTarget(FTViewTarget& OutVT, float DeltaTime)
 		View.Rotation = FRotator(G.lens.pitch + G.lens.ShakePitch() * G.view.shake, G.lens.yaw + G.lens.ShakeYaw() * G.view.shake, G.lens.ShakeRoll() * G.view.shake);
 		View.FOV = ab::Lens::Horizontal(CVarAbFov.GetValueOnGameThread() > 1.f ? CVarAbFov.GetValueOnGameThread() : G.lens.fov, Shape);
 	}
-	if (bTitle != bWasTitle) { SetGameCameraCutThisFrame(); bWasTitle = bTitle; }
+	if (bTitle != bWasTitle || bMirror != bWasMirror) { SetGameCameraCutThisFrame(); bWasTitle = bTitle; bWasMirror = bMirror; }
 	View.bConstrainAspectRatio = false;
 	View.PostProcessBlendWeight = 1.f;
 	View.PostProcessSettings.bOverride_MotionBlurAmount = true;
-	View.PostProcessSettings.MotionBlurAmount = bTitle ? 0.f : G.view.motionBlur * 0.6f;
+	View.PostProcessSettings.MotionBlurAmount = bTitle || bMirror ? 0.f : G.view.motionBlur * 0.6f;
 }
