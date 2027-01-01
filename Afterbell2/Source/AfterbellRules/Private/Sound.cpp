@@ -982,7 +982,7 @@ Heard Footfall(Region r, uint32_t tags, float speed, bool wet, Stuff on, float l
 Score ScoreFor(Region r, bool title, bool bossFight, bool danger, float height)
 {
 	Score s; const std::string land = kLands[static_cast<int>(r) < kScored ? static_cast<int>(r) : 0];
-	s.ambience = FindSound("air_" + land); s.ambienceVolume = Clamp(0.16f + height * 0.00002f, 0.16f, 0.30f);      // the air lies under the steps, not over them
+	s.ambience = FindSound("air_" + land); s.ambienceVolume = Clamp(0.22f + height * 0.00002f, 0.22f, 0.30f);      // the air lies under the steps, not over them
 	s.music = FindSound(title ? std::string("title") : (bossFight ? "boss_" : danger ? "fight_" : "walk_") + land); s.musicVolume = title ? 0.9f : (bossFight ? 0.85f : danger ? 0.7f : 0.5f);
 	return s;
 }

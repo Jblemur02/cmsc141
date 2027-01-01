@@ -5,7 +5,7 @@ Every sound of the game is one asset in the sound book, named by its id in `Sour
 | Where it comes from | What |
 |---|---|
 | `Tools/Sound/recipes.py` | Feet, hooves, blades, blows, elements, tools, doors, pages, bells: layers cut out of real recordings, filtered, given weight and a room. Breath, whistles and the calls of animals: a modelled throat, mouth and lips |
-| `Tools/Sound/loops.py` | The air of each land (rain, wind, surf, water, fire) and all music. The tunes are the game's own, written down by `tool_sounds --notes`; recorded instruments play them |
+| `Tools/Sound/loops.py` | The air of each land and all music. The tunes are the game's own, written down by `tool_sounds --notes`; recorded instruments play them |
 | `Source/AfterbellRules/Private/Sound.cpp` | The list of sounds, the tunes, and a synthesized stand-in for each |
 
 The files the game imports are in `Content/Afterbell/Import/Sounds`. The `sounds` step of `Scripts/Bake.ps1` prefers them over the synthesized ones.
@@ -23,6 +23,12 @@ The same recipe always gives the same file.
 A step is one whole step of somebody who really walked or ran there, with its own heel, toe and floor, and as little as possible done to it. Each of the 16 floors has twelve takes. The game never plays one of the last four again, and changes pitch and loudness a little each time. What lies under the boot decides the floor: wet paving in the capital, tiles on a slope, planks, grass, leaves, snow, a puddle.
 
 `feet_<number>` in `Tools/Sound/Source` holds up to twelve steps of one recording, each at the start of its own 0.7 seconds. They were chosen by ear-model: YAMNet hears "Walk, footsteps" in every floor at the pace of a walk and of a run. The air of the lands lies under the steps and never over them.
+
+## Air
+
+The air of a land is one to three long field recordings (`air_<number>` in `Tools/Sound/Source`, silent where nothing of them is used), hardly filtered. The loop walks through each of them twice, once more to the left and once more to the right, in pieces of changing order that melt into each other over three and a half seconds, and the last piece melts into the first. Rare single sounds (a gull, a bird, a chime, a frog) come from other recordings. The level of each loop is set so that YAMNet still hears "Walk, footsteps" when the steps of that land play over it at game volume.
+
+The rush of a fall (`rush_loop`) and the slide (`slide_loop`) are still made ones.
 
 ## Recordings and their authors
 
@@ -59,6 +65,29 @@ From Freesound, by way of the FSD50K collection (Fonseca and others, 2020):
 | beast_338674 | Veil calls: wolf-growl.wav | newagesoup | CC BY 3.0 | freesound.org/s/338674 |
 | beast_392307 | snort: 20170507_horse.snort.wav | dobroide | CC BY 3.0 | freesound.org/s/392307 |
 | beast_275388 | breath of a mount: Horse Breathing.wav | metaepitome | CC0 | freesound.org/s/275388 |
+| air_231686 | crownreach: rain 2.wav | FenrirFangs | CC0 | freesound.org/s/231686 |
+| air_50061 | crownreach: rain_session_27sec_2007.wav | vibe_crc | CC0 | freesound.org/s/50061 |
+| air_238039 | cedar, ochre: !rm_wind_distortion.wav | raremess | CC0 | freesound.org/s/238039 |
+| air_415286 | cedar: Rural Outdoor Sounds.m4a | TheScarlettWitch89 | CC BY 3.0 | freesound.org/s/415286 |
+| air_427085 | cedar, orchard: Forest Birds singing | Maxyspb | CC0 | freesound.org/s/427085 |
+| air_434196 | cedar: woodpecker.wav | goinon | CC0 | freesound.org/s/434196 |
+| air_323781 | harbor: Opatija Choppy Waves.WAV | freesoundjon01 | CC0 | freesound.org/s/323781 |
+| air_43778 | harbor, stillwater: Lapping Waves and Sea Gulls 1.wav | digifishmusic | CC BY 3.0 | freesound.org/s/43778 |
+| air_322855 | harbor: Seagulls 1.wav | GoodListener | CC BY 3.0 | freesound.org/s/322855 |
+| air_17144 | ash, white, court, basalt: lg wind3.wav | lgarrett | CC BY 3.0 | freesound.org/s/17144 |
+| air_3202 | ash: fire_minidisk (suonho).wav | suonho | CC BY 3.0 | freesound.org/s/3202 |
+| air_333900 | white, mirror: Winter, Windy (Looped) | TheDweebMan | CC BY 3.0 | freesound.org/s/333900 |
+| air_426309 | court: Wind Chimes.wav | MTJohnson | CC0 | freesound.org/s/426309 |
+| air_344679 | delta: Outside Ambiance | dipstick88 | CC0 | freesound.org/s/344679 |
+| air_38574 | delta: Lake Euramoo Frogs.mp3 | digifishmusic | CC BY 3.0 | freesound.org/s/38574 |
+| air_18678 | delta: 20060426.marsh.crikets.day.stereo.02.flac | dobroide | CC BY 3.0 | freesound.org/s/18678 |
+| air_392647 | basalt: Ambience EXT day beach medium waves splash (estoril portugal).flac | corkob | CC0 | freesound.org/s/392647 |
+| air_415971 | orchard: birds in caraguatatuba.WAV | Droeee | CC0 | freesound.org/s/415971 |
+| air_17350 | orchard: 20060326.marshes.beeswarm02.wav | dobroide | CC BY 3.0 | freesound.org/s/17350 |
+| air_268928 | orchard: wind gust garden 150402_0572.wav | klankbeeld | CC BY 3.0 | freesound.org/s/268928 |
+| air_39052 | mirror: summer_beach.aif | Heigh-hoo | CC0 | freesound.org/s/39052 |
+| air_363112 | stillwater: Down by the lake | FractalStudios | CC0 | freesound.org/s/363112 |
+| air_98121 | stillwater: frogs3_300510.mp3 | miastodzwiekow | CC BY 3.0 | freesound.org/s/98121 |
 
 Collected in Minetest Game:
 

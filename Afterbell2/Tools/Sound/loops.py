@@ -98,6 +98,103 @@ def music(id, path, band_, rng):
 # ---- Air ----
 
 class Place:
+    """The air of a place: one or two long recordings made there, walked through in a circle, and now and then a single sound from somewhere else."""
+
+    def __init__(self, seconds, rng):
+        self.n, self.rng = int(seconds * R), rng
+        self.x = np.zeros((self.n, 2))
+
+    def walk(self, x, longest=17.0, over=3.5):
+        """Pieces of the recording in changing order, each melting into the next over seconds, until the circle is closed. No piece follows itself."""
+        o = int(over * R)
+        piece = min(int(longest * R), int(0.72 * len(x)))
+        count = max(3, int(np.ceil(self.n / (piece - o))))
+        step = self.n / count
+        long = int(step) + o
+        up, down = np.sin(np.linspace(0, np.pi / 2, o)), np.cos(np.linspace(0, np.pi / 2, o))
+        room_ = len(x) - long - 1
+        y, last = np.zeros(self.n), -1.0
+        first = at = None
+        for i in range(count):
+            # The third part of the recording that is furthest from the last one and, at the end, from the first.
+            tries = self.rng.uniform(0, 1, 12)
+            far = [min(abs(t - last) if last >= 0 else 1, abs(t - first) if i == count - 1 else 1) for t in tries]
+            at = tries[int(np.argmax(far))]
+            first = at if first is None else first
+            last = at
+            p = x[int(at * room_):int(at * room_) + long].copy()
+            p[:o] *= up; p[-o:] *= down
+            np.add.at(y, (int(i * step) + np.arange(long)) % self.n, p)
+        return y
+
+    def bed(self, name, level, low=60, high=16000, a=0.0, b=None, k=1.0, wide=0.38, even=0.0):
+        """What is always there. Two walks through the same recording, one more to the left, one more to the right. `even` takes the swell out of what was recorded in squalls."""
+        x = rec(name)[int(a * R):int(b * R) if b else None]
+        x = lp(hp(x if k == 1.0 else speed(x, k), low), high, 1)[int(0.1 * R):]
+        if even:
+            slow = np.sqrt(np.maximum(1e-12, signal.fftconvolve(x * x, np.hanning(int(2.5 * R)) / (1.25 * R), "same")))
+            x = x * (slow / np.median(slow)) ** -even
+        l, r = self.walk(x), self.walk(x)
+        m = np.cos(wide), np.sin(wide)
+        both = np.stack([l * m[0] + r * m[1], r * m[0] + l * m[1]], axis=1)
+        self.x += both / np.sqrt((both ** 2).mean()) * db(level)
+        return self
+
+    def now_and_then(self, name, cuts, count, level, far_=0.0, low=200, k=(0.97, 1.03), high=14000):
+        """Single sounds at any moment, left or right, through as much distance as asked. Never two at once."""
+        order = [cuts[i % len(cuts)] for i in range(count)]
+        for i, (a, b) in enumerate(order):
+            s = rec(name)[max(0, int((a - 0.03) * R)):int((b + 0.12) * R)]
+            s = fade(lp(hp(speed(s, self.rng.uniform(*k)), low), high, 1), 0.03)
+            z = int(0.1 * R); s[-z:] *= 0.5 + 0.5 * np.cos(np.pi * np.arange(z) / z)
+            if far_:
+                s = lp(room(s, 1.0 + 1.5 * far_, -8 + 5 * far_, self.rng, 3200), 7500 - 4500 * far_, 1)
+            s = s / max(1e-9, abs(s).max())
+            pan, g = self.rng.uniform(0.15, 0.85), db(level + self.rng.uniform(-5, 0))
+            at = int((i + self.rng.uniform(0.1, 0.75)) / count * self.n)
+            j = (at + np.arange(len(s))) % self.n
+            np.add.at(self.x[:, 0], j, s * g * np.cos(pan * np.pi / 2)); np.add.at(self.x[:, 1], j, s * g * np.sin(pan * np.pi / 2))
+        return self
+
+
+GULLS = [(2.7, 5.8), (6.8, 7.6), (12.3, 14.8), (1.2, 2.5), (17.5, 18.3)]
+BIRDS = [(2.95, 3.7), (13.85, 14.3), (14.75, 16.2), (19.3, 21.9)]
+FROGS = [(0.25, 0.7), (2.25, 3.5), (6.95, 7.9), (9.75, 11.6)]
+CHIMES = [(1.9, 4.5), (4.5, 7.3), (9.4, 14.5)]
+
+
+def ambience(land, rng):
+    """Names are recordings in Source, levels are decibels against the loudest bed."""
+    p = Place(50.0, rng)
+    if land == "crownreach":            # a shower under an awning, big drops on wet paving
+        p.bed("air_231686", 0, 150, b=19).bed("air_50061", -5, 200, 9000, b=15)
+    elif land == "cedar":               # wind in the branches, birds a few trees away, one woodpecker
+        p.bed("air_238039", 0, 110, 6000, even=0.3).bed("air_415286", -3, 150, 9000, 1, 24, even=0.6).now_and_then("air_427085", BIRDS, 6, -3, 0.5).now_and_then("air_434196", [(2.9, 6.2)], 1, -9, 0.9)
+    elif land == "harbor":              # waves against a stone wall with small boats, gulls
+        p.bed("air_323781", 0, 90).bed("air_43778", -5, 120, 14000).now_and_then("air_322855", GULLS, 5, -4, 0.6, 500)
+    elif land == "ash":                 # wind over bare ground, embers
+        p.bed("air_17144", 0, 70, 9000, even=0.4).bed("air_3202", -6, 150)
+    elif land == "white":               # winter wind in the mountains
+        p.bed("air_17144", 0, 60, 9000, even=0.3).bed("air_333900", -4, 80, 9000)
+    elif land == "court":               # wind and a few chimes
+        p.bed("air_17144", 0, 90, 9000, even=0.5).now_and_then("air_426309", CHIMES, 4, -2, 0.5, 500)
+    elif land == "delta":               # frogs, crickets, slow water
+        p.bed("air_344679", -3, 120, 9000).bed("air_38574", 0, 120).bed("air_18678", -8, 500)
+    elif land == "ochre":               # nothing but wind
+        p.bed("air_238039", 0, 60, 9000)
+    elif land == "basalt":              # surf far below, wind over the rim
+        p.bed("air_392647", 0, 60, 2000, even=0.4).bed("air_17144", -3, 80, 8000, even=0.5)
+    elif land == "orchard":             # birds, leaves, bees
+        p.bed("air_415971", 0, 150).bed("air_17350", -8, 150).bed("air_268928", -5, 150, 8000, 1, 26).now_and_then("air_427085", BIRDS, 5, 0, 0.3)
+    elif land == "mirror":              # soft surf, light wind
+        p.bed("air_39052", 0, 70, 9000, b=24, even=0.2).bed("air_333900", -9, 80)
+    else:                               # crickets and frogs by a lake, water at the edge
+        p.bed("air_363112", 0, 120).bed("air_43778", -4, 150, 8000, 7, 20).now_and_then("air_98121", FROGS, 6, -4, 0.7)
+    # Rain, a harbour and a lake at night cover footsteps sooner than wind does, so they are quieter.
+    return p.x, {"crownreach": -30.5, "harbor": -31.5, "stillwater": -32.0, "ash": -29.0, "orchard": -28.0, "delta": -28.0}.get(land, -27.0)
+
+
+class Made:
     """A stretch of weather, in stereo, bent into a circle."""
 
     def __init__(self, seconds, rng):
@@ -121,114 +218,12 @@ class Place:
             both.append(y)
         return self.lay(*both, level)
 
-    def rain(self, level, thick=1.0, top=9000):
-        """Thousands of single drops, near and far, over the hiss of all the others."""
-        drips = [fade(speed(e[int(0.02 * R):], k), 0.0005, 0.002, 0.012, 0.07) for k in (1.3, 1.8, 2.5) for e in events("default_water_footstep.2")[:3]]
-        drips += [fade(bp(noise(0.02, self.rng), a, b), 0.0003, 0.0004, d) for a, b, d in ((900, 5200, 0.0020), (2000, 9000, 0.0012), (400, 2600, 0.0035))]
-        both = []
-        for c in (0, 1):
-            y = 0.55 * unit(band(self.rng.standard_normal(self.n), 900, top, 1.0)) * (0.85 + 0.15 * drift(self.n, self.rng, 7))
-            for d in drips:
-                hits = np.zeros(self.n)
-                at = self.rng.integers(0, self.n, int(self.n / R * 95 * thick))
-                np.add.at(hits, at, np.minimum(self.rng.lognormal(0.0, 0.9, len(at)), 4.0) * self.rng.choice([-1, 1], len(at)))
-                y += 0.42 * unit(circle(hits, d))
-            both.append(band(y, 180, top, 1.0))
-        return self.lay(*both, level)
-
-    def water(self, level, k=1.0, a=250, b=6500, names=(1, 2, 3, 4)):
-        both = []
-        for c in (0, 1):
-            y = np.zeros(self.n)
-            pieces = [speed(rec("env_sounds_water.%d" % i), k * self.rng.uniform(0.94, 1.06)) for i in names]
-            t = int(self.rng.integers(0, self.n)); done = 0
-            while done < self.n:
-                p = pieces[int(self.rng.integers(len(pieces)))]
-                e = int(min(1.4 * R, len(p) / 3)); w = np.ones(len(p)); w[:e] = np.sin(np.linspace(0, np.pi / 2, e)); w[-e:] = np.cos(np.linspace(0, np.pi / 2, e))
-                np.add.at(y, (t + np.arange(len(p))) % self.n, p * w); t += len(p) - e; done += len(p) - e
-            both.append(band(y, a, b, 1.0))
-        return self.lay(*both, level)
-
-    def surf(self, level, waves=4, f=900):
-        both = []
-        env = np.zeros(self.n)
-        t = np.arange(self.n) / self.n
-        for i in range(waves):
-            c = (i + self.rng.uniform(-0.12, 0.12)) / waves
-            d = (t - c + 0.5) % 1.0 - 0.5
-            env += self.rng.uniform(0.6, 1.0) * np.where(d < 0, np.exp(d * waves * 5.0), np.exp(-d * waves * 2.2))
-        for c in (0, 1):
-            raw = self.rng.standard_normal(self.n)
-            e = np.roll(env, int(0.12 * R) * c)
-            both.append(unit(band(raw, 60, f, 1.0)) * (0.25 + e) + 0.5 * unit(band(raw, f, 7500, 1.0)) * np.roll(e, int(0.7 * R)) ** 1.6)
-        return self.lay(*both, level)
-
-    def fire(self, level, name="fire_large", b=5000):
-        both = []
-        for c in (0, 1):
-            p = rec(name); y = np.zeros(self.n); t = done = 0
-            while done < self.n:
-                e = int(1.2 * R); w = np.ones(len(p)); w[:e] = np.sin(np.linspace(0, np.pi / 2, e)); w[-e:] = np.cos(np.linspace(0, np.pi / 2, e))
-                np.add.at(y, (t + c * 40000 + np.arange(len(p))) % self.n, p * w); t += len(p) - e; done += len(p) - e
-            both.append(band(y, 120, b, 1.0))
-        return self.lay(*both, level)
-
-    def now_and_then(self, make, count, level, far_=0.0):
-        """Single sounds at any moment, left or right, through as much distance as asked."""
-        for _ in range(count):
-            s = make(); s = s / max(1e-9, abs(s).max())
-            if far_:
-                s = lp(room(s, 1.2 + 2.0 * far_, -6, self.rng, 2600), 5200 - 4000 * far_, 1); s = s / max(1e-9, abs(s).max())
-            pan, g = self.rng.uniform(0.15, 0.85), db(level) * self.rng.uniform(0.4, 1.0)
-            i = (int(self.rng.integers(self.n)) + np.arange(len(s))) % self.n
-            np.add.at(self.x[:, 0], i, s * g * np.cos(pan * np.pi / 2)); np.add.at(self.x[:, 1], i, s * g * np.sin(pan * np.pi / 2))
-        return self
-
-
-def ambience(land, rng):
-    p = Place(26.0, rng)
-    drip = lambda a=0.8, b=1.7: (lambda: fade(speed(trim(rec("amb_waterdrip_2")), rng.uniform(a, b)), 0.001, 0.02, 0.06, 0.3))
-    crow = lambda: speed(rec("misc_crow"), rng.uniform(0.86, 1.0))
-    creak = lambda: bp(speed(rec("doors_door_open"), rng.uniform(0.45, 0.7)), 150, 2200)
-    knock = lambda: lp(speed(trim(rec("default_dig_choppy.3")), rng.uniform(0.45, 0.6)), 900)
-    leaves = lambda: fade(speed(rec("default_dig_snappy"), rng.uniform(0.6, 1.0)), 0.05, 0.05, 0.08)
-    chime = lambda: speed(rec("perc_bell2"), rng.choice([1.5, 1.68, 2.0, 2.25]))[:int(1.5 * R)]
-    bell = lambda: speed(rec("perc_bell"), 0.42)
-    stone = lambda: speed(trim(rec("default_dig_cracky.%d" % rng.integers(1, 4))), rng.uniform(0.5, 0.9))
-    if land == "crownreach":            # steady rain on tile and stone, full gutters, a bell somewhere
-        p.rain(0).water(-15, 1.05, 500, 5200).wind(330, -11, 4, 0.5).now_and_then(drip(), 46, -4).now_and_then(chime, 3, -15, 0.3).now_and_then(bell, 1, -7, 0.9)
-    elif land == "cedar":               # tall trees breathing, a stream further down
-        p.wind(620, 0, 5, 0.75).water(-10, 0.95, 300, 4200).now_and_then(leaves, 12, -9).now_and_then(crow, 2, -11, 0.9).now_and_then(drip(1.0, 1.9), 14, -9).now_and_then(creak, 2, -15, 0.4)
-    elif land == "harbor":              # rain on open water, hulls and ropes
-        p.surf(0, 5, 700).rain(-7, 0.6, 7000).water(-9, 0.8, 200, 3000).wind(300, -5, 4, 0.6).now_and_then(knock, 9, -5).now_and_then(creak, 6, -9).now_and_then(crow, 1, -12, 0.8)
-    elif land == "ash":                 # heat under the ground
-        p.wind(260, 0, 4, 0.7).fire(-10, "fire_large", 3400).fire(-9, "env_sounds_lava.1", 900).now_and_then(stone, 6, -10, 0.6)
-    elif land == "white":               # a hard wind over snow
-        p.wind(520, 0, 6, 0.8, 0.16).wind(1900, -13, 7, 0.9).now_and_then(leaves, 8, -14)
-    elif land == "court":               # height, and nothing under it
-        p.wind(240, 0, 4, 0.8, 0.07).wind(900, -12, 6, 0.9).now_and_then(chime, 5, -13, 0.6).now_and_then(bell, 1, -11, 1.0)
-    elif land == "delta":               # reeds and slow water, small lives in both
-        t = np.arange(int(0.13 * R)) / R
-        cricket = lambda: np.tile(np.sin(2 * np.pi * rng.uniform(4100, 4600) * t) * np.hanning(len(t)) * (np.sin(2 * np.pi * 31 * t) > 0), 5)
-        p.water(0, 0.8, 200, 3600).wind(700, -4, 5, 0.7).now_and_then(leaves, 16, -9).now_and_then(cricket, 16, -21).now_and_then(drip(0.6, 1.2), 26, -7).now_and_then(knock, 5, -8)
-    elif land == "ochre":               # sand on the move
-        p.wind(420, 0, 5, 0.85, 0.05).wind(3200, -12, 7, 0.95).now_and_then(lambda: air(0.3, 500, rng, 0.4, 0.25, 0.9), 6, -8)
-    elif land == "basalt":              # a pit: wind across the top, stones that let go
-        p.wind(230, 0, 4, 0.7).now_and_then(stone, 12, -7, 0.7).now_and_then(creak, 4, -10, 0.5).now_and_then(lambda: speed(trim(rec("default_place_node_metal.1")), rng.uniform(0.8, 0.9)), 8, -12, 0.9)
-    elif land == "orchard":             # leaves, and fruit that falls
-        p.wind(800, 0, 5, 0.75).now_and_then(leaves, 24, -7).now_and_then(knock, 5, -10).now_and_then(chime, 2, -18, 0.6)
-    elif land == "mirror":              # surf on salt
-        p.surf(0, 3, 1100).wind(480, -6, 4, 0.6).now_and_then(lambda: speed(trim(rec("default_ice_dig.2")), rng.uniform(0.8, 1.3)), 10, -13)
-    else:                               # a lake that hardly moves
-        p.water(0, 0.7, 150, 2200).wind(240, -3, 3, 0.6).now_and_then(knock, 8, -5).now_and_then(creak, 5, -9, 0.2).now_and_then(drip(0.5, 0.9), 14, -7).now_and_then(bell, 1, -6, 1.0)
-    return p.x, -26.0
-
 
 def other(id, rng):
     if id == "slide_loop":
         m = Mix(2.0, True).add(grains(["default_sand_footstep.1", "default_sand_footstep.2", "default_sand_footstep.3", "default_gravel_dig.2"], 2.0, 170, rng, None, 0.7, 1.05, 0.12, True))
         return m.x, -24.0
-    p = Place(6.0, rng).wind(620, 0, 3, 0.35).wind(2200, -10, 4, 0.4)
+    p = Made(6.0, rng).wind(620, 0, 3, 0.35).wind(2200, -10, 4, 0.4)
     return p.x.mean(axis=1), -23.0
 
 
