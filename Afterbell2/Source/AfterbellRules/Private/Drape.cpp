@@ -132,7 +132,7 @@ void Drape::Mesh(MeshPart& out) const
 			for (int k = 0; k <= sides; ++k) { const float q = 2.f * kPi * static_cast<float>(k % sides) / static_cast<float>(sides), rag = 1.f + (d.torn > 0.f ? 0.10f * std::sin(static_cast<float>(k * 5 + i * 3)) : 0.f); const Vec3 o = up * std::cos(q) + side * std::sin(q); out.pos.push_back(c + o * (d.round * swell * rag)); out.nrm.push_back(o); out.uv.push_back({static_cast<float>(k) / static_cast<float>(sides), run / 20.f}); }
 		}
 		const uint32_t wide = static_cast<uint32_t>(sides) + 1;
-		for (uint32_t i = 0; i < static_cast<uint32_t>(fine); ++i) { for (uint32_t k = 0; k + 1 < wide; ++k) { const uint32_t q = base + i * wide + k; for (const uint32_t v : {q, q + 1, q + wide, q + wide, q + 1, q + wide + 1}) { out.idx.push_back(v); } } }
+		for (uint32_t i = 0; i < static_cast<uint32_t>(fine); ++i) { for (uint32_t k = 0; k + 1 < wide; ++k) { const uint32_t q = base + i * wide + k; for (const uint32_t v : {q, q + wide, q + 1, q + 1, q + wide, q + wide + 1}) { out.idx.push_back(v); } } }
 		return;
 	}
 	const int cols = n == 2 ? 6 : (n - 1) * 2, fine = d.links * 2; float width = 0.f; for (int c = 1; c < n; ++c) { width += Dist(at(0, c), at(0, c - 1)); }

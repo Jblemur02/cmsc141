@@ -8,6 +8,7 @@
 #include "ab/East.h"
 #include "ab/Screens.h"
 #include <cmath>
+#include <map>
 #include <set>
 using namespace ab;
 
@@ -209,12 +210,17 @@ void Cloth()
 		CHECKM(went > 0.3f && went < 150.f, "the end of the scarf went %.1f cm", went);
 		r.g.prog.wardrobe.worn[0] = -1; c.Redress(r.g, 1.f / 60.f); CHECK(him->cloth.hung.empty());
 	}
-	std::set<int> moving; SkinBody ren = worn::Ren(); CutRen(ren); const ArmorForge forge(ren);
+	std::set<int> moving; std::map<int, std::vector<Drape>> hung; SkinBody ren = worn::Ren(); CutRen(ren); const ArmorForge forge(ren);
 	for (const DrapeDef& d : Drapes())
 	{
 		moving.insert(static_cast<int>(d.set)); bool found = false;
 		const SkinBody m = forge.Make(d.set, d.slot); for (const SkinSheet& n : m.lods[0]) { found = found || SurfaceOf(n.name) == d.cloth; }
 		CHECKM(found, "%s: %s is a surface of that piece", GetSet(d.set).name, d.cloth);
+		// What hangs turns its outside the same way as the piece does. Wound the other way round, a white tail is black.
+		const auto Turned = [](const auto& s) { int with = 0, all = 0; for (size_t i = 0; i + 2 < s.idx.size(); i += 3) { const Vec3 a = s.pos[s.idx[i]], n = Cross(s.pos[s.idx[i + 1]] - a, s.pos[s.idx[i + 2]] - a); if (Len(n) < 1e-3f) { continue; } ++all; with += Dot(n, s.nrm[s.idx[i]]) < 0.f ? 1 : 0; } return all ? static_cast<float>(with) / static_cast<float>(all) : -1.f; };
+		auto& worn = hung[static_cast<int>(d.set)];
+		if (worn.empty()) { Fit f(d.set, 4); Cast cast; for (int i = 0; i < 4; ++i) { f.Tick(Pad()); cast.Tick(1.f / 60.f, f.g); } worn = cast.Find(Cast::kHeroKey)->cloth.hung; }
+		for (const Drape& h : worn) { if (h.def != &d) { continue; } MeshPart part; h.Mesh(part); CHECKM(Turned(m.lods[0][0]) > 0.95f && Turned(part) > 0.95f, "%s: %.0f %% of the triangles of %s face outward, %.0f %% of the piece", GetSet(d.set).name, static_cast<double>(Turned(part) * 100.f), d.cloth, static_cast<double>(Turned(m.lods[0][0]) * 100.f)); }
 	}
 	for (const ArmorSet s : {ArmorSet::Sumikage, ArmorSet::Nagare, ArmorSet::Zakuro, ArmorSet::Shirabi, ArmorSet::Tsukihara, ArmorSet::Hachisu}) { CHECKM(moving.count(static_cast<int>(s)) > 0, "something of the %s set moves", GetSet(s).name); }
 	for (int s = kRegionSets; s < kSets; ++s)

@@ -12,7 +12,7 @@ bool talk = false;
 const char* only = "";
 const char* what = "";
 
-const Route* RouteOf(const char* id) { for (const Route& r : W->routes) { if (r.id == id) { return &r; } } return nullptr; }
+const Route* RouteOf(const char* id) { for (const Route& r : W->routes) { if (std::string(r.id) == id) { return &r; } } return nullptr; }
 
 void Roots()
 {
