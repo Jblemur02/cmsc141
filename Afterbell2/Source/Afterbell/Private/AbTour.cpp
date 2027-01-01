@@ -13,6 +13,18 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 
+/** A whole set of armor, found, upgraded and worn. */
+static void PutOn(FAbCore& C, int32 Set, int32 Rank)
+{
+	ab::Wardrobe& Own = C.Game.prog.wardrobe;
+	for (int32 P = 0; P < ab::kGearSlots; ++P)
+	{
+		Own.Grant(static_cast<ab::ArmorSet>(Set), static_cast<ab::GearSlot>(P));
+		Own.Wear(static_cast<ab::ArmorSet>(Set), static_cast<ab::GearSlot>(P));
+		Own.rank[Set][P] = static_cast<int8>(FMath::Clamp(Rank, 0, ab::kTopRank));
+	}
+}
+
 bool UAbTour::Wanted()
 {
 #if UE_BUILD_SHIPPING
@@ -79,6 +91,7 @@ void UAbTour::Plan()
 			// before the picture), load (is in the middle of a reload), bolt (lightning at the nearest enemy just before the picture), dial (the element wheel is open), watch (the camera
 			// follows the nearest enemy), crouch, slay (takes the takedown that is on offer near the end). up= looks for ground that many metres
 			// higher, on roofs and towers. turn=, for= and fov= set how far the hero faces away from the camera, how long to wait and how wide to look.
+			// wear=0 and so on puts a whole set of armor on him, rank= how far it is upgraded.
 			// mount=1 to 5 takes Bracken, Rill, Flint, Slate or Veil instead of Sable, won or not.
 			const auto Says = [&W](const TCHAR* Word) { for (int32 I = 5; I < W.Num(); ++I) { if (W[I] == Word) { return true; } } return false; };
 			const auto Reads = [&W](const TCHAR* Word, float Else) { for (int32 I = 5; I < W.Num(); ++I) { if (W[I].StartsWith(Word)) { return static_cast<float>(FCString::Atof(*W[I].Mid(FCString::Strlen(Word)))); } } return Else; };
@@ -90,8 +103,10 @@ void UAbTour::Plan()
 			const float Fov = Reads(TEXT("fov="), Says(TEXT("close")) ? 17.f : 0.f), Faces = Yaw + Reads(TEXT("turn="), Says(TEXT("front")) ? 180.f : 0.f);
 			const float Wait = Reads(TEXT("for="), bRide ? 9.f : bHorse ? 6.f : bFight ? 5.f : 3.f);
 			const int32 Animal = FMath::Clamp(FMath::RoundToInt32(Reads(TEXT("mount="), 0.f)), 0, ab::kMounts - 1);
-			Add(*W[0], Wait, [Go, X, Y, Faces, Fov, Up, Arm](FAbCore& C)
+			const int32 Wears = FMath::RoundToInt32(Reads(TEXT("wear="), -1.f)), Rank = FMath::RoundToInt32(Reads(TEXT("rank="), 10.f));
+			Add(*W[0], Wait, [Go, X, Y, Faces, Fov, Up, Arm, Wears, Rank](FAbCore& C)
 				{
+					if (Wears >= 0 && Wears < ab::kSets) { PutOn(C, Wears, Rank); }
 					if (const ab::Weapon Gun = ab::FindArm(Arm); ab::IsRanged(Gun))
 					{
 						C.Game.prog.Grant(Gun); C.Game.prog.ranged = Gun; C.Game.prog.quiver.undone[static_cast<int>(Gun)] = 0;
@@ -172,8 +187,7 @@ void UAbTour::Plan()
 	{
 		Add(*FString::Printf(TEXT("armor-%02d"), I), 3.f, [I](FAbCore& C)
 		{
-			ab::Wardrobe& Own = C.Game.prog.wardrobe;
-			for (int32 P = 0; P < ab::kGearSlots; ++P) { Own.Grant(static_cast<ab::ArmorSet>(I), static_cast<ab::GearSlot>(P)); Own.Wear(static_cast<ab::ArmorSet>(I), static_cast<ab::GearSlot>(P)); Own.rank[I][P] = 10; }
+			PutOn(C, I, 10);
 			C.Screens.Home(ab::Page::Gear);
 		});
 	}

@@ -77,6 +77,11 @@ const HorseRig* Cast::Animal(float dt, const Game& g, const Steed& s, int key)
 	return ridden ? b.steed.get() : nullptr;
 }
 
+void Cast::Redress(const Game& g)
+{
+	for (const std::unique_ptr<Body>& b : bodies) { if (b->key == kHeroKey) { b->Clothe(g.prog.wardrobe); } }
+}
+
 void Cast::Tick(float dt, const Game& g)
 {
 	for (const std::unique_ptr<Body>& b : bodies) { b->seen = false; }
