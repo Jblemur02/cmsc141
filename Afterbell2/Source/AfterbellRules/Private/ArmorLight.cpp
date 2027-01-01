@@ -59,7 +59,7 @@ void HeronArms(Tailor& t, int s)
 }
 void HeronFeet(Tailor& t)
 {
-	t.Tuck("heron_slate", Slim); Boots(t, "heron_ink", "rubber", 0.15f);
+	t.Tuck("heron_slate", Taper); Boots(t, "heron_ink", "rubber", 0.15f);
 	for (const int s : {-1, 1})
 	{
 		const Shell g = Greave(t, s, "heron_ink", 0.14f, 0.90f, -180.f, 180.f, 0.2f, [](float u, float, float r) { return r + 0.5f * std::fabs(std::sin(u * 19.f)) + (u < 0.1f ? 0.5f : 0.f); });
@@ -115,7 +115,7 @@ void MossArms(Tailor& t, int s)
 }
 void MossFeet(Tailor& t)
 {
-	t.Tuck("moss_bark", Slim); Boots(t, "moss_cloth", "moss_bark", 0.25f);
+	t.Tuck("moss_bark", Taper); Boots(t, "moss_cloth", "moss_bark", 0.25f);
 	for (const int s : {-1, 1})
 	{
 		const Shell g = Greave(t, s, "moss_cloth", 0.18f, 0.90f, -180.f, 180.f, 0.4f);
@@ -181,7 +181,7 @@ void SilkArms(Tailor& t, int s)
 }
 void SilkFeet(Tailor& t)
 {
-	t.Tuck("silk_cream", [](float z) { return Slim(z) * 1.02f; }); Boots(t, "silk_dusk", "silk_gold", 0.1f);
+	t.Tuck("silk_cream", [](float z) { return Taper(z) * 1.02f; }); Boots(t, "silk_dusk", "silk_gold", 0.1f);
 	for (const int s : {-1, 1})
 	{
 		const float e = static_cast<float>(s); const Shell g = Greave(t, s, "silk_cream", 0.20f, 0.92f, -180.f, 180.f, 0.1f);
@@ -244,7 +244,7 @@ void DuneArms(Tailor& t, int s)
 }
 void DuneFeet(Tailor& t)
 {
-	t.Tuck("dune_cloth", [](float z) { return Slim(z) * (z > 50.f ? 1.25f : 1.f); }); Boots(t, "dune_hide", "dune_dark", 0.2f, "dune_dark");
+	t.Tuck("dune_cloth", [](float z) { return Taper(z) * (z > 50.f ? 1.25f : 1.f); }); Boots(t, "dune_hide", "dune_dark", 0.2f, "dune_dark");
 	for (const int s : {-1, 1})
 	{
 		const Shell g = Greave(t, s, "dune_hide", 0.20f, 0.92f, -180.f, 180.f, 0.6f, nullptr, 0.9f);
@@ -297,7 +297,7 @@ void CrossArms(Tailor& t, int s)
 }
 void CrossFeet(Tailor& t)
 {
-	t.Tuck("cross_robe", Slim); Boots(t, "cross_robe", "cross_straw", 0.1f);
+	t.Tuck("cross_robe", Taper); Boots(t, "cross_robe", "cross_straw", 0.1f);
 	for (const int s : {-1, 1})
 	{
 		const Shell g = Greave(t, s, "cross_robe", 0.18f, 0.94f, -180.f, 180.f, 0.15f, [](float u, float, float r) { return r + 0.35f * std::fabs(std::sin(u * 24.f)); }); for (int i = 0; i < 3; ++i) { const float v = 0.16f + 0.26f * static_cast<float>(i); t.Trim("cross_blue", g, v, 0.f, v + 0.13f, 1.f, 0.45f, 36); t.Trim("cross_blue", g, v + 0.26f, 0.f, v + 0.13f, 1.f, 0.45f, 36); }

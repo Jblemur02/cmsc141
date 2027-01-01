@@ -59,7 +59,7 @@ void ReefArms(Tailor& t, int s)
 }
 void ReefFeet(Tailor& t)
 {
-	t.Tuck("reef_cloth", Slim); Boots(t, "reef_cloth", "rubber", 0.15f, "ropework");
+	t.Tuck("reef_cloth", Taper); Boots(t, "reef_cloth", "rubber", 0.15f, "ropework");
 	for (const int s : {-1, 1})
 	{
 		Greave(t, s, "reef_cloth", 0.18f, 0.92f, -180.f, 180.f, 0.2f); const Shell g = Greave(t, s, "reef_scale", 0.14f, 0.86f, -96.f, 96.f, 1.1f, [](float u, float a, float r) { return r + 1.0f * std::exp(-a * a / 300.f) + 0.9f * (1.f - u) * (1.f - u); }, 0.8f);
@@ -115,7 +115,7 @@ void SnowArms(Tailor& t, int s)
 }
 void SnowFeet(Tailor& t)
 {
-	t.Tuck("snow_felt", [](float z) { return Slim(z) * (z > 50.f ? 1.15f : 1.f); }); Boots(t, "snow_hide", "fit_hide", 0.5f);
+	t.Tuck("snow_felt", [](float z) { return Taper(z) * (z > 50.f ? 1.15f : 1.f); }); Boots(t, "snow_hide", "fit_hide", 0.5f);
 	for (const int s : {-1, 1})
 	{
 		const Shell g = Greave(t, s, "snow_hide", 0.16f, 0.94f, -180.f, 180.f, 0.6f); Fur(t, g, 0.03f, 0.86f, 6, 0.f, 1.f, 17, 9.f, 20.f); Fur(t, g, 0.02f, 0.02f, 1, 0.f, 1.f, 17, 7.f, 20.f, "snow_fur", true);
@@ -163,7 +163,7 @@ void RiverArms(Tailor& t, int s)
 }
 void RiverFeet(Tailor& t)
 {
-	t.Tuck("river_cloth", Slim); Boots(t, "river_cloth", "rubber", 0.15f, "river_reed");
+	t.Tuck("river_cloth", Taper); Boots(t, "river_cloth", "rubber", 0.15f, "river_reed");
 	for (const int s : {-1, 1})
 	{
 		Greave(t, s, "river_mail", 0.16f, 0.90f, -180.f, 180.f, 0.3f); const Shell g = Greave(t, s, "river_glass", 0.10f, 0.84f, -72.f, 72.f, 1.2f, [](float u, float a, float r) { return r + 1.5f * std::exp(-a * a / 260.f) + 1.0f * (1.f - u) * (1.f - u); }, 0.8f); t.Trim("fit_bronze", g, 0.99f, 0.f, 0.99f, 1.f, 0.5f);
@@ -212,7 +212,7 @@ void ThornArms(Tailor& t, int s)
 }
 void ThornFeet(Tailor& t)
 {
-	t.Tuck("thorn_cloth", Slim); Boots(t, "thorn_bark", "thorn_bark", 0.3f);
+	t.Tuck("thorn_cloth", Taper); Boots(t, "thorn_bark", "thorn_bark", 0.3f);
 	for (const int s : {-1, 1})
 	{
 		const float e = static_cast<float>(s); const Shell g = Greave(t, s, "thorn_cloth", 0.14f, 0.92f, -180.f, 180.f, 0.3f); Rows(t, "thorn_bark", g, 0.02f, 0.40f, 2, 0.f, 1.f, 10, {{}, {}, {}, 19.f, 6.2f, -2.f, 0.18f, 0.3f, 0.25f, 6, {}, 200}, 5.f);

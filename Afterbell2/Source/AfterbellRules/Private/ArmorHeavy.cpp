@@ -65,7 +65,7 @@ void KilnArms(Tailor& t, int s)
 }
 void KilnFeet(Tailor& t)
 {
-	t.Tuck("kiln_cloth", Slim); Boots(t, "kiln_soot", "rubber", 0.3f);
+	t.Tuck("kiln_cloth", Taper); Boots(t, "kiln_soot", "rubber", 0.3f);
 	for (const int s : {-1, 1})
 	{
 		Greave(t, s, "kiln_cloth", 0.18f, 0.92f, -180.f, 180.f, 0.1f); const Shell g = Greave(t, s, "kiln_plate", 0.14f, 0.92f, -180.f, 180.f, 1.0f, [](float u, float a, float r) { return std::max(r, 7.4f) + 1.3f * std::pow(1.f - u, 3.f) + 1.6f * std::pow(u, 3.f) + 0.9f * std::exp(-a * a / 500.f); }, 1.2f);
@@ -118,7 +118,7 @@ void FaultArms(Tailor& t, int s)
 }
 void FaultFeet(Tailor& t)
 {
-	t.Tuck("fault_cloth", Slim); Boots(t, "fault_basalt", "rubber", 0.3f);
+	t.Tuck("fault_cloth", Taper); Boots(t, "fault_basalt", "rubber", 0.3f);
 	for (const int s : {-1, 1})
 	{
 		Greave(t, s, "fault_cloth", 0.18f, 0.92f, -180.f, 180.f, 0.1f); const Shell g = Greave(t, s, "fault_iron", 0.16f, 0.94f, -180.f, 180.f, 1.0f, [](float u, float a, float r) { return Facet(a, std::max(r, 7.2f), 6, 0.95f) + 1.4f * std::pow(1.f - u, 2.f) + 1.2f * u * u; }, 1.2f); t.Trim("fault_basalt", g, 0.03f, 0.f, 0.03f, 1.f, 1.3f, 40); t.Trim("fault_basalt", g, 0.97f, 0.f, 0.97f, 1.f, 1.3f, 40);
@@ -169,7 +169,7 @@ void PrismArms(Tailor& t, int s)
 }
 void PrismFeet(Tailor& t)
 {
-	t.Tuck("prism_cloth", Slim); Boots(t, "prism_cloth", "rubber", 0.2f, "prism_edge");
+	t.Tuck("prism_cloth", Taper); Boots(t, "prism_cloth", "rubber", 0.2f, "prism_edge");
 	for (const int s : {-1, 1})
 	{
 		Greave(t, s, "prism_mail", 0.16f, 0.92f, -180.f, 180.f, 0.3f); const Shell g = Greave(t, s, "prism_steel", 0.10f, 0.94f, -128.f, 128.f, 1.0f, [](float u, float a, float r) { return Facet(a, std::max(r, 6.6f), 8, 0.95f) + 2.0f * std::exp(-a * a / 260.f) + 1.0f * std::pow(1.f - u, 3.f); }, 1.0f); t.Trim("prism_edge", g, 0.02f, 0.f, 0.02f, 1.f, 0.7f); t.Trim("prism_edge", g, 0.985f, 0.f, 0.985f, 1.f, 0.7f); t.Trim("prism_edge", g, 0.02f, 0.5f, 0.98f, 0.5f, 0.6f);

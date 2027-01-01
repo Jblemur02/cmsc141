@@ -21,9 +21,9 @@ inline std::vector<Ring3> ShinRings(const Tailor& t, int s, float u0, float u1, 
 inline std::vector<Ring3> Level(float z0, float z1, int n = 14, float x = 4.f) { std::vector<Ring3> out; for (int i = 0; i < n; ++i) { out.push_back({{x, 0.f, Lerp(z0, z1, static_cast<float>(i) / static_cast<float>(n - 1))}, {0.f, 0.f, z1 > z0 ? 1.f : -1.f}, {1.f, 0.f, 0.f}, {0.f, 1.f, 0.f}}); } return out; }
 
 /** How wide trousers may be at a height so that a greave of ordinary size closes over them. */
-inline float Slim(float z) { return z > 84.f ? 99.f : z > 66.f ? Lerp(14.f, 21.f, (z - 66.f) / 18.f) : z > 46.f ? Lerp(7.6f, 14.f, (z - 46.f) / 20.f) : Lerp(5.9f, 7.6f, Clamp01((z - 22.f) / 24.f)); }
+inline float Taper(float z) { return z > 84.f ? 99.f : z > 66.f ? Lerp(14.f, 21.f, (z - 66.f) / 18.f) : z > 46.f ? Lerp(7.6f, 14.f, (z - 46.f) / 20.f) : Lerp(5.9f, 7.6f, Clamp01((z - 22.f) / 24.f)); }
 /** The smallest radius that is clear of boot, calf and trousers at a height. */
-inline float Calf(float z) { return z > 46.f ? Slim(z) + 0.8f : Lerp(7.4f, 8.5f, Clamp01((z - 14.f) / 32.f)); }
+inline float Calf(float z) { return z > 46.f ? Taper(z) + 0.8f : Lerp(7.4f, 8.5f, Clamp01((z - 14.f) / 32.f)); }
 
 /** A sleeve over the whole fore arm, from under the cuff to the wrist. */
 inline Shell Bracer(Tailor& t, int s, const std::string& cloth, float u0 = 0.24f, float u1 = 1.02f, float lift = 0.7f, std::function<float(float, float, float)> shape = nullptr, float thick = 0.5f, int rows = 14)
@@ -46,7 +46,7 @@ inline Shell Knee(Tailor& t, int s, const std::string& cloth, float high, float 
 {
 	const Limb3 l = LimbOf(*t.on.ren, s); const Vec3 up{0.f, 0.f, 1.f};
 	Winding w; w.path = Rings(l.knee + up * high, l.knee - up * high, {1.f, 0.f, 0.f}, {0.f, static_cast<float>(s), 0.f}, 0.f, 1.f, 8); w.a0 = -wide; w.a1 = wide; w.cols = 16; w.rows = 9; w.thick = thick;
-	w.shape = [=](float u, float a, float) { const float e = 1.f - std::pow(std::fabs(2.f * u - 1.f), 2.2f), f = 1.f - std::pow(std::fabs(a) / wide, 2.5f); return Slim(l.knee.z + high * (1.f - 2.f * u)) + 0.9f + out * std::min(e, 1.f) * (0.35f + 0.65f * f) + point * e * f * f; };
+	w.shape = [=](float u, float a, float) { const float e = 1.f - std::pow(std::fabs(2.f * u - 1.f), 2.2f), f = 1.f - std::pow(std::fabs(a) / wide, 2.5f); return Taper(l.knee.z + high * (1.f - 2.f * u)) + 0.9f + out * std::min(e, 1.f) * (0.35f + 0.65f * f) + point * e * f * f; };
 	w.bone = s < 0 ? 25 : 26; return t.Wind(cloth, w);
 }
 /** One plate of a shoulder guard. `u` runs down the upper arm, `wide` is half its opening. */
