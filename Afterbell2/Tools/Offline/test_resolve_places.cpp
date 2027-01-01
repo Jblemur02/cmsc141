@@ -78,7 +78,7 @@ int main()
 			float best = 1e9f, light = 1e9f;
 			std::vector<Vec3> way;
 			for (const Refuge& f : r.g.Refuges()) { if (Dist2D(f.pos, at) > 90000.f) { continue; } const float far = r.g.roads.WayOver(at, f.pos, way); if (far > 0.f) { (f.haven < 0 ? best : light) = std::min(f.haven < 0 ? best : light, far); } }
-			std::printf("%-22s %-28s shrine %4.0f m, light %4.0f m\n", GetRegion(static_cast<Region>(k)).name, l.id.c_str(), D(best / 100.f), D(std::min(light, 999900.f) / 100.f));
+			std::printf("%-22s %-28s shrine %4.0f m, light %4.0f m%s\n", GetRegion(static_cast<Region>(k)).name, l.id.c_str(), D(best / 100.f), D(std::min(light, 999900.f) / 100.f), c.stone ? ", something to hide behind" : "");
 			CHECKM(best < 90000.f, "no help anywhere near %s", l.id.c_str());
 		}
 	}

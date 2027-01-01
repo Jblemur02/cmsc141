@@ -12,7 +12,6 @@ constexpr float kCrowd = 0.45f;              // the share of it that is left bet
 constexpr float kBreak = 26.f, kSits = 5.f;  // seconds until he has to stand for a moment, and for how long
 constexpr float kTooFar = 2600.f;            // he waits when Ren is further away than this
 constexpr float kDoor = 380.f;
-constexpr float kLife = 60.f;
 constexpr int kPurse = 40;
 const char* kPoint[] = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
 const char* Towards(const Vec3& d) { return kPoint[static_cast<int>(std::floor((Wrap180(DirYaw(d)) + 360.f + 22.5f) / 45.f)) % 8]; }
@@ -157,7 +156,7 @@ void Game::Limp(size_t i, float dt)
 	him->t += dt; him->vel = {};
 	if (p.duty == Duty::Gone) { return; }
 	Ally* a = const_cast<Ally*>(AllyOf(id));
-	if (!a) { duel.allies.push_back({id, him->pos, kLife}); a = &duel.allies.back(); }
+	if (!a) { duel.allies.push_back({id, him->pos, kHurtLife}); a = &duel.allies.back(); }
 	a->hunted = a->limps = true;
 	if (!(p.told & 2u))
 	{
@@ -178,14 +177,16 @@ void Game::Limp(size_t i, float dt)
 	if (!w) { a->pos = him->pos; return; }
 	w->scent = 900.f;
 	if (Kept(id)) { him->mood = Passer::Mood::Cower; if (onArm == me) { onArm = -1; } return; }
+	// They take their time with him as long as nobody comes near enough to spoil it.
+	if (Dist2D(him->pos, stride.pos) > 1300.f) { a->soft *= 0.35f; }
 	if (!Owes(me)) { him->mood = w->steady > 0.f ? Passer::Mood::Stand : Passer::Mood::Cower; a->pos = him->pos; return; }
-	if (w->calm > 3.f) { a->hp = std::min(kLife, a->hp + 3.f * dt); }
+	if (w->calm > 3.f) { a->hp = std::min(kHurtLife, a->hp + 3.f * dt); }
 	Trek* t = nullptr;
 	for (Trek& k : treks) { if (k.party == me) { t = &k; } }
 	if (!t) { t = &SetOut(me, him->pos); }
 	const float near = Dist2D(him->pos, stride.pos);
 	if (w->threat && w->steady <= 0.f) { him->mood = Passer::Mood::Cower; if (onArm == me) { onArm = -1; letGo = 0.5f; } a->pos = him->pos; return; }
-	if (near > 11000.f || t->lost > 80.f) { Forsake(i, "You left somebody behind", "They have crawled off the road. There will be another voice on another night."); return; }
+	if (t->lost > (near > 11000.f ? 15.f : 80.f)) { Forsake(i, "You left somebody behind", "They have crawled off the road. There will be another voice on another night."); return; }
 	const Vec3 before = him->pos;
 	if (onArm == me)
 	{
@@ -285,7 +286,7 @@ void Game::Strays()
 		q.goal = q.pos;
 		for (Member& m : p.men) { if (m.foe != Foe::Count) { m.alive = false; m.fighter = -1; } }
 		passers.push_back(q);
-		duel.allies.push_back({kParties + static_cast<int>(i), q.pos, kLife});
+		duel.allies.push_back({kParties + static_cast<int>(i), q.pos, kHurtLife});
 		p.out = true; p.told |= 2u; p.pos = q.pos;
 		SetOut(static_cast<int>(i), q.pos);
 	}

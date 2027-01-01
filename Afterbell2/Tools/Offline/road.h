@@ -20,7 +20,7 @@ inline Vec3 Lead(const Rig& r, int party) { for (const Fighter& f : r.g.duel.foe
 inline int Bring(Rig& r, Band b, float gap = 15000.f, bool facing = true, int skip = 0, bool road = false)
 {
 	Traffic& t = r.g.roads;
-	const bool event = b == Band::Ambush || b == Band::Caravan || b == Band::Traveller;
+	const bool event = b == Band::Ambush || b == Band::Caravan || b == Band::Traveller || b == Band::Wounded;
 	const auto Good = [&](const Vec3& me, const Vec3& from)
 	{
 		bool good = Dist2D(me, from) > gap * 0.8f && !t.InRest(me, 3000.f) && !t.InRest(from, event ? 1000.f : 6000.f);

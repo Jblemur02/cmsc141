@@ -304,7 +304,7 @@ void Game::Show(size_t i)
 			q.party = static_cast<int>(i); q.man = static_cast<int>(n); q.look = m.look; q.pos = q.goal = at; q.yaw = yaw; q.light = d.light && k == 1;
 			q.mood = still ? Passer::Mood::Cower : Passer::Mood::Go;
 			passers.push_back(q);
-			if (still) { duel.allies.push_back({id, at, 60.f}); }
+			if (still) { duel.allies.push_back({id, at, p.band == Band::Wounded ? kHurtLife : 60.f}); }
 			continue;
 		}
 		Fighter& f = *duel.Find(duel.AddFoe(m.foe, at, yaw, id, Scale()));
@@ -427,7 +427,7 @@ void Game::March(size_t i, float dt)
 		if (runner >= 0 && p.alarm > 0.7f && !d.beasts) { Send(i, runner, true); }
 		else if (up == 1 && last >= 0 && p.alarm > 1.2f && p.band != Band::Hunter && Breaks(*lead, foes)) { Send(i, last, false); }
 	}
-	if (far > kFold && aware == 0) { Home(); return; }
+	if (far > (p.band == Band::Wounded ? 1.5f : 1.f) * kFold && aware == 0) { Home(); return; }
 
 	if (p.band == Band::Caravan && p.duty == Duty::Halt && up > 0 && aware == 0 && stirred == 0 && p.spent > 90.f)
 	{

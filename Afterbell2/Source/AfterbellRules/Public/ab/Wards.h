@@ -6,6 +6,7 @@
 namespace ab
 {
 constexpr int kEscort = 5000;            // ids of the allies that quests bring, out of the way of every encounter and everybody on the road
+constexpr float kHurtLife = 90.f;         // the health of somebody found hurt on the road
 /** Somebody Ren answers for: whoever walks with him in a quest or holds a place with him, and whoever he finds in trouble on the road. Kept for as long as there is an Ally of that id. GameWards.cpp. */
 struct Ward
 {

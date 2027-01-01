@@ -102,7 +102,7 @@ public:
 	/** A bare hook beside a road, and the locked box at its foot. Somebody who knows how can hang a light there, and whoever is rescued nearby comes to it. */
 	struct Haven { std::string id; Region region = Region::Crownreach; Vec3 pos, box; float yaw = 0.f; };
 	std::vector<Haven> havens;
-	struct Call { int lane = -1; float at = 0.f; };
+	struct Call { int lane = -1; float at = 0.f; bool stone = false; };   // stone: there is something near to hide behind
 	std::vector<std::vector<Call>> calls;   // for each region, the places where somebody hurt may be found
 	int night = 0;
 

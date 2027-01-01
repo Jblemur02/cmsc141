@@ -90,7 +90,7 @@ bool Game::FindCover(const Vec3& from, std::vector<Vec3>& way) const
 	for (const Fighter& f : duel.foes) { if (Means(f) && Dist(f.pos, from) < 3200.f) { after.push_back(&f); } }
 	if (after.empty()) { return false; }
 	int tries = 0;
-	for (float r = 200.f; r <= 1300.f; r += 220.f)
+	for (float r = 200.f; r <= 1750.f; r += 220.f)
 	{
 		for (int k = 0; k < 16; ++k)
 		{

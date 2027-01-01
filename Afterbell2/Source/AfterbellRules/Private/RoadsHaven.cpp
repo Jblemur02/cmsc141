@@ -21,6 +21,21 @@ bool Clearing(const World& w, Vec3& p, float yaw, Vec3& box)
 	box = p + YawRight(yaw) * 170.f;
 	return Traffic::Stand(w, box);
 }
+/** Whether something solid stands near enough to hide behind from the road. */
+bool Shelter(const World& w, const Vec3& p)
+{
+	for (float r = 300.f; r < 1400.f; r += 200.f)
+	{
+		for (int k = 0; k < 16; ++k)
+		{
+			Vec3 q = p + YawDir(22.5f * static_cast<float>(k)) * r;
+			if (!Traffic::Stand(w, q)) { continue; }
+			const RayHit h = w.Ray(q + Vec3(0.f, 0.f, 95.f), p + Vec3(0.f, 0.f, 90.f));
+			if (h.hit && h.dist < 250.f) { return true; }
+		}
+	}
+	return false;
+}
 } // namespace
 
 float Traffic::WayOver(const Vec3& from, const Vec3& to, std::vector<Vec3>& out) const
@@ -87,7 +102,7 @@ void Traffic::PlanHavens(const World& w)
 		// Somebody hurt does not get far, so he is found at most a few minutes from help.
 		std::vector<Call>& mine = calls[static_cast<size_t>(r)];
 		std::vector<int> there;
-		const auto Seek = [&](const std::function<bool(size_t)>& fits)
+		const auto Seek = [&](const std::function<bool(size_t)>& fits, bool stone)
 		{
 			const size_t had = mine.size();
 			for (size_t l = 0; l < lanes.size() && mine.size() < had + 3; ++l)
@@ -95,16 +110,20 @@ void Traffic::PlanHavens(const World& w)
 				const Lane& q = lanes[l];
 				if (q.region != region || q.ridge || q.loop) { continue; }
 				size_t hint = 0;
-				for (float s = 20.f * kM; s < q.Length() - 20.f * kM && mine.size() < had + 3; s += 30.f * kM)
+				for (float s = 20.f * kM, last = -1e9f; s < q.Length() - 20.f * kM && mine.size() < had + 3; s += 10.f * kM)
 				{
+					if (s < last + 30.f * kM) { continue; }
 					const Vec3 p = Along(q.way, q.at, s, hint);
 					const int k = Knot(p);
-					if (Dist2D(knots[static_cast<size_t>(k)], p) > 15.f * kM || !fits(static_cast<size_t>(k)) || InRest(p, 15.f * kM) || !Wide(p, 65.f * kM, 85.f * kM, 40.f * kM)) { continue; }
-					mine.push_back({static_cast<int>(l), s}); there.push_back(k);
+					if (Dist2D(knots[static_cast<size_t>(k)], p) > 15.f * kM || !fits(static_cast<size_t>(k)) || InRest(p, 15.f * kM) || !Wide(p, 65.f * kM, 85.f * kM, 40.f * kM) || (stone && !Shelter(w, p))) { continue; }
+					mine.push_back({static_cast<int>(l), s, stone}); there.push_back(k); last = s;
 				}
 			}
 		};
-		for (const float most : {240.f * kM, 320.f * kM, 400.f * kM, 1100.f * kM}) { if (mine.size() < 2) { Seek([&](size_t k) { return cost[k] > 120.f * kM && cost[k] <= most && std::count(there.begin(), there.end(), static_cast<int>(k)) == 0; }); } }
+		const auto Within = [&](float most) { return [&cost, &there, most](size_t k) { return cost[k] > 110.f * kM && cost[k] <= most && std::count(there.begin(), there.end(), static_cast<int>(k)) == 0; }; };
+		// Best where there is something to crawl behind.
+		for (const float most : {260.f * kM, 420.f * kM}) { if (mine.size() < 2) { Seek(Within(most), true); } }
+		for (const float most : {240.f * kM, 320.f * kM, 400.f * kM, 1100.f * kM}) { if (mine.size() < 2) { Seek(Within(most), false); } }
 		// The light hangs where it saves those people most of the way, and not where they are found.
 		std::vector<float> gain(knots.size(), 0.f), least(knots.size(), 1e18f);
 		for (const int c : there)
@@ -139,7 +158,7 @@ void Traffic::PlanHavens(const World& w)
 		{
 			std::vector<float> walk(knots.size(), 1e18f);
 			walk[static_cast<size_t>(Knot(havens.back().pos))] = 0.f; Spread(walk);
-			Seek([&](size_t k) { return walk[k] > 45.f * kM && walk[k] < 260.f * kM && cost[k] > walk[k] + 30.f * kM && cost[k] < 1100.f * kM; });
+			Seek([&](size_t k) { return walk[k] > 45.f * kM && walk[k] < 260.f * kM && cost[k] > walk[k] + 30.f * kM && cost[k] < 1100.f * kM; }, false);
 		}
 		Party p;
 		p.id = id + "-wounded"; p.band = Band::Wounded; p.region = region;
