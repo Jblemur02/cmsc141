@@ -5,6 +5,7 @@
 #include "ab/Marks.h"
 #include <cstdio>
 #include <cstring>
+#include <map>
 
 namespace ab
 {
@@ -459,6 +460,68 @@ void EastWeather(Mix1& m, int land)
 constexpr int kTakes = 12;           // of every step
 struct Item { SoundDef def; float seconds; float peak; void (*make)(Mix1&, int); int arg; };
 #include "SoundReed.inc"
+struct Takes { const char* id; int count; };
+struct Wanted { const char* id; const char* like; float seconds; int takes; };
+/**
+ * Sounds that are heard often come in several takes, named _b, _c, _d after the first. Then the sounds that exist only as recordings:
+ * until Tools/Sound has made them, each is the synthesized one it is like, cut to its own length. What the list above has already keeps its place.
+ */
+void MoreTakes(std::vector<Item>& v)
+{
+	static const Takes more[] = {
+		{"swing_light", 8}, {"swing_heavy", 8}, {"swing_huge", 6}, {"parry", 6}, {"block", 5}, {"guard_break", 3}, {"riposte", 3}, {"takedown", 3}, {"hurt", 5}, {"kill", 4}, {"glint", 2}, {"swap", 4}, {"ground", 2},
+		{"wave", 2}, {"volley", 2}, {"break", 3}, {"jump", 3}, {"land", 3}, {"land_hard", 2}, {"vault", 3}, {"grab", 3}, {"kick", 2}, {"slide", 2}, {"slip", 2}, {"dash", 3}, {"dodged", 3}, {"splash", 3}, {"grip_low", 2},
+		{"mount", 2}, {"toss", 3}, {"roll_perfect", 2}, {"string_pull", 2}, {"string_loose", 4}, {"string_deep", 3}, {"latch", 2}, {"report", 3}, {"musket", 2}, {"stick", 4}, {"arrowfall", 2}, {"clack", 2}, {"bolt", 2},
+		{"knock", 3}, {"thunder", 2}, {"arc", 3}, {"fire", 2}, {"kindle", 2}, {"frost", 2}, {"ice_crack", 3}, {"gale", 2}, {"react", 2}, {"wake", 2}, {"owed", 2}, {"roll", 3}, {"dodge_roll", 4}, {"hit_steel", 3},
+		{"finish_steel", 3}, {"hit_bronze", 3}, {"finish_bronze", 3}, {"hit_wire", 3}, {"finish_wire", 3}, {"hit_wood", 3}, {"finish_wood", 3}, {"hit_wind", 3}, {"finish_wind", 3}, {"hit_porcelain", 3},
+		{"finish_porcelain", 3}, {"hit_iron", 3}, {"finish_iron", 3}, {"hit_stone", 3}, {"finish_stone", 3}, {"hit_glass", 3}, {"finish_glass", 3}, {"hit_ice", 3}, {"finish_ice", 3}, {"hit_string", 3},
+		{"finish_string", 3}, {"hit_water", 3}, {"finish_water", 3}, {"hit_sap", 3}, {"finish_sap", 3}, {"hit_wax", 3}, {"finish_wax", 3}, {"hit_coral", 3}, {"finish_coral", 3}, {"hit_paper", 3}, {"finish_paper", 3},
+		{"hit_coin", 3}, {"finish_coin", 3}, {"hit_reed", 3}, {"finish_reed", 3}, {"hit_flint", 3}, {"finish_flint", 3}};
+	static const Wanted deeds[] = {
+		{"great_sword_in", "finish_steel", 0.90f, 1}, {"great_glaive_in", "finish_steel", 0.90f, 1}, {"great_knives_in", "finish_wire", 0.80f, 1}, {"great_spear_in", "finish_iron", 0.80f, 1},
+		{"great_fans_in", "finish_paper", 0.80f, 1}, {"great_swords_in", "finish_steel", 0.90f, 1}, {"great_axe_in", "finish_iron", 0.90f, 1}, {"great_maul_in", "finish_stone", 0.90f, 1},
+		{"great_rapier_in", "finish_steel", 0.80f, 1}, {"great_shield_in", "finish_iron", 0.80f, 1}, {"great_bow_in", "finish_string", 0.80f, 1}, {"great_staff_in", "finish_wood", 0.80f, 1},
+		{"great_oar_in", "finish_wood", 0.90f, 1}, {"great_fists_in", "finish_wax", 0.70f, 1}, {"great_gun_in", "finish_iron", 0.90f, 1}, {"great_thud", "deepknock", 0.50f, 1}, {"great_through", "hit_sap", 0.50f, 2},
+		{"great_out", "swing_heavy", 0.60f, 2}, {"great_step", "dodge_roll", 0.40f, 2}, {"guard_break_great", "guard_break", 1.30f, 1}, {"glint_cross", "glint", 0.35f, 2}, {"fall_back", "dodge_roll", 0.80f, 2},
+		{"last_fall", "deepknock", 1.50f, 1}, {"saddle_up", "grab", 0.60f, 1}, {"saddle_sit", "mount", 0.60f, 1}, {"saddle_leap", "vault", 0.50f, 1}, {"saddle_off", "mount", 0.60f, 1}, {"skill_run", "skill", 1.70f, 1},
+		{"skill_use", "mark", 0.16f, 1}, {"skill_whole", "mark", 0.60f, 1}, {"mark_foe", "ui_move", 0.12f, 1}, {"charge_earned", "ready", 0.20f, 1}, {"call_lightning", "ready", 0.28f, 1},
+		{"call_fire", "kindle", 0.30f, 1}, {"call_frost", "ice_crack", 0.27f, 1}, {"call_wind", "gust", 0.28f, 1}, {"call_water", "splash", 0.30f, 1}, {"call_stone", "grind", 0.28f, 1}, {"call_wood", "thread", 0.28f, 1},
+		{"call_light", "ready", 0.35f, 1}, {"call_art", "mark", 0.40f, 1}, {"call_lost", "deny", 0.40f, 1}, {"body_wall", "deepknock", 0.70f, 2}, {"body_ground", "dodge_roll", 0.66f, 2},
+		{"freeze_solid", "freeze", 0.80f, 1}, {"ice_chip", "ice_crack", 0.36f, 3}, {"ice_shatter", "finish_glass", 1.03f, 2}, {"ice_thaw", "ice_gone", 0.70f, 1}, {"root_creak", "thicket", 0.50f, 2},
+		{"burning_man", "kindle", 0.80f, 1}, {"weapon_drops", "clatter", 0.69f, 2}, {"ice_slip", "slip", 0.50f, 1}, {"mix_steam", "fades", 1.40f, 1}, {"mix_melt", "react", 0.90f, 1}, {"mix_overload", "thunder", 1.20f, 1},
+		{"mix_blaze", "fire", 1.30f, 1}, {"mix_ice", "glasswall", 1.20f, 1}, {"mix_earth", "crumble", 0.90f, 1}, {"mix_other", "react", 0.90f, 1}, {"awake_breath", "surge", 2.20f, 1}, {"awake_wave", "gust", 0.70f, 2},
+		{"soul_taken", "breath", 1.00f, 1}, {"edge_third", "arc", 0.47f, 1}, {"cask_blast", "thunder", 1.80f, 1}, {"stone_burst", "crumble", 1.29f, 1}, {"geyser", "flood", 1.50f, 1}, {"gale_burst", "gale", 1.10f, 1},
+		{"shell_burst", "cloud", 0.70f, 1}, {"light_burst", "dawn", 0.90f, 1}, {"art_lantern", "kindle", 1.00f, 1}, {"art_tether", "bind", 0.80f, 1}, {"art_dusk", "swing_huge", 0.80f, 1},
+		{"dusk_blade", "swing_light", 0.34f, 2}, {"art_shell", "cloud", 0.80f, 1}, {"art_salt", "heave", 0.98f, 1}, {"art_hush", "toll", 1.80f, 1}, {"art_grave", "fades", 1.50f, 1}, {"art_star", "storm", 1.30f, 1},
+		{"star_falls", "thunder", 2.40f, 1}, {"art_chime", "bell", 1.20f, 1}, {"chime_bell", "bell", 1.00f, 1}, {"art_sun", "phase", 3.20f, 1}, {"sun_out", "boss_down", 3.00f, 1}, {"gasp", "doubt", 0.65f, 3},
+		{"gasp_ear", "doubt", 0.70f, 2}, {"slay_throat", "takedown", 1.30f, 2}, {"slay_thrust", "takedown", 1.40f, 2}, {"slay_crush", "takedown", 1.50f, 1}, {"slay_shaft", "takedown", 1.50f, 1},
+		{"slay_choke", "takedown", 1.70f, 1}, {"slay_drop", "takedown", 0.90f, 1}, {"slay_pull", "takedown", 1.20f, 1}, {"slay_drag", "takedown", 1.50f, 1}, {"slay_sleeper", "takedown", 1.00f, 1},
+		{"slay_saddle", "takedown", 1.03f, 1}, {"slay_both", "takedown", 1.40f, 1}, {"slay_passing", "takedown", 0.63f, 1}, {"slay_cloth", "takedown", 1.00f, 1}, {"slay_giant", "takedown", 1.60f, 1},
+		{"camp_drum", "toll", 1.20f, 1}, {"camp_fuse", "fire", 3.00f, 1}, {"camp_boom", "ground", 3.40f, 1}, {"camp_logs", "break", 2.40f, 1}, {"camp_beasts", "howl", 1.80f, 1}, {"camp_cage", "latch", 1.00f, 1},
+		{"camp_horn", "horn", 3.60f, 1}, {"camp_art", "cue_stomp", 0.90f, 1}, {"bow_full", "clack", 0.09f, 1}, {"bow_tremble", "string_pull", 0.40f, 2}, {"breath_hold", "toss", 0.35f, 1},
+		{"breath_gasp", "blow", 0.80f, 2}, {"bow_clean", "string_loose", 0.35f, 2}, {"arrow_head", "hit_sap", 0.30f, 2}, {"arrow_helmet", "clatter", 1.10f, 1}, {"arrow_arm", "hit_sap", 0.60f, 2},
+		{"arrow_leg", "hit_sap", 0.50f, 2}, {"arrow_shield", "stick", 0.43f, 2}, {"arrow_weak", "hit_sap", 0.60f, 1}, {"arrow_stagger", "guard_break", 1.00f, 1}, {"arrow_close", "deepknock", 0.45f, 1},
+		{"foe_draw", "string_pull", 1.00f, 2}, {"foe_loose", "string_loose", 0.50f, 2}, {"arrow_past", "swing_light", 0.33f, 4}, {"arrow_cut", "clatter", 0.41f, 2}, {"arrow_ground", "stick", 0.35f, 3},
+		{"arrow_fire", "arc", 0.74f, 2}, {"arrow_rope", "whirl", 0.60f, 1}, {"arrow_whistle", "howl", 1.40f, 1}, {"arrow_blunt", "deepknock", 0.30f, 2}, {"arrow_choose", "gather", 0.20f, 1}, {"oar", "splash", 0.60f, 3},
+		{"hull_bump", "land_hard", 0.80f, 2}, {"hull_step", "grab", 0.50f, 3}, {"observe_up", "toss", 0.30f, 1}, {"observe_place", "ui_move", 0.12f, 1}, {"observe_whole", "reveal", 1.00f, 1},
+		{"cross_gate", "grind", 6.00f, 1}, {"cross_gate_open", "plate", 1.80f, 1}, {"cross_crack", "crumble", 1.45f, 1}, {"cross_fall", "crumble", 5.00f, 1}, {"cross_spar", "winch", 1.50f, 1},
+		{"cross_spar_down", "bolt_seat", 1.10f, 1}, {"cross_horn", "horn", 2.20f, 1}, {"cross_over", "snort", 1.60f, 1}, {"cross_grate", "clatter", 0.60f, 1}, {"cross_grate_down", "plate", 1.30f, 1},
+		{"cross_winch", "winch", 2.50f, 1}, {"cross_breath", "gust", 1.20f, 1}, {"cross_gale", "gale", 1.70f, 1}, {"cross_sling", "whirl", 1.60f, 1}, {"cross_stone", "crumble", 1.79f, 1},
+		{"cross_stone_wide", "splash", 1.80f, 1}, {"cross_rope", "latch", 0.90f, 1}, {"cross_ship", "crumble", 3.00f, 1}, {"cross_ship_water", "splash", 5.00f, 1}, {"cross_caught", "land_hard", 0.72f, 1}};
+	const auto Find = [&v](std::string_view id) { size_t i = 0; while (i < v.size() && v[i].def.id != id) { ++i; } return i; };
+	const auto Copy = [&v](size_t from, const std::string& id, float seconds) { Item i = v[from]; i.def = SoundDef{id, false}; i.seconds = seconds; v.push_back(i); };
+	const auto Rest = [&](const char* id, int count)
+	{
+		const size_t from = Find(id);
+		for (int k = 1; k < count && from < v.size(); ++k) { Copy(from, std::string(id) + "_" + static_cast<char>('a' + k), v[from].seconds); }
+	};
+	for (const Takes& t : more) { Rest(t.id, t.count); }
+	for (const Wanted& w : deeds)
+	{
+		if (Find(w.id) == v.size()) { const size_t like = Find(w.like); Copy(like < v.size() ? like : Find("clack"), w.id, w.seconds); }
+		Rest(w.id, w.takes);
+	}
+}
 std::vector<Item> MakeItems()
 {
 	std::vector<Item> v;
@@ -690,7 +753,7 @@ std::vector<Item> MakeItems()
 	One("chuff", 0.6f, 0.45f, [](Mix1& m, int) { for (int i = 0; i < 4; ++i) { Hiss(m, 0.10f * static_cast<float>(i), 0.09f, 520.f, 340.f, 1.8f, 1.f - 0.18f * static_cast<float>(i), 1); } Tone(m, 0.f, 0.4f, 92.f, 74.f, 0.5f, 0.2f); });
 	return v;
 }
-const std::vector<Item>& Items() { static const std::vector<Item> v = MakeItems(); return v; }
+const std::vector<Item>& Items() { static const std::vector<Item> v = [] { std::vector<Item> o = MakeItems(); MoreTakes(o); return o; }(); return v; }
 Heard H(std::string_view id, float volume = 1.f, float pitch = 1.f, bool flat = false) { return {FindSound(id), volume, pitch, flat}; }
 } // namespace
 
@@ -748,11 +811,53 @@ int Layers(const Event& e, const Duel& d, Heard (&out)[3])
 	for (int i = 1; i < 3; ++i) { Add(Struck(SheetOf(w).accent.impact[i], e.b)); }
 	return n;
 }
+static uint32_t Roll() { static uint32_t dice = 0x9e3779b9u; dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return dice; }
+/** For every sound the takes it can be played in, itself first. Most have only themselves. */
+static const std::vector<std::vector<int>>& AllTakes()
+{
+	static const std::vector<std::vector<int>> all = []
+	{
+		std::map<std::string, int> at;
+		const std::vector<SoundDef>& v = Sounds();
+		for (size_t i = 0; i < v.size(); ++i) { at[v[i].id] = static_cast<int>(i); }
+		std::vector<std::vector<int>> o(v.size());
+		for (size_t i = 0; i < v.size(); ++i)
+		{
+			o[i].push_back(static_cast<int>(i));
+			for (char c = 'b'; c <= 'l'; ++c) { const auto next = at.find(v[i].id + "_" + c); if (next == at.end()) { break; } o[i].push_back(next->second); }
+		}
+		return o;
+	}();
+	return all;
+}
+Heard Vary(const Heard& h)
+{
+	const std::vector<std::vector<int>>& all = AllTakes();
+	if (h.sound < 0 || h.sound >= static_cast<int>(all.size())) { return h; }
+	const std::vector<int>& takes = all[static_cast<size_t>(h.sound)];
+	const size_t n = takes.size();
+	if (n < 2) { return h; }
+	// When each take was last heard. The newest few of them, half of all but never more than four, wait their turn.
+	static std::vector<uint32_t> heard(all.size(), 0u); static uint32_t now = 0;
+	const size_t rest = std::min<size_t>(n / 2, 4);
+	size_t take = Roll() % n;
+	for (size_t tries = 0; tries < n; ++tries, take = (take + 1) % n)
+	{
+		const uint32_t mine = heard[static_cast<size_t>(takes[take])];
+		size_t newer = 0; for (const int t : takes) { newer += heard[static_cast<size_t>(t)] > mine; }
+		if (mine == 0 || newer >= rest) { break; }
+	}
+	heard[static_cast<size_t>(takes[take])] = ++now;
+	Heard o = h;
+	o.sound = takes[take];
+	o.pitch *= 0.97f + 0.06f * static_cast<float>(Roll() % 1000u) * 0.001f;
+	o.volume *= 0.92f + 0.12f * static_cast<float>(Roll() % 1000u) * 0.001f;
+	return o;
+}
 /** Any take but the last four, a little higher or lower, a little louder or softer: feet have no pattern. */
 static Heard OneTake(const std::string& what, float volume, float pitch)
 {
-	static uint32_t dice = 0x9e3779b9u; static int last[4] = {-1, -1, -1, -1}; static int turn = 0;
-	const auto Roll = [] { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return dice; };
+	static int last[4] = {-1, -1, -1, -1}; static int turn = 0;
 	int take = static_cast<int>(Roll() % static_cast<uint32_t>(kTakes));
 	while (take == last[0] || take == last[1] || take == last[2] || take == last[3]) { take = (take + 1) % kTakes; }
 	last[turn++ % 4] = take;
