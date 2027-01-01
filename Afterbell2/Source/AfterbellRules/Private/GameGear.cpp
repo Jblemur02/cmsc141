@@ -1,4 +1,5 @@
 #include "ab/Game.h"
+#include <cstdio>
 
 // Where gear comes from and where it goes: finds, seals, trials of the smith, traders, their work, and patrols that break.
 namespace ab
