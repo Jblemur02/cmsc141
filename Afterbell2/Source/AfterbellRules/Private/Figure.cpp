@@ -133,6 +133,8 @@ void Carry(Stance& s, Gear g, bool upright)
 /** The left hand leads a blow when its owner says so, and every second blow of a pair. Of a pair it swings its own blade, otherwise the weapon changes hands (Stance::lefty). */
 bool LeftLeads(const PoseInput& in, int strike) { return in.hands != 2 && (in.lefty || (in.hands == 3 && strike % 2 == 1)); }
 
+/** The whole body turns with the blade. */
+bool Whirls(const Move& m, const Strike& k) { return m.clip == Clip::Spin || (k.shape == Shape::Ring && m.clip == Clip::HeavySweep); }
 /** One moment of a swing. `p` runs 0..1 through the window, a little outside it for wind-up and follow-through. */
 Stance Cut(const Stance& rest, const Move& m, const Strike& k, float p, const PoseInput& in, int index)
 {
@@ -173,9 +175,8 @@ Stance Cut(const Stance& rest, const Move& m, const Strike& k, float p, const Po
 		}
 		return s;
 	}
-	if (m.clip == Clip::Spin || (k.shape == Shape::Ring && m.clip == Clip::HeavySweep))
+	if (Whirls(m, k))
 	{
-		// The whole body turns with the blade.
 		const float a = k.shape == Shape::Arc ? Lerp(k.a0, k.a1, u) : Lerp(120.f, -240.f, u);
 		s.whole = {0.f, a, 0.f}; s.pivot = 90.f;
 		s.hip.x = 0.f; s.hip.z = -12.f - 8.f * deep; s.foot[0] = {22.f, -20.f, 0.f}; s.foot[1] = {-24.f, 20.f, 0.f};
@@ -407,8 +408,8 @@ void Animator::Strike(Stance& s, const PoseInput& in, const FigureDef& d) const
 	if (in.t < first)
 	{
 		const float w = Smooth(0.f, first * 0.72f, in.t);
-		// The blade is moving before the blow is seen and runs on after it, as fast as in the middle, so that it neither jumps into the blow nor out of it.
-		s = Blend(rest, Cut(rest, m, m.strikes[0], std::max(-0.16f, Through(0)), in, 0), w);
+		// A body that whirls round is turning before the blow is seen, and every blade runs on after it as fast as in the middle. So nothing jumps into a blow or out of it.
+		s = Blend(rest, Cut(rest, m, m.strikes[0], Whirls(m, m.strikes[0]) ? std::max(-0.16f, Through(0)) : -0.16f, in, 0), w);
 		if (const Accent* a = look == Look::Ren ? AccentOf(in.main) : nullptr) { s.chest = s.chest + a->windup * (w * (1.f - Smooth(first * 0.60f, first, in.t))); }
 		if (m.cue != Cue::None && in.stance != 6) { Warn(s, m.cue, Smooth(0.f, first * 0.35f, in.t) * (1.f - Smooth(first * 0.72f, first * 0.97f, in.t)), in.t, first, in); }
 		return;
@@ -427,7 +428,7 @@ void Animator::Strike(Stance& s, const PoseInput& in, const FigureDef& d) const
 		if (i + 1 < m.strikes.size() && in.t < ShownAt(m, i + 1, foe).x)
 		{
 			const float gap = ShownAt(m, i + 1, foe).x - span.y;
-			s = Blend(Cut(rest, m, k, std::min(1.08f, Through(i)), in, static_cast<int>(i)), Cut(rest, m, m.strikes[i + 1], std::max(-0.12f, Through(i + 1)), in, static_cast<int>(i) + 1), Smooth(0.f, 1.f, (in.t - span.y) / std::max(gap, 0.01f)));
+			s = Blend(Cut(rest, m, k, std::min(1.08f, Through(i)), in, static_cast<int>(i)), Cut(rest, m, m.strikes[i + 1], Whirls(m, m.strikes[i + 1]) ? std::max(-0.12f, Through(i + 1)) : -0.12f, in, static_cast<int>(i) + 1), Smooth(0.f, 1.f, (in.t - span.y) / std::max(gap, 0.01f)));
 			return;
 		}
 	}
