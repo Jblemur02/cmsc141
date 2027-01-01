@@ -125,13 +125,24 @@ void CutRen(SkinBody& ren)
 		}
 		lod = std::move(cut);
 	}
+	// The loose ends of his belt used to hang free in front of him, tied to the hips, and every step went through them. They lie on the cloth now and go with the leg under it.
 	const Measures m(ren);
+	constexpr float kLow = 60.f, kStep = 3.f; std::array<float, 14> cloth{}, belt{}; belt.fill(99.f);
+	const auto band = [](float z) { return static_cast<size_t>(std::clamp(static_cast<int>((z - kLow) / kStep), 0, 13)); };
+	for (size_t i = 0; i < m.pos.size(); ++i) { const Vec3& p = m.pos[i]; if ((m.over[i] & OverLegs) && p.y > -10.f && p.y < 0.f && p.z > kLow && p.z < 102.f) { float& x = cloth[band(p.z)]; x = std::max(x, p.x); } }
+	for (const SkinSheet& s : ren.lods[0]) { if (s.name == "brown@sash") { for (const Vec3& p : s.pos) { if (p.x > 16.f && p.z < 99.f) { float& x = belt[band(p.z)]; x = std::min(x, p.x); } } } }
+	const auto read = [&](const std::array<float, 14>& from, float z) { const float t = std::clamp((z - kLow) / kStep - 0.5f, 0.f, 12.99f); const size_t i = static_cast<size_t>(t); return Lerp(from[i], from[i + 1], t - static_cast<float>(i)); };
 	for (std::vector<SkinSheet>& lod : ren.lods)
 	{
 		for (SkinSheet& s : lod)
 		{
 			if (s.name != "brown@sash") { continue; }
-			for (size_t i = 0; i < s.pos.size(); ++i) { const Vec3& p = s.pos[i]; if (p.x > 16.f && p.z < 99.f) { s.pull[i] = Blend(s.pull[i], m.Near(p, OverLegs, -1), Smooth(99.f, 93.f, p.z)); } }
+			for (size_t i = 0; i < s.pos.size(); ++i)
+			{
+				Vec3& p = s.pos[i]; if (p.x < 16.f || p.z > 99.f) { continue; }
+				const float k = Smooth(99.f, 92.f, p.z), b = read(belt, p.z); if (b < 90.f) { p.x += std::min(0.f, read(cloth, p.z) + 0.6f - b) * k; }
+				s.pull[i] = Blend(s.pull[i], m.Near(p, OverLegs, -1), k);
+			}
 		}
 	}
 }

@@ -34,8 +34,9 @@ inline Shell Bracer(Tailor& t, int s, const std::string& cloth, float u0 = 0.24f
 inline Shell Greave(Tailor& t, int s, const std::string& cloth, float u0, float u1, float a0, float a1, float lift = 0.4f, std::function<float(float, float, float)> shape = nullptr, float thick = 0.6f, int rows = 14, int cols = 32)
 {
 	const Limb3 l = LimbOf(*t.on.ren, s);
-	Winding w; w.path = ShinRings(t, s, u0, u1); w.side = s; w.a0 = a0; w.a1 = a1; w.cols = cols; w.rows = rows; w.thick = thick; w.follow = OverLegs | OverBoot;
-	w.shape = [=](float u, float a, float) { const float r = Calf(Lerp(l.knee.z, l.ankle.z, Lerp(u0, u1, u))) + lift; return shape ? shape(u, a, r) : r; };
+	Winding w; w.path = ShinRings(t, s, u0, u1); w.over = OverBoot; w.side = s; w.a0 = a0; w.a1 = a1; w.cols = cols; w.rows = rows; w.thick = thick; w.follow = OverLegs | OverBoot;
+	// The straps of his own boots are under it, and the foot begins where it ends.
+	w.shape = [=](float u, float a, float own) { const float z = Lerp(l.knee.z, l.ankle.z, Lerp(u0, u1, u)), c = Calf(z), r = std::max(c, std::min(own + 0.5f, c + 2.6f)) + lift; return shape ? shape(u, a, r) : r; };
 	// Below the knee everything belongs to the shin. The cloth there would bend it.
 	w.hang = [s, l](const Vec3& p, const Pull& own) { const int shin = s < 0 ? 10 : 13; return Blend(own, Bone(shin), Smooth(l.knee.z + 4.f, l.knee.z - 5.f, p.z) * Smooth(l.ankle.z + 1.f, l.ankle.z + 7.f, p.z)); };
 	return t.Wind(cloth, w);
