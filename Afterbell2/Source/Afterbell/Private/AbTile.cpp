@@ -68,13 +68,12 @@ bool AAbTile::Build(const UAbCatalogue& Book, const ab::World& Map, int32 InX, i
 		UInstancedStaticMeshComponent* Set = Add<UInstancedStaticMeshComponent>(*FString::Printf(TEXT("Set_%s"), *AbTo::Str(Kit.id)), EComponentMobility::Static);
 		Set->SetStaticMesh(Mesh);
 		Set->SetCollisionProfileName(Kit.solids.empty() ? UCollisionProfile::NoCollision_ProfileName : UCollisionProfile::BlockAll_ProfileName);
-		const float Size = ab::Len(Kit.hi - Kit.lo);
-		if (Size < 500.f && I < static_cast<int32>(ab::Piece::WeedTuft))
-		{
-			// Small things go when they are about seven pixels high. Whatever glows is seen much farther than its size.
-			const float Reach = Kit.glows.empty() ? 1.f : 2.f;
-			Set->SetCullDistances(FMath::RoundToInt32(Size * 120.f * Reach), FMath::RoundToInt32(FMath::Max(Size * 150.f, 9000.f) * Reach));
-		}
+		// Large things are seen from farther than small ones, and every kind goes at last, so a small thing costs nothing far away.
+		float Fades = 0.f, Gone = 0.f;
+		ab::DrawReach(static_cast<ab::Piece>(I), Fades, Gone);
+		double Large = 1.0;
+		for (const FTransform& T : Where[I]) { Large = FMath::Max(Large, T.GetScale3D().GetMax()); }
+		if (Gone > 0.f) { Set->SetCullDistances(FMath::RoundToInt32(Fades * Large), FMath::RoundToInt32(Gone * Large)); }
 		Set->RegisterComponent();
 		Set->AddInstances(Where[I], false, false);
 		Sets.Add(Set);
@@ -94,6 +93,17 @@ void AAbTile::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 void AAbTile::Show(bool bOn) { SetActorHiddenInGame(!bOn); SetActorEnableCollision(bOn); }
+bool AAbTile::Lift(const UStaticMesh* Mesh, int32 Instance, const ab::Placement& P, bool bAway)
+{
+	for (const TObjectPtr<UInstancedStaticMeshComponent>& Set : Sets)
+	{
+		const UStaticMesh* Worn = Set ? Set->GetStaticMesh() : nullptr;
+		if (!Worn || Worn != Mesh || Instance >= Set->GetInstanceCount()) { continue; }
+		const FVector Size = bAway ? FVector::ZeroVector : AbTo::Vec(P.scale);
+		return Set->UpdateInstanceTransform(Instance, FTransform(FRotator(0.f, P.yaw, 0.f), AbTo::Vec(P.pos), Size), true, true, true);
+	}
+	return false;
+}
 void AAbTile::SetTide(float Rise)
 {
 	// The material lifts each point by this much times World::TideShare, so the river mouth has no step in it.

@@ -86,6 +86,9 @@ AAbStage::AAbStage()
 	Reins = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Reins"));
 	Reins->SetupAttachment(RootComponent);
 	Reins->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Stave = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Stave"));
+	Stave->SetupAttachment(RootComponent);
+	Stave->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Sprites = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Sprites"));
 	Sprites->SetupAttachment(RootComponent);
 	Sprites->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -277,7 +280,7 @@ void AAbStage::Dolls()
 			Put(ab::kJoints, Mesh(Book->Gear, Main));
 			Put(ab::kJoints + 1, Mesh(Book->Gear, Off));
 			if (bHalo) { Put(ab::kJoints + 2, Mesh(Book->Gear, static_cast<int32>(ab::Gear::Halo))); }
-			D->Look = Look; D->Veil = Veil; D->bShadow = B.shadow; D->Main = Main; D->Off = Off; D->bHalo = bHalo; D->Fade = -1.f;
+			D->Look = Look; D->Veil = Veil; D->bShadow = B.shadow; D->Main = Main; D->Off = Off; D->bHalo = bHalo; D->Fade = -1.f; D->bAsleep = false;
 		}
 		// With the camera backed against a wall, Ren thins out rather than filling the picture.
 		float Shown = B.fade;
@@ -318,6 +321,12 @@ void AAbStage::Dolls()
 			if (!FMath::IsNearlyEqual(D->Fade, Shown, 0.004f)) { C->SetCustomPrimitiveDataFloat(0, Shown); }
 		}
 		D->Fade = Shown;
+		if (UStaticMeshComponent* Held = D->Parts[ab::kJoints])
+		{
+			if (Veil == 0 && D->bAsleep != B.asleep) { D->bAsleep = B.asleep; Lull(Held, B.asleep); }
+			// A bow that bends is shown by Bend.
+			if (Held->IsVisible() == B.bent) { Held->SetVisibility(!B.bent); }
+		}
 		if (B.steed) { continue; }                // hooves and paws are heard in Cues
 		if (B.anim.footfalls != D->Falls)
 		{
@@ -361,10 +370,11 @@ void AAbStage::Props()
 			P->Mesh = M.mesh; P->Veil = static_cast<uint8>(M.veil);
 			const TArray<TObjectPtr<UStaticMesh>>& From = M.gear ? Book->Gear : Book->Pieces;
 			UStaticMesh* Mesh = From.IsValidIndex(M.mesh) ? From[M.mesh].Get() : nullptr;
-			P->Shape = Mesh ? Take(Mesh, P->Veil, true) : nullptr;
+			P->Shape = Mesh ? Take(Mesh, P->Veil, true) : nullptr; P->bAsleep = false;
 			// Gates, ice and raised walls stop the capsule as the baked town does.
 			if (P->Shape && M.solid) { P->Shape->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName); }
 		}
+		if (P->Shape && P->Veil == 0 && P->bAsleep != M.asleep) { P->bAsleep = M.asleep; Lull(P->Shape, M.asleep); }
 		if (P->Shape) { P->Shape->SetWorldTransform(FTransform(AbTo::Rot(M.rot), AbTo::Vec(M.pos), AbTo::Vec(M.scale))); }
 	}
 	for (int32 I = Loose.Num() - 1; I >= 0; --I) { if (!Loose[I].bSeen) { Give(Loose[I].Shape); Loose.RemoveAtSwap(I); } }
@@ -446,6 +456,8 @@ void AAbStage::Tick(float DeltaSeconds)
 	Dolls();
 	Props();
 	Cloth();
+	Bend();
+	Thin();
 	Storm();
 	Mood(DeltaSeconds);
 	Loops(DeltaSeconds);

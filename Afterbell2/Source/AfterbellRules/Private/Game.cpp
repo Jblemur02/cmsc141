@@ -1655,5 +1655,6 @@ void Game::Tick(float dt, const Pad& pad)
 	li.hasHold = stride.hasHold; li.hold = stride.ledge; li.target = duel.Find(lock.id);
 	Frame(pad, li);
 	lens.Tick(dt, li, *probe, view);
+	SeePast(dt);
 }
 } // namespace ab

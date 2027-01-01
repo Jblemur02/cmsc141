@@ -468,6 +468,12 @@ public:
 	/** Multiplier for host motion during hit stop. */
 	float MotionScale() const { return hitStop > 0.f ? 0.06f : 1.f; }
 	/** How fast time goes for this foe and all that belongs to him. Below 1 after a perfect dodge. Ren is never slowed. */
+	/** The time in his move at which one of his blows gets to Ren, if both stay as they are. */
+	float BlowAt(const Fighter& f, const Strike& s) const;
+	/** Seconds until his next blow that a blade could meet, or 9 when none is on its way. `red` says that it cannot be parried. DuelCrowd.cpp */
+	float Coming(const Fighter& f, bool* red = nullptr) const;
+	/** Whether this move would leave time to answer every blow of his and of everybody else who is striking already. */
+	bool Room(const Fighter& f, const Move& m) const;
 	float Lag(const Fighter& f) const { return f.id == hero.riposte && !hero.paid ? 0.05f : LagOf(f.IsBoss()); }     // whoever a riposte is on its way to waits for it
 	float LagOf(bool guardian) const { return Lerp(1.f, Tune().lagPace, Smooth(0.f, 0.08f, guardian ? lagBoss : lag)); }
 	/** 1 just after a perfect dodge, 0 once everybody moves as usual. */
@@ -640,7 +646,6 @@ private:
 	void GuardPressed();
 	void Land(const Strike& s, const Vec3& from, Fighter* by, Shot* shot);
 	void OwedTick(float dt);
-	float BlowAt(const Fighter& f, const Strike& s) const;
 	void Glints(Fighter& f);
 	bool HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t serial, int window, bool echo, float dmgMul, float guardMul, bool clean = false);
 	void FoeTick(Fighter& f, float dt);

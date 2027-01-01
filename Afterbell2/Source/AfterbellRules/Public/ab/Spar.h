@@ -16,8 +16,9 @@ public:
 
 	std::vector<Foe> foes;           // who comes, one after the other
 	bool hands = true;               // whether he plays himself
+	bool street = true;              // goes to the nearest level stretch of road first, unless he stands on level ground already
 	Tally tally[static_cast<int>(Way::Count)];
-	int ripostes = 0, kills = 0;
+	int ripostes = 0, kills = 0, fetched = 0;      // fetched: foes who had fallen or strayed and were put in front of him again
 
 	/** Before the frame: who is there, and what the hands do. */
 	void Before(Game& g, Pad& pad, float dt);
@@ -28,6 +29,9 @@ public:
 
 private:
 	static constexpr int kGroup = -30;
+	bool Begin(Game& g);
+	bool begun = false;
+	float lost = 0.f;
 	size_t next = 0;
 	int foe = -1, asked = 0;
 	float calm = 0.f, due = -1.f, late = 0.f, swing = -1.f, hold = 0.f, answer = -1.f;

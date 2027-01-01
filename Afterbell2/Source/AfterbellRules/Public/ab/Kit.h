@@ -27,6 +27,8 @@ struct MatDef
 	bool twoSided;
 };
 AFTERBELLRULES_API const MatDef& GetMat(Mat m);
+/** What a glowing material looks like on a weapon that is put away. Everything that does not glow stays what it is. */
+AFTERBELLRULES_API Mat Asleep(Mat m);
 /** How a material is painted: a texture set from Tools/Art and a tint on top of it. */
 struct PaintDef { const char* set; float r, g, b; };
 AFTERBELLRULES_API const PaintDef& GetPaint(Mat m);
@@ -161,4 +163,8 @@ struct KitMesh
 AFTERBELLRULES_API const KitMesh& GetPiece(Piece p);
 /** The same piece with every detail modelled. Slow to make, so only the asset bake and the previews use it. */
 AFTERBELLRULES_API KitMesh MakeFine(Piece p);
+/** A post, a sign, a pole or a lantern stand: too thin to keep the camera away, and faded where it would hide Ren. Slim.cpp */
+AFTERBELLRULES_API bool Slim(Piece p);
+/** From where a placed piece begins to go and from where it is not drawn any more, in centimetres at its own size. Both 0: always drawn. */
+AFTERBELLRULES_API void DrawReach(Piece p, float& fades, float& gone);
 } // namespace ab

@@ -7,6 +7,7 @@
 #include "AbStage.generated.h"
 
 class AAbStage;
+class AAbTile;
 class UAbBodyMesh;
 class USkeletalMesh;
 class UAbCatalogue;
@@ -64,11 +65,11 @@ private:
 		int32 Key = 0, Look = -1, Main = -1, Off = -1, Falls = 0;
 		uint8 Veil = 255;
 		float Fade = -1.f;
-		bool bHalo = false, bShadow = true, bSeen = false;
+		bool bHalo = false, bShadow = true, bSeen = false, bAsleep = false;
 		UAbBodyMesh* Skin = nullptr;              // the modelled body, if this look has one
 		TArray<UStaticMeshComponent*> Parts;      // one per joint, then main hand, off hand, halo
 	};
-	struct FProp { int32 Key = 0, Mesh = -1; bool bGear = false, bSeen = false; uint8 Veil = 255; UStaticMeshComponent* Shape = nullptr; };
+	struct FProp { int32 Key = 0, Mesh = -1; bool bGear = false, bSeen = false, bAsleep = false; uint8 Veil = 255; UStaticMeshComponent* Shape = nullptr; };
 	struct FLoop { TObjectPtr<UAudioComponent>* Voice = nullptr; int32 Sound = -1; float Volume = 0.f; bool bSecond = false; };
 
 	UStaticMeshComponent* Take(UStaticMesh* Mesh, uint8 Veil, bool bShadow);
@@ -77,6 +78,12 @@ private:
 	void GiveBody(UAbBodyMesh* Shape);
 	void Dolls();
 	void Props();
+	/** A weapon that is put away stops glowing, and wakes when it is drawn. This and the next two in AbStageThin.cpp */
+	void Lull(UStaticMeshComponent* Shape, bool bAsleep) const;
+	/** The bow in Ren's hand, bent as far as it is drawn. */
+	void Bend();
+	/** Posts and signs between the camera and Ren are shown by a stand-in that can thin out. */
+	void Thin();
 	void Cloth();
 	void Weave(UProceduralMeshComponent* Sheet, int32& Had, const ab::MeshPart& Part, ab::Mat Look);
 	void Storm();
@@ -96,6 +103,7 @@ private:
 	UPROPERTY() TObjectPtr<const UAbCatalogue> Book;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Scarves;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Reins;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Stave;
 	UPROPERTY() TObjectPtr<UPointLightComponent> Spark;            // lightning
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Sprites;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pool;     // every shape ever made, so none is collected
@@ -106,6 +114,9 @@ private:
 	TArray<UAbBodyMesh*> SpareSkins;
 	TArray<FDoll> Cast_;
 	TArray<FProp> Loose;
+	struct FThin { int32 Item = -1, Instance = -1; TWeakObjectPtr<AAbTile> Tile; UStaticMeshComponent* Shape = nullptr; bool bSeen = false; };
+	TArray<FThin> Thinned;
+	int32 StaveTurn = -1, StaveGear = -1, StaveParts = 0;
 	FLoop Ambience, Music, Rush;
 	int32 ScarfPoints = 0, ReinPoints = 0;
 	bool bSpritesReady = false;

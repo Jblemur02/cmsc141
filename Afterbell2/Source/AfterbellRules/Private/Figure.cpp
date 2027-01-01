@@ -768,6 +768,14 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 		const float w = Clamp01(std::fabs(s.join) / 18.f);
 		left = Mix(left, on + Norm(shoulderL - on) * 7.f, w);
 	}
+	{
+		// Two poses can hold the shaft from opposite ends. The blade then turns over between them, and the hand that follows it would be on the other side in one frame.
+		// It keeps up with the leading hand and goes the rest of the way at its own pace.
+		const Vec3 goal = chest.Inv(left), lead = chest.Inv(J(Joint::HandR).pos), step = goal - went[0];
+		const float most = Dist(lead, went[1]) * 1.3f + handMost, far = Len(step);
+		went[0] = !fresh && far > most ? went[0] + step * (most / far) : goal; went[1] = lead;
+		left = chest.Apply(went[0]);
+	}
 	Limb(shoulderL, Round(left, -1.f), p.upper, p.fore, Pole(-1.f, s.elbowL), Joint::ArmL, Joint::ForeL, Joint::HandL, {}, false);
 	Open(Joint::HandL, true);
 	if (std::fabs(s.join) > 12.f || s.lefty > 0.5f) { Fist(Joint::HandL, grip.x, true); }
@@ -1106,7 +1114,7 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	if (d.beast) { Beast(in, d); fresh = false; return; }
 
 	float rate = 12.f;
-	elbowMost = 1100.f * dt;
+	elbowMost = 1100.f * dt; handMost = 1300.f * dt;
 	Stance want = Want(in, d, rate);
 	if (look == Look::Husk || look == Look::Shade) { want.hand[0].x += 12.f; want.chest.x -= look == Look::Husk ? 14.f : 0.f; want.lift += look == Look::Shade ? 10.f + 4.f * std::sin(clock * 1.7f) : 0.f; }
 	if (in.act == Act::Guard && look == Look::Bulwark) { want.hip.z -= 6.f; }

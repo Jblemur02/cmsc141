@@ -88,6 +88,8 @@ public:
 	void SetTide(float Rise);
 	void Unregister(AAbTile* Tile);
 	bool HasTiles() const { return Tiles.Num() > 0; }
+	/** The loaded square that holds this place, or nothing. */
+	AAbTile* TileAt(const ab::Vec3& Pos, uint8 Layer) const;
 	/** True once the ground around the hero has streamed in. */
 	bool GroundReady() const { return bGroundReady; }
 	/** After a long jump across the map: stand still until the new surroundings are there. */

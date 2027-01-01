@@ -6,6 +6,7 @@
 
 class UAbCatalogue;
 class UInstancedStaticMeshComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
 
 /**
@@ -29,6 +30,8 @@ public:
 	/** Creates the components. Returns false when this square has nothing on this layer. */
 	bool Build(const UAbCatalogue& Book, const ab::World& Map, int32 InX, int32 InY, uint8 InLayer);
 	void Show(bool bOn);
+	/** Takes one placed piece out of the picture, or puts it back. `Instance` counts the pieces of its kind on this square. */
+	bool Lift(const UStaticMesh* Mesh, int32 Instance, const ab::Placement& P, bool bAway);
 	/** Harbor water follows the tide. */
 	void SetTide(float Rise);
 

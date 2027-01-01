@@ -328,7 +328,7 @@ void World::BuildSolids()
 	cells.clear();
 	const auto Add = [this](const Hull& h, const Placement& p, int item)
 	{
-		solids.push_back({h.Moved(p.pos, p.yaw, p.scale), p.layer, item});
+		solids.push_back({h.Moved(p.pos, p.yaw, p.scale), p.layer, item, Slim(p.piece)});
 		const Hull& m = solids.back().hull;
 		for (int x = static_cast<int>(std::floor(m.lo.x / kCell)); x <= static_cast<int>(std::floor(m.hi.x / kCell)); ++x)
 			{
@@ -338,6 +338,7 @@ void World::BuildSolids()
 	for (size_t i = 0; i < items.size(); ++i) { for (const Hull& h : GetPiece(items[i].piece).solids) { Add(h, items[i], static_cast<int>(i)); } }
 	for (const Placement& p : giants) { for (const Hull& h : GetPiece(p.piece).solids) { Add(h, p, -1); } }
 	seen.assign(solids.size(), 0u);
+	FindSlim();
 }
 
 template <class F> void World::Near(const Vec3& lo, const Vec3& hi, F&& f) const
@@ -396,11 +397,11 @@ int World::LooseUnder(const Vec3& feet) const
 float World::Reach(const Vec3& a, const Vec3& b, float radius) const
 {
 	const Vec3 low(0.f, 0.f, radius);
-	const RayHit h = Sweep(a - low, b - low, radius, radius * 2.f);
+	const RayHit h = Sweep(a - low, b - low, radius, radius * 2.f, false);
 	return h.hit ? Clamp01(h.dist / std::max(Dist(a, b), 1.f)) : 1.f;
 }
 
-RayHit World::Sweep(const Vec3& a, const Vec3& b, float radius, float height) const
+RayHit World::Sweep(const Vec3& a, const Vec3& b, float radius, float height, bool slimToo) const
 {
 	RayHit out;
 	const float tall = std::max(0.f, height - 2.f * radius), len = Dist(a, b);
@@ -410,6 +411,7 @@ RayHit World::Sweep(const Vec3& a, const Vec3& b, float radius, float height) co
 	float best = 2.f;
 	Near(lo, hi, [&](const Solid& s)
 	{
+		if (s.slim && !slimToo) { return; }
 		Vec3 n;
 		const float t = s.hull.Sweep(a + up, b + up, radius, tall, n);
 		if (t >= 0.f && t < best) { best = t; out.normal = n; out.tags = s.hull.tags; }

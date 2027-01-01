@@ -197,6 +197,10 @@ public:
 	Duel duel;
 	Stride stride;
 	Lens lens;
+	/** Posts and signs that stand between the camera and Ren: their numbers in World::items, and how much of each is still shown. */
+	struct Veiled { int item; float show; };
+	std::vector<Veiled> thinned;
+	void SeePast(float dt);              // in GameView.cpp
 	LockOn lock;
 	ViewOptions view;
 	Trial trial;
