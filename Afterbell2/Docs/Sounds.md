@@ -20,11 +20,45 @@ The same recipe always gives the same file.
 
 ## Feet
 
-A step is a heel, a softer toe 55 to 90 ms later, a little weight, a little cloth and the answer of the street. Each of the 15 floors has eight takes. The game never plays one of the last four again, and changes pitch and loudness a little each time. What lies under the boot decides the floor: wet paving in the capital, tiles on a slope, planks, earth, snow, a puddle.
+A step is one whole step of somebody who really walked or ran there, with its own heel, toe and floor, and as little as possible done to it. Each of the 16 floors has twelve takes. The game never plays one of the last four again, and changes pitch and loudness a little each time. What lies under the boot decides the floor: wet paving in the capital, tiles on a slope, planks, grass, leaves, snow, a puddle.
+
+`feet_<number>` in `Tools/Sound/Source` holds up to twelve steps of one recording, each at the start of its own 0.7 seconds. They were chosen by ear-model: YAMNet hears "Walk, footsteps" in every floor at the pace of a walk and of a run. The air of the lands lies under the steps and never over them.
 
 ## Recordings and their authors
 
 All recordings are in `Tools/Sound/Source`. They have been cut, filtered, re-pitched and mixed. Those marked CC BY are under the [Creative Commons Attribution 3.0 license](https://creativecommons.org/licenses/by/3.0/). CC0 is the [public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/).
+
+From Freesound, by way of the FSD50K collection (Fonseca and others, 2020):
+
+| File | What | Author | License | Source |
+|---|---|---|---|---|
+| feet_50725 | roof tiles: Footsteps on Tiles.wav | RutgerMuller | CC0 | freesound.org/s/50725 |
+| feet_235470 | stone: Running_Boots_medium_speed.wav | jcdecha | CC0 | freesound.org/s/235470 |
+| feet_348753 | wet street: Human Runs in Boots | scriotxstudios | CC BY 3.0 | freesound.org/s/348753 |
+| feet_273399 | wood: wood_17c_boots_run.wav | sturmankin | CC0 | freesound.org/s/273399 |
+| feet_179339 | leaves, roots: Crunchy Footsteps On Leaves.wav | lolamadeus | CC0 | freesound.org/s/179339 |
+| feet_155920 | grass: Grass Running.aif | Shadowedhunter | CC0 | freesound.org/s/155920 |
+| feet_213209 | roots: running in fall forest.mp3 | Taira Komori | CC BY 3.0 | freesound.org/s/213209 |
+| feet_210866 | ash, mud: Running On Dirt.wav | FocusBay | CC0 | freesound.org/s/210866 |
+| feet_160605 | snow, salt, ash, sand: Running in the snow | mallement | CC BY 3.0 | freesound.org/s/160605 |
+| feet_398778 | salt: footsteps - gravel 01.wav | Anthousai | CC0 | freesound.org/s/398778 |
+| feet_267499 | grit: Footsteps_On_Rough_Gravel.wav | purplewalrus23 | CC0 | freesound.org/s/267499 |
+| feet_319225 | sand, silt: Running Dirt Tennis Shoes.wav | worthahep88 | CC0 | freesound.org/s/319225 |
+| feet_36362 | mud, silt: Pas dans la boue 2.aif | roubignolle | CC BY 3.0 | freesound.org/s/36362 |
+| feet_194993 | water, wet street: splashing footsteps.mp3 | soundmary | CC BY 3.0 | freesound.org/s/194993 |
+| feet_273117 | metal: paving_18c_trekkingboots_run.wav | sturmankin | CC0 | freesound.org/s/273117 |
+| feet_50724 | metal: Footsteps Metallic Muffled Louder.wav | RutgerMuller | CC0 | freesound.org/s/50724 |
+| horse_75091 | hooves on stone: bled_horseclops2.wav | LukeIRL | CC BY 3.0 | freesound.org/s/75091 |
+| horse_14618 | hooves on turf: cavallicorsa.aif | man | CC BY 3.0 | freesound.org/s/14618 |
+| horse_321943 | hooves on earth, sand, mud: Horse Gallop & Stop In Dirt.wav | n_audioman | CC BY 3.0 | freesound.org/s/321943 |
+| beast_322445 | Sable calls: Horse Whinny 1.wav | GoodListener | CC BY 3.0 | freesound.org/s/322445 |
+| beast_321950 | Flint calls: Horse_Neigh 01.wav | n_audioman | CC BY 3.0 | freesound.org/s/321950 |
+| beast_169540 | Bracken calls: Roaring male Deer in Mating season | jorickhoofd | CC BY 3.0 | freesound.org/s/169540 |
+| beast_399186 | Rill calls, howl: wolf 2.wav | genel | CC0 | freesound.org/s/399186 |
+| beast_365408 | Slate calls: sheep bleats 03 160830_0957.wav | klankbeeld | CC BY 3.0 | freesound.org/s/365408 |
+| beast_338674 | Veil calls: wolf-growl.wav | newagesoup | CC BY 3.0 | freesound.org/s/338674 |
+| beast_392307 | snort: 20170507_horse.snort.wav | dobroide | CC BY 3.0 | freesound.org/s/392307 |
+| beast_275388 | breath of a mount: Horse Breathing.wav | metaepitome | CC0 | freesound.org/s/275388 |
 
 Collected in Minetest Game:
 
