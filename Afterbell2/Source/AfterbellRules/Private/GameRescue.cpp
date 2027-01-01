@@ -170,7 +170,7 @@ void Game::Limp(size_t i, float dt)
 	{
 		him->mood = Passer::Mood::Cower;
 		if (onArm == me) { onArm = -1; }
-		if (!Fallen(id, dt)) { Forsake(i, "You came too late", "Nobody gets up here. There will be another voice on another night."); }
+		if (!Fallen(id, dt)) { Forsake(i, "You came too late", "They do not get up again. There will be another voice on another night."); }
 		return;
 	}
 	Ward* w = const_cast<Ward*>(WardOf(id));

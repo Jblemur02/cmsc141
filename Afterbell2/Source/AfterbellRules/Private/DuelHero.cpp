@@ -198,6 +198,7 @@ bool Duel::Pincer(const HeroInput& in)
 	echoHomeSafe = !in.airborne;
 	pincerTarget = f->id;
 	pincerLate = 0.f;
+	counterAt = -1.f;
 	pincerHeld = Has(Ability::BlueShift) && in.echoHeld ? 1 : 0;
 	const Vec3 from = hero.pos;
 	HeroEnter(Act::Pincer, Tune().pincerTime + 0.16f);
@@ -841,7 +842,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 	else if (hero.act == Act::Guard && !in.guardHeld) { HeroEnter(Act::Free, 0.f); }
 
 	if (in.light) { want = Want::Light; wantT = Tune().inputBuffer; onBeat = in.beat; }
-	if (in.heavy) { want = Want::Heavy; wantT = Tune().inputBuffer; }
+	if (in.heavy) { want = Want::Heavy; wantT = Tune().inputBuffer; if (hero.act == Act::Pincer && counterAt < 0.f) { counterAt = hero.t; } }
 	if (in.dodge || in.roll)
 	{
 		want = Want::Dodge; wantT = Tune().inputBuffer;
@@ -1129,6 +1130,14 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 			lastPincer = 0.f;
 		}
 		if (hero.serial != dash) { break; }
+		// Counterpoint: a heavy cut on the beat of the echo. The first press counts, so hammering the key does not find it.
+		if (Has(Ability::Counterpoint) && std::fabs(hero.t - counterAt) < 0.18f && echoHitFoe == pincerTarget && sinceEchoHit < 0.12f && f && f->Alive())
+		{
+			counterAt = 99.f; want = Want::None;
+			Emit(Ev::Swing, hero.pos, YawDir(hero.yaw), static_cast<int>(Clip::HeavyDown), 0, 0.f, "pincer");
+			(void)HurtFoe(*f, MakeDisc(0.f, 0.f, 0.f, 200.f, 14.f, 16.f, SF_Heavy, 0.f), hero.pos, nextSerial++, 0, false, 1.f, 1.f);
+			if (hero.serial != dash) { break; }
+		}
 		if (hero.t >= hero.hold && pincerHeld != 1 && pincerHeld != 2) { HeroEnter(Act::Free, 0.f); hero.combo = 0; lastPincer = 0.f; }
 		if (hero.t > T + 1.4f) { HeroEnter(Act::Free, 0.f); }
 		break;

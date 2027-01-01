@@ -257,7 +257,7 @@ void Fits()
 	int faults = 0, views = 0;
 	for (const float a : {16.f / 9.f, 16.f / 10.f, 21.f / 9.f, 4.f / 3.f})
 	{
-		for (const float size : {1.f, 1.3f})
+		for (const float size : {0.9f, 1.f, 1.15f, 1.3f})
 		{
 			t.aspect = a; t.prefs.Set(Opt::TextScale, size);
 			char what[64];

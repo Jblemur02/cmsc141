@@ -312,7 +312,13 @@ bool Game::WardPrompt()
 		for (const Ward& w : wards) { if (!w.covered && !w.way.empty() && w.down <= 0.f) { return Offer(Ability::SharedCover, w.id, "Send " + WardName(w.id) + " behind cover"); } }
 		return false;
 	}
-	if (onArm >= 0) { return Offer(Ability::StayClose, onArm, "Let go"); }
+	if (onArm >= 0)
+	{
+		// He can hang a light for whoever leans on him without letting go first.
+		float near_ = 1e9f;
+		HavenPrompt(near_);
+		return prompt.verb == Verb::Ward || Offer(Ability::StayClose, onArm, "Let go");
+	}
 	if (!book.Has(Ability::StayClose) || letGo > 0.f) { return false; }
 	for (const Passer& q : passers)
 	{

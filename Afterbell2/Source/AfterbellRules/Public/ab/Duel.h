@@ -728,6 +728,7 @@ private:
 	bool echoHomeSafe = false, longRest = false, resonant = false, cleanChain = true;
 	int chainHits = 0, pincerHeld = 0;
 	float pincerLate = 0.f;
+	float counterAt = -1.f;              // when heavy was first pressed during an echo, by the clock of the hero's act
 	int pincerTarget = -1;
 	struct Cut { Weapon w; int kind; };
 	std::vector<Cut> cuts;

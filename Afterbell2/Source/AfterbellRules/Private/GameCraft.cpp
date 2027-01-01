@@ -113,7 +113,7 @@ Prompt Game::CraftSays(size_t i) const
 	case CraftKind::Mirror:
 		if (craft.beam == static_cast<int>(i)) { return {}; }
 		if (!can) { return No("The mirror is blind with scratches"); }
-		return craft.polished.count(static_cast<int>(i)) ? No("It has had its turn. After the next rest it takes a polish again") : Yes("Polish the mirror and turn it");
+		return craft.polished.count(static_cast<int>(i)) ? No("It has been polished. It takes another after the next rest") : Yes("Polish the mirror and turn it");
 	case CraftKind::Plate: return can ? Yes("Leave a weighted pack on it") : No("It holds the gate for as long as someone stands on it");
 	case CraftKind::Box: return Yes("Open the box");
 	default: return {};
@@ -264,7 +264,7 @@ void Game::CraftBeam(float dt)
 	{
 		const bool open = CraftDone(static_cast<size_t>(craft.beam));
 		craft.beam = -1;
-		if (!open) { CraftSound("fades", c.pos + Vec3(0.f, 0.f, 120.f), 0.7f); Say(NoteKind::Toast, "The mirror clouds over", "It takes a polish again after the next rest."); }
+		if (!open) { CraftSound("fades", c.pos + Vec3(0.f, 0.f, 120.f), 0.7f); Say(NoteKind::Toast, "The mirror clouds over", "It takes another polish after the next rest."); }
 		return;
 	}
 	const float yaw = lens.yaw, pitch = lens.pitch * kDeg;
@@ -335,7 +335,7 @@ void Game::CraftTick(float dt)
 	{
 		const Craftwork& c = world->crafts[i];
 		CraftRun::State& s = craft.works[i];
-		if (smith && prog.crafted.erase(Asked(c.id)) != 0) { prog.crafted.insert(Part(c.id)); Say(NoteKind::Toast, "A new pawl", std::string("It fits the broken winch. ") + GetRegion(c.region).name + " is where it stands."); wantSave = true; }
+		if (smith && prog.crafted.erase(Asked(c.id)) != 0) { prog.crafted.insert(Part(c.id)); Say(NoteKind::Toast, "A new pawl", std::string("It fits the broken winch in ") + GetRegion(c.region).name + "."); wantSave = true; }
 		if (s.done && s.open < 1.f && c.leaf != Piece::Count) { s.open = std::min(1.f, s.open + dt / c.seconds); CraftSolid(i); }
 		if (std::fabs(c.pos.x - stride.pos.x) > 9000.f || std::fabs(c.pos.y - stride.pos.y) > 9000.f) { if (s.left > 0.f) { s.left = std::max(0.f, s.left - dt); } continue; }
 		const float d = Dist(s.at, stride.pos);

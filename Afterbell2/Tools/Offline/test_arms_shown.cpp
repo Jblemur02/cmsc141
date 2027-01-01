@@ -161,7 +161,7 @@ void Pages(Stage& r)
 		if (w == Weapon::Count) { continue; }
 		g.prog.Grant(w); g.atShrine = "here"; g.prog.Equip(0, w); s.Home(Page::None); s.Open(Page::System); s.Open(Page::Gear); Draw(); s.Press(GetWeapon(w).name); Draw(); g.atShrine.clear();
 		const std::string note = SignNote(w); CHECKM(Says(GetWeapon(w).name) && (note.empty() || Says(note.substr(0, 16).c_str())), "the page of %s does not say '%s'", GetArm(w).name, note.c_str());
-		CHECKM((w == Weapon::Pendulum || w == Weapon::Millrace) == note.empty(), "%s: '%s'", GetArm(w).name, note.c_str());
+		CHECKM((w != none) == note.empty(), "%s: '%s'", GetArm(w).name, note.c_str());
 	}
 }
 } // namespace

@@ -621,7 +621,9 @@ static void Seen(Rig& r)
 		std::printf("%-16s %d pieces, at most %4d %4d %3d quads, stances %x\n", GetBoss(who).id, static_cast<int>(pieces.size()), static_cast<int>(most[0]), static_cast<int>(most[1]), static_cast<int>(most[2]), static_cast<unsigned>(stances));
 		g.duel.EndBoss();
 		cast.Tick(1.f / 60.f, g);
-		int left = 0; for (const Model& m : cast.models) { left += !m.gear && m.mesh >= static_cast<int>(Piece::RootHeart) ? 1 : 0; }
+		// A hoist, a plate or a bell that stands there anyway is not his.
+		const auto Stood = [&r](const Vec3& p) { return std::any_of(r.world.reachMarks.begin(), r.world.reachMarks.end(), [&p](const ReachMark& m) { return Dist2D(m.pos, p) < 400.f || (m.kind != SpotKind::Bell && Dist2D(m.box, p) < 300.f); }); };
+		int left = 0; for (const Model& m : cast.models) { left += !m.gear && m.mesh >= static_cast<int>(Piece::RootHeart) && !Stood(m.pos) ? 1 : 0; }
 		CHECKM(left == 0, "%s leaves %d models", GetBoss(who).id, left);
 		a.pos = was; a.radius = radius; a.gate = gate; r.world.arenas[0].pos = bell;
 	}

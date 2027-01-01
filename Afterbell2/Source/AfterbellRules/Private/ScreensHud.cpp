@@ -437,11 +437,11 @@ void Screens::Hud(float dt, Game& g)
 	Bars(g);
 	Pouch(g);
 
-	// What to do next.
+	// What to do next. On a narrow screen it stays clear of the distances under the compass.
 	if (!g.prog.tracked.empty() && !g.duel.boss.Active())
 	{
 		const QuestDef* d = g.quests.Def(g.prog.tracked);
-		if (d) { canvas.Text(60.f, 40.f, 25.f, d->name, kBronze, Align::Left, Face::Bold, true); canvas.Para(60.f, 74.f, 470.f, 23.f, g.quests.Line(d->id), kPaper, Face::Body, Align::Left, true); }
+		if (d) { canvas.Text(60.f, 40.f, 25.f, d->name, kBronze, Align::Left, Face::Bold, true); canvas.Para(60.f, 74.f, std::min(470.f, w * 0.5f - 435.f), 23.f, g.quests.Line(d->id), kPaper, Face::Body, Align::Left, true); }
 	}
 	float ty = 130.f;
 	const auto timer = [&](const std::string& a, float left) { canvas.Text(w * 0.5f, ty, 40.f, Clock(left), left < 10.f ? kRed : kPaper, Align::Centre, Face::Title, true); canvas.Text(w * 0.5f, ty + 48.f, 22.f, a, kDim, Align::Centre, Face::Body, true); ty += 84.f; };
