@@ -35,6 +35,9 @@ AFTERBELLRULES_API const EastPlace& GetEast(int i);
 AFTERBELLRULES_API const EastPlace& GetEast(ArmorSet s, GearSlot g);
 /** Whether he has done what it takes. A box is opened by hand, so for that it is always false. */
 AFTERBELLRULES_API bool EastDone(const EastPlace& p, const Progress& prog, const World& world);
+struct Fighter;
+/** The set of the old schools that one of the garrison wears, or Count. So a player has seen it before he owns it. */
+AFTERBELLRULES_API ArmorSet WornBy(const Game& g, const Fighter& f);
 /** The old armor boxes near Ren, for Cast. */
 void EastModels(const Game& g, std::vector<Model>& out);
 } // namespace ab

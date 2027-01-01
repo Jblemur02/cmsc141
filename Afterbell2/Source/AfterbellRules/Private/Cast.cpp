@@ -118,7 +118,9 @@ void Cast::Tick(float dt, const Game& g)
 	for (const Fighter& f : g.duel.foes)
 	{
 		if (Dist2D(f.pos, me) > kFar * 1.4f) { continue; }
-		Body& b = Take(kFoeKey + f.id, f.IsBoss() ? LookOf(f.boss) : LookOf(f.kind));
+		const ArmorSet old = WornBy(g, f);
+		Body& b = Take(kFoeKey + f.id, old != ArmorSet::Count ? Look::Ren : f.IsBoss() ? LookOf(f.boss) : LookOf(f.kind));
+		if (old != ArmorSet::Count) { for (int i = 0; i < kGearSlots; ++i) { b.dress[i] = static_cast<int8_t>(old); b.fitting[i] = 2; } }
 		b.pose = PoseOf(f, &g.duel.boss); b.pace = g.duel.Lag(f);
 		b.main = b.pose.main; b.off = b.pose.off; b.shadow = f.shadow;
 		b.veil = f.kind == Foe::Copy ? Veil::Violet : Veil::None;

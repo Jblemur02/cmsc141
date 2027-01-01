@@ -13,7 +13,7 @@ On a tiled roof above Crownreach, Ren sees his little sister aboard the ferry fo
 Inspect the build, engine, source, controls, maps and save format first. Preserve the working game and back up saves. This brief supersedes earlier versions. If only these files are present, start a new UE5 project and identify it as a reconstruction. If the playable project uses another engine, preserve that build and port into a separate UE5 project.
 
 ### World scale
-Build 12 regions, 24 bosses, 150 weapons (24 trophies), six mounts, eight elements and 1,200 skill nodes. Add 48 fortified outposts, 12 armor sets and roaming enemies. Target 60 km² of playable land. Use the routes and regional targets on page 44. Keep the original 600 node IDs and all progress.
+Build 12 regions, 24 bosses, 150 weapons (24 trophies), six mounts, eight elements and 1,200 skill nodes. Add 48 fortified outposts, 20 armor sets (12 of the regions, 8 of the old schools) and roaming enemies. Target 60 km² of playable land. Use the routes and regional targets on page 44. Keep the original 600 node IDs and all progress.
 
 ### The visual standard
 The player’s image above sets lighting, depth, materials and mood. All other images guide movement, characters or atmosphere. Build navigable 3D spaces with original models and sounds. Keep the medieval ferry world throughout. Deliver native Windows play and optional browser access via Pixel Streaming.

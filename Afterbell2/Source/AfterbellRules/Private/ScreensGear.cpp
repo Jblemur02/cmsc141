@@ -173,7 +173,7 @@ void Screens::GearPage(Game& g)
 {
 	// A wide page has room for him beside everything else. On a narrow one he takes the place of the list while his looks are chosen.
 	const bool wide = w >= 1800.f, seen = wide || (gearMode == 2 && pick < kGearSlots);
-	const float glass = wide ? 312.f : 0.f, all = w - 228.f - (wide ? glass + 24.f : 0.f), aw = std::min(424.f, all * (wide ? 0.28f : 0.25f)), bw = std::min(440.f, all * 0.27f);
+	const float glass = wide ? 380.f : 0.f, all = w - 228.f - (wide ? glass + 24.f : 0.f), aw = std::min(424.f, all * (wide ? 0.28f : 0.25f)), bw = std::min(440.f, all * 0.27f);
 	const float x1 = 90.f + aw + 24.f, x2 = x1 + bw + 24.f + (wide ? glass + 24.f : 0.f);
 	Cover(wide ? x1 + bw + 24.f : x1, kListTop, !seen ? 0.f : wide ? glass : bw, 850.f);
 	if (Tabs()) { return; }
@@ -231,12 +231,13 @@ void Screens::GearPage(Game& g)
 		worn = k.worn[pick];
 		for (int pass = 0; pass < 2; ++pass)
 		{
-			for (int s = 0; s < kSets; ++s)
+			for (int i = 0; i < kSets; ++i)
 			{
+				const int s = pass == 1 ? (i + kRegionSets) % kSets : i;     // the old schools first among what he still looks for
 				const ArmorSet set = static_cast<ArmorSet>(s);
 				const GearSlot part = static_cast<GearSlot>(pick);
 				const bool own = k.Owns(set, part);
-				if (own == (pass == 1) || (!own && s >= kRegions)) { continue; }
+				if (own == (pass == 1)) { continue; }
 				list.push_back({s, GetSet(set).piece[pick] + Rank(k.rank[s][pick]), !own ? "Not found" : worn == s ? "Worn" : "", own ? k.Of(set, part).rarity : Wardrobe::Base(part), own});
 			}
 		}
@@ -342,6 +343,7 @@ void Screens::GearItem(Game& g, float x, float pw, bool act)
 	}
 	const std::string from = armor ? Source(g, set, part) : weapon ? Source(arm) : g.Whence(*f);
 	if (!from.empty() && y + 28.f * canvas.textScale < foot) { canvas.Text(tx, y, 19.f, Fit(from, tw, 19.f), kFaint); y += 30.f * canvas.textScale; }
+	if (!own && OldSchool(set)) { return; }
 	if (!own) { y += canvas.Para(tx, y + 6.f, tw, 21.f, "The captain carries the key to the strongbox, and there is always a second one.", kDim); return; }
 
 	// Try it on in a copy and count again.
@@ -367,7 +369,16 @@ void Screens::GearItem(Game& g, float x, float pw, bool act)
 		if (Button(310, tx, by, tw, 50.f, pick == kGearSlots ? "Take it as your first weapon" : pick == kGearSlots + 1 ? "Take it as your second weapon" : "Take it as your ranged weapon", why, false, shut) || (act && !shut)) { g.Equip(pick - kGearSlots, arm); }
 		return;
 	}
-	if (armor) { if (Button(310, tx, by, tw, 50.f, on ? "Take it off" : "Wear it", why, false, shut) || (act && !shut)) { g.Wear(set, part, !on); } return; }
+	if (armor)
+	{
+		// What is worn can be out of sight: his face under a helmet, above all.
+		const float half = (tw - 12.f) * 0.5f;
+		const bool hid = k.look[pick] == Wardrobe::kOwnClothes;
+		if (Button(310, tx, by, on ? half : tw, 50.f, on ? "Take it off" : "Wear it", why, false, shut) || (act && !shut)) { g.Wear(set, part, !on); return; }
+		static const char* const kHide[kGearSlots][2] = {{"Hide the helmet", "Show the helmet"}, {"Hide them", "Show them"}, {"Hide them", "Show them"}, {"Hide it", "Show it"}};
+		if (on && Button(311, tx + half + 12.f, by, half, 50.f, kHide[pick][hid ? 1 : 0], {}, hid)) { g.Pretend(part, hid ? -1 : Wardrobe::kOwnClothes); }
+		return;
+	}
 	const uint32_t id = f->id;
 	const bool locked = f->locked, busy = k.Hanging(id);
 	const std::string worth = Num(g.SalvageYield(Wardrobe::Worth(*f))) + " salvage", price = g.AtSmith() ? worth : std::string("At a smith");

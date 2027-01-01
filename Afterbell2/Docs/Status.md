@@ -15,7 +15,7 @@
 | Fighting | Light, heavy, guard, parry, riposte, perfect dodge, roll, eight elements, stealth, bows and guns |
 | Mounts | Six |
 | Outposts | 48 |
-| Gear | Twelve armor sets with rarities and upgrades. All 48 pieces show on his body, with fittings at +3, +6 and +10. Each place can show the piece worn, another one he owns or his own clothes |
+| Gear | Twenty armor sets with rarities and upgrades, twelve of the regions and eight of the old schools. All 80 pieces show on his body, with fittings at +3, +6 and +10. Each place can show the piece worn, another one he owns or his own clothes |
 | Sounds | All from recordings or modelled voices, see [Sounds.md](Sounds.md) |
 
 ## Tested

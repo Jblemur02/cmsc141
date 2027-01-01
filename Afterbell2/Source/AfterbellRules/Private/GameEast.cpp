@@ -26,11 +26,11 @@ const EastPlace& GetEast(int i)
 		{S::Tsukihara, G::Bracers, W::Chest, "hollow-cedar", "Strongbox of Hollow Cedar, Cedar Vale", 0.f, 0.f, 0.f, 0},
 		{S::Tsukihara, G::Boots, W::Chest, "north-arsenal", "Strongbox of North Arsenal, Drowned Harbor", 0.f, 0.f, 0.f, 0},
 		{S::Tsukihara, G::Chest, W::Chest, "avalanche-wall", "Strongbox of Avalanche Wall, White Crown", 0.f, 0.f, 0.f, 0},
-		// The ronin: four captains have shared out what he wore.
-		{S::Nagare, G::Head, W::Freed, "beech-blind", "Worn by the captain of Beech Blind, Cedar Vale", 0.f, 0.f, 0.f, 0},
-		{S::Nagare, G::Bracers, W::Freed, "rope-mill", "Worn by the captain of Rope Mill, Cedar Vale", 0.f, 0.f, 0.f, 0},
-		{S::Nagare, G::Boots, W::Freed, "salt-pier", "Worn by the captain of Salt Pier, Drowned Harbor", 0.f, 0.f, 0.f, 0},
-		{S::Nagare, G::Chest, W::Freed, "stag-crossing", "Worn by the captain of Stag Crossing, Cedar Vale", 0.f, 0.f, 0.f, 0},
+		// The ronin: four captains have won it from him, piece by piece.
+		{S::Nagare, G::Head, W::Freed, "beech-blind", "Won at dice by the captain of Beech Blind, Cedar Vale", 0.f, 0.f, 0.f, 0},
+		{S::Nagare, G::Bracers, W::Freed, "rope-mill", "Won at dice by the captain of Rope Mill, Cedar Vale", 0.f, 0.f, 0.f, 0},
+		{S::Nagare, G::Boots, W::Freed, "salt-pier", "Won at dice by the captain of Salt Pier, Drowned Harbor", 0.f, 0.f, 0.f, 0},
+		{S::Nagare, G::Chest, W::Freed, "stag-crossing", "Won at dice by the captain of Stag Crossing, Cedar Vale", 0.f, 0.f, 0.f, 0},
 		// The shinobi, where only a climber or a thief gets to. The first piece stands by the first street.
 		{S::Sumikage, G::Head, W::Shrine, "Among crates on the flat-roofed hall", "At the hidden shrine on the flat-roofed hall, Crownreach. The Veiled watch it", 0.f, 0.f, 0.f, 0},
 		{S::Sumikage, G::Bracers, W::Box, "", "In an old armor box by the Upper Market Shrine, Crownreach", 7.5f, -101.f, 200.f, 0},
@@ -72,6 +72,22 @@ bool EastDone(const EastPlace& p, const Progress& prog, const World& world)
 	case EastWay::Box: break;
 	}
 	return false;
+}
+
+ArmorSet WornBy(const Game& g, const Fighter& f)
+{
+	if (f.IsBoss() || f.encounter < 0 || (f.kind != Foe::Watchman && f.kind != Foe::Halberdier && f.kind != Foe::Bulwark && f.kind != Foe::Veiled)) { return ArmorSet::Count; }
+	// Only sets that hide the face, because under it he has the build of Ren.
+	if (f.encounter >= kCamps)
+	{
+		const size_t camp = static_cast<size_t>(f.encounter - kCamps);
+		if (camp >= g.world->outposts.size() || !(f.elite || f.title)) { return ArmorSet::Count; }
+		for (const ArmorSet s : {ArmorSet::Benikura, ArmorSet::Onigara}) { for (int i = 0; i < kGearSlots; ++i) { const EastPlace& p = GetEast(s, static_cast<GearSlot>(i)); if (p.way == EastWay::Freed && g.world->outposts[camp].id == p.of) { return s; } } }
+		return ArmorSet::Count;
+	}
+	if (static_cast<size_t>(f.encounter) >= g.world->encounters.size()) { return ArmorSet::Count; }
+	const std::string& id = g.world->encounters[static_cast<size_t>(f.encounter)].id;
+	return id == "market-watch" && f.kind == Foe::Halberdier ? ArmorSet::Benikura : id == "roof-veiled" && f.kind == Foe::Veiled ? ArmorSet::Sumikage : ArmorSet::Count;
 }
 
 /** One piece of an old school, from wherever it lay. False when he has it already. Castles and camps may call this too. */
