@@ -150,7 +150,7 @@ void Over()
 // --- Return Flight -------------------------------------------------------------------------------------------------------
 void Back()
 {
-	int tried = 0;
+	int tried = 0, called = 0;
 	for (const Weapon w : All())
 	{
 		if (Of(w) != Style::Thrown) { continue; }
@@ -165,7 +165,8 @@ void Back()
 				r.Shoot({900.f, 0.f, 150.f}, 0.2f); r.in.aim = false; r.Go(0.8f);
 				const int left = r.Ammunition();
 				const size_t lies = r.d.lodged.size();
-				if (lies == 0) { CHECKM(has == has, "%s", Name(w)); continue; }
+				if (lies == 0) { if (has && fps > 59.f && fps < 61.f) { std::printf("  %s leaves nothing in the wall to call back\n", Name(w)); } continue; }
+				++called;
 				// Somebody walks into the line meanwhile.
 				const int id = r.Hold(Foe::Watchman, 450.f); Fighter& f = r.At(id); f.hp = f.maxHp = 900.f; f.guard = f.maxGuard = 900.f;
 				r.in.reload = true; r.Tick(r.frame); r.Go(1.2f);
@@ -174,7 +175,7 @@ void Back()
 			}
 		}
 	}
-	CHECKM(tried >= 4, "%d thrown weapons", tried);
+	CHECKM(tried >= 4 && called >= (tried - 1) * 6, "%d thrown weapons, %d throws", tried, called);
 	{ // One at a time, the last one first, and never one that hit somebody.
 		Range r(Weapon::CourierKnives, {Ability::ReturnFlight});
 		r.Wall({1500.f, -900.f, 0.f}, {1540.f, 900.f, 500.f});
@@ -364,6 +365,7 @@ void Bank()
 // --- Clear Lane -----------------------------------------------------------------------------------------------------------------
 void Lane()
 {
+	int through = 0, more = 0;
 	for (const Weapon w : All())
 	{
 		if (w == Weapon::LedgerBow) { continue; }
@@ -379,15 +381,35 @@ void Lane()
 		const RangedDef& d = GetRanged(w);
 		int cues = 0;
 		const int off = Line(false, true, 1.0f, nullptr), on = Line(true, true, 1.0f, &cues), shut = Line(true, false, 1.0f, nullptr), shutOff = Line(false, false, 1.0f, nullptr);
-		if (d.pierce > 0) { CHECKM(on >= off, "%s: %d and %d", Name(w), off, on); continue; }
-		if (off == 1) { CHECKM(on == 2 && cues == 1, "%s goes through %d without and %d with", Name(w), off, on); }
+		if (d.pierce > 0) { ++more; CHECKM(on >= off, "%s: %d and %d", Name(w), off, on); continue; }
+		if (off == 1) { ++through; CHECKM(on == 2 && cues == 1, "%s goes through %d without and %d with", Name(w), off, on); }
 		CHECKM(shut == shutOff, "%s goes through somebody who stands guarded: %d and %d", Name(w), shutOff, shut);
 	}
+	std::printf("  Clear Lane: %d weapons go through one more, %d go through people anyway\n", through, more);
+	CHECKM(through >= 30, "%d", through);
 	{ // Half a pull does not.
 		Range r(Weapon::StreetShortbow, {Ability::ClearLane}); const int a = r.Put(Foe::Halberdier, 420.f), b = r.Put(Foe::Halberdier, 620.f);
 		for (const int id : {a, b}) { Fighter& f = r.At(id); f.hp = f.maxHp = 900.f; f.act = Act::GuardBroken; f.hold = 30.f; }
 		r.Look({420.f, 0.f, 120.f}); r.in.aim = r.in.loose = true; r.Go(r.Def().raise + r.Def().draw * 0.6f); r.in.loose = false; r.Go(0.5f);
 		CHECK(r.At(a).hp < 900.f && r.At(b).hp >= 900.f); }
+}
+
+// --- The same at 30, 60 and 144 pictures, for what has not been counted that way above ------------------------------------------------
+void Frames()
+{
+	for (const Weapon w : {Weapon::StreetShortbow, Weapon::CourierKnives, Weapon::WatchCrossbow})
+	{
+		for (const float fps : {30.f, 60.f, 144.f})
+		{
+			for (const bool has : {false, true})
+			{
+				{ Range r = has ? Range(w, {Ability::Pinpoint}) : Range(w); r.frame = 1.f / fps; const int id = r.Hold(Foe::Bulwark, 600.f); r.At(id).hp = r.At(id).maxHp = 5000.f; r.Shoot(BuckleOf(r.At(id)), 0.6f); r.Go(0.5f); CHECKM((r.Cues(ReachCue::Buckle) == 1) == has, "%s on the buckle at %.0f", Name(w), D(fps)); }
+				{ Range r = has ? Range(w, {Ability::BellRinger}) : Range(w); r.frame = 1.f / fps; r.Hang(SpotKind::Bell, {1100.f, 0.f, 260.f}, 70.f); r.Shoot({1100.f, 0.f, 260.f}, 0.5f); r.Go(0.8f); CHECKM((r.Struck(SpotKind::Bell) == 1) == has, "%s on the bell at %.0f", Name(w), D(fps)); }
+				{ Range r = has ? Range(w, {Ability::CutCord}) : Range(w); r.frame = 1.f / fps; r.Hang(SpotKind::Tie, {900.f, 0.f, 430.f}, 24.f); r.Shoot({900.f, 0.f, 430.f}, 1.f); r.Go(0.8f); CHECKM((r.Struck(SpotKind::Tie) == 1) == has, "%s on the tie at %.0f", Name(w), D(fps)); }
+				{ Range r = has ? Range(w, {Ability::ClearLane}) : Range(w); r.frame = 1.f / fps; int ids[2]; for (int i = 0; i < 2; ++i) { ids[i] = r.Put(Foe::Halberdier, 420.f + 200.f * static_cast<float>(i)); Fighter& f = r.At(ids[i]); f.hp = f.maxHp = 5000.f; f.act = Act::GuardBroken; f.hold = 30.f; f.t = 0.f; } r.Shoot({420.f, 0.f, 120.f}, 1.f); r.Go(0.4f); if (GetRanged(w).pierce == 0) { CHECKM(r.At(ids[0]).hp < 4999.f && (r.At(ids[1]).hp < 4999.f) == has, "%s through one at %.0f", Name(w), D(fps)); } }
+			}
+		}
+	}
 }
 
 // --- From the saddle, and with an element on the point ------------------------------------------------------------------------------
@@ -442,6 +464,6 @@ void Stats()
 
 int main()
 {
-	Table(); Sight(); Pins(); Over(); Back(); Hung(); Steps(); Skies(); Bank(); Lane(); Together(); Stats();
+	Table(); Sight(); Pins(); Over(); Back(); Hung(); Steps(); Skies(); Bank(); Lane(); Frames(); Together(); Stats();
 	return Done("reach");
 }
