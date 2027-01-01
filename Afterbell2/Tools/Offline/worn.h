@@ -12,7 +12,7 @@ namespace worn
 {
 using namespace ab;
 using Bones = std::array<Frame3, kBones>;
-struct Pose { std::string name; Animator a; Bones at; Gear main = Gear::None, off = Gear::None; };
+struct Pose { std::string name; Animator a; Bones at; Gear main = Gear::None, off = Gear::None; PoseInput in; };
 
 inline SkinBody Ren()
 {
@@ -44,7 +44,7 @@ inline std::vector<Pose> Poses()
 	{
 		Pose p; p.name = name; p.main = in.main; p.off = in.off; p.a.Reset(Look::Ren); const float t = in.t, g = in.gaitT;
 		for (float s = 0.f; s < settle; s += 1.f / 60.f) { in.t = std::max(0.f, t - settle + s); in.gaitT = std::max(0.f, g - settle + s); p.a.Tick(1.f / 60.f, in); }
-		in.t = t; in.gaitT = g; p.a.Tick(1.f / 60.f, in); p.at = At(p.a); out.push_back(std::move(p));
+		in.t = t; in.gaitT = g; p.a.Tick(1.f / 60.f, in); p.in = in; p.at = At(p.a); out.push_back(std::move(p));
 	};
 	const WeaponDef& w = GetWeapon(Weapon::Refrain);
 	PoseInput in; in.main = Gear::Refrain; in.hands = w.hands;
@@ -62,7 +62,7 @@ inline std::vector<Pose> Poses()
 	{
 		HorseRig h; h.Reset(Mount::Sable); HorseInput hi; hi.pace = pace; hi.ridden = true; Pose p; p.name = pace > 0.f ? "gallop" : "ride"; p.a.Reset(Look::Ren); PoseInput r; r.gait = Gait::Ride; r.armed = false; r.horse = &h;
 		for (int i = 0; i < 180; ++i) { h.Tick(1.f / 120.f, hi); r.vel = {pace, 0.f, 0.f}; r.gaitT += 1.f / 120.f; p.a.Tick(1.f / 120.f, r); }
-		p.at = At(p.a); out.push_back(std::move(p));
+		r.horse = nullptr; p.in = r; p.at = At(p.a); out.push_back(std::move(p));
 	}
 	{ PoseInput c = in; c.act = Act::Guard; c.t = 0.1f; add("parry", c); c.t = 0.6f; add("guard", c); }
 	{

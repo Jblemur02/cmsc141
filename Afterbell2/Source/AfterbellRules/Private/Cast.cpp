@@ -1,4 +1,5 @@
 #include "ab/Cast.h"
+#include "ab/East.h"
 
 namespace ab
 {
@@ -126,6 +127,7 @@ void Cast::Tick(float dt, const Game& g)
 	}
 
 	Strangers(dt, g);
+	EastModels(g, models);
 
 	// What changes in an outpost: the strongbox, the flag, the spare key and the stall.
 	for (size_t i = 0; i < g.world->outposts.size(); ++i)
@@ -273,6 +275,7 @@ void Cast::Tick(float dt, const Game& g)
 		// Whoever is on his way out of the picture may have lost the horse under him: it can go first, and its bones with it.
 		if (b.pose.horse && std::none_of(bodies.begin(), bodies.end(), [&b](const std::unique_ptr<Body>& o) { return o->steed.get() == b.pose.horse; })) { b.pose.horse = nullptr; }
 		b.anim.Tick(dt * b.pace, b.pose, b.key == kHeroKey || Dist2D(b.pose.pos, me) < 2500.f ? g.probe : nullptr);
+		if (b.look == Look::Ren) { b.cloth.Tick(dt * b.pace, b.dress, b.fitting, b.anim, b.pose); }
 		b.fresh = false;
 		++i;
 	}

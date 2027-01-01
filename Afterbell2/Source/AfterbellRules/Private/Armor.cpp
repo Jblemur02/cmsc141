@@ -1,5 +1,6 @@
 // Bodies as data: reading, writing, and where Ren's own clothes give way to what he wears.
 #include "ab/Armor.h"
+#include "ab/Drape.h"
 #include "Tailor.h"
 #include <algorithm>
 #include <cstring>
@@ -49,6 +50,7 @@ void Align(SkinBody& b)
 } // namespace
 
 std::string SurfaceOf(const std::string& sheet) { return sheet.substr(0, sheet.find('@')); }
+bool ScarfShows(const int8_t dress[kGearSlots]) { const int8_t c = dress[static_cast<int>(GearSlot::Chest)]; return c < 0 || !TucksScarf(static_cast<ArmorSet>(c)); }
 bool RenShows(const std::string& sheet, const int8_t dress[kGearSlots])
 {
 	const std::string tail = Tail(sheet);
@@ -58,12 +60,13 @@ bool RenShows(const std::string& sheet, const int8_t dress[kGearSlots])
 	if (is(Under::Top) || is(Under::Sash)) { return !worn(GearSlot::Chest); }
 	if (is(Under::Fore) || is(Under::Wrist)) { return !worn(GearSlot::Bracers); }
 	if (is(Under::Legs) || is(Under::Boot)) { return !worn(GearSlot::Boots); }
+	if (is(Under::Scarf)) { return ScarfShows(dress); }
 	return true;
 }
 bool ArmorShows(const std::string& sheet, int fitting) { const std::string tail = Tail(sheet); return tail.empty() || tail[0] - '0' <= fitting; }
 std::string ArmorName(ArmorSet s, GearSlot g)
 {
-	static const char* sets[kSets] = {"NightHeron", "Mossweave", "ReefGuard", "Kilnplate", "Snowmantle", "HighSilk", "Riverglass", "Dunehide", "FaultIron", "Thorncoat", "PrismMail", "CrossingRobes"};
+	static const char* sets[kSets] = {"NightHeron", "Mossweave", "ReefGuard", "Kilnplate", "Snowmantle", "HighSilk", "Riverglass", "Dunehide", "FaultIron", "Thorncoat", "PrismMail", "CrossingRobes", "Benikura", "Tsukihara", "Nagare", "Sumikage", "Zakuro", "Onigara", "Shirabi", "Hachisu"};
 	return std::string("Armor_") + sets[static_cast<int>(s)] + "_" + SlotName(g);
 }
 
@@ -255,6 +258,16 @@ float Measures::Reach(const Vec3& at, const Vec3& way, uint32_t mask) const
 }
 
 // --- The forge ------------------------------------------------------------------------------------------------------
+static void SewOldSchool(Tailor& t, ArmorSet s, GearSlot g)
+{
+	switch (s)
+	{
+	case ArmorSet::Benikura: case ArmorSet::Tsukihara: SewYoroi(t, s, g); break;
+	case ArmorSet::Sumikage: case ArmorSet::Zakuro: SewShinobi(t, s, g); break;
+	case ArmorSet::Nagare: case ArmorSet::Hachisu: SewRoad(t, s, g); break;
+	default: SewMask(t, s, g); break;
+	}
+}
 ArmorForge::ArmorForge(const SkinBody& ren) : on(new Measures(ren)) {}
 ArmorForge::~ArmorForge() { delete on; }
 SkinBody ArmorForge::Make(ArmorSet s, GearSlot g) const
@@ -263,6 +276,7 @@ SkinBody ArmorForge::Make(ArmorSet s, GearSlot g) const
 	for (int l = 0; l < static_cast<int>(on->ren->lods.size()); ++l)
 	{
 		Tailor t(*on, l);
+		if (OldSchool(s)) { SewOldSchool(t, s, g); b.lods.push_back(std::move(t.sheets)); continue; }
 		switch (GetSet(s).weight) { case Weight::Light: SewLight(t, s, g); break; case Weight::Medium: SewMedium(t, s, g); break; default: SewHeavy(t, s, g); break; }
 		b.lods.push_back(std::move(t.sheets));
 	}

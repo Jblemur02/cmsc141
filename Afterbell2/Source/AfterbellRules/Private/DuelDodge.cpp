@@ -95,6 +95,7 @@ void Duel::Slipped(const Strike& s, const Vec3& dir, Fighter* by, Shot* shot)
 		dodgeCool = 0.f; hero.rolls = 0; hero.sinceRoll = 9.f;
 		lag = T.lagTime; lagBoss = T.lagBossTime;
 		GuardUp((book ? hero.MaxGuard(*book) : 100.f) * T.perfectGuard);
+		hero.fox = Four(ArmorSet::Shirabi);
 		Emit(Ev::PerfectDodge, hero.left, YawDir(hero.yaw), by ? by->id : -1, shot ? 1 : 0, T.lagTime);
 	}
 	SignRun::Evade(*this, s, by, shot);

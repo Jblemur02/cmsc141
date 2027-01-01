@@ -37,7 +37,8 @@ enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, R
 	Touch,                                   // a lamp of a trial
 	Arm,                                     // the weapon of an outpost, out of its rack
 	Craft,                                   // something for his hands, see Craft.h
-	Ward };                                  // something for somebody he looks after. `thing` is the Ability it takes
+	Ward,                                    // something for somebody he looks after. `thing` is the Ability it takes
+	Coffer };                                // an old armor box, see East.h
 struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
 
 enum class Phase : uint8_t { Title, Intro, Play, Dead };
@@ -315,6 +316,9 @@ public:
 	bool HangUp(uint32_t find, Peg where, bool on);
 	bool Lock(uint32_t find, bool on);
 	bool Pretend(GearSlot g, int set);
+	/** One piece of an old school, from wherever it lay. False when he has it already. GameEast.cpp */
+	bool GiveOld(ArmorSet s, GearSlot g, const std::string& line);
+	int InBox(int place) const;
 	/** The stash is one place with many doors: every shrine where she can rest. */
 	bool AtStash() const { return !atShrine.empty(); }
 	/** Weapons are changed beside a shrine. */
@@ -633,6 +637,11 @@ private:
 	void Liberate(size_t i);
 	void CampPrompt(float& best);
 	void CampUse();
+	// GameEast.cpp: the armor of the old schools
+	void EastTick(float dt);
+	void EastPrompt(float& best);
+	void EastUse();
+	float eastT = 1.f;
 	bool CanAct(const char* what);
 	void MarksReset();
 	void ArmsReady();

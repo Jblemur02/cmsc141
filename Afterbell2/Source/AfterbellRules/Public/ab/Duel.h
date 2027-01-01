@@ -116,6 +116,7 @@ struct Fighter
 	float bind = 0.f, knot = 0.f, oil = 0.f;               // feet tied, no thread holds again yet, lamp oil on it
 	bool fanned = false;             // wind has carried this fire on once already
 	bool struckTree = false, missedCharge = false, evaded = false;
+	float bleed = 0.f;               // seconds he goes on losing blood from a cut in the back
 	float iced = 0.f;                // Rime holds his feet. What a weapon does to them is `slow`
 	float tied = 0.f, tagged = 0.f, search = 17.f; // feet in a snare, followed by the overlay, and how long he looks before he gives up
 	// Stealth. `doubt` fills to 1, and then it knows.
@@ -278,6 +279,9 @@ struct Hero
 	float snare = 0.f;               // seconds a net, root or cord still holds her
 	float shield = 0.f;              // seconds in which blocking costs nothing
 	float damp = 0.f;                // seconds in which wet armor will put out one burn
+	float rested = 9.f, rally = 0.f, smoke = 0.f;   // since his last hit, left of a rallied blade, and until smoke can hide him again. DuelEast.cpp
+	uint32_t firstCut = 0;           // the swing that came after such a rest
+	bool fox = false;                // a perfect dodge has just left fire at `left`
 	float flow = 0.f;                // seconds in which the next heavy is a finisher
 	float twice = 0.f;               // seconds in which the next light lands twice
 	bool furrow = false;             // the heavy under way will send a wave along the ground
@@ -425,6 +429,14 @@ public:
 	const Wardrobe* gear = nullptr;  // what she wears
 	bool Two(ArmorSet s) const { return gear && gear->Two(s); }
 	bool Four(ArmorSet s) const { return gear && gear->Four(s); }
+	// What the sets of the old schools do, DuelEast.cpp
+	float OldBite(const Fighter& f, bool echo) const;
+	bool Stands(const Strike& s) const;
+	void OldTick(float dt);
+	void OldCut(Fighter& f);
+	void OldKill(const Fighter& f);
+	void OldParry();
+	bool Vanish(Fighter& f);
 	/** What her gear adds with the weapon in hand. 0 without it. */
 	float Perk(PerkKind k) const { return gear ? gear->Perk(k, hero.Current()) : 0.f; }
 	bool Can(PerkKind k) const { return Perk(k) > 0.f; }
@@ -506,7 +518,7 @@ public:
 	bool Soaked(const Fighter& f) const;
 	/** A leap from the saddle that ends in a heavy cut. False when the foe cannot be reached. */
 	bool SaddleStrike(int id, float pace = 0.f);
-	float ElementCooldown(Element e) const { return brisk ? 1.4f : (GetElement(e).cooldown - (hero.elementDepth[static_cast<int>(e)] > 0 ? 1.f : 0.f)) * (1.f - Perk(PerkKind::QuickBreath)); }
+	float ElementCooldown(Element e) const { return brisk ? 1.4f : (GetElement(e).cooldown - (hero.elementDepth[static_cast<int>(e)] > 0 ? 1.f : 0.f)) * (1.f - Perk(PerkKind::QuickBreath)) * (Two(ArmorSet::Shirabi) ? 0.7f : 1.f); }
 	/** Lamp oil over everyone near: fire takes hold of it at once. */
 	void Oil(const Vec3& at, float reach);
 	/** A jar of it that breaks when struck. */

@@ -3,6 +3,8 @@
 //   tool_armor bodies FOLDER                                                     writes every piece as a body file, for Tools/Art/people/pose.py
 //   tool_armor list                                                              triangles of every piece, and the names of the poses
 #include "worn.h"
+#include "ab/Cast.h"
+#include "ab/Drape.h"
 #include "ab/Json.h"
 #include <cstdlib>
 #include <map>
@@ -107,6 +109,18 @@ int main(int argc, char** argv)
 				const SkinSheet& s = wear[i]; const auto f = paint.book.find(SurfaceOf(s.name)); if (f == paint.book.end()) { std::printf("no surface %s\n", s.name.c_str()); continue; }
 				const std::vector<Vec3> pos = worn::Bend(s.pos, s.pull, bind, p.at), nrm = worn::Turn(s.nrm, s.pull, bind, p.at); const bool cloth = mark && i < own && s.name.find("@face") == std::string::npos && s.name.find("@hand") == std::string::npos;
 				for (size_t v = 0; v < angles.size(); ++v) { Draw(o, paint, f->second, s, pos, nrm, angles[v], static_cast<int>(q * angles.size() + v) * wide, static_cast<int>(r) * high, wide, high, mid, tall, cloth); }
+			}
+			// What hangs from it, after it has come to rest in this pose.
+			Wardcloth cloth; const int8_t fits[4] = {static_cast<int8_t>(fit), static_cast<int8_t>(fit), static_cast<int8_t>(fit), static_cast<int8_t>(fit)}; for (int i = 0; i < 150; ++i) { cloth.Tick(1.f / 60.f, dress, fits, p.a, p.in); }
+			for (const Drape& d : cloth.hung)
+			{
+				MeshPart m; d.Mesh(m); SkinSheet s; s.pos = m.pos; s.nrm = m.nrm; s.uv = m.uv; s.idx = m.idx; s.shade.assign(m.pos.size(), 215); const auto f = paint.book.find(d.def->cloth); if (f == paint.book.end()) { std::printf("no surface %s\n", d.def->cloth); continue; }
+				for (size_t v = 0; v < angles.size(); ++v) { Draw(o, paint, f->second, s, s.pos, s.nrm, angles[v], static_cast<int>(q * angles.size() + v) * wide, static_cast<int>(r) * high, wide, high, mid, tall, false); }
+			}
+			if (dress[3] < 0 || ScarfShows(dress))
+			{
+				const auto f = paint.book.find("teal"); MeshPart m; Animator a = p.a; for (int i = 0; i < 90; ++i) { a.Tick(1.f / 60.f, p.in); } for (const Ribbon& b : a.scarf) { Cast::Cloth(b, m); } SkinSheet s; s.pos = m.pos; s.nrm = m.nrm; s.uv = m.uv; s.idx = m.idx; s.shade.assign(m.pos.size(), 215);
+				if (f != paint.book.end()) { for (size_t v = 0; v < angles.size(); ++v) { Draw(o, paint, f->second, s, s.pos, s.nrm, angles[v], static_cast<int>(q * angles.size() + v) * wide, static_cast<int>(r) * high, wide, high, mid, tall, false); } }
 			}
 			if (p.main != Gear::None)
 			{

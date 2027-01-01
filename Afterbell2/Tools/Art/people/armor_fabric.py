@@ -25,6 +25,24 @@ F = {
  "prism_steel": ("Plain", (.50, .55, .63), .30, 1, 0), "prism_mail": ("Cloth", (.27, .30, .36), .55, .85, 1.3), "prism_cloth": ("Cloth", (.235, .30, .41), .9, 0, .9), "prism_edge": ("Plain", (.52, .70, .92), .16, .6, 0),
  # Stillwater Reach: undyed cloth, ink borders, wooden beads, water blue
  "cross_robe": ("Cloth", (.60, .62, .60), 1.05, 0, 1), "cross_blue": ("Cloth", (.085, .17, .235), 1, 0, 1), "cross_bead": ("Bark", (1.9, 1.2, .78), .7, 0, .3), "cross_straw": ("Rope", (1.55, 1.25, .78), 1.05, 0, .8),
+ # The eight old schools. What several of them are made of: lacquer, blued iron, steel, fine mail, gold, bone and straw
+ "east_lacquer": ("Plain", (.030, .027, .029), .36, .1, 0), "east_iron": ("Plain", (.105, .108, .118), .58, .9, .1), "east_steel": ("Plain", (.46, .47, .50), .36, 1, 0), "east_mail": ("Cloth", (.13, .135, .15), .62, .8, 1.2), "east_gold": ("Plain", (1.45, .90, .32), .42, 1, 0), "east_bone": ("Bark", (4.6, 3.9, 2.9), .62, 0, .2), "east_straw": ("Rope", (1.75, 1.40, .80), 1.0, 0, .8), "east_hair": ("Hair", (.74, .72, .68), 1.0, 0, .5),
+ # Benikura: laces of deep red over black lacquer
+ "beni_lace": ("Cloth", (.52, .040, .034), .80, 0, .8), "beni_red": ("Plain", (.40, .036, .026), .34, .05, 0), "beni_cloth": ("Cloth", (.085, .030, .034), .95, 0, .9),
+ # Tsukihara: black and gold, and the white mane of a general
+ "tsuki_lace": ("Cloth", (.80, .48, .14), .72, 0, .7), "tsuki_gilt": ("Plain", (.98, .58, .20), .50, .9, 0), "tsuki_coat": ("Cloth", (.040, .038, .050), .70, 0, .8), "tsuki_lining": ("Cloth", (.62, .40, .13), .6, 0, .7), "tsuki_mane": ("Hair", (1.02, 1.0, .95), 1.1, 0, .5),
+ # Nagare: cloth that has seen every weather
+ "naga_haori": ("Cloth", (.155, .215, .285), 1.1, 0, 1), "naga_under": ("Cloth", (.46, .36, .25), 1.1, 0, 1), "naga_hakama": ("Cloth", (.125, .110, .100), 1.1, 0, 1), "naga_wrap": ("Cloth", (.78, .70, .56), 1.1, 0, .9), "naga_lace": ("Cloth", (.34, .115, .060), 1, 0, .8),
+ # Sumikage: the blue of a night without a moon
+ "sumi_cloth": ("Cloth", (.036, .041, .066), 1.0, 0, .9), "sumi_indigo": ("Cloth", (.060, .088, .205), .95, 0, .9), "sumi_wrap": ("Cloth", (.100, .108, .138), 1.05, 0, .9),
+ # Zakuro: dark grey, and a red like the inside of the fruit
+ "zaku_cloth": ("Cloth", (.088, .088, .096), 1.0, 0, .9), "zaku_dark": ("Cloth", (.036, .034, .038), 1.0, 0, .9), "zaku_red": ("Cloth", (.40, .018, .024), .85, 0, .9),
+ # Onigara: a demon's face, dark plates, cords like ropes of blood, and fur
+ "oni_face": ("Plain", (.50, .038, .022), .38, .05, 0), "oni_plate": ("Plain", (.075, .066, .072), .55, .75, .1), "oni_cord": ("Rope", (1.35, .13, .085), .95, 0, .7), "oni_fur": ("Hair", (.145, .105, .080), 1.3, 0, .5), "oni_mane": ("Hair", (.50, .050, .030), 1.1, 0, .5), "oni_cloth": ("Cloth", (.070, .052, .052), 1.05, 0, .9),
+ # Shirabi: a white fox at a red gate
+ "shira_white": ("Cloth", (1.12, 1.09, 1.03), .9, 0, .8), "shira_red": ("Cloth", (.88, .115, .035), .85, 0, .8), "shira_mask": ("Plain", (1.18, 1.14, 1.06), .32, 0, 0), "shira_paint": ("Plain", (.78, .050, .030), .4, 0, 0), "shira_rope": ("Rope", (2.5, 2.25, 1.85), 1.0, 0, .8), "shira_paper": ("Paper", (1.15, 1.12, 1.05), 1, 0, .8), "shira_fur": ("Hair", (1.18, 1.13, 1.06), 1.2, 0, .5),
+ # Hachisu: white cowl, dark robe, orange laces, and beads like chestnuts
+ "hachi_cowl": ("Cloth", (1.00, .95, .84), 1.0, 0, .9), "hachi_robe": ("Cloth", (.070, .056, .072), 1.0, 0, .9), "hachi_lace": ("Cloth", (.72, .26, .035), .85, 0, .8), "hachi_bead": ("Bark", (3.4, 1.55, .80), .42, 0, .2), "hachi_wood": ("Bark", (3.0, 1.9, 1.15), .9, 0, .5),
  # Fittings of every set
  "fit_bronze": ("Bronze", (1.25, 1.05, .78), .85, 1, 0), "fit_hide": ("Plain", (.13, .078, .050), .85, 0, .4), "fit_light": ("Glow", (1.0, .60, .20), 3.0, 0, 0),
 }

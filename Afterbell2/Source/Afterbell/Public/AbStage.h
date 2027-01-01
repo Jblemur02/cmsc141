@@ -87,7 +87,9 @@ private:
 	/** Posts and signs between the camera and Ren are shown by a stand-in that can thin out. */
 	void Thin();
 	void Cloth();
-	void Weave(UProceduralMeshComponent* Sheet, int32& Had, const ab::MeshPart& Part, ab::Mat Look);
+	void Weave(UProceduralMeshComponent* Sheet, int32& Had, const ab::MeshPart& Part, UMaterialInterface* Look);
+	/** Skirts, sashes and tails that hang from armor. */
+	void Drapery();
 	void Storm();
 	void Cues();
 	void Mood(float DeltaSeconds);
@@ -105,6 +107,7 @@ private:
 	UPROPERTY() TObjectPtr<const UAbCatalogue> Book;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Scarves;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Reins;
+	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Hung;  // one for each fabric that is in sight
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Stave;
 	UPROPERTY() TObjectPtr<UPointLightComponent> Spark;            // lightning
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Sprites;
@@ -120,7 +123,8 @@ private:
 	TArray<FThin> Thinned;
 	int32 StaveTurn = -1, StaveGear = -1, StaveParts = 0;
 	FLoop Ambience, Music, Rush;
-	int32 ScarfPoints = 0, ReinPoints = 0;
+	static constexpr int32 Fabrics = 8;
+	int32 ScarfPoints = 0, ReinPoints = 0, HungPoints[Fabrics] = {};
 	bool bSpritesReady = false;
 	float Tide = 0.f;
 	// The light itself keeps only 8 bits a channel, too coarse to fade in small steps.

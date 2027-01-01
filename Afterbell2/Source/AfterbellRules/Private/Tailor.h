@@ -98,6 +98,36 @@ public:
 	struct Cap { Vec3 at{5.f, 0.f, 173.f}; uint32_t over = OverSkull; float l0 = -20.f, l1 = 90.f, lift = 1.f, thick = 0.5f; int cols = 48, rows = 16, bone = 2; std::function<float(float l, float a, float r)> shape; std::function<void(float l, float& a0, float& a1)> span; std::function<Vec3(float l, float a, const Vec3& p)> move; std::function<Pull(const Vec3& p, const Pull& own)> hang; uint8_t shade = 205; float tile = 20.f; };
 	Shell Dome(const std::string& name, const Cap& c);
 	void Grow(const std::string& name, const Frond& f);
+	/** A piece laid on a shell: a board, a field of cords, a border, a patch of cloth. u runs down it and h across, both 0 to 1. */
+	struct Patch
+	{
+		float v0 = 0.f, h0 = 0.f, v1 = 1.f, h1 = 1.f;  // the part of the shell under it
+		int rows = 3, cols = 24;
+		float thick = 0.5f;
+		std::function<float(float u, float h)> off;     // how far it stands off the shell
+		std::function<Vec2(float u, float h)> at;       // or another place on the shell than the straight one, as v and h
+		std::function<float(float u, float h)> dark;    // 0 to 1, how much of the light gets there
+		uint8_t shade = 205;
+		float tile = 20.f;
+		bool fine = false;                              // rows and cols are what they are at every level
+	};
+	Shell Lay(const std::string& name, const Shell& on, const Patch& p);
+	/** A surface given by a formula, for what no body is under: a hat, a mask, a board. `out` is the way its outside looks. */
+	struct Leaf
+	{
+		int rows = 8, cols = 24;
+		std::function<Vec3(float u, float h)> at;
+		std::function<Vec3(const Vec3& p)> out;
+		std::function<Pull(float u, float h, const Vec3& p)> hang;
+		float thick = 0.5f;
+		std::function<float(float u, float h)> dark;
+		uint8_t shade = 205;
+		float tile = 20.f;
+		bool closed = false, fine = false;
+	};
+	Shell Skin(const std::string& name, const Leaf& l);
+	/** A flat thing with a ridge on both faces along a path: a horn of a crest, a blade, a ray. `wide` is its whole width at 0 to 1 of the way, and `face` the way it looks. */
+	void Blade(const std::string& name, const std::vector<Vec3>& path, const std::function<float(float t)>& wide, const Vec3& face, float ridge, const Pull& p);
 	/** A round horn, cord or twig along a path that starts at `r0` and ends at `r1`. */
 	void Horn(const std::string& name, const std::vector<Vec3>& path, float r0, float r1, const Pull& p, int sides = 8, const std::function<Pull(float t)>& hang = nullptr);
 	/** A cord along a line of a shell. `v` or `h` runs, the other stands still. */
@@ -113,7 +143,7 @@ public:
 	void Tuck(const std::string& name, const std::function<float(float z)>& cap);
 
 private:
-	Shell Close(const std::string& name, std::vector<Vec3> pos, std::vector<Pull> pull, int rows, int cols, bool closed, const Vec3* pole, float thick, uint8_t shade, float tile, const std::function<Vec3(const Vec3&)>& middle);
+	Shell Close(const std::string& name, std::vector<Vec3> pos, std::vector<Pull> pull, int rows, int cols, bool closed, const Vec3* pole, float thick, uint8_t shade, float tile, const std::function<Vec3(const Vec3&)>& middle, const std::vector<Vec3>* facing = nullptr);
 };
 
 /** Rings along a straight line. `front` is made square to it. */
@@ -125,4 +155,9 @@ Limb3 LimbOf(const SkinBody& ren, int s);
 void SewLight(Tailor& t, ArmorSet s, GearSlot g);
 void SewMedium(Tailor& t, ArmorSet s, GearSlot g);
 void SewHeavy(Tailor& t, ArmorSet s, GearSlot g);
+/** The eight of the old schools, by set and not by weight. In ArmorYoroi.cpp, ArmorShinobi.cpp, ArmorRoad.cpp and ArmorMask.cpp. */
+void SewYoroi(Tailor& t, ArmorSet s, GearSlot g);
+void SewShinobi(Tailor& t, ArmorSet s, GearSlot g);
+void SewRoad(Tailor& t, ArmorSet s, GearSlot g);
+void SewMask(Tailor& t, ArmorSet s, GearSlot g);
 } // namespace ab

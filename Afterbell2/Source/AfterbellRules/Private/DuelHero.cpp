@@ -1073,7 +1073,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 		{
 			const float had = hero.hp;
 			--hero.heals;
-			HealUp(Tune().healAmount * Mul(Stat::Healing) * (1.f + Perk(PerkKind::StrongHerb)));
+			HealUp(Tune().healAmount * Mul(Stat::Healing) * (1.f + Perk(PerkKind::StrongHerb)) * (Two(ArmorSet::Hachisu) ? 1.25f : 1.f));
 			if (Can(PerkKind::CleanWater)) { hero.burn = hero.chill = hero.snare = 0.f; hero.fear = 0; GuardUp(hero.MaxGuard(*book)); }
 			Emit(Ev::HealDone, hero.pos, {}, hero.heals, 0, hero.hp - had);
 		}
@@ -1331,7 +1331,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 		return;
 	}
 	const bool braced = hero.act == Act::Reload && hero.mods.guard >= 1.5f && !(s.flags & SF_Heavy);
-	if (hero.act != Act::Awaken && hero.act != Act::Rush && !braced) { HeroEnter(Act::Stagger, ((s.flags & SF_Heavy) ? 0.55f : 0.34f) * (1.f - Perk(PerkKind::Unshaken)) / Mul(Stat::PoiseRecovery)); hero.combo = 0; }
+	if (hero.act != Act::Awaken && hero.act != Act::Rush && !braced && !Stands(s)) { HeroEnter(Act::Stagger, ((s.flags & SF_Heavy) ? 0.55f : 0.34f) * (1.f - Perk(PerkKind::Unshaken)) / Mul(Stat::PoiseRecovery)); hero.combo = 0; }
 	hero.invuln = std::max(hero.invuln, 0.32f - late);     // from when the blow came, or the next one of a row would find him still safe
 }
 } // namespace ab

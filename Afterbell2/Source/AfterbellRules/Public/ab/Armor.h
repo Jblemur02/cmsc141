@@ -37,13 +37,15 @@ AFTERBELLRULES_API void CutRen(SkinBody& ren);
 AFTERBELLRULES_API std::string SurfaceOf(const std::string& sheet);
 /** Whether a sheet of Ren shows under what he wears. `dress` as in Body: the set seen in each slot, or -1. */
 AFTERBELLRULES_API bool RenShows(const std::string& sheet, const int8_t dress[kGearSlots]);
+/** His teal scarf is tucked in under a chest piece that has a collar of its own. The two ends of it that fly behind him go with it. */
+AFTERBELLRULES_API bool ScarfShows(const int8_t dress[kGearSlots]);
 /** Whether a sheet of a piece shows at a stage of its fittings, 0 to 3. */
 AFTERBELLRULES_API bool ArmorShows(const std::string& sheet, int fitting);
 /** Name of the mesh of a piece. */
 AFTERBELLRULES_API std::string ArmorName(ArmorSet s, GearSlot g);
 
 struct Measures;
-/** Makes the 48 pieces to measure, on Ren's own body and with its weights, so they bend as he does. Only the asset bake, the tests and the previews need it. */
+/** Makes the 80 pieces to measure, on Ren's own body and with its weights, so they bend as he does. Only the asset bake, the tests and the previews need it. */
 class AFTERBELLRULES_API ArmorForge
 {
 public:

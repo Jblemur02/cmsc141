@@ -1,4 +1,5 @@
 #pragma once
+#include "ab/Drape.h"
 #include "ab/Figure.h"
 #include "ab/Game.h"
 #include <memory>
@@ -27,6 +28,7 @@ struct Body
 	PoseInput pose;
 	std::unique_ptr<HorseRig> steed; // a mount's own skeleton
 	Ribbon rein[2];                  // left and right, from the bit to the rider's hands. Of an archer, the two halves of the string
+	Wardcloth cloth;                 // sashes, tails and cords that hang from what he wears
 	int rider = 0;                   // the key of a stranger in the saddle
 	// Bookkeeping.
 	bool seen = false, fresh = true;

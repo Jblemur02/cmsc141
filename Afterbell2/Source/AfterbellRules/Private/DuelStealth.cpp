@@ -118,6 +118,7 @@ void Duel::Watch(Fighter& f, float dt)
 		Emit(Ev::Found, g.pos, {}, f.id, g.id);
 	}
 	if (f.doubt >= 1.f && !f.spared && Can(PerkKind::SecondLook)) { f.spared = true; f.away = 1.6f; f.doubt = 0.5f; f.mind = Mind::Curious; f.mindT = 0.f; f.idle = 0.f; f.lead = f.pos * 2.f - hero.pos; Emit(Ev::Doubt, f.pos + Vec3(0.f, 0.f, f.height), {}, f.id); }
+	if (f.doubt >= 1.f && Vanish(f)) { return; }
 	if (f.doubt >= 1.f) { Rouse(f); return; }
 	if (!stir) { f.doubt = std::max(0.f, f.doubt - dt * (f.mind == Mind::Calm ? 0.30f : 0.08f)); }
 
@@ -267,7 +268,8 @@ void Duel::SlayTick(float dt, const HeroInput& in)
 		if (whole)
 		{
 			f->asleep = hero.gentle; f->keep = true;
-			if (Has(Ability::TwinShadow) && !knack.twinned) { knack.twin = 1.f; }
+			if (Two(ArmorSet::Zakuro)) { knack.twin = 1.5f; }     // and the next, and the next
+			else if (Has(Ability::TwinShadow) && !knack.twinned) { knack.twin = 1.f; }
 			Kill(*f, false);
 			if (hero.way == Way::Ledge) { f->pos = hero.pos + YawDir(hero.yaw) * -70.f; }
 			SignRun::Kill(*this, *f, false, hero.way, hero.gentle);

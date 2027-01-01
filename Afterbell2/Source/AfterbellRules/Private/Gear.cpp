@@ -16,7 +16,15 @@ const SetDef& GetSet(ArmorSet s)
 		{"fault-iron", "Fault Iron", Weight::Heavy, "Less knockback", "A timed brace returns a ground wave", {"Fault Iron helm", "Fault Iron gauntlets", "Fault Iron greaves", "Fault Iron plate"}},
 		{"thorncoat", "Thorncoat", Weight::Medium, "Resist snares", "A riposte binds a second nearby foe", {"Thorncoat crown", "Thorncoat bracers", "Thorncoat boots", "Thorncoat"}},
 		{"prism-mail", "Prism Mail", Weight::Heavy, "Projectile guard", "A parried dart reveals nearby hidden enemies", {"Prism Mail helm", "Prism Mail gauntlets", "Prism Mail greaves", "Prism Mail hauberk"}},
-		{"crossing-robes", "Crossing Robes", Weight::Light, "Faster revives", "A rescued ally grants a brief guard shield", {"Crossing hood", "Crossing sleeves", "Crossing sandals", "Crossing robe"}}};
+		{"crossing-robes", "Crossing Robes", Weight::Light, "Faster revives", "A rescued ally grants a brief guard shield", {"Crossing hood", "Crossing sleeves", "Crossing sandals", "Crossing robe"}},
+		{"benikura", "Benikura", Weight::Heavy, "Plain blows do not stagger him", "Blows at a broken guard bite deeper", {"Benikura kabuto", "Benikura sleeves", "Benikura greaves", "Benikura great armor"}},
+		{"tsukihara", "Tsukihara", Weight::Heavy, "A felled foe restores guard", "A perfect block rallies his blade", {"Tsukihara kabuto", "Tsukihara sleeves", "Tsukihara greaves", "Tsukihara war coat"}},
+		{"nagare", "Nagare", Weight::Light, "First cut of a fight bites deeper", "Ripostes hit harder", {"Nagare straw hat", "Nagare bandages", "Nagare sandals", "Nagare haori"}},
+		{"sumikage", "Sumikage", Weight::Light, "Quieter, faster crouch", "Smoke hides him when first spotted", {"Sumikage hood", "Sumikage arm guards", "Sumikage tabi", "Sumikage night dress"}},
+		{"zakuro", "Zakuro", Weight::Light, "One takedown leads to the next", "Cuts from behind draw blood", {"Zakuro half mask", "Zakuro claws", "Zakuro tabi", "Zakuro shadow coat"}},
+		{"onigara", "Onigara", Weight::Heavy, "Stronger the worse he is hurt", "Felling a foe closes wounds", {"Onigara mask", "Onigara fists", "Onigara greaves", "Onigara war plate"}},
+		{"shirabi", "Shirabi", Weight::Light, "Faster elements", "A perfect dodge leaves fox fire", {"Shirabi fox mask", "Shirabi sleeves", "Shirabi sandals", "Shirabi shrine robe"}},
+		{"hachisu", "Hachisu", Weight::Medium, "Better healing", "A perfect block mends him", {"Hachisu cowl", "Hachisu wraps", "Hachisu high sandals", "Hachisu prayer armor"}}};
 	return t[static_cast<int>(s)];
 }
 const char* SlotName(GearSlot s) { static const char* t[kGearSlots] = {"Head", "Bracers", "Boots", "Chest"}; return t[static_cast<int>(s)]; }

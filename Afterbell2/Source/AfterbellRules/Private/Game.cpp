@@ -772,7 +772,7 @@ void Game::FindPrompt()
 	// With both hands full there is what he carries, and the brake of a car that takes them both.
 	if (StoryPrompt(best)) { if (prompt.verb == Verb::Drop) { CarPrompt(best); } return; }
 	// Everything else has the word by how near it is, whoever offers it.
-	CampPrompt(best); CarPrompt(best); MeetPrompt(best); RoadPrompt(best); CraftPrompt(best); HavenPrompt(best);
+	CampPrompt(best); EastPrompt(best); CarPrompt(best); MeetPrompt(best); RoadPrompt(best); CraftPrompt(best); HavenPrompt(best);
 	for (const Fighter& f : duel.foes)
 	{
 		const float d = Dist(f.pos, stride.pos);
@@ -844,6 +844,7 @@ void Game::Interact()
 	if (prompt.verb == Verb::Greet) { Grant(meet.who); return; }
 	if (prompt.verb == Verb::Touch) { CourseTouch(prompt.thing); return; }
 	if (prompt.verb == Verb::Cut || prompt.verb == Verb::Key || prompt.verb == Verb::Open || prompt.verb == Verb::Arm) { CampUse(); return; }
+	if (prompt.verb == Verb::Coffer) { EastUse(); return; }
 	if (CraftUse()) { return; }
 	if (RoadUse()) { return; }
 	if (prompt.verb == Verb::Asleep && prompt.thing < -1) { Say(NoteKind::Denied, prompt.text); return; }
@@ -1526,6 +1527,7 @@ void Game::Tick(float dt, const Pad& pad)
 	const Wardrobe& worn = prog.wardrobe;
 	si.gripScale = (worn.Two(ArmorSet::Mossweave) ? 1.35f : 1.f) / (1.f - Perk(PerkKind::Grip));
 	si.wade = worn.Two(ArmorSet::ReefGuard) ? 0.85f : 0.5f;
+	si.sneak = worn.Two(ArmorSet::Sumikage) ? 1.3f : 1.f;
 	si.landScale = (worn.Two(ArmorSet::HighSilk) ? 0.6f : 1.f) * (1.f - Perk(PerkKind::SureFall));
 	hush = std::max(0.f, hush - dt);
 	const float muffled = Muffle();
@@ -1578,7 +1580,7 @@ void Game::Tick(float dt, const Pad& pad)
 	if (riding) { hi.saddle = stride.yaw; hi.beat = stride.OffBeat() < kOnBeat; }
 	const float ripple = hero.wading && worn.Two(ArmorSet::Riverglass) ? 0.5f : 1.f;
 	if (riding) { noise = std::max(noise, (stride.Pace() > 1300.f ? 1700.f : stride.Pace() > 500.f ? 1000.f : 0.f) * HabitOf(steed.who).loud); }
-	else if (stride.grounded && !dead) { const float s = Len2D(stride.vel); noise = std::max(noise, s > 640.f ? 950.f : s > 300.f ? 460.f : s > 60.f ? (stride.crouched ? 70.f : 210.f) : 0.f) * (hush > 0.f ? 0.f : worn.Loudness() * (stride.crouched && worn.Two(ArmorSet::NightHeron) ? 0.55f : 1.f) * ripple * (1.f - Perk(PerkKind::SoftSteps))); }
+	else if (stride.grounded && !dead) { const float s = Len2D(stride.vel); noise = std::max(noise, s > 640.f ? 950.f : s > 300.f ? 460.f : s > 60.f ? (stride.crouched ? 70.f : 210.f) : 0.f) * (hush > 0.f ? 0.f : worn.Loudness() * (stride.crouched && worn.Two(ArmorSet::NightHeron) ? 0.55f : 1.f) * (stride.crouched && worn.Two(ArmorSet::Sumikage) ? 0.5f : 1.f) * ripple * (1.f - Perk(PerkKind::SoftSteps))); }
 	noise *= muffled;
 	// Deep water gives a wader away, thunder or not.
 	if ((duel.hero.wading || (riding && si.water - stride.pos.z > 25.f)) && !dead && Len2D(stride.vel) > 90.f)
@@ -1620,6 +1622,7 @@ void Game::Tick(float dt, const Pad& pad)
 	Bodies();
 	Steeds(dt);
 	GearTick(dt);
+	EastTick(dt);
 	Drain();
 	if (phase == Phase::Play) { Scout(dt); }
 

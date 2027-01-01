@@ -118,7 +118,7 @@ void Tailor::Copy(Under what, const std::string& name, float grow, const std::fu
 	}
 }
 
-Shell Tailor::Close(const std::string& name, std::vector<Vec3> pos, std::vector<Pull> pull, int rows, int cols, bool closed, const Vec3* pole, float thick, uint8_t shade, float tile, const std::function<Vec3(const Vec3&)>& middle)
+Shell Tailor::Close(const std::string& name, std::vector<Vec3> pos, std::vector<Pull> pull, int rows, int cols, bool closed, const Vec3* pole, float thick, uint8_t shade, float tile, const std::function<Vec3(const Vec3&)>& middle, const std::vector<Vec3>* facing)
 {
 	Shell o; o.rows = rows; o.cols = cols; o.nrm.resize(pos.size());
 	const auto at = [&](int r, int c) { return static_cast<size_t>(r * (cols + 1) + c); };
@@ -128,7 +128,8 @@ Shell Tailor::Close(const std::string& name, std::vector<Vec3> pos, std::vector<
 		{
 			const int c0 = c > 0 ? c - 1 : closed ? cols - 1 : 0, c1 = c < cols ? c + 1 : closed ? 1 : cols;
 			const Vec3 across = pos[at(r, c1)] - pos[at(r, c0)], along = (r + 1 < rows ? pos[at(r + 1, c)] : pole ? *pole : pos[at(r, c)]) - pos[at(std::max(r - 1, 0), c)];
-			Vec3 n = Norm(Cross(across, along), Norm(pos[at(r, c)] - middle(pos[at(r, c)]))); if (Dot(n, pos[at(r, c)] - middle(pos[at(r, c)])) < 0.f) { n = -n; }
+			const Vec3 away = facing ? (*facing)[at(r, c)] : pos[at(r, c)] - middle(pos[at(r, c)]);
+			Vec3 n = Norm(Cross(across, along), Norm(away)); if (Dot(n, away) < 0.f) { n = -n; }
 			o.nrm[at(r, c)] = n;
 		}
 	}
@@ -224,6 +225,56 @@ Shell Tailor::Wind(const std::string& name, const Winding& w)
 		for (const Ring3& k : path) { const float d = Dot(k.at - p, k.at - p); if (d < best) { best = d; at = k.at; } }
 		return at;
 	});
+}
+
+Shell Tailor::Lay(const std::string& name, const Shell& on_, const Patch& p)
+{
+	const int rows = p.fine ? p.rows : Detail(p.rows, 2), cols = p.fine ? p.cols : Detail(p.cols, 3);
+	std::vector<Vec3> pos, out; std::vector<Pull> pull; std::vector<float> light;
+	for (int r = 0; r < rows; ++r)
+	{
+		for (int c = 0; c <= cols; ++c)
+		{
+			const float u = static_cast<float>(r) / static_cast<float>(rows - 1), h = static_cast<float>(c) / static_cast<float>(cols);
+			const Vec2 k = p.at ? p.at(u, h) : Vec2{Lerp(p.v0, p.v1, u), Lerp(p.h0, p.h1, h)}; const Vec3 n = on_.Out(k.x, k.y);
+			pos.push_back(on_.At(k.x, k.y) + n * (p.off ? p.off(u, h) : 0.3f)); out.push_back(n); pull.push_back(on_.Hang(k.x, k.y)); light.push_back(p.dark ? Clamp01(p.dark(u, h)) : 1.f);
+		}
+	}
+	SkinSheet& s = Sheet(name); const size_t first = s.pos.size(), n = pos.size();
+	Shell made = Close(name, std::move(pos), std::move(pull), rows, cols, false, nullptr, p.thick, p.shade, p.tile, nullptr, &out);
+	if (p.dark) { SkinSheet& q = Sheet(name); for (size_t i = 0; i < n; ++i) { q.shade[first + i] = static_cast<uint8_t>(static_cast<float>(p.shade) * light[i]); } }
+	return made;
+}
+
+Shell Tailor::Skin(const std::string& name, const Leaf& l)
+{
+	const int rows = l.fine ? l.rows : Detail(l.rows, 2), cols = l.fine ? l.cols : Detail(l.cols, l.closed ? 8 : 3);
+	std::vector<Vec3> pos, out; std::vector<Pull> pull; std::vector<float> light;
+	for (int r = 0; r < rows; ++r)
+	{
+		for (int c = 0; c <= cols; ++c)
+		{
+			const float u = static_cast<float>(r) / static_cast<float>(rows - 1), h = static_cast<float>(l.closed && c == cols ? 0 : c) / static_cast<float>(cols); const Vec3 p = l.at(u, h);
+			pos.push_back(p); out.push_back(l.out(p)); pull.push_back(l.hang(u, h, p)); light.push_back(l.dark ? Clamp01(l.dark(u, h)) : 1.f);
+		}
+	}
+	SkinSheet& s = Sheet(name); const size_t first = s.pos.size(), n = pos.size();
+	Shell made = Close(name, std::move(pos), std::move(pull), rows, cols, l.closed, nullptr, l.thick, l.shade, l.tile, nullptr, &out);
+	if (l.dark) { SkinSheet& q = Sheet(name); for (size_t i = 0; i < n; ++i) { q.shade[first + i] = static_cast<uint8_t>(static_cast<float>(l.shade) * light[i]); } }
+	return made;
+}
+void Tailor::Blade(const std::string& name, const std::vector<Vec3>& path, const std::function<float(float)>& wide, const Vec3& face, float ridge, const Pull& p)
+{
+	SkinSheet& s = Sheet(name); const int n = static_cast<int>(path.size()), step = lod == 2 && n > 5 ? 2 : 1; uint32_t last[6] = {}; bool any = false; float run = 0.f; int was = 0;
+	for (int i = 0;; i = std::min(i + step, n - 1))
+	{
+		const size_t k = static_cast<size_t>(i); const Vec3 go = Norm(path[std::min(k + 1, path.size() - 1)] - path[k ? k - 1 : 0]), f = Norm(Square(face, go)), side = Cross(go, f); const float w = wide(static_cast<float>(i) / static_cast<float>(n - 1)) * 0.5f, r = std::min(ridge, w);
+		run += Dist(path[k], path[static_cast<size_t>(was)]); was = i; const float lean = r / std::max(w, 0.05f); uint32_t now[6];
+		// Both faces have points of their own at the edge, so that it stays sharp.
+		for (int q = 0; q < 2; ++q) { const Vec3 o = q ? -f : f; now[q * 3] = Point(s, path[k] - side * w, Norm(o - side * lean), {0.f, run / 20.f}, 190, p); now[q * 3 + 1] = Point(s, path[k] + o * r, o, {w / 20.f, run / 20.f}, 215, p); now[q * 3 + 2] = Point(s, path[k] + side * w, Norm(o + side * lean), {w / 10.f, run / 20.f}, 190, p); }
+		if (any) { for (const int q : {0, 1, 3, 4}) { Face(s, last[q], last[q + 1], now[q]); Face(s, last[q + 1], now[q + 1], now[q]); } }
+		std::copy(now, now + 6, last); any = true; if (i == n - 1) { break; }
+	}
 }
 
 Shell Tailor::Dome(const std::string& name, const Cap& k)

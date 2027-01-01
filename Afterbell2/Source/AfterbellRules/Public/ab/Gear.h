@@ -10,9 +10,15 @@ namespace ab
 enum class GearSlot : uint8_t { Head, Bracers, Boots, Chest, Count };
 constexpr int kGearSlots = static_cast<int>(GearSlot::Count);
 enum class Weight : uint8_t { Light, Medium, Heavy };
-/** One armor set for each region, in the order of the regional directory. */
-enum class ArmorSet : uint8_t { NightHeron, Mossweave, ReefGuard, Kilnplate, Snowmantle, HighSilk, Riverglass, Dunehide, FaultIron, Thorncoat, PrismMail, CrossingRobes, Count };
+/** One armor set for each region, in the order of the regional directory, and then the eight of the old schools: two samurai, a ronin, two shinobi, an oni, a fox and a warrior monk. */
+enum class ArmorSet : uint8_t
+{
+	NightHeron, Mossweave, ReefGuard, Kilnplate, Snowmantle, HighSilk, Riverglass, Dunehide, FaultIron, Thorncoat, PrismMail, CrossingRobes,
+	Benikura, Tsukihara, Nagare, Sumikage, Zakuro, Onigara, Shirabi, Hachisu, Count
+};
 constexpr int kSets = static_cast<int>(ArmorSet::Count);
+constexpr int kRegionSets = static_cast<int>(ArmorSet::Benikura);   // those that the outposts give
+inline bool OldSchool(ArmorSet s) { return s >= ArmorSet::Benikura && s < ArmorSet::Count; }
 constexpr int kTopRank = 10;
 
 struct SetDef { const char* id; const char* name; Weight weight; const char* two; const char* four; const char* piece[kGearSlots]; };

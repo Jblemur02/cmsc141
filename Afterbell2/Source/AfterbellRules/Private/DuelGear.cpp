@@ -43,6 +43,7 @@ void Duel::GearTick(float dt, const HeroInput& in)
 	hero.snare = std::max(0.f, hero.snare - dt); hero.shield = std::max(0.f, hero.shield - dt);
 	hero.flow = std::max(0.f, hero.flow - dt); hero.twice = std::max(0.f, hero.twice - dt);
 	hero.damp = hero.wading && Four(ArmorSet::Riverglass) ? kDry : std::max(0.f, hero.damp - dt);
+	OldTick(dt);
 
 	if (const float far = Perk(PerkKind::Unmask); far > 0.f)
 	{
@@ -87,6 +88,7 @@ void Duel::Thanks() { if (Four(ArmorSet::CrossingRobes)) { hero.shield = kShield
 /** After a cut from her own hand has landed. `open` tells whether the foe's guard was already broken. */
 void Duel::GearCut(Fighter& f, const Strike& s, bool open)
 {
+	OldCut(f);
 	const bool heavy = (s.flags & SF_Heavy) != 0;
 	if (heavy)
 	{
@@ -124,6 +126,7 @@ void Duel::GearCut(Fighter& f, const Strike& s, bool open)
 
 void Duel::GearParry(const Strike& s, Fighter* by, const Shot* shot)
 {
+	OldParry();
 	if (by && !shot && by->Alive() && Can(PerkKind::Returned))
 	{
 		Later l;

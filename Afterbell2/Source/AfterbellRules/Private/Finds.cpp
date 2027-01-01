@@ -181,7 +181,7 @@ Tally Wardrobe::Sum(Weapon hand) const
 	const float bite = hand < Weapon::Count ? Bite(hand) : 1.f;
 	t.damage = bite * (1.f + Perk(PerkKind::KeenLight, hand));
 	t.heavy = bite * (1.f + Perk(PerkKind::HeavyHand, hand));
-	t.healing = 1.f + Perk(PerkKind::StrongHerb);
+	t.healing = (1.f + Perk(PerkKind::StrongHerb)) * (Two(ArmorSet::Hachisu) ? 1.25f : 1.f);
 	t.bag = BagRoom();
 	return t;
 }

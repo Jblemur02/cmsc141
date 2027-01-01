@@ -89,6 +89,12 @@ AAbStage::AAbStage()
 	Reins = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Reins"));
 	Reins->SetupAttachment(RootComponent);
 	Reins->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	for (int32 I = 0; I < Fabrics; ++I)
+	{
+		Hung.Add(CreateDefaultSubobject<UProceduralMeshComponent>(*FString::Printf(TEXT("Hung%d"), I)));
+		Hung[I]->SetupAttachment(RootComponent);
+		Hung[I]->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
 	Stave = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Stave"));
 	Stave->SetupAttachment(RootComponent);
 	Stave->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -421,7 +427,7 @@ void AAbStage::Props()
 	for (int32 I = Loose.Num() - 1; I >= 0; --I) { if (!Loose[I].bSeen) { Give(Loose[I].Shape); Loose.RemoveAtSwap(I); } }
 }
 
-void AAbStage::Weave(UProceduralMeshComponent* Sheet, int32& Had, const ab::MeshPart& Part, ab::Mat Look)
+void AAbStage::Weave(UProceduralMeshComponent* Sheet, int32& Had, const ab::MeshPart& Part, UMaterialInterface* Look)
 {
 	TArray<FVector> Points, Normals;
 	TArray<FVector2D> UV;
@@ -445,10 +451,9 @@ void AAbStage::Weave(UProceduralMeshComponent* Sheet, int32& Had, const ab::Mesh
 		Had = N;
 		if (N == 0) { Sheet->ClearAllMeshSections(); return; }
 		Sheet->CreateMeshSection_LinearColor(0, Points, Faces, Normals, UV, NoUV, NoUV, NoUV, NoColour, Tangents, false);
-		const int32 Slot = static_cast<int32>(Look);
-		if (Book->KitMaterials.IsValidIndex(Slot)) { Sheet->SetMaterial(0, Book->KitMaterials[Slot]); }
 	}
 	else if (N > 0) { Sheet->UpdateMeshSection_LinearColor(0, Points, Normals, UV, NoUV, NoUV, NoUV, NoColour, Tangents); }
+	if (N > 0 && Look && Sheet->GetMaterial(0) != Look) { Sheet->SetMaterial(0, Look); }
 }
 
 void AAbStage::Cloth()
@@ -457,11 +462,42 @@ void AAbStage::Cloth()
 	for (const std::unique_ptr<ab::Body>& B : Host->Core().Troupe.bodies)
 	{
 		for (const ab::Ribbon& R : B->rein) { ab::Cast::Cloth(R, Hide); }   // reins of a horse, or the string of a bow
-		if (!ab::GetFigure(B->look).scarf || B->veil != ab::Veil::None) { continue; }
+		if (!ab::GetFigure(B->look).scarf || B->veil != ab::Veil::None || !ab::ScarfShows(B->dress)) { continue; }
 		for (const ab::Ribbon& R : B->anim.scarf) { ab::Cast::Cloth(R, Teal); }
 	}
-	Weave(Scarves, ScarfPoints, Teal, ab::Mat::ClothTeal);
-	Weave(Reins, ReinPoints, Hide, ab::Mat::Leather);
+	const auto Kit = [this](ab::Mat Look) { const int32 Slot = static_cast<int32>(Look); return Book->KitMaterials.IsValidIndex(Slot) ? Book->KitMaterials[Slot].Get() : nullptr; };
+	Weave(Scarves, ScarfPoints, Teal, Kit(ab::Mat::ClothTeal));
+	Weave(Reins, ReinPoints, Hide, Kit(ab::Mat::Leather));
+	Drapery();
+}
+
+void AAbStage::Drapery()
+{
+	UMaterialInterface* Looks[Fabrics] = {};
+	ab::MeshPart Parts[Fabrics];
+	float Shown = 1.f;
+	for (const std::unique_ptr<ab::Body>& B : Host->Core().Troupe.bodies)
+	{
+		if (B->cloth.hung.empty() || B->veil != ab::Veil::None) { continue; }
+		const FDoll* D = Cast_.FindByPredicate([&B](const FDoll& Each) { return Each.Key == B->key; });
+		if (!D) { continue; }
+		if (B->key == ab::Cast::kHeroKey) { Shown = FMath::Max(D->Fade, 0.f); }
+		for (const ab::Drape& R : B->cloth.hung)
+		{
+			// It is cut from the same cloth as the piece it hangs from.
+			const UAbBodyMesh* Piece = D->Worn[static_cast<int32>(R.def->slot)];
+			const USkeletalMesh* Mesh = Piece ? Cast<USkeletalMesh>(Piece->GetSkinnedAsset()) : nullptr;
+			if (!Mesh) { continue; }
+			UMaterialInterface* Look = nullptr;
+			for (const FSkeletalMaterial& Slot : Mesh->GetMaterials()) { if (ab::SurfaceOf(AbFrom::Str(Slot.MaterialSlotName.ToString())) == R.def->cloth) { Look = Slot.MaterialInterface; break; } }
+			int32 I = 0;
+			while (I < Fabrics && Looks[I] && Looks[I] != Look) { ++I; }
+			if (!Look || I == Fabrics) { continue; }
+			Looks[I] = Look;
+			R.Mesh(Parts[I]);
+		}
+	}
+	for (int32 I = 0; I < Fabrics; ++I) { Weave(Hung[I], HungPoints[I], Parts[I], Looks[I]); Hung[I]->SetCustomPrimitiveDataFloat(0, Shown); }
 }
 
 /** A bolt or a musket lights the street for a moment, and everything that mirrors it. */

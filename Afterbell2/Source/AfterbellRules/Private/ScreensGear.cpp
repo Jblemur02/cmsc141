@@ -1,4 +1,5 @@
 #include "ab/ArmSheet.h"
+#include "ab/East.h"
 #include "ab/Screens.h"
 #include "ab/Side.h"
 #include "ScreenInk.h"
@@ -38,6 +39,7 @@ const char* const kFrom[kGearSlots] = {"Lookout", "Supply camp", "Checkpoint", "
 /** Where a piece lies: the garrison by name when the map has it. */
 std::string Source(const Game& g, ArmorSet s, GearSlot part)
 {
+	if (OldSchool(s)) { return GetEast(s, part).where; }
 	for (const Outpost& o : g.world->outposts) { if (static_cast<int>(o.region) == static_cast<int>(s) && static_cast<int>(o.size) == static_cast<int>(part)) { return "Strongbox of " + o.name + (static_cast<int>(s) < kRegions ? std::string(", ") + GetRegion(o.region).name : std::string()); } }
 	return std::string(kFrom[static_cast<int>(part)]) + " on the far shore";
 }

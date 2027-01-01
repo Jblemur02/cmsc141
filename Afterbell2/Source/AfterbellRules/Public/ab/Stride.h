@@ -17,6 +17,7 @@ struct StrideInput
 	float control = 1.f;            // share of input that combat allows
 	float runScale = 1.f;
 	float gripScale = 1.f, wade = 0.5f, landScale = 1.f;   // what she wears: longer holds, pace in deep water, softer falls
+	float sneak = 1.f;                                     // and how fast he goes when he goes low
 	bool canTraverse = true;        // false while an attack or stagger owns the body
 	float water = -1e9f;            // surface height here
 	bool stand = false;             // something she does needs a straight back

@@ -344,6 +344,7 @@ bool Duel::HurtFoe(Fighter& f, const Strike& s, const Vec3& from, uint32_t seria
 		if (side > 110.f) { dmg *= 1.f + Perk(PerkKind::Unseen); }
 		if (cold) { dmg *= 1.f + Perk(PerkKind::Opener); }
 		if (!echo) { g *= 1.f + Perk(PerkKind::Sunder); }
+		dmg *= OldBite(f, echo);
 	}
 	if (hero.dive > 0.f && plunging) { dmg *= 1.5f; }
 	const float before = f.hp;
@@ -395,6 +396,7 @@ void Duel::Kill(Fighter& f, bool finisher)
 	f.keep = f.keep || f.role != Role::None;
 	if (f.kind == Foe::Copy) { return; }
 	HealUp(Perk(PerkKind::KillHeal));
+	OldKill(f);
 	if (finisher && Can(PerkKind::Flow)) { hero.flow = Perk(PerkKind::Flow); }
 	if (marked && hero.Awake(Weapon::Refrain) && Has(Ability::LongRest) && !longRest) { longRest = true; hero.awake += 2.f; }
 	if (finisher)
