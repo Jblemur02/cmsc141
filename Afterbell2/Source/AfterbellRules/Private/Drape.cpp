@@ -182,23 +182,28 @@ const std::vector<DrapeDef>& Drapes()
 		// Benikura: the two long ends of the bow of cord on his back.
 		{S::Benikura, G::Chest, 0, "beni_lace", J::Chest, {-17.4f, -1.8f, 22.f}, {-17.4f, -1.8f, 22.f}, {}, {-0.1f, -0.15f, -1.f}, 1, 8, 36.f, 1.f, 0.35f, 2.f, 0.f, 0, 0.6f, 0.95f, 0.f},
 		{S::Benikura, G::Chest, 0, "beni_lace", J::Chest, {-17.4f, 1.8f, 22.f}, {-17.4f, 1.8f, 22.f}, {}, {-0.1f, 0.15f, -1.f}, 1, 8, 32.f, 1.f, 0.35f, 2.f, 0.f, 0, 0.6f, 0.95f, 0.f},
-		// Sumikage: the ends of his headband and of his sash.
-		{S::Sumikage, G::Head, 0, "sumi_indigo", J::Head, {-13.2f, -3.9f, 12.6f}, {-13.2f, -0.4f, 12.0f}, {}, {-0.75f, -0.15f, -0.65f}, 2, 9, 46.f, 1.25f, 1.3f, 1.4f, 0.35f, 1, 0.f, 0.f, 0.f},
-		{S::Sumikage, G::Head, 0, "sumi_indigo", J::Head, {-13.2f, 0.4f, 12.0f}, {-13.2f, 3.9f, 12.6f}, {}, {-0.75f, 0.25f, -0.65f}, 2, 8, 38.f, 1.25f, 1.3f, 1.4f, 0.35f, 1, 0.f, 0.f, 0.f},
-		{S::Sumikage, G::Chest, 0, "sumi_indigo", J::Pelvis, {-13.2f, -9.6f, 2.4f}, {-14.4f, -5.0f, 2.4f}, {}, {-0.2f, -0.1f, -1.f}, 2, 10, 64.f, 1.45f, 1.0f, 2.2f, 0.8f, 1, 0.f, 0.f, 0.f},
-		{S::Sumikage, G::Chest, 0, "sumi_indigo", J::Pelvis, {-14.4f, -5.4f, 2.0f}, {-14.8f, -1.0f, 2.2f}, {}, {-0.2f, 0.1f, -1.f}, 2, 9, 52.f, 1.45f, 1.0f, 2.2f, 0.8f, 1, 0.f, 0.f, 0.f},
+		// Sumikage: the two long torn ends of his scarf, those of the headband, and of the sash.
+		{S::Sumikage, G::Chest, 0, "sumi_indigo", J::Chest, {-13.4f, -2.0f, 41.0f}, {-12.8f, 4.6f, 40.5f}, {}, {-0.70f, -0.12f, -0.70f}, 2, 13, 104.f, 1.9f, 1.35f, 2.4f, 0.8f, 1, 0.f, 0.f, 7.f},
+		{S::Sumikage, G::Chest, 0, "sumi_indigo", J::Chest, {-13.2f, 2.0f, 40.0f}, {-12.2f, 8.0f, 39.0f}, {}, {-0.65f, 0.30f, -0.70f}, 2, 11, 78.f, 1.8f, 1.35f, 2.4f, 0.8f, 1, 0.f, 0.f, 6.f},
+		{S::Sumikage, G::Head, 0, "sumi_indigo", J::Head, {-14.2f, -2.6f, 2.4f}, {-14.2f, -0.2f, 1.8f}, {}, {-0.75f, -0.20f, -0.65f}, 2, 7, 30.f, 1.3f, 1.3f, 1.4f, 0.2f, 1, 0.f, 0.f, 2.f},
+		{S::Sumikage, G::Head, 0, "sumi_indigo", J::Head, {-14.2f, 0.2f, 1.8f}, {-14.2f, 2.6f, 2.4f}, {}, {-0.75f, 0.30f, -0.65f}, 2, 6, 24.f, 1.3f, 1.3f, 1.4f, 0.2f, 1, 0.f, 0.f, 2.f},
+		{S::Sumikage, G::Chest, 0, "sumi_indigo", J::Pelvis, {-11.0f, -12.4f, -1.0f}, {-13.2f, -8.4f, -1.0f}, {}, {-0.2f, -0.1f, -1.f}, 2, 9, 54.f, 1.4f, 1.0f, 2.0f, 0.6f, 1, 0.f, 0.f, 3.f},
+		{S::Sumikage, G::Chest, 0, "sumi_indigo", J::Pelvis, {-12.6f, -9.2f, -1.4f}, {-14.0f, -5.4f, -1.2f}, {}, {-0.2f, 0.1f, -1.f}, 2, 8, 42.f, 1.4f, 1.0f, 2.0f, 0.6f, 1, 0.f, 0.f, 3.f},
 		// Tsukihara: the long white mane, and the skirts of the surcoat.
 		{S::Tsukihara, G::Head, 0, "tsuki_mane", J::Head, {-17.5f, -9.5f, 1.0f}, {-17.5f, 9.5f, 1.0f}, {-4.0f, 0.f, 0.f}, {-0.35f, 0.f, -1.f}, 5, 8, 46.f, 0.85f, 0.7f, 6.5f, 1.5f, 4, 0.25f, 0.f, 7.f},
-		{S::Tsukihara, G::Chest, 0, "tsuki_coat", J::Pelvis, {-5.6f, -23.0f, -5.0f}, {-5.6f, 23.0f, -5.0f}, {-11.5f, 0.f, 0.f}, {-0.25f, 0.f, -1.f}, 7, 8, 50.f, 1.35f, 0.9f, 8.0f, 1.6f, 3, 0.f, 0.f, 0.f},
-		{S::Tsukihara, G::Chest, 0, "tsuki_coat", J::Pelvis, {16.5f, -18.5f, -5.0f}, {-4.8f, -23.2f, -5.0f}, {0.f, -4.5f, 0.f}, {0.05f, -0.15f, -1.f}, 4, 8, 46.f, 1.35f, 0.8f, 8.0f, 1.2f, 2, 0.f, 0.f, 0.f},
-		{S::Tsukihara, G::Chest, 0, "tsuki_coat", J::Pelvis, {-4.8f, 23.2f, -5.0f}, {16.5f, 18.5f, -5.0f}, {0.f, 4.5f, 0.f}, {0.05f, 0.15f, -1.f}, 4, 8, 46.f, 1.35f, 0.8f, 8.0f, 1.2f, 2, 0.f, 0.f, 0.f},
+		{S::Tsukihara, G::Chest, 0, "tsuki_coat", J::Pelvis, {-6.6f, -16.4f, -2.4f}, {-6.6f, 16.4f, -2.4f}, {-7.0f, 0.f, 0.f}, {-0.25f, 0.f, -1.f}, 7, 8, 50.f, 1.35f, 0.9f, 8.0f, 1.6f, 3, 0.f, 0.f, 0.f},
+		{S::Tsukihara, G::Chest, 0, "tsuki_coat", J::Pelvis, {17.4f, -14.2f, -2.4f}, {-6.6f, -16.4f, -2.4f}, {0.f, -4.4f, 0.f}, {0.05f, -0.15f, -1.f}, 4, 7, 43.f, 1.2f, 0.8f, 6.0f, 1.2f, 2, 0.f, 0.f, 0.f},
+		{S::Tsukihara, G::Chest, 0, "tsuki_coat", J::Pelvis, {-6.6f, 16.4f, -2.4f}, {17.4f, 14.2f, -2.4f}, {0.f, 4.4f, 0.f}, {0.05f, 0.15f, -1.f}, 4, 7, 43.f, 1.2f, 0.8f, 6.0f, 1.2f, 2, 0.f, 0.f, 0.f},
 		// Nagare: the skirts of a worn coat, and the cords of his hat.
-		{S::Nagare, G::Chest, 0, "naga_haori", J::Pelvis, {-5.0f, -21.5f, -4.4f}, {-5.0f, 21.5f, -4.4f}, {-10.0f, 0.f, 0.f}, {-0.25f, 0.f, -1.f}, 7, 7, 42.f, 1.30f, 1.0f, 4.0f, 1.8f, 3, 0.f, 0.f, 6.f},
-		{S::Nagare, G::Chest, 0, "naga_haori", J::Pelvis, {16.0f, -17.0f, -4.4f}, {-4.4f, -21.8f, -4.4f}, {0.f, -4.0f, 0.f}, {0.05f, -0.1f, -1.f}, 4, 7, 36.f, 1.25f, 1.0f, 4.0f, 1.4f, 2, 0.f, 0.f, 5.f},
-		{S::Nagare, G::Chest, 0, "naga_haori", J::Pelvis, {-4.4f, 21.8f, -4.4f}, {16.0f, 17.0f, -4.4f}, {0.f, 4.0f, 0.f}, {0.05f, 0.1f, -1.f}, 4, 7, 38.f, 1.25f, 1.0f, 4.0f, 1.4f, 2, 0.f, 0.f, 8.f},
+		{S::Nagare, G::Chest, 0, "naga_haori", J::Pelvis, {-5.0f, -17.0f, -3.5f}, {-5.0f, 17.0f, -3.5f}, {-9.4f, 0.f, 0.f}, {-0.25f, 0.f, -1.f}, 7, 7, 40.f, 1.35f, 1.0f, 4.0f, 1.8f, 3, 0.f, 0.f, 6.f},
+		{S::Nagare, G::Chest, 0, "naga_haori", J::Pelvis, {19.8f, -9.2f, -3.5f}, {-5.0f, -17.0f, -3.5f}, {0.f, -6.7f, 0.f}, {0.05f, -0.15f, -1.f}, 4, 7, 36.f, 1.3f, 1.0f, 4.0f, 1.4f, 2, 0.f, 0.f, 5.f},
+		{S::Nagare, G::Chest, 0, "naga_haori", J::Pelvis, {-5.0f, 17.0f, -3.5f}, {19.8f, 9.2f, -3.5f}, {0.f, 6.7f, 0.f}, {0.05f, 0.15f, -1.f}, 4, 7, 38.f, 1.3f, 1.0f, 4.0f, 1.4f, 2, 0.f, 0.f, 8.f},
 		// Zakuro: two long ends of the scarf, and the tails of the coat, cut like a swallow's.
-		{S::Zakuro, G::Chest, 0, "zaku_red", J::Chest, {-13.6f, 1.2f, 43.0f}, {-13.2f, 7.0f, 42.0f}, {}, {-0.85f, 0.10f, -0.55f}, 2, 12, 84.f, 1.7f, 1.35f, 2.6f, 0.8f, 1, -0.10f, 0.f, 3.f},
-		{S::Zakuro, G::Chest, 0, "zaku_red", J::Chest, {-13.4f, 4.2f, 41.0f}, {-12.6f, 9.6f, 40.0f}, {}, {-0.80f, 0.35f, -0.60f}, 2, 11, 66.f, 1.7f, 1.35f, 2.6f, 0.8f, 1, -0.10f, 0.f, 3.f},
+		{S::Zakuro, G::Head, 0, "hair", J::Head, {-23.0f, -1.4f, 9.0f}, {-23.0f, -1.4f, 9.0f}, {}, {-0.35f, -0.10f, -0.9f}, 1, 7, 34.f, 1.f, 0.6f, 4.0f, 0.f, 0, 1.f, 2.6f, 0.5f},
+		{S::Zakuro, G::Head, 0, "hair", J::Head, {-22.6f, 1.6f, 9.6f}, {-22.6f, 1.6f, 9.6f}, {}, {-0.35f, 0.14f, -0.9f}, 1, 6, 27.f, 1.f, 0.6f, 4.0f, 0.f, 0, 1.f, 2.3f, 0.5f},
+		{S::Zakuro, G::Head, 0, "zaku_red", J::Head, {-11.8f, -2.2f, 7.4f}, {-11.8f, 0.2f, 7.0f}, {}, {-0.75f, -0.25f, -0.60f}, 2, 9, 46.f, 1.4f, 1.3f, 1.4f, 0.2f, 1, 0.f, 0.f, 2.f},
+		{S::Zakuro, G::Chest, 0, "zaku_red", J::Chest, {-13.8f, 0.4f, 43.0f}, {-13.0f, 7.4f, 42.0f}, {}, {-0.85f, 0.15f, -0.55f}, 2, 14, 118.f, 2.1f, 1.45f, 2.6f, 1.0f, 1, -0.10f, 0.f, 5.f},
+		{S::Zakuro, G::Chest, 0, "zaku_red", J::Chest, {-13.4f, 4.2f, 41.0f}, {-12.4f, 10.2f, 40.0f}, {}, {-0.80f, 0.40f, -0.60f}, 2, 12, 88.f, 2.1f, 1.45f, 2.6f, 1.0f, 1, -0.10f, 0.f, 5.f},
 		{S::Zakuro, G::Chest, 0, "zaku_cloth", J::Pelvis, {-9.0f, -17.0f, -2.5f}, {-14.5f, -1.0f, -2.5f}, {-1.5f, -1.f, 0.f}, {-0.2f, -0.1f, -1.f}, 3, 8, 62.f, 0.75f, 0.9f, 4.0f, 0.8f, 1, 0.16f, 0.f, 0.f},
 		{S::Zakuro, G::Chest, 0, "zaku_cloth", J::Pelvis, {-14.5f, 1.0f, -2.5f}, {-9.0f, 17.0f, -2.5f}, {-1.5f, 1.f, 0.f}, {-0.2f, 0.1f, -1.f}, 3, 8, 62.f, 0.75f, 0.9f, 4.0f, 0.8f, 1, 0.16f, 0.f, 0.f},
 		// Onigara: the mane down his back, and the loose ends of the rope he wears for a belt.
@@ -218,9 +223,9 @@ const std::vector<DrapeDef>& Drapes()
 		{S::Shirabi, G::Chest, 3, "shira_fur", J::Pelvis, {-13.4f, -6.5f, 1.5f}, {-13.4f, -6.5f, 1.5f}, {}, {-0.9f, -0.70f, -0.10f}, 1, 9, 72.f, 1.f, 0.5f, 9.0f, 0.f, 0, 1.f, 6.2f, 1.f},
 		{S::Shirabi, G::Chest, 3, "shira_fur", J::Pelvis, {-13.4f, 6.5f, 1.5f}, {-13.4f, 6.5f, 1.5f}, {}, {-0.9f, 0.70f, -0.10f}, 1, 9, 72.f, 1.f, 0.5f, 9.0f, 0.f, 0, 1.f, 6.2f, 1.f},
 		// Hachisu: the skirts of his robe, and the end of the cowl.
-		{S::Hachisu, G::Chest, 0, "hachi_robe", J::Pelvis, {-5.4f, -22.5f, -4.8f}, {-5.4f, 22.5f, -4.8f}, {-10.8f, 0.f, 0.f}, {-0.15f, 0.f, -1.f}, 7, 7, 34.f, 1.20f, 0.7f, 6.0f, 1.8f, 4, 0.f, 0.f, 0.f},
-		{S::Hachisu, G::Chest, 0, "hachi_robe", J::Pelvis, {16.5f, -18.0f, -4.8f}, {-4.6f, -22.8f, -4.8f}, {0.f, -4.2f, 0.f}, {0.f, -0.1f, -1.f}, 4, 7, 33.f, 1.20f, 0.7f, 6.0f, 1.4f, 2, 0.f, 0.f, 0.f},
-		{S::Hachisu, G::Chest, 0, "hachi_robe", J::Pelvis, {-4.6f, 22.8f, -4.8f}, {16.5f, 18.0f, -4.8f}, {0.f, 4.2f, 0.f}, {0.f, 0.1f, -1.f}, 4, 7, 33.f, 1.20f, 0.7f, 6.0f, 1.4f, 2, 0.f, 0.f, 0.f},
+		{S::Hachisu, G::Chest, 0, "hachi_robe", J::Pelvis, {-6.4f, -15.6f, -2.2f}, {-6.4f, 15.6f, -2.2f}, {-6.2f, 0.f, 0.f}, {-0.2f, 0.f, -1.f}, 7, 7, 38.f, 1.35f, 0.7f, 6.0f, 1.8f, 4, 0.f, 0.f, 0.f},
+		{S::Hachisu, G::Chest, 0, "hachi_robe", J::Pelvis, {17.0f, -12.6f, -2.2f}, {-6.4f, -15.6f, -2.2f}, {0.f, -4.5f, 0.f}, {0.f, -0.15f, -1.f}, 4, 7, 36.f, 1.3f, 0.7f, 6.0f, 1.4f, 2, 0.f, 0.f, 0.f},
+		{S::Hachisu, G::Chest, 0, "hachi_robe", J::Pelvis, {-6.4f, 15.6f, -2.2f}, {17.0f, 12.6f, -2.2f}, {0.f, 4.5f, 0.f}, {0.f, 0.15f, -1.f}, 4, 7, 36.f, 1.3f, 0.7f, 6.0f, 1.4f, 2, 0.f, 0.f, 0.f},
 	};
 	return t;
 }

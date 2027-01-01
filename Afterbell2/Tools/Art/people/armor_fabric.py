@@ -34,9 +34,9 @@ F = {
  # Nagare: cloth that has seen every weather
  "naga_haori": ("Cloth", (.155, .215, .285), 1.1, 0, 1), "naga_under": ("Cloth", (.46, .36, .25), 1.1, 0, 1), "naga_hakama": ("Cloth", (.125, .110, .100), 1.1, 0, 1), "naga_wrap": ("Cloth", (.78, .70, .56), 1.1, 0, .9), "naga_lace": ("Cloth", (.34, .115, .060), 1, 0, .8),
  # Sumikage: the blue of a night without a moon
- "sumi_cloth": ("Cloth", (.036, .041, .066), 1.0, 0, .9), "sumi_indigo": ("Cloth", (.060, .088, .205), .95, 0, .9), "sumi_wrap": ("Cloth", (.100, .108, .138), 1.05, 0, .9),
+ "sumi_cloth": ("Cloth", (.036, .041, .066), 1.0, 0, .9), "sumi_indigo": ("Cloth", (.060, .088, .205), .95, 0, .9), "sumi_wrap": ("Cloth", (.070, .078, .108), 1.05, 0, .9),
  # Zakuro: dark grey, and a red like the inside of the fruit
- "zaku_cloth": ("Cloth", (.088, .088, .096), 1.0, 0, .9), "zaku_dark": ("Cloth", (.036, .034, .038), 1.0, 0, .9), "zaku_red": ("Cloth", (.40, .018, .024), .85, 0, .9),
+ "zaku_cloth": ("Cloth", (.062, .062, .070), 1.0, 0, .9), "zaku_dark": ("Cloth", (.036, .034, .038), 1.0, 0, .9), "zaku_red": ("Cloth", (.40, .018, .024), .85, 0, .9),
  # Onigara: a demon's face, dark plates, cords like ropes of blood, and fur
  "oni_face": ("Plain", (.50, .038, .022), .38, .05, 0), "oni_plate": ("Plain", (.075, .066, .072), .55, .75, .1), "oni_cord": ("Rope", (1.35, .13, .085), .95, 0, .7), "oni_fur": ("Hair", (.145, .105, .080), 1.3, 0, .5), "oni_mane": ("Hair", (.50, .050, .030), 1.1, 0, .5), "oni_cloth": ("Cloth", (.070, .052, .052), 1.05, 0, .9),
  # Shirabi: a white fox at a red gate

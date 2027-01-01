@@ -431,7 +431,7 @@ public:
 	bool Four(ArmorSet s) const { return gear && gear->Four(s); }
 	// What the sets of the old schools do, DuelEast.cpp
 	float OldBite(const Fighter& f, bool echo) const;
-	bool Stands(const Strike& s) const;
+	bool Unmoved(const Strike& s) const;
 	void OldTick(float dt);
 	void OldCut(Fighter& f);
 	void OldKill(const Fighter& f);

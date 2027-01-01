@@ -11,9 +11,10 @@ void Kuwagata(Tailor& t, const std::string& gold, const Vec3& root, float tall, 
 	for (const float s : {-1.f, 1.f})
 	{
 		const auto q = [&](float y, float z, float x) { return root + Vec3(x, s * y * wide, z * tall); };
-		t.Blade(gold, Curve3({q(0.12f, 0.f, 0.f), q(0.50f, 0.13f, 1.2f), q(0.86f, 0.38f, 0.9f), q(1.00f, 0.66f, -0.6f), q(0.94f, 1.f, -2.8f)}, 18), [=](float k) { return broad * (0.62f + 0.55f * Smooth(0.1f, 0.72f, k)) * (k > 0.80f ? std::sqrt(std::max(0.f, 1.f - std::pow((k - 0.80f) / 0.20f, 1.4f))) : 1.f); }, {1.f, 0.f, 0.1f}, 0.5f, Skull());
+		// Flat and slender, broadest where it forks. Both points are sharp.
+		t.Blade(gold, Curve3({q(0.10f, 0.f, 0.f), q(0.46f, 0.11f, 1.2f), q(0.84f, 0.34f, 0.9f), q(1.00f, 0.64f, -0.6f), q(1.06f, 1.f, -2.8f)}, 22), [=](float k) { return broad * (0.46f + 0.44f * Smooth(0.05f, 0.58f, k)) * std::pow(std::max(0.f, 1.f - std::pow(Clamp01((k - 0.52f) / 0.48f), 1.5f)), 0.9f) + 0.04f; }, {1.f, 0.f, 0.1f}, 0.45f, Skull());
 		// The second point, on the inner side of the first.
-		t.Blade(gold, Curve3({q(0.94f, 0.58f, -0.1f), q(0.74f, 0.74f, -0.7f), q(0.66f, 0.92f, -1.7f)}, 8), [=](float k) { return broad * 0.9f * std::sqrt(std::max(0.f, 1.f - k * k)); }, {1.f, 0.f, 0.1f}, 0.4f, Skull());
+		t.Blade(gold, Curve3({q(0.90f, 0.46f, 0.3f), q(0.80f, 0.60f, -0.4f), q(0.70f, 0.84f, -1.5f)}, 10), [=](float k) { return broad * 0.74f * std::pow(1.f - k, 0.8f) + 0.04f; }, {1.f, 0.f, 0.1f}, 0.35f, Skull());
 	}
 }
 void Rayed(Tailor& t, const std::string& gold, const Vec3& root, int count, float r0, float r1, float spread, float wide) { for (int i = 0; i < count; ++i) { const float a = (90.f + spread * (static_cast<float>(i) / static_cast<float>(count - 1) - 0.5f)) * kDeg; const Vec3 d{-0.10f, std::cos(a), std::sin(a)}; const float far = i % 2 ? Lerp(r0, r1, 0.74f) : r1; t.Blade(gold, {root + d * r0, root + d * Lerp(r0, far, 0.3f), root + d * Lerp(r0, far, 0.7f), root + d * far}, [=](float k) { return wide * (1.f - 0.92f * std::pow(k, 1.6f)); }, {1.f, 0.f, 0.1f}, 0.35f, Skull()); } }
@@ -36,7 +37,7 @@ void BeniHead(Tailor& t)
 	for (const float y : {-1.1f, 0.f, 1.1f}) { t.Grow("east_hair", {{17.3f, y, 157.6f}, {0.35f, y * 0.2f, -1.f}, {1.f, 0.f, 0.3f}, 5.2f, 1.5f, 24.f, 0.2f, 0.3f, 0.f, 5, Skull(), 215}); }
 	const Shell bib = Throat(t, 146.5f); Laced(t, bib, 0.02f, 1.f, 0.f, 1.f, 3, kBeni);
 	// The crest: a sun between two horns.
-	const Vec3 root{19.6f, 0.f, 178.4f}; Kuwagata(t, "east_gold", root, 24.f, 11.5f, 3.6f);
+	const Vec3 root{19.6f, 0.f, 178.4f}; Kuwagata(t, "east_gold", root, 27.f, 12.0f, 3.5f);
 	t.Solid("east_gold", {Mat3::From({-84.f, 0.f, 0.f}), root + Vec3(0.6f, 0.f, 1.4f)}, Skull(), [&](Builder& b) { const int n = t.lod == 0 ? 24 : 12; b.Lathe(Mat::Gold, {}, {{3.6f, -0.5f}, {3.6f, 0.4f}, {3.1f, 0.7f}, {2.9f, 0.4f}, {1.6f, 0.9f}, {0.f, 1.2f}}, n); });
 	t.Solid("beni_red", {Mat3::From({-84.f, 0.f, 0.f}), root + Vec3(0.9f, 0.f, 1.4f)}, Skull(), [&](Builder& b) { b.Lathe(Mat::Gold, {}, {{1.9f, 0.5f}, {1.5f, 1.0f}, {0.f, 1.35f}}, t.lod == 0 ? 18 : 10); });
 	// Cords under the chin that hold it.
@@ -114,7 +115,6 @@ void BeniFeet(Tailor& t)
 
 // --- Tsukihara ----------------------------------------------------------------------------------------------------------
 const Lacing kTsuki{"east_lacquer", "tsuki_lace", "tsuki_mane", "east_gold", "tsuki_lace", 1.05f, 0.5f, 1.1f, 0.35f, true, true};
-Lacing Gilt(Lacing k) { k.board = "tsuki_gilt"; k.lace = "tsuki_coat"; return k; }
 /** A lock of the white mane. */
 void Lock(Tailor& t, const Vec3& at, const Vec3& way, const Vec3& out, float length, float width, float bend, const Pull& p, float light) { t.Grow("tsuki_mane", {at, way, out, length, width, bend, 0.20f, 0.35f, 0.15f, 9, p, static_cast<uint8_t>(175.f + 55.f * light)}); }
 
@@ -130,7 +130,7 @@ void TsukiHead(Tailor& t)
 	const Shell bib = Throat(t, 147.f); Laced(t, bib, 0.02f, 1.f, 0.f, 1.f, 3, kTsuki);
 	// The moon over the plain: a great crescent, its points up.
 	const Vec3 root{19.0f, 0.f, 181.f}; std::vector<Vec3> moon; for (int i = 0; i <= 32; ++i) { const float a = (-212.f + 244.f * static_cast<float>(i) / 32.f) * kDeg; moon.push_back(root + Vec3(0.5f - 2.3f * std::pow(Clamp01(0.5f + 0.5f * std::sin(a)), 1.5f), 15.5f * std::cos(a), 14.6f + 15.0f * std::sin(a))); }
-	t.Blade("east_gold", moon, [](float q) { return 5.6f * std::pow(std::sin(q * kPi), 0.85f) + 0.06f; }, {1.f, 0.f, 0.12f}, 0.6f, Skull()); t.Solid("east_gold", {Mat3::From({-82.f, 0.f, 0.f}), root + Vec3(0.3f, 0.f, -0.8f)}, Skull(), [&](Builder& b) { b.Lathe(Mat::Gold, {}, {{2.5f, -0.4f}, {2.4f, 0.6f}, {1.3f, 1.3f}, {0.f, 1.5f}}, t.lod == 0 ? 18 : 9); });
+	t.Blade("east_gold", moon, [](float q) { return 5.6f * std::pow(std::max(0.f, std::sin(q * kPi)), 0.85f) + 0.06f; }, {1.f, 0.f, 0.12f}, 0.6f, Skull()); t.Solid("east_gold", {Mat3::From({-82.f, 0.f, 0.f}), root + Vec3(0.3f, 0.f, -0.8f)}, Skull(), [&](Builder& b) { b.Lathe(Mat::Gold, {}, {{2.5f, -0.4f}, {2.4f, 0.6f}, {1.3f, 1.3f}, {0.f, 1.5f}}, t.lod == 0 ? 18 : 9); });
 	// The mane: from the crown over the bowl, past the neck guard, and down his back.
 	const int n = t.lod == 0 ? 1 : t.lod == 1 ? 2 : 4; const float full = std::sqrt(static_cast<float>(n));
 	for (int i = 0; i < 150; i += n)
@@ -156,7 +156,7 @@ void TsukiChest(Tailor& t)
 	Board(t, "tsuki_gilt", "east_gold", body, v(150.f), v(132.f), Round(-46.f), Round(46.f), 1.2f, 0.42f, 8, 22, 0.9f); Moon(t, "east_lacquer", body, v(141.f), Round(0.f), 2.3f, 5.6f, 0.42f, 90.f);
 	Laced(t, body, v(131.6f), v(108.f), Round(-80.f), Round(80.f), 5, Without(kTsuki, false, nullptr, nullptr)); t.Trim("east_gold", body, v(108.f), Round(-90.f), v(108.f), Round(90.f), 0.42f, 40, 0.9f);
 	// The surcoat: stiff shoulders, wide lapels lined with gold, and the moon of his house as large as his back.
-	const Coat c = Over(t, "tsuki_coat", "east_gold", 46.f, 96.f, 2.6f, 3.4f, 7, 0.45f);
+	const Coat c = Over(t, "tsuki_coat", "east_gold", 46.f, 96.f, 2.6f, 3.4f, 7, 0.45f, 6.0f, 0.55f);
 	for (const int s : {-1, 1})
 	{
 		const float e = static_cast<float>(s); const auto h = [s](float q) { return s > 0 ? q : 1.f - q; }; { Tailor::Patch p; p.v0 = 0.f; p.v1 = 0.995f; p.h0 = h(0.002f); p.h1 = h(0.125f); p.rows = 18; p.cols = 8; p.thick = 0.4f; p.off = [s](float u, float q) { const float k = s > 0 ? q : 1.f - q; (void)k; return 0.5f + 1.5f * std::sin(q * kPi * 0.8f) * (1.f - 0.7f * u); }; t.Trim("east_gold", t.Lay("tsuki_lining", c.body, p), 0.f, 1.f, 1.f, 1.f, 0.3f, 20); }

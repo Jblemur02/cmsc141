@@ -25,7 +25,7 @@ float Duel::OldBite(const Fighter& f, bool echo) const
 }
 
 /** An ordinary blow hurts him but does not stop his arm. */
-bool Duel::Stands(const Strike& s) const { return Two(ArmorSet::Benikura) && !(s.flags & SF_Heavy); }
+bool Duel::Unmoved(const Strike& s) const { return Two(ArmorSet::Benikura) && !(s.flags & SF_Heavy); }
 
 void Duel::OldTick(float dt)
 {

@@ -92,6 +92,8 @@ inline void Crest(Tailor& t, const std::string& cloth, const Shell& on, float v,
 }
 /** A ring of wire or cord, lying in the plane of the first two axes of a frame. */
 inline void Loop(Tailor& t, const std::string& cloth, const Frame3& f, float r, float thick, const Pull& p) { std::vector<Vec3> c; const int n = t.lod == 0 ? 22 : 12; for (int i = 0; i <= n; ++i) { const float a = 2.f * kPi * static_cast<float>(i) / static_cast<float>(n); c.push_back(f.Apply({r * std::cos(a), r * std::sin(a), 0.f})); } t.Horn(cloth, c, thick, thick, p, 6); }
+/** What holds a hood at the back: a knot, and where its two ends begin. */
+inline void Knot(Tailor& t, const std::string& cloth, const Vec3& at, float size, const Pull& p) { const float k = size; t.Solid(cloth, {{}, at}, p, [&](Builder& b) { const int n = t.lod == 0 ? 10 : 6; b.Ball(Mat::Rope, {}, {1.5f * k, 1.7f * k, 1.5f * k}, n, n - 2); b.Ball(Mat::Rope, {0.1f, -1.9f * k, 0.3f * k}, {1.0f * k, 1.7f * k, 1.1f * k}, n, n - 2, {0.f, 0.f, 20.f}); b.Ball(Mat::Rope, {0.1f, 1.9f * k, 0.3f * k}, {1.0f * k, 1.7f * k, 1.1f * k}, n, n - 2, {0.f, 0.f, -20.f}); }); }
 /** A cord with a knot and a tassel, lying still. */
 inline void Tassel(Tailor& t, const std::string& cord, const std::string& gold, const Vec3& at, const Vec3& way, float length, float r, const Pull& p)
 {
@@ -108,6 +110,94 @@ inline void Agemaki(Tailor& t, const std::string& cord, const Vec3& at, float si
 		t.Horn(cord, Curve3({q(0.05f, 0.f, 0.8f), q(0.22f, -0.6f, 0.6f), q(0.18f, -1.15f, 0.5f)}, 8), r, r, p, 7); Tassel(t, cord, "east_gold", q(0.18f, -1.1f, 0.5f), {0.f, 0.05f * s, -1.f}, size * 1.0f, r * 1.5f, p);
 	}
 	t.Solid(cord, {{}, at + Vec3(-1.2f, 0.f, 0.f)}, p, [r](Builder& b) { b.Ball(Mat::Rope, {}, {r * 1.4f, r * 2.4f, r * 2.0f}, 10, 8); });
+}
+
+/** A hood cut like a real one: it closes round over the skull, falls in behind the neck and opens over the shoulders. Given by half axes at a few heights, before, behind and to the side. */
+struct HoodCut
+{
+	float room = 0.f;                   // more cloth all round
+	float tip = 0.f;                    // how far its point falls back behind the head
+	float gap = 54.f, chin = 46.f;      // half the opening for the face, at the eyes and at the throat
+	float brow = 176.4f;                // where the opening ends
+	float spread = 0.f, deep = 0.f;     // how much further its hem reaches, out and down
+	float crease = 0.22f;
+	static float Knot(int row, int of) { static constexpr float t[14][4] = {{187.5f, 0.2f, 0.2f, 0.2f}, {187.0f, 3.6f, 4.3f, 3.5f}, {185.2f, 7.0f, 8.4f, 6.8f}, {182.6f, 9.3f, 11.2f, 8.8f}, {179.6f, 10.8f, 13.0f, 10.0f}, {176.4f, 11.6f, 13.8f, 10.7f}, {173.0f, 12.0f, 14.0f, 10.9f}, {169.5f, 11.9f, 13.6f, 10.7f}, {166.0f, 11.6f, 12.6f, 10.3f}, {162.6f, 11.3f, 11.3f, 9.9f}, {159.4f, 11.2f, 10.5f, 9.9f}, {156.2f, 11.8f, 10.9f, 11.4f}, {153.2f, 13.2f, 12.8f, 14.2f}, {150.4f, 15.2f, 15.6f, 17.8f}}; return t[row][of]; }
+	float Read(float u, int of) const { const float f = Clamp01(u) * 13.f; const int k = std::min(static_cast<int>(f), 12); const float q = f - static_cast<float>(k), a = Knot(std::max(k - 1, 0), of), b = Knot(k, of), c = Knot(k + 1, of), d = Knot(std::min(k + 2, 13), of); return (b * 2.f + (c - a) * q + (a * 2.f - b * 5.f + c * 4.f - d) * (q * q) + (b * 3.f - a - c * 3.f + d) * (q * q * q)) * 0.5f; }
+	float Low(float u) const { return Smooth(0.72f, 1.f, u); }
+	float Height(float u) const { return Read(u, 0) + room * 0.7f * Smooth(0.4f, 0.f, u) - deep * Low(u); }
+	float Gap(float z) const { return Lerp(0.f, Lerp(gap, chin, Smooth(168.f, 158.f, z)), std::sqrt(Smooth(brow + 1.2f, brow - 2.8f, z))); }
+	Vec3 Place(float u, float a) const
+	{
+		const float z = Height(u), more = room * Smooth(0.f, 0.15f, u) + spread * Low(u), c = std::cos(a * kDeg);
+		const float r = Oval(a, std::max(0.2f, Read(u, c > 0.f ? 1 : 2) + more), std::max(0.2f, Read(u, 3) + more)) + crease * Smooth(0.15f, 0.5f, u) * (std::sin(z * 1.3f + 1.1f * std::sin(a * kDeg * 1.5f)) + 0.6f * std::sin(z * 2.7f - a * 0.06f)) + (crease + 0.3f * spread) * Low(u) * std::sin(a * kDeg * 9.f);
+		Vec3 p = Turned(a, r, z, {4.6f, 0.f, 0.f}); const float w = Hump(std::fabs(a) - 180.f, 34.f) * Hump(z - 177.5f, 5.5f); p.x -= 0.5f * tip * Hump(std::fabs(a) - 180.f, 55.f) * Smooth(153.f, 161.f, z) * Smooth(177.f, 169.f, z); return p + Vec3(-tip, 0.f, -0.95f * tip) * (w * (0.35f + 0.65f * w));
+	}
+	/** Where on its shell a place is that one knows by height and angle. */
+	Vec2 Find(float z, float a) const { float lo = 0.f, hi = 1.f; for (int i = 0; i < 18; ++i) { const float m = (lo + hi) * 0.5f; if (Height(m) > z) { lo = m; } else { hi = m; } } a = std::fmod(a + 720.f, 360.f); const float g = Gap(z); return {lo, Clamp01((a - g) / (360.f - 2.f * g))}; }
+};
+inline Pull Necked(const Vec3& p) { return Blend(Blend(Skull(), Bone(16), Smooth(165.f, 157.f, p.z)), Bone(1), Smooth(157.f, 149.f, p.z) * 0.85f); }
+inline Shell Cloak(Tailor& t, const std::string& cloth, const HoodCut& k)
+{
+	Tailor::Leaf l; l.rows = 34; l.cols = 64; l.thick = 0.6f; l.at = [k](float u, float h) { const float g = k.Gap(k.Height(u)); return k.Place(u, Lerp(g, 360.f - g, h)); };
+	l.out = [](const Vec3& p) { return p - Vec3(4.6f, 0.f, std::min(p.z, 172.f) - 1.f); }; l.hang = [](float, float, const Vec3& p) { return Necked(p); }; l.dark = [](float u, float) { return 0.82f + 0.18f * Smooth(1.f, 0.6f, u); }; return t.Skin(cloth, l);
+}
+/** A band that is tied round a hood and lies on its cloth: higher over the brow than behind. Its middle, `h` 0.5, is in front. */
+inline Shell Headband(Tailor& t, const std::string& cloth, const Shell& on, const HoodCut& k, float front, float back, float wide, float off = 0.35f)
+{
+	Tailor::Patch p; p.rows = 5; p.cols = 64; p.thick = 0.5f; p.off = [off](float u, float h) { return off + 0.12f * std::sin(u * 11.f + h * 9.f); }; p.at = [=](float u, float h) { const float a = -180.f + 360.f * h, z = Lerp(back, front, 0.5f + 0.5f * std::cos(a * kDeg)) + wide * (0.5f - u); return k.Find(z, a); }; return t.Lay(cloth, on, p);
+}
+/** A cloth before the face, tight over the nose and loose below the chin. Its sides are tucked in under the hood. */
+inline Shell Veiled(Tailor& t, const std::string& cloth, float low = 152.f)
+{
+	Tailor::Leaf f; f.rows = 20; f.cols = 40; f.thick = 0.5f; const Vec3 at{6.6f, 0.f, 165.f}; const auto top = [](float a) { const float q = std::fabs(a); return 168.6f + 2.1f * Hump(a, 9.f) + 2.6f * Smooth(46.f, 80.f, q); };
+	f.at = [=](float u, float h) { const float a = Lerp(-104.f, 104.f, h), z = Lerp(top(a), low, u); float r = Oval(a, 12.0f, 10.2f) + 1.5f * Hump(a, 9.f) * Smooth(163.5f, 167.f, z) - 1.9f * Smooth(60.f, 84.f, std::fabs(a)); r -= 2.2f * Smooth(160.f, 155.f, z) * Smooth(150.f, 155.5f, z); r += 0.3f * Smooth(155.f, 150.f, z); return Turned(a, r + 0.24f * (std::sin(z * 1.35f + 0.9f * std::sin(a * 1.6f * kDeg * 1.5f)) + 0.5f * std::sin(z * 2.9f - a * 0.08f)) * Smooth(170.f, 165.f, z), z, at); };
+	f.out = [at](const Vec3& p) { return Flat(p - at); }; f.hang = [](float, float, const Vec3& p) { return Necked(p); }; f.dark = [](float u, float) { return 0.75f + 0.25f * Smooth(0.f, 0.1f, u); }; return t.Skin(cloth, f);
+}
+
+// --- Somebody lean ------------------------------------------------------------------------------------------------------
+/** His own jacket drawn in: sleeves close to the arm, and less of it round the waist. */
+inline void CloseJacket(Tailor& t, const char* body, const char* edge, float grow = 0.15f, float sleeve = 0.64f)
+{
+	const Limb3 l[2] = {LimbOf(*t.on.ren, -1), LimbOf(*t.on.ren, 1)};
+	const auto in = [&l, sleeve](Vec3& p, const Vec3&)
+	{
+		const Limb3& a = l[p.y < 0.f ? 0 : 1]; const Vec3 d = a.elbow - a.shoulder; const float f = Dot(p - a.shoulder, d) / Dot(d, d); const Vec3 on = a.shoulder + d * f; const float w = Smooth(-0.12f, 0.24f, f) * Smooth(15.5f, 20.5f, std::fabs(p.y));
+		const float waist = Smooth(142.f, 122.f, p.z) * (1.f - w); const Vec3 slim{4.f + (p.x - 4.f) * (1.f - 0.06f * waist), p.y * (1.f - 0.10f * waist), p.z}; p = Mix(slim, on + (p - on) * sleeve, w); return true;
+	};
+	t.Copy(Under::Top, body, grow, in, "ivory"); for (const char* part : {"ink", "rib"}) { t.Copy(Under::Top, edge, grow, in, part); }
+}
+/** A tube round the upper arm with a radius of its own. */
+inline Shell Upper(Tailor& t, int s, const std::string& cloth, float u0, float u1, float r0, float r1, float thick = 0.35f) { return Pauldron(t, s, cloth, u0, u1, 180.f, 0.f, 0.f, 0.f, [=](float u, float, float) { return Lerp(r0, r1, u); }, thick, 9, 26); }
+/** Trousers that are close at the thigh and tied below the knee. */
+inline float Tights(float z) { return z > 99.f ? 99.f : z > 82.f ? Lerp(12.8f, 19.5f, (z - 82.f) / 17.f) : z > 60.f ? Lerp(10.0f, 12.8f, (z - 60.f) / 22.f) : z > 49.f ? Lerp(6.9f, 10.0f, std::sqrt((z - 49.f) / 11.f)) : Lerp(5.0f, 6.9f, Clamp01((z - 22.f) / 27.f)); }
+/** His boots as a shoe with a close shaft, for wrappings to go over. */
+inline void Shoes(Tailor& t, const char* hide, const char* sole)
+{
+	const Limb3 l[2] = {LimbOf(*t.on.ren, -1), LimbOf(*t.on.ren, 1)}; const auto in = [&l](Vec3& p, const Vec3&) { const Limb3& a = l[p.y < 0.f ? 0 : 1]; const Vec3 c = Mix(a.ankle, a.knee, (p.z - a.ankle.z) / (a.knee.z - a.ankle.z)); const float w = Smooth(9.f, 20.f, p.z); p = {c.x + (p.x - c.x) * (1.f - 0.30f * w), c.y + (p.y - c.y) * (1.f - 0.30f * w), p.z}; return true; };
+	t.Copy(Under::Boot, hide, 0.05f, in, "blackleather"); t.Copy(Under::Boot, hide, 0.f, in, "ink"); t.Copy(Under::Boot, sole, 0.f, in, "rubber");
+}
+/** How thick a wrapped shin is, from the knee at 0 to the ankle at 1. */
+inline float Shank(float u) { return Lerp(6.3f, 5.1f, Smooth(0.30f, 1.f, u)) + 0.75f * Hump(u - 0.34f, 0.24f) - 0.5f * Smooth(0.2f, 0.f, u); }
+inline Shell Shin(Tailor& t, int s, const std::string& cloth, float u0, float u1, float a0, float a1, float lift, const std::function<float(float u, float a)>& more = nullptr, float thick = 0.5f, int rows = 14, int cols = 32) { return Greave(t, s, cloth, u0, u1, a0, a1, 0.f, [=](float u, float a, float) { return Shank(Lerp(u0, u1, u)) + lift + (more ? more(u, a) : 0.f) + 0.5f * Hump(a, 40.f); }, thick, rows, cols); }
+/** A plate over the knee that lies close to such trousers. */
+inline Shell KneePlate(Tailor& t, int s, const std::string& cloth, float high, float wide, float lift, float point, float thick = 0.5f)
+{
+	const Limb3 l = LimbOf(*t.on.ren, s); const Vec3 up{0.f, 0.f, 1.f}; Winding w; w.path = Rings(l.knee + up * high, l.knee - up * high, {1.f, 0.f, 0.f}, {0.f, static_cast<float>(s), 0.f}, 0.f, 1.f, 8); w.a0 = -wide; w.a1 = wide; w.cols = 16; w.rows = 9; w.thick = thick;
+	w.shape = [=](float u, float a, float) { const float e = 1.f - std::pow(std::fabs(2.f * u - 1.f), 2.2f), f = 1.f - std::pow(std::fabs(a) / wide, 2.5f); return std::min(9.6f, Tights(l.knee.z + high * (1.f - 2.f * u))) + 0.7f + lift * std::min(e, 1.f) * (0.35f + 0.65f * f) + point * e * f * f; }; w.bone = s < 0 ? 25 : 26; return t.Wind(cloth, w);
+}
+/** A blade in its scabbard: from the mouth to the tip, and the grip on the other side of a guard. */
+inline void Sheathed(Tailor& t, const std::string& lacquer, const std::string& metal, const std::string& wrap, const Vec3& mouth, const Vec3& tip, float grip, float r, const Pull& p, bool square)
+{
+	const Vec3 d = Norm(mouth - tip), x = Norm(Cross(d, Vec3(1.f, 0.f, 0.f))), y = Cross(d, x); t.Horn(lacquer, {tip, tip + d * 1.0f, Mix(tip, mouth, 0.5f) + y * 0.0f, mouth}, r * 0.92f, r, p, 10); t.Horn(metal, {tip - d * 0.4f, tip + d * 2.6f}, r * 1.0f, r * 1.1f, p, 10); t.Horn(metal, {mouth - d * 1.6f, mouth}, r * 1.12f, r * 1.12f, p, 10);
+	t.Solid(metal, {{x, y, d}, mouth + d * 0.5f}, p, [=](Builder& k) { if (square) { k.Bevel(Mat::Bronze, {}, {r * 2.3f, r * 2.1f, 0.35f}, {}, 0.3f); } else { k.Lathe(Mat::Bronze, {0.f, 0.f, -0.35f}, {{r * 2.3f, 0.f}, {r * 2.3f, 0.7f}, {0.f, 0.7f}}, 18); } });
+	const int turns = 7; for (int i = 0; i < turns; ++i) { const float a = static_cast<float>(i) / static_cast<float>(turns), b = static_cast<float>(i + 1) / static_cast<float>(turns); t.Horn(wrap, {mouth + d * (1.f + grip * a), mouth + d * (1.f + grip * (a + b) * 0.5f), mouth + d * (1.f + grip * b)}, r * (i % 2 ? 0.86f : 0.98f), r * (i % 2 ? 0.98f : 0.86f), p, 8); } t.Horn(metal, {mouth + d * (1.f + grip), mouth + d * (2.4f + grip)}, r * 1.05f, r * 0.9f, p, 8);
+}
+/** A scarf wound twice round the neck. */
+inline Shell Muffler(Tailor& t, const std::string& cloth, float size)
+{
+	Winding n; n.path = Level(162.f, 149.5f, 14, 4.2f); n.over = OverFace | OverTorso; n.cols = 52; n.rows = 22; n.base = 11.5f; n.lift = 1.0f; n.thick = 0.5f; n.follow = OverTorso | OverFace;
+	n.shape = [size](float u, float a, float r) { const float w = u * 2.0f + 0.10f * std::sin(a * kDeg + 0.8f), f = w - std::floor(w); return std::min(std::max(r, 12.6f), 14.2f) + size * std::sin(Clamp01(f) * kPi) + 1.5f * u - 2.4f * Smooth(0.12f, 0.f, u) + 0.35f * std::sin(a * kDeg * 7.f + u * 9.f); };
+	const Measures& ms = t.on; n.hang = [&ms](const Vec3& p, const Pull&) { return Blend(ms.Near(p, OverTorso), Bone(16), 0.6f * Smooth(151.f, 160.f, p.z)); }; return t.Wind(cloth, n);
 }
 
 /** A kabuto is built around this: the middle of its bowl, and half its length, width and height. */
@@ -241,11 +331,11 @@ inline Shell WideSleeve(Tailor& t, int s, const std::string& cloth, const char* 
 {
 	const Limb3 l = LimbOf(*t.on.ren, s); const float e = static_cast<float>(s); const Measures& m = t.on;
 	Tailor::Leaf w; w.rows = 18; w.cols = 30; w.closed = true; w.thick = 0.4f; const Vec3 far = Mix(l.elbow, l.wrist, u1);
-	const auto mid = [=](float u) { const float k = u * 1.6f; return k < 1.f ? Mix(Mix(l.shoulder, l.elbow, 0.02f), l.elbow, k) : Mix(l.elbow, far, (k - 1.f) / 0.6f); };
+	const auto mid = [=](float u) { const float k = u * 1.6f; return k < 1.f ? Mix(l.shoulder + Vec3(0.f, -4.5f * e, -0.8f), l.elbow, k) : Mix(l.elbow, far, (k - 1.f) / 0.6f); };
 	w.at = [=](float u, float h)
 	{
 		const Vec3 go = Norm(mid(std::min(u + 0.12f, 1.f)) - mid(std::max(u - 0.12f, 0.f))), side = Norm(Vec3(1.f, 0.f, 0.f) - go * go.x + Vec3(0.f, -0.5f * e, 0.f) * Smooth(0.5f, 0.9f, u)), x = Norm(side - go * Dot(side, go)), up = Norm(Cross(go, x)) * (Cross(go, x).z < 0.f ? -1.f : 1.f);
-		const float a = 2.f * kPi * h, c = std::cos(a), q = std::sin(a), r = Lerp(8.9f, 6.6f, Smooth(0.f, 0.55f, u)) + room;
+		const float a = 2.f * kPi * h, c = std::cos(a), q = std::sin(a), r = Lerp(8.9f, 6.6f, Smooth(0.1f, 0.55f, u)) + room + (0.3f + 2.4f * std::max(0.f, q)) * Hump(u - 0.60f, 0.14f) - (3.0f + room) * Smooth(0.16f, 0.f, u);
 		// The lower half of each ring is pulled down by its weight.
 		const float down = Smooth(0.15f, -1.f, c) * drop * Smooth(0.25f, 1.f, u), crease = 0.55f * std::sin(h * 2.f * kPi * 6.f + u * 4.f) * Smooth(0.1f, 0.8f, u); return mid(u) + up * (c * (r + crease)) + x * (q * (r + crease) * (1.f - 0.25f * Smooth(0.f, drop + 0.1f, down))) - Vec3(0.f, 0.f, down);
 	};
@@ -255,10 +345,10 @@ inline Shell WideSleeve(Tailor& t, int s, const std::string& cloth, const char* 
 }
 /** The body of a coat that is open in front: over the shoulders and down to the hips. Its skirts are a matter for Drape.cpp. */
 struct Coat { Shell yoke, body; };
-inline Coat Over(Tailor& t, const std::string& cloth, const char* hem, float gap, float low, float lift, float flare, int folds = 9, float deep = 0.5f)
+inline Coat Over(Tailor& t, const std::string& cloth, const char* hem, float gap, float low, float lift, float flare, int folds = 9, float deep = 0.5f, float hip = 4.5f, float waist = 0.80f)
 {
 	Coat o; o.yoke = Mantle(t, cloth, 157.5f, [](float a) { return 145.f - 2.5f * std::fabs(std::sin(a * kDeg)); }, gap * 0.85f, 360.f - gap * 0.85f, lift, 0.9f, 0, 0.f, OverTorso | OverSleeve, 0.5f, 10, 60);
-	Winding w; w.path = Level(150.f, low, 20); w.over = OverTorso | OverSash; w.a0 = gap; w.a1 = 360.f - gap; w.cols = 72; w.rows = 22; w.lift = lift; w.thick = 0.5f; w.follow = OverTorso | OverSash; w.shape = [=](float u, float a, float r) { return std::max(r, 12.f) + flare * u * u + deep * (0.15f + 0.85f * u) * std::cos(a * kDeg * static_cast<float>(folds)); }; o.body = t.Wind(cloth, w);
+	Winding w; w.path = Level(150.f, low, 20); w.over = OverTorso | OverSash; w.a0 = gap; w.a1 = 360.f - gap; w.cols = 72; w.rows = 22; w.lift = lift; w.thick = 0.5f; w.follow = OverTorso | OverSash; w.shape = [=](float u, float a, float r) { return std::max(r, 12.f) + flare * u * u + hip * Smooth(waist, 1.f, u) * (0.62f + 0.38f * std::fabs(std::sin(a * kDeg))) + deep * (0.15f + 0.85f * u) * std::cos(a * kDeg * static_cast<float>(folds)); }; o.body = t.Wind(cloth, w);
 	if (hem) { for (const float h : {0.f, 1.f}) { t.Trim(hem, o.body, 0.f, h, 1.f, h, 0.6f, 24, 0.1f); t.Trim(hem, o.yoke, 0.f, h, 1.f, h, 0.6f, 12, 0.1f); } }
 	return o;
 }
