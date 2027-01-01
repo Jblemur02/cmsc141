@@ -9,8 +9,8 @@ def signal_peak(f, width):
     return iirpeak(min(f, R * 0.45), 1.0 / width, fs=R)
 
 
-TAKES = "abcdefgh"
-STEP = -17.0
+TAKES = "abcdefghijkl"
+STEP = -19.0         # real steps are all peak: much louder than this and their tops would be cut off
 
 
 def pick(rng, stem, n):
@@ -57,62 +57,59 @@ def splash(rng, k=1.0, top=9000):
 
 # ---- Feet ----
 
-def step(floor, rng):
-    m = Mix(0.62)
-    gap, toe = rng.uniform(0.055, 0.090), rng.uniform(-9, -5)
-    twice = [(0.004, 0.0), (0.004 + gap, toe)]
-    weight = -15.0
-    if floor in ("stone", "wet", "tile"):
-        for t, g in twice:
-            m.add(sole(rng, (1.0, 1.18) if floor == "tile" else (0.70, 0.90), 3600 if floor == "tile" else 2300 if floor == "wet" else 2700), t, g)
-            m.add(fade(bp(gravel(rng), 1500, 5200), 0.004, 0.0, 0.028, 0.12), t + 0.004, g - 17)
-        if floor == "tile":
-            j = rng.uniform(0.88, 1.14)
-            m.add(modes([1130 * j, 1910 * j, 3080 * j], [1, 0.7, 0.4], [0.016, 0.012, 0.007], 0.1, rng), 0.004, -15).add(sole(rng, (1.1, 1.3), 3200), 0.004 + rng.uniform(0.025, 0.04), -15)
-        if floor == "wet":
-            m.add(drop(rng, 0.045), 0.006, -9).add(drop(rng, 0.03, 1400, 7000), 0.004 + gap, -15)
-        x = room(m.x, 0.38, -25, rng, 3600)
-    elif floor in ("wood", "root"):
-        for t, g in twice:
-            m.add(hp(plank(sole(rng, (0.7, 0.9), 2200), rng, 150 if floor == "wood" else 170, 0.9), 110), t, g)
-            m.add(chop(rng, (0.6, 0.8), 1500), t, g - 5)
-        if floor == "root":
-            m.add(twigs(rng, 0.03), 0.01, -17).add(sand(rng, (0.7, 0.9), 1500), 0.0, -8)
-        x = room(m.x, 0.25, -28, rng, 2600)
+SLOT = 0.7
+
+
+def foot(who, take, k=1.0):
+    """One whole step of somebody who really walked there: heel, toe, floor and place as the microphone had them. Slot after slot in one file."""
+    x = rec("feet_" + who)
+    n = int(SLOT * R)
+    i = take % (len(x) // n)
+    y = x[i * n:(i + 1) * n]
+    # Where somebody took fewer than twelve steps, the same ones come back a little higher.
+    k *= 1.0 + 0.05 * (take // (len(x) // n))
+    y = y / max(1e-9, abs(y).max())
+    return y if k == 1.0 else speed(y, k)
+
+
+def step(floor, take, rng):
+    """Mostly one recording for each floor and as little as possible done to it: layers and filters made the steps before these sound like drums."""
+    m = Mix(SLOT)
+    if floor == "tile":
+        m.add(lp(foot("50725", take), 7500, 1))
+    elif floor == "stone":
+        m.add(foot("235470", take))
+    elif floor == "wet":
+        m.add(foot("348753", take)).add(hp(foot("194993", take), 900, 1), 0.006, -11)
+    elif floor == "wood":
+        m.add(foot("273399", take))
     elif floor == "leaf":
-        for t, g in twice:
-            m.add(fade(sand(rng, (0.75, 1.0), 2600), 0.004, 0.03, 0.05), t, g - 2).add(twigs(rng), t + 0.006, g - 9)
-        x = m.x
+        m.add(foot("179339", take))
+    elif floor == "grass":
+        m.add(foot("155920", take))
+    elif floor == "root":
+        m.add(foot("213209", take)).add(lp(foot("179339", take + 5), 5200, 1), 0.01, -9)
     elif floor == "ash":
-        m.add(sand(rng, (0.62, 0.8), 1700)).add(fade(hp(sand(rng, (0.9, 1.2), 7000), 1800), 0.01, 0.04, 0.05), 0.02, -14).add(lp(speed(rec(pick(rng, "default_snow_footstep", 5)), 0.9), 1200), 0.0, -9)
-        x = m.x
-    elif floor in ("snow", "salt"):
-        m.add(speed(rec(pick(rng, "default_snow_footstep", 5)), rng.uniform(0.9, 1.15) * (1.0 if floor == "snow" else 1.35)))
-        m.add(fade(bp(sand(rng, (0.9, 1.2), 7000), 900, 5200), 0.01, 0.05, 0.06), 0.03, -10)
-        if floor == "salt":
-            m.add(fade(hp(gravel(rng, (1.0, 1.3)), 1500), 0.002, 0.03, 0.04), 0.02, -9).add(fade(speed(rec(pick(rng, "default_ice_dig", 3)), 0.9), 0.001, 0.0, 0.02), 0.03, -14)
-        x, weight = lp(m.x, 6500), -17
-    elif floor == "water":
-        m.add(drop(rng, 0.16, 260, 6500, (0.8, 1.1))).add(drop(rng, 0.10, 900, 7500, (1.0, 1.3)), gap + 0.03, -8)
-        x = m.x
-    elif floor == "wire":
-        m.add(hp(speed(trim(rec(pick(rng, "default_metal_footstep", 3))), rng.uniform(1.25, 1.5)), 420)).add(blade(520 * rng.uniform(0.92, 1.1), 0.09, 0.4, rng, 0.4), 0.0, -14)
-        x, weight = m.x, -19
-    elif floor in ("mud", "silt"):
-        for t, g in twice:
-            m.add(fade(sand(rng, (0.5, 0.66), 1000 if floor == "mud" else 1500), 0.006, 0.04, 0.06), t, g).add(lp(drop(rng, 0.09, 180, 2600, (0.5, 0.7)), 1500), t + 0.01, g - (3 if floor == "mud" else 8))
-        x = m.x
+        m.add(lp(foot("210866", take, 0.94), 4200, 1)).add(lp(foot("160605", take + 3, 0.9), 3000, 1), 0.0, -7)
+    elif floor == "snow":
+        m.add(foot("160605", take))
+    elif floor == "salt":
+        m.add(foot("398778", take, 1.06)).add(foot("160605", take + 4, 1.1), 0.0, -8)
+    elif floor == "grit":
+        m.add(foot("267499", take))
     elif floor == "sand":
-        m.add(sand(rng, (0.8, 1.05), 3800)).add(fade(sand(rng, (0.9, 1.15), 3000), 0.01), gap, toe - 2)
-        x, weight = m.x, -16
-    else:  # grit
-        m.add(fade(lp(gravel(rng, (0.7, 0.95)), 5200), 0.002, 0.03, 0.05)).add(sole(rng, (0.7, 0.85), 2000), 0.0, -5).add(fade(lp(gravel(rng), 4600), 0.004, 0.02, 0.04), gap, toe - 3)
-        x = room(m.x, 0.3, -26, rng, 3400)
-    o = Mix(len(x) / R).add(x).add(lp(thud(rng.uniform(66, 84), 0.028, rng), 240), 0.004, weight).add(cloth(0.26, rng, 2), 0.0, -33)
-    return o.x, STEP
+        m.add(lp(foot("319225", take, 0.94), 6000, 1)).add(hp(lp(foot("160605", take + 6, 0.95), 5000, 1), 500, 1), 0.01, -12)
+    elif floor == "mud":
+        m.add(lp(foot("210866", take, 0.9), 4200, 1)).add(foot("36362", take), 0.0, -7)
+    elif floor == "silt":
+        m.add(lp(foot("319225", take, 0.9), 4800, 1)).add(foot("36362", take + 5, 1.05), 0.01, -12)
+    elif floor == "water":
+        m.add(foot("194993", take))
+    else:  # wire, and everything else of metal
+        m.add(foot("273117", take)).add(lp(foot("50724", take, 1.1), 5000, 1), 0.0, -15)
+    return m.x, STEP
 
 
-# The hollow of a hoof, the shoe under it, and half a tonne above.
 def hoof(floor, rng):
     m = Mix(0.62)
     j = rng.uniform(0.92, 1.09)
@@ -712,9 +709,9 @@ NOTES = None        # set by build.py: one note of a recorded instrument, mono
 def table():
     """Every sound that has a recipe: its name, how it is made, and how long it may last."""
     t = {}
-    for f in ("tile", "wood", "stone", "leaf", "ash", "snow", "water", "wire", "wet", "mud", "sand", "grit", "root", "salt", "silt"):
-        for c in TAKES:
-            t["step_%s_%s" % (f, c)] = (lambda rng, f=f: step(f, rng), 0.7)
+    for f in ("tile", "wood", "stone", "leaf", "ash", "snow", "water", "wire", "wet", "mud", "sand", "grit", "root", "salt", "silt", "grass"):
+        for i, c in enumerate(TAKES):
+            t["step_%s_%s" % (f, c)] = (lambda rng, f=f, i=i: step(f, i, rng), SLOT)
     for f in ("", "soft", "wet", "wood", "sand", "snow", "mud"):
         for c in "abcd":
             t["hoof_%s%s" % (f + "_" if f else "", c)] = (lambda rng, f=f: hoof(f, rng), 0.8)
