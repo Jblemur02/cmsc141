@@ -149,6 +149,16 @@ void Beside(Chapter& r)
 		CHECKM(r.Press(Verb::Lift) && g.quests.hands == "water-bucket", "%s: it cannot be taken up again", who);
 	}
 }
+/** A patrol that is beaten before somebody asks for it stays away until he rests. Nobody may be sent to look for it. */
+void Before(Chapter& r)
+{
+	Game& g = r.g; r.Fresh(r.world.FindThing("shrine-crownreach")->pos); r.d.invincible = true;
+	r.Near(OnLand(130.f, 66.f), 1400.f); r.Run(0.5f);
+	CHECK(whole::Fell(r, "north-lane", [&] { return g.prog.broken.count("north-lane") > 0; }));
+	CHECK(r.Reload() && !g.quests.State("north-watch")); r.d.invincible = true;
+	CHECK(r.Touch("captain", Verb::Talk)); r.Run(0.3f); CHECKM(g.quests.Done("north-watch"), "he is sent to an empty lane: '%s'", g.quests.Line("north-watch").c_str());
+	CHECK(r.Reload() && g.quests.Done("north-watch") && g.quests.Quiet("north-lane"));
+}
 /** Every quest there is, brought to its end in one step: what its table promises is what he has afterwards, to the last arrow, and it is not given again. */
 void Spoils(Chapter& r)
 {
@@ -229,7 +239,7 @@ int main(int argc, char** argv)
 	const std::string what = argc > 1 ? argv[1] : "all";
 	static Chapter r;
 	if (what == "all" || what == "arcs") { Arcs(r); }
-	if (what == "all" || what == "purse") { Purse(r); Beside(r); }
+	if (what == "all" || what == "purse") { Purse(r); Beside(r); Before(r); }
 	if (what == "all" || what == "spoils") { Spoils(r); }
 	if (what == "all" || what == "bare") { Bare(r); }
 	for (int k = 0; k < 3; ++k) { if (what == "all" || what == "bows" + std::to_string(k + 1)) { Bows(r, k); } }

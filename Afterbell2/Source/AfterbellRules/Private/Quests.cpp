@@ -217,7 +217,8 @@ bool QuestLog::Met(const QuestDef& d, const QuestStep& s) const
 	case Goal::Slay: return prog->Has(s.boss) && (s.also == Boss::Count || prog->Has(s.also));
 	case Goal::Bells: return Rang(s) >= s.need;
 	case Goal::Choose: return prog->ending != Ending::None;
-	case Goal::Clear: return !s.targets.empty() && prog->cleared.count(s.targets[0]) > 0;
+	// A patrol he has beaten before anybody asked stays away until he rests. Nobody sends him to look for it.
+	case Goal::Clear: return !s.targets.empty() && (prog->cleared.count(s.targets[0]) > 0 || prog->broken.count(s.targets[0]) > 0);
 	case Goal::Decide: return !Chosen(s.choice).empty();
 	case Goal::Befriend: return d.mount >= 0 && prog->Has(static_cast<Mount>(d.mount));
 	case Goal::Read: return All(prog->notes);
