@@ -1,11 +1,12 @@
 // Draws Ren in his armor with a small painter of its own, fast enough to look at every set in every pose.
-//   tool_armor look OUT.ppm TEXTURES SET,SET.. POSE,POSE.. [ANGLE,ANGLE..] [FITTING] [WIDTH] [near]   sets by number or "all" or "own"; TEXTURES holds small .ppm pictures of the surfaces
+//   tool_armor look OUT.ppm TEXTURES SET,SET.. POSE,POSE.. [ANGLE,ANGLE..] [FITTING] [WIDTH] [near]   sets by number or "all" or "own", or one for each slot as 3+0+7+-1; TEXTURES holds small .ppm pictures of the surfaces
 //   tool_armor bodies FOLDER                                                     writes every piece as a body file, for Tools/Art/people/pose.py
 //   tool_armor list                                                              triangles of every piece, and the names of the poses
 #include "worn.h"
 #include "ab/Cast.h"
 #include "ab/Drape.h"
 #include "ab/Json.h"
+#include <array>
 #include <cstdlib>
 #include <map>
 #include <sstream>
@@ -90,14 +91,21 @@ int main(int argc, char** argv)
 		return 0;
 	}
 	if (mode != "look" || argc < 6) { std::printf("see the head of tool_armor.cpp\n"); return 1; }
-	const Painter paint(argv[3]); std::vector<int> sets; for (const std::string& w : Words(argv[4])) { if (w == "all") { for (int i = 0; i < kSets; ++i) { sets.push_back(i); } } else { sets.push_back(w == "own" ? -1 : std::atoi(w.c_str())); } }
+	const Painter paint(argv[3]); std::vector<std::array<int, 4>> sets;
+	for (const std::string& w : Words(argv[4]))
+	{
+		if (w == "all") { for (int i = 0; i < kSets; ++i) { sets.push_back({i, i, i, i}); } continue; }
+		std::array<int, 4> one{-1, -1, -1, -1};
+		if (w != "own") { size_t at = 0; for (size_t g = 0; g < 4; ++g) { one[g] = std::atoi(w.c_str() + at); const size_t next = w.find('+', at); if (next != std::string::npos) { at = next + 1; } } }
+		sets.push_back(one);
+	}
 	std::vector<const worn::Pose*> poses; const std::vector<worn::Pose> every = worn::Poses(); for (const std::string& w : Words(argv[5])) { for (const worn::Pose& p : every) { if (p.name == w) { poses.push_back(&p); } } }
 	std::vector<float> angles; for (const std::string& w : Words(argc > 6 ? argv[6] : "25,90,205")) { angles.push_back(static_cast<float>(std::atof(w.c_str()))); }
 	const int fit = argc > 7 ? std::atoi(argv[7]) : 0, wide = (argc > 8 ? std::atoi(argv[8]) : 220) * 2, high = wide * 5 / 4; const std::string near = argc > 9 ? argv[9] : ""; const bool mark = std::getenv("MARK") != nullptr; const int level = std::getenv("LEVEL") ? std::atoi(std::getenv("LEVEL")) : 0;
 	const int cols = static_cast<int>(poses.size() * angles.size()); Picture o(wide * cols, high * static_cast<int>(sets.size())); const worn::Bones bind = worn::Bind(ren);
 	for (size_t r = 0; r < sets.size(); ++r)
 	{
-		std::vector<SkinSheet> wear; int8_t dress[4]; for (int g = 0; g < kGearSlots; ++g) { const char* only = std::getenv("SLOT"); dress[g] = static_cast<int8_t>(only && std::string(only) != SlotName(static_cast<GearSlot>(g)) ? -1 : sets[r]); }
+		std::vector<SkinSheet> wear; int8_t dress[4]; for (int g = 0; g < kGearSlots; ++g) { const char* only = std::getenv("SLOT"); dress[g] = static_cast<int8_t>(only && std::string(only) != SlotName(static_cast<GearSlot>(g)) ? -1 : sets[r][static_cast<size_t>(g)]); }
 		for (const SkinSheet& s : ren.lods[static_cast<size_t>(level)]) { if (RenShows(s.name, dress)) { wear.push_back(s); } } const size_t own = wear.size();
 		for (int g = 0; g < kGearSlots; ++g) { if (dress[g] >= 0) { const SkinBody piece = forge.Make(static_cast<ArmorSet>(dress[g]), static_cast<GearSlot>(g)); for (const SkinSheet& s : piece.lods[static_cast<size_t>(level)]) { if (ArmorShows(s.name, fit)) { wear.push_back(s); } } } }
 		for (size_t q = 0; q < poses.size(); ++q)

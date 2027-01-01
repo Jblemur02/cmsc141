@@ -139,9 +139,9 @@ void SilkHead(Tailor& t)
 		Winding f; f.path = Rings({x, 0.f, 183.f}, {x - 1.2f, 0.f, 183.f}, {0.f, 0.f, 1.f}, {0.f, 1.f, 0.f}, 0.f, 1.f, 2); f.a0 = from; f.a1 = to; f.cols = 40; f.rows = 5; f.thick = 0.f; f.bone = 2; f.shape = [=](float u, float a, float) { const float k = std::sqrt(std::max(0.f, 1.f - std::pow(std::fabs(a) / to, 2.f))); return Lerp(r0, Lerp(r0, r1, k), u); }; t.Wind(cloth, f);
 	};
 	moon("silk_gold", 13.5f, 21.5f, -6.f, -74.f, 74.f);
-	// The veil falls from the comb to the small of the back.
+	// The veil falls from the comb to the small of the back, clear of his scarf and of what other coats carry there.
 	Winding w; w.path = Level(193.f, 124.f, 24, 2.f); w.over = OverHair | OverSkull | OverScarf | OverTorso; w.a0 = 106.f; w.a1 = 254.f; w.cols = 40; w.rows = 28; w.thick = 0.f; w.follow = OverTorso | OverScarf; w.base = 10.f;
-	w.shape = [](float u, float a, float r) { const float z = 193.f - 69.f * u, top = std::sqrt(std::max(0.02f, 1.f - std::pow(Clamp01((z - 176.f) / 17.2f), 2.f))); return (std::clamp(r, 12.5f, 22.f) + 1.4f + 5.f * u * u) * top + (0.2f + 1.3f * u) * std::cos(a * kDeg * 9.f); }; w.hang = [](const Vec3& p, const Pull& own) { return Blend(Blend(own, Bone(1), 0.6f), Bone(2), Smooth(148.f, 170.f, p.z)); };
+	w.shape = [](float u, float a, float r) { const float z = 193.f - 69.f * u, top = std::sqrt(std::max(0.02f, 1.f - std::pow(Clamp01((z - 176.f) / 17.2f), 2.f))); return (std::clamp(r, 12.5f, 22.f) + 1.4f + 4.4f * Smooth(0.20f, 0.44f, u) + 3.4f * u * u) * top + (0.2f + 1.3f * u) * std::cos(a * kDeg * 9.f); }; w.hang = [](const Vec3& p, const Pull& own) { return Blend(Blend(own, Bone(1), 0.6f), Bone(2), Smooth(148.f, 170.f, p.z)); };
 	const Shell veil = t.Wind("silk_cream", w); t.Trim("silk_dusk", veil, 0.995f, 0.f, 0.995f, 1.f, 0.5f);
 	for (const float e : {-1.f, 1.f}) { const Vec3 o{2.f, e * 12.5f, 178.f}; t.Horn("silk_gold", {o + Vec3(-4.f, e * 9.f, 2.f), o, o + Vec3(2.f, -e * 3.f, -0.5f)}, 0.45f, 0.45f, HeadBone(), 6); t.Horn("silk_dusk", {o + Vec3(-4.f, e * 8.f, 1.4f), o + Vec3(-4.f, e * 8.3f, -6.f), o + Vec3(-4.f, e * 8.f, -14.f)}, 0.45f, 0.9f, HeadBone(), 6); }
 	t.Studs(At("prism_edge", 1), band, 0.5f, 0.12f, 0.5f, 0.88f, 7, 1.0f);
@@ -159,7 +159,7 @@ void SilkChest(Tailor& t)
 		w.shape = [](float u, float a, float) { const float wide = Lerp(13.5f, 10.5f, u), high = Lerp(2.2f, 0.7f, u), c = std::cos(a * kDeg) / wide, k = std::sin(a * kDeg) / high; return 1.f / std::sqrt(c * c + k * k); }; w.move = [](float u, float, const Vec3& p) { const float d = (p.x - 2.f) / 12.f; return p + Vec3(-3.f * u, 0.f, 4.f * u * u - 3.2f * d * d); }; w.hang = [s](const Vec3&, const Pull&) { return Blend(Bone(1), Bone(s < 0 ? 17 : 18), 0.72f); };
 		const Shell wing = t.Wind("silk_dusk", w); t.Trim("silk_gold", wing, 0.99f, 0.f, 0.99f, 1.f, 0.55f); t.Trim("silk_gold", wing, 0.05f, 0.5f, 0.99f, 0.5f, 0.45f, 16); t.Trim("silk_gold", wing, 0.05f, 1.f, 0.99f, 1.f, 0.45f, 16); t.Trim(At("silk_gold", 2), wing, 0.72f, 0.f, 0.72f, 1.f, 0.4f);
 		// The robe, open at the sides, to the middle of the shin.
-		const Shell front = Skirt(t, s, "silk_cream", 107.f, [](float a) { return Lerp(38.f, 46.f, a / 70.f); }, 2.f, 66.f, 1.0f, 3.5f, 9, 1.4f), back = Skirt(t, s, "silk_cream", 107.f, [](float a) { return Lerp(46.f, 32.f, (a - 80.f) / 98.f); }, 84.f, 179.f, 1.0f, 6.f, 9, 1.6f);
+		const Shell front = Skirt(t, s, "silk_cream", 107.f, [](float a) { return Lerp(38.f, 46.f, a / 70.f); }, 2.f, 66.f, 1.0f, 5.0f, 9, 1.4f), back = Skirt(t, s, "silk_cream", 107.f, [](float a) { return Lerp(46.f, 32.f, (a - 80.f) / 98.f); }, 84.f, 179.f, 1.0f, 6.f, 9, 1.6f);
 		for (const Shell* k : {&front, &back}) { t.Trim("silk_dusk", *k, 0.985f, 0.01f, 0.985f, 0.99f, 0.7f); t.Trim(At("silk_gold", 2), *k, 0.90f, 0.01f, 0.90f, 0.99f, 0.35f); }
 		// A bow in the small of the back.
 		const Vec3 o{-13.5f, e * 1.5f, 106.f}; t.Horn("silk_dusk", {o, o + Vec3(-3.f, e * 7.f, 6.f), o + Vec3(-5.f, e * 15.f, 7.f), o + Vec3(-5.f, e * 18.f, 2.f), o + Vec3(-4.f, e * 13.f, -3.f), o + Vec3(-1.5f, e * 5.f, -2.f), o}, 2.6f, 2.6f, Bone(0), 8);
@@ -275,7 +275,7 @@ void CrossChest(Tailor& t)
 	for (const int s : {-1, 1})
 	{
 		const float e = static_cast<float>(s);
-		const Shell robe = Skirt(t, s, "cross_robe", 107.f, [](float a) { return 30.f - 2.f * std::cos(a * kDeg); }, 1.f, 179.f, 0.9f, 8.f, 11, 1.8f, 0.5f, 26, 44); t.Trim("cross_blue", robe, 0.985f, 0.01f, 0.985f, 0.99f, 0.9f, 64); t.Trim("cross_blue", robe, 0.93f, 0.01f, 0.93f, 0.99f, 0.4f, 64); t.Trim(At("fit_bronze", 2), robe, 0.88f, 0.01f, 0.88f, 0.99f, 0.35f, 64);
+		const Shell robe = Skirt(t, s, "cross_robe", 107.f, [](float a) { return 30.f - 2.f * std::cos(a * kDeg); }, 1.f, 179.f, 0.9f, 9.5f, 11, 1.8f, 0.5f, 26, 44); t.Trim("cross_blue", robe, 0.985f, 0.01f, 0.985f, 0.99f, 0.9f, 64); t.Trim("cross_blue", robe, 0.93f, 0.01f, 0.93f, 0.99f, 0.4f, 64); t.Trim(At("fit_bronze", 2), robe, 0.88f, 0.01f, 0.88f, 0.99f, 0.35f, 64);
 		// The two ends of a stole, from the neck to the knee.
 		Winding w; w.path = Level(155.f, 108.f, 14); w.over = OverTorso | OverSash; w.a0 = 9.f; w.a1 = 36.f; w.cols = 8; w.rows = 16; w.lift = 1.0f; w.follow = OverTorso; for (Ring3& k : w.path) { k.side.y = e; } const Shell high = t.Wind("cross_blue", w);
 		const Shell low = Skirt(t, s, "cross_blue", 110.f, [](float) { return 50.f; }, 12.f, 33.f, 2.4f, 5.0f, 0, 0.f, 0.5f, 18, 8); for (const Shell* k : {&high, &low}) { t.Trim("cross_robe", *k, 0.f, 0.06f, 1.f, 0.06f, 0.35f); t.Trim("cross_robe", *k, 0.f, 0.94f, 1.f, 0.94f, 0.35f); } t.Trim(At("fit_bronze", 1), low, 0.90f, 0.02f, 0.90f, 0.98f, 0.6f); t.Studs(At("fit_bronze", 1), high, 0.25f, 0.5f, 0.85f, 0.5f, 4, 0.9f);

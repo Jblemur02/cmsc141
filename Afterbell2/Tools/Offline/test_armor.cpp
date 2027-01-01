@@ -233,6 +233,98 @@ void Outlines(const std::array<Outfit, kSets>& sets, const std::vector<worn::Pos
 	std::printf("  the two outlines most alike: %s, %.1f%% apart\n", pair.c_str(), static_cast<double>(least * 100.f));
 }
 
+/** Pieces of different sets together: no gap where two of them meet, and no knee cap comes through somebody else's coat. */
+void Mixed(const std::array<Outfit, kSets>& sets, const std::vector<worn::Pose>& poses, const worn::Bones& bind)
+{
+	const SkinBody& ren = Ren(); const float views[2] = {0.f, 90.f}; const bool talk = std::getenv("TALK") != nullptr;
+	std::vector<const worn::Pose*> some; for (const worn::Pose& q : poses) { for (const char* n : {"idle", "run1", "crouch", "roll3", "roll7", "ride", "arm3b"}) { if (q.name == n) { some.push_back(&q); } } }
+	CHECK(some.size() == 7);
+	// Every coat with every other head, pair of bracers and pair of boots.
+	int holes = 0; std::string first;
+	for (const worn::Pose* q : some)
+	{
+		const Vec3 mid = q->at[0].pos;
+		const auto shade = [&](Shadow (&o)[2], const SkinSheet& s) { const std::vector<Vec3> pos = worn::Bend(s.pos, s.pull, bind, q->at); for (size_t v = 0; v < 2; ++v) { Fill(o[v], s, pos, views[v], mid); } };
+		static std::array<std::array<std::array<Shadow, 2>, 4>, kSets> piece;
+		for (size_t s = 0; s < kSets; ++s) { for (size_t g = 0; g < 4; ++g) { Shadow o[2]; for (const SkinSheet& k : sets[s].made[g].lods[2]) { if (ArmorShows(k.name, 0)) { shade(o, k); } } piece[s][g] = {o[0], o[1]}; } }
+		const int8_t all[4] = {0, 1, 2, 3}; Shadow own[2]; for (const SkinSheet& s : ren.lods[2]) { if (RenShows(s.name, all)) { shade(own, s); } }
+		for (size_t c = 0; c < kSets; ++c)
+		{
+			for (size_t k = 1; k < kSets; ++k)
+			{
+				const size_t other = (c + k) % kSets, boots = (c + 5 * k) % kSets, arms = (c + 7 * k) % kSets;
+				Shadow now[2] = {own[0], own[1]};
+				for (const auto& [s, g] : {std::pair<size_t, size_t>{other, 0u}, {arms, 1u}, {boots, 2u}, {c, 3u}}) { for (size_t v = 0; v < 2; ++v) { for (size_t i = 0; i < now[v].dots.size(); ++i) { now[v].dots[i] |= piece[s][g][v].dots[i]; } } }
+				static constexpr int limb[][2] = {{0, 1}, {1, 2}, {3, 4}, {4, 5}, {6, 7}, {7, 8}, {9, 10}, {10, 11}, {12, 13}, {13, 14}};
+				for (const int (&l)[2] : limb) { for (int i = 0; i <= 12; ++i) { const Vec3 p = Mix(q->at[static_cast<size_t>(l[0])].pos, q->at[static_cast<size_t>(l[1])].pos, static_cast<float>(i) / 12.f); for (size_t v = 0; v < 2; ++v) { if (!Filled(now[v], p, views[v], mid) && !holes++) { first = SetName(static_cast<int>(c)) + " coat, " + SetName(static_cast<int>(boots)) + " boots, " + q->name; } } } }
+			}
+		}
+	}
+	CHECKM(holes == 0, "%d gaps in mixed sets, the first: %s", holes, first.c_str());
+	// The coats that fall over the knee, over all the boots there are.
+	int most = 0; std::string where;
+	for (const ArmorSet coat : {ArmorSet::HighSilk, ArmorSet::CrossingRobes, ArmorSet::PrismMail, ArmorSet::Thorncoat, ArmorSet::Snowmantle})
+	{
+		std::array<int, kSets> out{}; std::array<int, kSets> of{};
+		for (const worn::Pose* q : some)
+		{
+			if (q->name != "idle" && q->name != "run1") { continue; }
+			const auto bent = [&](const SkinSheet& s) { SkinSheet o = s; o.pos = worn::Bend(s.pos, s.pull, bind, q->at); o.nrm = worn::Turn(s.nrm, s.pull, bind, q->at); return o; };
+			std::vector<SkinSheet> cloth; for (const SkinSheet& s : sets[static_cast<size_t>(coat)].made[3].lods[1]) { if (ArmorShows(s.name, 0)) { cloth.push_back(bent(s)); } }
+			Hull hull; for (const SkinSheet& s : cloth) { hull.Add(s); }
+			for (size_t b = 0; b < kSets; ++b)
+			{
+				for (const SkinSheet& s : sets[b].made[2].lods[1])
+				{
+					if (!ArmorShows(s.name, 0)) { continue; }
+					const SkinSheet now = bent(s);
+					for (size_t i = 0; i < s.pos.size(); ++i)
+					{
+						if (s.pos[i].z < 42.f || s.pos[i].z > 66.f || s.pos[i].x < 2.f) { continue; }
+						++of[b]; const Hull::Hit h = hull.Over(now.pos[i] - now.nrm[i] * 9.f, now.nrm[i], 9.f); out[b] += h.s && 9.f - h.d > 0.4f ? 1 : 0;
+					}
+				}
+			}
+		}
+		for (size_t b = 0; b < kSets; ++b)
+		{
+			const int part = of[b] ? out[b] * 1000 / of[b] : 0; if (part > most) { most = part; where = SetName(static_cast<int>(coat)) + " over " + SetName(static_cast<int>(b)); }
+			if (talk) { std::printf("    %s over the boots of %s: %d of %d come through\n", SetName(static_cast<int>(coat)).c_str(), SetName(static_cast<int>(b)).c_str(), out[b], of[b]); }
+		}
+	}
+	std::printf("  mixed sets: no gaps in %zu poses of %d, at most %.1f%% of a knee comes through a coat (%s)\n", some.size(), kSets * (kSets - 1), static_cast<double>(most) / 10.0, where.c_str());
+	CHECKM(most <= 15, "%.1f%% of a knee comes through: %s", static_cast<double>(most) / 10.0, where.c_str());
+	// The silk veil hangs down his back, which is what a player looks at all day: neither his scarf nor what any coat carries there comes through it.
+	most = 0; where.clear();
+	for (size_t c = 0; c <= kSets; ++c)
+	{
+		int out = 0, of = 0;
+		for (const worn::Pose* q : some)
+		{
+			if (q->name != "idle" && q->name != "run1" && q->name != "crouch" && q->name != "ride") { continue; }
+			const auto bent = [&](const SkinSheet& s) { SkinSheet o = s; o.pos = worn::Bend(s.pos, s.pull, bind, q->at); o.nrm = worn::Turn(s.nrm, s.pull, bind, q->at); return o; };
+			std::vector<SkinSheet> veil; for (const SkinSheet& s : sets[static_cast<size_t>(ArmorSet::HighSilk)].made[0].lods[1]) { if (s.name == "silk_cream") { veil.push_back(bent(s)); } }
+			CHECK(!veil.empty()); Hull hull; for (const SkinSheet& s : veil) { hull.Add(s); }
+			const int8_t all[4] = {0, 1, 2, 3};
+			for (const SkinSheet& s : c < kSets ? sets[c].made[3].lods[1] : ren.lods[1])
+			{
+				if (c < kSets ? !ArmorShows(s.name, 0) : !RenShows(s.name, all) || s.name.find("scarf") == std::string::npos) { continue; }
+				const SkinSheet now = bent(s);
+				for (size_t i = 0; i < s.pos.size(); ++i)
+				{
+					if (s.pos[i].z < 130.f || s.pos[i].z > 166.f || s.pos[i].x > -4.f || std::fabs(s.pos[i].y) > 11.f) { continue; }
+					++of; const Hull::Hit h = hull.Over(now.pos[i] - now.nrm[i] * 9.f, now.nrm[i], 9.f); out += h.s && 9.f - h.d > 0.4f ? 1 : 0;
+				}
+			}
+		}
+		const std::string what = c < kSets ? SetName(static_cast<int>(c)) : std::string("his scarf"); const int part = of ? out * 1000 / of : 0; if (part >= most) { most = part; where = what; }
+		if (talk) { std::printf("    the veil over %s: %d of %d come through\n", what.c_str(), out, of); }
+		CHECKM(c < kSets || of > 100, "only %d corners of his scarf are behind him", of);
+	}
+	std::printf("  the silk veil: at most %.1f%% of what lies below comes through (%s)\n", static_cast<double>(most) / 10.0, where.c_str());
+	CHECKM(most <= 10, "%.1f%% comes through the veil: %s", static_cast<double>(most) / 10.0, where.c_str());
+}
+
 /** The loose ends of his belt stay in front of the leg they hang on. */
 void Belt(const std::vector<worn::Pose>& poses, const worn::Bones& bind)
 {
@@ -284,11 +376,13 @@ void Chosen()
 }
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
+	const std::string only = argc > 1 ? argv[1] : "";
 	const std::vector<worn::Pose> poses = worn::Poses(); const worn::Bones bind = worn::Bind(Ren());
 	static std::array<Outfit, kSets> sets;
 	for (int s = 0; s < kSets; ++s) { for (int g = 0; g < kGearSlots; ++g) { sets[static_cast<size_t>(s)].made[static_cast<size_t>(g)] = Forge().Make(static_cast<ArmorSet>(s), static_cast<GearSlot>(g)); } }
-	Files(sets); Covered(sets, poses, bind); Outlines(sets, poses, bind); Belt(poses, bind); Chosen();
+	if (only == "mixed") { Mixed(sets, poses, bind); return Done("armor"); }
+	Files(sets); Covered(sets, poses, bind); Outlines(sets, poses, bind); Mixed(sets, poses, bind); Belt(poses, bind); Chosen();
 	return Done("armor");
 }
