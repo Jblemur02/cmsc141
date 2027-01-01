@@ -44,24 +44,24 @@ void Plate(World& w, const Spot& s, int tier)
 
 void World::BuildReach()
 {
-	// Each lies just outside an outpost, on level ground beside the road, far enough from the nearest guard to be used unseen.
+	// Each lies just outside an outpost, on level ground beside the road and off every way that is walked, far enough from the nearest guard to be used unseen.
 	static const Spot bells[] =
 	{
 		{"potters", "Potters' watch bell", -315.f, 84.f, 135.f}, {"tar", "Tar sheds watch bell", -1217.f, 102.f, 225.f}, {"slag", "Slag watch bell", 332.f, -994.f, 225.f},
-		{"yard", "Hanging watch bell", 719.f, 758.f, 45.f}, {"eel", "Eel rack watch bell", 569.f, 2650.f, 45.f}, {"salt", "Salt pens watch bell", -1081.f, 3250.f, 225.f},
-		{"lava", "Shelf watch bell", -1836.f, 4544.f, 180.f}, {"root", "Root chapel watch bell", 1469.f, 3521.f, 315.f}, {"palace", "Tide watch bell", 1356.f, 5411.f, 180.f}
+		{"yard", "Hanging watch bell", 717.f, 762.f, 45.f}, {"eel", "Eel rack watch bell", 551.f, 2662.f, 315.f}, {"salt", "Salt pens watch bell", -1081.f, 3250.f, 225.f},
+		{"lava", "Shelf watch bell", -1838.f, 4552.f, 180.f}, {"root", "Root chapel watch bell", 1469.f, 3521.f, 315.f}, {"palace", "Tide watch bell", 1356.f, 5411.f, 180.f}
 	};
 	static const Spot hoists[] =
 	{
 		{"quay", "Quay hoist", -198.f, 135.f, 180.f}, {"beech", "Beech hoist", 309.f, 874.f, 135.f}, {"chain", "Tide chain hoist", -1256.f, -2.f, 45.f},
-		{"furnace", "Furnace hoist", -39.f, -970.f, 315.f}, {"perch", "Perch hoist", 1156.f, 828.f, 0.f}, {"dye", "Dyers' hoist", -210.f, 2751.f, 90.f},
-		{"arch", "Caravan hoist", -711.f, 2858.f, 135.f}, {"sap", "Sap hoist", 1039.f, 3177.f, 315.f}, {"silver", "Silver hoist", 1337.f, 5422.f, 270.f}, {"reed", "Reed hoist", 144.f, 4935.f, 315.f}
+		{"furnace", "Furnace hoist", -39.f, -970.f, 315.f}, {"perch", "Perch hoist", 1156.f, 828.f, 0.f}, {"dye", "Dyers' hoist", -222.f, 2753.f, 45.f},
+		{"arch", "Caravan hoist", -711.f, 2858.f, 135.f}, {"sap", "Sap hoist", 1039.f, 3177.f, 315.f}, {"silver", "Silver hoist", 1343.f, 5422.f, 270.f}, {"reed", "Reed hoist", 144.f, 4935.f, 315.f}
 	};
 	static const Spot plates[] =
 	{
-		{"lion", "Lion Gate locker", 6.f, -257.f, 45.f}, {"pier", "Salt pier locker", -1037.f, 245.f, 270.f}, {"ramp", "Coal ramp locker", 161.f, -1110.f, 90.f},
-		{"locks", "Flood lock locker", 377.f, 3178.f, 180.f}, {"bastion", "Sun bastion locker", -1575.f, 3642.f, 90.f}, {"mallet", "Mallet works locker", -869.f, 4413.f, 135.f},
-		{"briar", "Briar manor locker", 1512.f, 3840.f, 180.f}, {"pens", "Pilgrim pens locker", -139.f, 5721.f, 135.f}
+		{"lion", "Lion Gate locker", 6.f, -257.f, 45.f}, {"pier", "Salt pier locker", -1027.f, 243.f, 315.f}, {"ramp", "Coal ramp locker", 161.f, -1110.f, 135.f},
+		{"locks", "Flood lock locker", 377.f, 3172.f, 225.f}, {"bastion", "Sun bastion locker", -1575.f, 3642.f, 135.f}, {"mallet", "Mallet works locker", -869.f, 4413.f, 135.f},
+		{"briar", "Briar manor locker", 1512.f, 3840.f, 180.f}, {"pens", "Pilgrim pens locker", -139.f, 5721.f, 180.f}
 	};
 	for (const Spot& s : bells) { WatchBell(*this, s); }
 	for (const Spot& s : hoists) { Hoist(*this, s, s.y * kM > kFarShore ? 2 : 1); }

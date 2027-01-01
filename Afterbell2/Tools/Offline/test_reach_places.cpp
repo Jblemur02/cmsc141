@@ -75,6 +75,23 @@ void Laid(const Field& r)
 	std::printf("  %d watch bells, %d hoists, %d plates\n", n[0], n[1], n[2]);
 }
 
+/** Nobody who walks a way of his own, and no cart, has to go round one of them. */
+void Aside(const Field& r)
+{
+	const auto Gap = [](const Vec3& p, const std::vector<Vec3>& way) { float d = 1e9f; for (size_t i = 0; i + 1 < way.size(); ++i) { Vec3 a, b; d = std::min(d, SegSeg(Flat(p), Flat(p), Flat(way[i]), Flat(way[i + 1]), a, b)); } return d; };
+	for (const ReachMark& m : r.world.reachMarks)
+	{
+		for (const Vec3& p : {m.pos, m.kind == SpotKind::Bell ? m.pos : m.box})
+		{
+			float least = 1e9f;
+			for (const auto& w : r.world.roads) { least = std::min(least, Gap(p, w)); }
+			for (const Outpost& o : r.world.outposts) { least = std::min(least, Gap(p, o.road)); }
+			for (const Traffic::Lane& l : r.g.roads.lanes) { least = std::min(least, Gap(p, l.way)); }
+			CHECKM(least > 320.f, "%s stands %.0f cm from a way", m.id.c_str(), D(least));
+		}
+	}
+}
+
 void Walks(Field& r)
 {
 	for (const ReachMark& m : r.world.reachMarks)
@@ -269,6 +286,6 @@ int main()
 {
 	static Field r;
 	r.g.NewGame(); r.g.SkipIntro();
-	Laid(r); Walks(r); Plays(r, false); Plays(r, true); Falls(r); Camps(r); Alarms(r); Keys(r); Shown(r);
+	Laid(r); Aside(r); Walks(r); Plays(r, false); Plays(r, true); Falls(r); Camps(r); Alarms(r); Keys(r); Shown(r);
 	return Done("reach places");
 }
