@@ -77,7 +77,7 @@ void Game::ApplyLoadout()
 		const Mastery& m = prog.mastery[i];
 		h.masteryDone[i] = m.Done(static_cast<Weapon>(i));
 		h.altFinisher[i] = h.masteryDone[i] && m.alternate;
-		h.modifier[i] = h.masteryDone[i] || prog.master == static_cast<Weapon>(i) ? m.modifier : 0;
+		h.modifier[i] = h.masteryDone[i] || (prog.master == static_cast<Weapon>(i) && book.Has(Ability::Masterwork)) ? m.modifier : 0;
 		duel.memory[i].kept = m.kept;
 	}
 	for (int i = 0; i < 4; ++i)

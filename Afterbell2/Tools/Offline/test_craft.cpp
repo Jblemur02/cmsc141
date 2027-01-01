@@ -237,9 +237,11 @@ static void Forge(Hands& r)
 	r.Fresh(); r.Hold(one); CHECK(r.Front(b) && !r.Ready(b)); r.E(); CHECK(r.d.hero.modifier[3] == 0 && !r.g.SetModifier(one, 1));
 	r.Learn(Ability::Masterwork); CHECK(r.Front(b) && r.Ready(b) && r.g.prompt.text.find(GetWeapon(one).mods[0].name) != std::string::npos);
 	r.E(); CHECK(r.d.hero.modifier[3] == 1 && r.g.prog.master == one); r.Step(); r.E(); CHECK(r.d.hero.modifier[3] == 2);
-	r.Load(); CHECKM(r.d.hero.modifier[3] == 2 && r.g.prog.master == one, "a save keeps %d", r.d.hero.modifier[3]);
+	// The save keeps the edge. The book of this rig is not in it, so for a moment he has the edge without the skill, and it does nothing.
+	r.Load(); CHECKM(r.d.hero.modifier[3] == 0 && r.g.prog.master == one, "without the skill the edge is %d", r.d.hero.modifier[3]);
+	r.Learn(Ability::Masterwork); r.Hold(Weapon::Refrain); r.Hold(one); CHECKM(r.d.hero.modifier[3] == 2, "a save keeps %d", r.d.hero.modifier[3]);
 	// One at a time.
-	r.Learn(Ability::Masterwork); r.Hold(two); CHECK(r.Front(b) && r.Ready(b)); r.E(); CHECK(r.d.hero.modifier[7] == 1 && r.d.hero.modifier[3] == 0);
+	r.Hold(two); CHECK(r.Front(b) && r.Ready(b)); r.E(); CHECK(r.d.hero.modifier[7] == 1 && r.d.hero.modifier[3] == 0);
 	r.Step(); r.E(); r.Step(); r.E(); CHECK(r.d.hero.modifier[7] == 0 && r.g.prog.master == Weapon::Count);
 	// What the plain sword is cannot be changed.
 	r.Hold(Weapon::Refrain); CHECK(r.About(b) && !r.Ready(b));
