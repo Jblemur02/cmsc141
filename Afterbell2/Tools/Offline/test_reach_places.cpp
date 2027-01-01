@@ -179,6 +179,75 @@ void Camps(Field& r)
 	CHECKM(heard >= tried - 1 && tried >= 3, "%d of %d bells call somebody", heard, tried);
 }
 
+/** The alarm bell of an outpost itself, from outside its own ground. It calls them to the bell, and it does not call an alarm. */
+void Alarms(Field& r)
+{
+	int tried = 0, heard = 0;
+	for (size_t o = 0; o < r.world.outposts.size() && tried < 8; o += 3)
+	{
+		const Vec3 bell = r.world.outposts[o].bell + Vec3(0.f, 0.f, 330.f);
+		Vec3 from;
+		bool found = false;
+		for (int k = 0; k < 48 && !found; ++k)
+		{
+			const Vec3 q = bell + YawDir(30.f * static_cast<float>(k % 12)) * (1900.f + 500.f * static_cast<float>(k / 12));
+			const float z = r.world.Ground({q.x, q.y, World::Height(q.x, q.y) + 250.f}, 700.f);
+			if (z < -1e8f || World::WaterAt(q.x, q.y) > z || !r.world.Free({q.x, q.y, z + 14.f}, 40.f, 170.f)) { continue; }
+			const Vec3 eye(q.x, q.y, z + 150.f);
+			if (r.world.Ray(eye, bell + Norm(eye - bell) * 130.f).hit) { continue; }
+			from = {q.x, q.y, z}; found = true;
+		}
+		if (!found) { continue; }
+		++tried;
+		for (const bool has : {false, true})
+		{
+			r.g.NewGame(); r.g.SkipIntro(); r.g.view = {}; r.g.prog.level = kMaxLevel;
+			Give(r, has ? Ability::BellRinger : Ability::SightLine);
+			r.Arm(Weapon::StreetShortbow); r.Teleport(from, DirYaw(bell - from)); r.For(0.4f);
+			for (int& c : r.cues) { c = 0; }
+			r.Shoot(bell);
+			int went = 0;
+			for (const Fighter& f : r.d.foes) { went += f.Alive() && f.mind != Mind::Calm && Dist2D(f.lead, bell) < 500.f ? 1 : 0; }
+			CHECKM((r.cues[static_cast<int>(ReachCue::Bell)] == 1) == has, "the bell of %s rings %d times", r.world.outposts[o].id.c_str(), r.cues[static_cast<int>(ReachCue::Bell)]);
+			heard += has && went > 0 ? 1 : 0;
+		}
+	}
+	CHECKM(tried >= 5 && heard >= tried - 2, "%d of %d bells of outposts call somebody", heard, tried);
+}
+
+/** What needs no mark in the world, with the keys a player has: a knife back with the key that picks things up, and a step beside the shot. */
+void Keys(Field& r)
+{
+	const ReachMark& m = r.world.reachMarks[r.Mark("load-quay")];
+	for (const bool has : {false, true})
+	{
+		r.g.NewGame(); r.g.SkipIntro(); r.g.view = {}; r.said.clear();
+		Give(r, has ? Ability::ReturnFlight : Ability::SightLine);
+		r.Arm(Weapon::CourierKnives); r.Stand(m);
+		r.g.prog.quiver.Of(Ammo::Knife) = 5;
+		r.Draw(); r.look = m.pos + Vec3(0.f, 0.f, 120.f); r.aims = true; r.For(0.6f);
+		Pad p; p.light = p.lightHeld = true; r.Step(p); r.For(0.8f); r.aims = false; r.For(0.4f); r.Calm();
+		const int left = r.g.prog.quiver.Of(Ammo::Knife);
+		CHECKM(left == 4 && r.d.lodged.size() == 1, "%d knives and %zu in the post", left, r.d.lodged.size());
+		p = Pad(); p.interact = true; r.Step(p); r.For(1.5f);
+		CHECKM(r.g.prog.quiver.Of(Ammo::Knife) == left + (has ? 1 : 0), "%d knives %s the skill", r.g.prog.quiver.Of(Ammo::Knife), has ? "with" : "without");
+	}
+	float aside[2] = {};
+	for (const bool has : {false, true})
+	{
+		r.g.NewGame(); r.g.SkipIntro(); r.g.view = {};
+		Give(r, has ? Ability::VolleyStep : Ability::SightLine);
+		r.Arm(Weapon::StreetShortbow); r.Stand(m); r.Draw();
+		const float yaw = r.g.lens.yaw;
+		Pad p; p.move = YawDir(yaw) * -1.f; p.dodge = true; r.Step(p);
+		p = Pad(); r.For(0.4f, p); p.guard = p.lightHeld = true; r.For(0.9f, p);
+		const Vec3 at = r.g.stride.pos;
+		p = Pad(); p.guard = true; p.move = YawRight(r.g.lens.yaw); r.For(0.4f, p);
+		aside[has ? 1 : 0] = Len2D(r.g.stride.pos - at);
+	}
+	CHECKM(aside[1] > aside[0] + 120.f, "%.0f cm aside without and %.0f with", D(aside[0]), D(aside[1]));
+}
+
 /** One line for each kind, before and after the skill, and what the cast of the scene shows. */
 void Shown(Field& r)
 {
@@ -200,6 +269,6 @@ int main()
 {
 	static Field r;
 	r.g.NewGame(); r.g.SkipIntro();
-	Laid(r); Walks(r); Plays(r, false); Plays(r, true); Falls(r); Camps(r); Shown(r);
+	Laid(r); Walks(r); Plays(r, false); Plays(r, true); Falls(r); Camps(r); Alarms(r); Keys(r); Shown(r);
 	return Done("reach places");
 }

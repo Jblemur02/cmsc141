@@ -168,6 +168,7 @@ const TCHAR* UAbHost::EventName(ab::Ev E)
 	case ab::Ev::Tumble: return TEXT("Tumble");
 	case ab::Ev::Answer: return TEXT("Answer");
 	case ab::Ev::Riposte: return TEXT("Riposte");
+	case ab::Ev::Reach: return TEXT("Reach");
 	}
 	return TEXT("Unknown");
 }
