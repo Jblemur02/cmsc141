@@ -163,6 +163,7 @@ void Screens::Reticle(const Game& g)
 		const float away = Dist(f.mark, h.pos) / kM;
 		canvas.Text(x + s + 34.f, y + 12.f, 19.f, away < 300.f ? Num(static_cast<int>(std::lround(away))) + " m" : "", away * kM > d.reach ? kRed.Dim(show) : kDim.Dim(show), Align::Left, Face::Bold, true);
 	}
+	ReachHints(g, x, y, s, ty);
 	Stages(x, ty + 4.f);
 	if (teach && !loading_ && ready) { Lesson((pulls ? "Hold " + KeyOf(Bind::Light) + " to pull, let go to loose. " : KeyOf(Bind::Light) + " to fire. ") + KeyOf(Bind::Heavy) + " looks past the other shoulder"); }
 	else if (Sign(wp).echo && !loading_ && prefs->On(Opt::HoldPrompts) && (a.ring || h.charges > 0)) { canvas.Text(w * 0.5f, 842.f, 21.f, a.ring ? "One charge rings with this shot" : KeyOf(Bind::Echo) + " lets a charge ring with the shot", kSky, Align::Centre, Face::Bold, true); }

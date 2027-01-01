@@ -407,6 +407,8 @@ public:
 	struct Foothold { Vec3 pos; float yaw = 0.f, left = 0.f; };
 	std::vector<Foothold> footholds;
 	static constexpr int kStepKey = 950000;
+	static constexpr int kReachKey = 970000;
+	ReachState reachState;
 
 	Game() = default;
 	Game(const Game&) = delete;
@@ -629,6 +631,11 @@ private:
 	float rescueT = 0.f, patrolT = 0.f;  // seconds in which a rescue still counts, and in which the tracks of a patrol are called up
 	size_t rescues = 0;
 	void MarksReady(const Pad& pad);
+	// GameReach.cpp: bells, hanging loads and plates.
+	void ReachReset();
+	void ReachReady();
+	void ReachTick(float dt);
+	void ReachSolids();
 	/** `p`, or the nearest standing room on top of or beside whatever has risen there since. */
 	Vec3 Roomy(const Vec3& p) const;
 	void MarksTick(float dt);

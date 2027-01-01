@@ -80,6 +80,7 @@ void Game::MarksReset()
 	world->ClearLoose();
 	Solids();
 	CraftReset();
+	ReachReset();
 }
 
 /** How many marks move this, and how many of them are still to do. */

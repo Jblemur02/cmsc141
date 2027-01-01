@@ -811,6 +811,7 @@ void World::Build()
 	BuildCraft();
 	Furnish(*this);
 	Racks(*this);
+	BuildReach();
 	for (const Layer l : {Layer::Always, Layer::RoofShut, Layer::DocksDark, Layer::FurnaceBlocked, Layer::ChoirLost, Layer::BridgeFallen, Layer::CourtSealed, Layer::CityBefore, Layer::Mill, Layer::CrossingShut, Layer::StillwaterShut, Layer::SnareSet, Layer::BeaconDark}) { SetLayer(l, true); }
 	for (int r = 0; r < kRegions; ++r) { for (int k = 0; k < kOwn / 2; ++k) { SetLayer(LayerOf(static_cast<Region>(r), k), true); } }
 }

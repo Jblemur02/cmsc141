@@ -1,6 +1,7 @@
 // Ranged weapons outside the fight itself: what her buttons mean, where the camera stands, supplies and what is sold.
 #include "ab/Game.h"
 #include "RangedWorld.h"
+#include "ReachRun.h"
 
 namespace ab
 {
@@ -42,7 +43,7 @@ void Game::Grip(const Pad& pad, HeroInput& hi)
 	if (!IsRanged(h.Current())) { return; }
 	hi.aim = pad.guard; hi.loose = pad.lightHeld || pad.light;
 	hi.shoulder = pad.shoulder || pad.heavy;
-	hi.reload = pad.reload || (pad.interact && (Aiming() || (prompt.verb == Verb::None && duel.WantsLoading())));
+	hi.reload = pad.reload || (pad.interact && (Aiming() || (prompt.verb == Verb::None && (duel.WantsLoading() || ReachRun::Missed(duel)))));
 	hi.light = hi.lightHeld = hi.heavy = hi.heavyHeld = hi.guard = hi.guardHeld = false;
 	hi.braking = stride.Riding() && stride.Braking();
 	// The look begins beside her, not behind her, so that nothing at her back is ever in the way.

@@ -886,7 +886,7 @@ void Duel::ReedTick(float dt)
 	}
 	for (Fighter& f : foes)
 	{
-		f.bare = std::max(0.f, f.bare - dt); f.caged = std::max(0.f, f.caged - dt);
+		f.bare = std::max(0.f, f.bare - dt); f.strap = std::max(0.f, f.strap - dt); f.caged = std::max(0.f, f.caged - dt);
 		if (f.caged > 0.f) { f.vel = {}; f.push.x = f.push.y = 0.f; }
 		if (f.afloat <= 0.f) { continue; }
 		f.afloat -= dt;

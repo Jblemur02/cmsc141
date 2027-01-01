@@ -194,6 +194,22 @@ void Effects::Tick(float dt, const Game& g, const Cast& cast)
 			if (!softFlash) { Mote m; m.p = e.pos; m.life = 0.10f; m.size = 95.f; m.c = {4.f, 5.f, 5.f, 1.f}; motes.push_back(m); }
 			break;
 		case Ev::GuardBreak: Sparks(mid, e.dir, 34, kGold, 1000.f, 7.f); Hoop(mid, 30.f, 210.f, 0.34f, 16.f, kGold, e.dir); break;
+		case Ev::Reach:
+			switch (static_cast<ReachCue>(e.a))
+			{
+			case ReachCue::Buckle: Sparks(e.pos, e.dir, 16, kGold, 600.f, 4.f); Hoop(e.pos, 8.f, 60.f, 0.35f, 5.f, kGold, e.dir); break;
+			case ReachCue::Call: Sparks(e.pos, e.dir, 8, kSpark, 500.f, 3.f); break;
+			case ReachCue::Bell: Hoop(e.pos, 60.f, 420.f, 0.9f, 7.f, kGold, e.dir); Hoop(e.pos, 30.f, 260.f, 0.6f, 5.f, kGold, e.dir); break;
+			case ReachCue::Tie: Puff(e.pos, 5, 14.f, kDust, 90.f); Sparks(e.pos, e.dir, 6, kSpark, 400.f, 3.f); break;
+			case ReachCue::Step: Puff(e.pos + up * 12.f, 4, 24.f, kDust, 220.f); break;
+			case ReachCue::Dive: Hoop(e.pos, 20.f, 150.f, 0.4f, 9.f, kGold, e.dir); Sparks(e.pos, e.dir, 14, kGold, 700.f, 5.f); break;
+			case ReachCue::Bank: Hoop(e.pos, 8.f, 110.f, 0.4f, 6.f, kGold, e.dir); Sparks(e.pos, e.dir, 18, kSpark, 900.f, 4.f); break;
+			case ReachCue::Lane: Sparks(e.pos, e.dir, 10, kSpark, 900.f, 4.f); break;
+			case ReachCue::Latch: Sparks(e.pos, up, 12, kGold, 400.f, 4.f); break;
+			case ReachCue::Crash: Puff(e.pos + up * 30.f, 16, 60.f, kDust, 320.f); Sparks(e.pos + up * 20.f, up, 14, kSpark, 600.f, 5.f); break;
+			default: break;
+			}
+			break;
 		case Ev::Clack: Puff(e.pos, 4, 12.f, kDust, 60.f); break;
 		case Ev::Kill: Puff(mid, 10, 46.f, {0.30f, 0.42f, 0.46f, 0.5f}, 150.f); Rise(e.pos, 26, 45.f, kEcho); break;
 		case Ev::BossDown: Rise(e.pos, 120, 220.f, kGold); Hoop(e.pos + up * 6.f, 60.f, 1500.f, 1.4f, 60.f, kGold); break;

@@ -250,6 +250,25 @@ int main(int argc, char** argv)
 	r.Run(3.f); g.notes.clear();
 	g.wheel = 2; g.wheelPick = static_cast<int>(Mount::Rill); shot("wheel-mounts"); g.wheelPick = static_cast<int>(Mount::Slate); shot("wheel-mounts-far"); g.wheel = 0; g.wheelPick = -1;
 	g.footing.wind = 0.4f; shot("wind"); g.footing.wind = 0.f; g.footing.spent = true; shot("winded");
+	// The path of Reach over the sights: a tie, a plate and the buckle of a shield.
+	{
+		for (int i = 0; i < kBosses; ++i) { g.prog.AwardBoss(static_cast<Boss>(i)); }
+		g.prog.level = kMaxLevel; for (int k = static_cast<int>(Ability::SightLine); k <= static_cast<int>(Ability::ClearLane); ++k) { g.BuyRoute(g.graph.NodeOf(static_cast<Ability>(k))); }
+		g.footing = Footing(); g.prog.Grant(Weapon::StreetShortbow); g.prog.ranged = g.duel.hero.ranged = Weapon::StreetShortbow;
+		const auto at = [&](const std::string& id, const char* name)
+		{
+			for (const ReachMark& m : r.world.reachMarks)
+			{
+				if (m.id != id) { continue; }
+				r.Teleport(m.stand, DirYaw(m.spot - m.stand)); g.duel.ClearFoes(Duel::kEveryone); r.Run(0.6f); g.duel.ClearFoes(Duel::kEveryone); g.prog.quiver.Of(Ammo::Arrow) = 9;
+				for (int i = 0; i < 90 && !g.duel.hero.drawn; ++i) { Pad p; p.ranged = i % 45 == 0; r.Tick(p); }
+				if (std::string(name) == "reach-buckle") { const int who = g.duel.AddFoe(Foe::Bulwark, m.stand + YawDir(m.yaw) * 200.f, 0.f, -1); Fighter& t = *g.duel.Find(who); t.aware = true; t.act = Act::Reel; t.hold = 90.f; t.pos = Mix(m.stand, m.pos, 0.7f); t.yaw = DirYaw(m.stand - t.pos); }
+				for (int i = 0; i < 110; ++i) { Vec3 to = m.spot; for (const Fighter& t : g.duel.foes) { if (std::string(name) == "reach-buckle" && t.kind == Foe::Bulwark) { to = t.pos + YawDir(t.yaw) * 30.f + YawRight(t.yaw) * -12.f + Vec3(0.f, 0.f, t.height * 0.74f); } } to -= g.lens.eye; Pad p; p.guard = true; p.lightHeld = i > 20; p.turn = Wrap180(DirYaw(to) - g.lens.yaw); p.look = std::atan2(to.z, Len2D(to)) / kDeg - g.lens.pitch; r.Tick(p); }
+			}
+			g.notes.clear(); s.Home(Page::None); shot(name);
+		};
+		at("load-quay", "reach-tie"); at("plate-lion", "reach-plate"); at("watch-bell-potters", "reach-bell"); at("load-quay", "reach-buckle");
+	}
 	std::fprintf(f, "}}\n");
 	std::fclose(f);
 	const std::vector<uint8_t> px = Screens::MapPicture(1024);

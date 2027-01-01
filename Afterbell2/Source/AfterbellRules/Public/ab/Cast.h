@@ -116,6 +116,7 @@ private:
 	void Reed(const Game& g);
 	void Delta(const Game& g);
 	void Fieldworks(const Game& g);
+	void Reaches(const Game& g);         // CastReach.cpp: loads on their ropes, and lockers
 	void Courses(const Game& g);
 	void Craft(const Game& g);
 	const HorseRig* Animal(float dt, const Game& g, const Steed& s, int key);

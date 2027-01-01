@@ -139,6 +139,7 @@ private:
 	float CardLeft(const Game& g) const { return g.barter >= 0 && !g.StallHere().Open() ? w - 700.f : w; }
 	void AmmoMark(Ammo a, float x, float y, float r, const Ink& c);
 	void Reticle(const Game& g);
+	void ReachHints(const Game& g, float x, float y, float s, float& ty);   // ScreensReach.cpp
 	void Pouch(const Game& g);
 	float RangedLines(const Game& g, Weapon wp, float x, float y, float tw);
 	float Shelf(Game& g, float y);

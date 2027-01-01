@@ -105,6 +105,8 @@ struct AimState
 	int note = 0; float noteT = 9.f; // one thing a signature wants to remember, and since when
 	float look = 0.f;                // degrees above level that she looks
 	int part = 0;                    // the stage of the reload she is at
+	float held = 0.f;                // seconds the weapon has been looked along without a shot
+	bool stepped = false;            // the step that a dodge allows has been taken
 };
 /** Seconds a soldier needs to load, and how much more a blow does to him meanwhile. */
 constexpr float kFoeReload = 3.4f, kReloadHurt = 1.35f;
@@ -122,5 +124,6 @@ struct Foresight
 	Vec3 land;                       // where the flight ends
 	float share = 0.f;               // of the health that is left
 	const char* why = "";            // what resists
+	const char* hint = "";           // what a learned skill does with it
 };
 } // namespace ab
