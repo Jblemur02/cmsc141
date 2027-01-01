@@ -17,7 +17,7 @@ Shell Cuirass(Tailor& t, const std::string& cloth, float z0, float z1, float low
 // --- Reef Guard: scales gone green, one great shell, coral and rope --------------------------------------------------
 void ReefHead(Tailor& t)
 {
-	Hair(t, 0.9f, 6.f);
+	Fringe(t, 160.f, 175.5f);
 	Tailor::Cap c; c.over = OverSkull; c.l0 = -24.f; c.lift = 1.7f; c.cols = 56; c.rows = 18; c.thick = 0.7f;
 	c.span = [](float l, float& a0, float& a1) { a0 = Lerp(76.f, 0.f, Smooth(6.f, 15.f, l)); a1 = 360.f - a0; };
 	c.shape = [](float l, float a, float r) { const float mid = std::exp(-std::pow(std::sin(a * kDeg) / 0.16f, 2.f)) * Smooth(10.f, 45.f, l); return r + 1.6f * mid + 2.6f * Smooth(20.f, 8.f, l) * std::pow(std::fabs(std::cos(a * kDeg)), 1.5f) * (l > 2.f ? 1.f : 0.4f); };
@@ -81,10 +81,10 @@ void Fur(Tailor& t, const Shell& on, float v0, float v1, int rows, float h0, flo
 void SnowHead(Tailor& t)
 {
 	t.Copy(Under::Hair, "hair", 0.f);
-	const Shell hood = Hood(t, "snow_felt", 1.5f, 62.f, 46.f, [](float l, float a, float r) { return r + 0.5f * std::sin(l * kDeg * 9.f) + 3.f * std::exp(-std::pow((l - 50.f) / 30.f, 2.f)) * (std::fabs(Wrap180(a)) > 120.f ? 1.f : 0.f); });
+	const Shell hood = Hood(t, "snow_felt", 1.5f, 62.f, 46.f, [](float l, float a, float r) { return r + 0.5f * std::sin(l * kDeg * 9.f) + 2.4f * std::exp(-std::pow((l - 50.f) / 30.f, 2.f)) * Smooth(60.f, 170.f, std::fabs(Wrap180(a))); });
 	// A ring of fur around the face, standing forward.
 	const int n = t.lod == 2 ? 16 : 34;
-	for (const float e : {0.004f, 0.996f}) { for (int row = 0; row < 2; ++row) { for (int i = 0; i < n; ++i) { const float v = 0.06f + 0.94f * (static_cast<float>(i) + 0.5f * static_cast<float>(row)) / static_cast<float>(n); const Vec3 p = hood.At(v, e), out = hood.Out(v, e), in = Norm(Vec3(5.f, 0.f, 173.f) - p); const float k = std::sin(static_cast<float>(i) * 2.4f + e * 9.f); t.Grow("snow_fur", {p - Vec3(1.2f * static_cast<float>(row), 0.f, 0.f), Norm(Vec3(0.55f, 0.f, 0.f) + out * (0.9f - 0.3f * static_cast<float>(row))), Norm(Vec3(1.f, 0.f, 0.f) - in * 0.4f), 6.6f + 1.4f * k, 3.4f * (t.lod == 2 ? 2.f : 1.f), 42.f, 0.22f, 0.35f, 0.f, 4, HeadBone(), static_cast<uint8_t>(205.f + 40.f * k)}); } } }
+	for (const float e : {0.004f, 0.996f}) { for (int row = 0; row < 2; ++row) { for (int i = 0; i < n; ++i) { const float v = 0.05f + (Brow(46.f) - 0.02f) * (static_cast<float>(i) + 0.5f * static_cast<float>(row)) / static_cast<float>(n); const Vec3 p = hood.At(v, e), out = hood.Out(v, e), in = Norm(Vec3(5.f, 0.f, 173.f) - p); const float k = std::sin(static_cast<float>(i) * 2.4f + e * 9.f); t.Grow("snow_fur", {p - Vec3(1.2f * static_cast<float>(row), 0.f, 0.f), Norm(Vec3(0.55f, 0.f, 0.f) + out * (0.9f - 0.3f * static_cast<float>(row))), Norm(Vec3(1.f, 0.f, 0.f) - in * 0.4f), 6.6f + 1.4f * k, 3.4f * (t.lod == 2 ? 2.f : 1.f), 42.f, 0.22f, 0.35f, 0.f, 4, HeadBone(), static_cast<uint8_t>(205.f + 40.f * k)}); } } }
 	const Shell lie = Cowl(t, "snow_felt", 168.f, 152.f, 42.f, 1.2f, 4.5f); Fur(t, lie, 0.35f, 0.95f, 4, 0.f, 1.f, 30, 7.5f);
 	for (const float e : {-1.f, 1.f}) { const Vec3 o{9.f, e * 11.8f, 166.f}; t.Horn("snow_hide", {o, o + Vec3(1.f, e * 1.5f, -5.f), o + Vec3(1.5f, e * 1.5f, -11.f)}, 0.55f, 0.55f, HeadBone(), 6); for (int i = 0; i < 9; ++i) { const float a = static_cast<float>(i) * 2.4f; t.Grow("snow_fur", {o + Vec3(1.5f, e * 1.5f, -11.f), {std::cos(a) * 0.5f, std::sin(a) * 0.5f, -0.7f}, {std::cos(a), std::sin(a), 0.3f}, 4.6f, 2.4f, 30.f, 0.22f, 0.4f, 0.f, 4, HeadBone(), 215}); } }
 	for (int i = 0; i < 3; ++i) { const float h = 0.28f + 0.22f * static_cast<float>(i); t.Trim(At("snow_hide", 1), hood, 0.1f, h, 1.f, h, 0.55f, 24); } t.Studs(At("fit_bronze", 2), hood, 0.50f, 0.10f, 0.50f, 0.90f, 16, 0.9f);
@@ -129,11 +129,10 @@ void SnowFeet(Tailor& t)
 Frond Drop(float length, float width) { return {{}, {}, {}, length, width, 0.f, 0.20f, 0.62f, 0.45f, 7, {}, 225}; }
 void RiverHead(Tailor& t)
 {
-	Hair(t, 0.9f, 2.f);
+	Fringe(t, 160.f, 175.f);
 	Tailor::Cap c; c.over = OverSkull; c.l0 = -20.f; c.lift = 1.4f; c.cols = 52; c.rows = 18; c.thick = 0.6f; c.span = [](float l, float& a0, float& a1) { a0 = Lerp(66.f, 0.f, Smooth(4.f, 14.f, l)); a1 = 360.f - a0; }; const Shell helm = t.Dome("river_mail", c);
 	// A brow of glass, and a wave of it that breaks over the crown.
 	Tailor::Cap g; g.over = OverSkull; g.l0 = 7.f; g.l1 = 34.f; g.lift = 2.4f; g.rows = 6; g.cols = 24; g.thick = 0.8f; g.span = [](float l, float& a0, float& a1) { const float k = 62.f * (1.f - 0.5f * Clamp01((l - 7.f) / 27.f)); a0 = -k; a1 = k; }; g.shape = [](float l, float, float r) { return r + 2.2f * Smooth(20.f, 7.f, l); }; const Shell brow = t.Dome("river_glass", g);
-	for (const float y : {-0.55f, 0.55f}) { Winding w; w.path = Rings({2.f, y - 0.1f, 176.f}, {2.f, y + 0.1f, 176.f}, {1.f, 0.f, 0.f}, {0.f, 0.f, 1.f}, 0.f, 1.f, 2); w.a0 = 42.f; w.a1 = 205.f; w.cols = 36; w.rows = 2; w.thick = 0.f; w.bone = 2; (void)w; }
 	for (int i = 0; i < 9; ++i) { const float f = static_cast<float>(i) / 8.f, a = Lerp(50.f, 158.f, f) * kDeg; const Vec3 d{std::cos(a), 0.f, std::sin(a)}, o = Vec3(4.5f, 0.f, 174.f) + d * 11.f; Frond q = Drop(9.f + 15.f * std::sin(f * 2.4f), 7.6f); q.at = o; q.along = Norm(d + Vec3(-0.9f, 0.f, 0.25f)); q.out = {0.f, 1.f, 0.f}; q.bend = 0.f; q.ridge = 0.09f; q.pull = HeadBone(); t.Grow("river_glass", q); q.out = {0.f, -1.f, 0.f}; t.Grow("river_glass", q); }
 	const Shell neck = Cowl(t, "river_mail", 169.f, 151.f, 88.f, 1.0f, 4.f); Rows(t, "river_glass", neck, 0.80f, 0.80f, 1, 0.02f, 0.98f, 13, Drop(7.f, 4.2f), 8.f);
 	for (const float e : {-1.f, 1.f}) { Winding k; k.path = Level(177.f, 159.f, 8, 5.f); k.over = OverSkull | OverFace; k.a0 = 66.f; k.a1 = 104.f; k.cols = 8; k.rows = 8; k.lift = 1.1f; k.thick = 0.6f; k.bone = 2; k.ends = [](float a, float& u0, float& u1) { u0 = 0.f; u1 = 1.f - 0.5f * std::fabs(a - 80.f) / 24.f; }; for (Ring3& q : k.path) { q.side.y = e; } t.Wind("river_mail", k); }

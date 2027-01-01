@@ -126,7 +126,8 @@ inline Shell Mantle(Tailor& t, const std::string& cloth, float z0, std::function
 inline Shell Cowl(Tailor& t, const std::string& cloth, float z0, float z1, float gap, float lift, float flare, std::function<float(float, float, float)> shape = nullptr)
 {
 	Winding w; w.path = Level(z0, z1, 12); w.over = OverScarf | OverHair | OverSkull; w.a0 = gap; w.a1 = 360.f - gap; w.cols = 44; w.rows = 12; w.thick = 0.5f; w.base = 12.f; w.follow = OverScarf | OverTorso;
-	w.shape = [=](float u, float a, float r) { const float q = r + lift + flare * u * u; return shape ? shape(u, a, q) : q; };
+	// Its upper edge is tucked in under the hood or the helmet.
+	w.shape = [=](float u, float a, float r) { const float q = Lerp(std::min(r, 10.8f), r + lift + flare * u * u, Smooth(0.f, 0.26f, u)); return shape ? shape(u, a, q) : q; };
 	w.hang = [](const Vec3& p, const Pull& own) { return Blend(own, Bone(2), Smooth(157.f, 168.f, p.z)); };
 	return t.Wind(cloth, w);
 }
@@ -137,6 +138,10 @@ inline Shell Hood(Tailor& t, const std::string& cloth, float lift, float gap, fl
 	c.span = [gap, brow](float l, float& a0, float& a1) { const float k = l <= 0.f ? 1.f : std::sqrt(std::max(0.f, 1.f - (l / brow) * (l / brow))); a0 = gap * k; a1 = 360.f - gap * k; };
 	return t.Dome(cloth, c);
 }
+/** How far up a hood its open edge runs, before the two sides meet over the brow. */
+inline float Brow(float brow, float l0 = -42.f) { return (brow - l0) / (90.f - l0) - 0.03f; }
+/** Only the locks that hang over his brow, for helmets that are closed behind. */
+inline void Fringe(Tailor& t, float low, float high, float front = 9.f) { t.Copy(Under::Hair, "hair", 0.f, [=](Vec3& p, const Vec3&) { return p.x > front && p.z > low && p.z < high; }); }
 /** His hair, drawn in under a helmet: nothing of it stands out above latitude `low`. */
 inline void Hair(Tailor& t, float room, float low = 90.f)
 {
