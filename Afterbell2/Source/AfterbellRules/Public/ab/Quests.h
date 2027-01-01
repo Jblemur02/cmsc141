@@ -133,6 +133,7 @@ public:
 	float hour = 15.f;                   // of the day, 0 to 24
 	float rain = 0.f, gust = 0.f;        // 0 to 1
 	bool tide = false;                   // it is high
+	float blown = 0.f;                   // seconds for which what a gust has opened stays open
 
 	void Bind(const World* w, Progress* p, const IWorldProbe* pr);
 	/** Forgets what is not saved. After a load and before a new game. */

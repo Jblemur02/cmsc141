@@ -149,6 +149,22 @@ void Beside(Chapter& r)
 		CHECKM(r.Press(Verb::Lift) && g.quests.hands == "water-bucket", "%s: it cannot be taken up again", who);
 	}
 }
+/** What only opens in the wind stays open long enough for somebody who sees it open and then walks up to it. */
+void Gusts(Chapter& r)
+{
+	Game& g = r.g; int seen = 0; r.Fresh(r.world.FindThing("shrine-crownreach")->pos);
+	const std::vector<FolkLock> locks = g.quests.folk.locks;
+	for (const FolkLock& l : locks)
+	{
+		const Thing* box = r.world.FindThing(l.who); if (l.when != "wind" || !box) { continue; }
+		++seen; r.Near(box->pos, 200.f); r.d.invincible = true; r.Run(1.f); int opened = 0, calm = 0;
+		while (!g.quests.Asleep(*box) && opened < 60 * 60) { r.Tick(); ++opened; }
+		while (g.quests.Asleep(*box) && calm < 60 * 60) { r.Tick(); ++calm; }
+		opened = 0; while (!g.quests.Asleep(*box) && opened < 60 * 60) { r.Tick(); ++opened; }
+		CHECKM(calm > 60 && calm < 60 * 15 && opened > 60 * 4 && opened < 60 * 9, "%s: shut for %d and open for %d ticks", l.who.c_str(), calm, opened);
+	}
+	CHECKM(seen >= 3, "%d boxes wait for the wind", seen);
+}
 /** A patrol that is beaten before somebody asks for it stays away until he rests. Nobody may be sent to look for it. */
 void Before(Chapter& r)
 {
@@ -239,7 +255,7 @@ int main(int argc, char** argv)
 	const std::string what = argc > 1 ? argv[1] : "all";
 	static Chapter r;
 	if (what == "all" || what == "arcs") { Arcs(r); }
-	if (what == "all" || what == "purse") { Purse(r); Beside(r); Before(r); }
+	if (what == "all" || what == "purse") { Purse(r); Beside(r); Before(r); Gusts(r); }
 	if (what == "all" || what == "spoils") { Spoils(r); }
 	if (what == "all" || what == "bare") { Bare(r); }
 	for (int k = 0; k < 3; ++k) { if (what == "all" || what == "bows" + std::to_string(k + 1)) { Bows(r, k); } }

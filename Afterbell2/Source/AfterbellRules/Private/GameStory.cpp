@@ -295,6 +295,7 @@ void Game::Story(float dt)
 {
 	// The wind pushes only on the heights, but a gust goes over the low country at the same time, and a step may wait for it anywhere.
 	quests.hour = prog.hour; quests.tide = tideHigh; quests.gust = std::max(WindForce(), gustT < 0.f ? 0.7f * std::sin(Clamp01(-gustT / 2.2f) * 3.14159f) : 0.f); quests.rain = duel.raining ? 1.f : 0.f;
+	quests.blown = quests.Holds("wind") ? 3.5f : std::max(quests.blown - dt, 0.f);
 	// Set down before anything that needs both hands. A blow counts, and a ledge, and the saddle. He can swim with it.
 	if (!quests.hands.empty() && (Riding() || (stride.Busy() && stride.gait != Gait::Swim) || (duel.hero.act != Act::Free && duel.hero.act != Act::Heal))) { SetDown(duel.hero.act != Act::Stagger && duel.hero.act != Act::GuardBroken && duel.hero.act != Act::Dead); }
 	extras.clear();
