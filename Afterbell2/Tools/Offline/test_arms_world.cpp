@@ -330,11 +330,11 @@ void Rest()
 		CHECKM(CoverOf(w).known ? !*SignNote(w) : *SignNote(w) != 0, "%s asks for %s, and its note is wrong", GetArm(w).name, tag);
 	}
 	CHECKM(asks == 41, "%d weapons ask for something", asks);
-	// Three of them ask for what has not been laid out yet, and say so. The day that somebody does it, this tells him to say it in ThingsKnown.
+	// Plates, soil and rafts came after the weapons that ask for them. If somebody takes the last one away, this tells him to say so in ThingsKnown.
 	int laid[3] = {};
 	for (const WorkMark& m : f.world.marks) { if (m.field.empty()) { laid[0] += m.kind == MarkKind::Plate ? 1 : 0; laid[1] += m.kind == MarkKind::Root ? 1 : 0; laid[2] += m.kind == MarkKind::Raft ? 1 : 0; } }
 	const struct { Weapon w; int there; } waits[] = {{Weapon::CrownOfDust, laid[0]}, {Weapon::SeedVault, laid[1]}, {Weapon::Boatwright, laid[2]}};
-	for (const auto& q : waits) { CHECKM(CoverOf(q.w).known == (q.there > 0), "the world has %d of what %s asks for, and the list says something else", q.there, GetArm(q.w).name); }
+	for (const auto& q : waits) { CHECKM(CoverOf(q.w).known == (q.there > 0), "the world has %d of what %s asks for, and the list says something else", q.there, GetArm(q.w).name); CHECK(q.there > 0); }
 }
 } // namespace
 

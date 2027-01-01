@@ -14,7 +14,8 @@ std::string Asked(const std::string& id) { return "want-" + id; }
 std::string Part(const std::string& id) { return "part-" + id; }
 } // namespace
 
-int SpanPieces(const Craftwork& c) { return std::max(2, static_cast<int>(std::ceil(Dist2D(c.pos, c.goal) / 520.f))); }
+/** Short boards where it is steep: a step is never higher than a hand. */
+int SpanPieces(const Craftwork& c) { return std::max(2, static_cast<int>(std::ceil(std::max(Dist2D(c.pos, c.goal) / 520.f, std::fabs(c.goal.z - c.pos.z) / 24.f)))); }
 Vec3 SpanAt(const Craftwork& c, float k)
 {
 	Vec3 p = Mix(c.pos, c.goal, k);

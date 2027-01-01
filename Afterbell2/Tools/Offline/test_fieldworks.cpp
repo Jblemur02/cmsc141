@@ -128,7 +128,9 @@ static void Shore(Rig& r)
 	const int fire = count[0] + count[1];
 	std::printf("  first shore: %d bowls, %d creepers, %d switches, %d fords, %d mills, and %d of the other four\n", count[0], count[1], count[2], count[3], count[4], count[5] + count[6] + count[7] + count[8] + count[9]);
 	CHECK(fire >= 2 && count[2] >= 2 && count[3] >= 1 && count[4] >= 2);
-	CHECK(count[5] + count[6] + count[7] + count[8] + count[9] == 0);
+	// Plates and lenses came later, in yards of their own. Roots, slabs and rafts belong to the far shore.
+	CHECK(count[static_cast<int>(MarkKind::Plate)] >= 3 && count[static_cast<int>(MarkKind::Lens)] >= 3);
+	CHECK(count[static_cast<int>(MarkKind::Root)] + count[static_cast<int>(MarkKind::Slab)] + count[static_cast<int>(MarkKind::Raft)] == 0);
 
 	for (size_t i = 0; i < r.world.marks.size(); ++i)
 	{

@@ -126,7 +126,7 @@ void Stakes(World& w)
 
 void Beacons(World& w)
 {
-	static constexpr Spot at[] = {{-1078.f, -226.f, -138.f}, {613.f, -966.f, -63.f}, {924.f, -114.f, -90.f}, {-1681.f, 3570.f, 43.f}, {-1218.f, 4564.f, -20.f}, {1702.f, 2989.f, -115.f}, {1628.f, 4379.f, 151.f}};
+	static constexpr Spot at[] = {{-1078.f, -226.f, -138.f}, {613.f, -966.f, -63.f}, {924.f, -114.f, -90.f}, {817.f, 2652.f, 120.f}, {-1367.f, 4628.f, 117.f}, {1702.f, 2989.f, -115.f}, {1628.f, 4379.f, 151.f}};
 	int n = 0;
 	for (const Spot& s : at)
 	{

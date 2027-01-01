@@ -558,7 +558,8 @@ static void SkillMap(Desk& d)
 	const int own = g.book.Count(); s.Press("Refund " + std::to_string(own) + " skills"); d.Idle(); CHECK(g.book.Count() == own); s.Press("Refund"); d.Idle(); CHECKM(g.book.Count() == 0 && g.Unspent() == had, "%d left", g.book.Count());
 	// Conditions are listed one by one, met or not.
 	s.node = g.graph.NodeOf(Ability::CloudWalk); d.Idle(); CHECK(d.Shows("6 different guardians defeated, 9 so far") && d.Shows("Thread Step learned"));
-	s.node = g.graph.NodeOf(Ability::Masterwork); d.Idle(); CHECKM(s.chart == 1 && d.Shows("Not in the game yet"), "a skill without behavior must say so");
+	for (int i = static_cast<int>(Ability::FieldKit); i < kAbilityCount; ++i) { const Ability a = static_cast<Ability>(i); if (Acts(a)) { continue; } s.node = g.graph.NodeOf(a); d.Idle(); CHECKM(d.Shows("Not in the game yet"), "a skill without behavior must say so"); break; }
+	s.node = g.graph.NodeOf(Ability::Masterwork); d.Idle(); CHECK(s.chart == 1 && !d.Shows("Not in the game yet"));
 	s.node = g.graph.NodeOf(Ability::Homeward); d.Idle(); CHECK(!d.Shows("Not in the game yet"));
 	// Search looks at both charts and walks from match to match.
 	Whole(); s.Press("Origins"); d.Idle(); s.Press("Search"); d.Idle(); CHECK(s.Typing());
