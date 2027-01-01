@@ -79,15 +79,18 @@ City Look(Rig& r)
 		CHECKM(r.Touch(id, Verb::Talk), "%s does not talk", id);
 		for (size_t i = at; i < r.said.size(); ++i) { if (r.said[i].kind == NoteKind::Talk && !c.line.count(id)) { c.name[id] = r.said[i].a; c.line[id] = r.said[i].b; } }
 	}
+	// The first word is about the tin sparrows on the roofs, and only after it does the stall open.
+	CHECK(r.Touch("fruit-seller", Verb::Talk)); r.Tick();
 	for (const Thing& t : r.world.things)
 	{
 		if (t.region != Region::Crownreach || t.kind != ThingKind::Resident || t.look >= 20 || t.id.rfind("crowd-", 0) != 0 || c.crowd.size() > 12) { continue; }
 		for (int i = 0; i < 3; ++i) { c.crowd.insert(g.quests.Speech(t)); }
 	}
-	CHECK(r.Touch("fruit-seller", Verb::Talk)); r.Tick();
-	CHECK(g.stall == "fruit-seller");
-	for (const StallGood& i : g.Goods()) { c.price[i.ware] = i.price; }
-	g.stall.clear();
+	// The first word is about the sparrows on the roofs, and after that he sells.
+	for (int k = 0; k < 3 && g.atStall.empty(); ++k) { CHECK(r.Touch("fruit-seller", Verb::Talk)); r.Tick(); }
+	CHECK(g.atStall == "fruit-seller");
+	for (const Bargain& i : g.Offers(g.StallHere())) { if (i.price > 0) { c.price[i.ware] = i.price; } }
+	g.LeaveStall();
 	for (const Placement& p : r.world.items) { c.shown += p.region == Region::Crownreach && r.world.layers.test(static_cast<size_t>(p.layer)) ? 1 : 0; }
 	for (const Placement& p : r.world.items) { c.own += (p.layer == Layer::CityForgets || p.layer == Layer::CityRemembers) && r.world.layers.test(static_cast<size_t>(p.layer)) ? 1 : 0; }
 	c.sister = g.ThingShown(static_cast<size_t>(r.world.ThingIndex("sister-ashore")));

@@ -40,7 +40,7 @@ void Bench(QuestLog& q, const World&)
 	q.folk.Say("try-keeper", "done:try-gift", {"For me? It rattles."});
 	// Two quests that nobody gives: one that its giver keeps to himself, and one that begins with something he learns.
 	Add("try-later", {Go("go", "Go to the well again", P(60.f, 0.f), 500.f)}, "try-owner"); q.defs.back().when = "done:try-ask fact:try-rain";
-	Add("try-found", {Wait("wait", "Wait for the letter", "fact:try-letter", {}, 0.f)}); q.defs.back().begins = "fact:try-warning"; q.defs.back().on = {LayerOf(Region::OchreExpanse, 4)}; q.defs.back().off = {LayerOf(Region::OchreExpanse, 0)};
+	Add("try-found", {Wait("wait", "Wait for the letter", "fact:try-letter", {}, 0.f)}); q.defs.back().begins = "fact:try-warning"; q.defs.back().on = {LayerOf(Region::CedarVale, 7)}; q.defs.back().off = {LayerOf(Region::CedarVale, 0)};
 	q.folk.Lock("try-stone", "done:try-found", "The stone is cold. Somebody has to bring a letter first");
 	q.folk.Sound("done:try-found", P(0.f, 0.f), "winch", 4.f, 3000.f);
 	q.folk.Turn("done:try-found", Piece::Winch, P(0.f, 6.f), 30.f, 90.f, true); q.folk.Turn("", Piece::Winch, P(0.f, 9.f), 30.f, 45.f);
@@ -376,7 +376,7 @@ void Waiting(Try& r)
 		CHECK(r.Reload()); if (u == "low-tide") { for (int i = 0; i < 60 * 600 && !g.tideHigh; ++i) { r.Tick(); } }
 		// Somewhere else it can be as late as it likes.
 		r.Run(1.f); CHECK(g.quests.Active(quest));
-		if (u == "dusk" || u == "night" || u == "dawn") { const float was = g.Hour(); g.SetHour(u == "dusk" ? 19.f : u == "night" ? 22.f : 6.f); r.Run(0.5f); CHECKM(g.quests.Active(quest), "%s has come for him forty metres away", until); g.SetHour(was); r.Tick(); }
+		if (u == "dusk" || u == "night" || u == "dawn") { const float was = g.Hour(); g.SetHour(u == "dusk" ? 19.f : u == "night" ? 22.f : 6.f); r.Run(0.5f); CHECKM(g.quests.Active(quest), "%s has come for him forty meters away", until); g.SetHour(was); r.Tick(); }
 		// Beside the keeper there is somebody to talk to. That he could sit down here as well does not come first.
 		Blow(); r.Teleport(P(2.f, 0.8f)); r.Tick(); CHECKM(g.quests.Done(quest) || g.prompt.verb == Verb::Talk, "%s: beside the keeper the prompt is '%s'", until, g.prompt.text.c_str());
 		Blow(); r.Teleport(P(-3.f, 0.f)); r.Tick();
@@ -393,7 +393,7 @@ struct Scene { std::set<std::string> lines, goods, foes, people, stops; std::str
 Scene Look(Try& r)
 {
 	Game& g = r.g; Scene s;
-	for (const char* who : {"try-keeper", "try-walker", "try-child"}) { const size_t at = r.said.size(); CHECKM(r.Touch(who, Verb::Talk), "%s does not talk", who); r.Tick(); for (size_t i = at; i < r.said.size(); ++i) { if (r.said[i].kind == NoteKind::Talk) { s.lines.insert(r.said[i].b); } } g.stall.clear(); }
+	for (const char* who : {"try-keeper", "try-walker", "try-child"}) { const size_t at = r.said.size(); CHECKM(r.Touch(who, Verb::Talk), "%s does not talk", who); r.Tick(); for (size_t i = at; i < r.said.size(); ++i) { if (r.said[i].kind == NoteKind::Talk) { s.lines.insert(r.said[i].b); } } g.LeaveStall(); }
 	for (const StallGood& i : g.quests.Stock("try-keeper")) { s.goods.insert(i.name + " " + std::to_string(i.price)); }
 	for (const Vec3& at : {P(-60.f, -40.f), P(60.f, -40.f), P(60.f, 50.f)}) { r.Teleport(at + Vec3(0.f, 3000.f, 0.f)); r.Run(0.5f); for (const char* e : {"try-pack", "try-thieves", "try-pilgrims"}) { if (r.Out(e) > 0) { s.foes.insert(e); } } r.d.ClearFoes(-1); }
 	for (const char* who : {"try-keeper", "try-walker", "try-child", "try-guest"}) { if (g.ThingShown(static_cast<size_t>(r.world.ThingIndex(who)))) { s.people.insert(who); } }
@@ -473,12 +473,12 @@ void Speaking(Try& r)
 void Staying(Try& r)
 {
 	Game& g = r.g;
-	const Layer first = LayerOf(Region::OchreExpanse, 0), last = LayerOf(Region::OchreExpanse, 4);
-	CHECK(static_cast<int>(LayerOf(Region::StillwaterReach, kOwn - 1)) == kLayers - 1 && std::string(LayerName(last)) == "OchreExpanse4");
+	const Layer first = LayerOf(Region::CedarVale, 0), last = LayerOf(Region::CedarVale, 7);
+	CHECK(static_cast<int>(LayerOf(Region::StillwaterReach, kOwn - 1)) == kLayers - 1 && std::string(LayerName(last)) == "CedarVale7");
 	{ std::set<std::string> names; bool plain = true; for (int i = 0; i < kLayers; ++i) { const std::string n = LayerName(static_cast<Layer>(i)); names.insert(n); plain = plain && n.find('_') == std::string::npos; } CHECK(plain && static_cast<int>(names.size()) == kLayers); }
 	const auto On = [&](Layer l) { return r.world.layers.test(static_cast<size_t>(l)); };
 	const auto Beats = [&] { int n = 0; for (int i = 0; i < 60 * 12; ++i) { r.Tick(); for (const Event& e : g.events) { n += e.type == Ev::PropHit && std::string(e.tag) == "place" && e.a == FindSound("winch") && Hear(e, g.duel).sound == FindSound("winch") ? 1 : 0; } } return n; };
-	Cast c; const auto Angle = [&](int i) { for (const Model& m : c.models) { if (m.key == Cast::kGhostKey - 490000 - i) { return i ? m.rot.yaw : m.rot.roll; } } return -999.f; };
+	Cast c; const auto Angle = [&](int i) { for (const Model& m : c.models) { if (m.key == Cast::kGhostKey - 490000 - (static_cast<int>(g.quests.folk.wheels.size()) - 2 + i)) { return i ? m.rot.yaw : m.rot.roll; } } return -999.f; };
 	const auto Turned = [&](int i) { c.Tick(1.f / 60.f, g); const float a = Angle(i); for (int k = 0; k < 30; ++k) { r.Tick(); c.Tick(1.f / 60.f, g); } return a < -900.f ? -999.f : Wrap180(Angle(i) - a); };
 	r.Teleport(P(0.f, -8.f)); r.Tick();
 	CHECK(On(first) && !On(last) && Beats() == 0);
@@ -624,7 +624,8 @@ int Faults(const QuestLog& q, const World& w, bool tell)
 	for (const FolkLock& l : q.folk.locks) { Thing_("lock on " + l.who, l.who); When("lock on " + l.who, l.when); Text("lock on " + l.who, l.say, 80); }
 	for (const FolkSound& f : q.folk.sounds) { When("sound " + f.sound, f.when); if (FindSound(f.sound) < 0) { Bad("sound " + f.sound, "is not in the bank"); } }
 	for (const FolkWheel& f : q.folk.wheels) { When("a wheel", f.when); }
-	for (const StallGood& g : q.goods) { const std::string here = "stall of " + g.stall; Thing_(here, g.stall); When(here, g.when); Text(here, g.name, 60); if (g.price < 0) { Bad(here, "pays people to take it"); } }
+	for (const StallGood& g : q.goods) { const std::string here = "stall of " + g.stall; Thing_(here, g.stall); When(here, g.when); Text(here, g.name, 60); if (g.price < 0) { Bad(here, "pays people to take it"); } if (!Game::Known(g.ware)) { Bad(here, "sells '" + g.ware + "', and nobody knows what that is"); } }
+	for (const std::string& f : SourceFaults(q, w)) { Bad("weapon", f); }
 	return n;
 }
 

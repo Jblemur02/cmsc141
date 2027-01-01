@@ -165,7 +165,7 @@ std::string WeaponList()
 	const auto N = [](int n) { return std::to_string(n); };
 	std::string s = "# Weapons\n\nWritten by `tool_weapons` from the tables and the code. Do not edit it by hand.\n\n";
 	s += "Of " + N(kWeapons) + " weapons " + N(real) + " do what their line says, " + N(waits) + " wait for a thing in the world, and " + N(missing) + " still fight like the rest of their family. ";
-	s += N(look) + " have a shape of their own and " + N(sound) + " a colour, a habit and a sound of their own. " + N(world) + " ask the world for something it does not have yet.\n";
+	s += N(look) + " have a shape of their own and " + N(sound) + " a color, a habit and a sound of their own. " + N(world) + " ask the world for something it does not have yet.\n";
 	const auto Table = [&](const char* title, const std::vector<Weapon>& list)
 	{
 		s += std::string("\n## ") + title + "\n\n| Weapon | Family | Region | Source | What it does | State | Asks for | Shape | Accent | Trial |\n|---|---|---|---|---|---|---|---|---|---|\n";

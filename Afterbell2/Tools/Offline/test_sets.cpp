@@ -307,7 +307,7 @@ void Homeland()
 
 	// High Silk: a long fall costs less, and a short one is not heard as far.
 	const auto Hurt = [&](int n) { Fit r(silk, n); r.Put(Road(), 0.f); Fall(r, 1200.f); r.Tick(); return r.d.hero.MaxHp(r.g.book) - r.d.hero.hp; };
-	{ const float one = Hurt(1), two = Hurt(2); CHECKM(one > 5.f && std::fabs(two / one - 0.6f) < 0.04f, "twelve metres down: %.1f, and %.1f in two pieces", one, two); }
+	{ const float one = Hurt(1), two = Hurt(2); CHECKM(one > 5.f && std::fabs(two / one - 0.6f) < 0.04f, "twelve meters down: %.1f, and %.1f in two pieces", one, two); }
 	const auto Doubt = [&](int n)
 	{
 		Fit r(silk, n); r.Put(Road(), 0.f);

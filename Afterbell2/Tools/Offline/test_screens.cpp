@@ -169,12 +169,13 @@ static void StoryPages(Desk& d)
 			const auto Look = [&](const char* what) { const int out = d.Outside(true), on = Clash(d, true); CHECKM(out == 0 && on == 0, "%s at aspect %.2f, text %.1f: %d outside, %d on each other", what, static_cast<double>(a), static_cast<double>(size), out, on); };
 			s.Home(Page::None); s.Open(Page::Journal); d.Idle(); Look("journal");
 			CHECK(d.Shows("The Last Ferry") && d.Shows("Chapter 4 of 6"));
-			// Down through all of it with the keys. Every quest that is open comes by, and so does the fold of every land with something done.
+			// Down through all of it with the keys. Every quest that is open comes by, and so does the fold of every land with something done. From fold to fold no word changes, and there may be one for each land.
 			std::set<std::string> seen; std::string last; int still = 0;
-			for (int i = 0; i < 90 && still < 3; ++i)
+			for (int i = 0; i < 180 && still < 14; ++i)
 			{
 				for (const std::string& l : s.Labels()) { seen.insert(l); }
 				if (i % 9 == 4) { Look("journal on the way down"); }
+				if (d.Shows("Choose it to see what is in it.")) { d.Key("Enter"); }
 				d.Key("Down");
 				std::string now; for (const Canvas::Cmd& t : s.canvas.cmds) { if (t.kind == Canvas::Kind::Text) { now += t.text; } }
 				still = now == last ? still + 1 : 0; last = now;
@@ -189,10 +190,43 @@ static void StoryPages(Desk& d)
 			for (int side = 0; side < 2; ++side) { g.asking = {"page-water", side}; s.Home(Page::Choice); d.Idle(); Look("decision"); CHECK(d.Shows("This cannot be taken back.") && d.Shows("Not yet")); }
 			g.asking = {}; g.prog.chosen["page-water"] = "market";
 			g.quests.goods = {{"asha", "", "herbs", "A bundle of herbs, tied with somebody's shoelace", 30}, {"asha", "", "stones", "River stones, sorted by how well they fly", 5}, {"asha", "", "salvage", "Old iron", 12}};
-			g.stall = "asha"; s.Home(Page::Choice); d.Idle(); Look("stall"); CHECK(d.Shows("30 silver")); g.stall.clear();
+			g.atStall = "asha"; s.Home(Page::Trade); d.Idle(); Look("stall"); CHECK(d.Shows("30 silver") && d.Shows("Haggle") && !d.Shows("Take this work")); g.LeaveStall();
 			g.choosing = true; for (const bool read : {false, true}) { if (read) { g.prog.notes.insert("note-manifest"); } s.Home(Page::Choice); d.Idle(); Look("the offer"); CHECK(d.Shows("Rika") == read); } g.prog.notes.erase("note-manifest"); g.choosing = false;
 		}
 	}
+	// What is sold out is still readable where the cursor stands on it.
+	{
+		static Desk shop; Game& o = shop.r.g; o.NewGame(); o.SkipIntro(); shop.s.Home(Page::Trophies); shop.Idle(); int lit = 0;
+		for (int i = 0; i < 40; ++i)
+		{
+			shop.Key("Down"); const std::vector<Canvas::Cmd>& all = shop.s.canvas.cmds;
+			for (size_t k = 1; k < all.size(); ++k) { if (all[k].kind != Canvas::Kind::Text || all[k - 1].kind != Canvas::Kind::Mesh || all[k - 1].v.empty() || all[k].face != Face::Bold) { continue; } const Ink strip = all[k - 1].v.back().c; if (strip.g < 0.6f || strip.r > 0.4f) { continue; } const float light = all[k].ink.r * 0.3f + all[k].ink.g * 0.6f + all[k].ink.b * 0.1f; ++lit; CHECKM(light > 0.55f, "'%s' is too dark to read on a bright row (%.2f)", all[k].text.c_str(), static_cast<double>(light)); }
+		}
+		CHECKM(lit >= 12, "%d rows were looked at", lit);
+	}
+	// The real ones: what every decision of the game asks, and every quest at every step of it in the journal.
+	int asked = 0, steps = 0;
+	for (const float a : {16.f / 9.f, 4.f / 3.f})
+	{
+		for (const float size : {0.8f, 1.f, 1.3f})
+		{
+			static Desk real; Game& o = real.r.g; Screens& p = real.s; o.NewGame(); o.SkipIntro(); o.notes.clear(); real.aspect = a; real.prefs.Set(Opt::TextScale, size);
+			const auto Look = [&](const std::string& what) { const int out = real.Outside(true), on = Clash(real, true); CHECKM(out == 0 && on == 0, "%s at aspect %.2f, text %.1f: %d outside, %d on each other", what.c_str(), static_cast<double>(a), static_cast<double>(size), out, on); };
+			for (const ChoiceDef& c : o.quests.choices) { for (int side = 0; side < 2; ++side) { o.asking = {c.id, side}; p.Home(Page::Choice); real.Idle(); Look(c.id + "=" + c.side[side].id); CHECKM(real.Shows("This cannot be taken back.") && real.Shows("Not yet"), "%s has no way back", c.id.c_str()); ++asked; } }
+			o.asking = {};
+			for (const QuestDef& q : o.quests.defs)
+			{
+				if (q.kind == QuestKind::Main || !q.part.empty()) { continue; }
+				o.prog.quests.clear(); o.prog.quests[q.id] = {}; o.prog.tracked = q.id;
+				for (size_t k = 0; k <= q.steps.size(); ++k)
+				{
+					QuestSave& at = o.prog.quests[q.id]; at.step = static_cast<int>(k); at.done = k == q.steps.size(); at.at = at.done ? std::string() : q.steps[k].id;
+					p.Home(Page::None); p.Open(Page::Journal); real.Idle(2); Look(q.id + " in the journal, step " + std::to_string(k)); ++steps;
+				}
+			}
+		}
+	}
+	CHECKM(asked >= 144 && steps > 1500, "%d decisions, %d pages of the journal", asked, steps);
 	d.aspect = 16.f / 9.f; d.prefs.Reset(); s.Home(Page::None); d.Idle();
 	// The decision opens by itself when he takes hold of one side. Each way of pressing can say no first and yes afterwards.
 	g.prog.quests["page-0"] = {}; g.prog.chosen.erase("page-water");
@@ -217,15 +251,109 @@ static void StoryPages(Desk& d)
 	for (int i = 0; i < 90 && !d.Shows("What you chose"); ++i) { d.Key("Down"); }
 	CHECK(d.Shows("What you chose") && d.Shows("Turn the wheel of the upper terraces")); g.prog.quests["page-0"].done = true; s.Home(Page::None); d.Idle();
 	// Buying: the silver goes, the stones come, and an empty purse buys nothing.
-	g.prog.wardrobe.silver = 6; g.lures = 0; g.stall = "asha"; d.Idle(); CHECK(s.Now() == Page::Choice);
+	g.prog.wardrobe.silver = 6; g.lures = 0; g.atStall = "asha"; d.Idle(); CHECK(s.Now() == Page::Trade);
 	s.Press("River stones, sorted by how well they fly"); d.Idle(); CHECKM(g.prog.wardrobe.silver == 1 && g.lures > 0, "%d silver, %d stones", g.prog.wardrobe.silver, g.lures);
 	s.Press("Old iron"); d.Idle(); CHECK(g.prog.wardrobe.silver == 1);
 	g.prog.wardrobe.silver = 100; g.duel.hero.heals = 0; const int iron = g.prog.wardrobe.salvage; s.Press("Old iron"); d.Idle(); s.Press("A bundle of herbs, tied with somebody's shoelace"); d.Idle();
 	CHECKM(g.prog.wardrobe.silver == 58 && g.duel.hero.heals == 1 && g.prog.wardrobe.salvage == iron + 1, "%d silver, %d herbs, %d iron", g.prog.wardrobe.silver, g.duel.hero.heals, g.prog.wardrobe.salvage - iron);
-	d.Key("Escape"); CHECK(!s.Menu() && g.stall.empty());
+	d.Key("Escape"); CHECK(!s.Menu() && g.atStall.empty());
 	// "Not yet" to the Ferryman lets go of him.
 	g.prog.AwardBoss(Boss::LastFerryman); g.choosing = true; s.Open(Page::Choice); d.Idle(); d.Key("Escape"); CHECK(!s.Menu() && !g.choosing && g.prog.ending == Ending::None);
 	d.wants.clear(); g.notes.clear();
+}
+
+/** Everything at once: every quest of the game, and as many more as the regions will bring. Both orders, every size and every shape. */
+static void FullJournal(Desk& d)
+{
+	Screens& s = d.s; Game& g = d.r.g;
+	g.NewGame(); d.r.Run(7.f); g.SkipIntro(); g.notes.clear();
+	ManyQuests(g);
+	static const Found ways[] = {Found::Hunt, Found::Commission, Found::Cache, Found::Marksman, Found::Trial};
+	static const char* const words[] = {"The Man Who Counts the Lanterns", "Three Things for a Long Handle", "What the Gutter Remembers", "Six of Tin over the High Street", "Root and Branch, and Everything Between"};
+	for (int r = 0; r < kRegions; ++r)
+	{
+		for (int k = 0; k < 6; ++k)
+		{
+			QuestDef q; q.id = "full-" + std::to_string(r) + "-" + std::to_string(k); q.name = std::string(words[k % 5]).substr(0, 33) + " " + std::to_string(r + 1) + (k == 5 ? "b" : ""); q.kind = QuestKind::Side; q.region = static_cast<Region>(r); q.gift = Weapon::TenNails;
+			QuestStep step; step.id = "only"; step.goal = Goal::Wait; step.text = "Follow the trail as far as it goes, and then a little further than anybody has gone for a good reason"; q.steps = {step};
+			SourceDef from; from.id = q.id; from.kind = ways[k % 5]; from.region = q.region; from.prize = q.gift;
+			g.quests.defs.push_back(q); g.quests.sources.push_back(from);
+			g.prog.quests[q.id].done = k == 4;
+		}
+	}
+	for (const QuestDef& q : g.quests.defs) { if (!g.quests.State(q.id)) { g.prog.quests[q.id].done = true; } }
+	int known = 0, open = 0; for (const QuestDef& q : g.quests.defs) { known += g.quests.State(q.id) ? 1 : 0; open += g.quests.State(q.id) && !g.quests.Done(q.id) && q.part.empty() ? 1 : 0; }
+	CHECKM(known >= 110, "%d quests in the journal", known);
+	g.prog.tracked = "full-6-1";
+	for (const float a : {16.f / 9.f, 21.f / 9.f, 4.f / 3.f})
+	{
+		for (const float size : {0.8f, 1.f, 1.15f, 1.3f})
+		{
+			d.aspect = a; d.prefs.Set(Opt::TextScale, size);
+			const auto Look = [&](const char* what) { const int out = d.Outside(true), on = Clash(d, true); CHECKM(out == 0 && on == 0, "%s at aspect %.2f, text %.2f: %d outside, %d on each other", what, static_cast<double>(a), static_cast<double>(size), out, on); };
+			for (const char* order : {"region", "kind"})
+			{
+				s.folds = 0u; s.Home(Page::None); s.Open(Page::Journal); d.Idle();
+				if (d.Shows("Sort by region") == (order[0] == 'r')) { s.Press(order[0] == 'r' ? "Sort by region" : "Sort by kind"); d.Idle(); }
+				Look(order);
+				// It opens at what he follows, and says so. Nothing that is done lies about, and the whole of it is a page or two.
+				CHECKM(d.Shows("Tracked") && !d.Shows("Hide what is done"), "by %s it does not open at what he follows", order);
+				std::set<std::string> seen; std::string last; int still = 0, rows = 0;
+				for (int i = 0; i < 60; ++i) { d.Key("Up"); }
+				for (int i = 0; i < 90 && still < 3; ++i)
+				{
+					for (const std::string& l : s.Labels()) { seen.insert(l); }
+					if (i % 7 == 3) { Look("the full journal"); }
+					d.Key("Down");
+					std::string now; for (const Canvas::Cmd& t : s.canvas.cmds) { if (t.kind == Canvas::Kind::Text) { now += t.text; } }
+					still = now == last ? still + 1 : 0; last = now; rows += still ? 0 : 1;
+				}
+				CHECKM(rows <= 45, "by %s there are %d rows before anything is unfolded", order, rows);
+				if (order[0] == 'r') { for (int r = 0; r < kRegions; ++r) { CHECKM(seen.count(GetRegion(static_cast<Region>(r)).name) > 0, "%s is not in it", GetRegion(static_cast<Region>(r)).name); } }
+				else { for (const char* k : {"Notices", "Commissions", "Hidden things", "Marksmen", "Trials"}) { CHECKM(seen.count(k) > 0, "%s are not in it", k); } }
+			}
+		}
+	}
+	d.aspect = 16.f / 9.f; d.prefs.Reset(); s.folds = 0u; s.byKind = false; s.Home(Page::None); d.Idle();
+}
+
+/** The whole catalogue: what waits, what he knows, what is only a rumour. At a shrine he can send for what waits, once, and on the road he cannot. */
+static void Collection(Desk& d)
+{
+	Screens& s = d.s; Game& g = d.r.g;
+	g.NewGame(); d.r.Run(7.f); g.SkipIntro(); g.notes.clear();
+	const Outpost* free = nullptr; const Outpost* seen = nullptr; const Outpost* never = nullptr;
+	for (const Outpost& o : d.r.world.outposts) { if (o.region != Region::Crownreach) { continue; } if (!free) { free = &o; } else if (!seen) { seen = &o; } else if (!never) { never = &o; } }
+	CHECK(free && seen && never); if (!never) { return; }
+	g.prog.freed.insert(free->id); g.prog.met.insert(seen->id);
+	const std::string name = GetWeapon(free->arm).name;
+	const auto Into = [&] { s.Home(Page::None); s.Open(Page::Trophies); d.Idle(); if (d.Shows("What you own")) { s.Press("What you own"); d.Idle(); } s.Press("Collection"); d.Idle(); };
+	for (const float size : {0.8f, 1.f, 1.3f})
+	{
+		for (const float a : {16.f / 9.f, 21.f / 9.f, 4.f / 3.f})
+		{
+			d.aspect = a; d.prefs.Set(Opt::TextScale, size); Into();
+			// It opens at what waits for him.
+			CHECKM(d.Shows("It waits for you") && d.Shows(name.c_str()) && d.Shows("Send for it") && d.Shows("Show on map"), "aspect %.2f, text %.1f", static_cast<double>(a), static_cast<double>(size));
+			for (const Weapon w : {free->arm, seen->arm, never->arm})
+			{
+				s.Press(GetWeapon(w).name); d.Idle(); const int out = d.Outside(true), on = Clash(d, true);
+				CHECKM(out == 0 && on == 0, "%s at aspect %.2f, text %.1f: %d outside, %d on each other", GetWeapon(w).name, static_cast<double>(a), static_cast<double>(size), out, on);
+				CHECKM(d.Shows(w == free->arm ? "It waits for you" : w == seen->arm ? "You know where" : "Only a rumour") && d.Shows("Show on map") == (w != never->arm), "%s says too much or too little", GetWeapon(w).name);
+			}
+		}
+	}
+	d.aspect = 16.f / 9.f; d.prefs.Reset();
+	s.Press(name.c_str()); d.Idle(); s.Press("Send for it"); d.Idle(); CHECK(!g.prog.Owns(free->arm));
+	g.atShrine = "shrine-crownreach"; s.Home(Page::Shrine); d.Idle(); CHECK(d.Shows("1 weapon waits"));
+	s.Press("Trophies and loadout"); d.Idle(); s.Press(name.c_str()); d.Idle(); s.Press("Send for it"); d.Idle();
+	CHECK(g.prog.Owns(free->arm) && g.prog.racks.count(free->id) && !d.Shows("Send for it") && !d.Shows("It waits for you") && g.Owing().empty());
+	// All twelve sheets of it: every weapon once.
+	std::set<std::string> all; Into();
+	for (int i = 0; i < 14; ++i) { for (const std::string& l : s.Labels()) { all.insert(l); } s.Press("Next"); d.Idle(); }
+	int there = 0; for (int i = 0; i < kWeapons; ++i) { there += all.count(GetWeapon(static_cast<Weapon>(i)).name) ? 1 : 0; }
+	CHECKM(there == kWeapons, "%d of %d weapons in the collection", there, kWeapons);
+	s.Press("What you own"); d.Idle(); g.atShrine.clear(); s.Home(Page::None); d.Idle(); d.wants.clear();
 }
 
 static void Menus(Desk& d)
@@ -698,9 +826,9 @@ static void Road(Desk& d)
 		for (const float shape : {21.f / 9.f, 16.f / 9.f, 4.f / 3.f})
 		{
 			d.prefs.Set(Opt::TextScale, scale); d.aspect = shape; s.Press("Arrows, bolts and shot"); d.Idle(6);
-			CHECK(s.Now() == Page::Supply && d.Shows(g.PasserName(merchant).c_str()) && d.Shows("77 silver") && d.Shows("Back to the cloth"));
+			CHECK(s.Now() == Page::Trade && !d.Shows("Take this work") && d.Shows(g.PasserName(merchant).c_str()) && d.Shows("77 silver") && d.Shows("Back to the cloth"));
 			CHECKM(d.Outside(true) == 0 && d.Crossed("supply") == 0, "supplies, scale %.2f, shape %.2f", static_cast<double>(scale), static_cast<double>(shape));
-			d.Key("Escape"); CHECK(s.Now() == Page::Trade && g.barter == merchant);
+			d.Key("Escape"); CHECK(s.Now() == Page::Trade && g.barter == merchant && d.Shows("Take this work"));
 		}
 	}
 	d.prefs.Set(Opt::TextScale, 1.f); d.aspect = 16.f / 9.f; d.Idle(2);
@@ -826,11 +954,13 @@ static void Shooting(Desk& d)
 				Aim(w, 0.5f); g.notes.clear(); d.Idle(3);
 				CHECKM(d.Crossed(GetWeapon(w).name) == 0 && d.Outside(true) == 0, "%s, text %.1f, %s", GetWeapon(w).name, static_cast<double>(size), pad ? "gamepad" : "keyboard");
 			}
+			for (const QuestDef& q : g.quests.defs) { if (q.giver == "gunsmith") { g.prog.quests[q.id].done = true; } }
 			for (const Page p : {Page::Keys, Page::Supply}) { g.atStall = p == Page::Supply ? "gunsmith" : ""; s.Home(p); d.Idle(3); CHECKM(d.Crossed("page") == 0, "page %d, text %.1f, %s", static_cast<int>(p), static_cast<double>(size), pad ? "gamepad" : "keyboard"); g.atStall.clear(); s.Home(Page::None); }
 		}
 	}
 	d.prefs.Reset(); d.pad = false; d.wants.clear();
 
+	for (const QuestDef& q : g.quests.defs) { if (q.giver == "gunsmith") { g.prog.quests[q.id].done = true; } }
 	// The stall: a bundle costs what it says, and a full pouch or an empty purse buys nothing.
 	g.duel.ClearFoes(); Own(Weapon::GateMusket); g.prog.quiver.Of(Ammo::Shot) = 0; g.prog.wardrobe.silver = 40;
 	g.atStall = "gunsmith"; s.Home(Page::Supply); d.Idle(4);
@@ -963,7 +1093,7 @@ static void Powers(Desk& d)
 int main()
 {
 	Desk d;
-	Menus(d); StoryPages(d); d.r.g.NewGame(); d.r.g.SkipIntro(); for (int i = 0; i < 9; ++i) { d.r.g.prog.AwardBoss(static_cast<Boss>(i)); } SkillMap(d); Counts(d); WorldMap(d); Settings(d); Hands_(d); Guardian(d); Show(d); Shooting(d); OtherSave(d); Road(d); Powers(d);
+	Menus(d); StoryPages(d); FullJournal(d); Collection(d); d.r.g.NewGame(); d.r.g.SkipIntro(); for (int i = 0; i < 9; ++i) { d.r.g.prog.AwardBoss(static_cast<Boss>(i)); } SkillMap(d); Counts(d); WorldMap(d); Settings(d); Hands_(d); Guardian(d); Show(d); Shooting(d); OtherSave(d); Road(d); Powers(d);
 	for (const std::string& id : d.sounds) { bool found = false; for (const SoundDef& s : Sounds()) { found = found || id == s.id; } CHECKM(found, "no sound called %s", id.c_str()); }
 	return Done("screens");
 }

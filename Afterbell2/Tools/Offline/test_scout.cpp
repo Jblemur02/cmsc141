@@ -127,7 +127,7 @@ static void Takedowns()
 	{ // Silent Fall: off a block of three metres, a guard round the corner.
 		const auto drop = [](Meadow& m, float block, float y, float high) { const Vec3 on(P(block, y).x, P(block, y).y, P(block, y).z + high); m.Shift(on); m.Wait(0.2f); m.Crouch(); CHECKM(m.g.stride.pos.z > on.z - 30.f, "she stands at %.0f", D(m.g.stride.pos.z - on.z)); const int id = m.Guard(P(block + 7.5f, y + 4.2f), 70.f); float worst = 0.f; Pad p; p.move = {1.f, 0.f, 0.f}; bool fell = false; for (float t = 0.f; t < 3.f; t += 1.f / 60.f) { if (!m.g.stride.grounded) { fell = true; p.move = {}; } else if (fell) { p.move = {}; } m.Step(p); if (fell) { worst = std::max(worst, m.F(id).aware ? 2.f : m.F(id).doubt); } } CHECK(fell); return worst; };
 		const auto r = Two<float>(Ability::SilentFall, P(0.f, -16.f), 0.f, [&](Meadow& m) { return drop(m, 0.f, -16.f, 300.f); }); std::printf("  Silent Fall: doubt %.2f against %.2f\n", D(r.second), D(r.first)); CHECKM(r.first >= 0.45f && r.second < 0.2f, "the landing should not be heard");
-		const auto h = Two<float>(Ability::SilentFall, P(-14.f, 0.f), 0.f, [&](Meadow& m) { return drop(m, -14.f, 0.f, 500.f); }); CHECKM(h.first >= 0.45f && h.second >= 0.45f, "five metres are heard all the same"); }
+		const auto h = Two<float>(Ability::SilentFall, P(-14.f, 0.f), 0.f, [&](Meadow& m) { return drop(m, -14.f, 0.f, 500.f); }); CHECKM(h.first >= 0.45f && h.second >= 0.45f, "five meters are heard all the same"); }
 }
 
 static void Ears()

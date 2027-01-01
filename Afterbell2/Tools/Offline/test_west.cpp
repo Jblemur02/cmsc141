@@ -72,7 +72,7 @@ void Places(const World& w)
 		const Region r = want[k].r;
 		std::map<ThingKind, int> n;
 		const Thing* hub = nullptr;
-		for (const Thing& t : w.things) { if (t.region != r) { continue; } ++n[t.kind]; if (t.kind == ThingKind::Shrine) { hub = &t; } if (t.kind == ThingKind::HiddenShrine) { CHECKM(!t.text.empty(), "%s has no hint", t.id.c_str()); for (const Thing& o : w.things) { if (&o != &t && o.kind == ThingKind::HiddenShrine) { CHECKM(Dist(o.pos, t.pos) > 6000.f, "%s and %s are neighbours", t.id.c_str(), o.id.c_str()); } } } }
+		for (const Thing& t : w.things) { if (t.region != r) { continue; } ++n[t.kind]; if (t.kind == ThingKind::Shrine) { hub = &t; } if (t.kind == ThingKind::HiddenShrine) { CHECKM(!t.text.empty(), "%s has no hint", t.id.c_str()); for (const Thing& o : w.things) { if (&o != &t && o.kind == ThingKind::HiddenShrine) { CHECKM(Dist(o.pos, t.pos) > 6000.f, "%s and %s are neighbors", t.id.c_str(), o.id.c_str()); } } } }
 		CHECKM(n[ThingKind::HiddenShrine] == want[k].hidden, "%s has %d hidden shrines", GetRegion(r).name, n[ThingKind::HiddenShrine]);
 		CHECKM(n[ThingKind::Shrine] == 1 && n[ThingKind::RegionBell] == 1 && n[ThingKind::Lookout] == 2 && n[ThingKind::Discovery] >= 3 && n[ThingKind::TrialStone] >= 1 && n[ThingKind::Supply] >= 4 && n[ThingKind::Resident] >= 6 + 12, "%s: %d shrines, %d bells, %d lookouts, %d notes, %d trials, %d herbs, %d people", GetRegion(r).name, n[ThingKind::Shrine], n[ThingKind::RegionBell], n[ThingKind::Lookout], n[ThingKind::Discovery], n[ThingKind::TrialStone], n[ThingKind::Supply], n[ThingKind::Resident]);
 		int fights = 0;
@@ -398,7 +398,9 @@ void Fights()
 			++out;
 			CHECKM(Dist2D(f.pos, e.pos) < 900.f && f.pos.z > World::WaterAt(f.pos.x, f.pos.y) - 30.f, "%s: a foe stands at %.0f %.0f %.1f", e.id.c_str(), f.pos.x / 100, f.pos.y / 100, f.pos.z / 100);
 		}
-		CHECKM(out == e.foes.size(), "%s sends %zu of %zu", e.id.c_str(), out, e.foes.size());
+		// Those who belong to an errand or a bounty only stand there while it is on. test_east and test_sources meet them.
+		const size_t due = e.quest.empty() && !g.quests.Held(e.id) ? e.foes.size() : 0;
+		CHECKM(out == due, "%s sends %zu of %zu", e.id.c_str(), out, due);
 		if (talk) { std::printf("  %-18s %zu foes at %.0f %.0f\n", e.id.c_str(), out, e.pos.x / 100, e.pos.y / 100); }
 	}
 	CHECKM(met >= 18, "%d fights on the roads", met);

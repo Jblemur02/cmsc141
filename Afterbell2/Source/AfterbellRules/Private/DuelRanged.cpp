@@ -197,6 +197,13 @@ Vec3 Duel::SightPoint(const HeroInput& in, const Vec3& muzzle, bool assisted, in
 	// The things of an arena that a shot can break or that will stop it. Whoever stands in front of one is nearer.
 	Vec3 thing;
 	if (const float depth = FarShot::Sight(*this, eye, dir, muzzle, far, thing); depth < nearest) { nearest = depth; direct = true; best = thing; }
+	// Beside something that hangs in the air he looks at that and not at the sky behind it.
+	float beside = 350.f;
+	for (const Vec3& m : hung)
+	{
+		const float depth = Dot(m - eye, dir), gap = Dist(m, eye + dir * depth);
+		if (depth > 200.f && depth < far + 60.f && gap < beside) { beside = gap; nearest = depth; direct = true; best = eye + dir * std::min(depth, far); }
+	}
 	for (const Fighter& f : foes)
 	{
 		if (!f.Alive() || f.act == Act::Dormant || (f.hidden && f.reveal <= 0.f && !f.aware)) { continue; }

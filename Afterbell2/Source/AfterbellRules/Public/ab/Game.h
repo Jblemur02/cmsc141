@@ -32,7 +32,9 @@ struct Pad
 };
 
 enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open, Hail, Loot, Study, Greet,
-	Lift, Place, Decide, Sit };               // a thing for both hands, where it belongs, one side of a choice, and waiting
+	Lift, Place, Decide, Sit,                // a thing for both hands, where it belongs, one side of a choice, and waiting
+	Touch,                                   // a lamp of a trial
+	Arm };                                   // the weapon of an outpost, out of its rack
 struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
 
 enum class Phase : uint8_t { Title, Intro, Play, Dead };
@@ -73,9 +75,12 @@ struct Stall
 {
 	std::string id, who, place;          // place: the outpost, or nothing on the road
 	Region region = Region::Crownreach;
-	int camp = -1, party = -1;
+	int camp = -1, party = -1, town = -1; // an outpost, a group on the road, or somebody of the towns by the number of the thing
+	std::string thing;                   // the resident behind it. The goods of the story go by this name
 	bool Open() const { return !id.empty(); }
-	int Key() const { return camp >= 0 ? -2 - camp : party; }
+	/** Three finds and a piece of work lie on a cloth. People of the towns sell what they have by the piece. */
+	bool Cloth() const { return camp >= 0 || party >= 0; }
+	int Key() const { return camp >= 0 ? -2 - camp : town >= 0 ? -1000 - town : party; }
 };
 /** A price after what makes this trader cheaper or dearer. */
 inline int Asked(int full, float rate) { return std::max(1, static_cast<int>(static_cast<float>(full) * rate + 0.5f)); }
@@ -110,7 +115,12 @@ AFTERBELLRULES_API const char* OmenText(Omen o);
 struct Herald { Omen what = Omen::Bell; Vec3 at; float metres = 0.f, t = 0.f; };
 struct Print { Vec3 pos; float yaw = 0.f, wear = 0.f; int kind = 0; };   // kind 0 foot, 1 hoof, 2 paw, 3 wheel. wear 0 fresh, 1 gone
 struct Hearsay { Vec3 pos; float left = 0.f; std::string what; int party = -1; };
-struct Bargain { std::string text; int price = 0; bool can = true; };
+struct Bargain { std::string text; int price = 0; bool can = true; std::string ware; };
+/** The matchlock that hangs in the armory of two fortresses, or nothing. */
+AFTERBELLRULES_API Weapon HungAt(const std::string& post);
+/** What is known of the way to a weapon: nobody has put it anywhere yet, a rumour, the exact place, it is earned and waits, or it is his. */
+enum class Sighting : uint8_t { Open, Rumour, Known, Waits, Held };
+struct Origin { Sighting trace = Sighting::Open; std::string text; bool placed = false; Vec3 at; };
 /** Where a resident is while he is not on his usual walk. */
 struct Folk
 {
@@ -155,6 +165,19 @@ struct Trial
 	Ammo lent = Ammo::None;              // rounds for whoever came without, and how many she had
 	int had = 0;
 	int field = 0;                   // one more than the element of a field trial
+	// The courses of the weapons that are found by a trial. GameSources.cpp.
+	std::string source;                  // the quest it belongs to
+	Weapon loan = Weapon::Count;         // lent for the course, and never his
+	std::vector<char> down;              // marks that are hit
+	struct Flight { int id = 0; Vec3 pos, vel; bool told = false; };
+	std::vector<Flight> flights;         // his shots, as they were a frame ago
+	int misses = 0;
+	std::vector<std::vector<Foe>> waves; // instead of those of the region
+	std::vector<int> tune;               // lamps, in the order they lit up
+	size_t shown = 0, played = 0;        // how many of them he has seen, and how many he has lit himself
+	float beat = 0.f;                    // seconds left of the one that is lit, and of the dark after it
+	int glow = -1;                       // the lamp that is lit now
+	Rng roll;
 	bool On() const { return !id.empty(); }
 };
 
@@ -198,7 +221,7 @@ public:
 	std::vector<StepEvent> steps;        // traversal events of this frame
 	Prompt prompt;
 	std::string atShrine;                // set when a rest opens the shrine menu, cleared by the interface
-	std::string atStall;                 // the same for somebody who sells arrows and shot
+	std::string atStall;                 // the same for somebody of the towns who sells something
 	bool choosing = false;               // the Ferryman's question is open
 	/** "Not yet." He asks again when Ren turns to him, or comes back. */
 	void Later() { choosing = false; declined = true; }
@@ -207,9 +230,11 @@ public:
 	Doubt asking;
 	/** What he says to that. No leaves everything as it is. */
 	void Answer(bool yes);
-	std::string stall;                   // whose goods he is looking at
-	std::vector<StallGood> Goods() const { return stall.empty() ? std::vector<StallGood>() : quests.Stock(stall); }
-	bool BuyGood(size_t i);
+	/** Where a weapon comes from: a rumour first, the place once he has met it, and whether it waits for him. */
+	Origin OriginOf(Weapon w) const;
+	/** Everything that is earned and not in his hands. A shrine has all of it. What still stands in the rack of a free outpost is only sent for when he asks. */
+	std::vector<Weapon> Owing() const;
+	bool Claim(Weapon w);
 	bool placed = false;                 // the rules moved the hero, so the host must follow stride.pos
 	bool wantSave = false;
 	uint32_t worldStamp = 1;             // grows whenever world layers change
@@ -231,6 +256,12 @@ public:
 	bool Release(int carrier);
 	bool tideHigh = false;
 	float tideLeft = 100.f;
+	/** The weapon source whose course is being run. */
+	const SourceDef* Course() const { for (const SourceDef& s : quests.sources) { if (!trial.source.empty() && s.id == trial.source) { return &s; } } return nullptr; }
+	/** What the clock of a trial says under it. */
+	std::string TrialLine() const;
+	/** Which way the wind of a course blows now: 1 to the right as seen from the mark, -1 to the left. */
+	float CourseWay() const;
 	std::vector<Vec3> prints;            // visible tracks to a bounty
 	std::vector<int> revealed;           // healing supplies shown by Scavenger
 	bool hinting = true;
@@ -286,13 +317,17 @@ public:
 	const Outpost* TraderHere() const;
 	Stall StallOf(const Outpost& o) const;
 	Stall StallOf(int party) const;
+	/** Of whoever this is: the trader of a free outpost, or somebody of the towns. */
+	Stall StallOf(const Thing& t) const;
 	/** Whoever she trades with: the merchant she stopped on the road, or else the trader beside her. Closed when there is nobody. */
 	Stall StallHere() const;
 	std::string atTrader;                // the stall that a talk has opened. The interface shows it, LeaveStall closes it
 	void LeaveStall();
 	/** What a silver costs here: less for every free outpost of the region, for a rescue, and after a good word. */
 	float Rate(const Stall& s) const;
-	/** Finds on the cloth, goods beside it, and one piece of work. The same three at every stall. */
+	/** What a stall can have besides finds: herbs, salvage, ingot, stones, or a weapon by its id. */
+	static bool Known(const std::string& ware);
+	/** Finds on the cloth, goods beside it, and one piece of work. The same three at every trader and every merchant. */
 	std::vector<Ware> Wares(const Stall& s) const;
 	std::vector<Ware> Wares(const Outpost& o) const { return Wares(StallOf(o)); }
 	bool Buy(const Stall& s, int ware);
@@ -313,8 +348,10 @@ public:
 	/** Where a find came from, in words. */
 	std::string Whence(const Find& f) const;
 
-	/** Somebody who sells what flies: smiths, the four stalls of the errands, and every trader and merchant beside his cloth. */
+	/** Somebody who sells anything at all. There is one page for all of them. */
 	bool Sells(const Thing& t) const;
+	/** Somebody who sells what flies: smiths, the four stalls of the errands, and every trader and merchant beside his cloth. */
+	bool Supplies(const Stall& s) const;
 	/** One bundle, or as much of it as still fits. The price shrinks with it. */
 	int Bundle(Ammo a) const { return std::min(GetAmmo(a).lot, duel.Room(a) - prog.quiver.Of(a)); }
 	/** With a trader or a merchant, whatever makes his other goods cheaper or dearer counts here as well. */
@@ -324,6 +361,7 @@ public:
 	/** The gunsmith has one more Gate Musket on the wall. */
 	bool MusketForSale() const { return atStall == "gunsmith" && !prog.Owns(Weapon::GateMusket); }
 	bool BuyMusket();
+	int MusketPrice() const { return Asked(kMusketPrice, Rate(StallHere())); }
 	/** She owns something that uses it. */
 	bool Uses(Ammo a) const;
 
@@ -488,6 +526,15 @@ private:
 	void Rest(const Thing& t);
 	void Trials(float dt);
 	void StartTrial(const Thing& t);
+	bool StartCourse(const Thing& t);
+	/** 1 won, -1 lost, 0 still on. `why` says what went wrong. */
+	int CourseTick(float dt, std::string& why);
+	void CoursePrompt();
+	void CourseTouch(int lamp);
+	void CourseWind(float dt);
+	/** Says what a bounty has up his sleeve when the fight begins. */
+	void Twists();
+	std::set<std::string> twisted;
 	void Board(const Thing& t);
 	void Tracks(float dt);
 	void Weather(float dt);
@@ -537,6 +584,7 @@ private:
 	void Grip(const Pad& pad, HeroInput& hi);
 	void Provision(const Thing& shrine);
 	void Hand(Weapon w, int rounds, const char* from);
+	void Pay();
 	void Gifts();
 	void Claims();
 	void TakeBack();

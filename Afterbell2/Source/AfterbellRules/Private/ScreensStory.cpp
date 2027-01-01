@@ -1,15 +1,15 @@
 #include "ab/Screens.h"
 #include "ScreenInk.h"
 #include <cstdio>
+#include <algorithm>
 
-// Pages about the story: the Ferryman's offer, a decision that cannot be taken back, a stall, and the journal.
+// Pages about the story: the Ferryman's offer, a decision that cannot be taken back, and the journal.
 namespace ab
 {
 void Screens::ChoicePage(Game& g)
 {
 	canvas.Box(0.f, 0.f, w, 1080.f, kNight.Dim(0.86f));
 	if (!g.asking.choice.empty()) { DoubtPage(g); }
-	else if (!g.stall.empty()) { StallPage(g); }
 	else if (g.choosing) { OfferPage(g); }
 	else { Home(Page::None); wants.push_back({Want::Unpause, 0}); }
 }
@@ -64,24 +64,6 @@ void Screens::DoubtPage(Game& g)
 	if (Button(1, w * 0.5f - bw * 0.5f, 800.f, bw, 66.f, c->side[side].act)) { Leave(true); }
 }
 
-/** What a stall has on its cloth. Gear has a page of its own at the smiths. */
-void Screens::StallPage(Game& g)
-{
-	const Thing* t = g.world->FindThing(g.stall);
-	const std::vector<StallGood> goods = g.Goods();
-	const auto Leave = [&] { g.stall.clear(); Home(Page::None); wants.push_back({Want::Unpause, 0}); };
-	if (!t || goods.empty()) { Leave(); return; }
-	const float pw = std::min(1000.f, w - 160.f), x = w * 0.5f - pw * 0.5f;
-	canvas.Text(w * 0.5f, 110.f, 54.f, g.quests.Name(*t), kPaper, Align::Centre, Face::Title);
-	canvas.Text(w * 0.5f, 190.f, 28.f, std::to_string(g.prog.wardrobe.silver) + " silver", kBronze, Align::Centre);
-	for (size_t i = 0; i < goods.size() && i < 8; ++i)
-	{
-		const bool dear = g.prog.wardrobe.silver < goods[i].price;
-		if (Button(10 + static_cast<int>(i), x, 270.f + 72.f * static_cast<float>(i), pw, 62.f, goods[i].name, std::to_string(goods[i].price) + " silver", false, dear)) { g.BuyGood(i); }
-	}
-	if (Button(1, w * 0.5f - 200.f, 884.f, 400.f, 58.f, "Leave") || back) { Leave(); }
-}
-
 // --- Journal --------------------------------------------------------------------------------------------------------
 
 /** What there is to say about a quest, from its first chapter to what changed, without the first `skip` things that are behind him. Returns the height, and only draws when asked to. */
@@ -133,53 +115,78 @@ void Screens::JournalPage(Game& g)
 	Back0();
 	if (Tabs()) { return; }
 
-	// The main story first, then the land he is in, then the others in their order. What is open stands above, what is done is folded away.
+	// The main story first, then the land he is in, then the others in their order. Or one kind after the other: stories, notices, commissions, boxes, marks, trials.
+	// Every group folds, and inside it what is done has a fold of its own. With a full journal only what matters here and now stands open.
 	enum class Kind { Head, Quest, Part, Fold };
-	struct Row { Kind kind; const QuestDef* quest; int region; int count; };
+	struct Row { Kind kind; const QuestDef* quest; int fold; int open, done; };
+	constexpr int kStories = 16, kGroups = 23;
+	static const char* const sorts[kGroups - kStories] = {"Stories of the regions", "Side stories", "Notices", "Commissions", "Hidden things", "Marksmen", "Trials"};
+	static const char* const tags[kGroups - kStories] = {"Story", "", "Notice", "Commission", "Hidden", "Marksman", "Trial"};
+	const auto Sort = [&](const QuestDef& d)
+	{
+		const SourceDef* from = g.quests.SourceOf(d.id);
+		if (!from) { return kStories + (d.kind == QuestKind::Deed ? 0 : 1); }
+		return kStories + (from->kind == Found::Hunt ? 2 : from->kind == Found::Commission ? 3 : from->kind == Found::Cache ? 4 : from->kind == Found::Marksman ? 5 : 6);
+	};
+	std::vector<std::vector<const QuestDef*>> open(kGroups), done(kGroups);
+	int much = 0;
+	int tracked = -1;
+	for (const QuestDef& d : g.quests.defs)
+	{
+		if (!g.quests.State(d.id)) { continue; }
+		const bool over = g.quests.Done(d.id);
+		if (!d.part.empty() && !over) { continue; }
+		const int fold = d.kind == QuestKind::Main ? 0 : byKind ? Sort(d) : 1 + static_cast<int>(d.region);
+		(over ? done : open)[static_cast<size_t>(fold)].push_back(&d);
+		much += over ? 0 : 1;
+		if (d.id == g.prog.tracked) { tracked = fold; }
+	}
+	const int here = 1 + static_cast<int>(World::RegionAt(g.stride.pos));
+	const int led = tracked > 0 ? tracked : here;    // with a full book only one land besides the main story: the one he follows something in, or else the one he is in
+	const auto IsOpen = [&](int fold) { const bool first = much <= 24 || fold == 0 || fold == led; return first != (((folds >> fold) & 1u) != 0u); };
 	std::vector<Row> rows;
-	const auto Known = [&](const QuestDef& d) { return g.quests.State(d.id) != nullptr; };
-	const auto Put = [&](const QuestDef& d)
+	const auto Group = [&](int fold)
 	{
-		rows.push_back({Kind::Quest, &d, 0, 0});
-		for (const QuestDef& p : g.quests.defs) { if (p.part == d.id && g.quests.Active(p.id)) { rows.push_back({Kind::Part, &p, 0, 0}); } }
-	};
-	const auto Group = [&](int region, bool main)
-	{
-		std::vector<const QuestDef*> open, done;
-		for (const QuestDef& d : g.quests.defs)
+		std::vector<const QuestDef*>& now = open[static_cast<size_t>(fold)];
+		const std::vector<const QuestDef*>& over = done[static_cast<size_t>(fold)];
+		if (now.empty() && over.empty()) { return; }
+		std::stable_sort(now.begin(), now.end(), [&](const QuestDef* x, const QuestDef* y) { return byKind ? x->region < y->region : Sort(*x) < Sort(*y); });
+		rows.push_back({Kind::Head, nullptr, fold, static_cast<int>(now.size()), static_cast<int>(over.size())});
+		if (!IsOpen(fold)) { return; }
+		for (const QuestDef* d : now)
 		{
-			if ((d.kind == QuestKind::Main) != main || (!main && static_cast<int>(d.region) != region) || !Known(d)) { continue; }
-			if (!d.part.empty() && !g.quests.Done(d.id)) { continue; }
-			(g.quests.Done(d.id) ? done : open).push_back(&d);
+			rows.push_back({Kind::Quest, d, fold, 0, 0});
+			for (const QuestDef& part : g.quests.defs) { if (part.part == d->id && g.quests.Active(part.id)) { rows.push_back({Kind::Part, &part, fold, 0, 0}); } }
 		}
-		if (open.empty() && done.empty()) { return; }
-		rows.push_back({Kind::Head, nullptr, main ? -1 : region, static_cast<int>(open.size())});
-		for (const QuestDef* d : open) { Put(*d); }
-		if (done.empty()) { return; }
-		const int bit = main ? kRegions : region;
-		rows.push_back({Kind::Fold, nullptr, bit, static_cast<int>(done.size())});
-		if ((unfolded >> bit) & 1u) { for (const QuestDef* d : done) { rows.push_back({Kind::Quest, d, 0, 0}); } }
+		if (over.empty()) { return; }
+		rows.push_back({Kind::Fold, nullptr, fold, 0, static_cast<int>(over.size())});
+		if ((folds >> (32 + fold)) & 1u) { for (const QuestDef* d : over) { rows.push_back({Kind::Quest, d, fold, 0, 0}); } }
 	};
-	const int here = static_cast<int>(World::RegionAt(g.stride.pos));
-	Group(0, true);
-	Group(here, false);
-	for (int r = 0; r < kRegions; ++r) { if (r != here) { Group(r, false); } }
+	Group(0);
+	if (!byKind) { Group(here); }
+	for (int i = 1; i < kGroups; ++i) { if (byKind || i != here) { Group(i); } }
 	if (rows.empty()) { canvas.Text(90.f, 150.f, 27.f, "No quests yet.", kDim); return; }
 
 	const int n = static_cast<int>(rows.size());
-	const auto Tall = [&](int i) { return rows[static_cast<size_t>(i)].kind == Kind::Head ? 50.f : rows[static_cast<size_t>(i)].kind == Kind::Fold ? 50.f : 58.f; };
-	const auto Next = [&](int from, int step) { int i = from + step; while (i >= 0 && i < n && rows[static_cast<size_t>(i)].kind == Kind::Head) { i += step; } return i >= 0 && i < n ? i : from; };
+	const auto Tall = [&](int i) { return rows[static_cast<size_t>(i)].kind == Kind::Head || rows[static_cast<size_t>(i)].kind == Kind::Fold ? 50.f : 58.f; };
+	if (focus < 0)
+	{
+		// The page opens at what he follows, or else at the first quest there is.
+		pick = -1;
+		for (int i = 0; i < n; ++i) { const Row& r = rows[static_cast<size_t>(i)]; if (r.quest && (r.quest->id == g.prog.tracked || pick < 0)) { pick = i; } }
+		pick = std::max(pick, 0); focus = 100 + pick;
+	}
 	pick = std::clamp(pick, 0, n - 1);
-	if (rows[static_cast<size_t>(pick)].kind == Kind::Head) { pick = Next(pick, 1); }
-	if (in->wheel != 0.f) { pick = Next(pick, in->wheel > 0.f ? -1 : 1); focus = 100 + pick; }
+	if (in->wheel != 0.f) { pick = std::clamp(pick + (in->wheel > 0.f ? -1 : 1), 0, n - 1); focus = 100 + pick; }
 	// The rows above and below the one in hand are always in sight, so that the keys can get there.
-	const float top = 130.f, foot = 990.f;
+	const float top = 164.f, foot = 990.f;
 	const auto Reaches = [&](int from, int to) { float y = top; for (int i = from; i <= to; ++i) { y += Tall(i); } return y <= foot; };
-	const int above = std::max(0, Next(pick, -1) - 1), below = Next(pick, 1);
-	scroll = std::clamp(scroll, 0, std::min(above, n - 1));
+	const int above = std::max(0, pick - 1), below = std::min(n - 1, pick + 1);
+	scroll = std::clamp(scroll, 0, above);
 	while (scroll < above && !Reaches(scroll, below)) { ++scroll; }
 	while (scroll > 0 && Reaches(scroll - 1, n - 1)) { --scroll; }
 	const float lw = std::min(640.f, w * 0.38f);
+	const auto Named = [&](int fold) { return std::string(fold == 0 ? "The Last Ferry" : fold < kStories ? GetRegion(static_cast<Region>(fold - 1)).name : sorts[fold - kStories]); };
 	float y = top;
 	for (int i = scroll; i < n && y + Tall(i) <= foot; ++i)
 	{
@@ -187,38 +194,44 @@ void Screens::JournalPage(Game& g)
 		const float h = Tall(i);
 		if (r.kind == Kind::Head)
 		{
-			canvas.Text(90.f, y + 12.f, 23.f, r.region < 0 ? "The Last Ferry" : GetRegion(static_cast<Region>(r.region)).name, kBronze, Align::Left, Face::Bold);
-			if (r.count) { canvas.Text(90.f + lw, y + 12.f, 22.f, std::to_string(r.count) + " open", kFaint, Align::Right); }
+			std::string count = r.open ? std::to_string(r.open) + " open" : std::string();
+			if (r.done) { count += (count.empty() ? "" : ", ") + std::to_string(r.done) + " done"; }
+			if (Button(100 + i, 90.f, y, lw, h - 8.f, Named(r.fold), count, IsOpen(r.fold))) { folds ^= 1ull << r.fold; pick = i; return; }
 		}
 		else if (r.kind == Kind::Fold)
 		{
-			const bool open = ((unfolded >> r.region) & 1u) != 0u;
-			char label[48]; std::snprintf(label, sizeof(label), open ? "Hide what is done" : "%d done", r.count);
-			if (Button(100 + i, 114.f, y, lw - 24.f, h - 8.f, label, open ? "" : "Show", pick == i)) { unfolded ^= 1u << r.region; pick = i; return; }
-			if (focus == 100 + i) { pick = i; }
+			const bool shown = ((folds >> (32 + r.fold)) & 1u) != 0u;
+			if (Button(100 + i, 114.f, y, lw - 24.f, h - 8.f, shown ? "Hide what is done" : std::to_string(r.done) + " done", shown ? "" : "Show", pick == i)) { folds ^= 1ull << (32 + r.fold); pick = i; return; }
 		}
 		else
 		{
 			const QuestDef& d = *r.quest;
-			const float in_ = r.kind == Kind::Part ? 34.f : 0.f;
+			const float in_ = r.kind == Kind::Part ? 58.f : 24.f;
 			int now = 0, of = 0;
 			g.quests.Chapter(d.id, now, of);
-			const std::string side = g.quests.Done(d.id) ? "Done" : g.prog.tracked == d.id ? "Tracked" : of > 1 ? std::to_string(now) + " of " + std::to_string(of) : std::string();
+			const std::string side = g.quests.Done(d.id) ? "Done" : g.prog.tracked == d.id ? "Tracked" : of > 1 ? std::to_string(now) + " of " + std::to_string(of) : byKind && r.fold ? std::string(GetRegion(d.region).name) : r.fold ? std::string(tags[Sort(d) - kStories]) : std::string();
 			if (Button(100 + i, 90.f + in_, y, lw - in_, h - 6.f, d.name, side, pick == i)) { pick = i; }
-			if (focus == 100 + i) { pick = i; }
 		}
+		if (focus == 100 + i) { pick = i; }
 		y += h;
 	}
+	if (Button(22, 90.f, 106.f, lw, 46.f, byKind ? "Sort by region" : "Sort by kind", std::to_string(much) + " open")) { byKind = !byKind; Fresh(); return; }
 	const Row& at = rows[static_cast<size_t>(pick)];
 	const float x = 90.f + lw + 40.f, pw = w - x - 90.f;
 	Panel(x, 130.f, pw, 860.f, 0.75f);
-	if (at.kind != Kind::Quest && at.kind != Kind::Part) { canvas.Para(x + 40.f, 166.f, pw - 80.f, 26.f, "What you have done here, and what came of it.", kDim); return; }
+	if (at.kind != Kind::Quest && at.kind != Kind::Part)
+	{
+		const float under = 166.f + canvas.Para(x + 40.f, 156.f, pw - 80.f, 40.f, Named(at.fold), kPaper, Face::Title);
+		canvas.Para(x + 40.f, under, pw - 80.f, 26.f, at.kind == Kind::Head ? IsOpen(at.fold) ? "Choose it to fold it away." : "Choose it to see what is in it." : "What you have done here, and what came of it.", kDim);
+		return;
+	}
 	const QuestDef& d = *at.quest;
 	const Thing* giver = d.giver.empty() ? nullptr : g.world->FindThing(d.giver);
+	if (giver && giver->kind != ThingKind::Resident) { giver = nullptr; }
 	float ty = 156.f;
 	ty += canvas.Para(x + 40.f, ty, pw - 80.f, 40.f, d.name, kPaper, Face::Title) + 4.f;
-	const char* const kinds[] = {"Main story", "Story of the region", "Side story"};
-	ty += canvas.Para(x + 40.f, ty, pw - 80.f, 23.f, std::string(kinds[static_cast<int>(d.kind)]) + ", " + GetRegion(d.region).name + (giver ? ". From " + g.quests.Name(*giver) : std::string()), kBronze) + 14.f;
+	static const char* const kinds[kGroups - kStories] = {"Story of the region", "Side story", "Notice", "Commission", "Something hidden", "Marksman's course", "Trial"};
+	ty += canvas.Para(x + 40.f, ty, pw - 80.f, 23.f, std::string(d.kind == QuestKind::Main ? "Main story" : kinds[Sort(d) - kStories]) + ", " + GetRegion(d.region).name + (giver ? ". From " + g.quests.Name(*giver) : std::string()) + (d.gift != Weapon::Count ? std::string(". It pays with ") + GetWeapon(d.gift).name : std::string()), kBronze) + 14.f;
 	// When it is too long for the page, what is furthest behind goes first.
 	const float room = (g.quests.Done(d.id) ? 975.f : 895.f) - ty;
 	int skip = 0; while (skip < 24 && QuestText(g, d, x + 40.f, ty, pw - 80.f, skip, false) > room) { ++skip; }

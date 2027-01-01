@@ -218,7 +218,7 @@ void World::BuildOutposts()
 		s.Man(Foe::Halberdier, Role::Captain, s.At(-26.f, 5.f), 90.f, {s.At(-26.f, 3.f), s.At(-3.f, 5.f), s.At(-3.f, 15.f), s.At(-24.f, 13.f)});
 
 		s.Folk("trader", "Quay trader", s.At(1.f, -5.6f), 0.f, 2, "The quay is ours again. Lamp oil, dried fish, news. The news is the cheap part.");
-		s.Folk("ferrier", "Dockhand Bo", s.At(-1.f, 12.f), 90.f, 4, "Boats before noon, no questions after. Take the one with the green lantern if you are in a hurry.");
+		s.Folk("ferrier", "Dockhand Kees", s.At(-1.f, 12.f), 90.f, 4, "Boats before noon, no questions after. Take the one with the green lantern if you are in a hurry.");
 		s.Folk("smith", "Smith Anwei", s.At(-34.f, -5.f), 0.f, 1, "They left their whetstones. I left them an invoice. Bring me salvage and I will put it to use.");
 		s.Done();
 	}

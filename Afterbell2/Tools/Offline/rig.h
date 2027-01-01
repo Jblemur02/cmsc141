@@ -201,6 +201,12 @@ struct Rig
 				Teleport(spot);
 			}
 			for (int n = 0; n < 20; ++n) { Tick(); }
+			// Something else may stand between him and it, or lie beside it. Then he goes round, as anybody would, and close up to it.
+			for (int n = 0; n < 12 && !walkThere && !g.duel.InFight() && (g.prompt.verb != v || g.prompt.thing != i) && g.prompt.verb != Verb::None; ++n)
+			{
+				const Vec3 q = at + YawDir(60.f * static_cast<float>(n) + 40.f) * (n < 6 ? 130.f : 45.f); const float z = world.Ground(q + Vec3(0.f, 0.f, 110.f), 260.f);
+				if (z > -1e8f && world.Free({q.x, q.y, z + 14.f}, 32.f, 164.f)) { Teleport({q.x, q.y, z}); for (int m = 0; m < 6; ++m) { Tick(); } }
+			}
 			if (Press(v)) { return true; }
 			// Somebody with a sling on a roof is out of this bot's reach for good. The visit is not about him.
 			if (!Clear(120.f)) { g.duel.ClearFoes(ab::Duel::kEveryone); }

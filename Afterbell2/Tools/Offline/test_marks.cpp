@@ -390,9 +390,12 @@ void Errands()
 	int guns = 0; for (const Fighter& f : r.d.foes) { guns += f.kind == Foe::Musketeer && f.Alive() ? 1 : 0; }
 	CHECKM(guns == 2, "%d musketeers", guns);
 	CHECK(r.Clear(300.f)); r.For(1.f); Finished(r, "dry-powder");
-	CHECKM(g.prog.Owns(Weapon::RoadCarbine) && r.Of(Ammo::Shot) == 10, "%d rounds", r.Of(Ammo::Shot));
-	CHECK(Reload(r) && g.prog.Owns(Weapon::RoadCarbine));
+	// The Road Carbine itself hangs under a cart in the Ochre Expanse, and test_south fetches it there. She pays in shot.
+	CHECKM(!g.prog.Owns(Weapon::RoadCarbine) && r.Of(Ammo::Shot) == 10, "%d rounds", r.Of(Ammo::Shot));
+	CHECK(Reload(r) && g.quests.Done("dry-powder") && r.Of(Ammo::Shot) == 10);
 
+	// Her errand about the kites comes before the shop. It is played in test_homeb.
+	r.Touch("gunsmith", Verb::Talk); r.Tick(); r.Touch("gunsmith", Verb::Talk); r.Tick();
 	// What she sells: shot by the lot, and one Gate Musket. Prices are asked for what still fits.
 	CHECK(Stall("gunsmith"));
 	g.prog.wardrobe.silver = 5;
@@ -406,7 +409,9 @@ void Errands()
 	g.atStall.clear();
 	CHECK(!g.Buy(Ammo::Arrow));
 	// Smiths and freed traders sell too, other people do not.
-	CHECK(Stall("smith-oru")); CHECK(!Stall("asha"));
+	// The first time the smith has something to say about nails, and after that he sells.
+	CHECK(!Stall("smith-oru")); for (int k = 0; k < 4 && g.atStall.empty(); ++k) { r.Touch("smith-oru", Verb::Talk); r.Tick(); }
+	CHECKM(g.atStall == "smith-oru" && g.quests.State("ten-nails"), "stall '%s', prompt '%s', nails %d", g.atStall.c_str(), g.prompt.text.c_str(), g.quests.State("ten-nails") != nullptr); CHECK(!Stall("asha"));
 	// A shrine gives no shot.
 	r.d.quiver->Of(Ammo::Shot) = 0; r.d.quiver->Of(Ammo::Bolt) = 0;
 	r.Clear(60.f); CHECK(r.Touch("shrine-crownreach", Verb::Rest)); g.atShrine.clear();
@@ -615,7 +620,8 @@ void Volley()
 		m = r.d.Find(id); m->aware = true; m->maxHp = m->hp = 4000.f;
 		for (float turn = 0.f; turn < 360.f; turn += 20.f)
 		{
-			const Vec3 to = m->pos + YawDir(m->yaw + turn) * 900.f;
+			// Closer than ten meters the ball is there before he has left its way, so he stands at twelve.
+			const Vec3 to = m->pos + YawDir(m->yaw + turn) * 1200.f;
 			const float z = r.world.Ground(to + Vec3(0.f, 0.f, 200.f), 400.f);
 			if (z < -1e8f || !r.world.Free({to.x, to.y, z + 20.f}, 40.f, 160.f)) { continue; }
 			r.Warp(to, m->yaw + turn + 180.f);

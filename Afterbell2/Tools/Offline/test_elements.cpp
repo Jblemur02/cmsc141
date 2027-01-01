@@ -470,7 +470,7 @@ static void Forms()
 	{
 		Bench b; Init(b); b.d.hero.elementOther[1] = true; Cast(b, Element::Fire, true); CHECK(Props(b, PropKind::Embers) == 6);
 		const int id = b.d.AddFoe(Foe::Watchman, {500.f, 0.f, 0.f}, 180.f, -1); b.Run(0.1f); CHECK(Foe_(b, id).burn > 1.f);
-		b.d.hero.act = Act::Free; Cast(b, Element::Water); b.Run(0.8f); CHECKM(Props(b, PropKind::Embers) == 2, "the wave ends at six metres and leaves %d embers", Props(b, PropKind::Embers));
+		b.d.hero.act = Act::Free; Cast(b, Element::Water); b.Run(0.8f); CHECKM(Props(b, PropKind::Embers) == 2, "the wave ends at six meters and leaves %d embers", Props(b, PropKind::Embers));
 	}
 	{
 		Bench b; Init(b); b.d.hero.elementOther[2] = true; Cast(b, Element::Frost, true); CHECK(Props(b, PropKind::Rampart) == 1);
@@ -662,7 +662,7 @@ static void Plain()
 		CHECKM(o[4].wet > 3.f && o[3].wet <= 0.f, "water left it %.1f s wet", D(o[4].wet));
 		CHECKM(o[5].guard > o[3].guard * 1.25f && o[3].guard > 0.f, "%.0f guard under stone, %.0f plain", D(o[5].guard), D(o[3].guard));
 		CHECKM(o[7].reveal > 8.f && o[3].reveal < 5.f, "shown for %.1f s, plain %.1f", D(o[7].reveal), D(o[3].reveal));
-		CHECKM(o[4].wetBeside > 4.f && o[3].wetBeside <= 0.f, "the splash left its neighbour %.1f s wet", D(o[4].wetBeside));
+		CHECKM(o[4].wetBeside > 4.f && o[3].wetBeside <= 0.f, "the splash left its neighbor %.1f s wet", D(o[4].wetBeside));
 		CHECKM(o[5].beside > o[3].beside + 15.f, "the quake took %.0f guard beside it, a plain cut %.0f", D(o[5].beside), D(o[3].beside));
 		CHECK(o[7].stopped && !o[3].stopped);
 	}

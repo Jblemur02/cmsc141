@@ -24,7 +24,7 @@ constexpr float kLag = 540.f, kLed = 215.f; // a cart rolls this far behind the 
 struct Named { const char* name; const char* note; const char* marks; const char* tracks; };
 /** One for each region, in the order of the regions. */
 const Named kNamed[] = {
-	{"Halmar the Toll-Taker", "He counts travellers. If you hear a coin fall on the stones, walk the other way. The last three did not.", "A tally cut into the bark. Forty-one strokes, the newest still wet.", "Three men, one of them heavy. They walk the same round again and again."},
+	{"Halmar the Toll-Taker", "He counts travelers. If you hear a coin fall on the stones, walk the other way. The last three did not.", "A tally cut into the bark. Forty-one strokes, the newest still wet.", "Three men, one of them heavy. They walk the same round again and again."},
 	{"Greyjaw", "Greyjaw took two dogs and a mule this week. It goes round its hill at dusk, always the same way.", "Claw marks, higher than a man can reach.", "One print as wide as two hands, and smaller ones beside it."},
 	{"Old Barnacle", "Do not buy from the big man with the shield. He keeps what he finds in the pockets.", "Shells pressed into the mud in a ring. Somebody's idea of a border.", "Deep heels. He carries iron and does not hurry."},
 	{"Soot Anselm", "Anselm was a stoker. He still looks for warm things.", "Black hands on the stone, a row of them, leading away from the road.", "Ash in every footprint."},
@@ -56,7 +56,8 @@ const char* Heading(const Vec3& d)
 
 const char* OmenText(Omen o) { return o < Omen::Count ? kOmens[static_cast<int>(o)] : ""; }
 
-const char* Game::HunterName(Region r) const { return kNamed[static_cast<size_t>(r) % kNames].name; }
+const char* HunterOf(Region r) { return kNamed[static_cast<size_t>(r) % kNames].name; }
+const char* Game::HunterName(Region r) const { return HunterOf(r); }
 bool Game::HunterAlive(Region r) const { return !prog.hunted.count(std::string(GetRegion(r).id) + "-hunter"); }
 bool Game::ClueShown(const Traffic::Clue& c) const { return HunterAlive(c.region) && !prog.hunted.count(c.id); }
 bool Game::Owes(int party) const { return (roads.parties[static_cast<size_t>(party)].told & kThanks) != 0u; }
@@ -242,7 +243,7 @@ bool Game::MayShow(const Party& p, const Vec3& at, bool foes) const
 		Vec3 q = Station(p, m, k++, mid, dir * static_cast<float>(p.way));
 		if (!Firm(q, 32.f)) { q = mid; }
 		const float far = Dist2D(q, stride.pos);
-		if (far < kNear || (far < kPlain && InSight(q))) { return false; }
+		if (far < kNear || (far < kPlain && InSight(q)) || (far < kBack && std::fabs(Wrap180(DirYaw(q - stride.pos) - lens.yaw)) > 90.f)) { return false; }
 	}
 	if (Wheeled(p) && d < kPlain && InSight(roads.Spot(p, p.at - static_cast<float>(p.way) * (kLag + 160.f)))) { return false; }
 	return d > kPlain || !InSight(at);
@@ -411,6 +412,7 @@ void Game::March(size_t i, float dt)
 		Say(NoteKind::Title, HunterName(p.region), "Dead. The land is a little wider now.");
 		Say(NoteKind::Reward, "A hunter's hoard", piece + "320 silver, " + std::to_string(scrap) + " salvage, " + (piece.empty() ? "4" : "2") + " ingots.");
 		GiveXp(400, "");
+		quests.Tidy();
 		wantSave = true;
 	}
 	if (foes > 0 && up == 0 && p.duty != Duty::Gone && p.alarm <= 0.f)
@@ -501,7 +503,7 @@ void Game::Settle(size_t i)
 		for (int k = 1; k <= 3; ++k)
 		{
 			if (!prog.rescued.insert(TravellerId(p.region, k)).second) { continue; }
-			GiveXp(150, "A traveller is safe");
+			GiveXp(150, "A traveler is safe");
 			duel.Thanks();
 			if (book.Has(Ability::Kindling)) { ++duel.hero.heals; Say(NoteKind::Toast, "Kindling", "One healing charge returned."); }
 			break;

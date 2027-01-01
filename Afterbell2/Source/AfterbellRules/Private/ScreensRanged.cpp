@@ -209,39 +209,27 @@ float Screens::RangedLines(const Game& g, Weapon wp, float x, float y, float tw)
 	return y - y0;
 }
 
-/** Arrows by the bundle. */
-void Screens::SupplyPage(Game& g)
+/** Arrows by the bundle, at whoever sells them. Returns where the next line would be. */
+float Screens::Shelf(Game& g, float y)
 {
-	// Either somebody who has only this, or the chest beside a trader's cloth, and then the way out leads back to the cloth.
-	const Thing* t = g.atStall.empty() ? nullptr : g.world->FindThing(g.atStall);
-	const Stall cloth = g.atStall.empty() ? g.StallHere() : Stall();
-	const auto Leave = [&] { back = false; if (cloth.Open()) { Back(); return; } talk = {}; g.atStall.clear(); Home(Page::None); wants.push_back({Want::Unpause, 0}); };
-	if (!t && !cloth.Open()) { Leave(); return; }
-	canvas.Box(0.f, 0.f, w, 1080.f, kNight.Dim(0.45f)); canvas.Fade(0.f, 0.f, w * 0.85f, 1080.f, kNight.Dim(0.9f), kNight.Dim(0.f), true);
-	canvas.Text(120.f, 100.f, 58.f, t ? t->name : cloth.who, kPaper, Align::Left, Face::Title);
-	canvas.Para(122.f, 176.f, 760.f, 24.f, talk.b.empty() || cloth.Open() ? "Arrows, bolts and shot. Silver only." : talk.b, kDim);
 	const int silver = g.prog.wardrobe.silver;
-	canvas.Text(120.f, 262.f, 27.f, Num(silver) + " silver", kBronze, Align::Left, Face::Bold);
-	float y = 312.f;
 	for (int i = 1; i < kAmmos; ++i)
 	{
 		const Ammo a = static_cast<Ammo>(i);
 		const int n = g.Bundle(a), price = g.Price(a), have = g.prog.quiver.Of(a);
 		const std::string label = n > 0 ? Num(n) + " " + (n == 1 ? GetAmmo(a).name : GetAmmo(a).plural) : std::string(GetAmmo(a).plural);
-		if (Button(20 + i, 180.f, y, 600.f, 60.f, label, n > 0 ? Num(price) + " silver" : "The pouch is full", false, n <= 0 || silver < price)) { if (g.Buy(a)) { Sound("ui_ok"); } }
+		if (Button(40 + i, 180.f, y, 600.f, 60.f, label, n > 0 ? Num(price) + " silver" : "The pouch is full", false, n <= 0 || silver < price)) { if (g.Buy(a)) { Sound("ui_ok"); } }
 		AmmoMark(a, 146.f, y + 30.f, 19.f, g.Uses(a) ? kPaper : kFaint);
 		canvas.Text(804.f, y + 17.f, 23.f, g.Uses(a) ? "You have " + Num(have) + " of " + Num(g.duel.Room(a)) : "You own nothing that uses them", g.Uses(a) ? kDim : kFaint);
 		y += 70.f;
 	}
 	if (g.MusketForSale())
 	{
-		if (Button(40, 180.f, y, 600.f, 60.f, GetWeapon(Weapon::GateMusket).name, Num(Game::kMusketPrice) + " silver", false, silver < Game::kMusketPrice)) { if (g.BuyMusket()) { Sound("ui_ok"); } }
+		const int price = g.MusketPrice();
+		if (Button(60, 180.f, y, 600.f, 60.f, GetWeapon(Weapon::GateMusket).name, Num(price) + " silver", false, silver < price)) { if (g.BuyMusket()) { Sound("ui_ok"); } }
 		canvas.Text(804.f, y + 17.f, 23.f, "Steady, slow and hard on a raised shield. Five rounds with it", kDim);
 		y += 70.f;
 	}
-	if (g.AtSmith() && Button(41, 180.f, y + 10.f, 600.f, 60.f, "Improve what you carry")) { Open(Page::Gear); return; }
-	if (g.AtSmith()) { y += 80.f; }
-	if (Button(42, 180.f, y + 10.f, 600.f, 60.f, cloth.Open() ? "Back to the cloth" : "Leave") || back) { Leave(); }
-	Hint("Shrines give practice arrows, bolts, knives, stones and darts for nothing. Shot has to be bought or found.");
+	return y;
 }
 } // namespace ab

@@ -115,8 +115,10 @@ bool Screens::Button(int id, float x, float y, float bw, float h, std::string_vi
 	// A long label and a long note share the row. With large text both give way until they fit beside each other.
 	if (!side.empty()) { s *= Clamp((bw - 54.f) / std::max(1.f, canvas.Measure(label, s, Face::Bold) + canvas.Measure(side, s * 0.86f)), 0.6f, 1.f); }
 	const float ty = y + (h - s * canvas.textScale * 1.2f) * 0.5f;
-	canvas.Text(x + 22.f, ty, s, label, dead ? kFaint : kPaper, Align::Left, on || lit ? Face::Bold : Face::Body);
-	if (!side.empty()) { canvas.Text(x + bw - 18.f, ty + s * 0.08f, s * 0.86f, side, dead ? kFaint : kDim, Align::Right); }
+	// What cannot be pressed is faint, but not where he is: on the bright row nobody could read it.
+	const Ink faint = lit ? kDim : kFaint;
+	canvas.Text(x + 22.f, ty, s, label, dead ? faint : kPaper, Align::Left, on || lit ? Face::Bold : Face::Body);
+	if (!side.empty()) { canvas.Text(x + bw - 18.f, ty + s * 0.08f, s * 0.86f, side, dead ? faint : kDim, Align::Right); }
 	if (go) { Sound(dead ? "ui_back" : "ui_ok"); }
 	return go && !dead;
 }
@@ -199,10 +201,9 @@ void Screens::Frame(float dt, Game& g, Prefs& p, const UiInput& input, float asp
 		{
 			const auto key = [&](Bind b) { return input.Has(p.key[static_cast<int>(b)]) || (!p.pad[static_cast<int>(b)].empty() && input.Has(p.pad[static_cast<int>(b)])); };
 			if (g.choosing && (key(Bind::Interact) || g.prompt.verb == Verb::Choose) && !g.duel.InFight()) { Open(Page::Choice); }
-			else if (!g.asking.choice.empty() || !g.stall.empty()) { Open(Page::Choice); Sound("ui_ok"); }
+			else if (!g.asking.choice.empty()) { Open(Page::Choice); Sound("ui_ok"); }
 			else if (!g.atShrine.empty()) { Open(Page::Shrine); }
-			else if (!g.atTrader.empty()) { Open(Page::Trade); }
-			else if (!g.atStall.empty()) { Open(Page::Supply); }
+			else if (!g.atTrader.empty() || !g.atStall.empty()) { shots = false; Open(Page::Trade); }
 			// Browsers keep Escape for themselves while they hold the mouse, so a streamed game also pauses with P unless P does something else.
 			else if (key(Bind::Pause) || (streamed && input.Has("P") && std::find(std::begin(p.key), std::end(p.key), "P") == std::end(p.key))) { Open(Page::System); Sound("ui_ok"); }
 			else { for (const auto& k : kPageKeys) { if (key(k.bind)) { Open(k.page); Sound("ui_ok"); break; } } }
@@ -234,7 +235,7 @@ void Screens::Frame(float dt, Game& g, Prefs& p, const UiInput& input, float asp
 			case Page::Rematch: RematchPage(g); break;
 			case Page::Choice: ChoicePage(g); break;
 			case Page::Credits: CreditsPage(); break;
-			case Page::Supply: SupplyPage(g); break;
+			case Page::Supply: shots = true; TradePage(g); break;
 			default: break;
 			}
 			if (back && Now() == now && capture < 0) { Back(); }
@@ -486,7 +487,8 @@ void Screens::ShrinePage(Game& g)
 	float y = 270.f;
 	const auto row = [&](int id, const char* label, std::string_view side = {}, bool dead = false) { const bool r = Button(id, 120.f, y, 560.f, 62.f, label, side, false, dead); y += 74.f; return r; };
 	if (row(1, "Learn skills", Num(g.Unspent()) + " points")) { Open(Page::Skills); return; }
-	if (row(2, "Trophies and loadout", std::string(GetWeapon(g.duel.hero.slots[0]).name))) { Open(Page::Trophies); return; }
+	const size_t waiting = g.Owing().size();
+	if (row(2, "Trophies and loadout", waiting ? Num(static_cast<int>(waiting)) + (waiting == 1 ? " weapon waits" : " weapons wait") : std::string(GetWeapon(g.duel.hero.slots[0]).name))) { every = waiting > 0; Open(Page::Trophies); if (waiting) { onlyRanged = false; sheet = 0; pick = -1; } return; }
 	if (row(3, "Spirit arts")) { Open(Page::Arts); return; }
 	if (row(4, "Travel", Num(static_cast<int>(g.Stops().size())) + " places")) { Open(Page::Travel); return; }
 	if (row(5, "Face a boss again", Num(g.prog.BossCount()) + " of " + Num(kBosses), g.prog.BossCount() == 0)) { Open(Page::Rematch); return; }
@@ -526,6 +528,19 @@ void Screens::RematchPage(Game& g)
 }
 // --- Trophies and arts ----------------------------------------------------------------------------------------------
 
+/** Where a weapon is: a rumour, the place, or that it waits. At a shrine it can be sent for. */
+void Screens::Whereabouts(Game& g, Weapon wp, float x, float y, float tw)
+{
+	static const char* const words[] = {"Only a rumour", "Only a rumour", "You know where", "It waits for you", "Yours"};
+	const Origin o = g.OriginOf(wp);
+	canvas.Text(x, y, 25.f, "Where", kBronze, Align::Left, Face::Bold);
+	canvas.Text(x + tw, y, 23.f, words[static_cast<int>(o.trace)], o.trace >= Sighting::Waits ? kTeal : kDim, Align::Right); y += 36.f * canvas.textScale;
+	y += canvas.Para(x, y, tw, 25.f, o.text, kDim) + 18.f;
+	const float bw = std::min(360.f, (tw - 20.f) * 0.5f);
+	if (o.trace == Sighting::Waits && Button(230, x, y, bw, 54.f, "Send for it", g.atShrine.empty() ? "At a shrine" : "", false, g.atShrine.empty())) { g.Claim(wp); return; }
+	if (o.placed && Button(231, o.trace == Sighting::Waits ? x + bw + 20.f : x, y, bw, 54.f, "Show on map")) { Open(Page::Map); mapX = o.at.x / kM; mapY = o.at.y / kM; mapZoom = 0.8f; }
+}
+
 void Screens::TrophyPage(Game& g)
 {
 	Back0();
@@ -533,7 +548,15 @@ void Screens::TrophyPage(Game& g)
 	// Refrain and the guardians of the near shore, then whatever else is in hand, thirteen to a sheet.
 	std::vector<int> list;
 	// The other list holds what is fired and thrown: the eight that everybody can find, and whatever else turned up.
-	if (onlyRanged)
+	const std::vector<Weapon> owing = g.Owing();
+	const auto Waits = [&owing](int i) { return std::find(owing.begin(), owing.end(), static_cast<Weapon>(i)) != owing.end(); };
+	if (every)
+	{
+		// The whole catalogue: what waits for him first, then region by region.
+		for (int i = 0; i < kWeapons; ++i) { list.push_back(i); }
+		std::stable_sort(list.begin(), list.end(), [&](int a, int b) { const bool x = Waits(a), y = Waits(b); return x != y ? x : GetArm(static_cast<Weapon>(a)).region < GetArm(static_cast<Weapon>(b)).region; });
+	}
+	else if (onlyRanged)
 	{
 		for (int i = 0; i < kWeapons; ++i) { const Weapon r = static_cast<Weapon>(i); if (IsRanged(r) && (CoreIndex(r) >= 0 || g.prog.Owns(r))) { list.push_back(i); } }
 		std::stable_sort(list.begin(), list.end(), [&g](int a, int b) { return g.prog.Owns(static_cast<Weapon>(a)) && !g.prog.Owns(static_cast<Weapon>(b)); });
@@ -553,7 +576,7 @@ void Screens::TrophyPage(Game& g)
 		const Weapon wp = static_cast<Weapon>(i);
 		const bool own = g.prog.Owns(wp);
 		const char* worn = g.prog.slots[0] == wp ? "Slot 1" : (g.prog.slots[1] == wp ? "Slot 2" : (g.prog.ranged == wp ? "Ranged" : ""));
-		if (Button(300 + i, 90.f, 130.f + 60.f * static_cast<float>(n), 520.f, 53.f, own || onlyRanged ? GetWeapon(wp).name : GetBoss(static_cast<Boss>(i - 1)).name, own ? worn : onlyRanged ? "Not found" : "Undefeated", pick == i, !own)) { pick = i; }
+		if (Button(300 + i, 90.f, 130.f + 60.f * static_cast<float>(n), 520.f, 53.f, own || onlyRanged || every ? GetWeapon(wp).name : GetBoss(static_cast<Boss>(i - 1)).name, own ? (*worn || !every ? worn : "Yours") : Waits(i) ? "It waits for you" : every ? GetRegion(GetArm(wp).region).name : onlyRanged ? "Not found" : "Undefeated", pick == i, !own)) { pick = i; }
 		if (own) { DrawArm(canvas, wp, 372.f, 140.f + 60.f * static_cast<float>(n), 118.f, 33.f, pick == i ? kPaper : kBronze.Dim(0.85f)); }
 		if (focus == 300 + i) { pick = i; }
 	}
@@ -562,22 +585,21 @@ void Screens::TrophyPage(Game& g)
 		if (Button(290, 90.f, 914.f, 250.f, 48.f, "Previous", "", false, sheet == 0) && sheet > 0) { --sheet; pick = list[static_cast<size_t>(sheet * rows)]; return; }
 		if (Button(291, 360.f, 914.f, 250.f, 48.f, "Next", Num(sheet + 1) + " of " + Num(sheets), false, sheet == sheets - 1) && sheet < sheets - 1) { ++sheet; pick = list[static_cast<size_t>(sheet * rows)]; return; }
 	}
-	if (Button(292, 90.f, 968.f, 520.f, 48.f, onlyRanged ? "All weapons" : "Ranged weapons", {}, onlyRanged)) { onlyRanged = !onlyRanged; sheet = 0; pick = onlyRanged && g.prog.ranged != Weapon::Count ? static_cast<int>(g.prog.ranged) : 0; return; }
+	if (Button(293, 360.f, 968.f, 250.f, 48.f, every ? "What you own" : "Collection", {}, every)) { every = !every; onlyRanged = false; sheet = 0; pick = every ? -1 : 0; return; }
+	if (Button(292, 90.f, 968.f, 250.f, 48.f, onlyRanged ? "All weapons" : "Ranged weapons", {}, onlyRanged)) { onlyRanged = !onlyRanged; every = false; sheet = 0; pick = onlyRanged && g.prog.ranged != Weapon::Count ? static_cast<int>(g.prog.ranged) : 0; return; }
 	const float x = 670.f, pw = w - x - 90.f;
 	Panel(x, 130.f, pw, 886.f, 0.75f);
 	const Weapon wp = static_cast<Weapon>(pick);
 	const float tx = x + 40.f, tw = pw - 80.f;
 	float y = 156.f;
-	if (!g.prog.Owns(wp) && IsRanged(wp) && !IsTrophy(wp))
+	if (!g.prog.Owns(wp) && !IsTrophy(wp))
 	{
 		DrawArm(canvas, wp, tx + tw - 330.f, y - 8.f, 330.f, 66.f, kBronze);
 		canvas.Text(tx, y, 44.f, GetWeapon(wp).name, kPaper, Align::Left, Face::Title); y += 62.f;
-		y += RangedLines(g, wp, tx, y, tw);
+		if (IsRanged(wp)) { y += RangedLines(g, wp, tx, y, tw); } else { canvas.Text(tx, y, 25.f, GetArm(wp).family, kBronze, Align::Left, Face::Bold); y += 40.f * canvas.textScale; }
 		y += canvas.Para(tx, y, tw, 25.f, GetWeapon(wp).text, kPaper) + 18.f;
 		if (const char* note = SignNote(wp); *note) { y += canvas.Para(tx, y - 12.f, tw, 23.f, note, kRed); }
-		canvas.Text(tx, y, 25.f, "Where", kBronze, Align::Left, Face::Bold); y += 36.f;
-		y += canvas.Para(tx, y, tw, 25.f, std::string(GetArm(wp).source) + ", " + GetRegion(GetArm(wp).region).name, kDim);
-		if (*AlsoFrom(wp)) { canvas.Para(tx, y + 6.f, tw, 25.f, AlsoFrom(wp), kDim); }
+		Whereabouts(g, wp, tx, y, tw);
 		return;
 	}
 	if (!g.prog.Owns(wp))

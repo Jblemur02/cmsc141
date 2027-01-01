@@ -23,11 +23,11 @@ const char* Way8(const Vec3& d)
 }
 } // namespace
 
-/** Plates, old roots and rafts are answered as soon as somebody lays one out. Today neither shore has any outside a trial, and a weapon says so. test_arms_world compares this with the world. */
+/** Plates are answered as soon as somebody lays one out. Today neither shore has any outside a trial, and a weapon says so. Rafts lie on the shore of Stillwater, soil under four roots in the Orchard. test_arms_world compares this with the world. */
 std::vector<std::string> ThingsKnown()
 {
 	std::vector<std::string> v;
-	for (int i = 0; i < Tags_; ++i) { if (i != Plate_ && i != Soil_ && i != Raft_) { v.push_back(kTag[i]); } }
+	for (int i = 0; i < Tags_; ++i) { if (i != Plate_) { v.push_back(kTag[i]); } }
 	return v;
 }
 
@@ -284,7 +284,7 @@ void Game::ArmsWork(float dt)
 		case kFromMark:
 			if (k >= world->marks.size()) { break; }
 			// A hollow place is found and not opened.
-			if (d.by == Weapon::FaultReader) { Say(NoteKind::Toast, "Something hollow", std::to_string(static_cast<int>(Dist2D(d.at, stride.pos) / 100.f)) + " metres " + Way8(d.at - stride.pos)); break; }
+			if (d.by == Weapon::FaultReader) { Say(NoteKind::Toast, "Something hollow", std::to_string(static_cast<int>(Dist2D(d.at, stride.pos) / 100.f)) + " meters " + Way8(d.at - stride.pos)); break; }
 			if (!marks.marks[k].on) { MarkDone(k); }
 			else if (world->marks[k].kind == MarkKind::Raft) { marks.marks[k].held += 260.f; events.push_back({Ev::Wave, RaftPos(k), d.dir, 1, 0, 0.f, ""}); }
 			break;
@@ -301,7 +301,7 @@ void Game::ArmsWork(float dt)
 		{
 			const Thing& t = world->things[k];
 			if (d.by == Weapon::LostVerse) { patrolT = 30.f; tracksT = 0.f; }
-			else if (d.by == Weapon::FaultReader) { Say(NoteKind::Toast, "Something hollow", std::to_string(static_cast<int>(Dist2D(t.pos, stride.pos) / 100.f)) + " metres " + Way8(t.pos - stride.pos)); }
+			else if (d.by == Weapon::FaultReader) { Say(NoteKind::Toast, "Something hollow", std::to_string(static_cast<int>(Dist2D(t.pos, stride.pos) / 100.f)) + " meters " + Way8(t.pos - stride.pos)); }
 			else if (quests.Use(t, tideHigh)) { Say(NoteKind::Toast, t.name, t.kind == ThingKind::Lamp ? "It burns." : "It turns, and nobody stands beside it."); wantSave = true; }
 			break;
 		}

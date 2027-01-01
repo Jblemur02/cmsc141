@@ -49,13 +49,19 @@ void FarBasalt(World& w)
 
 		s.PutAt(Piece::LiftFrame, {kDropX * kM, kDropMid * kM + 20.f, lip + 4.f}, 90.f);
 		const float out = kDropMid * kM + 290.f, top = lip + 880.f;
-		const auto Car = [&](float x, float y, float down) { const float z = lip - down * kM; s.PutAt(Piece::LiftCar, {x, y, z}, 90.f); s.PutAt(Piece::LiftRope, {x, y, top}, 0.f, {1.f, 1.f, (top - z - 500.f) / 1000.f}); return Vec3(x, y, z); };
-		const Vec3 one = Car(kDropX * kM + 280.f, out, 2.4f), two = Car(kDropX * kM - 280.f, out + 40.f, 4.7f);
+		const auto Car = [&](float x, float y, float down, Layer l) { const float z = lip - down * kM; s.PutAt(Piece::LiftCar, {x, y, z}, 90.f, {1.f, 1.f, 1.f}, l); s.PutAt(Piece::LiftRope, {x, y, top}, 0.f, {1.f, 1.f, (top - z - 500.f) / 1000.f}, l); return Vec3(x, y, z); };
+		const Vec3 one = Car(kDropX * kM + 280.f, out, 2.4f, LayerOf(Region::BasaltMarch, 0)), two = Car(kDropX * kM - 280.f, out + 40.f, 4.7f, Layer::Always);
+		// Once the quarry is shored up the first of them runs again, from the lip to the floor. Until then it is not there: see QuestsBasalt.cpp.
+		{
+			Carrier g;
+			g.id = "lift-goods"; g.name = "goods lift"; g.region = Region::BasaltMarch; g.car = Piece::LiftCar; g.yaw = 90.f; g.speed = 260.f; g.half = {220.f, 200.f, 0.f}; g.layer = LayerOf(Region::BasaltMarch, 4);
+			g.path = {{one.x, one.y, lip + 8.f}, {one.x, one.y, floor + 12.f}}; g.rope = top;
+			w.carriers.push_back(g);
+		}
 		// From the second car a lamp wire crosses to a scaffold of blocks, and from there it is a drop to the cradle.
 		const Vec3 far(kDropX * kM - 280.f, out + 1500.f, two.z - 40.f);
 		s.PutAt(Piece::LiftCar, far, 90.f); s.PutAt(Piece::LiftRope, {far.x, far.y, top}, 0.f, {1.f, 1.f, (top - far.z - 500.f) / 1000.f});
 		s.PutAt(Piece::Rope, {two.x, (two.y + far.y) * 0.5f, two.z - 8.f}, 90.f, {(far.y - two.y - 430.f) / 2000.f, 1.f, 1.f});
-		(void)one;
 		// The beam that holds up the far cars, across the shaft.
 		for (const float y : {out + 1500.f, out + 1500.f + 560.f}) { s.PutAt(Piece::Column, {(kDropX - 7.4f) * kM, y, floor - 100.f}, 0.f, {0.5f, 0.5f, (top - floor + 160.f) / 734.f}); s.PutAt(Piece::Column, {(kDropX + 7.4f) * kM, y, floor - 100.f}, 0.f, {0.5f, 0.5f, (top - floor + 160.f) / 734.f}); for (int i = 0; i < 5; ++i) { s.PutAt(Piece::BeamPole, {(kDropX - 7.4f + 2.96f * static_cast<float>(i)) * kM, y, top + 20.f}, 0.f, {0.93f, 2.4f, 2.4f}); } }
 		Carrier d;

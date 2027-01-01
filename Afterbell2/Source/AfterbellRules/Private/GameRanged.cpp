@@ -27,9 +27,9 @@ std::string Counted(Ammo a, int n)
 	if (!s.empty() && s[0] >= 'A' && s[0] <= 'Z') { s[0] = static_cast<char>(s[0] - 'A' + 'a'); }
 	return std::to_string(n) + " " + s;
 }
-/** The matchlock that hangs in the armory of two fortresses. */
-Weapon Hung(const std::string& post) { return post == "black-crucible" ? Weapon::RoadCarbine : post == "lion-gate" ? Weapon::GateMusket : Weapon::Count; }
 } // namespace
+
+Weapon HungAt(const std::string& post) { return post == "black-crucible" ? Weapon::RoadCarbine : post == "lion-gate" ? Weapon::GateMusket : Weapon::Count; }
 
 /** With a ranged weapon in her hands, guard looks along it, light looses, heavy changes sides and interact loads. */
 void Game::Grip(const Pad& pad, HeroInput& hi)
@@ -82,8 +82,10 @@ void Game::Provision(const Thing& shrine)
 void Game::Claims()
 {
 	const auto Owed = [this](Weapon w, int rounds) { if (w != Weapon::Count && !prog.Owns(w)) { Hand(w, rounds, "Somebody left it at the shrine with your name on it."); } };
+	// What nobody has taken out of its rack stays there until he asks for it.
+	for (const Outpost& o : world->outposts) { if (prog.racks.count(o.id)) { Owed(o.arm, 10); } }
 	for (const QuestDef& d : quests.defs) { if (quests.Done(d.id)) { Owed(d.gift, d.rounds); } }
-	for (const Outpost& o : world->outposts) { if (prog.freed.count(o.id) || prog.looted.count(o.id)) { Owed(Hung(o.id), 10); } }
+	for (const Outpost& o : world->outposts) { if (prog.freed.count(o.id) || prog.looted.count(o.id)) { Owed(HungAt(o.id), 10); } }
 	for (const Thing& t : world->things) { if (t.kind == ThingKind::TrialStone && t.text == kPowderRule && prog.trials.count(t.id)) { Owed(Weapon::RainBell, 10); } }
 }
 
@@ -119,6 +121,13 @@ void Game::Hand(Weapon w, int rounds, const char* from)
 	wantSave = true;
 }
 
+/** What a quest pays is his in the same frame in which it ends. No save may hold the one without the other: a menu can be open in the next frame, and the game closed from there. */
+void Game::Pay()
+{
+	if (!quests.finished.empty()) { Gifts(); }
+	if (quests.xpEarned > 0) { const int x = quests.xpEarned; quests.xpEarned = 0; GiveXp(x, "Quest complete"); }
+}
+
 /** What people promised at the start of an errand. */
 void Game::Gifts()
 {
@@ -128,40 +137,53 @@ void Game::Gifts()
 	{
 		const QuestDef* d = quests.Def(id);
 		if (d && d->gift != Weapon::Count) { Hand(d->gift, d->rounds, d->thanks.c_str()); }
+		if (d && (d->silver > 0 || d->salvage > 0))
+		{
+			prog.wardrobe.silver += d->silver; prog.wardrobe.salvage += d->salvage;
+			Say(NoteKind::Reward, d->name, (d->silver > 0 ? std::to_string(d->silver) + " silver" : std::string()) + (d->silver > 0 && d->salvage > 0 ? ", " : "") + (d->salvage > 0 ? std::to_string(d->salvage) + " salvage" : std::string()) + ".");
+		}
 		// The gunsmith does not make her ask twice.
 		if (id == "leaking-kettle") { quests.Start("dry-powder"); }
+		if (id == "dry-powder") { duel.Fill(Ammo::Shot, 10); }
 	}
 }
 
 /** Two fortresses keep a matchlock that works. It is there for whoever opens the strongbox or takes the place, but only once. */
 void Game::Armory(const Outpost& o)
 {
-	const Weapon w = Hung(o.id);
+	const Weapon w = HungAt(o.id);
 	if (w == Weapon::Count || (prog.freed.count(o.id) && prog.looted.count(o.id))) { return; }
 	Hand(w, 10, "It hung in the armory, oiled and never fired in anger. Ten rounds lay with it.");
 }
 
+bool Game::Supplies(const Stall& s) const
+{
+	if (s.Cloth()) { return true; }
+	if (s.town < 0) { return false; }
+	const Thing& t = world->things[static_cast<size_t>(s.town)];
+	const auto Ends = [&t](const char* tail) { const std::string e(tail); return t.id.size() > e.size() && t.id.compare(t.id.size() - e.size(), e.size(), e) == 0; };
+	if (t.camp >= 0) { return Ends("-smith"); }
+	if (t.id == "smith-oru") { return true; }
+	const bool ammo = t.id == "smith" || t.id == "quartermaster" || t.id == "bowyer" || t.id == "gunsmith";
+	// Whoever still has an errand for him talks about that first. A weapon to be earned keeps nobody from his trade.
+	return ammo && std::none_of(quests.defs.begin(), quests.defs.end(), [&](const QuestDef& d) { return d.giver == t.id && !quests.SourceOf(d.id) && !quests.Done(d.id) && (quests.State(d.id) || quests.Holds(d.when)); });
+}
 bool Game::Sells(const Thing& t) const
 {
 	if (t.kind != ThingKind::Resident) { return false; }
-	const auto Ends = [&t](const char* tail) { const std::string s(tail); return t.id.size() > s.size() && t.id.compare(t.id.size() - s.size(), s.size(), s) == 0; };
-	if (t.camp >= 0) { return Ends("-trader") || Ends("-smith"); }
-	if (t.id == "smith-oru") { return true; }
-	const bool ammo = t.id == "smith" || t.id == "quartermaster" || t.id == "bowyer" || t.id == "gunsmith";
-	const QuestDef* d = quests.ByGiver(t.id);
-	return ammo && (!d || quests.Done(d->id));
+	return !quests.Stock(t.id).empty() || Supplies(StallOf(t));
 }
 int Game::Price(Ammo a) const
 {
 	const AmmoDef& d = GetAmmo(a);
 	const int whole = (d.price * std::max(Bundle(a), 0) + d.lot - 1) / d.lot;
-	const Stall cloth = atStall.empty() ? StallHere() : Stall();
-	return cloth.Open() && whole > 0 ? Asked(whole, Rate(cloth)) : whole;
+	const Stall s = StallHere();
+	return s.Open() && whole > 0 ? Asked(whole, Rate(s)) : whole;
 }
 bool Game::Buy(Ammo a)
 {
 	const int n = Bundle(a), price = Price(a);
-	if ((atStall.empty() && !StallHere().Open()) || a == Ammo::None || a == Ammo::Count || n <= 0 || prog.wardrobe.silver < price) { return false; }
+	if (!Supplies(StallHere()) || a == Ammo::None || a == Ammo::Count || n <= 0 || prog.wardrobe.silver < price) { return false; }
 	prog.wardrobe.silver -= price;
 	duel.Fill(a, n);
 	wantSave = true;
@@ -169,8 +191,8 @@ bool Game::Buy(Ammo a)
 }
 bool Game::BuyMusket()
 {
-	if (!MusketForSale() || prog.wardrobe.silver < kMusketPrice) { return false; }
-	prog.wardrobe.silver -= kMusketPrice;
+	if (!MusketForSale() || prog.wardrobe.silver < MusketPrice()) { return false; }
+	prog.wardrobe.silver -= MusketPrice();
 	Hand(Weapon::GateMusket, 5, "The same model they carry at the Lion Gate, without the lion.");
 	return true;
 }

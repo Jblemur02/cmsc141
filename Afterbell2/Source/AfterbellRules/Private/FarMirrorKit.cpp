@@ -192,6 +192,33 @@ void CliffWalkPiece(B& b)
 	for (const float z : {54.f, 98.f}) { for (const float y : {-330.f, 0.f}) { Line(b, Mat::Rope, {106.f, y, z}, {106.f, y + 330.f, z}, 12.f, 2.6f); } }
 	for (const float s : {-1.f, 1.f}) { Line(b, Mat::Rope, {106.f, s * 330.f, 98.f}, {106.f, s * 400.f, 92.f}, 3.f, 2.6f); }
 }
+/** The lens of the coast tower: a foot, a belt and a cap of ground glass in bronze, on the ring it turns on. */
+void LensHeadPiece(B& b)
+{
+	b.Lathe(Mat::Bronze, {}, {{74.f, 0.f}, {74.f, 8.f}, {58.f, 14.f}, {30.f, 16.f}}, b.fine ? 36 : 14);
+	const float band[3][3] = {{16.f, 56.f, 50.f}, {60.f, 104.f, 60.f}, {108.f, 146.f, 48.f}};
+	for (const auto& k : band)
+	{
+		const float mid = (k[0] + k[1]) * 0.5f, half = (k[1] - k[0]) * 0.5f;
+		const int rings = b.fine ? 5 : 2;
+		for (int i = 0; i < rings; ++i) { const float z0 = k[0] + 2.f * half * F(i) / F(rings), z1 = k[0] + 2.f * half * F(i + 1) / F(rings), out = k[2] - 9.f * std::fabs((z0 + z1) * 0.5f - mid) / half; b.Lathe(Mat::Mirror, {}, {{out - 7.f, z0}, {out, (z0 + z1) * 0.5f}, {out - 7.f, z1}}, b.fine ? 32 : 10); }
+		b.Tube(Mat::Bronze, {0.f, 0.f, k[0] - 2.f}, {0.f, 0.f, k[0] + 1.f}, k[2] + 2.f, k[2] + 2.f, b.fine ? 32 : 10, false, false);
+		b.Tube(Mat::Bronze, {0.f, 0.f, k[1] - 1.f}, {0.f, 0.f, k[1] + 2.f}, k[2] + 2.f, k[2] + 2.f, b.fine ? 32 : 10, false, false);
+	}
+	for (int i = 0; i < 6; ++i) { const Vec3 d = YawDir(60.f * F(i) + 30.f); b.Tube(Mat::Bronze, d * 66.f + Vec3(0.f, 0.f, 6.f), d * 60.f + Vec3(0.f, 0.f, 148.f), 2.4f, 2.4f, 6); }
+	b.Lathe(Mat::Bronze, {0.f, 0.f, 148.f}, {{60.f, 0.f}, {40.f, 14.f}, {12.f, 20.f}, {0.1f, 34.f}}, b.fine ? 32 : 10);
+}
+/** Two rays, one to each side, from the middle of a lamp. They thin out as they go, and nothing about them is solid. */
+void LightSweepPiece(B& b)
+{
+	for (const float s : {-1.f, 1.f})
+	{
+		b.Tube(Mat::LanternGlow, {s * 66.f, 0.f, 0.f}, {s * 2600.f, 0.f, 0.f}, 34.f, 24.f, b.fine ? 14 : 6, false, false);
+		b.Tube(Mat::LanternGlow, {s * 2600.f, 0.f, 0.f}, {s * 7200.f, 0.f, 0.f}, 24.f, 1.f, b.fine ? 14 : 6, false, false);
+	}
+	b.Ball(Mat::SpiritGold, {}, {30.f, 30.f, 34.f}, b.fine ? 18 : 8, b.fine ? 12 : 6);
+	b.glows.push_back({{0.f, 0.f, 0.f}, 3200.f, false});
+}
 /** Salt heaped to dry, with the boards, rakes and baskets of whoever heaped it. */
 void SaltConesPiece(B& b)
 {

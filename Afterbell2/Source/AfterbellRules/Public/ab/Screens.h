@@ -64,6 +64,8 @@ public:
 	int stateMask = 0;                             // one bit for each NodeState. None set shows all of them
 	bool onlyAbilities = false;
 	int nodesDrawn = 0, tagsDrawn = 0;
+	bool byKind = false;                           // the journal goes by the kind of a quest, and not by its region
+	uint64_t folds = 0u;                           // groups of the journal that are not as they were at first: 32 bits for open or shut, 32 for what is done in them
 	static constexpr float kFitZoom = 1.12f;       // a whole chart
 	static constexpr float kMaxZoom = 14.f;
 	/** The page about one element, on the Spirit tab. */
@@ -125,7 +127,7 @@ private:
 	void Reticle(const Game& g);
 	void Pouch(const Game& g);
 	float RangedLines(const Game& g, Weapon wp, float x, float y, float tw);
-	void SupplyPage(Game& g);
+	float Shelf(Game& g, float y);
 	void TitlePage(Game& g);
 	void SlotsPage(Game& g);
 	void SystemPage(Game& g);
@@ -162,8 +164,9 @@ private:
 	void ChoicePage(Game& g);
 	void OfferPage(Game& g);
 	void DoubtPage(Game& g);
-	void StallPage(Game& g);
-	uint32_t unfolded = 0u;              // regions whose finished quests are shown in the journal
+	bool shots = false;                  // a trader shows his arrows, and not his cloth
+	bool every = false;                  // the weapon page shows all 150
+	void Whereabouts(Game& g, Weapon wp, float x, float y, float tw);
 	void CreditsPage();
 	void AskPage();
 

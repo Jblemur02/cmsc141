@@ -13,7 +13,7 @@ void BlueSpindle()
 	const Three r = Thrice(Weapon::BlueSpindle, dye); CHECKM(r.off < 0.1f && r.on > 25.f && r.more > 80.f, "dye for %.0f, %.0f and %.0f s", Dbl(r.off), Dbl(r.on), Dbl(r.more));
 	// The dyed man is reached from further off than anybody else.
 	const std::function<float(Yard&)> far_ = [](Yard& y) { const int id = y.Put(Foe::Watchman, 170.f, 0.f, true, false, 900.f); y.Parry(id); y.Light(1, 0.6f); const float was = y.Lost(id); y.Of(id).pos = y.d.hero.pos + Vec3(600.f, 0.f, 0.f); y.Of(id).pinned = 2.f; y.Light(1, 0.5f); return y.Lost(id) - was; };
-	const auto f = Twice<float>(Weapon::BlueSpindle, far_); CHECKM(f.off <= 0.f && f.on > 8.f, "at six metres %.0f and %.0f", Dbl(f.off), Dbl(f.on));
+	const auto f = Twice<float>(Weapon::BlueSpindle, far_); CHECKM(f.off <= 0.f && f.on > 8.f, "at six meters %.0f and %.0f", Dbl(f.off), Dbl(f.on));
 	{ Yard y(Weapon::BlueSpindle); dye(y); CHECK(y.Beats(Beat::Ready) == 1 && y.Offs() == 1 && y.Swung("spindle_riposte") == 1 && y.Best() == 1); }
 	// Without a parry it is a rapier.
 	{ Yard y(Weapon::BlueSpindle); const int id = y.Put(Foe::Watchman, 170.f, 0.f, true, false, 900.f); y.in.lock = id; y.Light(3, 0.2f); y.Block(id); y.Light(1, 0.3f); CHECK(y.Offs() == 0 && y.Of(id).reveal <= 0.f); }

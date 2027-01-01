@@ -73,7 +73,7 @@ void InHand(Stage& r, int part, int parts)
 		const float dark = Sum(r.Light(Mix(r.a, r.b, 0.5f), 90.f));
 		r.Wait(9.f); r.For(0.6f); const Tint lit = r.Light(Mix(r.a, r.b, 0.5f), 90.f);
 		r.fx.softFlash = true; const float soft = Sum(r.Light(Mix(r.a, r.b, 0.5f), 90.f)); r.fx.softFlash = false;
-		CHECKM(Sum(lit) > dark + 60.f && Alike(lit, a.glow) > 0.9f, "%s waits unseen: %.0f against %.0f, colour %.2f", name, static_cast<double>(Sum(lit)), static_cast<double>(dark), static_cast<double>(Alike(lit, a.glow)));
+		CHECKM(Sum(lit) > dark + 60.f && Alike(lit, a.glow) > 0.9f, "%s waits unseen: %.0f against %.0f, color %.2f", name, static_cast<double>(Sum(lit)), static_cast<double>(dark), static_cast<double>(Alike(lit, a.glow)));
 		CHECKM(soft < Sum(lit), "%s is as bright for tired eyes: %.0f against %.0f", name, static_cast<double>(soft), static_cast<double>(Sum(lit)));
 		r.Mem() = SignMemory(); r.For(1.2f);
 		CHECKM(Sum(r.Light(Mix(r.a, r.b, 0.5f), 90.f)) < dark + 20.f, "%s goes on glowing", name);
@@ -87,10 +87,10 @@ void InHand(Stage& r, int part, int parts)
 		// The colour of the cut.
 		r.For(1.f); r.p.light = true; r.Step(); r.p.light = false; Tint cut{0.f, 0.f, 0.f, 0.f};
 		for (int t = 0; t < 50; ++t) { r.Step(); const Tint c = r.Light(Mix(r.a, r.b, 0.6f), 160.f, Sheet::Streak); if (Sum(c) > Sum(cut)) { cut = c; } }
-		CHECKM(Sum(cut) > 50.f && Alike(cut, a.trail) > 0.85f, "%s cuts in the wrong colour: %.2f of %.0f", name, static_cast<double>(Alike(cut, a.trail)), static_cast<double>(Sum(cut)));
+		CHECKM(Sum(cut) > 50.f && Alike(cut, a.trail) > 0.85f, "%s cuts in the wrong color: %.2f of %.0f", name, static_cast<double>(Alike(cut, a.trail)), static_cast<double>(Sum(cut)));
 		r.For(1.f);
 	}
-	std::printf("  %d weapons with colours of their own\n", n);
+	std::printf("  %d weapons with colors of their own\n", n);
 }
 
 /** The habit of an idle hand and the lean before a blow, on the bare skeleton. */
