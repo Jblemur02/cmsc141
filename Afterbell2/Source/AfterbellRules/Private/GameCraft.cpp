@@ -174,7 +174,7 @@ bool Game::CraftUse()
 		const bool oiled = book.Has(Ability::OilFlask);
 		CraftSound(oiled ? "latch" : "grind", heart, oiled ? 0.5f : 1.f);
 		// Dry iron is heard all over the yard, and everybody comes to see who it was.
-		if (!oiled) { duel.noises.push_back({c.pos, 2600.f}); events.push_back({Ev::Worked, c.shut, YawDir(c.leafYaw), static_cast<int>(MarkKind::Slab), 2, c.seconds, ""}); }
+		if (!oiled) { duel.noises.push_back({c.pos, 4000.f, false, true}); events.push_back({Ev::Worked, c.shut, YawDir(c.leafYaw), static_cast<int>(MarkKind::Slab), 2, c.seconds, ""}); }
 		Say(NoteKind::Toast, c.name, oiled ? "It opens, and nobody has heard it." : "It opens. The whole yard has heard it.");
 		Finish(oiled ? 60 : 20);
 		break;
