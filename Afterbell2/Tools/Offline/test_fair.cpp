@@ -2,6 +2,7 @@
 // arrow can get to it. The mark on the stone is what he sees; a slow arrow goes up on its way there, and a lintel that is no trouble to the eye catches it.
 // parts: arcs purse spoils bows1 bows2 bows3
 #include "chapter.h"
+#include <set>
 using namespace ab;
 
 namespace
@@ -13,18 +14,21 @@ Vec3 Pulled(const Vec3& from, const Vec3& to, float speed, float fall)
 	const float x = std::max(Len2D(way), 1.f), v2 = speed * speed, root = std::max(0.f, v2 * v2 - fall * (fall * x * x + 2.f * way.z * v2)), rise = std::atan((v2 - std::sqrt(root)) / (fall * x));
 	return (Norm(Flat(way)) * std::cos(rise) + Vec3(0.f, 0.f, std::sin(rise))) * speed;
 }
-/** How much of the way to each mark is free, from where he stands and a little to both sides of it. */
+/** How much of the way to each mark is free, from where he stands and a little to both sides of it. First in the world of a new game, and then with everything that a quest or a decision can put up close by, one after the other. */
 void Arcs(Chapter& r)
 {
 	r.g.NewGame();
+	const auto before = r.world.layers;
 	const std::vector<SourceDef> all = r.g.quests.sources;
-	int courses = 0;
+	int courses = 0, states = 0;
 	for (const SourceDef& s : all)
 	{
 		if (s.kind != Found::Marksman) { continue; }
 		++courses;
-		for (const Weapon w : {Weapon::StreetShortbow, Weapon::HushBow, Weapon::YewLongbow})
+		std::set<int> with = {-1}; for (const Placement& p : r.world.items) { if (!before.test(static_cast<size_t>(p.layer)) && Dist2D(p.pos, s.mark) < 7000.f) { with.insert(static_cast<int>(p.layer)); } }
+		for (const int l : with) for (const Weapon w : {Weapon::StreetShortbow, Weapon::HushBow, Weapon::YewLongbow})
 		{
+			if (l >= 0) { r.world.SetLayer(static_cast<Layer>(l), true); ++states; }
 			const RangedDef& d = GetRanged(w);
 			for (size_t i = 0; i < s.targets.size(); ++i)
 			{
@@ -47,11 +51,12 @@ void Arcs(Chapter& r)
 						++tried; free += clear ? 1 : 0;
 					}
 				}
-				CHECKM(free * 10 >= tried * 8, "%s: %d of %d arrows from the %s get to mark %zu", s.id.c_str(), free, tried, GetWeapon(w).name, i);
+				CHECKM(free * 10 >= tried * 8, "%s, %s: %d of %d arrows from the %s get to mark %zu", s.id.c_str(), l < 0 ? "a new game" : LayerName(static_cast<Layer>(l)), free, tried, GetWeapon(w).name, i);
 			}
+			if (l >= 0) { r.world.SetLayer(static_cast<Layer>(l), false); }
 		}
 	}
-	CHECKM(courses >= 12, "%d courses", courses);
+	CHECKM(courses >= 12 && states > 40, "%d courses, %d changed places", courses, states);
 }
 /** The course itself, with one weapon of every style, and with none. */
 void Bows(Chapter& r, int part)

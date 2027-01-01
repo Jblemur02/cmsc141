@@ -136,7 +136,7 @@ void Sources(QuestLog& q, const World& w)
 	f.Ask("updraft", {"I light the lamps of the bridge. For a hundred years there was no bridge, so my family lit them with a bow.", "Five of them, over the gap. The wind comes up out of there and takes hold of whatever flies. I count it on my fingers. Give it to the count of three."});
 	const auto Lamp = [](float x, float y, float z) { return Vec3(x, y, z) * kM; };
 	Marksman(q, w, "updraft", here, Weapon::Updraft, "Five Lamps over the Gap", "agda", Lamp(1066.f, 899.f, 298.f),
-		{{Lamp(1044.f, 886.f, 303.f), {}, 0.f, 0}, {Lamp(1040.f, 900.f, 305.f), {}, 0.f, 0}, {Lamp(1034.f, 893.f, 306.f), {}, 0.f, 0}, {Lamp(1046.f, 912.f, 302.f), {}, 0.f, 0}, {Lamp(1036.f, 880.f, 304.f), Lamp(0.f, 0.f, 1.6f), 5.f, 0}},
+		{{Lamp(1044.f, 886.f, 303.f), {}, 0.f, 0}, {Lamp(1040.f, 900.f, 305.f), {}, 0.f, 0}, {Lamp(1034.f, 893.f, 306.f), {}, 0.f, 0}, {Lamp(1046.f, 912.f, 306.f), {}, 0.f, 0}, {Lamp(1036.f, 880.f, 304.f), Lamp(0.f, 0.f, 1.6f), 5.f, 0}},
 		60.f, "wind");
 	q.defs.back().thanks = "Five. My grandmother needed six arrows. I will tell her seven."; q.defs.back().change = "Five lamps burn over the gap, and Agda has an evening off.";
 	f.Say("agda", "active:updraft", {"One finger, two fingers. Now. No, that was a big one that pretended to be small."});

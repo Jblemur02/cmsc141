@@ -106,7 +106,7 @@ struct Chapter : Rig
 				const RangedDef& r = GetRanged(d.hero.Current());
 				size_t next = 0; int least = 1000;
 				for (size_t i = 0; i < s->targets.size(); ++i) { if (!g.trial.down[i] && s->targets[i].order < least) { least = s->targets[i].order; next = i; } }
-				const float gap = Dist(s->targets[next].at, g.stride.pos), fly = gap / std::max(r.speed, 100.f);
+				const float gap = Dist(s->targets[next].at, g.stride.pos), fly = gap / std::max(r.speed * d.hero.mods.speed, 100.f);
 				// Against the wind by as much as it will carry the shot.
 				const Vec3 side = s->rule == "wind" ? YawRight(DirYaw(s->targets[0].at - s->mark)) * (0.5f * 460.f * fly * fly * g.CourseWay()) : Vec3();
 				Look(TargetAt(s->targets[next], g.trial.t + fly) - side);
