@@ -25,6 +25,7 @@ static void Counted(Hands& r)
 	}
 	// Two of them never stand on the same spot, and no prompt covers another.
 	for (const Craftwork& a : r.world.crafts) { for (const Craftwork& b : r.world.crafts) { if (&a < &b) { CHECKM(Dist(a.pos, b.pos) > 400.f, "%s stands on %s", a.id.c_str(), b.id.c_str()); } } }
+	for (const Craftwork& c : r.world.crafts) { if (c.kind == CraftKind::Crossing) { CHECKM(SpanPieces(c) <= 31, "%s has more boards than there is room for", c.id.c_str()); } }
 	for (const char* id : {"winch", "latch", "grind", "string_deep", "string_pull", "unbind", "powder", "bind", "lens", "fades", "found", "plate", "winding"}) { CHECKM(FindSound(id) >= 0, "there is no sound %s", id); }
 }
 

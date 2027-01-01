@@ -5,7 +5,7 @@ namespace ab
 {
 void Cast::Craft(const Game& g)
 {
-	constexpr int kKey = kGhostKey - 600000;
+	constexpr int kKey = kGhostKey - 650000;
 	constexpr float kSeen = 26000.f;
 	const Vec3 me = g.stride.pos;
 	const auto Show = [&](int key, Piece p, const Vec3& at, const Rot& r, const Vec3& s, bool solid = false) { Model m; m.key = key; m.mesh = static_cast<int>(p); m.pos = at; m.rot = r; m.scale = s; m.solid = solid; models.push_back(m); };
@@ -20,7 +20,7 @@ void Cast::Craft(const Game& g)
 		const Craftwork& c = g.world->crafts[i];
 		if (std::fabs(c.pos.x - me.x) > kSeen || std::fabs(c.pos.y - me.y) > kSeen) { continue; }
 		const CraftRun::State& s = g.craft.works[i];
-		const int key = kKey + static_cast<int>(i) * 48;
+		const int key = kKey + static_cast<int>(i) * 128;
 		if (c.leaf != Piece::Count) { float yaw = 0.f; const Vec3 at = g.LeafPos(i, yaw); Show(key, c.leaf, at, {0.f, yaw, 0.f}, c.size, true); }
 		const Vec3 right = YawRight(c.yaw);
 		switch (c.kind)
@@ -36,11 +36,11 @@ void Cast::Craft(const Game& g)
 			}
 			const int n = SpanPieces(c);
 			const float len = Dist2D(c.pos, c.goal) / static_cast<float>(n);
-			for (int k = 0; k < n && k < 20; ++k)
+			for (int k = 0; k < n && k < 31; ++k)
 			{
 				const float a = static_cast<float>(k) / static_cast<float>(n), b = static_cast<float>(k + 1) / static_cast<float>(n);
 				Show(key + 1 + k, Piece::Boardwalk, SpanAt(c, (a + b) * 0.5f), {0.f, c.yaw, 0.f}, {(len + 16.f) / 800.f, 0.6f, 0.05f}, true);
-				if (k < 13) { for (const float side : {-1.f, 1.f}) { Cord(key + 21 + k * 2 + (side > 0.f ? 1 : 0), SpanAt(c, a) + right * (side * 98.f) + up, SpanAt(c, b) + right * (side * 98.f) + up, 1.f); } }
+				for (const float side : {-1.f, 1.f}) { Cord(key + 41 + k * 2 + (side > 0.f ? 1 : 0), SpanAt(c, a) + right * (side * 98.f) + up, SpanAt(c, b) + right * (side * 98.f) + up, 1.f); }
 			}
 			break;
 		}
