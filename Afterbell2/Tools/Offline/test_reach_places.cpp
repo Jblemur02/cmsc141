@@ -211,6 +211,10 @@ void Alarms(Field& r)
 			const float z = r.world.Ground({q.x, q.y, World::Height(q.x, q.y) + 250.f}, 700.f);
 			if (z < -1e8f || World::WaterAt(q.x, q.y) > z || !r.world.Free({q.x, q.y, z + 14.f}, 40.f, 170.f)) { continue; }
 			const Vec3 eye(q.x, q.y, z + 150.f);
+			// Not under the eyes of somebody: a guard who comes at him takes the arrow himself.
+			bool seen = false;
+			for (const Guard& g : r.world.outposts[o].guards) { seen = seen || Dist2D(g.post, q) < 1600.f; for (const Vec3& b : g.beat) { seen = seen || Dist2D(b, q) < 1600.f; } }
+			if (seen) { continue; }
 			if (r.world.Ray(eye, bell + Norm(eye - bell) * 130.f).hit) { continue; }
 			from = {q.x, q.y, z}; found = true;
 		}
