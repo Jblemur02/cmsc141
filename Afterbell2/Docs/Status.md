@@ -1,6 +1,6 @@
 # Status
 
-31 December 2026. The game compiles in Unreal Engine 5.8.4, builds its map, and has been packaged and played on a Windows PC as a Development build. It is not finished: the list below says what is missing.
+1 January 2027. The game compiles in Unreal Engine 5.8.4, builds its map, and has been packaged and played on a Windows PC as a Development build. It is not finished: the list below says what is missing.
 
 ## In the game now
 
@@ -8,7 +8,7 @@
 |---|---|
 | Land | Twelve regions on two shores in one map, without loading screens. **Much smaller than the 60 km² of the design brief** |
 | Main story | Both shores, two endings, free roam afterwards |
-| Side quests | Being written, region by region |
+| Quests | 116 in all twelve regions: the main story, 15 deeds, 42 side quests and 57 errands for a weapon. Every region has one decision that stays, see [Quests.md](Quests.md). **Written after the last build on the PC, so nobody has seen them in Unreal yet** |
 | Guardians | 24, each with its own mechanic and weapon |
 | Weapons | 150, each with its own moves or art, 44 of them ranged |
 | Skills | 1,200. 30 abilities of the paths Craft, Reach and Resolve can be bought and do nothing yet |
@@ -22,7 +22,8 @@
 
 | What | How | Result |
 |---|---|---|
-| Rules: fights, guardians, weapons, skills, quests, saves, menus, reachable places | 179 automatic tests on Linux, outside Unreal | All passed at `93a41f7` (31 December) |
+| Rules: fights, guardians, weapons, skills, quests, saves, menus, reachable places | 279 automatic tests on Linux, outside Unreal | All passed at `a0646b5` (1 January) |
+| Quests | A test player that takes 111 quests in mixed order, with deaths, reloads and dropped things; the main story from an empty save with both sides of every decision; 36 old saves, on Linux | All can be finished, each pays once |
 | Parries, dodges, ripostes | A player who presses at exact moments, at 30, 60 and 144 pictures per second, on Linux | Every parry from 120 ms before a blow to 60 ms after it counted, also in the middle of a swing |
 | Compile, asset bake, map, Development package | On the PC, Unreal 5.8.4 | Worked for `cc05479`. All 407 sounds were imported from the recordings; nobody has listened to them in the packaged game yet |
 | Parry and riposte in the packaged game | One fight on the starting roof at 60 pictures per second | One parry and one riposte, both worked. **A long fight against several kinds of foes has not been run there** |
@@ -37,7 +38,8 @@
 
 ## Known flaws
 
-- Three weapons cannot be found yet: Crown of Dust, Boatwright and Seed Vault
+- The Crown of Dust looks for pressure plates, and there are none in the open world yet. Everything else about it works
+- How hard the quests are for a person is not known. The tests play them with a hero who cannot die or with weakened foes
 - Potter's Wheel and Minnow may be too weak
 - Bows do not bend when drawn
 - Ren's coat clips in some poses, and the Keel Eater's hand snaps once in its climb

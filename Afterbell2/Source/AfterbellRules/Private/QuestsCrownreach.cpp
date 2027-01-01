@@ -136,7 +136,7 @@ void CityArms(QuestLog& q, const World& w)
 		"Wanted: Halmar the Toll-Taker. Counts travelers, keeps one in three. Last seen past the north lane, on the road to Lion Gate. Ask nobody. Read what is left.",
 		OnLand(6.5f, -104.f), {}, "crownreach-hunter", "Forty-two. I had hoped it would be a round number.");
 	Commission(q, w, "ten-nails", here, Weapon::TenNails, "Ten Good Nails", "smith-oru",
-		{{"ten boat nails", OnLand(8.f, 146.f), "lies"}, {"the old bell leather", Vec3(-70.f, -44.f, 68.33f) * kM, "climb"}, {"a bag of canal sand", OnLand(58.f, 120.f), "dig"}},
+		{{"ten boat nails", OnLand(8.f, 146.f), "lies"}, {"the old bell leather", Vec3(-70.f, -44.f, 68.33f) * kM, "climb"}, {"a bag of river sand", OnLand(58.f, 120.f), "dig"}},
 		"Nails from a boat, leather from a bell, sand to cast them in. Hold out your hands. No, both.");
 	Cache(q, w, "gutter-star", here, Weapon::GutterStar, "A Star in the Gutter",
 		{{OnLand(-41.f, -88.f), "A star, scratched into the gutter stone. One ray is longer than the rest and points down the lane, toward the river."},
