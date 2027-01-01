@@ -271,7 +271,8 @@ void Game::Squalls(float dt, const Pad& pad)
 	else { squallT = 5.f; }
 	const bool strikes = blastIn > 0.f && in <= 0.f && blastIn - in < 0.6f;
 	blastIn = in;
-	if (strikes) { buffet = kLate; if (!sand) { events.push_back({Ev::PropHit, stride.pos, {}, 0, 0, 0.7f, "gust"}); } }
+	// The desert has its own voice. Elsewhere it is heard only when somebody is there whom it could hurt.
+	if (strikes) { buffet = kLate; if (!sand && !wards.empty()) { events.push_back({Ev::PropHit, stride.pos, {}, 0, 0, 0.7f, "gust"}); } }
 	if (buffet <= 0.f || (buffet -= dt) > 0.f) { return; }
 	const bool lifts = std::any_of(duel.allies.begin(), duel.allies.end(), [](const Ally& a) { return a.raise > 0.f; });
 	if (helping < 0 && onArm < 0 && !lifts)

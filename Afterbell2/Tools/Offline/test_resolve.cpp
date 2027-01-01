@@ -328,6 +328,18 @@ static void TestSecond()
 			CHECK(c.r.g.prog.quests[c.quest].step == step);
 		}
 	}
+	// Somebody hurt on the road is no different.
+	for (const bool on : {false, true})
+	{
+		Roadside s; CHECK(s.Him() != nullptr); if (!s.Him()) { return; }
+		if (on) { Learned(s.r, {Ability::SecondChance}); }
+		s.r.d.invincible = true; s.Join(150.f);
+		for (Fighter& f : s.r.d.foes) { if (f.Alive()) { Fell(f); } }
+		s.Him()->hp = 0.f; s.Run(0.3f);
+		CHECKM((s.Him() != nullptr) == on && Offers(s.r, Ability::SecondChance) == on, "on the road, with the skill %d: %s", on, s.r.g.prompt.text.c_str());
+		if (!on) { continue; }
+		s.Tick(Use()); s.Run(1.8f); CHECK(s.Him() && s.Him()->hp > 40.f && P(s.r, s.party).duty != Duty::Gone);
+	}
 	// A blow stops it, and nothing is spent.
 	Company c(Goal::Escort, {Ability::SecondChance});
 	c.Run(0.5f); c.r.g.stride.pos = c.Him()->pos + Vec3(150.f, 0.f, 0.f); c.Run(0.1f);
