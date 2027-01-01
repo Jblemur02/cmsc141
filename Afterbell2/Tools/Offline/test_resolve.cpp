@@ -1,8 +1,11 @@
-// parts: rally cover arm second call stead light brace relief last stats road
+// parts: rally cover arm second call stead light brace relief last stats road signs
 // Plays the ten abilities of Resolve and its three stats through the keys a player has, each of them with the skill and without it.
 #include "cases.h"
 #include "chapter.h"
 #include "road.h"
+#include "type.h"
+#include "ab/Cast.h"
+#include "ab/Screens.h"
 #include <cstring>
 
 namespace
@@ -29,13 +32,14 @@ struct Company
 		{
 			for (size_t k = 0; k < d.steps.size() && quest.empty(); ++k)
 			{
-				if (d.steps[k].goal != goal || skip-- > 0) { continue; }
+				if (d.steps[k].goal != goal || !r.world.FindThing(d.steps[k].who) || skip-- > 0) { continue; }
 				quest = d.id;
 				r.g.quests.Start(quest); r.g.prog.quests[quest].step = static_cast<int>(k); r.g.prog.tracked = quest; r.g.quests.Drop();
 				Alone(r, -1);
 				r.Near(r.world.FindThing(d.steps[k].who)->pos, 320.f);
 			}
 		}
+		if (quest.empty()) { return; }
 		Learned(r, have);
 		r.d.invincible = true;
 		for (int k = 0; k < 60 * 6 && !Him(); ++k) { Pad p; const Ally* a = nullptr; if (!a) { const Thing* t = r.world.FindThing(r.g.quests.Current(quest)->who); if (t && Dist2D(t->pos, r.g.stride.pos) > 250.f) { p.move = Norm(Flat(t->pos - r.g.stride.pos)); } } r.Tick(p); for (const Ally& o : r.d.allies) { if (o.id >= kEscort) { id = o.id; } } }
@@ -96,13 +100,15 @@ static void TestRoad()
 	// One kind of rescue in every land that has roads, every second night, and gone again in the morning.
 	{
 		Rig r; ::Begin(r, false);
-		std::set<Region> in;
-		for (int night = 0; night < 4; ++night)
+		Traffic& t = r.g.roads;
+		const std::vector<int> lands = Lands(r.world);
+		std::map<Region, int> out;
+		for (int night = 1; night <= 12; ++night)
 		{
-			r.g.prog.seconds += 86400.0; (void)night;
+			t.Deal(night, {}, {}, {});
+			for (const Party& p : t.parties) { if (p.band == Band::Wounded && p.on && p.duty != Duty::Gone) { ++out[p.region]; CHECK(p.duty == Duty::Halt && p.Alive(true) >= 2 && p.Alive(false) == p.Alive(true) + 1 && World::RegionAt(p.pos) == p.region); } }
 		}
-		for (const Party& p : r.g.roads.parties) { if (p.band == Band::Wounded) { in.insert(p.region); } }
-		CHECKM(in.size() == Lands(r.world).size(), "%zu lands", in.size());
+		for (const int k : lands) { CHECKM(out[static_cast<Region>(k)] == 6, "%s: %d nights of 12", GetRegion(static_cast<Region>(k)).name, out[static_cast<Region>(k)]); }
 	}
 	int found = 0, saved = 0;
 	for (int skip = 0; skip < 6; ++skip)
@@ -192,12 +198,6 @@ static void TestCover()
 			s.r.d.invincible = true;
 			s.Join(500.f);
 			for (Fighter& f : s.r.d.foes) { if (f.Alive()) { f.pos = s.Him()->pos + Norm(Flat(f.pos - s.Him()->pos), {1.f, 0.f, 0.f}) * 700.f; f.pos.z = s.r.world.Ground(f.pos + Vec3(0.f, 0.f, 300.f), 900.f); s.r.d.Rouse(f); } }
-			if (on && std::getenv("AB_LOOK"))
-			{
-				const Vec3 at = s.Him()->pos; int hid[6] = {}, near_[6] = {};
-				for (int q = 0; q < 6; ++q) { for (int k = 0; k < 32; ++k) { Vec3 c = at + YawDir(11.25f * static_cast<float>(k)) * (300.f + 400.f * static_cast<float>(q)); c.z = s.r.world.Ground(c + Vec3(0.f, 0.f, 110.f), 330.f); if (c.z < -1e8f) { continue; } bool h = true, n = false; for (const Fighter& f : s.r.d.foes) { if (!f.Alive()) { continue; } const RayHit y = s.r.world.Ray(c + Vec3(0.f, 0.f, 95.f), f.pos + Vec3(0.f, 0.f, 90.f)); h = h && y.hit; n = n || (y.hit && y.dist < 280.f); } hid[q] += h; near_[q] += h && n; } }
-				for (int q = 0; q < 6; ++q) { std::printf(" %d/%d", hid[q], near_[q]); } std::printf("  threat %d way %zu\n", s.W() && s.W()->threat, s.W() ? s.W()->way.size() : 0);
-			}
 			bool offered = false;
 			for (float t = 0.f; t < 12.f && s.Him(); t += 1.f / 60.f)
 			{
@@ -216,6 +216,27 @@ static void TestCover()
 		CHECK(left[1] > left[0] + 5.f);
 	}
 	CHECKM(places >= 2, "he found something to hide behind in %d places", places);
+	// And beside those who walk with him or hold a place with him in a quest.
+	int hides = 0, asked = 0;
+	for (const Goal goal : {Goal::Escort, Goal::Defend})
+	{
+		for (int skip = 0; skip < 8; ++skip)
+		{
+			Company c(goal, {Ability::SharedCover}, 60.f, skip);
+			if (!c.Him()) { break; }
+			++asked;
+			bool offered = false;
+			for (int k = 0; k < 4 && !offered && c.Him(); ++k)
+			{
+				const int f = c.Foe_(Foe::Watchman, c.Him()->pos + YawDir(90.f * static_cast<float>(k)) * 800.f, true);
+				for (float t = 0.f; t < 1.5f && !offered; t += 1.f / 60.f) { c.Tick(); offered = Offers(c.r, Ability::SharedCover); }
+				if (Fighter* x = c.r.d.Find(f)) { Fell(*x); }
+			}
+			if (offered) { c.Tick(Use()); bool in = false; for (float t = 0.f; t < 8.f && !in && c.Him(); t += 1.f / 60.f) { c.Tick(); in = !c.W() || !c.W()->covered || c.W()->way.empty(); } CHECKM(in, "%s: he never got there", c.quest.c_str()); ++hides; }
+		}
+	}
+	std::printf("something to hide behind where %d of %d quest people are\n", hides, asked);
+	CHECK(hides >= 4);
 }
 
 // ---- Stay Close ----
@@ -606,6 +627,77 @@ static void TestStats()
 	CHECK(lift[1] < lift[0] * 0.95f && walk[1] > walk[0] * 1.04f);
 }
 
+// ---- What a player sees of it ----
+struct Glass
+{
+	TypeRuler ruler{AB_ROOT};
+	Prefs prefs;
+	Screens s;
+	bool Reads(Game& g, const std::string& what)
+	{
+		for (int k = 0; k < 3; ++k) { s.Frame(0.0166f, g, prefs, UiInput(), 16.f / 9.f, &ruler); }
+		for (const Canvas::Cmd& c : s.canvas.cmds) { if (c.kind == Canvas::Kind::Text && c.text.find(what) != std::string::npos) { return true; } }
+		std::printf("   looked for \"%s\"\n", what.c_str());
+		return false;
+	}
+};
+static void TestSigns()
+{
+	{
+		Company c(Goal::Escort, {Ability::SecondChance, Ability::HoldFast, Ability::Rally});
+		CHECK(c.Him() != nullptr); if (!c.Him()) { return; }
+		Glass see;
+		c.Run(0.5f); c.r.g.stride.pos = c.Him()->pos + Vec3(150.f, 0.f, 0.f);
+		c.r.g.lens.yaw = 180.f; c.Him()->hp = 0.f; c.Run(1.2f);
+		CHECK(see.Reads(c.r.g, "Down 11") && see.Reads(c.r.g, "One healing charge"));
+		Cast cast;
+		for (int k = 0; k < 20; ++k) { c.Tick(); cast.Tick(1.f / 60.f, c.r.g); }
+		int lying = 0; for (const auto& b : cast.bodies) { lying += b->pose.act == Act::Dead && Dist2D(b->pose.pos, c.Him()->pos) < 120.f ? 1 : 0; }
+		CHECKM(lying == 1, "%d people lie where he fell", lying);
+		c.Tick(Use()); c.Run(0.2f); CHECK(see.Reads(c.r.g, "Getting up"));
+		c.r.g.blastIn = 0.6f; CHECK(see.Reads(c.r.g, "Brace now"));
+		c.Run(2.f);
+		c.Foe_(Foe::Watchman, c.Him()->pos + Vec3(900.f, 0.f, 0.f), true); ++c.r.d.cleanEnds; c.Run(0.2f); CHECK(see.Reads(c.r.g, "Steady 8"));
+	}
+	{
+		Roadside s({Ability::LastEscort, Ability::DangerCall, Ability::StayClose});
+		CHECK(s.Him() != nullptr); if (!s.Him()) { return; }
+		Glass see;
+		s.r.d.invincible = true; s.Join(500.f);
+		for (Fighter& f : s.r.d.foes) { if (f.Alive()) { s.r.d.Rouse(f); } }
+		s.Run(0.2f); s.Him()->hp = 30.f; s.Run(0.1f);
+		s.r.g.lens.yaw = DirYaw(s.Him()->pos - s.r.g.stride.pos); s.Run(0.1f);
+		CHECK(see.Reads(s.r.g, "Draw them all away"));
+		// On a gamepad one button speaks and heals. In a fight his own wounds come first.
+		for (const bool weak : {false, true})
+		{
+			Controls pad; Hands hands; hands.gamepad = true;
+			s.r.d.hero.hp = weak ? 20.f : 100.f; s.r.d.hero.heals = 2;
+			pad.Read(1.f / 60.f, hands, s.r.g, see.prefs); hands.down[static_cast<int>(Bind::Interact)] = true;
+			const Pad p = pad.Read(1.f / 60.f, hands, s.r.g, see.prefs);
+			CHECKM(p.heal == weak && p.interact == !weak, "hurt %d: heal %d, speak %d", weak, p.heal, p.interact);
+		}
+		s.r.d.hero.hp = 100.f;
+		s.Tick(Use()); s.Run(0.1f); CHECK(see.Reads(s.r.g, "They want you 10"));
+		s.Free(); s.Run(4.f); s.Join(150.f); s.Run(0.1f);
+		// What he says comes first. Then there is room for the word of the key.
+		for (int k = 0; k < 700; ++k) { see.s.Frame(0.0166f, s.r.g, see.prefs, UiInput(), 16.f / 9.f, &see.ruler); }
+		CHECK(see.Reads(s.r.g, "your arm"));
+	}
+	// A hook, and then a light with somebody under it.
+	Rig r; ::Begin(r, false); Alone(r, -1); Learned(r, {Ability::LanternLine});
+	const Traffic::Haven h = r.g.roads.havens[1];
+	r.Teleport(h.pos + YawDir(h.yaw) * 200.f, h.yaw + 180.f); r.Run(0.3f);
+	const auto Count = [&](Piece p) { Cast c; for (int k = 0; k < 4; ++k) { c.Tick(1.f / 60.f, r.g); } int n = 0; for (const Model& m : c.models) { n += m.mesh == static_cast<int>(p) && Dist2D(m.pos, h.pos) < 300.f ? 1 : 0; } return n; };
+	CHECK(Count(Piece::LanternPost) == 0 && Count(Piece::BeamPole) == 2 && Count(Piece::Chest) == 1);
+	r.Tick(Use()); r.Run(0.2f);
+	CHECK(Count(Piece::LanternPost) == 1 && Count(Piece::BeamPole) == 0);
+	r.g.quests.Learn(h.id + "-1");
+	Cast c; for (int k = 0; k < 20; ++k) { c.Tick(1.f / 60.f, r.g); }
+	int under = 0; for (const auto& b : c.bodies) { under += Dist2D(b->pose.pos, h.pos) < 250.f && Dist2D(b->pose.pos, r.g.stride.pos) > 60.f ? 1 : 0; }
+	CHECKM(under == 1, "%d people sit there", under);
+}
+
 int main(int argc, char** argv)
 {
 	const char* what = argc > 1 ? argv[1] : "all";
@@ -622,5 +714,6 @@ int main(int argc, char** argv)
 	if (Want("last")) { TestLast(); }
 	if (Want("stats")) { TestStats(); }
 	if (Want("road")) { TestRoad(); }
+	if (Want("signs")) { TestSigns(); }
 	return Done("resolve");
 }

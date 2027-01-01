@@ -218,6 +218,8 @@ Pad Controls::Read(float dt, const Hands& h, const Game& g, const Prefs& p)
 		// With nothing in reach the button heals. It loads an empty gun once there is nothing left to heal.
 		const Hero& hero = g.duel.hero;
 		const bool well = hero.heals <= 0 || hero.hp >= hero.MaxHp(g.book) - 0.5f;
+		// In a fight his own wounds come before a word to somebody else. Only somebody who lies there comes first.
+		if (out.interact && g.prompt.verb == Verb::Ward && g.duel.InFight() && g.prompt.thing != static_cast<int>(Ability::SecondChance) && hero.heals > 0 && hero.hp < hero.MaxHp(g.book) * 0.5f) { out.interact = false; out.heal = true; }
 		if (armed && out.interact && g.prompt.verb == Verb::None && well && g.prog.quiver.undone[static_cast<int>(hero.Current())] > 0) { out.interact = false; out.reload = true; }
 		out.takedownHeld = out.takedownHeld || (on(Bind::Interact) && g.duel.hero.act == Act::Slay);
 		if (on(Bind::Dodge) && (wall || g.stride.gait == Gait::Slide)) { out.slideHeld = true; }

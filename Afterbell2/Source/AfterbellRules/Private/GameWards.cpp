@@ -222,7 +222,7 @@ void Game::Wards(float dt, const Pad& pad)
 			const size_t n = static_cast<size_t>(a.id - kEscort);
 			if (const QuestStep* s = a.id >= kEscort && n < quests.defs.size() ? quests.Now(quests.defs[n]) : nullptr)
 			{
-				w->thing = world->ThingIndex(s->who); w->stands = s->goal == Goal::Defend;
+				w->thing = world->ThingIndex(s->who); w->stands = s->goal == Goal::Defend && w->thing >= 0;
 				if (w->thing >= 0) { w->home = world->things[static_cast<size_t>(w->thing)].pos; w->face = world->things[static_cast<size_t>(w->thing)].yaw; }
 			}
 		}

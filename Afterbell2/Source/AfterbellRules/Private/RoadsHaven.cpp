@@ -115,7 +115,7 @@ void Traffic::PlanHavens(const World& w)
 					if (s < last + 30.f * kM) { continue; }
 					const Vec3 p = Along(q.way, q.at, s, hint);
 					const int k = Knot(p);
-					if (Dist2D(knots[static_cast<size_t>(k)], p) > 15.f * kM || !fits(static_cast<size_t>(k)) || InRest(p, 15.f * kM) || !Wide(p, 65.f * kM, 85.f * kM, 40.f * kM) || (stone && !Shelter(w, p))) { continue; }
+					if (World::RegionAt(p) != region || Dist2D(knots[static_cast<size_t>(k)], p) > 15.f * kM || !fits(static_cast<size_t>(k)) || InRest(p, 15.f * kM) || !Wide(p, 65.f * kM, 85.f * kM, 40.f * kM) || (stone && !Shelter(w, p))) { continue; }
 					mine.push_back({static_cast<int>(l), s, stone}); there.push_back(k); last = s;
 				}
 			}
@@ -170,10 +170,10 @@ void Traffic::PlanHavens(const World& w)
 void Traffic::Waylay(Party& p, Rng& dice) const
 {
 	const std::vector<Call>& from = calls[static_cast<size_t>(p.region)];
-	p.on = !from.empty() && (night + static_cast<int>(p.region)) % 2 == 0;
+	p.on = !from.empty();
 	if (!p.on) { return; }
 	const Call& c = from[(static_cast<size_t>(std::max(night, 0)) / 2u + static_cast<size_t>(dice.I(2))) % from.size()];
-	p.lane = c.lane; p.at = c.at; p.way = 1; p.duty = Duty::Halt;
+	p.lane = c.lane; p.at = c.at; p.way = 1; p.duty = (night + static_cast<int>(p.region)) % 2 == 0 ? Duty::Halt : Duty::Gone;
 	Vec3 dir;
 	p.pos = Spot(p, p.at, &dir); p.yaw = DirYaw(dir);
 }
