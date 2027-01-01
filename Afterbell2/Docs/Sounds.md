@@ -96,13 +96,13 @@ From Freesound, by way of the FSD50K collection (Fonseca and others, 2020):
 | blow_326841 | parry, weapon_drops: Sword_Clash (2).wav | JohnBuhr | CC0 | freesound.org/s/326841 |
 | blow_386120 | parry, block: Anvil - Lokomo A 100 kg - Forging very hot steel 1 time short | ldezem | CC0 | freesound.org/s/386120 |
 | blow_386123 | parry, block, guard_break and 5 more: Anvil - Lokomo A 100 kg - Forging extremely hot steel 1 times short | ldezem | CC0 | freesound.org/s/386123 |
-| blow_386117 | parry, weapon_drops, arrow_arm and 1 more: Anvil - Lokomo A 100 kg - Forging hot steel 1 time short | ldezem | CC0 | freesound.org/s/386117 |
+| blow_386117 | parry, block, weapon_drops and 2 more: Anvil - Lokomo A 100 kg - Forging hot steel 1 time short | ldezem | CC0 | freesound.org/s/386117 |
 | blow_386122 | parry, guard_break, hit_bronze: Anvil - Lokomo A 100 kg - Forging extremely hot steel 1 time | ldezem | CC0 | freesound.org/s/386122 |
-| blow_386119 | parry, block, hit_bronze: Anvil - Lokomo A 100 kg - Forging very hot steel 1 time | ldezem | CC0 | freesound.org/s/386119 |
+| blow_386119 | parry, hit_bronze: Anvil - Lokomo A 100 kg - Forging very hot steel 1 time | ldezem | CC0 | freesound.org/s/386119 |
 | blow_164579 | latch, saddle_sit, gasp: Pan impact 6.wav | Adam_N | CC0 | freesound.org/s/164579 |
 | blow_164578 | latch, switch, glint_cross and 7 more: Pan impact 7.wav | Adam_N | CC0 | freesound.org/s/164578 |
-| blow_164573 | block, great_shield_in, guard_break_great and 8 more: Pan impact 4.wav | Adam_N | CC0 | freesound.org/s/164573 |
-| blow_164220 | block, great_shield_in, cross_grate and 2 more: Thud_metallic_1.wav | Adam_N | CC0 | freesound.org/s/164220 |
+| blow_164573 | great_shield_in, guard_break_great, glint_cross and 7 more: Pan impact 4.wav | Adam_N | CC0 | freesound.org/s/164573 |
+| blow_164220 | block, guard_break, great_shield_in and 3 more: Thud_metallic_1.wav | Adam_N | CC0 | freesound.org/s/164220 |
 | blow_164219 | parry, block, switch and 3 more: Thud_metallic_2.wav | Adam_N | CC0 | freesound.org/s/164219 |
 | blow_234579 | guard_break, expose: Wooden Spoon Hit Pan Filled With Water 6.wav | riddzy | CC BY 3.0 | freesound.org/s/234579 |
 | blow_344131 | hit_steel: Sword Slice | TheBuilder15 | CC BY 3.0 | freesound.org/s/344131 |
@@ -126,30 +126,30 @@ From Freesound, by way of the FSD50K collection (Fonseca and others, 2020):
 | blow_403643 | great_staff_in, hit_coral: Wood_Bones_Break_Quick_Dry - 03.wav | LamaMakesMusic | CC0 | freesound.org/s/403643 |
 | blow_403645 | great_shield_in, great_fists_in, slay_shaft and 4 more: Wood_Bones_Break_Quick_Dry - 01.wav | LamaMakesMusic | CC0 | freesound.org/s/403645 |
 | blow_403646 | guard_break, expose, great_glaive_in and 6 more: Wood_Bones_Break_Slow_Juicy - 02.ogg | LamaMakesMusic | CC0 | freesound.org/s/403646 |
-| blow_348243 | block, riposte, takedown and 15 more: PUNCH-BOXING-02.wav | newagesoup | CC0 | freesound.org/s/348243 |
-| blow_348244 | block, takedown, hurt and 12 more: PUNCH-BOXING-01.wav | newagesoup | CC0 | freesound.org/s/348244 |
-| blow_209627 | block, hurt, string_loose and 8 more: Kung Fu punch 4 | peridactyloptrix | CC0 | freesound.org/s/209627 |
+| blow_348243 | riposte, takedown, hurt and 14 more: PUNCH-BOXING-02.wav | newagesoup | CC0 | freesound.org/s/348243 |
+| blow_348244 | takedown, hurt, kick and 11 more: PUNCH-BOXING-01.wav | newagesoup | CC0 | freesound.org/s/348244 |
+| blow_209627 | hurt, string_loose, great_swords_in and 7 more: Kung Fu punch 4 | peridactyloptrix | CC0 | freesound.org/s/209627 |
 | blow_210897 | hurt, great_fists_in, slay_both and 3 more: Kung Fu punch 5 | peridactyloptrix | CC0 | freesound.org/s/210897 |
 | blow_209490 | hurt, kick, bodies under a blow: Kung Fu punch 3 | peridactyloptrix | CC0 | freesound.org/s/209490 |
 | blow_209393 | kick: Kung Fu punch 2 | peridactyloptrix | CC0 | freesound.org/s/209393 |
-| blow_423106 | hurt, great_sword_in, great_glaive_in and 16 more: Guns & Explosions Album - Bullet Impact 21.wav | OGsoundFX | CC BY 3.0 | freesound.org/s/423106 |
+| blow_423106 | guard_break, hurt, great_sword_in and 17 more: Guns & Explosions Album - Bullet Impact 21.wav | OGsoundFX | CC BY 3.0 | freesound.org/s/423106 |
 | blow_395361 | guard_break, hurt, pincer and 9 more: Hit 1 | ihitokage | CC0 | freesound.org/s/395361 |
 | blow_349193 | vault, grab, slay_throat and 3 more: Whack | Natty23 | CC BY 3.0 | freesound.org/s/349193 |
-| blow_345440 | guard_break, land_hard, mount and 9 more: Thud_01 | Artmasterrich | CC0 | freesound.org/s/345440 |
+| blow_345440 | block, guard_break, land_hard and 10 more: Thud_01 | Artmasterrich | CC0 | freesound.org/s/345440 |
 | blow_187136 | takedown, kill, fall_back and 3 more: BodyFall.wav | 000600 | CC0 | freesound.org/s/187136 |
 | blow_346692 | takedown, kill, land_hard and 11 more: Body fall_04.wav | Adam_N | CC0 | freesound.org/s/346692 |
 | blow_346693 | kill, land, mount and 6 more: Body fall_03.wav | Adam_N | CC0 | freesound.org/s/346693 |
 | blow_346694 | takedown, kill, down and 8 more: Body fall_02.wav | Adam_N | CC0 | freesound.org/s/346694 |
 | blow_346695 | kill, land, roll_perfect and 5 more: Body fall_01.wav | Adam_N | CC0 | freesound.org/s/346695 |
-| blow_412125 | kill, fall_back, slay_thrust and 1 more: Grassy thud | Coolshows101sound | CC BY 3.0 | freesound.org/s/412125 |
-| blow_172507 | guard_break, boss_down, ground and 6 more: bodyslam_into_wall.aiff | nothayama | CC BY 3.0 | freesound.org/s/172507 |
-| blow_256857 | break, deepknock, cross_gate_open and 1 more: Punching a Door | Kodack | CC0 | freesound.org/s/256857 |
-| blow_93959 | guard_break, ground, land and 26 more: Concrete block hitting the ground.flac | CGEffex | CC BY 3.0 | freesound.org/s/93959 |
+| blow_412125 | fall_back, slay_thrust, hit_wax: Grassy thud | Coolshows101sound | CC BY 3.0 | freesound.org/s/412125 |
+| blow_172507 | kill, boss_down, ground and 6 more: bodyslam_into_wall.aiff | nothayama | CC BY 3.0 | freesound.org/s/172507 |
+| blow_256857 | kill, break, deepknock and 2 more: Punching a Door | Kodack | CC0 | freesound.org/s/256857 |
+| blow_93959 | ground, land, grind and 25 more: Concrete block hitting the ground.flac | CGEffex | CC BY 3.0 | freesound.org/s/93959 |
 | blow_396429 | takedown, hurt, kill and 32 more: ClothingEquip.mp3 | SoundEffEcks | CC0 | freesound.org/s/396429 |
 | blow_321810 | hurt, swap, land and 14 more: Blocking Arm With Hand | mmasonghi | CC0 | freesound.org/s/321810 |
 | blow_244976 | sails, burning_man: Wing Flap (Flag Flapping) 4a | ani_music | CC0 | freesound.org/s/244976 |
 | blow_244979 | jump, sails, burning_man: Wing Flap (Flag Flapping) 1a | ani_music | CC0 | freesound.org/s/244979 |
-| blow_218997 | land_hard, great_sword_in, great_glaive_in and 15 more: MedievalArmyRunningLoop.mp3 | Yap_Audio_Production | CC BY 3.0 | freesound.org/s/218997 |
+| blow_218997 | kill, land_hard, great_sword_in and 16 more: MedievalArmyRunningLoop.mp3 | Yap_Audio_Production | CC BY 3.0 | freesound.org/s/218997 |
 | blow_169547 | vault, grab, slide and 16 more: Gravel climbing | jorickhoofd | CC BY 3.0 | freesound.org/s/169547 |
 | blow_145034 | grip_low, mount, string_pull and 19 more: Effect-LeatherSqueak-001.wav | D W | CC BY 3.0 | freesound.org/s/145034 |
 | blow_145032 | string_pull, mix_ice, bow_tremble and 2 more: Effect-LeatherSqueak-003.wav | D W | CC BY 3.0 | freesound.org/s/145032 |
@@ -190,10 +190,10 @@ From Freesound, by way of the FSD50K collection (Fonseca and others, 2020):
 | blow_183450 | thicket, root_creak, hit_reed: Wood Crack 5 | corkscr3w | CC0 | freesound.org/s/183450 |
 | blow_183453 | break, hit_reed: Wood Crack 1 | corkscr3w | CC0 | freesound.org/s/183453 |
 | blow_109359 | break, rootfall, arrow_cut and 2 more: wood breaking.aiff | SoundCollectah | CC0 | freesound.org/s/109359 |
-| blow_354099 | guard_break, break, rootfall and 3 more: pile of boughs and branches breaks, close up, H6.wav | Bini_trns | CC0 | freesound.org/s/354099 |
+| blow_354099 | break, rootfall, thicket and 2 more: pile of boughs and branches breaks, close up, H6.wav | Bini_trns | CC0 | freesound.org/s/354099 |
 | blow_415289 | break, thicket, hit_reed: Stick breaking.m4a | TheScarlettWitch89 | CC BY 3.0 | freesound.org/s/415289 |
 | blow_177045 | latch, bolt_seat, stick and 10 more: Log Split | Veridiansunrise | CC0 | freesound.org/s/177045 |
-| blow_178593 | break, great_oar_in, cask_blast and 4 more: Breaking wooden plank | jorickhoofd | CC BY 3.0 | freesound.org/s/178593 |
+| blow_178593 | guard_break, break, great_oar_in and 5 more: Breaking wooden plank | jorickhoofd | CC BY 3.0 | freesound.org/s/178593 |
 | blow_257650 | break, rootfall, cross_spar and 1 more: Tree stump breaks and falls.wav | speedygonzo | CC BY 3.0 | freesound.org/s/257650 |
 | blow_164472 | thicket, call_wood, root_creak: Crack of branch 3.wav | Adam_N | CC0 | freesound.org/s/164472 |
 | blow_258042 | break, rootfall, cage and 7 more: Falling logs 01 | Jagadamba | CC BY 3.0 | freesound.org/s/258042 |
