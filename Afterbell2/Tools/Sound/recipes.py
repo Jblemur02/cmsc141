@@ -1,9 +1,11 @@
 """What every sound is made of. A recipe returns samples and the level (loudest moment, in decibels) it is brought to."""
 import numpy as np
-
 from scipy.signal import iirpeak, lfilter
 
+import blows
+import deeds
 from kit import *
+
 
 def signal_peak(f, width):
     return iirpeak(min(f, R * 0.45), 1.0 / width, fs=R)
@@ -32,12 +34,6 @@ def sand(rng, k=(0.85, 1.12), top=4200):
     return lp(speed(rec(pick(rng, "default_sand_footstep", 3)), rng.uniform(*k)), top)
 
 
-def twigs(rng, decay=0.05):
-    x = rec("default_dig_snappy")
-    a = int(rng.integers(0, len(x) // 2))
-    return fade(speed(x[a:], rng.uniform(0.7, 1.15)), 0.003, 0.02, decay, 0.2)
-
-
 def gravel(rng, k=(0.8, 1.1)):
     return speed(trim(rec(["default_gravel_dig.1", "default_gravel_dig.2", "default_gravel_dug.1", "default_gravel_dug.2", "default_gravel_dug.3"][int(rng.integers(5))])), rng.uniform(*k))
 
@@ -49,10 +45,6 @@ def plank(x, rng, f=104.0, dry=0.25):
 
 def chop(rng, k=(0.8, 1.1), top=2400):
     return lp(speed(trim(rec(pick(rng, "default_dig_choppy", 3))), rng.uniform(*k)), top)
-
-
-def splash(rng, k=1.0, top=9000):
-    return lp(speed(trim(rec("watersplash2"), 0.05), k), top)
 
 
 # ---- Feet ----
@@ -142,182 +134,12 @@ def paw(hard, take, rng):
     return m.x, -22.0
 
 
-def moves(rng, id):
-    m = Mix(1.4)
-    stone = lambda k=(0.62, 0.8): sole(rng, k, 2300)
-    if id == "jump":
-        m.add(stone(), 0.0, -4).add(fade(sand(rng, (0.9, 1.1), 3000), 0.004, 0.02, 0.04), 0.0, -8).add(cloth(0.34, rng, 3), 0.03, -9).add(air(0.3, 420, rng, 0.4, 0.3), 0.02, -13); lv = -15.0
-    elif id == "land":
-        m.add(stone()).add(stone(), 0.028, -3).add(thud(74, 0.05, rng), 0.0, -2).add(cloth(0.3, rng, 2), 0.03, -14).add(drop(rng, 0.05), 0.01, -13); lv = -12.5
-    elif id == "land_hard":
-        m.add(stone((0.5, 0.62))).add(stone(), 0.03, -2).add(thud(58, 0.10, rng), 0.0, 1).add(rec("perc_impact1"), 0.0, -6).add(gravel(rng), 0.02, -12).add(cloth(0.5, rng, 4), 0.04, -12); lv = -10.0
-    elif id in ("roll", "roll_perfect", "dodge_roll"):
-        m.add(cloth(0.62, rng, 6), 0.0, -5).add(thud(80, 0.04, rng), 0.09, -5).add(lp(sand(rng, (0.6, 0.7), 1500), 1300), 0.09, -6).add(thud(68, 0.05, rng), 0.24, -3).add(sand(rng, (0.6, 0.75), 1800), 0.25, -7)
-        m.add(stone(), 0.45, -4).add(stone(), 0.52, -8).add(air(0.55, 300, rng, 0.4, 0.35), 0.0, -12); lv = -13.5
-        if id == "roll_perfect":
-            m.add(air(0.5, 900, rng, 0.45, 0.25), 0.05, -9).add(blade(1240, 0.5, 0.9, rng, 0.4), 0.5, -24); lv = -13.0
-    elif id == "vault":
-        m.add(lp(rec("perc_snap2"), 1500), 0.0, -3).add(sand(rng, (0.8, 1.0), 2600), 0.01, -8).add(cloth(0.4, rng, 4), 0.05, -7).add(air(0.3, 420, rng), 0.08, -14); lv = -14.5
-    elif id == "grab":
-        m.add(lp(rec("perc_snap2"), 1700)).add(sole(rng, (0.9, 1.1), 1800), 0.0, -4).add(cloth(0.2, rng, 2), 0.03, -12); lv = -14.5
-    elif id == "kick":
-        m.add(stone((0.55, 0.7))).add(thud(82, 0.045, rng), 0.0, -3).add(cloth(0.3, rng, 3), 0.02, -10).add(air(0.26, 620, rng), 0.02, -12); lv = -13.0
-    elif id == "slide":
-        m.add(grains(["default_sand_footstep.1", "default_sand_footstep.2", "default_sand_footstep.3", "default_gravel_dig.2"], 0.7, 70, rng, lambda t: 1 - 0.6 * t, 0.7, 1.1), 0.0).add(cloth(0.6, rng, 4), 0.0, -14).add(thud(70, 0.05, rng), 0.0, -9); lv = -14.0
-    elif id == "dash":
-        m.add(air(0.42, 760, rng, 0.35, 0.26, 0.5)).add(cloth(0.36, rng, 3), 0.0, -9).add(stone(), 0.0, -9).add(rec("perc_swash"), 0.02, -16); lv = -13.0
-    elif id == "dodged":
-        m.add(air(0.36, 900, rng, 0.35, 0.22, 0.4)).add(cloth(0.34, rng, 3), 0.0, -7).add(stone(), 0.03, -11); lv = -13.5
-    elif id == "dodge_perfect":
-        x = rec("perc_swoosh")
-        m = Mix(2.2).add(fade(x[::-1], 0.05, 0.4, 0.1), 0.0, -8).add(air(0.4, 1500, rng, 0.4, 0.18, 0.3), 0.0, -2).add(lp(speed(rec("ambi_dark_woosh")[int(0.7 * R):], 1.3), 1400), 0.10, -5).add(thud(46, 0.32, rng), 0.12, -4).add(blade(1660, 0.9, 1.6, rng, 0.35), 0.10, -21)
-        return room(m.x, 1.4, -17, rng), -11.0
-    elif id == "cloud":
-        m.add(air(1.0, 520, rng, 0.4, 0.32, 0.6)).add(lp(rec("ambi_swoosh")[int(0.5 * R):], 2400), 0.0, -8); lv = -14.0
-    elif id == "hook":
-        m.add(air(0.42, 2100, rng, 0.45, 0.3, 0.1)).add(fade(speed(rec("default_dig_metal"), 1.25), 0.001, 0.0, 0.05), 0.40, -3).add(blade(1700, 0.12, 0.3, rng), 0.40, -10); lv = -13.5
-    elif id == "splash":
-        m = Mix(1.6).add(splash(rng)).add(thud(90, 0.08, rng), 0.0, -8).add(drop(rng, 0.2, 200, 5000), 0.18, -10); lv = -12.0
-    elif id == "grip_low":
-        m.add(grains(["default_sand_footstep.2", "default_dig_choppy.2"], 0.45, 14, rng, None, 0.6, 0.9, 0.08), 0.0).add(cloth(0.4, rng, 3), 0.0, -8); lv = -15.5
-    elif id == "slip":
-        m.add(grains(["default_gravel_dig.1", "default_sand_footstep.1", "default_gravel_dug.2"], 0.45, 60, rng, lambda t: 1 - 0.7 * t, 0.7, 1.1, 0.08)).add(cloth(0.35, rng, 3), 0.0, -9).add(stone(), 0.02, -6); lv = -13.5
-    elif id == "mount":
-        m.add(cloth(0.5, rng, 4)).add(speed(rec("doors_door_open"), 0.8), 0.1, -13).add(thud(72, 0.06, rng), 0.3, -3).add(fade(hp(speed(rec("default_dig_metal"), 1.5), 2400), 0.001, 0, 0.03), 0.34, -20); lv = -13.5
-    elif id == "takedown":
-        m.add(cloth(0.35, rng, 4)).add(rec("player_damage"), 0.10, 0).add(cloth(0.5, rng, 3), 0.32, -7).add(thud(62, 0.09, rng), 0.52, 0).add(lp(sand(rng, (0.6, 0.7), 1200), 1000), 0.53, -5); lv = -13.5
-    elif id == "toss":
-        m.add(air(0.3, 780, rng, 0.35, 0.25)).add(cloth(0.2, rng, 2), 0.0, -8); lv = -16.5
-    return m.x, lv
-
-
-# ---- Blades and blows ----
-
-def swing(id, rng):
-    if id == "swing_light":
-        x = Mix(0.4).add(air(0.27, 2300, rng, 0.48, 0.19, 0.30)).add(bp(rec("perc_swoosh"), 500, 9000), 0.0, -7).x
-        return x, -14.5
-    if id == "swing_heavy":
-        return Mix(0.6).add(air(0.44, 1050, rng, 0.52, 0.20, 0.55)).add(speed(rec("perc_swoosh"), 0.72), 0.02, -9).add(cloth(0.35, rng, 2), 0.0, -17).x, -13.0
-    return Mix(0.95).add(air(0.74, 480, rng, 0.52, 0.22, 0.8)).add(lp(speed(rec("ambi_swoosh")[int(0.62 * R):], 1.6), 1600), 0.0, -6).add(cloth(0.5, rng, 3), 0.0, -18).x, -12.0
-
-
-def flesh(rng, big):
-    """What every blow has in common: weight on a padded body."""
-    m = Mix(0.9).add(lp(speed(rec("player_damage"), rng.uniform(0.85, 1.05) * (0.8 if big else 1.0)), 2200)).add(thud(72 if big else 96, 0.10 if big else 0.05, rng), 0.0, 0 if big else -4).add(cloth(0.22, rng, 2), 0.0, -14)
-    return m.x
-
-
-def cutting(rng, big):
-    """An edge through cloth and leather."""
-    m = Mix(0.5).add(fade(bp(sand(rng, (1.2, 1.5), 9000), 1300, 7800), 0.001, 0.02, 0.06 if big else 0.035)).add(fade(bp(rec("default_dig_snappy")[int(0.11 * R):], 1500, 8000), 0.001, 0.01, 0.04), 0.004, -9)
-    return m.x
-
-
-def struck(kind, rng, big):
-    """The voice of the weapon itself."""
-    k = 0.84 if big else 1.0
-    L = 2.2 if big else 1.0
-    m = Mix(2.0)
-    ping = lambda n, s, d, f=0: fade(hp(speed(trim(rec(n)), s), f) if f else speed(trim(rec(n)), s), 0.0005, 0.01, d)
-    if kind == "steel":
-        m.add(ping("default_dig_metal", 1.15 * k, 0.05, 900)).add(cutting(rng, big), 0.0, -2).add(blade(1240 * k, 0.12 * L, 1.4, rng), 0.0, -15)
-    elif kind == "bronze":
-        m.add(ping("default_place_node_metal.1", 0.72 * k, 0.09, 200)).add(modes([408 * k, 486 * k, 612 * k, 820 * k, 1120 * k, 1690 * k], [1, .7, .4, .6, .3, .2], np.array([.34, .30, .22, .2, .12, .07]) * L, 1.8, rng), 0.0, -10)
-    elif kind == "wire":
-        m.add(lp(rec("perc_snap"), 7000)).add(cutting(rng, big), 0.002, -3).add(blade(2300 * k, 0.09 * L, 0.8, rng, 0.4), 0.0, -17)
-    elif kind == "wood":
-        m.add(chop(rng, (0.8 * k, 1.0 * k), 3600)).add(plank(sole(rng, (0.8, 1.0), 2600), rng, 210 * k, 0.2), 0.0, -3)
-    elif kind == "wind":
-        m.add(air(0.30, 1500 * k, rng, 0.25, 0.20, 0.8)).add(rec("perc_swash"), 0.0, -7).add(cutting(rng, big), 0.01, -8)
-    elif kind == "porcelain":
-        m.add(ping("default_break_glass.1", 0.80 * k, 0.07 * L, 500)).add(ping("default_dig_cracky.2", 1.2 * k, 0.03), 0.0, -2).add(modes(np.array([1480, 2310, 3720, 5200]) * k, [1, .7, .5, .3], np.array([.05, .06, .04, .03]) * L, 0.6, rng), 0.0, -11)
-    elif kind == "iron":
-        m.add(ping("doors_steel_door_close", 0.85 * k, 0.10 * L)).add(ping("default_dug_metal.2", 0.9 * k, 0.12), 0.0, -2).add(modes(np.array([236, 361, 540, 905]) * k, [1, .6, .5, .3], np.array([.16, .13, .09, .05]) * L, 1.2, rng), 0.0, -13)
-    elif kind == "stone":
-        m.add(ping("default_dig_cracky.1", 0.62 * k, 0.05)).add(ping("default_dig_cracky.3", 0.7 * k, 0.05), 0.012, -4).add(fade(gravel(rng, (0.7, 0.9)), 0.002, 0.03, 0.10 * L), 0.02, -10)
-    elif kind == "glass":
-        m.add(ping("default_break_glass.3", 0.9 * k, 0.12 * L, 400)).add(ping("default_break_glass.2", 0.8 * k, 0.10 * L, 1500), 0.012, -8)
-    elif kind == "ice":
-        m.add(ping(pick(rng, "default_ice_dig", 3), 0.85 * k, 0.06)).add(ping("default_ice_dug", 0.9 * k, 0.09 * L), 0.0, -3).add(ping("default_break_glass.3", 1.25 * k, 0.06 * L, 2000), 0.02, -13)
-    elif kind == "string":
-        m.add(NOTES(106, 50 if big else 55, 118, 0.5, 1.0), 0.0).add(cutting(rng, big), 0.0, -6)
-    elif kind == "water":
-        m.add(splash(rng, 0.9 * k)).add(drop(rng, 0.12, 200, 5000), 0.02, -5)
-    elif kind == "sap":
-        m.add(chop(rng, (0.55 * k, 0.65 * k), 1500)).add(lp(drop(rng, 0.10, 200, 2600, (0.55, 0.7)), 2000), 0.008, -5)
-    elif kind == "wax":
-        m.add(lp(rec("perc_impact1"), 700)).add(lp(sand(rng, (0.5, 0.6), 900), 700), 0.0, -4).add(lp(drop(rng, 0.06, 160, 1500, (0.5, 0.6)), 1200), 0.01, -10)
-    elif kind == "coral":
-        m.add(ping("default_gravel_dig.2", 0.85 * k, 0.07 * L)).add(ping("default_dig_cracky.2", 1.0 * k, 0.03), 0.0, -2).add(ping("default_ice_dig.2", 0.75 * k, 0.05), 0.014, -7)
-    elif kind == "paper":
-        x = rec("default_dig_snappy")
-        m.add(fade(hp(speed(x, 1.25 * k), 1200), 0.002, 0.05, 0.08 * L)).add(lp(rec("perc_snap2"), 2600), 0.0, -7)
-    elif kind == "coin":
-        for i in range(9 if big else 5):
-            m.add(ping("default_dig_metal", rng.uniform(1.5, 2.1) * k, 0.03, 2000), 0.016 * i * rng.uniform(0.6, 1.5), -1.8 * i).add(blade(rng.uniform(2300, 3100) * k, 0.10, 0.5, rng, 0.5), 0.016 * i, -13 - 1.5 * i)
-    elif kind == "reed":
-        for i in range(8 if big else 4):
-            m.add(plank(sole(rng, (1.1, 1.5), 4200), rng, rng.uniform(230, 330) * k, 0.4), 0.02 * i, -2.2 * i)
-        m.add(twigs(rng, 0.06), 0.01, -8)
-    else:  # flint
-        m.add(ping("fire_flint_and_steel", 1.1 * k, 0.05, 900)).add(ping("default_dig_cracky.2", 1.6 * k, 0.02), 0.0, -1).add(fade(hp(gravel(rng, (1.1, 1.4)), 1800), 0.002, 0.02, 0.05 * L), 0.015, -12)
-    return m.x
-
-
-def blow(kind, rng, big):
-    heavy = kind in ("iron", "stone", "wax", "bronze", "water", "wood", "sap")
-    m = Mix(2.0).add(struck(kind, rng, big), 0.0, 0).add(flesh(rng, big), 0.003, 1 if big else 0 if heavy else -2)
-    if big:
-        m.add(speed(rec("perc_impact1"), 0.8), 0.0, -3).add(thud(48, 0.22, rng), 0.02, -2)
-        return room(m.x, 0.9, -19, rng, 4600), -9.0
-    return room(m.x, 0.35, -26, rng, 4200), -11.0
+# ---- Echoes, arts and what wakes ----
 
 
 def fights(id, rng):
     m = Mix(3.0)
     cut = lambda n, s=1.0, d=0.08, f=0: fade(hp(speed(trim(rec(n)), s), f) if f else speed(trim(rec(n)), s), 0.0005, 0.01, d)
-    if id == "parry":
-        # Two edges meet, slide, and ring against each other.
-        m.add(cut("default_place_node_metal.1", 1.35, 0.05, 700)).add(cut("default_dig_metal", 1.0, 0.07, 800), 0.004, -1).add(cut("default_tool_breaks.2", 1.2, 0.05, 900), 0.0, -8)
-        m.add(blade(1870, 0.42, 1.8, rng, 0.7), 0.0, -8).add(blade(2240, 0.34, 1.6, rng, 0.7), 0.012, -11).add(fade(bp(noise(0.3, rng), 4200, 9500), 0.01, 0.03, 0.06), 0.01, -21).add(thud(120, 0.03, rng), 0.0, -9)
-        return room(m.x, 0.8, -19, rng, 7000), -9.5
-    if id == "glint":
-        # Light runs along an edge: a fine, short ring that is heard through a fight and is gone before the blow.
-        m.add(blade(3150, 0.22, 2.2, rng, 0.5), 0.0, -2).add(blade(4720, 0.12, 1.6, rng, 0.5), 0.012, -8).add(fade(hp(noise(0.05, rng), 6500), 0.002, 0.0, 0.03), 0.0, -20)
-        return room(m.x, 0.5, -24, rng, 7000), -17.0
-    if id == "riposte":
-        # In before the other blade is back: a rush, a deep cut, and the ring of the draw.
-        m.add(air(0.20, 2300, rng, 0.6, 0.22), 0.0, -6).add(cutting(rng, True), 0.10, -1).add(cut("default_dig_metal", 1.0, 0.07, 700), 0.10, -2).add(flesh(rng, True), 0.105, 0).add(lp(rec("perc_impact1"), 1800), 0.10, -3).add(blade(1560, 0.5, 1.5, rng, 0.6), 0.11, -12)
-        return room(m.x, 1.1, -18, rng, 5600), -9.0
-    if id == "block":
-        m.add(cut("doors_steel_door_close", 1.35, 0.05)).add(cut("default_dug_metal.2", 1.5, 0.06), 0.0, -3).add(chop(rng, (0.7, 0.8), 1500), 0.0, -5).add(thud(104, 0.045, rng), 0.0, -2).add(blade(980, 0.07, 0.5, rng, 0.5), 0.0, -16)
-        return room(m.x, 0.35, -25, rng), -11.0
-    if id == "guard_break":
-        m.add(cut("default_dig_cracky.1", 0.7, 0.06)).add(cut("doors_steel_door_close", 0.9, 0.12), 0.0, -2)
-        for i in range(5):
-            m.add(chop(rng, (0.7, 1.2), 3600), 0.018 * i * rng.uniform(0.7, 1.5), -3 - 2 * i)
-        m.add(cut("default_tool_breaks.1", 0.8, 0.12), 0.02, -6).add(thud(60, 0.14, rng), 0.0, -1).add(blade(720, 0.25, 1.0, rng, 0.6), 0.0, -15)
-        return room(m.x, 0.8, -20, rng), -9.0
-    if id == "hurt":
-        return m.add(rec("player_damage")).add(thud(88, 0.07, rng), 0.0, -3).add(cloth(0.3, rng, 3), 0.02, -13).x, -11.0
-    if id == "kill":
-        m.add(flesh(rng, True), 0.0, -3).add(cloth(0.7, rng, 5), 0.12, -9).add(thud(56, 0.12, rng), 0.42, -1).add(lp(sand(rng, (0.5, 0.6), 1000), 900), 0.43, -6).add(cut("default_dig_metal", 0.8, 0.05, 1200), 0.52, -20)
-        return room(m.x, 0.6, -24, rng), -12.5
-    if id == "boss_down":
-        m = Mix(9.0).add(rec("perc_impact1"), 0.0, 0).add(speed(rec("tnt_explode"), 0.62), 0.05, -4).add(thud(40, 0.7, rng), 0.05, 0).add(NOTES(116, 36, 122, 2.0, 5.0), 0.05, -3).add(speed(rec("perc_bell"), 0.36), 0.25, -5).add(grains(["default_gravel_dug.1", "default_gravel_dug.3", "default_dig_cracky.1"], 2.4, 90, rng, lambda t: (1 - t) ** 2, 0.4, 0.9, 0.2), 0.2, -11)
-        return room(m.x, 3.4, -13, rng), -9.0
-    if id == "phase":
-        m = Mix(5.0).add(lp(rec("ambi_dark_woosh"), 2600), 0.0, -3).add(NOTES(116, 38, 118, 1.5, 3.0), 1.27, 0).add(speed(rec("perc_bell"), 0.42), 1.27, -5).add(thud(44, 0.5, rng), 1.27, -1)
-        return room(m.x[int(0.35 * R):], 2.4, -14, rng), -10.0
-    if id == "unblockable":
-        # A low horn of a breath and a blade that is drawn too slowly.
-        m.add(NOTES(60, 43, 105, 0.9, 1.6), 0.0, 0).add(NOTES(60, 44, 100, 0.9, 1.6), 0.0, -2).add(fade(bp(noise(0.8, rng), 3000, 8200), 0.35, 0.4, 0.1), 0.0, -13).add(NOTES(116, 40, 118, 0.6, 1.2), 0.0, -3).add(blade(1500, 0.5, 1.2, rng), 0.35, -15)
-        return room(m.x, 0.9, -19, rng), -10.0
-    if id == "expose":
-        return room(m.add(cut("default_dig_cracky.3", 0.9, 0.05)).add(cut("default_tool_breaks.3", 0.9, 0.10), 0.0, -3).add(speed(rec("perc_bell"), 1.1)[:int(1.6 * R)], 0.02, -10).add(NOTES(47, 45, 115, 0.8, 1.4), 0.0, -2).x, 0.9, -20, rng), -10.5
-    if id == "pincer":
-        return room(m.add(air(0.32, 1900, rng, 0.7, 0.25)).add(cut("default_place_node_metal.1", 1.2, 0.06, 600), 0.29, -1).add(blade(1500, 0.3, 1.0, rng), 0.29, -10).add(thud(80, 0.07, rng), 0.29, -2).x, 0.8, -20, rng), -10.5
     if id in ("echo", "echo_hit"):
         m.add(air(0.7, 1300, rng, 0.45, 0.28, 0.3), 0.0, -3 if id == "echo" else -9).add(speed(rec("perc_bell2"), 1.5)[:int(1.4 * R)], 0.0, -8)
         if id == "echo_hit":
@@ -328,28 +150,8 @@ def fights(id, rng):
         return room(m.x, 2.2, -14, rng), -9.5
     if id == "awaken_end":
         return room(m.add(rec("drum_cymbal_soft")[::-1], 0.0, -14).add(lp(rec("ambi_swoosh"), 2200), 0.0, -2).add(speed(rec("perc_bell"), 0.5), 0.1, -9).x, 1.6, -16, rng), -13.5
-    if id == "swap":
-        # Steel leaves the sheath.
-        x = bp(noise(0.26, rng), 2600, 8800) * np.linspace(0.3, 1.0, int(0.26 * R)) ** 1.5
-        return m.add(fade(x, 0.02), 0.0, -8).add(fade(bp(rec("fire_flint_and_steel")[int(0.15 * R):], 1200, 9000), 0.01, 0.1, 0.05), 0.02, -9).add(cloth(0.25, rng, 2), 0.0, -9).add(blade(1950, 0.22, 0.8, rng, 0.5), 0.22, -13).add(cut("default_dig_metal", 1.4, 0.03, 1500), 0.22, -9).x, -15.0
-    if id == "ground":
-        m.add(speed(rec("tnt_explode"), 0.9), 0.0, -2).add(rec("perc_impact1"), 0.0, 0).add(thud(46, 0.3, rng), 0.0, 1).add(grains(["default_gravel_dug.1", "default_gravel_dug.3", "default_dig_cracky.3", "default_gravel_dig.1"], 1.2, 80, rng, lambda t: (1 - t) ** 2, 0.5, 1.0, 0.16), 0.03, -9)
-        return room(m.x, 1.2, -19, rng), -8.5
-    if id == "wave":
-        return room(m.add(air(0.8, 620, rng, 0.42, 0.28, 0.9)).add(rec("ambi_swoosh")[int(0.4 * R):], 0.0, -4).x, 0.7, -21, rng), -12.5
-    if id == "volley":
-        for i in range(4):
-            m.add(air(0.24, rng.uniform(1700, 2400), rng, 0.4, 0.2, 0.2), 0.05 * i, -1.5 * i)
-        return m.x, -13.5
-    if id == "break":
-        for i in range(8):
-            m.add(cut(["default_dig_cracky.1", "default_dig_choppy.1", "default_dig_choppy.3", "default_dig_cracky.3"][i % 4], rng.uniform(0.6, 1.1), 0.05), 0.022 * i * rng.uniform(0.6, 1.5), -1.6 * i)
-        m.add(fade(gravel(rng, (0.6, 0.8)), 0.002, 0.08, 0.12), 0.08, -8).add(thud(66, 0.1, rng), 0.0, -2).add(chop(rng, (0.5, 0.6), 1800), 0.30, -10)
-        return room(m.x, 0.6, -22, rng), -10.0
     if id == "art":
         return room(m.add(air(0.55, 1100, rng, 0.5, 0.25, 0.5)).add(NOTES(116, 48, 100, 0.8, 1.2), 0.16, -5).add(speed(rec("perc_bell2"), 0.9)[:int(1.2 * R)], 0.12, -11).x, 1.1, -18, rng), -12.5
-    if id == "down":
-        return room(Mix(5.0).add(flesh(rng, True), 0.0, -2).add(speed(rec("perc_bell"), 0.33), 0.1, -4).add(thud(42, 0.5, rng), 0.0, -2).add(cloth(0.8, rng, 4), 0.4, -12).add(thud(52, 0.12, rng), 0.85, -5).x, 2.6, -14, rng), -11.0
     if id == "fear":
         return room(m.add(NOTES(48, 43, 90, 1.2, 1.8), 0.0, -4).add(NOTES(48, 44, 90, 1.2, 1.8), 0.0, -4).add(NOTES(48, 49, 80, 1.2, 1.8), 0.0, -7).add(lp(rec("ambi_dark_woosh"), 1200)[int(0.5 * R):], 0.0, -2).x, 1.6, -15, rng), -13.0
     if id == "rewind":
@@ -381,22 +183,12 @@ def cues(id, rng):
     return room(m.x, 0.5, -23, rng), -12.0
 
 
-# ---- Bows and guns, tools and doors ----
+# ---- Loading a gun, and herds ----
 
 def arms(id, rng):
     m = Mix(3.4)
     cut = lambda n, s=1.0, d=0.08, f=0: fade(hp(speed(trim(rec(n)), s), f) if f else speed(trim(rec(n)), s), 0.0005, 0.01, d)
     click = lambda s=1.4, d=0.02: cut("default_dig_metal", s, d, 1100)
-    if id == "string_pull": return m.add(fade(bp(speed(rec("doors_door_open"), 1.35), 300, 3800), 0.03), 0.0).add(cloth(0.4, rng, 2), 0.0, -8).x, -18.5
-    if id in ("string_loose", "string_deep"):
-        low = id == "string_deep"
-        m.add(NOTES(105 if not low else 106, 45 if low else 52, 120, 0.05, 0.5), 0.0).add(lp(rec("perc_snap2"), 2200), 0.0, -4).add(air(0.34, 1500 if low else 1900, rng, 0.25, 0.22, 0.3), 0.01, -5).add(thud(90 if low else 130, 0.04, rng), 0.0, -6)
-        return m.x, -12.5 if low else -13.5
-    if id == "latch": return m.add(cut("default_chest_close", 1.4, 0.06)).add(click(1.2), 0.0, -3).add(chop(rng, (0.9, 1.0), 2600), 0.012, -2).add(air(0.25, 2200, rng, 0.25, 0.2), 0.02, -9).x, -12.5
-    if id == "winding":
-        for i in range(7): m.add(click(1.5 + 0.04 * i, 0.015), 0.095 * i, -2).add(chop(rng, (1.2, 1.4), 3000), 0.095 * i, -9)
-        return m.add(bp(speed(rec("doors_door_open"), 0.7), 200, 2600), 0.0, -9).x, -15.5
-    if id == "bolt_seat": return m.add(sand(rng, (1.2, 1.4), 3600), 0.0, -8).add(chop(rng, (1.1, 1.2), 3600), 0.16, 0).add(click(1.6), 0.165, -8).x, -15.5
     if id == "powder": return m.add(chop(rng, (1.6, 1.8), 5000), 0.0, -4).add(grains(["default_sand_footstep.1", "default_sand_footstep.3"], 0.5, 60, rng, None, 1.3, 1.9, 0.05), 0.08, 0).x, -18.5
     if id == "ball":
         for i in range(4): m.add(click(1.0 - 0.08 * i, 0.03), 0.06 * i, -1.5 * i)
@@ -404,64 +196,8 @@ def arms(id, rng):
     if id == "ram":
         for i in range(3): m.add(bp(sand(rng, (1.1, 1.3), 5200), 700, 5000), 0.24 * i, -6).add(cut("default_metal_footstep.2", 1.3, 0.05), 0.24 * i + 0.12, 0).add(chop(rng, (0.9, 1.0), 2200), 0.24 * i + 0.12, -6)
         return m.x, -15.0
-    if id == "ready": return m.add(click(1.3, 0.03)).add(cut("doors_steel_door_open", 1.7, 0.05), 0.07, 0).add(blade(1350, 0.08, 0.3, rng), 0.07, -14).x, -15.0
     if id == "dry": return m.add(click(1.2, 0.02)).add(chop(rng, (1.3, 1.5), 3000), 0.004, -6).x, -16.5
-    if id in ("musket", "report"):
-        far_ = id == "musket"
-        m.add(fade(lp(noise(0.4, rng), 9000, 1), 0.0002, 0.004, 0.022), 0.0, 0).add(speed(trim(rec("tnt_explode"), 0.3), 1.45), 0.0, 1).add(thud(62, 0.09, rng), 0.0, 1).add(cut("tnt_ignite", 1.0, 0.10, 1500), 0.0, -14)
-        x = room(m.x, 1.6 if far_ else 1.9, -11 if far_ else -14, rng, 3800)
-        return (lp(x, 3400, 1) if far_ else x), -7.0
-    if id == "whirl":
-        for i in range(3): m.add(air(0.21, 620, rng, 0.5, 0.25, 0.6), 0.17 * i)
-        return m.x, -17.0
-    if id == "blow": return m.add(fade(bp(noise(0.16, rng), 600, 3600, 1), 0.004, 0.01, 0.035)).add(air(0.24, 2600, rng, 0.25, 0.2, 0.1), 0.02, -7).x, -16.0
-    if id == "stick": return m.add(cut("default_dig_choppy.1", 1.0, 0.06)).add(plank(sole(rng, (1.0, 1.1), 3200), rng, 190, 0.2), 0.0, -3).add(modes([58, 121], [1, .4], [.10, .06], 0.4, rng) * (1 + np.sin(2 * np.pi * 27 * np.arange(int(0.4 * R)) / R)), 0.01, -13).x, -13.0
-    if id == "clatter":
-        t = 0.0
-        for i in range(6): m.add(chop(rng, (1.3, 1.8), 6000) if i % 2 else click(rng.uniform(1.4, 1.8), 0.03), t, -2.6 * i); t += 0.12 * 0.74 ** i
-        return m.x, -15.0
     if id == "gather": return m.add(cloth(0.3, rng, 3)).add(chop(rng, (1.7, 2.0), 5200), 0.12, -7).add(chop(rng, (1.7, 2.1), 5200), 0.18, -9).x, -18.0
-    if id == "alarm":
-        for i in range(4): m.add(speed(trim(rec("perc_bell")), 1.0)[:int(1.2 * R)], 0.24 * i, 0).add(click(1.0), 0.24 * i, -12)
-        return room(m.x, 1.2, -18, rng), -10.5
-    if id == "clack":
-        t, gap, g = 0.0, 0.15, 0.0
-        for i in range(5): m.add(cut("default_dig_cracky.%d" % (i % 3 + 1), 1.2 + 0.08 * i, 0.03), t, g); t += gap; gap *= 0.62; g -= 4
-        return room(m.x, 0.5, -22, rng), -13.0
-    if id in ("winch", "gates", "grind"):
-        n = {"winch": 1.8, "gates": 3.0, "grind": 2.4}[id]
-        if id != "grind":
-            for i in range(int(n / 0.13)): m.add(cut("default_metal_footstep.%d" % (i % 3 + 1), rng.uniform(1.0, 1.2), 0.05), 0.13 * i + rng.uniform(0, 0.02), -3).add(chop(rng, (0.8, 1.0), 1800), 0.13 * i, -6)
-            m.add(bp(speed(rec("doors_door_open"), 0.55), 150, 2400), 0.1, -4).add(bp(speed(rec("doors_door_open"), 0.45), 150, 2000), 0.8, -5)
-        else:
-            m.add(lp(grains(["default_dig_cracky.1", "default_gravel_dig.1", "default_gravel_dug.3", "default_dig_cracky.3"], n, 260, rng, lambda t: 0.5 + 0.5 * np.sin(np.pi * t), 0.35, 0.6, 0.16), 2600)).add(lp(noise(n, rng), 90, 2) * np.hanning(int(n * R)), 0.0, -5)
-        if id == "gates": m.add(rec("doors_steel_door_close"), 2.7, 0).add(thud(58, 0.2, rng), 2.7, 0)
-        return room(m.x, 0.7, -21, rng), -12.0
-    if id == "bolt":
-        return room(m.add(bp(speed(rec("doors_door_open"), 0.6), 200, 3000), 0.0, -4).add(rec("doors_door_close"), 0.40, 0).add(cut("doors_steel_door_close", 1.2, 0.08), 0.62, -3).x, 0.8, -21, rng), -12.5
-    if id == "switch": return room(m.add(cut("doors_steel_door_close", 1.1, 0.12)).add(cut("default_place_node_metal.1", 0.8, 0.10), 0.12, -2).add(speed(rec("perc_bell2"), 0.8)[:int(1.0 * R)], 0.12, -14).x, 0.8, -20, rng), -12.5
-    if id == "plate": return room(m.add(cut("default_dig_cracky.1", 0.5, 0.06)).add(thud(62, 0.12, rng), 0.0, 0).add(cut("default_dig_cracky.3", 0.55, 0.06), 0.16, -2).add(lp(gravel(rng, (0.6, 0.7)), 2600), 0.05, -9).x, 0.8, -20, rng), -12.0
-    if id == "sails":
-        for i in range(3): m.add(air(0.55, 420, rng, 0.5, 0.25, 1.0), 0.45 * i, -2)
-        return m.add(bp(speed(rec("doors_door_open"), 0.5), 150, 2200), 0.2, -5).x, -13.5
-    if id == "afloat": return m.add(splash(rng, 0.7)).add(bp(speed(rec("doors_door_open"), 0.55), 150, 2000), 0.4, -7).add(thud(74, 0.09, rng), 0.5, -4).x, -12.5
-    if id in ("crumble", "rockfall", "crack"):
-        n = 1.7
-        m.add(cut("default_dig_cracky.1", 0.45, 0.10)).add(thud(50, 0.22, rng), 0.0, 1).add(speed(rec("tnt_explode"), 1.1), 0.0, -6 if id != "crack" else -14)
-        for i in range(14 if id != "crack" else 6): m.add(cut("default_dig_cracky.%d" % (i % 3 + 1), rng.uniform(0.4, 0.95), 0.05), rng.uniform(0.05, 1.1), rng.uniform(-12, -3))
-        m.add(grains(["default_gravel_dug.1", "default_gravel_dug.2", "default_gravel_dug.3", "default_gravel_dig.1"], n, 130, rng, lambda t: (1 - t) ** 1.5, 0.45, 0.9, 0.16), 0.02, -5)
-        return room(m.x, 0.9, -20, rng), -10.0
-    if id == "rootfall":
-        for i in range(8): m.add(chop(rng, (0.6, 1.1), 2600), 0.09 * i * rng.uniform(0.6, 1.4), -3 - i)
-        return m.add(bp(speed(rec("doors_door_open"), 0.6), 200, 2600), 0.0, -3).add(thud(60, 0.14, rng), 0.7, 0).add(twigs(rng, 0.1), 0.7, -8).x, -12.0
-    if id == "knock": return m.add(cut("default_dig_cracky.3", 0.6, 0.05)).add(thud(84, 0.05, rng), 0.0, -2).x, -12.5
-    if id == "deepknock": return room(m.add(rec("perc_impact1"), 0.1, 0).add(thud(44, 0.36, rng), 0.1, 1).add(cut("default_dig_cracky.1", 0.4, 0.1), 0.1, -5).x, 1.4, -16, rng), -9.5
-    if id == "cage":
-        for i in range(10): m.add(plank(sole(rng, (1.0, 1.4), 4000), rng, 220 + 18 * i, 0.4), 0.055 * i, -4 + 0.4 * i)
-        return m.x, -12.5
-    if id == "arrowfall":
-        for i in range(7): m.add(cut("default_dig_choppy.%d" % (i % 3 + 1), rng.uniform(1.1, 1.5), 0.04), 0.03 * i * rng.uniform(0.6, 1.4), -1.5 * i).add(air(0.2, 2200, rng, 0.5, 0.2, 0.1), 0.03 * i, -9)
-        return m.x, -13.0
     if id == "herd":
         for i in range(46): m.add(hoof("soft" if i % 3 else "", rng)[0], 0.06 * i + rng.uniform(0, 0.03), rng.uniform(-7, 0))
         return room(m.x, 0.8, -22, rng), -10.0
@@ -480,60 +216,11 @@ def arms(id, rng):
 def powers(id, rng):
     m = Mix(6.0)
     cut = lambda n, s=1.0, d=0.08, f=0: fade(hp(speed(trim(rec(n)), s), f) if f else speed(trim(rec(n)), s), 0.0005, 0.01, d)
-    if id in ("thunder", "storm"):
-        near = id == "thunder"
-        n = 2.4 if near else 5.4
-        t = np.arange(int(n * R)) / R
-        roll = np.clip(1 + 1.1 * lp(rng.standard_normal(len(t)), 5, 2) / 0.011, 0, 4) * np.exp(-t / (0.55 if near else 1.5))
-        m.add(lp(noise(n, rng), 150 if not near else 240, 2) * roll * np.minimum(1, t / (0.002 if near else 0.09)), 0.0, 0).add(speed(rec("tnt_explode"), 0.42 if not near else 0.8), 0.0, -3)
-        if near:
-            for i in range(16): m.add(fade(lp(noise(0.06, rng), rng.uniform(3000, 11000), 1), 0.0002, 0.001, rng.uniform(0.003, 0.012)), 0.007 * i * rng.uniform(0.5, 1.5), rng.uniform(-9, 0) - 0.5 * i)
-        return room(m.x, 2.0 if near else 3.6, -16, rng, 2600), -9.0 if near else -10.5
-    if id == "arc":
-        for i in range(24): m.add(fade(hp(noise(0.02, rng), rng.uniform(1500, 5000), 1), 0.0002, 0.0005, rng.uniform(0.001, 0.005)), 0.35 * rng.uniform(0, 1) ** 1.5, rng.uniform(-12, 0))
-        x = bp(noise(0.35, rng), 900, 7000, 1) * (np.sin(2 * np.pi * 118 * np.arange(int(0.35 * R)) / R) > 0.55)
-        return m.add(fade(x, 0.001, 0.05, 0.08), 0.0, -8).x, -13.0
-    if id in ("fire", "kindle"):
-        big = id == "fire"
-        x = rec("fire_large" if big else "fire_fire.1")
-        a = int(rng.integers(0, len(x) - int(1.6 * R)))
-        m.add(fade(x[a:a + int(1.6 * R)], 0.03, 0.5, 0.35), 0.03, -2).add(air(0.6, 420, rng, 0.35, 0.30, 1.3), 0.0, -1 if big else -4).add(cut("tnt_ignite", 0.9, 0.25), 0.02, -13)
-        if big: m.add(speed(rec("tnt_explode"), 1.2), 0.05, -5).add(thud(60, 0.14, rng), 0.05, -4)
-        return m.x, -10.0 if big else -13.0
-    if id in ("frost", "freeze", "ice_crack", "ice_gone", "glasswall"):
-        n = {"frost": 12, "freeze": 16, "ice_crack": 5, "ice_gone": 9, "glasswall": 14}[id]
-        if id in ("ice_crack", "ice_gone"): m.add(cut("default_ice_dug", 0.55, 0.12)).add(cut("default_dig_cracky.2", 0.8, 0.04), 0.0, -2).add(thud(80, 0.08, rng), 0.0, -4)
-        for i in range(n):
-            t = 0.045 * i * rng.uniform(0.7, 1.3)
-            m.add(cut("default_ice_dig.%d" % (i % 3 + 1), rng.uniform(0.8, 1.5), 0.04), t, rng.uniform(-12, -4)).add(cut("default_break_glass.%d" % (2 if i % 2 else 3), rng.uniform(1.0, 1.5), 0.05, 1800), t, rng.uniform(-20, -11))
-        if id in ("frost", "freeze"): m.add(fade(hp(noise(0.9, rng), 2600, 1), 0.12, 0.2, 0.2), 0.0, -17).add(grains(["default_snow_footstep.2", "default_snow_footstep.5"], 0.8, 24, rng, None, 0.9, 1.5, 0.12), 0.05, -5)
-        if id == "ice_gone": m.add(splash(rng, 0.85), 0.12, -4)
-        return room(m.x, 0.9, -21, rng, 8000), -12.0
-    if id in ("gale", "gust"):
-        n = 1.4 if id == "gale" else 2.6
-        m.add(air(n, 420, rng, 0.42, 0.28, 1.0, 0.5)).add(air(n * 0.8, 1500, rng, 0.45, 0.25, 0.3, 0.5), 0.08, -6).add(lp(rec("ambi_swoosh"), 1800), 0.0, -7)
-        if id == "gust": m.add(grains(["default_dig_snappy"], 1.8, 40, rng, lambda t: np.sin(np.pi * t), 0.6, 1.1, 0.08), 0.4, -13)
-        return m.x, -12.0
-    if id == "react": return room(m.add(speed(rec("tnt_explode"), 1.15)).add(cut("default_break_glass.3", 0.8, 0.15, 400), 0.0, -6).add(thud(52, 0.24, rng), 0.0, 0).add(air(0.7, 700, rng, 0.2, 0.25, 0.8), 0.0, -8).x, 1.2, -18, rng), -9.0
-    if id in ("flood", "surge"):
-        n = 1.6 if id == "flood" else 2.2
-        m.add(splash(rng, 0.62)).add(splash(rng, 0.8), 0.16, -3).add(lp(noise(n, rng), 900, 1) * np.sin(np.pi * np.linspace(0, 1, int(n * R)) ** 0.6) ** 1.6, 0.0, -5).add(thud(58, 0.2, rng), 0.0, -2)
-        for i in range(8): m.add(drop(rng, 0.14, 250, 6000), 0.1 + 0.13 * i, -9 - i)
-        return m.x, -10.5
-    if id == "heave":
-        m.add(thud(44, 0.35, rng), 0.0, 0).add(lp(noise(1.2, rng), 70, 2) * np.hanning(int(1.2 * R)), 0.0, -3)
-        for i in range(12): m.add(cut("default_dig_cracky.%d" % (i % 3 + 1), rng.uniform(0.4, 0.8), 0.07), 0.05 * i * rng.uniform(0.7, 1.4), rng.uniform(-10, -2))
-        return room(m.add(grains(["default_gravel_dug.1", "default_gravel_dug.3", "default_gravel_dig.1"], 1.2, 90, rng, lambda t: 1 - t, 0.5, 0.9, 0.16), 0.05, -7).x, 0.9, -20, rng), -10.0
     if id == "thread": return m.add(NOTES(107, 55, 110, 0.8, 1.2)).add(NOTES(107, 62, 100, 0.8, 1.2), 0.07, -2).add(air(0.4, 1500, rng, 0.4, 0.25, 0.2), 0.02, -9).x, -13.0
-    if id == "bind": return m.add(NOTES(106, 50, 120, 0.12, 0.6)).add(cloth(0.35, rng, 4), 0.02, -5).add(bp(speed(rec("doors_door_open"), 1.0), 200, 3000), 0.04, -8).x, -13.0
     if id == "unbind": return m.add(NOTES(106, 67, 122, 0.1, 0.5)).add(rec("perc_snap2"), 0.0, -2).add(cloth(0.2, rng, 2), 0.02, -9).x, -13.0
-    if id == "thicket":
-        for i in range(12): m.add(twigs(rng, 0.05), 0.045 * i, rng.uniform(-7, 0)).add(chop(rng, (1.2, 1.7), 4600), 0.045 * i, rng.uniform(-16, -9))
-        return m.x, -13.0
     if id == "dawn":
         for i, k in enumerate((72, 76, 79, 84)): m.add(NOTES(14, k, 90, 1.6, 2.4), 0.08 * i, -2 * i)
         return room(m.add(air(1.2, 1200, rng, 0.4, 0.3, 0.3), 0.0, -9).x, 1.8, -14, rng), -12.5
-    if id == "fades": return m.add(fade(hp(rec("default_furnace_active")[:int(0.9 * R)], 300), 0.01, 0.1, 0.2), 0.0, -4).add(fade(bp(noise(0.9, rng), 900, 6000, 1), 0.02, 0.08, 0.16), 0.0, 0).x, -15.5
     if id == "lens":
         return room(m.add(speed(rec("perc_bell2"), 1.9)[:int(1.6 * R)]).add(speed(rec("perc_bell2"), 2.85)[:int(1.6 * R)], 0.1, -4).x, 1.6, -15, rng), -14.0
     if id == "mark" or id == "reveal":
@@ -544,14 +231,10 @@ def powers(id, rng):
         m.add(cut("default_chest_open", 1.5, 0.1, 500), 0.0, -12).add(drop(rng, 0.08, 400, 4000), 0.08, -13)
         for i, k in enumerate((62, 66, 69, 74)): m.add(NOTES(107, k, 78, 1.0, 1.8), 0.32 + 0.11 * i, -1)
         return room(m.x, 1.4, -16, rng), -14.0
-    if id == "wake": return m.add(drop(rng, 0.14, 300, 4000)).add(drop(rng, 0.1, 500, 5000), 0.15, -5).x, -15.5
-    if id == "owed":
-        for i in range(3): m.add(cut("default_dig_metal", 1.9 - 0.2 * i, 0.04, 2000), 0.07 * i, -3 * i).add(blade(2600 - 240 * i, 0.12, 0.5, rng), 0.07 * i, -9 - 2 * i)
-        return m.x, -15.0
     raise KeyError(id)
 
 
-# ---- Pages, news and bells: wood, paper, strings ----
+# ---- Pages and news: wood, paper, strings ----
 
 def news(id, rng):
     m = Mix(9.0)
@@ -569,12 +252,6 @@ def news(id, rng):
     if id == "spotted": return room(m.add(NOTES(116, 50, 122, 0.3, 0.8)).add(NOTES(116, 55, 122, 0.3, 0.8), 0.09, 0).add(NOTES(106, 69, 122, 0.5, 1.0), 0.17, -1).add(tap(0.7, 0.05), 0.17, -5).x, 0.6, -21, rng), -11.0
     if id == "lost": return room(m.add(NOTES(77, 64, 78, 0.5, 1.0)).add(NOTES(77, 59, 74, 0.8, 1.6), 0.5, -2).x, 1.3, -16, rng), -16.0
     if id == "found": return m.add(NOTES(106, 45, 112, 0.6, 1.0)).add(NOTES(116, 41, 108, 0.6, 1.2), 0.0, -3).x, -13.5
-    if id == "toll": return room(m.add(speed(trim(rec("perc_bell")), 0.30), 0.0).add(speed(trim(rec("perc_bell")), 0.601), 0.0, -9).add(NOTES(14, 43, 110, 6.0, 8.0), 0.0, -11).add(thud(62, 0.12, rng), 0.0, -8).add(tap(0.5, 0.05), 0.0, -14).x, 3.4, -13, rng), -10.0
-    if id == "shrine": return room(m.add(speed(trim(rec("perc_bell2")), 0.62)).add(speed(trim(rec("perc_bell2")), 0.93), 0.36, -5).x, 2.8, -13, rng), -13.5
-    if id == "bell": return room(m.add(speed(trim(rec("perc_bell2")), 1.0)).x, 1.8, -16, rng), -13.5
-    if id == "horn":
-        m.add(NOTES(60, 50, 100, 2.0, 2.8)).add(NOTES(58, 38, 84, 2.0, 2.8), 0.0, -6)
-        return room(m.x, 2.4, -11, rng, 2600), -13.5
     raise KeyError(id)
 
 
@@ -727,21 +404,15 @@ def table():
     for i, c in enumerate(TAKES):
         t["paw_" + c] = (lambda rng, i=i: paw(False, i, rng), 0.5)
         t["paw_hard_" + c] = (lambda rng, i=i: paw(True, i, rng), 0.5)
-    for k in ("steel", "bronze", "wire", "wood", "wind", "porcelain", "iron", "stone", "glass", "ice", "string", "water", "sap", "wax", "coral", "paper", "coin", "reed", "flint"):
-        t["hit_" + k] = (lambda rng, k=k: blow(k, rng, False), 0.9)
-        t["finish_" + k] = (lambda rng, k=k: blow(k, rng, True), 2.2)
     for ids, make, longest in (
-            ("jump land land_hard roll roll_perfect dodge_roll dodge_perfect vault grab kick slide dash dodged cloud hook splash grip_low slip mount takedown toss", moves, 2.4),
-            ("swing_light swing_heavy swing_huge", lambda rng, id: swing(id, rng), 1.0)):
-        for id in ids.split():
-            t[id] = (lambda rng, id=id, make=make: make(rng, id), longest)
-    for ids, make, longest in (
-            ("parry riposte glint block guard_break hurt kill boss_down phase unblockable expose pincer echo echo_hit awaken awaken_end swap ground wave volley break art down fear rewind", fights, 9.0),
-            ("cue_none cue_elbow cue_taps cue_lowbell cue_crouch cue_inhale cue_arms cue_draw cue_chant cue_dive cue_scrape cue_flash cue_fan cue_stomp", cues, 2.4),
-            ("string_pull string_loose string_deep latch winding bolt_seat powder ball ram ready dry musket report whirl blow stick clatter gather alarm clack winch gates grind bolt switch plate sails afloat crumble rockfall crack rootfall knock deepknock cage arrowfall herd gallop harness", arms, 4.5),
-            ("thunder storm arc fire kindle frost freeze ice_crack ice_gone glasswall gale gust react flood surge heave thread bind unbind thicket dawn fades lens mark reveal heal wake owed", powers, 7.0),
+            ("echo echo_hit awaken awaken_end art fear rewind", fights, 9.0),
+            ("cue_none cue_elbow cue_taps cue_crouch cue_chant cue_flash cue_fan", cues, 2.4),
+            ("powder ball ram dry gather herd gallop harness", arms, 4.5),
+            ("thread unbind dawn lens mark reveal heal", powers, 7.0),
             ("breath pant snort chuff howl meow talk humming song whistle birds call_sable call_bracken call_rill call_flint call_slate call_veil", voices, 9.0),
-            ("ui_move ui_ok ui_back deny note skill level quest doubt spotted lost found toll shrine bell horn", news, 9.0)):
+            ("ui_move ui_ok ui_back deny note skill level quest doubt spotted lost found", news, 9.0)):
         for id in ids.split():
             t[id] = (lambda rng, id=id, make=make: make(id, rng), longest)
+    t.update(blows.table(blows.BOOK))
+    t.update(blows.table(deeds.BOOK))
     return t
