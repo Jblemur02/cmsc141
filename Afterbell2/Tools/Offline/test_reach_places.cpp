@@ -105,7 +105,7 @@ void Plays(Field& r, bool has)
 		r.Arm(Weapon::StreetShortbow);
 		r.Stand(m);
 		CHECKM(Dist2D(r.g.stride.pos, m.stand) < 200.f, "%s: %.0f cm off", m.id.c_str(), D(Dist2D(r.g.stride.pos, m.stand)));
-		CHECKM(r.world.Clear(r.g.stride.pos + Vec3(0.f, 0.f, 150.f), m.spot + Norm(r.g.stride.pos + Vec3(0.f, 0.f, 150.f) - m.spot) * 90.f), "%s cannot be seen from where it can be done", m.id.c_str());
+		CHECKM(!r.world.Ray(r.g.stride.pos + Vec3(0.f, 0.f, 150.f), m.spot + Norm(r.g.stride.pos + Vec3(0.f, 0.f, 150.f) - m.spot) * 90.f).hit, "%s cannot be seen from where it can be done", m.id.c_str());
 		const int silver = r.g.prog.wardrobe.silver, scrap = r.g.prog.wardrobe.salvage;
 		for (int& c : r.cues) { c = 0; }
 		r.Shoot(m.spot);
@@ -155,7 +155,7 @@ void Falls(Field& r)
 }
 
 /** The bell of a camp, struck from outside: the guards leave their posts for it, and nobody has seen him. */
-void Camp(Field& r)
+void Camps(Field& r)
 {
 	int heard = 0, tried = 0;
 	for (const ReachMark& m : r.world.reachMarks)
@@ -200,6 +200,6 @@ int main()
 {
 	static Field r;
 	r.g.NewGame(); r.g.SkipIntro();
-	Laid(r); Walks(r); Plays(r, false); Plays(r, true); Falls(r); Camp(r); Shown(r);
+	Laid(r); Walks(r); Plays(r, false); Plays(r, true); Falls(r); Camps(r); Shown(r);
 	return Done("reach places");
 }

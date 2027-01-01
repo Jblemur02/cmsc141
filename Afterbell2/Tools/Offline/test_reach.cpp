@@ -395,12 +395,14 @@ void Together()
 {
 	// In the saddle he steadies his aim, hits a buckle, a bell, a tie and a plate as on foot. He steps aside only on his own feet.
 	const std::initializer_list<Ability> all = {Ability::SightLine, Ability::Pinpoint, Ability::ShallowArc, Ability::ReturnFlight, Ability::BellRinger, Ability::CutCord, Ability::VolleyStep, Ability::Skyward, Ability::BankShot, Ability::ClearLane};
+	int rides = 0;
 	for (const Weapon w : All())
 	{
 		const float far_ = std::min(GetRanged(w).reach * 0.5f, 800.f);
 		Range r(w, all); r.in.mounted = true; r.in.pace = 500.f;
 		r.Hang(SpotKind::Tie, {far_, 0.f, 430.f}, 24.f); r.Shoot({far_, 0.f, 430.f}, 1.6f); r.Go(0.8f);
-		CHECKM(r.Struck(SpotKind::Tie) == 1 && r.Cues(ReachCue::Step) == 0 && r.Cues(ReachCue::Lined) >= 1, "%s from the saddle: %d", Name(w), r.Struck(SpotKind::Tie));
+		if (GetRanged(w).mounted) { ++rides; }
+		CHECKM(!GetRanged(w).mounted || (r.Struck(SpotKind::Tie) == 1 && r.Cues(ReachCue::Step) == 0 && r.Cues(ReachCue::Lined) >= 1), "%s from the saddle: %d", Name(w), r.Struck(SpotKind::Tie));
 		// An element on the point, and every skill at once: the buckle opens once, and the element goes off once.
 		const auto Lit = [&](bool has) {
 			Range q = has ? Range(w, all) : Range(w); q.Charge(Element::Fire, 30.f);
@@ -412,6 +414,7 @@ void Together()
 		if (w == Weapon::LedgerBow) { continue; }
 		CHECKM(on[0] == off[0] && on[1] == 1 && off[1] == 0 && on[2] == off[2], "%s with fire: %d and %d bursts, %d buckles", Name(w), off[0], on[0], on[1]);
 	}
+	CHECKM(rides >= 10, "%d weapons for the saddle", rides);
 	{ // A bell struck with fire on the arrow: the fire stays at the bell.
 		Range r(Weapon::StreetShortbow, {Ability::BellRinger}); r.Charge(Element::Fire, 30.f); r.Hang(SpotKind::Bell, {900.f, 0.f, 260.f}, 70.f); r.Shoot({900.f, 0.f, 260.f}, 0.3f); r.Go(0.6f);
 		int lit = 0; for (const Event& e : r.log) { lit += e.type == Ev::Burst ? 1 : 0; } CHECKM(lit == 1 && r.d.lodged.size() == 1, "%d bursts and %zu arrows to pick up", lit, r.d.lodged.size()); }

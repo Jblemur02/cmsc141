@@ -9,7 +9,7 @@ namespace
 constexpr float kNear = 9000.f;          // no shot goes farther and still hits a thing this small
 constexpr float kSwings = 6.f;           // seconds a struck bell needs to hang still
 /** In the save: the load is down or the locker open, and its supplies are gone. */
-std::string Taken(const std::string& id) { return id + "/got"; }
+std::string Taken(const std::string& id) { return id + "-got"; }
 } // namespace
 
 void Game::ReachReset()
