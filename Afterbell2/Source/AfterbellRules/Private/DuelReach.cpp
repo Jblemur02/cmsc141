@@ -128,7 +128,8 @@ bool ReachRun::Bounce(const Duel& d, Shot& s, const Vec3& a, const Vec3& b, cons
 		if (std::fabs(off.z) > p.tall || std::fabs(Dot(off, YawRight(DirYaw(p.face)))) > p.wide || (wall.hit && Dist(a, meet) > wall.dist + 1.f)) { continue; }
 		const Vec3 v = s.vel - p.face * (2.f * Dot(s.vel, p.face)), out = Norm(v);
 		const float speed = Len(s.vel) * kBankHold;
-		s.flown += Dist(a, meet);
+		// A disc would turn home behind the plate. Struck like this it spins as on the first metre.
+		s.flown = GetRanged(s.arm).style == Style::Chakram ? 0.f : s.flown + Dist(a, meet);
 		s.pos = meet + p.face * 2.f; s.vel = out * speed; s.banked = true; s.last = -1;
 		// What he meant to reach is nearer to the line than anything else, and the plate was hung for the latch.
 		Vec3 mark;
@@ -238,7 +239,7 @@ const Stuck* ReachRun::Missed(const Duel& d)
 	for (size_t i = d.lodged.size(); i-- > 0;)
 	{
 		const Stuck& k = d.lodged[i];
-		if (k.missed && k.id != 0 && k.foe < 0 && Blade(GetRanged(k.arm).style) && Dist(k.pos, d.hero.pos) < kCallReach) { return &k; }
+		if (k.missed && k.id != 0 && k.foe < 0 && Blade(GetRanged(k.arm).style) && Dist(k.pos, d.hero.pos) < kCallReach && d.quiver->Of(k.ammo) < d.Room(k.ammo)) { return &k; }
 	}
 	return nullptr;
 }

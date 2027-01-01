@@ -624,7 +624,8 @@ void Duel::ShotLands(Shot& s, Fighter& f, const Contact& c)
 		if (d.style == Style::Sling && !plate) { Shock(f, 0.9f, 12.f); }
 	}
 	const bool killed = !f.Alive();
-	if (landed) { ReachRun::Ground(*this, s, f, dived); ReachRun::Pass(*this, s, f, opened); }
+	if (landed || f.giant) { ReachRun::Ground(*this, s, f, dived); }     // what a giant carries stops the arrow, and not the jolt
+	if (landed) { ReachRun::Pass(*this, s, f, opened); }
 	if (infused) { Kindle(s, &f, c.pos); s.infused = false; }
 	if (!s.echo && !post)
 	{

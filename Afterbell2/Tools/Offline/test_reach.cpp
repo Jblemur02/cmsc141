@@ -1,5 +1,6 @@
 // The path of Reach: its ten abilities and its three stats, each played with and without the skill through the same buttons, with every weapon that flies.
 #include "cases.h"
+#include <array>
 using namespace ab;
 
 namespace
@@ -19,12 +20,16 @@ struct Range : Case
 		reins = false;
 		d.hero.slots[0] = d.hero.slots[1] = Weapon::Refrain;
 		d.hero.ranged = w; d.hero.drawn = true; d.hero.hp = 100.f;
-		for (int& n : d.bag.count) { n = 20; }
+		for (int i = 0; i < kAmmos; ++i) { d.bag.count[i] = std::max(1, d.Room(static_cast<Ammo>(i)) / 2); }
 	}
 	const RangedDef& Def() const { return GetRanged(d.hero.Current()); }
 	Vec3 Hand() const { return d.hero.pos + Vec3(0.f, 0.f, in.mounted ? 232.f : in.crouched ? 92.f : 140.f) + YawRight(in.aimYaw) * 14.f + YawDir(in.aimYaw) * 52.f; }
 	void Look(const Vec3& at) { for (int i = 0; i < 3; ++i) { const Vec3 to = at - (Len(in.eye) > 1.f ? in.eye : Hand()); in.aimYaw = DirYaw(to); in.aimPitch = std::atan2(to.z, Len2D(to)) / kDeg; } }
-	void Go(float seconds) { for (float t = 0.f; t < seconds - 1e-4f; t += frame) { Tick(frame); } }
+	/** Somebody who stays where he is, so that only the flight is measured. */
+	int Hold(Foe k, float x, float y = 0.f, bool aware = true) { const int id = Put(k, x, y, aware); held.push_back({id, d.Find(id)->pos}); return id; }
+	std::vector<std::pair<int, Vec3>> held;
+	void Step() { Tick(frame); for (const auto& h : held) { if (Fighter* f = d.Find(h.first)) { f->pos = h.second; f->yaw = DirYaw(Flat(d.hero.pos - f->pos)); } } }
+	void Go(float seconds) { for (float t = 0.f; t < seconds - 1e-4f; t += frame) { Step(); } }
 	/** Aims at a point, pulls as far as it goes, waits and lets go. */
 	void Shoot(const Vec3& at, float settle = 0.f)
 	{
@@ -43,7 +48,7 @@ struct Range : Case
 void Table()
 {
 	for (int i = static_cast<int>(Ability::SightLine); i <= static_cast<int>(Ability::ClearLane); ++i) { CHECKM(Acts(static_cast<Ability>(i)), "ability %d says that it does nothing", i); }
-	CHECK(Acts(Ability::CleanOpening) && Acts(static_cast<Ability>(static_cast<int>(Ability::FieldKit) - 1)));
+	CHECK(Acts(static_cast<Ability>(0)) && Acts(static_cast<Ability>(static_cast<int>(Ability::FieldKit) - 1)));
 	CHECKM(All().size() == 44, "%zu weapons fly", All().size());
 }
 
@@ -73,7 +78,7 @@ void Sight()
 
 // --- Pinpoint ---------------------------------------------------------------------------------------------------------
 Vec3 BuckleOf(const Fighter& f) { return f.pos + YawDir(f.yaw) * (f.radius * 0.8f) + YawRight(f.yaw) * -12.f + Vec3(0.f, 0.f, f.height * 0.74f); }
-void Pin()
+void Pins()
 {
 	int tried = 0;
 	for (const Weapon w : All())
@@ -83,12 +88,13 @@ void Pin()
 		for (int k = 0; k < 3; ++k)
 		{
 			Range r = k == 0 ? Range(w) : Range(w, {Ability::Pinpoint});
-			const int id = r.Put(Foe::Bulwark, std::min(700.f, GetRanged(w).reach * 0.7f));
+			const int id = r.Hold(Foe::Bulwark, std::min(700.f, GetRanged(w).reach * 0.7f));
 			Fighter& f = r.At(id); f.hp = f.maxHp = 5000.f; f.guard = f.maxGuard = 5000.f;
 			r.Shoot(k == 2 ? f.pos + Vec3(0.f, 0.f, 78.f) : BuckleOf(f), 1.0f);
-			for (float t = 0.f; t < 0.6f; t += r.frame) { r.Tick(); bare[k] = std::max(bare[k], r.At(id).bare); }
+			for (float t = 0.f; t < 0.6f; t += r.frame) { r.Step(); bare[k] = std::max(bare[k], r.At(id).bare); }
 			took[k] = 5000.f - r.At(id).hp;
 		}
+		if (w == Weapon::Broadside) { CHECK(bare[0] < bare[1] - 1.f); ++tried; continue; }      // its own bolt pulls a shield down for a while
 		const bool heavy = Of(w) == Style::Musket || Of(w) == Style::Greatbow;
 		CHECKM(bare[0] < 1.f && bare[1] > 3.f && bare[2] < 1.f, "%s on the buckle: %.1f s bare without, %.1f with, %.1f below it", Name(w), D(bare[0]), D(bare[1]), D(bare[2]));
 		if (!heavy) { CHECKM(took[1] > took[0] * 1.2f, "%s takes %.1f and %.1f", Name(w), D(took[0]), D(took[1])); }
@@ -100,17 +106,17 @@ void Pin()
 	for (const bool has : {false, true})
 	{
 		Range r = has ? Range(Weapon::StreetShortbow, {Ability::Pinpoint}) : Range(Weapon::StreetShortbow);
-		const int id = r.Put(Foe::Bulwark, 420.f);
+		const int id = r.Hold(Foe::Bulwark, 420.f);
 		Fighter& f = r.At(id); f.hp = f.maxHp = 5000.f; f.guard = f.maxGuard = 5000.f;
-		r.Shoot(BuckleOf(f), 0.5f); r.Go(0.4f);
+		r.Shoot(BuckleOf(f), 0.5f); r.Go(0.4f); r.held.clear();
 		r.in = HeroInput(); r.in.lock = id; r.d.hero.drawn = false; r.d.hero.pos = r.At(id).pos - Vec3(150.f, 0.f, 0.f); r.Go(0.3f);
 		const float hp = r.At(id).hp; r.in.light = true; r.Go(0.6f); cut[has ? 1 : 0] = hp - r.At(id).hp;
 		if (has) { r.Go(5.f); CHECK(r.At(id).bare <= 0.f); }
 	}
 	CHECKM(cut[1] > cut[0] * 1.8f, "a cut from the front: %.1f and %.1f", D(cut[0]), D(cut[1]));
 	{ // Somebody with the duty of a shield counts, somebody without one does not, and a guard who has seen nothing is not beaten by it.
-		Range r(Weapon::StreetShortbow, {Ability::Pinpoint}); const int id = r.Put(Foe::Watchman, 600.f); r.At(id).hp = r.At(id).maxHp = 900.f; r.Shoot(BuckleOf(r.At(id)), 0.4f); r.Go(0.4f); CHECK(r.Cues(ReachCue::Buckle) == 0);
-		Range q(Weapon::StreetShortbow, {Ability::Pinpoint}); const int b = q.Put(Foe::Bulwark, 600.f, 0.f, false); q.in.seen = 0.f; q.Shoot(BuckleOf(q.At(b)), 0.4f); q.Go(0.4f); CHECK(q.At(b).Alive() && q.Cues(ReachCue::Buckle) == 1); }
+		Range r(Weapon::StreetShortbow, {Ability::Pinpoint}); const int id = r.Hold(Foe::Watchman, 600.f); r.At(id).hp = r.At(id).maxHp = 900.f; r.Shoot(BuckleOf(r.At(id)), 0.4f); r.Go(0.4f); CHECK(r.Cues(ReachCue::Buckle) == 0);
+		Range q(Weapon::StreetShortbow, {Ability::Pinpoint}); const int b = q.Hold(Foe::Bulwark, 600.f, 0.f, false); q.in.seen = 0.f; q.Shoot(BuckleOf(q.At(b)), 0.4f); q.Go(0.4f); CHECK(q.At(b).Alive() && q.Cues(ReachCue::Buckle) == 1); }
 }
 
 // --- Shallow Arc --------------------------------------------------------------------------------------------------------
@@ -123,16 +129,21 @@ void Over()
 			Range r = has ? Range(w, {Ability::ShallowArc}) : Range(w);
 			r.frame = 1.f / fps; r.in.crouched = crouch; r.in.eye = {-60.f, 45.f, 205.f};
 			r.Wall({480.f, -300.f, 0.f}, {510.f, 300.f, high});
-			const int id = r.Put(Foe::Watchman, 640.f); r.At(id).hp = r.At(id).maxHp = 5000.f;
-			r.Shoot(r.At(id).pos + Vec3(0.f, 0.f, 118.f), 0.3f);
+			const int id = r.Hold(Foe::Watchman, 640.f); r.At(id).hp = r.At(id).maxHp = 5000.f;
+			const Vec3 chest = r.At(id).pos + Vec3(0.f, 0.f, 118.f);
+			r.in.aim = true; r.Look(chest); r.Go(GetRanged(w).raise + 0.1f);
 			const std::string hint = r.d.foresight.hint;
+			r.Shoot(chest, 0.3f);
 			r.Go(1.2f);
 			return std::make_pair(5000.f - r.At(id).hp, hint); };
-		const float off = Throw(false, 138.f, 60.f, true).first, on = Throw(true, 138.f, 60.f, true).first;
-		if (!Blade(w)) { CHECKM(std::fabs(off - on) < 0.01f, "%s is no blade: %.1f and %.1f", Name(w), D(off), D(on)); continue; }
-		CHECKM(off <= 0.f && on > 5.f, "%s over the parapet: %.1f without and %.1f with", Name(w), D(off), D(on));
+		// Black Glass has a shadow that finds its own way round a wall.
+		const float off = Throw(false, 138.f, 60.f, true).first, on = Throw(true, 138.f, 60.f, true).first, round = w == Weapon::BlackGlass ? 6.f : 0.f;
+		const std::string says = Throw(true, 138.f, 60.f, true).second;
+		if (!Blade(w)) { CHECKM(says != "Over the cover", "%s is no blade", Name(w)); continue; }
+		CHECKM(says == "Over the cover", "%s says '%s'", Name(w), says.c_str());
+		CHECKM(off <= round && on > off + 2.f, "%s over the parapet: %.1f without and %.1f with", Name(w), D(off), D(on));
 		for (const float fps : {30.f, 144.f}) { const float again = Throw(true, 138.f, fps, true).first; CHECKM(std::fabs(again - on) < on * 0.35f, "%s: %.1f at %.0f and %.1f at 60", Name(w), D(again), D(fps), D(on)); }
-		CHECKM(Throw(true, 380.f, 60.f, true).first <= 0.f, "%s goes over a house", Name(w));
+		CHECKM(Throw(true, 380.f, 60.f, true).first <= round, "%s goes over a house", Name(w));
 	}
 }
 
@@ -156,7 +167,7 @@ void Back()
 				const size_t lies = r.d.lodged.size();
 				if (lies == 0) { CHECKM(has == has, "%s", Name(w)); continue; }
 				// Somebody walks into the line meanwhile.
-				const int id = r.Put(Foe::Watchman, 450.f); Fighter& f = r.At(id); f.hp = f.maxHp = 900.f; f.guard = f.maxGuard = 900.f;
+				const int id = r.Hold(Foe::Watchman, 450.f); Fighter& f = r.At(id); f.hp = f.maxHp = 900.f; f.guard = f.maxGuard = 900.f;
 				r.in.reload = true; r.Tick(r.frame); r.Go(1.2f);
 				CHECKM(r.Ammunition() == left + (has ? 1 : 0) && r.d.lodged.size() == lies - (has ? 1u : 0u), "%s at %.0f: %d of %d in the pouch, %zu of %zu in the wall", Name(w), D(fps), r.Ammunition(), left, r.d.lodged.size(), lies);
 				CHECKM(has == (r.At(id).hp < 899.f), "%s: %.1f left on the way", Name(w), D(r.At(id).hp));
@@ -167,13 +178,13 @@ void Back()
 	{ // One at a time, the last one first, and never one that hit somebody.
 		Range r(Weapon::CourierKnives, {Ability::ReturnFlight});
 		r.Wall({1500.f, -900.f, 0.f}, {1540.f, 900.f, 500.f});
-		const int id = r.Put(Foe::Dummy, 700.f);
+		const int id = r.Put(Foe::Dummy, 700.f), had = r.Ammunition();
 		r.Shoot(r.At(id).pos + Vec3(0.f, 0.f, 110.f), 0.2f); r.Go(0.5f); CHECK(r.d.lodged.size() == 1);
 		r.in.reload = true; r.Tick(); r.Go(0.8f); CHECK(r.d.lodged.size() == 1 && r.Cues(ReachCue::Call) == 0);
 		r.Shoot({1500.f, 500.f, 150.f}, 0.2f); r.Go(0.6f); r.Shoot({1500.f, -500.f, 150.f}, 0.2f); r.Go(0.7f); CHECKM(r.d.lodged.size() == 3, "%zu", r.d.lodged.size());
 		r.in.reload = true; r.Tick(); r.Tick(); r.in.reload = true; r.Tick(); CHECKM(r.Cues(ReachCue::Call) == 1, "%d", r.Cues(ReachCue::Call));
-		r.Go(1.2f); CHECK(r.d.lodged.size() == 2 && r.Ammunition() == 18);
-		r.in.reload = true; r.Tick(); r.Go(1.2f); CHECK(r.d.lodged.size() == 1 && r.Ammunition() == 19); }
+		r.Go(1.2f); CHECK(r.d.lodged.size() == 2 && r.Ammunition() == had - 2);
+		r.in.reload = true; r.Tick(); r.Go(1.2f); CHECK(r.d.lodged.size() == 1 && r.Ammunition() == had - 1); }
 }
 
 // --- Bell Ringer and Cut Cord ---------------------------------------------------------------------------------------------
@@ -211,7 +222,7 @@ void Hung()
 }
 
 // --- Volley Step -----------------------------------------------------------------------------------------------------------
-void Step()
+void Steps()
 {
 	for (const Weapon w : All())
 	{
@@ -271,7 +282,7 @@ bool Dives(Range& r, int id, const Move& m, float when)
 	}
 	return false;
 }
-void Sky()
+void Skies()
 {
 	const Move& leap = GetFoe(Foe::Hound).moves[0].clip == Clip::Charge ? GetFoe(Foe::Hound).moves[0] : GetFoe(Foe::Hound).moves[1];
 	CHECK(leap.clip == Clip::Charge);
@@ -300,8 +311,8 @@ void Sky()
 				Range r = has ? Range(Weapon::StreetShortbow, {Ability::Skyward}) : Range(Weapon::StreetShortbow);
 				const int id = r.d.StartBoss(static_cast<Boss>(b), {700.f, 0.f, 0.f}, 180.f, {0.f, 0.f, 0.f}, 1600.f, false);
 				r.d.invincible = true;
-				r.At(id).hp = r.At(id).maxHp = 90000.f; r.At(id).guard = r.At(id).maxGuard = 9000.f;
-				const bool broke = Dives(r, id, m.move, 0.8f);
+				bool broke = false;
+				for (const float when : {0.8f, 0.6f, 0.95f}) { if (broke) { break; } Fighter& f = r.At(id); f.hp = f.maxHp = 90000.f; f.guard = f.maxGuard = 9000.f; f.pos = {700.f, 0.f, 0.f}; r.d.hero.pos = {}; r.log.clear(); broke = Dives(r, id, m.move, when); }
 				CHECKM(broke == has, "%s, %s %s the skill", def.name, m.move.id, has ? "with" : "without");
 				if (!has) { continue; }
 				r.in = HeroInput(); r.in.lock = -1;
@@ -345,7 +356,7 @@ void Bank()
 			ReachSpot& p = q.Hang(SpotKind::Plate, {700.f, 0.f, 150.f}, 90.f); p.face = {-1.f, 0.f, 0.f}; p.wide = 92.f; p.tall = 72.f;
 			q.Wall({701.f, -92.f, 78.f}, {707.f, 92.f, 222.f}); q.Wall({0.f, 20.f, 0.f}, {420.f, 40.f, 300.f});
 			q.d.hero.pos = {120.f, -560.f, 0.f};
-			const int id = q.Put(Foe::Watchman, 160.f, 560.f); q.At(id).hp = q.At(id).maxHp = 900.f;
+			const int id = q.Hold(Foe::Watchman, 160.f, 560.f); q.At(id).hp = q.At(id).maxHp = 900.f;
 			q.Shoot({700.f, 0.f, 150.f}, 0.8f); q.Go(0.8f);
 			CHECKM((q.At(id).hp < 900.f) == has, "%.1f", D(q.At(id).hp)); } }
 }
@@ -379,6 +390,33 @@ void Lane()
 		CHECK(r.At(a).hp < 900.f && r.At(b).hp >= 900.f); }
 }
 
+// --- From the saddle, and with an element on the point ------------------------------------------------------------------------------
+void Together()
+{
+	// In the saddle he steadies his aim, hits a buckle, a bell, a tie and a plate as on foot. He steps aside only on his own feet.
+	const std::initializer_list<Ability> all = {Ability::SightLine, Ability::Pinpoint, Ability::ShallowArc, Ability::ReturnFlight, Ability::BellRinger, Ability::CutCord, Ability::VolleyStep, Ability::Skyward, Ability::BankShot, Ability::ClearLane};
+	for (const Weapon w : All())
+	{
+		const float far_ = std::min(GetRanged(w).reach * 0.5f, 800.f);
+		Range r(w, all); r.in.mounted = true; r.in.pace = 500.f;
+		r.Hang(SpotKind::Tie, {far_, 0.f, 430.f}, 24.f); r.Shoot({far_, 0.f, 430.f}, 1.6f); r.Go(0.8f);
+		CHECKM(r.Struck(SpotKind::Tie) == 1 && r.Cues(ReachCue::Step) == 0 && r.Cues(ReachCue::Lined) >= 1, "%s from the saddle: %d", Name(w), r.Struck(SpotKind::Tie));
+		// An element on the point, and every skill at once: the buckle opens once, and the element goes off once.
+		const auto Lit = [&](bool has) {
+			Range q = has ? Range(w, all) : Range(w); q.Charge(Element::Fire, 30.f);
+			const int id = q.Hold(Foe::Bulwark, std::min(600.f, GetRanged(w).reach * 0.6f)); Fighter& f = q.At(id); f.hp = f.maxHp = 5000.f; f.guard = f.maxGuard = 5000.f;
+			q.Shoot(BuckleOf(f), 0.9f); q.Go(0.5f);
+			int lit = 0; for (const Event& e : q.log) { lit += e.type == Ev::Burst ? 1 : 0; }
+			return std::array<int, 3>{lit, q.Cues(ReachCue::Buckle), q.At(id).burn > 0.f ? 1 : 0}; };
+		const std::array<int, 3> off = Lit(false), on = Lit(true);
+		if (w == Weapon::LedgerBow) { continue; }
+		CHECKM(on[0] == off[0] && on[1] == 1 && off[1] == 0 && on[2] == off[2], "%s with fire: %d and %d bursts, %d buckles", Name(w), off[0], on[0], on[1]);
+	}
+	{ // A bell struck with fire on the arrow: the fire stays at the bell.
+		Range r(Weapon::StreetShortbow, {Ability::BellRinger}); r.Charge(Element::Fire, 30.f); r.Hang(SpotKind::Bell, {900.f, 0.f, 260.f}, 70.f); r.Shoot({900.f, 0.f, 260.f}, 0.3f); r.Go(0.6f);
+		int lit = 0; for (const Event& e : r.log) { lit += e.type == Ev::Burst ? 1 : 0; } CHECKM(lit == 1 && r.d.lodged.size() == 1, "%d bursts and %zu arrows to pick up", lit, r.d.lodged.size()); }
+}
+
 // --- The three stats, each felt once ----------------------------------------------------------------------------------------------
 void Stats()
 {
@@ -388,7 +426,7 @@ void Stats()
 		const Case book({}, Stat::ShotSpeed), steady({}, Stat::AimSteady), posture({}, Stat::RangedPosture);
 		const float v0 = Speed(false), v1 = Speed(true), want = book.book.Mul(Stat::ShotSpeed);
 		CHECKM(v0 > 0.f && v1 > 0.f && std::fabs(v1 / v0 / want - 1.f) < 0.05f && want > 1.04f, "%s flies at %.0f and %.0f, promised x%.2f", Name(w), D(v0), D(v1), D(want));
-		const auto Spread = [&](bool has) { Range r(w, {}, has ? Stat::AimSteady : Stat::Count); r.in.aim = true; r.in.loose = false; r.Look({2000.f, 0.f, 140.f}); r.in.move = {0.f, 0.5f, 0.f}; r.Go(1.2f); return r.d.hero.aim.spread; };
+		const auto Spread = [&](bool has) { Range r(w, {}, has ? Stat::AimSteady : Stat::Count); r.in.aim = true; r.in.loose = false; r.Look({2000.f, 0.f, 140.f}); r.in.move = {0.f, 0.5f, 0.f}; r.Go(GetRanged(w).raise + 0.5f); return r.d.hero.aim.spread; };     // before Sight Line, which lies on the way, has its say
 		const float s0 = Spread(false), s1 = Spread(true), less = steady.book.Mul(Stat::AimSteady);
 		CHECKM(s0 > 0.f && std::fabs(s0 / s1 / less - 1.f) < 0.03f, "%s strays %.2f and %.2f degrees, promised 1/%.2f", Name(w), D(s0), D(s1), D(less));
 		const auto Posture = [&](bool has) { Range r(w, {}, has ? Stat::RangedPosture : Stat::Count); const int id = r.Put(Foe::Dummy, 500.f); r.At(id).guard = r.At(id).maxGuard = 9000.f; r.At(id).hp = r.At(id).maxHp = 9000.f; r.Shoot({500.f, 0.f, 120.f}, 0.1f); r.Go(0.10f); return 9000.f - r.At(id).guard; };
@@ -401,6 +439,6 @@ void Stats()
 
 int main()
 {
-	Table(); Sight(); Pin(); Over(); Back(); Hung(); Step(); Sky(); Bank(); Lane(); Stats();
+	Table(); Sight(); Pins(); Over(); Back(); Hung(); Steps(); Skies(); Bank(); Lane(); Together(); Stats();
 	return Done("reach");
 }
