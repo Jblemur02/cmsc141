@@ -263,7 +263,7 @@ void Mixed(const std::array<Outfit, kSets>& sets, const std::vector<worn::Pose>&
 	CHECKM(holes == 0, "%d gaps in mixed sets, the first: %s", holes, first.c_str());
 	// The coats that fall over the knee, over all the boots there are.
 	int most = 0; std::string where;
-	for (const ArmorSet coat : {ArmorSet::HighSilk, ArmorSet::CrossingRobes, ArmorSet::PrismMail, ArmorSet::Thorncoat, ArmorSet::Snowmantle})
+	for (const ArmorSet coat : {ArmorSet::HighSilk, ArmorSet::CrossingRobes, ArmorSet::PrismMail, ArmorSet::Thorncoat, ArmorSet::Snowmantle, ArmorSet::Benikura, ArmorSet::Tsukihara, ArmorSet::Nagare, ArmorSet::Onigara, ArmorSet::Hachisu})
 	{
 		std::array<int, kSets> out{}; std::array<int, kSets> of{};
 		for (const worn::Pose* q : some)

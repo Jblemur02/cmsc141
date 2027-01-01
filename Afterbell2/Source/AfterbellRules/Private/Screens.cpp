@@ -26,7 +26,7 @@ void Screens::Open(Page p)
 	if (Tabbed(p) && Tabbed(n)) { stack.back() = p; }
 	else { stack.push_back(p); }
 	Fresh();
-	pick = 0; fade = 0.f; gearMode = gearSide = 0; listTop[0] = listTop[1] = 0;
+	pick = 0; gearItem = -1; fade = 0.f; gearMode = gearSide = 0; listTop[0] = listTop[1] = 0;
 	sheet = 0;
 	if (p == Page::Map) { mapZoom = 0.f; mapPick.clear(); }
 }

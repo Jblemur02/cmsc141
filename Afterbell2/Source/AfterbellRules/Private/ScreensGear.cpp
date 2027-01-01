@@ -471,7 +471,7 @@ void Screens::GearLook(Game& g, float tx, float y, float tw, float end)
 	int n = 0;
 	const auto cell = [&](int id, const std::string& name, bool on) { const float cx = tx + (half + 14.f) * static_cast<float>(n % 2), cy = y + 56.f * static_cast<float>(n / 2); ++n; return cy + 50.f <= end && Slab(id, cx, cy, half, 48.f, "", name, on ? "Shown" : "", Rarity::Count, on); };
 	if (cell(340, "Its own look", k.look[pick] == -1)) { g.Pretend(part, -1); }
-	if (cell(360, "His own clothes", k.look[pick] == Wardrobe::kOwnClothes)) { g.Pretend(part, Wardrobe::kOwnClothes); }
+	if (cell(340 + kSets + 1, "His own clothes", k.look[pick] == Wardrobe::kOwnClothes)) { g.Pretend(part, Wardrobe::kOwnClothes); }
 	for (int s = 0; s < kSets; ++s) { if (k.Owns(static_cast<ArmorSet>(s), part) && cell(341 + s, std::string("Like ") + GetSet(static_cast<ArmorSet>(s)).piece[pick], k.look[pick] == s)) { g.Pretend(part, s); } }
 	y += 56.f * static_cast<float>((n + 1) / 2) + 10.f;
 	if (k.worn[pick] < 0 && y + 30.f < end) { canvas.Text(tx, y, 21.f, "Nothing is worn here, so nothing shows.", kDim); }

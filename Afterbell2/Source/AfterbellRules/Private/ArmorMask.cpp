@@ -62,7 +62,7 @@ void OniChest(Tailor& t)
 	Winding w; w.path = Level(109.f, 101.f, 7); w.over = OverTorso | OverSash | OverLegs; w.cols = 60; w.rows = 7; w.lift = 2.4f; w.thick = 0.f; w.follow = OverSash | OverTorso; Tailor ghost(t.on, 0); const Shell waist = ghost.Wind("ghost", w); for (const float q : {0.12f, 0.52f, 0.92f}) { t.Trim("oni_cord", waist, q, 0.f, q, 1.f, 1.5f, 64); }
 	Crest(t, "east_gold", waist, 0.5f, 0.5f, 5.2f, 1.6f, 9); for (const float s : {-1.f, 1.f}) { Spike(t, "east_bone", "", waist.At(0.2f, 0.5f) + Vec3(2.2f, s * 2.6f, 2.4f), {0.5f, s * 0.7f, 0.9f}, 5.5f, 0.9f, waist.Hang(0.5f, 0.5f)); }
 	// Fur at the collar, thick, over both shoulders.
-	const Shell ruff = Mantle(t, "oni_fur", 160.f, [](float a) { return 147.f - 2.f * std::fabs(std::cos(a * kDeg)); }, 0.f, 360.f, 1.6f, 2.2f, 0, 0.f, OverTorso | OverSleeve, 0.5f, 10, 56); Fur(t, "oni_fur", ruff, 0.06f, 0.98f, 6, 0.f, 1.f, 46, 8.4f, 2.7f, 24.f);
+	const Shell ruff = Mantle(t, "oni_fur", 160.f, [](float a) { return 147.f - 2.f * std::fabs(std::cos(a * kDeg)); }, 0.f, 360.f, 1.6f, 2.2f, 0, 0.f, OverTorso | OverSleeve, 0.5f, 10, 56); Fur(t, "oni_fur", ruff, 0.06f, 0.98f, 6, 0.f, 1.f, 46, 7.6f, 2.7f, 21.f);
 	for (const int s : {-1, 1})
 	{
 		const float e = static_cast<float>(s); const Pull sh = Bone(s < 0 ? 17 : 18);
