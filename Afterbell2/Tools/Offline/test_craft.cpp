@@ -109,7 +109,7 @@ static void Trap(Hands& r)
 		r.Fresh(); r.Learn(Ability::SpringWire);
 		CHECK(r.Front(s) && r.Ready(s)); if (rigged) { r.E(); CHECK(r.S(s).left > 80.f && r.g.craft.wires == 1); }
 		const Vec3 here = mid + out * 420.f, there = mid - out * 420.f;
-		r.Teleport(OnLand(here.x / kM, here.y / kM), r.C(s).yaw + 180.f); r.d.ClearFoes(-1); r.For(0.1f);
+		r.Teleport(OnLand(here.x / kM, here.y / kM), r.C(s).yaw + 180.f); r.d.ClearFoes(); r.For(0.1f);
 		const int id = r.d.AddFoe(Foe::Watchman, OnLand(there.x / kM, there.y / kM), r.C(s).yaw, 7000); Fighter& f = *r.d.Find(id);
 		f.aware = true; f.elite = elite; f.hp = f.maxHp = 4000.f; f.guard = f.maxGuard = elite ? 40.f : f.maxGuard;
 		return id;

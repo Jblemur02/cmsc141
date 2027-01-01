@@ -132,7 +132,7 @@ void Beacons(World& w)
 	{
 		const std::string id = Id("signal", n++);
 		Fieldwork p(w, s.x, s.y, s.yaw, 7.f);
-		p.Add(MarkKind::Brazier, id, "Soaked beacon", "", 0.f, 0.f, 0.f, 1.3f);
+		p.Add(MarkKind::Brazier, id, "Soaked beacon", "", 0.f, 0.f);
 		p.Put(Piece::Sacks, -2.9f, 1.6f, 40.f); p.Put(Piece::Barrel, -2.8f, -1.4f); p.Put(Piece::Banner, -3.2f, 0.f, 0.f, {1.f, 1.f, 0.9f});
 		Add(w, CraftKind::Beacon, "hands-" + id, "Soaked beacon", p.At(0.f, 0.f), s.yaw, 330.f).mark = id;
 	}

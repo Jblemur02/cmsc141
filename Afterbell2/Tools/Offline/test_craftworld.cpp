@@ -50,7 +50,7 @@ static void Walked(Hands& r)
 			size_t from = path.size() - 1; float run = 0.f; while (from > 0 && run < 3000.f) { run += Dist(path[from], path[from - 1]); --from; }
 			r.Fresh(); r.Teleport(path[from], DirYaw(to - path[from])); r.For(0.1f);
 			for (size_t k = from + 1; k < path.size(); ++k) { r.Go(path[k], 3.f, 70.f, true); }
-			r.d.ClearFoes(-1); r.For(0.3f); // whoever strolls by is not what this is about
+			r.d.ClearFoes(); r.For(r.d.InFight() ? 6.f : 0.3f); // whoever strolls by is not what this is about
 			got = r.About(i);
 			char line[200]; std::snprintf(line, sizeof line, "%.0f cm away at %.0f %.0f, prompt %d '%s'", D(Dist(r.g.stride.pos, to)), D(r.g.stride.pos.x / 100.f), D(r.g.stride.pos.y / 100.f), static_cast<int>(r.g.prompt.verb), r.g.prompt.text.c_str()); why = line;
 		}
