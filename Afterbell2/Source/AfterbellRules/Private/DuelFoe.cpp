@@ -517,7 +517,7 @@ void Duel::FoeStrikes(Fighter& f, float t0, float t1)
 				hero.guard = std::max(1.f, hero.guard - s.guard * 0.6f / Mul(Stat::AllyGuard));
 				Emit(Ev::Block, a.pos, {}, f.id, 2);
 			}
-			else { a.hitBy = key; a.hp -= s.damage / Mul(Stat::AllyGuard); if (a.hunted) { Emit(Ev::PropHit, a.pos + Vec3(0.f, 0.f, 110.f), {}, f.id, 0, s.damage, "ally"); } }
+			else { a.hitBy = key; a.hp -= a.soft * s.damage / Mul(Stat::AllyGuard); if (a.hunted) { Emit(Ev::PropHit, a.pos + Vec3(0.f, 0.f, 110.f), {}, f.id, 0, s.damage, "ally"); } }
 		}
 	}
 }

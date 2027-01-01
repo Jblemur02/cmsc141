@@ -115,6 +115,7 @@ void Game::DealRoads(bool fresh)
 		passers.clear(); carts.clear(); keepers.clear(); signs.clear(); tracks.clear(); glims.clear(); hearsay.clear(); trace.clear(); washed.clear(); cleared.clear();
 		quiet = 0.f; barter = haggled = -1; lastShot = felled = 0;
 		folk.assign(world->things.size(), {});
+		wards.clear(); treks.clear(); onArm = helping = -1;
 	}
 	if (fresh) { roads.errands.clear(); std::fill(roads.alert.begin(), roads.alert.end(), 0.f); for (Party& p : roads.parties) { p.turn = -1; p.on = p.out = p.shy = false; p.duty = Duty::Gone; } }
 	roads.Deal(prog.night, prog.freed, prog.hunted, prog.rescued);
@@ -287,7 +288,7 @@ void Game::Show(size_t i)
 	// The first who does not run errands leads. Once he has fallen, nobody takes his place.
 	int first = -1, foes = 0;
 	for (size_t n = 0; n < p.men.size(); ++n) { if (p.men[n].foe != Foe::Count) { ++foes; if (first < 0 && p.men[n].role != Role::Runner) { first = static_cast<int>(n); } } }
-	if (foes < 2 || d.beasts || p.band == Band::Hunter || p.band == Band::Traveller) { first = -1; }
+	if (foes < 2 || d.beasts || p.band == Band::Hunter || p.band == Band::Traveller || p.band == Band::Wounded) { first = -1; }
 	int k = 0;
 	for (size_t n = 0; n < p.men.size(); ++n)
 	{
@@ -303,7 +304,7 @@ void Game::Show(size_t i)
 			q.party = static_cast<int>(i); q.man = static_cast<int>(n); q.look = m.look; q.pos = q.goal = at; q.yaw = yaw; q.light = d.light && k == 1;
 			q.mood = still ? Passer::Mood::Cower : Passer::Mood::Go;
 			passers.push_back(q);
-			if (still) { duel.allies.push_back({id, at, 60.f}); }
+			if (still) { duel.allies.push_back({id, at, p.band == Band::Wounded ? kHurtLife : 60.f}); }
 			continue;
 		}
 		Fighter& f = *duel.Find(duel.AddFoe(m.foe, at, yaw, id, Scale()));
@@ -426,7 +427,7 @@ void Game::March(size_t i, float dt)
 		if (runner >= 0 && p.alarm > 0.7f && !d.beasts) { Send(i, runner, true); }
 		else if (up == 1 && last >= 0 && p.alarm > 1.2f && p.band != Band::Hunter && Breaks(*lead, foes)) { Send(i, last, false); }
 	}
-	if (far > kFold && aware == 0) { Home(); return; }
+	if (far > (p.band == Band::Wounded ? 1.5f : 1.f) * kFold && aware == 0) { Home(); return; }
 
 	if (p.band == Band::Caravan && p.duty == Duty::Halt && up > 0 && aware == 0 && stirred == 0 && p.spent > 90.f)
 	{
@@ -482,6 +483,7 @@ void Game::March(size_t i, float dt)
 void Game::Settle(size_t i)
 {
 	Party& p = roads.parties[i];
+	if (p.band == Band::Wounded) { Freed(i); return; }
 	const int id = kParties + static_cast<int>(i);
 	Vec3 at = p.pos;
 	for (const Member& m : p.men) { if (const Fighter* f = duel.Find(m.fighter)) { at = f->pos; } }
@@ -504,7 +506,7 @@ void Game::Settle(size_t i)
 		{
 			if (!prog.rescued.insert(TravellerId(p.region, k)).second) { continue; }
 			GiveXp(150, "A traveler is safe");
-			duel.Thanks();
+			duel.Thanks(); Gathered(p.region);
 			if (book.Has(Ability::Kindling)) { ++duel.hero.heals; Say(NoteKind::Toast, "Kindling", "One healing charge returned."); }
 			break;
 		}
@@ -528,7 +530,7 @@ void Game::Send(size_t i, int man, bool help)
 	Member& m = p.men[static_cast<size_t>(man)];
 	Fighter* f = duel.Find(m.fighter);
 	if (!f || !f->Alive() || m.away) { return; }
-	const bool beast = GetBand(p.band).beasts || p.band == Band::Traveller;
+	const bool beast = GetBand(p.band).beasts || p.band == Band::Traveller || p.band == Band::Wounded;
 	Errand e;
 	e.party = static_cast<int>(i); e.man = man; e.help = help && !beast; e.pos = f->pos; e.seen = stride.pos; e.fighter = f->id;
 	e.pace = beast ? 640.f : m.rider ? 1150.f : help ? 520.f : 430.f;
@@ -656,12 +658,14 @@ std::string Game::PasserName(int party) const
 {
 	const Party& p = roads.parties[static_cast<size_t>(party)];
 	if (p.band == Band::Merchant || p.band == Band::Caravan) { return kSellers[static_cast<size_t>(Hash2(party, p.turn, 21u) * 5.99f)]; }
+	if (p.band == Band::Wounded) { return Scouts(p) ? "Wounded scout" : "Wounded traveler"; }
 	return p.band == Band::Traveller ? "Traveller" : "Farmer";
 }
 
 void Game::Passing(size_t i, float dt)
 {
 	Party& p = roads.parties[i];
+	if (p.band == Band::Wounded) { Limp(i, dt); return; }
 	const BandDef& d = GetBand(p.band);
 	int foes = 0, n = 0;
 	for (const Member& m : p.men) { foes += m.foe != Foe::Count && m.alive && !m.away ? 1 : 0; }
@@ -675,7 +679,7 @@ void Game::Passing(size_t i, float dt)
 		q.t += dt;
 		const float near = Dist2D(q.pos, me);
 		// A fight in front of them stops everybody, and then they wait until it has been quiet for a while.
-		if (duel.InFight() && near < 2600.f && q.mood != Passer::Mood::Flee) { q.mood = Passer::Mood::Cower; q.t = 0.f; }
+		if (duel.InFight() && near < 2600.f && q.mood != Passer::Mood::Flee && !Steady(kParties + q.party)) { q.mood = Passer::Mood::Cower; q.t = 0.f; }
 		if (q.mood == Passer::Mood::Cower && q.t > 5.f && foes == 0) { q.mood = Passer::Mood::Go; }
 		if (q.mood == Passer::Mood::Stand && !talks && q.t > 6.f) { q.mood = Passer::Mood::Go; }
 		if (talks && q.mood == Passer::Mood::Go) { q.mood = Passer::Mood::Stand; }
@@ -761,7 +765,7 @@ void Game::Omens(float dt)
 	signs.erase(std::remove_if(signs.begin(), signs.end(), [](const Herald& s) { return s.t > 6.f; }), signs.end());
 	for (Hearsay& h : hearsay) { h.left -= dt; }
 	hearsay.erase(std::remove_if(hearsay.begin(), hearsay.end(), [](const Hearsay& h) { return h.left <= 0.f; }), hearsay.end());
-	glims.clear();
+	glims.clear(); HavenGlow();
 	const bool dark = sky.Dark(), look = (omenT -= dt) <= 0.f;
 	if (look) { omenT = 0.25f; }
 	const auto Once = [](Party& p, int bit) { const uint32_t b = 1u << bit; if (p.told & b) { return false; } p.told |= b; return true; };
@@ -918,7 +922,7 @@ void Game::RoadPrompt(float& best)
 	for (const Passer& q : passers)
 	{
 		const float d = Dist2D(q.pos, stride.pos);
-		if (d > 260.f || d >= best || std::fabs(q.pos.z - stride.pos.z) > 200.f || q.mood == Passer::Mood::Flee || q.mood == Passer::Mood::Cower) { continue; }
+		if (d > 260.f || d >= best || std::fabs(q.pos.z - stride.pos.z) > 200.f || q.mood == Passer::Mood::Flee || q.mood == Passer::Mood::Cower || roads.parties[static_cast<size_t>(q.party)].band == Band::Wounded) { continue; }
 		best = d; prompt = {Verb::Hail, q.party, Greeting(StallOf(q.party))};
 	}
 	for (size_t i = 0; i < carts.size(); ++i)

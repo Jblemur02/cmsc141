@@ -66,12 +66,13 @@ void Duel::GearTick(float dt, const HeroInput& in)
 		f.trod = 2.5f;
 		if (HurtFoe(f, Round(200.f, 10.f, 30.f, SF_Spirit, 420.f), hero.pos, serial, 0, false, 1.f, 1.f) && f.Alive()) { FoeEnter(f, Act::Reel, 1.6f); }
 	}
+	steadfast = std::max(0.f, steadfast - dt); steadRest = std::max(0.f, steadRest - dt);
 	// A spirit that has fallen gets up again when somebody stays with it.
 	for (Ally& a : allies)
 	{
-		if (a.hp > 0.f) { a.raise = 0.f; continue; }
+		if (a.hp > 0.f || a.hunted) { a.raise = 0.f; continue; }     // for whoever is hunted it takes more than company. GameWards.cpp
 		if (Dist(a.pos, hero.pos) > 230.f || hero.act == Act::Attack || hero.act == Act::Stagger || hero.act == Act::GuardBroken) { a.raise = std::max(0.f, a.raise - dt * 0.5f); continue; }
-		a.raise += dt * (Two(ArmorSet::CrossingRobes) ? 2.f : 1.f);
+		a.raise += dt * (Two(ArmorSet::CrossingRobes) ? 2.f : 1.f) * Mul(Stat::RescueSpeed);
 		if (a.raise < kRaise) { continue; }
 		a.raise = 0.f; a.hp = 40.f;
 		GainCharge(1);

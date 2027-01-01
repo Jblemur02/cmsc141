@@ -130,6 +130,7 @@ private:
 	void Stirrup(const Game& g);
 	void Traces(const Game& g);
 	void Sneak(const Game& g);
+	void Wards(const Game& g);           // ScreensWards.cpp
 	void Bars(const Game& g);
 	/** Whoever is about to strike from outside the picture, as a mark on the side he is on. ScreensTitle.cpp */
 	void Warn(const Game& g, float dt);

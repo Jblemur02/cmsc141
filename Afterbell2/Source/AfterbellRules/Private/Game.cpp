@@ -765,14 +765,14 @@ void Game::FindPrompt()
 	if (stride.gait == Gait::Swim) { if (!choosing && !declined && !duel.InFight() && !trial.On()) { StoryPrompt(best); } return; }
 	if (choosing || declined) { prompt = {Verb::Choose, -1, "Answer the Ferryman"}; return; }
 	if (trial.On()) { CoursePrompt(); return; }
-	if (duel.InFight() || duel.boss.Active()) { return; }
+	if (WardPrompt() || duel.InFight() || duel.boss.Active()) { return; }
 	if (load >= 0) { prompt = {Verb::Drop, -1, InReeds(stride.pos) ? "Hide the body" : "Set the body down"}; return; }
 	// He is dealing with somebody on the road, and that ends before anything else begins.
 	if (barter >= 0) { prompt = {Verb::Hail, barter, "Walk on"}; return; }
 	// With both hands full there is what he carries, and the brake of a car that takes them both.
 	if (StoryPrompt(best)) { if (prompt.verb == Verb::Drop) { CarPrompt(best); } return; }
 	// Everything else has the word by how near it is, whoever offers it.
-	CampPrompt(best); CarPrompt(best); MeetPrompt(best); RoadPrompt(best); CraftPrompt(best);
+	CampPrompt(best); CarPrompt(best); MeetPrompt(best); RoadPrompt(best); CraftPrompt(best); HavenPrompt(best);
 	for (const Fighter& f : duel.foes)
 	{
 		const float d = Dist(f.pos, stride.pos);
@@ -836,6 +836,7 @@ void Game::Rest(const Thing& t)
 void Game::Interact()
 {
 	if (prompt.verb == Verb::Choose) { choosing = true; declined = false; return; }
+	if (prompt.verb == Verb::Ward) { WardUse(); return; }
 	if (prompt.verb == Verb::None || (prompt.verb != Verb::Drop && StoryUse())) { return; }
 	if (prompt.verb == Verb::Whistle) { quests.Whistle(stride.pos); steps.push_back({Step::Count, stride.pos, 1.f}); return; }
 	if (prompt.verb == Verb::Carry) { if (Fighter* f = duel.Find(prompt.thing)) { f->carried = true; load = f->id; steps.push_back({Step::Mount, stride.pos}); } return; }
@@ -1400,6 +1401,7 @@ std::vector<Vec3> Game::MapEyes() const
 	for (const std::string& id : prog.lookouts) { if (const Thing* t = world->FindThing(id)) { out.push_back({t->pos.x, t->pos.y, Survey(48000.f)}); } }
 	for (const std::string& id : prog.shrines) { if (const Thing* t = world->FindThing(id)) { out.push_back({t->pos.x, t->pos.y, 20000.f}); } }
 	for (size_t i = 0; i < world->crafts.size(); ++i) { const Craftwork& c = world->crafts[i]; if (c.kind == CraftKind::Beacon && CraftDone(i)) { out.push_back({c.pos.x, c.pos.y, Survey(30000.f)}); } }
+	ToldOf(out);
 	return out;
 }
 
@@ -1517,6 +1519,7 @@ void Game::Tick(float dt, const Pad& pad)
 	if (!quests.hands.empty()) { si.sprint = si.drop = si.dash = si.hook = si.canTraverse = false; }
 	si.runScale = load >= 0 ? 0.42f : !quests.hands.empty() ? 0.78f : duel.InFight() && lockIn ? 0.92f : 1.f;
 	if (hero.chill > 0.f) { si.runScale *= 0.8f; }
+	Lend(si);
 	footing.Tick(dt, steed.who, riding, stride, si);
 	const float puff = riding ? footing.Breathe(dt, stride.Pace(), GetMount(steed.who).gallop) : -1.f;
 	if (hero.snare > 0.f) { si.runScale *= 0.6f; si.crowd = std::min(si.crowd, 560.f); }
@@ -1624,6 +1627,7 @@ void Game::Tick(float dt, const Pad& pad)
 	{
 		Spawn(dt);
 		Garrison(dt);
+		Wards(dt, pad);
 		Travellers(dt, pad);
 		People(dt);
 		Keepers(dt);

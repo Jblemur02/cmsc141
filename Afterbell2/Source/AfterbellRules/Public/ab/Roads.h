@@ -6,7 +6,7 @@
 namespace ab
 {
 /** Who travels together. New kinds are added before Count. */
-enum class Band : uint8_t { Patrol, Scouts, Courier, Archers, Escort, Guns, Ambush, Pack, Wisps, Hunter, Relief, Merchant, Caravan, Traveller, Walkers, Count };
+enum class Band : uint8_t { Patrol, Scouts, Courier, Archers, Escort, Guns, Ambush, Pack, Wisps, Hunter, Relief, Merchant, Caravan, Traveller, Walkers, Wounded, Count };
 constexpr int kBands = static_cast<int>(Band::Count);
 struct BandDef
 {
@@ -99,6 +99,11 @@ public:
 	struct Clue { std::string id; Region region; int kind; Vec3 pos; float yaw; };   // kind 0 note, 1 claw marks, 2 tracks
 	std::vector<Clue> clues;             // three for each named hunter
 	std::vector<Vec3> graves;            // marked by a few stones, where spirits have no shrine
+	/** A bare hook beside a road, and the locked box at its foot. Somebody who knows how can hang a light there, and whoever is rescued nearby comes to it. */
+	struct Haven { std::string id; Region region = Region::Crownreach; Vec3 pos, box; float yaw = 0.f; };
+	std::vector<Haven> havens;
+	struct Call { int lane = -1; float at = 0.f; bool stone = false; };   // stone: there is something near to hide behind
+	std::vector<std::vector<Call>> calls;   // for each region, the places where somebody hurt may be found
 	int night = 0;
 
 	/** Chooses every way from the roads, outposts, shrines and the land itself, so a new region needs no hand work. */
@@ -127,6 +132,8 @@ public:
 	int Find(const std::string& id) const;
 	/** The way along the roads from a place to an outpost, or back. False when there is none. */
 	bool WayTo(const Vec3& from, int camp, std::vector<Vec3>& out) const;
+	/** The way along the roads to any place, and over the land where no road goes. Returns how long it is, or 0 when there is none. */
+	float WayOver(const Vec3& from, const Vec3& to, std::vector<Vec3>& out) const;
 	/** The nearest outpost by road that still has a garrison, or -1. */
 	int NearestCamp(const Vec3& from, const std::set<std::string>& freed, float* gap = nullptr) const;
 	bool InRest(const Vec3& p, float more = 0.f) const;
@@ -149,6 +156,10 @@ private:
 	std::vector<int> gates;              // knot nearest each outpost's turning
 	const World* world = nullptr;
 	int Knot(const Vec3& p) const;
+	bool Route(const Vec3& from, int to, std::vector<Vec3>& out) const;
+	// RoadsHaven.cpp
+	void PlanHavens(const World& w);
+	void Waylay(Party& p, Rng& dice) const;
 	void Survey(const World& w);
 	bool Ridge(const World& w, const Vec3& from, const Vec3& home, float skip, uint32_t dice, std::vector<Vec3>& out) const;
 	bool Loop(const World& w, const Vec3& centre, float radius, std::vector<Vec3>& out) const;

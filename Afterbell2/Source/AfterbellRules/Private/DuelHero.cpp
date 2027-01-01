@@ -1011,6 +1011,7 @@ void Duel::HeroTick(float dt, const HeroInput& in)
 			ReedCut(fwd);
 			if (hero.heavyMove && hero.finisherMove && finisherLanded)
 			{
+				cleanEnds += cleanChain ? 1 : 0;
 				GuardUp(ModValue(ModEffect::GuardOnFinisher, 0.f));
 				if (rewindT < 1.2f) { TrialMark(Weapon::OarOfNight, 1); rewindT = 9.f; }
 			}
@@ -1254,7 +1255,7 @@ void Duel::HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot)
 			Emit(Ev::Block, hero.pos, dir, by ? by->id : -1);
 			return;
 		}
-		hero.guard -= GuardCost(blow.guard, shot != nullptr);
+		hero.guard -= GuardCost(blow.guard, shot != nullptr) * BesideHurt();
 		++blocks;
 		hero.guardDelay = Tune().guardRegenDelay * (1.f - Perk(PerkKind::BackOnGuard));
 		if (hero.Awake(Weapon::CinderMaul) || hero.Current() == Weapon::CinderMaul) { hero.stored = std::min(hero.stored + s.damage * 1.5f, 160.f); }

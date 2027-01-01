@@ -103,7 +103,7 @@ static void Price()
 static void MeetPart()
 {
 	// Every kind, seen coming and with her back turned.
-	const Band kinds[] = {Band::Patrol, Band::Scouts, Band::Courier, Band::Archers, Band::Escort, Band::Guns, Band::Ambush, Band::Pack, Band::Wisps, Band::Hunter, Band::Merchant, Band::Caravan, Band::Traveller, Band::Walkers};
+	const Band kinds[] = {Band::Patrol, Band::Scouts, Band::Courier, Band::Archers, Band::Escort, Band::Guns, Band::Ambush, Band::Pack, Band::Wisps, Band::Hunter, Band::Merchant, Band::Caravan, Band::Traveller, Band::Walkers, Band::Wounded};
 	Rig r; Begin(r);
 	for (const Band b : kinds)
 	{
@@ -112,7 +112,7 @@ static void MeetPart()
 			Begin(r);
 			if (b == Band::Merchant) { for (const Outpost& o : r.world.outposts) { r.g.prog.freed.insert(o.id); } r.g.roads.Deal(1, r.g.prog.freed, {}, {}); }
 			for (int n = 1; n < 6 && std::none_of(r.g.roads.parties.begin(), r.g.roads.parties.end(), [b](const Party& p) { return p.on && p.band == b; }); ++n) { r.g.prog.night = n; r.g.roads.Deal(n, r.g.prog.freed, {}, {}); }
-			const bool still = b == Band::Ambush || b == Band::Caravan || b == Band::Traveller;
+			const bool still = b == Band::Ambush || b == Band::Caravan || b == Band::Traveller || b == Band::Wounded;
 			const int i = Bring(r, b, still ? 14500.f : 15500.f, facing);
 			CHECKM(i >= 0, "no place to meet %s", GetBand(b).id);
 			if (i < 0) { continue; }
