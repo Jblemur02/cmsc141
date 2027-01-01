@@ -474,6 +474,8 @@ public:
 	float Coming(const Fighter& f, bool* red = nullptr) const;
 	/** Whether this move would leave time to answer every blow of his and of everybody else who is striking already. */
 	bool Room(const Fighter& f, const Move& m) const;
+	/** Whether he has waited long enough on a roof or a wall above Ren and lets himself down. */
+	bool ComesDown(const Fighter& f) const;
 	float Lag(const Fighter& f) const { return f.id == hero.riposte && !hero.paid ? 0.05f : LagOf(f.IsBoss()); }     // whoever a riposte is on its way to waits for it
 	float LagOf(bool guardian) const { return Lerp(1.f, Tune().lagPace, Smooth(0.f, 0.08f, guardian ? lagBoss : lag)); }
 	/** 1 just after a perfect dodge, 0 once everybody moves as usual. */

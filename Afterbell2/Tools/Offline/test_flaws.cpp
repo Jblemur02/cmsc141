@@ -258,6 +258,23 @@ void Far()
 	CHECK(after < before);
 }
 
+/** A watchman on the roof above Ren sees him. He waits a little, and then he comes down instead of pacing up there until one of them goes away. */
+void Roof()
+{
+	Rig r; r.g.NewGame(); r.g.SkipIntro(); r.g.view = {}; r.Run(0.2f);
+	r.Teleport(OnLand(-20.8f, 91.9f), 180.f); r.Run(0.3f); r.d.ClearFoes();
+	const Vec3 up{-2050.f, 9080.f, r.world.Ground({-2050.f, 9080.f, 1100.f}, 400.f)};
+	const int id = r.d.AddFoe(Foe::Watchman, up, 90.f, 1); r.d.Find(id)->aware = true;
+	float down = -1.f, most = 0.f; Vec3 last = up;
+	for (float t = 0.f; t < 8.f; t += kStep)
+	{
+		Pad p; r.g.duel.hero.hp = 100.f; r.Tick(p); const Fighter* f = r.d.Find(id); if (!f) { break; }
+		most = std::max(most, Dist(f->pos, last)); last = f->pos;
+		if (down < 0.f && std::fabs(f->pos.z - r.g.stride.pos.z) < 120.f) { down = t; }
+	}
+	std::printf("  a watchman %.1f m above him is down after %.1f s, by %.0f cm a frame at most\n", (up.z - r.g.stride.pos.z) / kM, down, most);
+	CHECK(up.z > r.g.stride.pos.z + 300.f && down > 2.f && down < 6.f && most < 40.f);
+}
 /** 9. The sparring goes on when a foe falls off the roof. */
 void Partner()
 {
@@ -277,7 +294,7 @@ void Partner()
 }
 } // namespace
 
-// parts: bows saddle names thin sleep far partner
+// parts: bows saddle names thin sleep far partner roof
 int main(int n, char** v)
 {
 	const std::string part = n > 1 ? v[1] : "";
@@ -289,5 +306,6 @@ int main(int n, char** v)
 	if (On("sleep")) { Sleep(); }
 	if (On("far")) { Far(); }
 	if (On("partner")) { Partner(); }
+	if (On("roof")) { Roof(); }
 	return Done("flaws");
 }

@@ -49,4 +49,11 @@ bool Duel::Room(const Fighter& f, const Move& m) const
 	}
 	return true;
 }
+
+bool Duel::ComesDown(const Fighter& f) const
+{
+	// Nobody can strike over such a height, and a fight must not hang between a roof and the street for good.
+	const float high = f.pos.z - hero.pos.z;
+	return f.aware && f.act == Act::Free && f.cool < -2.5f && !f.IsBoss() && f.kind != Foe::Dummy && !f.errand && GetFoe(f.kind).preferred < 500.f && high > 220.f && high < 900.f && Dist2D(f.pos, hero.pos) < 4000.f;
+}
 } // namespace ab
