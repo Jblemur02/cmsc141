@@ -279,6 +279,8 @@ public:
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TObjectPtr<UStaticMesh>> Joints;
 	/** Modelled bodies, one per look. Empty for a look that is built from its joints. */
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TObjectPtr<USkeletalMesh>> Bodies;
+	/** What Ren can wear, one row of head, arms, feet and chest per set. Loaded when it is put on. */
+	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TSoftObjectPtr<USkeletalMesh>> Armor;
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TObjectPtr<UStaticMesh>> Gear;
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TSoftObjectPtr<UStaticMesh>> Land;
 	UPROPERTY(VisibleAnywhere, Category="Baked") TArray<TSoftObjectPtr<UStaticMesh>> Water;

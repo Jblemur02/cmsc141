@@ -81,7 +81,8 @@ struct AFTERBELLRULES_API Wardrobe
 	uint32_t seed = 0x5EEDu;                    // set once for a game, so that its items always roll the same perks. Below 2^30, which a save keeps exactly
 	Traits armor[kSets][kGearSlots];            // of owned pieces. The rest are rolled when asked for
 	Traits arms[kWeapons];
-	int8_t look[kGearSlots];                    // the set each slot is made to look like, or -1 for its own
+	static constexpr int kOwnClothes = -2;      // in place of a set, where the piece worn does not show at all
+	int8_t look[kGearSlots];                    // the set each slot is made to look like, -1 for the piece worn there, or kOwnClothes
 	std::vector<Find> finds;
 	uint32_t nextFind = 1;
 	uint32_t hung[kPegs] = {};                 // ids of the finds worn, or 0
@@ -166,10 +167,11 @@ struct AFTERBELLRULES_API Wardrobe
 	void Overflow();
 	bool Fits() const { return static_cast<int>(finds.size()) <= BagRoom() + kStash; }
 
-	/** How a slot should look: the set worn there or the one chosen to be seen, or -1 for none. */
+	/** How a slot should look: the set worn there or the one chosen to be seen, or -1 for his own clothes. */
 	int Shown(GearSlot g) const;
 	/** 0 to 3: the fittings that show at ranks 3, 6 and 10. */
 	static int Fittings(int r) { return r >= 10 ? 3 : r >= 6 ? 2 : r >= 3 ? 1 : 0; }
+	/** A set he owns the piece of, -1 to show what is worn, or kOwnClothes. */
 	bool Pretend(GearSlot g, int set);
 
 	Tally Sum(Weapon hand) const;

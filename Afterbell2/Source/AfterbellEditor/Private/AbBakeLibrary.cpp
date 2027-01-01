@@ -22,6 +22,7 @@
 #include "StaticToSkeletalMeshConverter.h"
 #include "UObject/Package.h"
 #include "WorldPartition/DataLayer/DataLayerAsset.h"
+#include "ab/Armor.h"
 #include "ab/Cast.h"
 #include "ab/Figure.h"
 #include "ab/Panes.h"
@@ -449,12 +450,29 @@ struct FFigureFile
 	uint32 One() { const TArray<uint32> V = Take<uint32>(1); return V.Num() > 0 ? V[0] : 0u; }
 };
 
-/** One skinned body from its file, or null when there is none or it is damaged. */
-USkeletalMesh* MakeBody(const FString& Id, bool bHorse, bool bGiant)
+/** The bytes of a figure file, or none. */
+TArray<uint8> FigureBytes(const FString& Id)
 {
+	TArray<uint8> Out;
 	const FString File = FPaths::ProjectContentDir() / TEXT("Afterbell/Import/People") / (Id + TEXT(".abm"));
+	if (!FFileHelper::LoadFileToArray(Out, *File, FILEREAD_Silent)) { UE_LOG(LogAfterbell, Error, TEXT("%s cannot be read"), *File); }
+	return Out;
+}
+TArray<uint8> FigureBytes(const ab::SkinBody& Body)
+{
+	const std::vector<uint8_t> From = ab::WriteBody(Body);
+	TArray<uint8> Out;
+	Out.SetNumUninitialized(static_cast<int32>(From.size()));
+	FMemory::Memcpy(Out.GetData(), From.data(), From.size());
+	return Out;
+}
+
+/** One skinned body from the bytes of its file, or null when there are none or they are damaged. */
+USkeletalMesh* MakeBody(const FString& Id, TArray<uint8> Bytes, bool bHorse, bool bGiant)
+{
 	FFigureFile In;
-	if (!FFileHelper::LoadFileToArray(In.Data, *File, FILEREAD_Silent) || In.Data.Num() < 12 || FMemory::Memcmp(In.Data.GetData(), "ABM1", 4) != 0) { UE_LOG(LogAfterbell, Error, TEXT("%s cannot be read"), *File); return nullptr; }
+	In.Data = MoveTemp(Bytes);
+	if (In.Data.Num() < 12 || FMemory::Memcmp(In.Data.GetData(), "ABM1", 4) != 0) { UE_LOG(LogAfterbell, Error, TEXT("%s is no figure file"), *Id); return nullptr; }
 	const FString Name = TEXT("SK_") + Id;
 	bool bNew = false;
 	USkeletalMesh* Mesh = Asset<USkeletalMesh>(FString(kBaked) / TEXT("People"), Name, bNew);
@@ -467,7 +485,7 @@ USkeletalMesh* MakeBody(const FString& Id, bool bHorse, bool bGiant)
 	const int32 Main = static_cast<int32>(In.One()), Lods = static_cast<int32>(In.One());
 	const TArray<float> Frames = In.Take<float>(static_cast<int64>(Main) * 12);
 	const bool bFits = bHorse ? Main == ab::kHorseBones : bGiant ? Main == ab::kGiantFew || Main == ab::kGiantMain : Main == ab::kMainBones;
-	if (!bFits || Lods < 1 || Lods > 6 || !In.bGood) { UE_LOG(LogAfterbell, Error, TEXT("%s has another layout"), *File); return nullptr; }
+	if (!bFits || Lods < 1 || Lods > 6 || !In.bGood) { UE_LOG(LogAfterbell, Error, TEXT("%s has another layout"), *Id); return nullptr; }
 	// A horse stands on her own skeleton. A person gets the half-way bones added, and a guardian also has more joints behind them.
 	const int32 All = bHorse ? ab::kHorseBones : bGiant ? ab::kGiantBones : ab::kBones;
 	std::vector<ab::Frame3> Bind(static_cast<size_t>(All));
@@ -522,9 +540,10 @@ USkeletalMesh* MakeBody(const FString& Id, bool bHorse, bool bGiant)
 			const FName SlotName(*Slot);
 			if (!Slots.ContainsByPredicate([SlotName](const FSkeletalMaterial& M) { return M.MaterialSlotName == SlotName; }))
 			{
-				const FString Path = FString::Printf(TEXT("/Game/Afterbell/Materials/People/MI_%s.MI_%s"), *Slot, *Slot);
+				const FString Surface = AbTo::Str(ab::SurfaceOf(AbFrom::Str(Slot)));
+				const FString Path = FString::Printf(TEXT("/Game/Afterbell/Materials/People/MI_%s.MI_%s"), *Surface, *Surface);
 				UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
-				if (!Look) { UE_LOG(LogAfterbell, Error, TEXT("%s has no surface called %s"), *Id, *Slot); }
+				if (!Look) { UE_LOG(LogAfterbell, Error, TEXT("%s has no surface called %s"), *Id, *Surface); }
 				Slots.Add(FSkeletalMaterial(Look, SlotName, SlotName));
 			}
 			const FPolygonGroupID Group = Desc.CreatePolygonGroup();
@@ -551,7 +570,7 @@ USkeletalMesh* MakeBody(const FString& Id, bool bHorse, bool bGiant)
 			}
 		}
 	}
-	if (!In.bGood) { UE_LOG(LogAfterbell, Error, TEXT("%s ends too early"), *File); return nullptr; }
+	if (!In.bGood) { UE_LOG(LogAfterbell, Error, TEXT("%s ends too early"), *Id); return nullptr; }
 
 	// The converter only fills an empty mesh.
 	if (!bNew)
@@ -585,7 +604,28 @@ int32 UAbBakeLibrary::BakePeople()
 	{
 		const ab::FigureDef& D = ab::GetFigure(static_cast<ab::Look>(L));
 		if (!D.modelled) { Book->Bodies[L] = nullptr; continue; }
-		Book->Bodies[L] = MakeBody(AbTo::Str(D.id), D.mount, D.giant);
+		const FString Id = AbTo::Str(D.id);
+		TArray<uint8> Bytes = FigureBytes(Id);
+		if (L == static_cast<int32>(ab::Look::Ren))
+		{
+			// Ren comes apart where armor can cover him, and every piece is made to his measure.
+			ab::SkinBody Ren;
+			if (!ab::ReadBody(Bytes.GetData(), static_cast<size_t>(Bytes.Num()), Ren)) { UE_LOG(LogAfterbell, Error, TEXT("%s is damaged"), *Id); return -1; }
+			ab::CutRen(Ren);
+			Bytes = FigureBytes(Ren);
+			const ab::ArmorForge Forge(Ren);
+			Book->Armor.SetNum(ab::kSets * ab::kGearSlots);
+			for (int32 I = 0; I < Book->Armor.Num(); ++I)
+			{
+				const ab::ArmorSet Set = static_cast<ab::ArmorSet>(I / ab::kGearSlots);
+				const ab::GearSlot Place = static_cast<ab::GearSlot>(I % ab::kGearSlots);
+				USkeletalMesh* Piece = MakeBody(AbTo::Str(ab::ArmorName(Set, Place)), FigureBytes(Forge.Make(Set, Place)), false, false);
+				if (!Piece) { return -1; }
+				Book->Armor[I] = Piece;
+				++Count;
+			}
+		}
+		Book->Bodies[L] = MakeBody(Id, MoveTemp(Bytes), D.mount, D.giant);
 		if (!Book->Bodies[L]) { return -1; }
 		++Count;
 	}
@@ -835,6 +875,7 @@ TArray<FString> UAbBakeLibrary::Check()
 	for (int32 I = 0; I < B->Joints.Num(); ++I) { if (!ab::GetFigure(static_cast<ab::Look>(I / ab::kJoints)).parts[static_cast<size_t>(I % ab::kJoints)].parts.empty() && !B->Joints[I]) { Out.Add(FString::Printf(TEXT("figure part %d"), I)); } }
 	Need(Full(B->Gear, ab::kGears), TEXT("gear"));
 	for (int32 I = 0; I < ab::kLooks; ++I) { const ab::FigureDef& D = ab::GetFigure(static_cast<ab::Look>(I)); Need(!D.modelled || (B->Bodies.IsValidIndex(I) && B->Bodies[I]), TEXT("body of ") + AbTo::Str(D.id)); }
+	Need(B->Armor.Num() == ab::kSets * ab::kGearSlots && !B->Armor.ContainsByPredicate([](const TSoftObjectPtr<USkeletalMesh>& P) { return P.IsNull(); }), TEXT("armor"));
 	Need(B->Land.Num() == ab::kLandRows * ab::kLandCols && !B->Land.ContainsByPredicate([](const TSoftObjectPtr<UStaticMesh>& P) { return P.IsNull(); }), TEXT("land squares"));
 	Need(B->FarLand != nullptr, TEXT("distant land"));
 	Need(Full(B->KitMaterials, ab::kMats), TEXT("kit materials"));

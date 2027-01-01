@@ -16,6 +16,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/CollisionProfile.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/SkinnedAssetCommon.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -28,6 +30,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
+#include "ab/Armor.h"
 #include "ab/Going.h"
 
 static constexpr float kLift = 0.9f;             // stops of light over what the camera would choose under a pale sky
@@ -224,7 +227,7 @@ UAbBodyMesh* AAbStage::TakeBody(USkeletalMesh* Mesh, uint8 Veil, bool bShadow)
 {
 	// One that already wears this mesh costs nothing to put on again.
 	int32 Pick = SpareSkins.IndexOfByPredicate([Mesh](const UAbBodyMesh* Each) { return Each->GetSkinnedAsset() == Mesh; });
-	if (Pick == INDEX_NONE && SpareSkins.Num() > 12) { Pick = 0; }
+	if (Pick == INDEX_NONE && SpareSkins.Num() > 16) { Pick = 0; }
 	UAbBodyMesh* C = nullptr;
 	if (Pick != INDEX_NONE) { C = SpareSkins[Pick]; SpareSkins.RemoveAt(Pick); }
 	else
@@ -250,6 +253,19 @@ UAbBodyMesh* AAbStage::TakeBody(USkeletalMesh* Mesh, uint8 Veil, bool bShadow)
 }
 void AAbStage::GiveBody(UAbBodyMesh* Shape) { if (Shape) { Shape->SetVisibility(false); SpareSkins.Add(Shape); } }
 
+/** Hides the parts of a body that fail the question. All are set each time, because the shape may come from somebody who wore other things. */
+template <class FAsk> static void ShowParts(UAbBodyMesh* Shape, const FAsk& Shows)
+{
+	const USkeletalMesh* Mesh = Cast<USkeletalMesh>(Shape->GetSkinnedAsset());
+	if (!Mesh) { return; }
+	const TArray<FSkeletalMaterial>& Slots = Mesh->GetMaterials();
+	for (int32 I = 0; I < Slots.Num(); ++I)
+	{
+		const bool bShow = Shows(AbFrom::Str(Slots[I].MaterialSlotName.ToString()));
+		for (int32 L = 0; L < Mesh->GetLODNum(); ++L) { Shape->ShowMaterialSection(I, INDEX_NONE, bShow, L); }
+	}
+}
+
 void AAbStage::Dolls()
 {
 	const ab::Cast& Troupe = Host->Core().Troupe;
@@ -258,6 +274,7 @@ void AAbStage::Dolls()
 	const bool bOwnHero = Hero && Hero->HasOwnMesh();
 	const auto Mesh = [](const TArray<TObjectPtr<UStaticMesh>>& From, int32 I) { return From.IsValidIndex(I) ? From[I].Get() : nullptr; };
 	constexpr int32 Slots = ab::kJoints + 3;
+	static_assert(ab::kGearSlots == 4);
 	for (FDoll& D : Cast_) { D.bSeen = false; }
 	for (const std::unique_ptr<ab::Body>& Ptr : Troupe.bodies)
 	{
@@ -270,17 +287,34 @@ void AAbStage::Dolls()
 		const uint8 Veil = static_cast<uint8>(B.veil);
 		const ab::FigureDef& Def = ab::GetFigure(B.look);
 		const bool bHalo = B.halo || Def.halo;
-		if (D->Look != Look || D->Veil != Veil || D->bShadow != B.shadow || D->Main != Main || D->Off != Off || D->bHalo != bHalo)
+		if (D->Look != Look || D->Veil != Veil || D->bShadow != B.shadow || D->Main != Main || D->Off != Off || D->bHalo != bHalo || FMemory::Memcmp(D->Dress, B.dress, sizeof(D->Dress)) != 0 || FMemory::Memcmp(D->Fitting, B.fitting, sizeof(D->Fitting)) != 0)
 		{
 			for (UStaticMeshComponent*& C : D->Parts) { Give(C); C = nullptr; }
 			GiveBody(D->Skin); D->Skin = nullptr;
+			for (UAbBodyMesh*& C : D->Worn) { GiveBody(C); C = nullptr; }
 			if (Book->Bodies.IsValidIndex(Look) && Book->Bodies[Look]) { D->Skin = TakeBody(Book->Bodies[Look], Veil, B.shadow); }
+			if (D->Skin && B.look == ab::Look::Ren)
+			{
+				// A piece that cannot be loaded leaves him in his own clothes there.
+				int8 Seen[4];
+				for (int32 I = 0; I < ab::kGearSlots; ++I)
+				{
+					const int32 Piece = B.dress[I] * ab::kGearSlots + I;
+					USkeletalMesh* Own = B.dress[I] >= 0 && Book->Armor.IsValidIndex(Piece) ? Book->Armor[Piece].LoadSynchronous() : nullptr;
+					Seen[I] = Own ? B.dress[I] : int8(-1);
+					if (!Own) { continue; }
+					D->Worn[I] = TakeBody(Own, Veil, B.shadow);
+					ShowParts(D->Worn[I], [&B, I](const std::string& Part) { return ab::ArmorShows(Part, B.fitting[I]); });
+				}
+				ShowParts(D->Skin, [&Seen](const std::string& Part) { return ab::RenShows(Part, Seen); });
+			}
 			const auto Put = [&](int32 Slot, UStaticMesh* M) { if (M) { D->Parts[Slot] = Take(M, Veil, B.shadow); } };
 			for (int32 J = 0; J < ab::kJoints; ++J) { Put(J, Mesh(Book->Joints, Look * ab::kJoints + J)); }
 			Put(ab::kJoints, Mesh(Book->Gear, Main));
 			Put(ab::kJoints + 1, Mesh(Book->Gear, Off));
 			if (bHalo) { Put(ab::kJoints + 2, Mesh(Book->Gear, static_cast<int32>(ab::Gear::Halo))); }
 			D->Look = Look; D->Veil = Veil; D->bShadow = B.shadow; D->Main = Main; D->Off = Off; D->bHalo = bHalo; D->Fade = -1.f; D->bAsleep = false;
+			FMemory::Memcpy(D->Dress, B.dress, sizeof(D->Dress)); FMemory::Memcpy(D->Fitting, B.fitting, sizeof(D->Fitting));
 		}
 		// With the camera backed against a wall, Ren thins out rather than filling the picture.
 		float Shown = B.fade;
@@ -307,9 +341,15 @@ void AAbStage::Dolls()
 			static_assert(ab::kGiantBones >= ab::kBones && ab::kGiantBones >= ab::kHorseBones);
 			FTransform Pose[ab::kGiantBones + 1];
 			for (int32 I = 0; I < Count; ++I) { const ab::Frame3 F = B.steed ? B.steed->World(static_cast<ab::HB>(I)) : Own[static_cast<size_t>(I)]; Pose[I + 1] = FTransform(AbTo::Quat(F.m), (AbTo::Vec(F.pos) - Feet) / Def.scale); }
-			D->Skin->SetWorldTransform(FTransform(FQuat::Identity, Feet, FVector(Def.scale)));
-			D->Skin->Pose(MakeArrayView(Pose, Count + 1));
-			if (!FMath::IsNearlyEqual(D->Fade, Shown, 0.004f)) { D->Skin->SetCustomPrimitiveDataFloat(0, Shown); }
+			const auto Place = [&](UAbBodyMesh* Shape)
+			{
+				Shape->SetWorldTransform(FTransform(FQuat::Identity, Feet, FVector(Def.scale)));
+				Shape->Pose(MakeArrayView(Pose, Count + 1));
+				if (!FMath::IsNearlyEqual(D->Fade, Shown, 0.004f)) { Shape->SetCustomPrimitiveDataFloat(0, Shown); }
+			};
+			Place(D->Skin);
+			// What he wears hangs from the same bones.
+			for (UAbBodyMesh* C : D->Worn) { if (C) { Place(C); } }
 		}
 		static constexpr ab::Joint Hands[3] = {ab::Joint::Grip, ab::Joint::GripL, ab::Joint::Back};
 		for (int32 I = 0; I < Slots; ++I)
@@ -352,6 +392,7 @@ void AAbStage::Dolls()
 		if (Cast_[I].bSeen) { continue; }
 		for (UStaticMeshComponent* C : Cast_[I].Parts) { Give(C); }
 		GiveBody(Cast_[I].Skin);
+		for (UAbBodyMesh* C : Cast_[I].Worn) { GiveBody(C); }
 		Cast_.RemoveAtSwap(I);
 	}
 }

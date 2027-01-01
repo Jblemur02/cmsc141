@@ -95,7 +95,7 @@ void GearOut(Json& j, const Wardrobe& w, const Progress& p)
 		if (any) { armor.Set(GetSet(static_cast<ArmorSet>(s)).id, r); }
 	}
 	for (int i = 0; i < kWeapons; ++i) { const Weapon a = static_cast<Weapon>(i); if (p.Owns(a)) { arms.Set(GetWeapon(a).id, TraitsOut(w.Of(a))); } }
-	for (const int8_t v : w.look) { look.Push(v < 0 ? "" : GetSet(static_cast<ArmorSet>(v)).id); }
+	for (const int8_t v : w.look) { look.Push(v == Wardrobe::kOwnClothes ? "clothes" : v < 0 ? "" : GetSet(static_cast<ArmorSet>(v)).id); }
 	for (const Find& f : w.finds)
 	{
 		Json o = TraitsOut(f.traits);
@@ -119,6 +119,7 @@ void GearIn(const Json& j, Progress& p)
 		for (size_t g = 0; g < static_cast<size_t>(kGearSlots) && g < r.size(); ++g) { w.armor[s][g] = TraitsIn(r[g]); }
 		for (size_t g = 0; g < static_cast<size_t>(kGearSlots) && g < j["look"].Items().size(); ++g) { if (j["look"].Items()[g].S() == GetSet(static_cast<ArmorSet>(s)).id) { w.look[g] = static_cast<int8_t>(s); } }
 	}
+	for (size_t g = 0; g < static_cast<size_t>(kGearSlots) && g < j["look"].Items().size(); ++g) { if (j["look"].Items()[g].S() == "clothes") { w.look[g] = Wardrobe::kOwnClothes; } }
 	bool mine[kWeapons];
 	for (int i = 0; i < kWeapons; ++i) { const Weapon a = static_cast<Weapon>(i); mine[i] = p.Owns(a); w.arms[i] = TraitsIn(j["weaponTraits"][GetWeapon(a).id]); }
 	for (const Json& o : j["finds"].Items())
