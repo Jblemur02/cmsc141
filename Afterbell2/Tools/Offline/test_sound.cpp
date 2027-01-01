@@ -123,11 +123,11 @@ int main(int argc, char** argv)
 				for (size_t j = 1; j <= 4 && j <= k; ++j) { CHECKM(run[k].sound != run[k - j].sound, "step %zu comes back after %zu", k, j); }
 				CHECK(run[k].pitch > 0.94f && run[k].pitch < 1.06f);
 			}
-			CHECKM(takes.size() == 8 && loudest <= 0.46f && softest > 0.25f, "%zu takes between %.2f and %.2f", takes.size(), static_cast<double>(softest), static_cast<double>(loudest));
+			CHECKM(takes.size() == 12 && loudest <= 0.74f && softest > 0.40f, "%zu takes between %.2f and %.2f", takes.size(), static_cast<double>(softest), static_cast<double>(loudest));
 			// The floor decides: paving in the rain, a tiled roof, planks, earth, a puddle.
 			const auto On = [](Region r, Stuff on, uint32_t tags, bool wet, float level) { std::string n = Sounds()[static_cast<size_t>(Footfall(r, tags, 500.f, wet, on, level).sound)].id; return n.substr(5, n.size() - 7); };
 			CHECK(On(Region::Crownreach, Stuff::Stone, 0, false, 1.f) == "wet"); CHECK(On(Region::Crownreach, Stuff::Stone, 0, false, 0.9f) == "tile");
-			CHECK(On(Region::Crownreach, Stuff::Wood, 0, false, 1.f) == "wood"); CHECK(On(Region::CedarVale, Stuff::Soft, 0, false, 1.f) == "leaf");
+			CHECK(On(Region::Crownreach, Stuff::Wood, 0, false, 1.f) == "wood"); CHECK(On(Region::CedarVale, Stuff::Soft, 0, false, 1.f) == "leaf"); CHECK(On(Region::Crownreach, Stuff::Soft, 0, false, 1.f) == "grass");
 			CHECK(On(Region::Crownreach, Stuff::Stone, 0, true, 1.f) == "water"); CHECK(On(Region::Crownreach, Stuff::Stone, ST_Wire, false, 1.f) == "wire");
 		}
 		// The three eastern lands of the second shore have air, music and ground that no other land uses, and a new tune is not an old one at another speed.
@@ -138,7 +138,7 @@ int main(int argc, char** argv)
 			for (const int id : {walk.ambience, walk.music, fight.music, guardian.music}) { CHECKM(id >= 0 && used.insert(id).second, "%s borrows its music", GetRegion(r).name); }
 			for (int o = 0; o < 6; ++o) { const Score other = ScoreFor(static_cast<Region>(o), false, false, false, 0.f); CHECKM(other.ambience != walk.ambience && other.music != walk.music, "%s sounds like another land", GetRegion(r).name); }
 			std::set<int> feet; for (int k = 0; k < 200; ++k) { feet.insert(Footfall(r, 0, 400.f, false).sound); }
-			CHECKM(feet.size() == 8, "%s has %zu steps", GetRegion(r).name, feet.size());
+			CHECKM(feet.size() == 12, "%s has %zu steps", GetRegion(r).name, feet.size());
 			for (const int id : feet) { CHECKM(used.insert(id).second, "%s borrows its ground", GetRegion(r).name); }
 			// Loud and quiet parts stay within a few steps of each other, so nothing jumps out of a loop.
 			const std::vector<float> tune = RenderSound(walk.music, rate); const size_t two = static_cast<size_t>(rate) * 2; float least = 1.f, most = 0.f;

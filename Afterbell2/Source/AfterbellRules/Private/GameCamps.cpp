@@ -1,4 +1,5 @@
 #include "ab/Game.h"
+#include <cstdio>
 
 // Garrisons: who stands where, who runs for the bell, who comes when it rings, and what is left when they are gone.
 namespace ab

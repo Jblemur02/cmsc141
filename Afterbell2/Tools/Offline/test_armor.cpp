@@ -373,6 +373,12 @@ void Chosen()
 	CHECK(q.look[0] == Wardrobe::kOwnClothes && q.look[1] == -1 && q.look[3] == static_cast<int>(ArmorSet::Mossweave) && q.Shown(GearSlot::Head) == -1);
 	// Nonsense in its place shows what is worn.
 	Wardrobe odd = k; bool mine[kWeapons] = {}; odd.look[0] = -9; odd.Settle(mine); CHECK(odd.look[0] == -1 && odd.Shown(GearSlot::Head) == static_cast<int>(ArmorSet::Kilnplate));
+	// Put on while a page is open, when nothing ticks, it shows on him all the same.
+	{
+		Cast c; g.prog.wardrobe = Wardrobe(); c.Tick(1.f / 60.f, g); const Body* him = c.Find(Cast::kHeroKey); CHECK(him && him->dress[3] == -1);
+		g.prog.wardrobe.Grant(ArmorSet::Snowmantle, GearSlot::Chest); g.prog.wardrobe.Wear(ArmorSet::Snowmantle, GearSlot::Chest); c.Redress(g);
+		him = c.Find(Cast::kHeroKey); CHECK(him && him->dress[3] == static_cast<int>(ArmorSet::Snowmantle));
+	}
 }
 } // namespace
 

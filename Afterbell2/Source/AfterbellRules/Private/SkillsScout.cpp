@@ -1,4 +1,5 @@
 #include "ab/Game.h"
+#include <cstdio>
 
 // Scout: hearing, hiding and leaving. Being seen at all is in DuelStealth.cpp.
 namespace ab

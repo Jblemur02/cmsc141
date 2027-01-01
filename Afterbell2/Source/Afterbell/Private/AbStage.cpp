@@ -281,11 +281,16 @@ void AAbStage::Dolls()
 	const auto Mesh = [](const TArray<TObjectPtr<UStaticMesh>>& From, int32 I) { return From.IsValidIndex(I) ? From[I].Get() : nullptr; };
 	constexpr int32 Slots = ab::kJoints + 3;
 	static_assert(ab::kGearSlots == 4);
+	// On the gear page the camera stands close before him, and nobody else may stand between the two.
+	ab::Vec3 GlassEye;
+	float GlassYaw = 0.f, GlassPitch = 0.f, GlassWide = 0.f;
+	const bool bAlone = Host->Core().Screens.Mirror(Host->Core().Game, GlassEye, GlassYaw, GlassPitch, GlassWide);
 	for (FDoll& D : Cast_) { D.bSeen = false; }
 	for (const std::unique_ptr<ab::Body>& Ptr : Troupe.bodies)
 	{
 		const ab::Body& B = *Ptr;
 		if (B.key == ab::Cast::kHeroKey && bOwnHero) { continue; }
+		if (bAlone && B.key != ab::Cast::kHeroKey && B.key != ab::Cast::kSteedKey) { continue; }
 		FDoll* D = Cast_.FindByPredicate([&B](const FDoll& Each) { return Each.Key == B.key; });
 		if (!D) { D = &Cast_.AddDefaulted_GetRef(); D->Key = B.key; D->Parts.Init(nullptr, Slots); D->Falls = B.anim.footfalls; }
 		D->bSeen = true;
@@ -527,6 +532,7 @@ void AAbStage::Tick(float DeltaSeconds)
 		C.Fx.Tick(Step, C.Game, C.Troupe);
 		Cues();
 	}
+	else if (C.Game.phase != ab::Phase::Title) { C.Troupe.Redress(C.Game); }
 	// The world slows while an element is being picked.
 	const float Rate = Host->Holding() ? 1.f : C.Game.TimeScale();
 	if (!FMath::IsNearlyEqual(GetWorldSettings()->TimeDilation, Rate, 0.001f)) { UGameplayStatics::SetGlobalTimeDilation(this, Rate); }

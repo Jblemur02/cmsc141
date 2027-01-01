@@ -90,6 +90,8 @@ public:
 	void Clear() { bodies.clear(); models.clear(); hooves.clear(); lights.clear(); shackles.clear(); ghosts = 0; stave = {}; string = {}; strung = Gear::None; }
 	/** Call after Game::Tick with that frame's events still in place. */
 	void Tick(float dt, const Game& g);
+	/** Puts on Ren what he wears now, without moving anything. For the time a page is open and nothing ticks: the gear page shows him. */
+	void Redress(const Game& g);
 	const Body* Find(int key) const;
 	/** One rein, from the bit or the collar to the hands of the rider, or over the withers when nobody rides. `side` 0 left, 1 right. */
 	static void Rein(const HorseRig& h, int side, const Animator* rider, bool armed, Ribbon& out);

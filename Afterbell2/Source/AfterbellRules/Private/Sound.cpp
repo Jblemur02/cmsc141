@@ -456,7 +456,7 @@ void EastWeather(Mix1& m, int land)
 	Room(m, 0.4f, 2.f);
 }
 
-constexpr int kTakes = 8;            // of every step
+constexpr int kTakes = 12;           // of every step
 struct Item { SoundDef def; float seconds; float peak; void (*make)(Mix1&, int); int arg; };
 #include "SoundReed.inc"
 std::vector<Item> MakeItems()
@@ -522,7 +522,7 @@ std::vector<Item> MakeItems()
 	One("fear", 1.6f, 0.75f, [](Mix1& m, int) { for (const float f : {207.f, 220.f, 311.f}) { Voices(m, 0.f, 1.5f, f, 0.6f, 900.f, 1700.f); } Tone(m, 0.f, 0.3f, 55.f, 44.f, 0.8f, 0.09f); Tone(m, 0.55f, 0.3f, 55.f, 44.f, 0.8f, 0.09f); });
 	One("deny", 0.28f, 0.45f, [](Mix1& m, int) { Modes(m, 0.f, 196.f, kWood, 0.8f, 2.f); Modes(m, 0.09f, 165.f, kWood, 0.8f, 2.f); });
 	One("down", 4.5f, 0.85f, [](Mix1& m, int) { Modes(m, 0.f, 73.4f, kBell, 0.6f, 0.7f); Tone(m, 0.f, 1.6f, 130.f, 40.f, 0.7f, 0.5f); Hiss(m, 0.3f, 3.f, 900.f, 160.f, 1.2f, 0.4f, 1); Room(m, 0.7f, 2.8f); });
-	// Movement. Eight takes of every step, so that running never turns into a rhythm of clicks.
+	// Movement. Twelve takes of every step, so that running never turns into a rhythm of clicks.
 	const char* const floors[] = {"tile", "wood", "stone", "leaf", "ash", "snow", "water", "wire", "wet"};
 	for (int f = 0; f < 9; ++f) { for (int take = 0; take < kTakes; ++take) { One(std::string("step_") + floors[f] + static_cast<char>('a' + take), f == 6 ? 0.35f : 0.2f, 0.42f, [](Mix1& m, int a) {
 		const int fl = a / kTakes == 8 ? 2 : a / kTakes; const float j = m.rng.R(0.88f, 1.14f);
@@ -562,7 +562,7 @@ std::vector<Item> MakeItems()
 	Loop("title", 48.f, 0.6f, [](Mix1& m, int) { const Land& l = kLand[0]; for (int i = 0; i < 4; ++i) { const float t = 12.f * static_cast<float>(i); Modes(m, t, l.root * 0.6674f, kBell, 0.35f, 1.f); Voices(m, t, 11.6f, l.root * (i % 2 ? 0.7492f : 1.f), 0.3f); const int tune[4][5] = {{5, 7, 6, 4, 5}, {5, 8, 7, 6, 7}, {9, 8, 7, 6, 4}, {5, 4, 3, 4, 5}}; float at = t + 2.f; for (int k = 0; k < 5; ++k) { const float len = k == 4 ? 2.8f : (k % 2 ? 0.9f : 1.4f); Flute(m, at, len, Note(l, tune[i][k]), 0.24f); Pluck(m, at, Note(l, tune[i][k] - 5), 0.4f, 2.6f); at += len + 0.12f; } } Room(m, 0.9f, 3.2f); });
 	// The horse and the elements. Added last, so that every sound before them keeps its own dice.
 	One("whistle", 1.3f, 0.7f, [](Mix1& m, int) { Tone(m, 0.f, 0.20f, 1480.f, 2350.f, 0.8f, 0.f, 0.02f, 0.006f, 7.f); Tone(m, 0.24f, 0.46f, 2350.f, 1620.f, 0.9f, 0.f, 0.03f, 0.012f, 6.f); Hiss(m, 0.f, 0.72f, 2600.f, 2100.f, 4.f, 0.10f, 1); Room(m, 0.7f, 1.8f); });
-	for (int take = 0; take < 4; ++take)
+	for (int take = 0; take < kTakes; ++take)
 	{
 		One(std::string("hoof_") + static_cast<char>('a' + take), 0.32f, 0.62f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Modes(m, 0.f, 330.f * j, kStone, 0.9f, 0.55f); Modes(m, 0.f, 1180.f * j, kWood, 0.45f, 0.35f); Tone(m, 0.f, 0.14f, 128.f * j, 62.f, 0.9f, 0.03f); Hiss(m, 0.f, 0.07f, 2400.f * j, 900.f, 1.1f, 0.6f, 0, 0.010f); });
 		One(std::string("hoof_soft_") + static_cast<char>('a' + take), 0.34f, 0.62f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Tone(m, 0.f, 0.22f, 104.f * j, 46.f, 1.1f, 0.05f); Hiss(m, 0.f, 0.13f, 900.f * j, 360.f, 0.9f, 0.7f, 0, 0.026f); });
@@ -607,6 +607,7 @@ std::vector<Item> MakeItems()
 		One(std::string("step_mud_") + c, 0.3f, 0.42f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Tone(m, 0.f, 0.12f, 96.f * j, 58.f, 0.7f, 0.03f); Hiss(m, 0.f, 0.10f, 620.f * j, 300.f, 1.1f, 0.9f, 0, 0.022f); Hiss(m, 0.09f, 0.12f, 900.f * j, 1900.f, 2.2f, 0.4f, 1); });
 		One(std::string("step_sand_") + c, 0.26f, 0.38f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Hiss(m, 0.f, 0.20f, 2600.f * j, 1500.f, 1.1f, 0.9f, 1); Tone(m, 0.f, 0.08f, 88.f * j, 60.f, 0.4f, 0.02f); });
 		One(std::string("step_grit_") + c, 0.22f, 0.42f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); for (int i = 0; i < 6; ++i) { Modes(m, 0.013f * static_cast<float>(i) * m.rng.R(0.5f, 1.5f), m.rng.R(900.f, 2400.f), kStone, 0.32f, 0.5f); } Tone(m, 0.f, 0.1f, 128.f * j, 74.f, 0.7f, 0.02f); });
+		One(std::string("step_grass_") + c, 0.26f, 0.4f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Tone(m, 0.f, 0.10f, 118.f * j, 66.f, 0.6f, 0.03f); Modes(m, 0.004f, 240.f * j, kWood, 0.30f, 0.6f); Hiss(m, 0.f, 0.12f, 2700.f * j, 1700.f, 1.2f, 0.30f, 1); });
 		One(std::string("step_root_") + c, 0.26f, 0.4f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Tone(m, 0.f, 0.10f, 118.f * j, 66.f, 0.6f, 0.03f); Modes(m, 0.004f, 240.f * j, kWood, 0.30f, 0.6f); Hiss(m, 0.f, 0.12f, 2700.f * j, 1700.f, 1.2f, 0.30f, 1); });
 		One(std::string("step_salt_") + c, 0.24f, 0.4f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); for (int i = 0; i < 9; ++i) { Hiss(m, 0.011f * static_cast<float>(i) * m.rng.R(0.6f, 1.4f), 0.03f, 4300.f * j, 2900.f, 2.4f, 0.6f, 0, 0.007f); } Tone(m, 0.f, 0.08f, 104.f * j, 68.f, 0.4f, 0.02f); });
 		One(std::string("step_silt_") + c, 0.28f, 0.4f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Tone(m, 0.f, 0.11f, 90.f * j, 56.f, 0.6f, 0.03f); Hiss(m, 0.f, 0.09f, 760.f * j, 380.f, 1.f, 0.7f, 0, 0.02f); for (int i = 0; i < 3; ++i) { Hiss(m, 0.07f + 0.04f * static_cast<float>(i), 0.05f, 2300.f, 3000.f, 1.5f, 0.28f, 0, 0.012f); } });
@@ -668,7 +669,7 @@ std::vector<Item> MakeItems()
 	One("plate", 1.0f, 0.85f, [](Mix1& m, int) { Modes(m, 0.f, 196.f, kStone, 1.f, 0.9f); Modes(m, 0.16f, 165.f, kStone, 0.8f, 0.8f); Tone(m, 0.f, 0.5f, 70.f, 44.f, 0.9f, 0.12f); });
 	One("fades", 0.9f, 0.5f, [](Mix1& m, int) { Hiss(m, 0.f, 0.7f, 2400.f, 500.f, 0.9f, 0.7f, 0, 0.2f); Tone(m, 0.f, 0.5f, 330.f, 220.f, 0.35f, 0.15f); });
 	// The other mounts: what they walk on, how they breathe, and what each says when it comes.
-	for (int take = 0; take < 4; ++take)
+	for (int take = 0; take < kTakes; ++take)
 	{
 		const std::string t(1, static_cast<char>('a' + take));
 		One("hoof_wood_" + t, 0.42f, 0.66f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Modes(m, 0.f, 186.f * j, kWood, 1.1f, 2.2f); Tone(m, 0.f, 0.3f, 92.f * j, 78.f, 0.8f, 0.07f); Modes(m, 0.f, 940.f * j, kWood, 0.35f, 0.5f); });
@@ -747,6 +748,18 @@ int Layers(const Event& e, const Duel& d, Heard (&out)[3])
 	for (int i = 1; i < 3; ++i) { Add(Struck(SheetOf(w).accent.impact[i], e.b)); }
 	return n;
 }
+/** Any take but the last four, a little higher or lower, a little louder or softer: feet have no pattern. */
+static Heard OneTake(const std::string& what, float volume, float pitch)
+{
+	static uint32_t dice = 0x9e3779b9u; static int last[4] = {-1, -1, -1, -1}; static int turn = 0;
+	const auto Roll = [] { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return dice; };
+	int take = static_cast<int>(Roll() % static_cast<uint32_t>(kTakes));
+	while (take == last[0] || take == last[1] || take == last[2] || take == last[3]) { take = (take + 1) % kTakes; }
+	last[turn++ % 4] = take;
+	const float high = static_cast<float>(Roll() % 1000u) * 0.001f, loud = static_cast<float>(Roll() % 1000u) * 0.001f;
+	return H(what + static_cast<char>('a' + static_cast<char>(take)), volume * (0.84f + 0.30f * loud), pitch * (0.96f + 0.08f * high));
+}
+static Heard OneStep(const char* floor, float volume, float pitch) { return OneTake(std::string("step_") + floor + "_", volume, pitch); }
 Heard Hear(const Event& e, const Duel& d)
 {
 	const Weapon w = d.hero.Current();
@@ -789,7 +802,7 @@ Heard Hear(const Event& e, const Duel& d)
 	case Ev::Expose: return H("expose", 1.f, 1.f, true);
 	case Ev::Floor: return H("ground");
 	case Ev::Eruption: return e.tag == std::string_view("growth") ? H("finish_sap", 0.85f) : e.tag == std::string_view("windfall") ? H("finish_sap", 0.85f, 0.82f) : H("ground");
-	case Ev::Footstep: return e.tag == std::string_view("armor") ? H("swap", 0.35f, 0.62f) : e.tag == std::string_view("boots") ? H("step_stone_a", 0.5f, 0.8f) : H("step_tile_a", 1.f, 1.5f);
+	case Ev::Footstep: return e.tag == std::string_view("armor") ? H("swap", 0.35f, 0.62f) : e.tag == std::string_view("boots") ? OneStep("stone", 0.7f, 0.94f) : OneStep("tile", 1.f, 1.1f);
 	case Ev::CopyBurst: return H("hit_glass", 0.9f, 0.8f);
 	case Ev::HymnBreak: return H("finish_glass", 0.9f, 0.7f);
 	case Ev::HymnFail: return H("cue_chant", 0.8f, 0.7f);
@@ -911,14 +924,12 @@ Heard Hear(const Event& e, const Duel& d)
 }
 Heard Hoofbeat(Mount who, Stuff on, float speed, float force)
 {
-	static uint32_t turn = 0; ++turn;
 	const bool paw = who == Mount::Rill || who == Mount::Veil;
 	static const char* const hoof[] = {"hoof_", "hoof_wood_", "hoof_soft_", "hoof_snow_", "hoof_sand_", "hoof_mud_", "hoof_wet_"};
 	static const char* const pad[] = {"paw_hard_", "paw_hard_", "paw_", "hoof_snow_", "hoof_sand_", "hoof_mud_", "hoof_wet_"};
 	// A small foot sounds higher than a big one, and a quiet animal is quiet here too.
 	static const float pitch[kMounts] = {1.f, 1.12f, 1.f, 0.86f, 1.08f, 1.06f};
-	return H(std::string((paw ? pad : hoof)[static_cast<int>(on)]) + static_cast<char>('a' + static_cast<char>(turn * 7u % 4u)),
-		Clamp(0.45f + speed * 0.00028f, 0.45f, 1.f) * Clamp(0.45f + 0.55f * force, 0.3f, 1.2f) * (0.25f + 0.75f * HabitOf(who).loud), (0.95f + 0.025f * static_cast<float>(turn * 3u % 5u)) * pitch[static_cast<int>(who)]);
+	return OneTake((paw ? pad : hoof)[static_cast<int>(on)], Clamp(0.45f + speed * 0.00028f, 0.45f, 0.85f) * Clamp(0.45f + 0.55f * force, 0.3f, 1.2f) * (0.25f + 0.75f * HabitOf(who).loud), pitch[static_cast<int>(who)]);
 }
 /** What a mount says: when it comes, and when something is not to its liking. */
 static Heard Voice(float v, bool cross)
@@ -950,7 +961,7 @@ Heard Footfall(Region r, uint32_t tags, float speed, bool wet, Stuff on, float l
 {
 	// What the land is made of, for everybody whose floor nobody has looked at.
 	static const char* const land[] = {"wet", "leaf", "wood", "ash", "snow", "stone", "mud", "sand", "grit", "root", "salt", "silt"};
-	static const char* const soft[] = {"leaf", "leaf", "sand", "ash", "snow", "leaf", "mud", "sand", "grit", "root", "salt", "silt"};
+	static const char* const soft[] = {"grass", "leaf", "sand", "ash", "snow", "grass", "mud", "sand", "grit", "root", "salt", "silt"};
 	const int at = std::clamp(static_cast<int>(r), 0, static_cast<int>(sizeof(land) / sizeof(land[0])) - 1);
 	const char* f = land[at];
 	switch (on)
@@ -966,19 +977,12 @@ Heard Footfall(Region r, uint32_t tags, float speed, bool wet, Stuff on, float l
 	default: break;
 	}
 	if (tags & ST_Beam) { f = "wood"; } if (tags & ST_Wire) { f = "wire"; } if (tags & ST_Mirror) { f = "tile"; } if (wet || (tags & ST_Water)) { f = "water"; }
-	// Any take but the last four, a little higher or lower, a little louder or softer: feet have no pattern.
-	static uint32_t dice = 0x9e3779b9u; static int last[4] = {-1, -1, -1, -1}; static int turn = 0;
-	const auto Roll = [] { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return dice; };
-	int take = static_cast<int>(Roll() % static_cast<uint32_t>(kTakes));
-	while (take == last[0] || take == last[1] || take == last[2] || take == last[3]) { take = (take + 1) % kTakes; }
-	last[turn++ % 4] = take;
-	const float high = static_cast<float>(Roll() % 1000u) * 0.001f, loud = static_cast<float>(Roll() % 1000u) * 0.001f;
-	return H(std::string("step_") + f + "_" + static_cast<char>('a' + static_cast<char>(take)), Clamp(0.15f + speed * 0.00028f, 0.15f, 0.40f) * (0.84f + 0.30f * loud), 0.95f + 0.10f * high);
+	return OneStep(f, Clamp(0.24f + speed * 0.00044f, 0.24f, 0.64f), 1.f);
 }
 Score ScoreFor(Region r, bool title, bool bossFight, bool danger, float height)
 {
 	Score s; const std::string land = kLands[static_cast<int>(r) < kScored ? static_cast<int>(r) : 0];
-	s.ambience = FindSound("air_" + land); s.ambienceVolume = Clamp(0.55f + height * 0.00006f, 0.55f, 1.f);
+	s.ambience = FindSound("air_" + land); s.ambienceVolume = Clamp(0.22f + height * 0.00002f, 0.22f, 0.30f);      // the air lies under the steps, not over them
 	s.music = FindSound(title ? std::string("title") : (bossFight ? "boss_" : danger ? "fight_" : "walk_") + land); s.musicVolume = title ? 0.9f : (bossFight ? 0.85f : danger ? 0.7f : 0.5f);
 	return s;
 }
