@@ -18,7 +18,7 @@ void Cast::Craft(const Game& g)
 	for (size_t i = 0; i < g.world->crafts.size(); ++i)
 	{
 		const Craftwork& c = g.world->crafts[i];
-		if (std::fabs(c.pos.x - me.x) > kSeen || std::fabs(c.pos.y - me.y) > kSeen) { continue; }
+		if (Dist2D(c.pos, me) > kSeen) { continue; } // as far as the marks beside them
 		const CraftRun::State& s = g.craft.works[i];
 		const int key = kKey + static_cast<int>(i) * 128;
 		if (c.leaf != Piece::Count) { float yaw = 0.f; const Vec3 at = g.LeafPos(i, yaw); Show(key, c.leaf, at, {0.f, yaw, 0.f}, c.size, true); }
