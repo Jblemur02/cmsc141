@@ -1141,7 +1141,7 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	if (d.beast) { Beast(in, d); fresh = false; return; }
 
 	float rate = 12.f;
-	elbowMost = 1100.f * dt; wristMost = 2400.f * dt;
+	elbowMost = 1100.f * dt; wristMost = 3200.f * dt;
 	Stance want = Want(in, d, rate);
 	if (look == Look::Husk || look == Look::Shade) { want.hand[0].x += 12.f; want.chest.x -= look == Look::Husk ? 14.f : 0.f; want.lift += look == Look::Shade ? 10.f + 4.f * std::sin(clock * 1.7f) : 0.f; }
 	if (in.act == Act::Guard && look == Look::Bulwark) { want.hip.z -= 6.f; }
