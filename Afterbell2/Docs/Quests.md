@@ -301,3 +301,354 @@ Written by `tool_quests` from the tables of the game. Do not edit it by hand: ch
 
 - `tell`: Ring the closing bell and tell them. They go home, those who still have one. The terminal empties, and the lamps go out behind them.
 - `call`: Turn the wheel to the next number. They stay, warm and fed and one step nearer. The hall stays lit. Nobody has lied to them who did not lie before.
+
+## What else comes and goes
+
+| What | Who or where | While | |
+|---|---|---|---|
+| Rounds | `roof-key` | once | 4 for Courier Knives |
+| Layers | 2 | `done:roof-key` | instead of 1 |
+| Gone | `vale-veiled` | `done:blind-spirit` |  |
+| Layers | 4 | `done:tide-lamps` | instead of 3 |
+| Layers | 7 | `done:lower-streets` | instead of 6 |
+| Layers | 9 | `done:bell-choir` | instead of 8 |
+| Layers | 11 | `done:old-bridge` | instead of 10 |
+| Gone | `north-lane`, `west-lane` | `done:north-watch` |  |
+| Layers | 18 | `done:mill-rope` | instead of 17 |
+| Gone | `nine-bells`, `vale-hounds` | `done:nine-bells` |  |
+| Travel | `ferry-gate` | `done:name-boards` |  |
+| Gone | `tool-thieves` | `done:stolen-tools` |  |
+| Travel | `upper-step` | `done:stolen-tools` |  |
+| Travel | `pass-cairn` | `done:warm-bread` |  |
+| Travel | `bridge-head` | `done:three-names` |  |
+| Rounds | `short-by-three` | once | 6 for Watch Crossbow |
+| Rounds | `fold-hounds` | once | 20 for Shepherd's Sling |
+| Gone | `fold-hounds` | `done:fold-hounds` |  |
+| Rounds | `yew-stave` | once | 12 for Yew Longbow |
+| Gone | `powder-thieves` | `done:dry-powder` |  |
+| Gone | `snare-poachers` | `done:snare` |  |
+| Layers | 22 | `done:snare` | instead of 21 |
+| Layers | 24 | `done:beacon` | instead of 23 |
+| Travel | `outer-pier` | `done:beacon` |  |
+| Layers | 36 | `done:blank-stone` |  |
+| Rounds | `gutter-star` | once | 12 for Gutter Star |
+| Rounds | `roof-sparrow` | once | 12 for Roof Sparrow |
+| Kept back | `spirit-road` | `done:blind-spirit` | its giver speaks of it |
+| Layers | 44 | `done:third-reed` |  |
+| Rounds | `nest-thief` | once | 12 for Nest Thief |
+| Rounds | `hinds-leap` | once | 12 for Hind's Leap |
+| Kept back | `short-oil` | `done:tide-lamps` | its giver speaks of it |
+| Rounds | `three-wicks` | once | 12 for Wicklighter |
+| Layers | 52 | `done:three-wicks` | instead of 47 |
+| Rounds | `flotsam` | once | 12 for Flotsam |
+| Rounds | `cinder-kite` | once | 12 for Cinder Kite |
+| Gone | `white-chanters` | `done:one-more-hymn` |  |
+| Layers | 68 | `done:seven-cups` | instead of 63 |
+| Layers | 69 | `done:third-chimney` | instead of 64 |
+| Rounds | `blue-vein` | once | 12 for Blue Vein |
+| Rounds | `hoarfang` | once | 12 for Hoarfang |
+| Layers | 77 | `done:tap-twice` |  |
+| Layers | 76 | `done:a-bucket-full` |  |
+| Rounds | `updraft` | once | 12 for Updraft |
+| Gone | `delta-sluice` | `done:delta-water` |  |
+| Layers |  | `done:delta-water` | instead of 81 |
+| Layers | 85 | `done:delta-sandals` |  |
+| Layers | 84 | `done:delta-paces` | instead of 80 |
+| Travel | `heron-stretch` | `done:delta-paces` |  |
+| Rounds | `sleeping-bird` | once | 12 for Kingfisher |
+| Gone | `ochre-caravan` | `done:nine-drivers` |  |
+| Layers |  | `done:nine-drivers` | instead of 86, 87 |
+| Rounds | `first-cart` | once | 10 for Road Carbine |
+| Kept back | `first-cart` | `done:nine-drivers` | its giver speaks of it |
+| Layers | 93 | `done:road-end` |  |
+| Layers | 92 | `done:one-for-us` |  |
+| Travel | `rakers-rest` | `done:one-for-us` |  |
+| Rounds | `six-jars` | once | 12 for Oasis |
+| Rounds | `three-shifts` | once | 12 for Shade Seeker |
+| Gone | `basalt-bench` | `done:two-hands` |  |
+| Gone | `letter-hounds` | `done:newest-name` |  |
+| Layers | 101 | `done:newest-name` |  |
+| Rounds | `black-glass` | once | 12 for Black Glass |
+| Rounds | `high-tension` | once | 12 for High Tension |
+| Gone | `orchard-wax-men`, `orchard-north-streets` | `done:four-hundred-lines` |  |
+| Layers | 106 | `done:four-hundred-lines` | instead of 102 |
+| Layers | 109 | `done:last-fan` |  |
+| Rounds | `seed-vault` | once | 12 for Seed Vault |
+| Rounds | `mourner` | once | 12 for Mourner |
+| Gone | `mirror-wreckers`, `mirror-heights`, `mirror-far-road` | `done:two-crews` |  |
+| Layers | 114 | `done:two-crews` | instead of 110 |
+| Layers | 117 | `done:key-without-door` |  |
+| Rounds | `moon-pool` | once | 12 for Moon Pool |
+| Rounds | `gulls-luck` | once | 12 for Gull's Luck |
+| Rounds | `far-shore` | once | 12 for Far Shore |
+| Kept back | `who-paid` | `note:note-manifest` | its giver speaks of it |
+| Gone | `lake-collectors` | `done:who-paid` |  |
+| Rounds | `lost-coin` | once | 12 for Lost Fare |
+| Gone | `fare-returners` | `done:lost-coin` |  |
+| Layers | 124 | `done:lost-coin` |  |
+| Kept back | `number-212` | `!chose:queue=tell` | its giver speaks of it |
+| Rounds | `paper-crane` | once | 12 for Paper Crane |
+| Rounds | `final-witness` | once | 12 for Final Witness |
+| Layers | 34 | `chose:pell-seal=pell` |  |
+| Travel | `courier-hall` | `chose:pell-seal=pell` |  |
+| Gone | `market-watch` | `chose:pell-seal=captain` |  |
+| Layers | 35 | `chose:pell-seal=captain` |  |
+| Layers | 42 | `chose:vale-spirit=keep` |  |
+| Travel | `gorge-gate` | `chose:vale-spirit=keep` |  |
+| Comes | `vale-shapes` | `chose:vale-spirit=go` |  |
+| Layers | 43 | `chose:vale-spirit=go` |  |
+| Layers | 3, 50 | `chose:harbor-oil=living` | instead of 4 |
+| Travel | The quay light (`quay-light`) | `chose:harbor-oil=living` |  |
+| Gone | `harbor-husks`, `harbor-bulwark` | `chose:harbor-oil=dead` |  |
+| Layers | 51 | `chose:harbor-oil=dead` |  |
+| Layers | 58 | `chose:ash-heat=crew` | instead of 54 |
+| Layers | 59 | `chose:ash-heat=molds` | instead of 54 |
+| Layers | 66 | `chose:last-page=stay` | instead of 62 |
+| Travel | `winter-door` | `chose:last-page=stay` |  |
+| Layers | 67 | `chose:last-page=home` |  |
+| Layers | 74 | `chose:masons=names` |  |
+| Layers | 75 | `chose:masons=rest` |  |
+| Layers | 82 | `chose:delta-gates=market` | instead of 78 |
+| Layers | 83 | `chose:delta-gates=terraces` | instead of 79 |
+| Layers | 90 | `chose:ochre-ledger=widow` |  |
+| Layers | 91 | `chose:ochre-ledger=elder` |  |
+| Layers | 98, 99 | `chose:last-timber=goods` | instead of 94 |
+| Layers | 98, 100 | `chose:last-timber=pay` | instead of 94 |
+| Layers | 107 | `chose:last-line=found` |  |
+| Layers | 108 | `chose:last-line=stayed` |  |
+| Layers | 115 | `chose:one-lamp=harbor` |  |
+| Layers | 116 | `chose:one-lamp=sea` |  |
+| Layers | 122 | `chose:queue=tell` | instead of 118 |
+| Layers | 123 | `chose:queue=call` |  |
+| Sold | Fumi, who sells tea to pilgrims (`fumi`) | `chose:vale-spirit=go` | Barley tea with something bitter in it, 10 silver |
+| Sold | Fumi, who sells tea to pilgrims (`fumi`) | `chose:vale-spirit=go` | Pebbles from the shrine path, 4 silver |
+| Sold | Juro, skipper (`juro`) | `chose:harbor-oil=living` | Smoked eel, good for a bleed, 10 silver |
+| Sold | Juro, skipper (`juro`) | `chose:harbor-oil=living` | Net weights, not needed any more, 4 silver |
+| Sold | Wenda, forge crew (`wenda`) | `chose:ash-heat=crew` | A bag of hinges, still warm, 30 silver |
+| Sold | Master Gerrit, molds (`gerrit`) | `chose:ash-heat=molds` | A pump wheel from the old mold, 30 silver |
+| Sold | Marit, low voice (`marit`) | `chose:last-page=home` | Marit's cough tea, which works on everything, 22 silver |
+| Sold | Grandfather Nilo (`nilo`) | `done:third-chimney` | Whatever hung from Nilo's rafters, 22 silver |
+| Sold | Loy, lanterns (`loy`) | `chose:delta-gates=market` | Smoked eel in leaves, good for wounds, 16 silver |
+| Sold | Loy, lanterns (`loy`) | `chose:delta-gates=market` | Net weights, slightly chewed, 6 silver |
+| Sold | Loy, lanterns (`loy`) | `chose:delta-gates=market` | Lamp frames, bent, 22 silver |
+| Sold | Ama, seed-keeper (`ama`) | `chose:delta-gates=terraces` | Rice cake with a bitter leaf in it, good for wounds, 16 silver |
+| Sold | Ama, seed-keeper (`ama`) | `chose:delta-gates=terraces` | Clay balls for the birds, 6 silver |
+| Sold | Ama, seed-keeper (`ama`) | `chose:delta-gates=terraces` | A plow iron, straight on one side, 22 silver |
+| Sold | Zeynab, who sets out cups (`zeynab`) | `chose:ochre-ledger=widow` | Drivers' salve, good for wounds and axles, 16 silver |
+| Sold | Zeynab, who sets out cups (`zeynab`) | `chose:ochre-ledger=widow` | Tent weights, 6 silver |
+| Sold | Zeynab, who sets out cups (`zeynab`) | `chose:ochre-ledger=widow` | Harness brass from the nine carts, 22 silver |
+| Sold | Idris, elder of the bazaar (`idris`) | `chose:ochre-ledger=elder` | Soup leaves, good for wounds as well, 16 silver |
+| Sold | Idris, elder of the bazaar (`idris`) | `chose:ochre-ledger=elder` | Stones from the bottom of the lentils, 6 silver |
+| Sold | Idris, elder of the bazaar (`idris`) | `chose:ochre-ledger=elder` | A retired ladle, 22 silver |
+| Sold | Maro, salt raker (`maro`) | `done:one-for-us` | A basket made of salt, handle included, 22 silver |
+| Sold | Ottilie, caravan leader (`caravan-lead`) | `chose:last-timber=goods` | Thistle oil from the salt side, for cuts, 9 silver |
+| Sold | Ottilie, caravan leader (`caravan-lead`) | `chose:last-timber=goods` | Offcuts of salt cloth, stiff as a plate, 14 silver |
+| Sold | Eskil, the crew's paymaster (`pay-clerk`) | `chose:last-timber=pay` | Canteen liniment, four generations old, 9 silver |
+| Sold | Eskil, the crew's paymaster (`pay-clerk`) | `chose:last-timber=pay` | A box of spare drill heads, counted, 14 silver |
+| Sold | Barnabas, barber (`barber`) | `done:close-shave` | Salt and rosemary, in a twist of paper, 14 silver |
+| Sold | Mieke, soup (`queue-soup`) | `chose:queue=tell` | Eel broth, reduced from a very large pot, 9 silver |
+| Sold | Mieke, soup (`queue-soup`) | `chose:queue=call` | Eel broth, ladled in order of number, 9 silver |
+| Sold | Mieke, soup (`queue-soup`) | `chose:queue=tell` | Forty spoons nobody came back for, 14 silver |
+| Sold | Mieke, soup (`queue-soup`) | `chose:queue=call` | Forty spoons, the old ones, now there are new, 14 silver |
+| Sold | Hisa, fruit (`fruit-seller`) | `ending:keep` | Dried plums, for cuts and bad roads, 12 silver |
+| Sold | Hisa, fruit (`fruit-seller`) | `ending:take` | Dried plums, for cuts and bad roads, 36 silver |
+| Sold | Hisa, fruit (`fruit-seller`) | always | Dried plums, for cuts and bad roads, 24 silver |
+| Sold | Hisa, fruit (`fruit-seller`) | `ending:keep` | Peach stones, good for throwing, 4 silver |
+| Sold | Hisa, fruit (`fruit-seller`) | `ending:take` | Peach stones, good for throwing, 12 silver |
+| Sold | Hisa, fruit (`fruit-seller`) | always | Peach stones, good for throwing, 8 silver |
+| Opens | Open the hidden box (`gutter-star-cache`) | `night` | There is something here, but not by daylight. Come back at night. |
+| Opens | Open the hidden box (`nest-thief-cache`) | `calm` | The wind takes it out of your fingers. Wait until it drops. |
+| Opens | Dig for sand that has seen no sun (`sounding-lead-want-3`) | `low-tide` | Water stands over it. Come back at low tide. |
+| Opens | Open the hidden box (`eelgrass-cache`) | `low-tide` | Water stands over it. Come back at low tide. |
+| Opens | Open the hidden box (`smoke-needle-cache`) | `wind` | It moves with the wind or not at all. |
+| Opens | Open the hidden box (`blue-vein-cache`) | `night` | There is something here, but not by daylight. Come back at night. |
+| Opens | The mill race (`source-water`) | `done:delta-water` | The race is dry. Nothing runs here while the gates are down |
+| Opens | Open the hidden box (`rice-knife-cache`) | `night` | The light is wrong. Whoever hid it did it at night. |
+| Opens | Open the hidden box (`sandglass-cache`) | `calm` | It swings too hard to catch. Wait until the air is calm. |
+| Opens | The caravan's gallery, up to Rimside (`gallery-pit`) | `!chose:last-timber=pay` | Stone from the floor to the roof |
+| Opens | The caravan's gallery, down to the pit (`gallery-rim`) | `!chose:last-timber=pay` | Stone from the floor to the roof |
+| Opens | The quarrymen's tunnel, under the fault (`tunnel-pit`) | `!chose:last-timber=goods` | Stone from the floor to the roof |
+| Opens | The quarrymen's tunnel, back to the pit (`tunnel-east`) | `!chose:last-timber=goods` | Stone from the floor to the roof |
+| Opens | The caravan's gallery, up to Rimside (`gallery-pit`) | `!open:last-timber` | The roof is talking. Not before it is propped |
+| Opens | The caravan's gallery, down to the pit (`gallery-rim`) | `!open:last-timber` | The roof is talking. Not before it is propped |
+| Opens | The quarrymen's tunnel, under the fault (`tunnel-pit`) | `!open:last-timber` | The roof is talking. Not before it is propped |
+| Opens | The quarrymen's tunnel, back to the pit (`tunnel-east`) | `!open:last-timber` | The roof is talking. Not before it is propped |
+| Opens | The hanging stone of the quarry lift (`source-stone`) | `done:two-hands` | It hangs still. It will wake when the lift runs |
+| Opens | Open the hidden box (`fault-reader-cache`) | `calm` | It will not hold still in this wind. Wait until the air is calm. |
+| Opens | The well with a tree in it (`source-wood`) | `done:four-hundred-lines` | The well is dry. The tree in it is listening for something. |
+| Opens | Open the hidden box (`seed-vault-cache`) | `wind` | Something has to push from the other side. Wait for the wind. |
+| Opens | The lamp on the heights (`source-light`) | `done:two-crews` | A wick burns up there. Without its lens it shines for the gulls. |
+| Opens | Open the hidden box (`moon-pool-cache`) | `low-tide` | Water stands over it. Come back at low tide. |
+| Opens | Open the hidden box (`paper-crane-cache`) | `wind` | It moves with the wind or not at all. |
+| Is there | The first manifest (`note-manifest`) | `past:last-ferry=archive` |  |
+| Is there | The first manifest (`note-manifest`) | `past:boat-owes=archive` |  |
+| Is there | The ledger (`note-ledger`) | `fact:ledger-home` |  |
+| Is there | Emil, of the market post (`emil`) | `chose:pell-seal=captain` |  |
+| Is there | Holm, of the watch (`holm`) | `chose:pell-seal=captain` |  |
+| Is there | Varga, of the watch (`varga`) | `chose:pell-seal=captain` |  |
+| Is there | Nao, Toma's boy (`nao`) | `past:blank-stone=night` |  |
+| Is there | A child's seal on a cushion (`note-childs-seal`) | `done:blank-stone` |  |
+| Is there | The one who walks the road (`road-spirit`) | `chose:vale-spirit=keep` |  |
+| Is there | Fumi, who sells tea to pilgrims (`fumi`) | `chose:vale-spirit=go` |  |
+| Is there | Wada, pilgrim (`wada`) | `chose:vale-spirit=go` |  |
+| Is there | Juro, skipper (`juro`) | `at:short-oil=ashore` |  |
+| Is there | Juro, skipper (`juro`) | `at:short-oil=cask` |  |
+| Is there | Juro, skipper (`juro`) | `chose:harbor-oil=living` |  |
+| Is there | Gesa, widow of the Patience (`gesa`) | `chose:harbor-oil=dead` |  |
+| Is there | Kaya, pilot of the Heron (`kaya`) | `past:three-wicks=high` |  |
+| Is there | Marit, low voice (`marit`) | `done:bell-choir` |  |
+| Is there | Tove, high voice (`tove`) | `done:bell-choir` |  |
+| Is there | Agna, middle voice (`agna`) | `done:bell-choir` |  |
+| Is there | Little Bo, who breathes (`bo`) | `done:bell-choir` |  |
+| Is there | Sunna, who counts (`sunna`) | `done:bell-choir` |  |
+| Is there | Grandfather Nilo (`nilo`) | `past:third-chimney=dig` |  |
+| Is there | Wandering spirit (`shade-00`) | `!chose:masons=rest` |  |
+| Is there | Wandering spirit (`shade-01`) | `!chose:masons=rest` |  |
+| Is there | Wandering spirit (`shade-02`) | `!chose:masons=rest` |  |
+| Is there | Wandering spirit (`shade-03`) | `!chose:masons=rest` |  |
+| Is there | Mason's ghost (`mason`) | `!chose:masons=rest` |  |
+| Is there | Basko, lamplighter (`basko`) | `past:delta-sandals=trail` |  |
+| Is there | A man with wet sleeves (`heron-ghost`) | `at:delta-paces=night night` |  |
+| Is there | A man with wet sleeves (`heron-ghost`) | `past:delta-paces=night !done:delta-paces` |  |
+| Is there | A man with wet sleeves (`heron-ghost`) | `done:delta-paces night` |  |
+| Is there | Caravan hand (`caravan-hand`) | `done:nine-drivers` |  |
+| Is there | Boy with a switch (`caravan-boy`) | `done:nine-drivers` |  |
+| Is there | Sefu, driver (`sefu`) | `done:nine-drivers` |  |
+| Is there | Anke (`name-girl`) | `at:newest-name=walk` |  |
+| Is there | Anke (`name-girl`) | `past:newest-name=walk` |  |
+| Is there | Somebody made of wax (`wax-1`) | `!past:four-hundred-lines=tablets` |  |
+| Is there | Somebody made of wax (`wax-2`) | `!past:four-hundred-lines=tablets` |  |
+| Is there | Somebody made of wax (`wax-3`) | `!past:four-hundred-lines=tablets` |  |
+| Is there | Somebody made of wax (`wax-4`) | `!past:four-hundred-lines=tablets` |  |
+| Is there | A woman at the well (`well-woman`) | `past:four-hundred-lines=wax` |  |
+| Is there | Bas Kuiper, seventeen (`bas-kuiper`) | `past:four-hundred-lines=aloud` |  |
+| Is there | A deer (`pen-deer-1`) | `past:what-deer-eat=drive` |  |
+| Is there | A deer (`pen-deer-2`) | `past:what-deer-eat=drive` |  |
+| Is there | A deer (`pen-deer-3`) | `past:what-deer-eat=drive` |  |
+| Is there | Bettina, cook of the small Anna (`small-cook`) | `chose:one-lamp=harbor` |  |
+| Is there | Bettina, cook of the small Anna (`small-cook`) | `chose:one-lamp=sea` |  |
+| Is there | Your sister (`sister-ashore`) | `ending:take` |  |
+| Stands | Nao, Toma's boy (`nao`) | `past:blank-stone=home` | 2, -57 m |
+| Stands | The one who walks the road (`road-spirit`) | `chose:vale-spirit=keep night` | 238, 866 m to 226, 826 m |
+| Stands | Isko, with three reeds (`isko`) | `done:third-reed` | 243, 925 m |
+| Stands | Hollis, warden of the wall (`hollis`) | `done:sea-wall` | -1230, 200 m |
+| Stands | Wenda, forge crew (`wenda`) | `chose:ash-heat=molds` | 364, -1096 m |
+| Stands | Forge hand (`forge-hand`) | `chose:ash-heat=molds` | 366, -1097 m |
+| Stands | Master Gerrit, molds (`gerrit`) | `chose:ash-heat=crew` | 369, -1077 m |
+| Stands | Joss, apprentice (`joss`) | `done:steady-hands` | 363, -1144 m |
+| Stands | Joss, apprentice (`joss`) | `at:steady-hands=tell` | 363, -1144 m |
+| Stands | Abbess Lin (`abbess`) | `past:one-more-hymn=order open:last-page` | 1600, -207 m |
+| Stands | Marit, low voice (`marit`) | `chose:last-page=stay` | 1602, -212 m |
+| Stands | Marit, low voice (`marit`) | `past:one-more-hymn=order open:last-page` | 1595, -206 m |
+| Stands | Marit, low voice (`marit`) | `chose:last-page=home` | 1477, -293 m |
+| Stands | Tove, high voice (`tove`) | `chose:last-page=stay` | 1603, -209 m |
+| Stands | Tove, high voice (`tove`) | `chose:last-page=home` | 1470, -258 m |
+| Stands | Agna, middle voice (`agna`) | `chose:last-page=stay` | 1606, -213 m |
+| Stands | Agna, middle voice (`agna`) | `chose:last-page=home` | 1512, -293 m |
+| Stands | Little Bo, who breathes (`bo`) | `chose:last-page=stay` | 1601, -215 m |
+| Stands | Little Bo, who breathes (`bo`) | `chose:last-page=home` | 1496, -291 m |
+| Stands | Sunna, who counts (`sunna`) | `chose:last-page=stay` | 1598, -214 m |
+| Stands | Sunna, who counts (`sunna`) | `chose:last-page=home` | 1528, -275 m |
+| Stands | Grandfather Nilo (`nilo`) | `done:third-chimney` | 1546, -259 m |
+| Stands | Ondrej, arch inspector (`ondrej`) | `done:tap-twice` | 1063, 566 m |
+| Stands | Ondrej, arch inspector (`ondrej`) | `at:tap-twice=end` | 1044, 566 m |
+| Stands | Arne, water boy (`arne`) | `done:a-bucket-full` | 951, 630 m |
+| Stands | Ama, seed-keeper (`ama`) | `chose:delta-gates=market done:delta-water !night` | 327, 3136 m |
+| Stands | Benn, eel boy (`eel-boy`) | `chose:delta-gates=terraces done:delta-water` | 334, 3146 m |
+| Stands | Zeynab, who sets out cups (`zeynab`) | `chose:ochre-ledger=widow` | -1142, 3469 m |
+| Stands | Zeynab, who sets out cups (`zeynab`) | `chose:ochre-ledger=elder !night` | -1151, 3444 m |
+| Stands | Halima, outrider (`halima`) | `done:road-end dawn` | -1384, 3426 m |
+| Stands | Ottilie, caravan leader (`caravan-lead`) | `chose:last-timber=goods` | -1032, 4425 m |
+| Stands | Ottilie, caravan leader (`caravan-lead`) | `chose:last-timber=pay` | -1012, 4642 m to -990, 4645 m |
+| Stands | Eskil, the crew's paymaster (`pay-clerk`) | `chose:last-timber=goods` | -1020, 4628 m |
+| Stands | Eskil, the crew's paymaster (`pay-clerk`) | `chose:last-timber=pay` | -1024, 4418 m |
+| Stands | Anke (`name-girl`) | `past:newest-name=walk` | -767, 5053 m |
+| Stands | Ilka Marren, weaver (`row-weaver`) | `at:four-hundred-lines=graft` | 1316, 3582 m |
+| Stands | Ilka Marren, weaver (`row-weaver`) | `chose:last-line=found` | 1301, 3596 m to 1299, 3603 m |
+| Stands | A woman at the well (`well-woman`) | `chose:last-line=found` | 1307, 3637 m |
+| Stands | A woman at the well (`well-woman`) | `chose:last-line=stayed` | 1351, 3592 m |
+| Stands | Astrid, light-keeper (`tower-keeper`) | `done:two-crews night` | 1592, 4722 m |
+| Stands | Bettina, cook of the small Anna (`small-cook`) | `chose:one-lamp=harbor` | 1337, 5446 m |
+| Stands | Jorunn, skipper of the Anna (`skipper-jorunn`) | `done:two-crews` | 1313, 5259 m |
+| Stands | Jorunn, skipper of the Anna (`skipper-jorunn`) | `past:two-crews=stones` | 1593, 4713 m |
+| Stands | Bertil, skipper of the Anna (`skipper-bertil`) | `done:two-crews` | 1312, 5254 m to 1323, 5290 m |
+| Stands | Tobin, mate (`mate-tobin`) | `done:two-crews` | 1330, 5350 m |
+| Stands | Sidonie, sailmaker (`sail-mender`) | `done:key-without-door` | 1630, 5128 m |
+| Stands | Ysolde, caller of numbers (`queue-caller`) | `at:who-paid=key` | 112, 5450 m |
+| Stands | Ysolde, caller of numbers (`queue-caller`) | `at:who-paid=hold` | 112, 5450 m |
+| Stands | Ysolde, caller of numbers (`queue-caller`) | `at:who-paid=queue` | 112, 5450 m |
+| Stands | Ysolde, caller of numbers (`queue-caller`) | `at:who-paid=lamp-1` | 112, 5447 m |
+| Stands | Ysolde, caller of numbers (`queue-caller`) | `at:who-paid=lamp-2` | 112, 5447 m |
+| Stands | Ysolde, caller of numbers (`queue-caller`) | `at:who-paid=lamp-3` | 112, 5447 m |
+| Stands | Ysolde, caller of numbers (`queue-caller`) | `chose:queue=tell` | 516, 5399 m |
+| Stands | Ysolde, caller of numbers (`queue-caller`) | `chose:queue=call` | 113, 5458 m |
+| Stands | Klaas, number 3 (`queue-first`) | `chose:queue=tell` | -163, 5494 m |
+| Stands | Levke, number 1,908 (`queue-child`) | `chose:queue=tell` | 472, 5247 m to 466, 5233 m |
+| Stands | Wout, number 2,640 (`queue-mason`) | `chose:queue=tell` | -768, 5047 m |
+| Stands | Mieke, soup (`queue-soup`) | `chose:queue=call` | 118, 5435 m |
+| Stands | Fenna, number 4,113 (`queue-213`) | `chose:queue=tell` | 522, 5402 m |
+| Is called | Wandering spirit (`shade-00`) | `chose:masons=names` | Rurik, heel stones |
+| Is called | Wandering spirit (`shade-01`) | `chose:masons=names` | Nils, and his dog |
+| Is called | Wandering spirit (`shade-02`) | `chose:masons=names` | Jory, ropes |
+| Is called | Wandering spirit (`shade-03`) | `chose:masons=names` | Sten the younger, mortar |
+| Is called | Corneel, no hat (`old-liftmaster`) | `past:last-shift=give` | Corneel, liftmaster |
+| Is called | Ilka Marren, weaver (`row-weaver`) | `chose:last-line=found` | Ruth, at the well |
+| Is called | A woman at the well (`well-woman`) | `chose:last-line=found` | Ilka Marren |
+| Is called | A woman at the well (`well-woman`) | `chose:last-line=stayed` | Linde, new to the book |
+| Is called | Sen, grandmother (`sen`) | `ending:take` | An old woman at a window |
+| Is called | Asha, lamp-keeper (`asha`) | `ending:take` | A woman with a lamp |
+| Is called | Old ferry hand (`old-ferry-hand`) | `ending:take` | An old man on the quay |
+| Is called | Captain Ivo (`captain`) | `ending:take` | An officer of the watch |
+| Is called | Pell, courier (`pell`) | `ending:take` | A courier |
+| Sounds | -16, -98 m | `chose:pell-seal=pell` | `clack` |
+| Sounds | 3, 43 m | `chose:pell-seal=captain` | `talk` |
+| Sounds | 230, 860 m | `at:spirit-road=listen night` | `humming` |
+| Sounds | 244, 893 m | `chose:vale-spirit=keep night` | `shrine` |
+| Sounds | 250, 886 m | `chose:vale-spirit=go night` | `bell` |
+| Sounds | 211, 800 m | `done:third-reed wind` | `humming` |
+| Sounds | 301, 797 m | `done:third-reed wind` | `whistle` |
+| Sounds | 240, 929 m | `done:third-reed wind` | `song` |
+| Sounds | -1333, 290 m | `chose:harbor-oil=living night` | `splash` |
+| Sounds | -1322, 212 m | `chose:harbor-oil=dead night` | `humming` |
+| Sounds | 376, -1080 m | `chose:ash-heat=crew` | `hit_iron` |
+| Sounds | 333, -1083 m | `chose:ash-heat=molds` | `clack` |
+| Sounds | 1602, -211 m | `chose:last-page=stay` | `song` |
+| Sounds | 1496, -280 m | `chose:last-page=home dusk` | `song` |
+| Sounds | 942, 611 m | `chose:masons=names night` | `clatter` |
+| Sounds | 935, 625 m | `chose:masons=rest night` | `note` |
+| Sounds | 300, 2849 m | `done:delta-water` | `winch` |
+| Sounds | 230, 2884 m | `chose:delta-gates=market night` | `song` |
+| Sounds | 230, 2884 m | `chose:delta-gates=market !night` | `hit_coin` |
+| Sounds | 338, 3146 m | `chose:delta-gates=terraces` | `splash` |
+| Sounds | -1156, 3441 m | `done:nine-drivers` | `winch` |
+| Sounds | -1142, 3469 m | `chose:ochre-ledger=widow` | `hit_coin` |
+| Sounds | -1126, 3464 m | `chose:ochre-ledger=elder` | `clatter` |
+| Sounds | -1040, 4430 m | `chose:last-timber=goods` | `winch` |
+| Sounds | -1028, 4421 m | `chose:last-timber=pay` | `song` |
+| Sounds | -965, 4526 m | `!done:two-hands` | `call_slate` |
+| Sounds | -965, 4524 m | `done:two-hands` | `winch` |
+| Sounds | -959, 4442 m | `done:last-shift night` | `bell` |
+| Sounds | -962, 4511 m | `done:last-shift night` | `bell` |
+| Sounds | -962, 4583 m | `done:last-shift night` | `bell` |
+| Sounds | 1312, 3586 m | `done:four-hundred-lines dusk` | `song` |
+| Sounds | 1301, 3596 m | `chose:last-line=found` | `splash` |
+| Sounds | 1352, 3595 m | `chose:last-line=stayed` | `birds` |
+| Sounds | 1441, 3227 m | `done:what-deer-eat wind` | `harness` |
+| Sounds | 1604, 4720 m | `night done:two-crews` | `winch` |
+| Sounds | 1590, 4706 m | `at:two-crews=dark` | `song` |
+| Sounds | 1350, 5438 m | `chose:one-lamp=harbor` | `bell` |
+| Sounds | 1591, 4713 m | `chose:one-lamp=sea` | `clatter` |
+| Sounds | 1632, 5140 m | `done:key-without-door wind` | `harness` |
+| Sounds | 113, 5458 m | `chose:queue=call` | `talk` |
+| Sounds | 106, 5450 m | `chose:queue=call` | `note` |
+| Sounds | 92, 5450 m | `past:who-paid=key open:queue` | `clack` |
+| Sounds | 120, 5450 m | `chose:queue=tell` | `whistle` |
+| Sounds | -171, 5476 m | `done:lost-coin` | `bell` |
+| Turns | 1604, 4720 m | `night done:two-crews` | there while `past:two-crews=lens` |
+| Turns | 1604, 4720 m | `night done:two-crews` | there while `night done:two-crews` |
+| Layer | 119 | `!chose:queue=tell` |  |
+| Layer | 119 | `!past:who-paid=lamp-1` |  |
+| Layer | 120 | `!chose:queue=tell` |  |
+| Layer | 120 | `!past:who-paid=lamp-2` |  |
+| Layer | 121 | `!chose:queue=tell` |  |
+| Layer | 121 | `!past:who-paid=lamp-3` |  |

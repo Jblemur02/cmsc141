@@ -1,6 +1,6 @@
 // Every weapon that is won at a stone can be won by whoever comes along: with nothing to shoot with, and with one weapon of every style on his belt, however slow, loud or short it is. And every mark is where an
 // arrow can get to it. The mark on the stone is what he sees; a slow arrow goes up on its way there, and a lintel that is no trouble to the eye catches it.
-// parts: arcs purse bows1 bows2 bows3
+// parts: arcs purse spoils bows1 bows2 bows3
 #include "chapter.h"
 using namespace ab;
 
@@ -116,6 +116,84 @@ void Purse(Chapter& r)
 	At("spirit-road", Of("cord-bell")); const int before = Worth();
 	g.asking.choice = "vale-spirit"; g.asking.side = 0; g.Answer(true); Paid("spirit-road", before);
 }
+/** He sets down what he carries in front of somebody else. They can still be spoken to, and it can still be taken up again. */
+void Beside(Chapter& r)
+{
+	Game& g = r.g;
+	for (const auto& [who, away] : {std::pair<const char*, float>{"strand-mender", 90.f}, {"ulla", 90.f}, {"mara", 60.f}})
+	{
+		const Thing* him = r.world.FindThing(who), *bucket = r.world.FindThing("water-bucket"); CHECKM(him && bucket, "%s", who); if (!him || !bucket) { continue; }
+		r.Fresh(bucket->pos); g.quests.Start("a-bucket-full"); r.Run(0.3f); const QuestDef& d = *g.quests.Def("a-bucket-full");
+		for (size_t k = 0; k < d.steps.size(); ++k) { if (d.steps[k].goal == Goal::Carry && d.steps[k].targets[0] == "water-bucket") { QuestSave& s = g.prog.quests["a-bucket-full"]; s.step = static_cast<int>(k); s.at = d.steps[k].id; break; } }
+		CHECK(r.Reload() && r.Touch("water-bucket", Verb::Lift));
+		const Vec3 at = him->pos; r.Teleport(at + Vec3(away, 0.f, 0.f)); r.Run(0.5f); CHECKM(r.Press(Verb::Drop) && g.quests.hands.empty(), "%s: it cannot be set down", who); r.Run(0.3f);
+		for (int k = 0; k < 2; ++k)
+		{
+			// All the way round both of them: most of it belongs to the person, and the bucket has its own side.
+			int talk = 0, lift = 0; Vec3 lies; CHECK(g.quests.Lies("water-bucket", lies));
+			for (int n = 0; n < 24; ++n)
+			{
+				const Vec3 to = at + YawDir(15.f * static_cast<float>(n)) * 130.f; r.Teleport(to); r.Run(0.1f);
+				talk += g.prompt.verb == Verb::Talk && g.prompt.thing == r.world.ThingIndex(who) ? 1 : 0;
+				r.Teleport(lies + YawDir(15.f * static_cast<float>(n)) * 60.f); r.Run(0.1f); lift += g.prompt.verb == Verb::Lift ? 1 : 0;
+			}
+			CHECKM(talk >= 14 && lift >= 12, "beside %s he is offered a word from %d sides of 24, and the bucket from %d", who, talk, lift);
+			CHECK(r.Reload());
+		}
+		r.Teleport(at + Vec3(away + 60.f, 0.f, 0.f)); r.Run(0.3f);
+		CHECKM(r.Press(Verb::Lift) && g.quests.hands == "water-bucket", "%s: it cannot be taken up again", who);
+	}
+}
+/** Every quest there is, brought to its end in one step: what its table promises is what he has afterwards, to the last arrow, and it is not given again. */
+void Spoils(Chapter& r)
+{
+	Game& g = r.g; int n = 0, cleared = 0, shy = 0;
+	for (size_t i = 0; i < g.quests.defs.size(); ++i)
+	{
+		r.Fresh(r.world.FindThing("shrine-crownreach")->pos + Vec3(300.f, 0.f, 0.f));
+		const QuestDef d = g.quests.defs[i]; const char* const id = d.id.c_str();
+		if (d.steps.empty()) { continue; }
+		const auto Out = [&](const std::string& e)
+		{
+			const Encounter* there = nullptr; for (const Encounter& k : r.world.encounters) { if (k.id == e) { there = &k; } }
+			CHECKM(there != nullptr, "%s: nobody is called %s", id, e.c_str()); if (!there) { return 0; }
+			r.d.ClearFoes(-1); r.Teleport(there->pos + Vec3(0.f, 3000.f, 0.f)); r.Run(0.5f); const int out = r.Out(e); r.d.ClearFoes(-1); return out;
+		};
+		// Whoever still keeps it to himself does not give it, however often he is asked.
+		const int giver = d.when.empty() || g.quests.Holds(d.when) ? -1 : r.world.ThingIndex(d.giver);
+		if (giver >= 0 && g.ThingShown(static_cast<size_t>(giver))) { ++shy; for (int k = 0; k < 8; ++k) { r.Touch(d.giver, Verb::Talk); r.Run(0.1f); } CHECKM(!g.quests.State(d.id), "%s is given before '%s'", id, d.when.c_str()); }
+		std::vector<std::string> before; for (const std::string& e : d.quiet) { if (Out(e) > 0) { before.push_back(e); } }
+		g.quests.Start(d.id); QuestSave& s = g.prog.quests[d.id]; s.step = static_cast<int>(d.steps.size()) - 1; s.at = d.steps.back().id; r.Tick();
+		const Wardrobe was = g.prog.wardrobe; const int heals = g.quests.ExtraHeals(); const Ammo ammo = d.gift == Weapon::Count ? Ammo::None : GetRanged(d.gift).ammo;
+		int rounds = 0; if (ammo != Ammo::None) { r.d.quiver->Of(ammo) = 0; }
+		CHECKM(!g.quests.Done(d.id) && (d.gift == Weapon::Count || !g.prog.Owns(d.gift)), "%s has paid before its end", id);
+		r.said.clear();
+		g.quests.defs[i].steps.back().met = +[](const Progress&) { return true; };
+		g.quests.Learn("spoils"); r.Tick();
+		g.quests.defs[i].steps.back().met = d.steps.back().met;
+		const auto Xp = [&] { int sum = 0; for (const auto& k : r.said) { if (k.kind == NoteKind::Reward && k.a == "Quest complete") { sum += std::atoi(k.b.c_str() + 1); } } return sum; };
+		if (ammo != Ammo::None) { rounds = r.d.quiver->Of(ammo); }
+		CHECKM(g.quests.Done(d.id), "%s does not end", id);
+		CHECKM(Xp() == d.xp, "%s pays %d experience, and not %d", id, Xp(), d.xp);
+		CHECKM(g.prog.wardrobe.silver == was.silver + d.silver && g.prog.wardrobe.salvage == was.salvage + d.salvage, "%s pays %d silver and %d salvage", id, g.prog.wardrobe.silver - was.silver, g.prog.wardrobe.salvage - was.salvage);
+		CHECKM(d.gift == Weapon::Count || g.prog.Owns(d.gift), "%s: the weapon is not his", id);
+		if (ammo != Ammo::None) { CHECKM(rounds >= std::min(d.rounds, r.d.Room(ammo)) && rounds > 0, "%s: %d rounds, and not %d", id, rounds, d.rounds); }
+		CHECKM(g.quests.ExtraHeals() == heals + d.heals, "%s: %d healing charges more", id, g.quests.ExtraHeals() - heals);
+		CHECKM(d.stop.empty() || g.prog.stops.count(d.stop) == 1, "%s: one cannot travel to %s", id, d.stop.c_str());
+		const auto Watched = [&](Layer l) { for (const FolkSight& k : g.quests.folk.sights) { if (k.layer == l) { return true; } } return false; };
+		const auto Seen = [&](const char* when)
+		{
+			for (const Layer l : d.on) { CHECKM(r.On(l) || Watched(l), "%s, %s: what it brings is not there", when, id); }
+			for (const Layer l : d.off) { CHECKM(!r.On(l) || Watched(l), "%s, %s: what it takes away is still there", when, id); }
+		};
+		Seen("at once"); const int xp = Xp(), silver = g.prog.wardrobe.silver;
+		CHECK(r.Reload()); r.Run(1.f); Seen("after loading");
+		CHECKM(Xp() == xp && g.prog.wardrobe.silver == silver, "%s pays twice", id);
+		for (const std::string& e : before) { ++cleared; CHECKM(Out(e) == 0, "%s: %s are still there", id, e.c_str()); }
+		++n;
+	}
+	std::printf("  %d quests, %d groups gone, %d not given yet\n", n, cleared, shy); CHECK(n >= 110 && cleared >= 10 && shy >= 3);
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -123,7 +201,8 @@ int main(int argc, char** argv)
 	const std::string what = argc > 1 ? argv[1] : "all";
 	static Chapter r;
 	if (what == "all" || what == "arcs") { Arcs(r); }
-	if (what == "all" || what == "purse") { Purse(r); }
+	if (what == "all" || what == "purse") { Purse(r); Beside(r); }
+	if (what == "all" || what == "spoils") { Spoils(r); }
 	for (int k = 0; k < 3; ++k) { if (what == "all" || what == "bows" + std::to_string(k + 1)) { Bows(r, k); } }
 	return Done("fair");
 }

@@ -94,7 +94,7 @@ void WhoPaid(QuestLog& q)
 void LostCoin(QuestLog& q)
 {
 	QuestDef d;
-	d.id = "lost-coin"; d.name = "The Coin That Comes Back"; d.giver = "strand-mender"; d.region = kHere; d.xp = 250; d.gift = Weapon::LostFare;
+	d.id = "lost-coin"; d.name = "The Coin That Comes Back"; d.giver = "strand-mender"; d.region = kHere; d.xp = 250; d.gift = Weapon::LostFare; d.rounds = 12;
 	d.steps = {
 		Carry("throw", "Swim out with the coin to the lamp over the deep place, and let it go there", {"wet-coin"}, "deep-place"),
 		Wait("dawn", "Wait at the net racks of the Strandline for the morning", "dawn", OnLand(-164.f, 5476.f), 900.f),

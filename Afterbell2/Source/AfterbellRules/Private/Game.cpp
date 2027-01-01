@@ -778,6 +778,9 @@ void Game::FindPrompt()
 		if (Riding() || f.Alive() || !f.keep || f.stowed || f.elite || f.t < 1.f || d > 165.f || d >= best) { continue; }
 		best = d; prompt = {Verb::Carry, f.id, "Carry the body"};
 	}
+	// Between somebody and a thing he has set down beside them, the nearer one has the word. Otherwise a basket put down in front of a person keeps him from ever talking to them.
+	Vec3 lies;
+	const bool down = prompt.verb == Verb::Lift && quests.Lies(world->things[static_cast<size_t>(prompt.thing)].id, lies);
 	for (size_t i = 0; i < world->things.size(); ++i)
 	{
 		const Thing& t = world->things[i];
@@ -799,10 +802,10 @@ void Game::FindPrompt()
 		case ThingKind::TrialStone: v = Verb::Trial; say = "Begin: " + t.name; break;
 		case ThingKind::Berth: { const Thing* to = world->FindThing(t.text); v = Verb::Use; say = (to && to->kind == ThingKind::Berth ? "Go through: " : "Board: ") + t.name; break; }
 		// What he has set down somewhere is offered to his hands above, and by nobody else.
-		default: { Vec3 down; if (quests.Wants(t) && !quests.Lies(t.id, down)) { v = Verb::Use; say = t.name; } break; }
+		default: if (quests.Wants(t) && !quests.Lies(t.id, lies)) { v = Verb::Use; say = t.name; } break;
 		}
 		if (const FolkLock* shut = v == Verb::None || v == Verb::Talk ? nullptr : quests.Asleep(t)) { v = Verb::Asleep; say = shut->say; }
-		const float score = d + (v == Verb::Asleep ? 400.f : 0.f) + (v == Verb::Talk && t.text.empty() ? 150.f : 0.f) - (v == Verb::Use ? 120.f : 0.f);
+		const float score = d + (v == Verb::Asleep ? 400.f : 0.f) + (v == Verb::Talk && t.text.empty() ? 150.f : 0.f) - (v == Verb::Use || (v == Verb::Talk && down) ? 120.f : 0.f);
 		if (v != Verb::None && score < best) { best = score; prompt = {v, static_cast<int>(i), say}; }
 	}
 	if (prompt.verb == Verb::None) { SitPrompt(); }

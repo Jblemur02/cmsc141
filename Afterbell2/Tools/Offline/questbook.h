@@ -118,6 +118,40 @@ inline std::string Page(const ab::World& w, const ab::QuestLog& q)
 			for (const ChoiceSide& s : c.side) { out += "- `" + s.id + "`: " + s.act + ". " + s.text + (s.stop.empty() ? "" : " One can travel there from now on.") + "\n"; }
 		}
 	}
+	// Everything small that comes and goes: a stall, a door, a sound, somebody's place. Who takes one of them away sees it here.
+	const auto Name = [&w](const std::string& id) { const Thing* t = w.FindThing(id); return t ? t->name + " (`" + id + "`)" : "`" + id + "`"; };
+	const auto At = [](const Vec3& v) { char b[48]; std::snprintf(b, sizeof(b), "%.0f, %.0f m", static_cast<double>(v.x / 100.f), static_cast<double>(v.y / 100.f)); return std::string(b); };
+	const auto When = [](const std::string& c) { return c.empty() ? std::string("always") : "`" + c + "`"; };
+	const auto Row = [&](const char* kind, const std::string& who, const std::string& when, const std::string& what) { out += std::string("| ") + kind + " | " + Cell(who) + " | " + Cell(when) + " | " + Cell(what) + " |\n"; };
+	const auto Layers = [](const std::vector<Layer>& v) { std::string t; for (const Layer l : v) { t += (t.empty() ? "" : ", ") + std::to_string(static_cast<int>(l)); } return t; };
+	const auto Names = [](const std::vector<std::string>& v) { std::string t; for (const std::string& i : v) { t += (t.empty() ? "`" : ", `") + i + "`"; } return t; };
+	out += "\n## What else comes and goes\n\n| What | Who or where | While | |\n|---|---|---|---|\n";
+	for (const QuestDef& d : q.defs)
+	{
+		if (d.gift != Weapon::Count && d.rounds > 0) { Row("Rounds", "`" + d.id + "`", "once", std::to_string(d.rounds) + " for " + GetWeapon(d.gift).name); }
+		if (!d.when.empty()) { Row("Kept back", "`" + d.id + "`", When(d.when), "its giver speaks of it"); }
+		if (!d.quiet.empty()) { Row("Gone", Names(d.quiet), "`done:" + d.id + "`", ""); }
+		if (!d.on.empty() || !d.off.empty()) { Row("Layers", Layers(d.on), "`done:" + d.id + "`", d.off.empty() ? "" : "instead of " + Layers(d.off)); }
+		if (!d.stop.empty()) { Row("Travel", Name(d.stop), "`done:" + d.id + "`", ""); }
+	}
+	for (const ChoiceDef& c : q.choices)
+	{
+		for (const ChoiceSide& s : c.side)
+		{
+			const std::string when = "`chose:" + c.id + "=" + s.id + "`";
+			if (!s.quiet.empty()) { Row("Gone", Names(s.quiet), when, ""); } if (!s.wake.empty()) { Row("Comes", Names(s.wake), when, ""); }
+			if (!s.on.empty() || !s.off.empty()) { Row("Layers", Layers(s.on), when, s.off.empty() ? "" : "instead of " + Layers(s.off)); }
+			if (!s.stop.empty()) { Row("Travel", Name(s.stop), when, ""); }
+		}
+	}
+	for (const StallGood& g : q.goods) { Row("Sold", Name(g.stall), When(g.when), g.name + (g.price > 0 ? ", " + std::to_string(g.price) + " silver" : ", no longer")); }
+	for (const FolkLock& l : q.folk.locks) { Row("Opens", Name(l.who), When(l.when), l.say); }
+	for (const FolkGuest& g : q.folk.guests) { Row("Is there", Name(g.who), When(g.when), ""); }
+	for (const FolkPlace& k : q.folk.places) { Row("Stands", Name(k.who), When(k.when), At(k.pos) + (Len2D(k.to) > 0.f ? " to " + At(k.to) : std::string())); }
+	for (const FolkName& n : q.folk.names) { Row("Is called", Name(n.who), When(n.when), n.name); }
+	for (const FolkSound& f : q.folk.sounds) { Row("Sounds", At(f.at), When(f.when), "`" + f.sound + "`"); }
+	for (const FolkWheel& k : q.folk.wheels) { Row("Turns", At(k.at), When(k.when), k.only.empty() ? "" : "there while `" + k.only + "`"); }
+	for (const FolkSight& l : q.folk.sights) { Row("Layer", std::to_string(static_cast<int>(l.layer)), When(l.when), ""); }
 	return out;
 }
 } // namespace book

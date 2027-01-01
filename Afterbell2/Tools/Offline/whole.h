@@ -13,6 +13,7 @@ inline void Where(Chapter& r)
 {
 	const Vec3 me = r.g.stride.pos; int n = 0; const Hero& h = r.d.hero;
 	std::printf("  %s in hand (%d of two, %s), doing %d for %.1f s, moving in way %d, %s\n", GetWeapon(h.Current()).name, h.active + 1, h.drawn ? "drawn" : "not drawn", static_cast<int>(h.act), D(h.t), static_cast<int>(r.g.stride.gait), r.g.Riding() ? "riding" : "on foot");
+	std::printf("  he is offered '%s' (%d); %s, %s, %s\n", r.g.prompt.text.c_str(), static_cast<int>(r.g.prompt.verb), r.g.duel.InFight() ? "in a fight" : "no fight", r.g.tideHigh ? "high water" : "low water", r.g.trial.On() ? "in a trial" : "no trial");
 	std::printf("  he stands at (%.1f, %.1f, %.2f) at %.1f o'clock with '%s' in his hands\n", D(me.x / kM), D(me.y / kM), D(me.z / kM), D(r.g.prog.hour), r.g.quests.hands.c_str());
 	for (const Fighter& f : r.d.foes) { if (f.Alive() && f.kind != Foe::Dummy && ++n < 9) { std::printf("    %s of %s at (%.1f, %.1f, %.2f), %s, %.0f left\n", f.Name(), f.encounter >= 0 && f.encounter < static_cast<int>(r.world.encounters.size()) ? r.world.encounters[static_cast<size_t>(f.encounter)].id.c_str() : "nobody", D(f.pos.x / kM), D(f.pos.y / kM), D(f.pos.z / kM), f.aware ? "awake" : "asleep", D(f.hp)); } }
 }
@@ -48,7 +49,7 @@ inline bool Lens(Chapter& r)
 	for (const char* part : {"lens-foot", "lens-belt", "lens-cap"})
 	{
 		if (!r.Touch(part, Verb::Lift)) { return false; }
-		r.Run(0.4f); if (std::strcmp(part, "lens-foot")) { r.Teleport(OnLand(1595.5f, 4712.f)); r.Run(0.3f); }
+		r.Run(0.4f); if (std::strcmp(part, "lens-foot") || Dist2D(r.g.stride.pos, foot) > 6000.f) { r.Teleport(OnLand(1595.5f, 4712.f)); r.Run(0.3f); }
 		if (!Bear(r, part, {std::strcmp(part, "lens-foot") ? OnLand(1594.f, 4700.f) : OnLand(1592.f, 4698.f), foot, frame + Vec3(0.f, -330.f, -60.f), frame + Vec3(0.f, -120.f, 0.f)}) || !r.Press(Verb::Place)) { return false; }
 		r.Run(0.4f);
 	}

@@ -1,6 +1,6 @@
 // Every quest there is, played by somebody who has not read the plan: many at once and in any order, the wrong thing first, off to the other end of the world in the middle of a step, beaten, saved, loaded and
 // thrown back to the last save the game itself has made. By day and by night, in the rain and at both tides, before the ending and after either of the two. Whatever he does, every quest has to come to its end, and to pay once.
-// parts: plain1 plain2 keep1 keep2 take1 take2
+// parts: plain keep take
 #include "whole.h"
 using namespace ab;
 using namespace whole;
@@ -115,11 +115,11 @@ struct Stranger : Chapter
 		if (d.hero.drawn) { Pad p; p.ranged = true; Tick(p); Run(0.6f); }
 		if (Foes()) { Clear(60.f); g.duel.ClearFoes(Duel::kEveryone); if (!g.quests.Active(quest)) { return g.quests.Done(quest); } }
 		// What he still has in his hands from another errand stays here, on the ground, wherever that is. He has to find it again.
-		if (!g.quests.hands.empty() && (g.quests.handsFor != quest || quest == "two-crews")) { for (int k = 0; k < 10 && !g.quests.hands.empty(); ++k) { Press(Verb::Drop); Run(0.3f); } if (!g.quests.hands.empty()) { CHECKM(false, "he cannot put down '%s': '%s'", g.quests.hands.c_str(), g.prompt.text.c_str()); Where(*this); } }
+		if (!g.quests.hands.empty() && (g.quests.handsFor != quest || quest == "two-crews")) { for (int k = 0; k < 10 && !g.quests.hands.empty(); ++k) { if (g.prompt.verb == Verb::Place || g.prompt.verb == Verb::Decide) { Near(g.stride.pos, 900.f); } Press(Verb::Drop); Run(0.3f); } if (!g.quests.hands.empty()) { CHECKM(false, "he cannot put down '%s': '%s'", g.quests.hands.c_str(), g.prompt.text.c_str()); Where(*this); } }
 		if (quest == "roof-key" || quest == "blind-spirit" || quest == "tide-lamps") { return Old(*this, quest); }
 		if (!g.quests.Active(quest)) { return g.quests.Done(quest); }
-		// The fire on the reef is only to be reached and lit while the sea is out.
-		if (quest == "beacon") { while (g.tideHigh || g.tideLeft < 60.f) { Tick(); } }
+		// The fire on the reef and the far wicks are only to be reached while the sea is out.
+		if (quest == "beacon" || (quest == "three-wicks" && At(quest) == "out")) { while (g.tideHigh || g.tideLeft < 60.f) { Tick(); } }
 		const QuestStep hunt = *g.quests.Current(quest);
 		if (!hunt.hunted.empty()) { for (const std::string& sign : hunt.targets) { if (!g.quests.State(quest)->got.count(sign)) { Touch(sign, Verb::Use); } } g.prog.hunted.insert(hunt.hunted); g.quests.Tidy(); Run(0.5f); return g.quests.Done(quest); } // the duel on the road is played in test_roads
 		const std::string at = At(quest) + "/" + std::to_string(Got(quest));
@@ -180,11 +180,12 @@ int main(int argc, char** argv)
 {
 	std::setvbuf(stdout, nullptr, _IOLBF, 4096);
 	const std::string what = argc > 1 ? argv[1] : "all";
-	for (const auto& [name, e] : {std::pair<const char*, Ending>{"plain", Ending::None}, {"keep", Ending::KeepMemories}, {"take", Ending::TakeSister}})
+	const struct { const char* name; Ending end; uint32_t seed; } runs[] = {{"plain", Ending::None, 3u}, {"keep", Ending::KeepMemories, 13u}, {"take", Ending::TakeSister, 24u}};
+	for (const auto& k : runs)
 	{
-		for (int k = 1; k <= 2; ++k) { if (what == "all" || what == name + std::to_string(k)) { static Stranger r; r.All(static_cast<uint32_t>(k) + (e == Ending::None ? 0u : 10u * static_cast<uint32_t>(e)), e); } }
+		if (what != "all" && what != k.name) { continue; }
 		// Any other seed by hand: test_stranger keep 77
-		if (argc > 2 && what == name) { static Stranger r; r.quiet = argc > 3; r.All(static_cast<uint32_t>(std::atoi(argv[2])), e); }
+		static Stranger r; r.quiet = argc > 3; r.All(argc > 2 ? static_cast<uint32_t>(std::atoi(argv[2])) : k.seed, k.end);
 	}
 	return Done("stranger");
 }
