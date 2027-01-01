@@ -71,7 +71,9 @@ inline Shell Skirt(Tailor& t, int s, const std::string& cloth, float z0, std::fu
 	float low = z0 - 1.f; for (float a = a0; a <= a1; a += 2.f) { low = std::min(low, hem(a)); }
 	Winding w; w.path = Level(z0, low, 20); for (Ring3& r : w.path) { r.side.y = static_cast<float>(s); } w.over = OverLegs | OverSash; w.a0 = a0; w.a1 = a1; w.cols = cols; w.rows = rows; w.thick = thick; w.follow = OverLegs; w.side = 0;
 	w.ends = [=](float a, float& u0, float& u1) { u0 = 0.f; u1 = (z0 - hem(a)) / (z0 - low); };
-	w.shape = [=](float u, float a, float r) { return r + lift + flare * u * u + (folds ? deep * (0.25f + 0.75f * u) * (0.5f + 0.5f * std::cos(a * kDeg * static_cast<float>(folds))) : 0.f); };
+	// What falls over the knee leaves room there for a knee cap of another set.
+	const float room = low < 58.f ? 3.f : 0.f;
+	w.shape = [=](float u, float a, float r) { return r + lift + flare * u * u + room * Smooth(68.f, 56.f, Lerp(z0, low, u)) * Smooth(100.f, 65.f, a) + (folds ? deep * (0.25f + 0.75f * u) * (0.5f + 0.5f * std::cos(a * kDeg * static_cast<float>(folds))) : 0.f); };
 	const Measures& m = t.on; w.hang = [&m, s](const Vec3& p, const Pull&)
 	{
 		// Above the knee it follows the cloth under it. Further down the front keeps to the thigh, because the shin folds away behind it.
