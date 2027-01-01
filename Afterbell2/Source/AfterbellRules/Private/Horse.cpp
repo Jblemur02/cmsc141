@@ -230,7 +230,7 @@ void HorseRig::Tick(float dt, const HorseInput& in, const IWorldProbe* probe)
 		{
 			const float w = (u - duty) / (1.f - duty), end = Lerp(K.roll[0], K.roll[1], fast);
 			share[i] = -1.f;
-			f[i].toe = home + run * (0.5f * Swing(w)) + Vec3(0.f, 0.f, go * (front ? K.liftFore : K.liftHind).At(step) * std::pow(std::sin(kPi * w), 0.85f));
+			f[i].toe = home + run * (0.5f * Swing(w)) + Vec3(0.f, 0.f, go * (front ? K.liftFore : K.liftHind).At(step) * std::pow(std::max(0.f, std::sin(kPi * w)), 0.85f));
 			const float peak = (front ? K.foldFore : K.foldHind).At(step) * Smooth(0.f, 0.26f, w) * (1.f - Smooth(0.44f, 0.84f, w));
 			f[i].hoof = go * (std::max(end * (1.f - Smooth(0.f, 0.4f, w)), peak) - 9.f * Smooth(0.62f, 0.86f, w) * (1.f - Smooth(0.92f, 1.f, w)));
 		}
