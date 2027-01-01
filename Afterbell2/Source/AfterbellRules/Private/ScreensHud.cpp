@@ -63,11 +63,15 @@ void Screens::Feed(float dt, Game& g)
 		Card& c = cards.front();
 		c.t += dt;
 		const float len = cards.size() > 1 ? 3.0f : 4.6f, a = Clamp01(c.t * 2.5f) * Clamp01((len - c.t) * 2.f);
-		if (!c.a.empty()) { canvas.Text(w * 0.5f, 236.f, 64.f, c.a, kPaper.Dim(a), Align::Centre, Face::Title, true); }
-		const float tw = canvas.Measure(c.a, 64.f, Face::Title) * 0.5f;
-		if (!c.a.empty()) { canvas.Box(w * 0.5f - tw * a, 322.f, tw * 2.f * a, 2.f, kBronze.Dim(a)); }
-		canvas.Para(w * 0.5f - 520.f, c.a.empty() ? 300.f : 336.f, 1040.f, c.a.empty() ? 34.f : 27.f, c.b, (c.a.empty() ? kPaper : kDim).Dim(a), Face::Body, Align::Centre, true);
-		if (c.t > len) { cards.erase(cards.begin()); }
+		if (Nameplate(g, c, a)) { if (c.t > len) { cards.erase(cards.begin()); } }
+		else
+		{
+			if (!c.a.empty()) { canvas.Text(w * 0.5f, 236.f, 64.f, c.a, kPaper.Dim(a), Align::Centre, Face::Title, true); }
+			const float tw = canvas.Measure(c.a, 64.f, Face::Title) * 0.5f;
+			if (!c.a.empty()) { canvas.Box(w * 0.5f - tw * a, 322.f, tw * 2.f * a, 2.f, kBronze.Dim(a)); }
+			canvas.Para(w * 0.5f - 520.f, c.a.empty() ? 300.f : 336.f, 1040.f, c.a.empty() ? 34.f : 27.f, c.b, (c.a.empty() ? kPaper : kDim).Dim(a), Face::Body, Align::Centre, true);
+			if (c.t > len) { cards.erase(cards.begin()); }
+		}
 	}
 	if (!talk.b.empty())
 	{
@@ -531,6 +535,7 @@ void Screens::Hud(float dt, Game& g)
 	}
 	Reticle(g);
 	Sneak(g);
+	Warn(g, dt);
 	Captions(g);
 	Barter(g);
 	Stirrup(g);

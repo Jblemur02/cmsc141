@@ -194,8 +194,10 @@ public:
 	bool Free(const Vec3& feet, float radius, float height) const override;
 	float Ground(const Vec3& from, float drop) const override;
 	float Reach(const Vec3& a, const Vec3& b, float radius) const override;
-	/** Capsule sweep. `feet` are the capsule's lowest points. */
-	RayHit Sweep(const Vec3& a, const Vec3& b, float radius, float height) const;
+	/** Capsule sweep. `feet` are the capsule's lowest points. `slimToo` is false for the camera, which passes posts and signs. */
+	RayHit Sweep(const Vec3& a, const Vec3& b, float radius, float height, bool slimToo = true) const;
+	/** Numbers of the posts, signs and lantern stands that stand in the line of sight from `eye` to somebody with his feet here. Sorted. */
+	void Between(const Vec3& eye, const Vec3& feet, std::vector<int>& out, float tall = 180.f) const;
 	/** Pushes a capsule out of anything it overlaps. */
 	Vec3 Resolve(const Vec3& feet, float radius, float height) const;
 	size_t SolidCount() const { return solids.size(); }
@@ -210,11 +212,12 @@ public:
 	int LooseUnder(const Vec3& feet) const;
 
 private:
-	struct Solid { Hull hull; Layer layer; int item; };
+	struct Solid { Hull hull; Layer layer; int item; bool slim = false; };
 	struct Shift { int key; Piece piece; Vec3 pos; float yaw; Vec3 scale; bool mute; Vec3 lo, hi; std::vector<Solid> solids; };
 	std::vector<Shift> loose;
 	std::vector<Solid> solids;
-	std::unordered_map<int64_t, std::vector<int>> cells;
+	std::unordered_map<int64_t, std::vector<int>> cells, slim;     // slim: numbers of placed posts and signs
+	void FindSlim();
 	mutable std::vector<float> grid;
 	mutable std::vector<uint32_t> seen;
 	mutable uint32_t stamp = 0;

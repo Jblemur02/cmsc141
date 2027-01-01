@@ -17,6 +17,8 @@ struct Body
 	Veil veil = Veil::None;
 	float fade = 1.f;                // 0 gone, 1 solid
 	bool shadow = true, halo = false; // halo hangs from the back joint
+	bool asleep = false;             // what he carries is put away, and nothing on it glows: a blade of light lay across the back of his horse
+	bool bent = false;               // what the right hand holds is drawn from Cast::stave, because it is not stiff now
 	float awake = 0.f;
 	float pace = 1.f;                // how fast time goes for it
 	int8_t dress[kGearSlots] = {-1, -1, -1, -1}; // the set that shows on head, arms, feet and chest, or -1
@@ -43,6 +45,7 @@ struct Model
 	Vec3 scale{1.f, 1.f, 1.f};
 	Veil veil = Veil::None;
 	bool solid = false;              // the host gives it collision, as World::SetLoose does for the rules
+	bool asleep = false;             // a weapon on somebody's back, see Body::asleep
 };
 
 /** Decides which characters and loose models are visible, and poses them. The host only mirrors these lists. */
@@ -70,11 +73,14 @@ public:
 	std::vector<Hoof> hooves;
 	/** Lights that somebody carries. */
 	std::vector<Vec3> lights;
+	/** Ren's bow while its string is drawn or still swings. It takes the place of the stiff model in his hand, see Body::bent. Measured from the hand, before its scale. */
+	struct Stave { Gear gear = Gear::None, made = Gear::None; Frame3 at; float scale = 1.f; Vec3 nock, top, low; int turn = 0; std::vector<MeshPart> parts; }; // `turn` grows whenever the parts change
+	Stave stave;
 
 	Cast() = default;
 	Cast(const Cast&) = delete;
 	Cast& operator=(const Cast&) = delete;
-	void Clear() { bodies.clear(); models.clear(); hooves.clear(); lights.clear(); shackles.clear(); ghosts = 0; }
+	void Clear() { bodies.clear(); models.clear(); hooves.clear(); lights.clear(); shackles.clear(); ghosts = 0; stave = {}; string = {}; strung = Gear::None; }
 	/** Call after Game::Tick with that frame's events still in place. */
 	void Tick(float dt, const Game& g);
 	const Body* Find(int key) const;
@@ -95,9 +101,13 @@ private:
 	const HorseRig& Horse(int key, int rider, const Vec3& pos, float yaw, const Vec3& vel, float dt, const Game& g);
 	void Torch(const Body& b);
 	/** Everything about bows, pouches and flying things. After the bodies have moved. */
-	void Ranged(const Game& g);
-	/** The string of a bow in somebody's hands, to `fingers` or to its rest. */
-	void Strung(Body& b, const Vec3* fingers);
+	void Ranged(float dt, const Game& g);
+	/** The string of a bow in somebody's hands, at its rest. */
+	void Strung(Body& b);
+	/** The same for Ren, whose string is drawn to `fingers`, let go or let down. Bends the bow with it. Returns where an arrow sits on the string. */
+	Vec3 Draw(float dt, Body& b, const Vec3* fingers, bool holds, float sinceShot);
+	Vec3 string, loosed;                 // how far the middle of his string is from its rest, and how far it was when he let it go
+	Gear strung = Gear::None;
 	void Reed(const Game& g);
 	void Delta(const Game& g);
 	void Fieldworks(const Game& g);

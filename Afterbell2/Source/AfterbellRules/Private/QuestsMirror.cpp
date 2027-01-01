@@ -174,7 +174,7 @@ void QuestsMirror(QuestLog& q, const World& w)
 	folk.Say("@mirror", "freed:beacon-tower !done:two-crews", {"They have stopped burning coal up there at noon. Now it is dark at night and light by day, like anywhere else. One misses the smell."});
 	folk.Say("@mirror", "freed:silver-docks !done:two-crews", {"The docks are free. Now all we need is boats that find them."});
 	folk.Say("@mirror", "rain !done:two-crews", {"In the rain the mirrors go blind. It is the only time I comb my hair in peace."});
-	folk.Say("@mirror", "!done:two-crews", {"Two boats in one night, both of them called Anna. There is a third. Nobody says so out loud.", "Mind what you see in the glass here. It is usually you. Usually."});
+	folk.Say("@mirror", "!done:two-crews", {"Two boats in one night, both of them called Anna. There is a third. Nobody says so out loud.", "Mind what you see in the glass here. It is usually you. Usually.", "Low water is short. Count out loud.", "We whitewash every spring. The sea prefers the old color."});
 
 	// --- Weapons of the coast ---------------------------------------------------------------------------------------------
 	Bounty(q, w, "foam-foot", land, Weapon::FoamRunner, "The Man Who Runs on Foam",

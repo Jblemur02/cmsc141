@@ -73,6 +73,16 @@ const MatDef& GetMat(Mat m)
 	return defs[static_cast<int>(m)];
 }
 
+Mat Asleep(Mat m)
+{
+	if (GetMat(m).glow < 1.f) { return m; }
+	switch (m)
+	{
+	case Mat::SpiritCyan: case Mat::SpiritViolet: case Mat::SoulFlame: return Mat::Steel;
+	case Mat::PaperLit: return Mat::PaperDim;
+	default: return Mat::Bronze;
+	}
+}
 const PaintDef& GetPaint(Mat m)
 {
 	// Sets named Plain, Cloth and Paper are mid grey, so their tints are about twice the colour they give.

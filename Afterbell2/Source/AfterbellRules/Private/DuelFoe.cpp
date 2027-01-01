@@ -699,8 +699,12 @@ void Duel::FoeTick(Fighter& f, float dt)
 	const bool ranged = ideal > 500.f;
 	if (f.cool <= 0.f && !d->moves.empty() && (ranged ? wantDist < 2400.f : gap < ideal + 110.f) && (prey || std::fabs(hero.pos.z - f.pos.z) < (ranged ? 1500.f : 180.f)) && (tokens < 2 || ranged) && (prey || (!hidingHero && !(ranged && Fogged(f.pos + Vec3(0.f, 0.f, f.height * 0.86f), hero.pos + Vec3(0.f, 0.f, 110.f))))))
 	{
+		const int all = static_cast<int>(d->moves.size());
+		int i = rng.I(all), tried = 0;
+		// Two blows at the same moment cannot both be met. He takes another move, or waits until there is room.
+		while (!prey && tried < all && !Room(f, d->moves[static_cast<size_t>(i)])) { i = (i + 1) % all; ++tried; }
+		if (tried == all) { return; }
 		if (!ranged) { ++tokens; }
-		const int i = rng.I(static_cast<int>(d->moves.size()));
 		FoeBegin(f, d->moves[static_cast<size_t>(i)], i);
 	}
 }

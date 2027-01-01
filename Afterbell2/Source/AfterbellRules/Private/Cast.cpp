@@ -274,7 +274,7 @@ void Cast::Tick(float dt, const Game& g)
 		++i;
 	}
 
-	Ranged(g);
+	Ranged(dt, g);
 
 	// What holds the Keel Eater: a chain from every post that still stands to the iron round his chest. When a post breaks its chain drops and lies there.
 	const Fighter* keel = nullptr;

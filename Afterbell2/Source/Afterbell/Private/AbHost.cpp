@@ -7,6 +7,7 @@
 #include "AbTile.h"
 #include "AbTour.h"
 #include "AbUserSettings.h"
+#include "AbWindow.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/WorldPartitionStreamingSourceComponent.h"
 #include "Engine/GameInstance.h"
@@ -257,6 +258,7 @@ void UAbHost::Deinitialize()
 	// Closing the window counts as leaving. The rules only store safe places, so this can never trap a save.
 	if (bReady && Data->Game.phase == ab::Phase::Play && Data->Game.SafeGround()) { Saves->WriteNow(Data->Screens.slot, AbTo::Str(Data->Game.SaveText())); }
 	bReady = false;
+	AbWindow::Release();
 	Super::Deinitialize();
 }
 
@@ -303,6 +305,7 @@ void UAbHost::Finish(float DeltaTime, float Aspect)
 {
 	if (!bReady) { return; }
 	FAbCore& C = *Data;
+	AbWindow::Keep();
 	Stream(DeltaTime);
 	if (LayerStamp != C.Game.worldStamp) { SyncLayers(); }
 	C.Screens.loading = !bGroundReady || C.Game.travelling;
@@ -400,6 +403,12 @@ void UAbHost::Register(AAbTile* Tile)
 	if (bReady) { Tile->Show(Data->Map.layers.test(static_cast<size_t>(Tile->Layer))); Tile->SetTide(Tide); }
 }
 void UAbHost::Unregister(AAbTile* Tile) { Tiles.Remove(Tile); }
+AAbTile* UAbHost::TileAt(const ab::Vec3& Pos, uint8 Layer) const
+{
+	const FIntPoint At = AAbTile::At(Pos);
+	for (const TWeakObjectPtr<AAbTile>& T : Tiles) { AAbTile* Tile = T.Get(); if (Tile && Tile->X == At.X && Tile->Y == At.Y && Tile->Layer == Layer) { return Tile; } }
+	return nullptr;
+}
 void UAbHost::SetTide(float Rise)
 {
 	Tide = Rise;

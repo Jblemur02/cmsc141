@@ -111,6 +111,8 @@ AFTERBELLRULES_API Gear GripOf(Gear g);
 AFTERBELLRULES_API Style StyleOf(Gear g);
 /** The ends of the limbs of a bow or crossbow, and the middle of its string at rest. False for everything else. */
 AFTERBELLRULES_API bool BowTips(Gear g, Vec3& top, Vec3& low, Vec3& rest);
+/** The model of that bow with the string drawn back to `nock`, measured from the hand like everything else. `top` and `low` say where the ends of its limbs went. False for everything that has no string. */
+AFTERBELLRULES_API bool BendBow(Gear g, const Vec3& nock, std::vector<MeshPart>& out, Vec3& top, Vec3& low);
 /** The model of a projectile in flight or in a wall. */
 AFTERBELLRULES_API Gear FlightOf(Ammo a, Weapon w);
 
@@ -206,6 +208,7 @@ struct Stance
 	float join = 0.f;                       // left hand sits on the shaft
 	float pivot = 90.f, lift = 0.f;
 	float lefty = 0.f, slide = 0.f;         // 1 when the left hand leads and has the weapon, held this far along it
+	float nock = 0.f;                       // 1 while the string is drawn: the bow stands square to the hand that draws it
 };
 
 /** Turns rules state into joint frames. One per visible character. Frames are relative to the feet, X forward. */
@@ -265,6 +268,8 @@ private:
 	Vec3 claw[4], point[4];                 // hands of the further arms and the blades in them, measured from the chest
 	Vec3 elbow[6];                          // to which side each arm bends
 	float elbowMost = 360.f;                // degrees an elbow may swing in this frame
+	Mat3 wrists[2];                         // how the left and the right hand lay, seen from the chest
+	float wristMost = 360.f;                // degrees a hand may turn in this frame
 };
 /** Length of a held thing from the hand to its tip. */
 AFTERBELLRULES_API float GearReach(Gear g);

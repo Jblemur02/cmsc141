@@ -8,7 +8,7 @@ namespace ab
 namespace
 {
 constexpr int kStanceFloats = static_cast<int>(sizeof(Stance) / sizeof(float));
-static_assert(sizeof(Stance) == sizeof(float) * (14 * 3 + 10));
+static_assert(sizeof(Stance) == sizeof(float) * (14 * 3 + 11));
 Stance Blend(const Stance& a, const Stance& b, float t)
 {
 	Stance r;
@@ -133,6 +133,8 @@ void Carry(Stance& s, Gear g, bool upright)
 /** The left hand leads a blow when its owner says so, and every second blow of a pair. Of a pair it swings its own blade, otherwise the weapon changes hands (Stance::lefty). */
 bool LeftLeads(const PoseInput& in, int strike) { return in.hands != 2 && (in.lefty || (in.hands == 3 && strike % 2 == 1)); }
 
+/** The whole body turns with the blade. */
+bool Whirls(const Move& m, const Strike& k) { return m.clip == Clip::Spin || (k.shape == Shape::Ring && m.clip == Clip::HeavySweep); }
 /** One moment of a swing. `p` runs 0..1 through the window, a little outside it for wind-up and follow-through. */
 Stance Cut(const Stance& rest, const Move& m, const Strike& k, float p, const PoseInput& in, int index)
 {
@@ -173,9 +175,8 @@ Stance Cut(const Stance& rest, const Move& m, const Strike& k, float p, const Po
 		}
 		return s;
 	}
-	if (m.clip == Clip::Spin || (k.shape == Shape::Ring && m.clip == Clip::HeavySweep))
+	if (Whirls(m, k))
 	{
-		// The whole body turns with the blade.
 		const float a = k.shape == Shape::Arc ? Lerp(k.a0, k.a1, u) : Lerp(120.f, -240.f, u);
 		s.whole = {0.f, a, 0.f}; s.pivot = 90.f;
 		s.hip.x = 0.f; s.hip.z = -12.f - 8.f * deep; s.foot[0] = {22.f, -20.f, 0.f}; s.foot[1] = {-24.f, 20.f, 0.f};
@@ -403,17 +404,19 @@ void Animator::Strike(Stance& s, const PoseInput& in, const FigureDef& d) const
 	if (m.strikes.empty()) { Warn(s, m.cue, Smooth(0.f, m.total * 0.4f, in.t) * (1.f - Smooth(m.total * 0.7f, m.total, in.t)), in.t, m.total, in); return; }
 	const bool foe = look != Look::Ren;
 	const float first = std::max(ShownAt(m, 0, foe).x, 0.02f), last = ShownAt(m, m.strikes.size() - 1, foe).y;
+	const auto Through = [&](size_t i) { const Vec3 span = ShownAt(m, i, foe); return (in.t - span.x) / std::max(span.y - span.x, 0.01f); };
 	if (in.t < first)
 	{
 		const float w = Smooth(0.f, first * 0.72f, in.t);
-		s = Blend(rest, Cut(rest, m, m.strikes[0], -0.16f, in, 0), w);
+		// A body that whirls round is turning before the blow is seen, and every blade runs on after it as fast as in the middle. So nothing jumps into a blow or out of it.
+		s = Blend(rest, Cut(rest, m, m.strikes[0], Whirls(m, m.strikes[0]) ? std::max(-0.16f, Through(0)) : -0.16f, in, 0), w);
 		if (const Accent* a = look == Look::Ren ? AccentOf(in.main) : nullptr) { s.chest = s.chest + a->windup * (w * (1.f - Smooth(first * 0.60f, first, in.t))); }
 		if (m.cue != Cue::None && in.stance != 6) { Warn(s, m.cue, Smooth(0.f, first * 0.35f, in.t) * (1.f - Smooth(first * 0.72f, first * 0.97f, in.t)), in.t, first, in); }
 		return;
 	}
 	if (in.t >= last)
 	{
-		const Stance end = Cut(rest, m, m.strikes.back(), 1.12f, in, static_cast<int>(m.strikes.size()) - 1);
+		const Stance end = Cut(rest, m, m.strikes.back(), std::min(1.12f, Through(m.strikes.size() - 1)), in, static_cast<int>(m.strikes.size()) - 1);
 		s = Blend(end, rest, Smooth(last + (m.total - last) * 0.30f, m.total, in.t));
 		return;
 	}
@@ -425,7 +428,7 @@ void Animator::Strike(Stance& s, const PoseInput& in, const FigureDef& d) const
 		if (i + 1 < m.strikes.size() && in.t < ShownAt(m, i + 1, foe).x)
 		{
 			const float gap = ShownAt(m, i + 1, foe).x - span.y;
-			s = Blend(Cut(rest, m, k, 1.08f, in, static_cast<int>(i)), Cut(rest, m, m.strikes[i + 1], -0.12f, in, static_cast<int>(i) + 1), Smooth(0.f, 1.f, (in.t - span.y) / std::max(gap, 0.01f)));
+			s = Blend(Cut(rest, m, k, std::min(1.08f, Through(i)), in, static_cast<int>(i)), Cut(rest, m, m.strikes[i + 1], Whirls(m, m.strikes[i + 1]) ? std::max(-0.12f, Through(i + 1)) : -0.12f, in, static_cast<int>(i) + 1), Smooth(0.f, 1.f, (in.t - span.y) / std::max(gap, 0.01f)));
 			return;
 		}
 	}
@@ -754,11 +757,20 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 	// An open hand hangs with its thumb to the front and its palm to the body.
 	const auto Open = [&](Joint hand, bool left) { Frame3& h = J(hand); h.m.y = left ? h.m.x : h.m.x * -1.f; h.m.x = Cross(h.m.y, h.m.z); };
 	const auto Rein = [&](int i) { const float w = Len(s.rein[i]); if (w > 0.01f) { Mat3& m = J(i ? Joint::HandR : Joint::HandL).m; Mat3 g = m; Grasp(g, s.rein[i], i == 0); m = Toward(m, g, std::min(w, 1.f)); } };
+	// How a hand lies on what it holds can change over from one pose to the next, and where the shaft runs along the arm it turns right round. It takes a moment for that.
+	const auto Ease = [&](int i)
+	{
+		Mat3& m = J(i ? Joint::HandR : Joint::HandL).m; Mat3& last = wrists[i];
+		const Mat3 was = chest.m * last; const float turn = std::acos(Clamp((Dot(was.x, m.x) + Dot(was.y, m.y) + Dot(was.z, m.z) - 1.f) * 0.5f, -1.f, 1.f)) / kDeg;
+		if (!fresh && turn > wristMost) { m = Toward(was, m, wristMost / turn); }
+		last = {chest.m.Inv(m.x), chest.m.Inv(m.y), chest.m.Inv(m.z)};
+	};
 	Open(Joint::HandR, false);
 	if (!bow)
 	{
 		if (held != Gear::None && !Shieldy(held)) { Fist(Joint::HandR, grip.x, false); }
 		else { Rein(1); }
+		Ease(1);
 		J(Joint::Grip) = {grip, J(Joint::HandR).Apply(palm) - grip.x * (s.slide * (1.f - s.lefty))};
 	}
 	Vec3 left = chest.pos + s.hand[0];
@@ -772,8 +784,31 @@ void Animator::Solve(const Stance& s, const FigureDef& d)
 	Open(Joint::HandL, true);
 	if (std::fabs(s.join) > 12.f || s.lefty > 0.5f) { Fist(Joint::HandL, grip.x, true); }
 	else if (!bow) { Rein(0); }
+	if (!bow) { Ease(0); }
 	if (s.lefty > 0.f && !bow) { J(Joint::Grip).pos = Mix(J(Joint::Grip).pos, J(Joint::HandL).Apply(palm) - grip.x * s.slide, s.lefty); }
-	if (bow) { Fist(Joint::HandL, grip.y, true); J(Joint::Grip) = {grip, J(Joint::HandL).Apply(palm)}; J(Joint::GripL) = {Hold(J(Joint::Grip).pos - J(Joint::HandR).Apply(palm), {0.f, 1.f, 0.f}), J(Joint::HandR).Apply(palm)}; }
+	if (bow)
+	{
+		Fist(Joint::HandL, grip.y, true); J(Joint::Grip) = {grip, J(Joint::HandL).Apply(palm)};
+		if (s.nock > 0.f)
+		{
+			// The string is pulled straight back from the mark, so the hand with the bow comes onto the line of the one that pulls. What the arm cannot reach, the bow makes up for by turning to the fingers.
+			const auto Pull = [&] { return J(Joint::Grip).Apply({0.f, 0.f, 1.8f}) - J(Joint::HandR).Apply({-3.f, 0.f, -9.f}); };
+			Vec3 to = left;
+			for (int pass = 0; pass < 2; ++pass)
+			{
+				const Vec3 pull = Pull(), off = (pull - grip.x * Dot(pull, grip.x)) * s.nock;
+				to = to - off;
+				Limb(shoulderL, to, p.upper, p.fore, Pole(-1.f, s.elbowL), Joint::ArmL, Joint::ForeL, Joint::HandL, {}, false);
+				Open(Joint::HandL, true);
+				Fist(Joint::HandL, grip.y, true); J(Joint::Grip) = {grip, J(Joint::HandL).Apply(palm)};
+			}
+			const Mat3 square = Hold(Norm(Mix(grip.x, Norm(Pull(), grip.x), s.nock), grip.x), grip.y);
+			Fist(Joint::HandL, square.y, true); J(Joint::Grip) = {square, J(Joint::HandL).Apply(palm)};
+		}
+		Ease(0); Ease(1);
+		J(Joint::Grip).pos = J(Joint::HandL).Apply(palm);
+		J(Joint::GripL) = {Hold(J(Joint::Grip).pos - J(Joint::HandR).Apply(palm), {0.f, 1.f, 0.f}), J(Joint::HandR).Apply(palm)};
+	}
 	else
 	{
 		const Mat3 g2 = d.off == Gear::TowerShield || d.off == Gear::Ledger ? Hold(s.blade2, {0.f, 1.f, 0.f}) : Hold(s.blade2, d.off == Gear::FrostShield || d.off == Gear::CoralBuckler ? Vec3(0.f, 0.f, 1.f) : Vec3(-s.edge.x, s.edge.y, -s.edge.z) * -1.f);
@@ -1106,7 +1141,7 @@ void Animator::Tick(float dt, const PoseInput& in, const IWorldProbe* probe)
 	if (d.beast) { Beast(in, d); fresh = false; return; }
 
 	float rate = 12.f;
-	elbowMost = 1100.f * dt;
+	elbowMost = 1100.f * dt; wristMost = 3200.f * dt;
 	Stance want = Want(in, d, rate);
 	if (look == Look::Husk || look == Look::Shade) { want.hand[0].x += 12.f; want.chest.x -= look == Look::Husk ? 14.f : 0.f; want.lift += look == Look::Shade ? 10.f + 4.f * std::sin(clock * 1.7f) : 0.f; }
 	if (in.act == Act::Guard && look == Look::Bulwark) { want.hip.z -= 6.f; }

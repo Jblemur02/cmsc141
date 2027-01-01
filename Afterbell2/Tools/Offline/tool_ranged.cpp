@@ -39,7 +39,8 @@ int main(int argc, char** argv)
 		F(f, GetFigure(b->look).scale);
 		std::vector<MeshPart> parts;
 		const auto Put = [&](const KitMesh& k, const Frame3& at, float s) { for (const MeshPart& p : k.parts) { MeshPart q = p; for (Vec3& v : q.pos) { v = back.Apply(at.Apply(v * s) - feet); } for (Vec3& v : q.nrm) { v = back.Apply(at.m.Apply(v)); } parts.push_back(std::move(q)); } };
-		if (b->main != Gear::None) { Put(GetGear(b->main), b->anim.World(Joint::Grip), b->anim.scale); }
+		if (b->bent) { KitMesh k; k.parts = cast.stave.parts; Put(k, cast.stave.at, cast.stave.scale); }
+		else if (b->main != Gear::None) { Put(GetGear(b->main), b->anim.World(Joint::Grip), b->anim.scale); }
 		if (b->off != Gear::None) { Put(GetGear(b->off), b->anim.World(Joint::GripL), b->anim.scale); }
 		for (const Model& m : cast.models) { if (m.gear && Dist(m.pos, feet) < 420.f) { Put(GetGear(static_cast<Gear>(m.mesh)), {Mat3::From(m.rot), m.pos}, m.scale.x); } }
 		if (!b->steed) { for (const Ribbon& s : b->rein) { for (size_t i = 0; i + 1 < s.p.size(); ++i) { Builder t; t.Tube(Mat::Ivory, s.p[i], s.p[i + 1], 0.28f, 0.28f, 5, false, false); KitMesh k; k.parts = t.parts; Put(k, {}, 1.f); } } }

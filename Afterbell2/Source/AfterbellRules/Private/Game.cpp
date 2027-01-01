@@ -623,7 +623,8 @@ void Game::MoveFoes(float dt)
 		f.warped = false;
 		if (f.act == Act::Dead || f.kind == Foe::Dummy || f.kind == Foe::Singer) { continue; }
 		const bool lifted = f.act == Act::Lifted || f.act == Act::Suspended;
-		const Vec3 step = (f.vel + f.push) * s;
+		const bool comes = duel.ComesDown(f);
+		const Vec3 step = (comes ? Norm(Flat(h.pos - f.pos)) * GetFoe(f.kind).speed + f.push : f.vel + f.push) * s;
 		const float r = std::min(f.radius, 70.f) * 0.8f, tall = std::min(f.height, 260.f) - 60.f;
 		Vec3 p = f.pos;
 		const auto Try = [&](const Vec3& d) { const Vec3 q = p + d; if (Len2D(d) < 0.001f || probe->Free(q + Vec3(0.f, 0.f, 50.f), r, tall)) { p = q; return true; } return false; };
@@ -634,7 +635,7 @@ void Game::MoveFoes(float dt)
 			if (Len(o) > duel.boss.radius * 0.96f) { const Vec3 in = duel.boss.centre + Norm(o) * (duel.boss.radius * 0.96f); p.x = in.x; p.y = in.y; }
 		}
 		const float g = probe->Ground(p + Vec3(0.f, 0.f, 75.f), 6000.f);
-		if (g < -1e8f || (g < f.pos.z - 220.f && !lifted && Len(f.push) < 260.f)) { p.x = f.pos.x; p.y = f.pos.y; }  // no walking off roofs
+		if (g < -1e8f || (g < f.pos.z - 220.f && !lifted && Len(f.push) < 260.f && !(comes && g > h.pos.z - 250.f && g > WaterLevel(p)))) { p.x = f.pos.x; p.y = f.pos.y; }  // no walking off roofs
 		const float floor = probe->Ground(p + Vec3(0.f, 0.f, 75.f), 6000.f);
 		p.z += step.z;
 		if (!lifted && floor > -1e8f) { p.z = p.z > floor + 4.f ? std::max(floor, p.z - 1100.f * s) : floor; }
@@ -1658,5 +1659,6 @@ void Game::Tick(float dt, const Pad& pad)
 	li.hasHold = stride.hasHold; li.hold = stride.ledge; li.target = duel.Find(lock.id);
 	Frame(pad, li);
 	lens.Tick(dt, li, *probe, view);
+	SeePast(dt);
 }
 } // namespace ab

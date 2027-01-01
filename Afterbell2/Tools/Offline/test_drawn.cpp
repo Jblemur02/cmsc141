@@ -169,11 +169,13 @@ void Strings()
 		CHECKM(full < rest - 18.f, "%s: the string does not follow her fingers", GetWeapon(w).name);
 		CHECK(Dist(r.Ren().rein[0].p[1], r.At(Joint::HandR)) < 14.f && r.Of(Gear::Arrow, 200.f));
 		r.Fire(w);
-		CHECKM(std::fabs(Depth() - rest) < 1.f, "%s: the string stays back", GetWeapon(w).name);
 		// The arrow that flies is the arrow that was on the string.
 		const Shot* s = nullptr; for (const Shot& q : r.d.shots) { if (q.hero) { s = &q; } }
 		CHECK(s != nullptr);
 		if (s) { bool shown = false; for (const Model& m : r.cast.models) { shown |= m.gear && m.mesh == static_cast<int>(Gear::Arrow) && Dist(m.pos, s->pos) < 90.f; } CHECKM(shown, "%s: nothing in the air", GetWeapon(w).name); }
+		// The limbs throw the string forward, and it trembles for a moment before it stands still.
+		r.For(0.35f);
+		CHECKM(std::fabs(Depth() - rest) < 1.f, "%s: the string stays back", GetWeapon(w).name);
 	}
 	// A longbow pulls further than a shortbow, and that can be seen.
 	const auto Reach = [](Weapon w) { Stage r; r.Place(); r.Own(w); r.Aim(w); return Dist(r.At(Joint::HandL), r.At(Joint::HandR)); };

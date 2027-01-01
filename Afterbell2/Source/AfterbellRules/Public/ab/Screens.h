@@ -70,15 +70,21 @@ public:
 	static constexpr float kMaxZoom = 14.f;
 	/** The page about one element, on the Spirit tab. */
 	void ShowElement(Element e) { Open(Page::Arts); pick = 10 + static_cast<int>(e); focus = 300 + static_cast<int>(e); }
+	/** Where the name of a guardian stood in the last frame, and where he stood himself, for tests. Empty when there was none. */
+	/** How strongly the blow of this foe was announced at the edge in the last frame, 0..1. */
+	float Warned(int foe) const { for (const Comer& s : hints) { if (s.foe == foe) { return s.show; } } return 0.f; }
+	struct Plate { float x0 = 0.f, y0 = 0.f, x1 = 0.f, y1 = 0.f; } plate, giant;
 	/** Presses a focusable item by its label, for tests. */
 	bool Press(std::string_view label) { force = std::string(label); return true; }
 	const std::vector<std::string>& Labels() const { return labels; }
 	int Focus() const { return focus; }
 
 private:
+	struct Comer { int foe; float show; bool red; };
+	std::vector<Comer> hints;
 	struct Item { int id; float x, y, w, h; bool grabX; };
 	struct Toast { std::string a, b; float t = 0.f; Ink c; };
-	struct Card { std::string a, b; float t = 0.f; bool big = false; };
+	struct Card { std::string a, b; float t = 0.f; bool big = false; int side = 0; float slip = 0.f; };
 	struct Asked { std::string title, text, yes; std::function<void()> act; };
 
 	void Fresh() { focus = -1; items.clear(); prev.clear(); scroll = 0; typing = false; capture = -1; settle = 2; }
@@ -99,6 +105,8 @@ private:
 
 	void Hud(float dt, Game& g);
 	void Feed(float dt, Game& g);
+	/** The name of a guardian when his fight begins: beside him and never on him. False when this card is about something else. ScreensTitle.cpp */
+	bool Nameplate(const Game& g, Card& c, float a);
 	void Compass(const Game& g);
 	void Emblem(int element, float x, float y, float r, const Ink& c);
 	void Horse(float x, float y, float r, const Ink& c);
@@ -119,6 +127,8 @@ private:
 	void Traces(const Game& g);
 	void Sneak(const Game& g);
 	void Bars(const Game& g);
+	/** Whoever is about to strike from outside the picture, as a mark on the side he is on. ScreensTitle.cpp */
+	void Warn(const Game& g, float dt);
 	void Captions(const Game& g);        // this and the next in ScreensRoad.cpp
 	void Barter(const Game& g);
 	/** Where the merchant's card begins, or the right edge. Words in the middle keep out of it. */
