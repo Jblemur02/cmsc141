@@ -270,7 +270,8 @@ void Kept(const Json& was, const Json& now, const std::string& what, const std::
 	{
 		const bool point = where == "safe" || where.find("pos") != std::string::npos, row = where == "arts" || where == "used" || where == "slots" || where == "worn" || where.rfind("gear", 0) == 0;
 		if (point) { return; }
-		if (row) { for (size_t i = 0; i < was.Items().size(); ++i) { CHECKM(i < now.Items().size() && was.Items()[i].S() == now.Items()[i].S() && was.Items()[i].I() == now.Items()[i].I(), "%s: %s %zu", what.c_str(), where.c_str(), i); } return; }
+		// What he had earned before there were eight more sets is handed to him now, and he puts it on where he wore nothing.
+		if (row) { for (size_t i = 0; i < was.Items().size(); ++i) { if (where == "worn" && was.Items()[i].S().empty()) { continue; } CHECKM(i < now.Items().size() && was.Items()[i].S() == now.Items()[i].S() && was.Items()[i].I() == now.Items()[i].I(), "%s: %s %zu", what.c_str(), where.c_str(), i); } return; }
 		if (where == "pins") { CHECK(now.Items().size() == was.Items().size()); return; }
 		std::multiset<std::string> have; for (const Json& i : now.Items()) { have.insert(i.S()); }
 		for (const Json& i : was.Items()) { CHECKM(have.count(i.S()) > 0, "%s: %s has lost %s", what.c_str(), where.c_str(), i.S().c_str()); }
