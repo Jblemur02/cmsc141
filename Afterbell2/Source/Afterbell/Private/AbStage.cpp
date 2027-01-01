@@ -611,8 +611,9 @@ void AAbStage::Late(float DeltaSeconds)
 
 float AAbStage::Volume(bool bMusic) const { const ab::Prefs& P = Host->Core().Prefs; return P.Get(ab::Opt::Master) * P.Get(bMusic ? ab::Opt::Music : ab::Opt::Effects); }
 
-void AAbStage::Play(const ab::Heard& Heard, const FVector& At)
+void AAbStage::Play(const ab::Heard& What, const FVector& At)
 {
+	const ab::Heard Heard = ab::Vary(What);
 	USoundWave* Wave = Book && Book->Sounds.IsValidIndex(Heard.sound) ? Book->Sounds[Heard.sound].Get() : nullptr;
 	const float Loud = Heard.volume * Volume(false);
 	if (!Wave || Loud < 0.005f) { return; }

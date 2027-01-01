@@ -29,6 +29,8 @@ AFTERBELLRULES_API Heard Hear(const StepEvent& e);
 AFTERBELLRULES_API Heard Hoofbeat(Mount who, Stuff on, float speed, float force = 1.f);
 /** One step of somebody on foot. `on` is what lies under the boot, when it is known, and `level` how flat that is (1 is a floor, less is a roof). */
 AFTERBELLRULES_API Heard Footfall(Region r, uint32_t floorTags, float speed, bool wet, Stuff on = Stuff::Count, float level = 1.f);
+/** The same thing heard as it is played this time: another take of it than the last ones, a shade higher or lower. What has only one take comes back as it was. */
+AFTERBELLRULES_API Heard Vary(const Heard& h);
 /** Which loops should be playing. */
 struct Score { int ambience = -1, music = -1; float ambienceVolume = 1.f, musicVolume = 1.f; };
 AFTERBELLRULES_API Score ScoreFor(Region r, bool title, bool bossFight, bool danger, float height);

@@ -30,7 +30,7 @@ def ready(args):
     def note(program, key, velocity, length, seconds):
         # 12 kHz and up is hiss on a single plucked note.
         return kit.lp(BAND.play([(0.0, length, key, velocity, program, 0.0)], seconds).mean(axis=1), 12000)
-    recipes.NOTES = note
+    recipes.NOTES = recipes.blows.NOTE = note
 
 
 def write(path, x):

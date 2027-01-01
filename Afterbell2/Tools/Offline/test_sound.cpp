@@ -130,6 +130,28 @@ int main(int argc, char** argv)
 			CHECK(On(Region::Crownreach, Stuff::Wood, 0, false, 1.f) == "wood"); CHECK(On(Region::CedarVale, Stuff::Soft, 0, false, 1.f) == "leaf"); CHECK(On(Region::Crownreach, Stuff::Soft, 0, false, 1.f) == "grass");
 			CHECK(On(Region::Crownreach, Stuff::Stone, 0, true, 1.f) == "water"); CHECK(On(Region::Crownreach, Stuff::Stone, ST_Wire, false, 1.f) == "wire");
 		}
+		// A combo never plays the same swing twice in a row, and every take has its turn. What has one take is left alone.
+		{
+			const auto Takes = [](const char* id, size_t count)
+			{
+				const Heard plain{FindSound(id), 0.8f, 1.1f, true};
+				CHECKM(plain.sound >= 0, "%s is missing", id);
+				std::set<int> all; std::vector<int> run;
+				for (int k = 0; k < 300; ++k)
+				{
+					const Heard h = Vary(plain);
+					all.insert(h.sound); run.push_back(h.sound);
+					CHECK(h.flat && h.pitch > 1.1f * 0.965f && h.pitch < 1.1f * 1.035f && h.volume > 0.8f * 0.9f && h.volume < 0.8f * 1.05f);
+				}
+				CHECKM(all.size() == count, "%s has %zu takes", id, all.size());
+				for (size_t k = 1; k < run.size(); ++k) { for (size_t j = 1; j <= std::min<size_t>(count / 2, 4) && j <= k; ++j) { CHECKM(run[k] != run[k - j], "%s comes back after %zu", id, j); } }
+			};
+			Takes("swing_light", 8); Takes("swing_heavy", 8); Takes("swing_huge", 6); Takes("parry", 6); Takes("block", 5); Takes("hurt", 5); Takes("dodge_roll", 4); Takes("hit_steel", 3); Takes("glint", 2); Takes("gasp", 3);
+			const Heard one{FindSound("phase"), 0.7f, 0.9f, true}, same = Vary(one);
+			CHECK(same.sound == one.sound && same.volume == one.volume && same.pitch == one.pitch); CHECK(Vary(Heard()).sound < 0);
+			// What the great blows, the kills out of the dark, the arrows, the arts and the camps ask for.
+			for (const char* id : {"great_sword_in", "great_gun_in", "great_thud", "guard_break_great", "glint_cross", "last_fall", "saddle_up", "skill_run", "call_lightning", "body_wall", "ice_shatter", "mix_overload", "awake_breath", "cask_blast", "art_sun", "gasp_ear", "slay_giant", "camp_horn", "bow_full", "arrow_whistle", "oar", "observe_place", "cross_fall"}) { CHECKM(FindSound(id) >= 0, "%s is missing", id); }
+		}
 		// The three eastern lands of the second shore have air, music and ground that no other land uses, and a new tune is not an old one at another speed.
 		std::set<int> used;
 		for (const Region r : {Region::OrchardOfNames, Region::MirrorCoast, Region::StillwaterReach})
