@@ -71,9 +71,11 @@ def layer(m, l, k0=1.0):
     if who == "note":                    # a recorded instrument: n is (programme, key, strength, seconds)
         x = NOTE(n[0], n[1], n[2], n[3], n[3] + 1.0)
     elif who == "foot":                  # a step of somebody who really walked there
-        x = rec("feet_" + n[0])
+        x = rec(n[0] if "_" in n[0] else "feet_" + n[0])
         a = (n[1] * int(0.7 * R)) % len(x)
         x = x[a:a + int(0.7 * R)]
+    elif who == "whole":                 # a recording that belongs to something else, from its start
+        x = rec(n)
     else:
         x = piece(who, n)
     x = speed(x, k * k0)
