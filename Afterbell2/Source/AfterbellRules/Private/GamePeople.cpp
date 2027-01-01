@@ -178,7 +178,7 @@ void Game::People(float dt)
 				}
 				if (f.roofed) { f.mood = Folk::Mood::Shelter; f.t = 0.f; f.goal = f.roof; }
 			}
-			else if (Riding() && !beast && speed > 120.f && near < 420.f + speed * 0.7f && (f.mood == Folk::Mood::Stroll || f.mood == Folk::Mood::Back || f.mood == Folk::Mood::Shelter))
+			else if ((Riding() || onArm >= 0) && !beast && speed > 120.f && near < 420.f + speed * 0.7f && (f.mood == Folk::Mood::Stroll || f.mood == Folk::Mood::Back || f.mood == Folk::Mood::Shelter))
 			{
 				const Vec3 off = Flat(f.pos - me), r = YawRight(DirYaw(ahead));
 				const float side = Dot(off, r);
@@ -208,7 +208,7 @@ void Game::People(float dt)
 			break;
 		case Folk::Mood::Part:
 			Tread(f.pos, f.yaw, vel, f.goal, 330.f, 700.f, 26.f, dt);
-			if (f.t > 1.2f && (!Riding() || near > 900.f || Dot(Flat(f.pos - me), ahead) < -250.f)) { f.mood = Folk::Mood::Back; f.t = 0.f; }
+			if (f.t > 1.2f && ((!Riding() && onArm < 0) || near > 900.f || Dot(Flat(f.pos - me), ahead) < -250.f)) { f.mood = Folk::Mood::Back; f.t = 0.f; }
 			break;
 		case Folk::Mood::Back:
 			Tread(f.pos, f.yaw, vel, round, 210.f, 300.f, 26.f, dt);

@@ -8,6 +8,7 @@
 #include "ab/Roads.h"
 #include "ab/Sky.h"
 #include "ab/Stride.h"
+#include "ab/Wards.h"
 #include "ab/World.h"
 #include <map>
 #include <set>
@@ -34,7 +35,8 @@ struct Pad
 enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open, Hail, Loot, Study, Greet,
 	Lift, Place, Decide, Sit,                // a thing for both hands, where it belongs, one side of a choice, and waiting
 	Touch,                                   // a lamp of a trial
-	Arm };                                   // the weapon of an outpost, out of its rack
+	Arm,                                     // the weapon of an outpost, out of its rack
+	Ward };                                  // something for somebody he looks after. `thing` is the Ability it takes
 struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
 
 enum class Phase : uint8_t { Title, Intro, Play, Dead };
@@ -478,6 +480,26 @@ public:
 	std::vector<Vec3> glims;             // lanterns carried in the dark
 	std::vector<Hearsay> hearsay;        // what people said, for the map
 	float quiet = 0.f;                   // seconds before anybody hostile may turn up again
+
+	// Whoever Ren answers for. GameWards.cpp and GameRescue.cpp.
+	std::vector<Ward> wards;
+	std::vector<Trek> treks;             // those on their way to a safe place
+	int onArm = -1, helping = -1;        // the group of the one on his arm, and the id of the one he helps up
+	float blastIn = 99.f, heldT = 0.f;   // seconds until the wind strikes, and after a brace that held
+	const Ward* WardOf(int id) const;
+	const Ally* AllyOf(int id) const;
+	std::string WardName(int id) const;
+	/** The word over his head, and whether it is good news. */
+	std::string WardSign(const Ward& w, WardTone& tone) const;
+	/** Seconds since he fell, or less than nothing while he stands. By the id of an Ally, and by the person of a quest. */
+	float Lies(int id) const;
+	float LiesThing(int thing) const;
+	bool Limps(int party) const;
+	bool Scouts(const Party& p) const;
+	bool Hung(const Traffic::Haven& h) const;
+	/** How many have found their way to a light, up to three. */
+	int Guests(const Traffic::Haven& h) const;
+	std::vector<Refuge> Refuges() const;
 	int barter = -1;                     // the group she is dealing with
 	std::vector<Bargain> Offers() const { return barter < 0 ? std::vector<Bargain>() : Offers(StallOf(barter)); }
 	bool Deal(int offer) { return barter >= 0 && Deal(StallOf(barter), offer); }
@@ -678,6 +700,38 @@ private:
 	std::vector<Vec3> trail;             // where a fleeing foe has run
 	float trailT = 0.f, trailStep = 0.f, ridden = 0.f;
 	int blocks = 0, castHits = 0;        // what has been counted of Duel's own
+
+	void Wards(float dt, const Pad& pad);
+	void Squalls(float dt, const Pad& pad);
+	void Hide(Ward& w, Ally& a, float dt);
+	void Dodge(Ward& w, Ally& a, float dt);
+	void Nudge(const Ward& w, Ally& a, const Vec3& dir, float far);
+	bool FindCover(const Vec3& from, std::vector<Vec3>& way) const;
+	bool InView(const Vec3& p) const;
+	bool InLane(const Fighter& f, const Ally& a) const;
+	bool Fallen(int id, float dt);
+	bool Steady(int id) const;
+	bool Kept(int id) const;
+	bool WardPrompt();
+	void WardUse();
+	Trek& SetOut(int party, const Vec3& from);
+	void Limp(size_t i, float dt);
+	void Freed(size_t i);
+	void Reached(size_t i, const Refuge& r);
+	void Forsake(size_t i, const char* what, const char* why);
+	void Again(Trek& t, const Passer& him);
+	void Strays();
+	void Lend(StrideInput& si) const;
+	bool Crowded(const Vec3& p) const;
+	std::string Directions();
+	void ToldOf(std::vector<Vec3>& eyes) const;
+	void HavenPrompt(float& best);
+	void HavenUse(int i);
+	void Gathered(Region r);
+	void HavenGlow();
+	int offered = -1, cleanSeen = 0;     // whom the prompt is about, and the clean finishers that were counted
+	float shoutT = 0.f, letGo = 0.f, squallT = 5.f, braceT = 9.f, buffet = 0.f;
+	bool guards = false;
 
 	void Travellers(float dt, const Pad& pad);
 	void DealRoads(bool fresh);

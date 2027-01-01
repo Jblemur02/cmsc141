@@ -7,7 +7,7 @@ namespace ab
 namespace
 {
 // Shares of the keys from kRoadKey on. Each group on the road has room for eight people.
-constexpr int kKeeper = 10000, kUnder = 20000, kPulls = 50000, kLoad = 150000, kFlame = 200000, kClue = 340000;
+constexpr int kKeeper = 10000, kUnder = 20000, kPulls = 50000, kLoad = 150000, kFlame = 200000, kClue = 340000, kHook = 341000;
 } // namespace
 
 /** A horse that is not hers, from the same stock as the caravan horse Flint. Returns it as it stands this frame, so that somebody can sit on it. */
@@ -71,10 +71,34 @@ void Cast::Strangers(float dt, const Game& g)
 		const float turn = Wrap180(DirYaw(me - q.pos) - q.yaw), near = Dist2D(q.pos, me);
 		b.pose.talking = q.party >= 0 && g.barter == q.party && key < kRoadKey + kKeeper && near < 400.f;
 		b.pose.look = near < 800.f && std::fabs(turn) < 110.f ? Clamp(turn, -65.f, 65.f) : 0.f;
+		b.pose.act = Act::Free;
+		if (const float lies = q.party >= 0 && key < kRoadKey + kKeeper ? g.Lies(kParties + q.party) : -1.f; lies >= 0.f) { b.pose.act = Act::Dead; b.pose.t = lies; b.pose.low = false; b.pose.look = 0.f; }
 		if (light) { Torch(b); }
 	};
 	for (const Passer& q : g.passers) { Walk(q, kRoadKey + (q.party % 1200) * 8 + q.man % 8, q.light && dark); }
 	for (size_t i = 0; i < g.keepers.size(); ++i) { Walk(g.keepers[i], kRoadKey + kKeeper + g.keepers[i].party % 9000, true); }
+
+	// The hooks beside the roads: a post with an arm, a box at its foot, and when a light hangs there, those who have come to it.
+	for (size_t i = 0; i < g.roads.havens.size(); ++i)
+	{
+		const Traffic::Haven& h = g.roads.havens[i];
+		if (Dist2D(h.pos, me) > reach * 1.6f) { continue; }
+		const int key = kHook + static_cast<int>(i) * 8, guests = g.Guests(h);
+		const bool lit = g.Hung(h);
+		const Vec3 arm = YawDir(h.yaw);
+		Model_(key, Piece::BeamPole, h.pos, {88.f, h.yaw, 0.f}, {0.95f, 0.8f, 0.8f});
+		Model_(key + 1, Piece::BeamPole, h.pos + Vec3(0.f, 0.f, 236.f) - arm * 12.f, {0.f, h.yaw, 0.f}, {0.24f, 0.5f, 0.5f});
+		Model_(key + (lit ? 2 : 3), lit ? Piece::LampLit : Piece::Rope, h.pos + arm * 62.f + Vec3(0.f, 0.f, lit ? 150.f : 190.f), {0.f, h.yaw, 0.f}, lit ? Vec3(0.55f, 0.55f, 0.55f) : Vec3(0.05f, 0.5f, 0.5f));
+		const bool open = g.prog.facts.count(h.id + "-box") > 0;
+		Model_(key + (open ? 4 : 5), open ? Piece::ChestOpen : Piece::Chest, h.box, {0.f, h.yaw, 0.f}, {0.7f, 0.7f, 0.7f});
+		if (lit) { lights.push_back(h.pos + arm * 62.f + Vec3(0.f, 0.f, 205.f)); }
+		for (int k = 0; lit && k < guests; ++k)
+		{
+			Passer q; q.party = -1; q.look = (static_cast<int>(i) + k * 2) % 6; q.pos = h.pos + YawDir(h.yaw + 110.f + 50.f * static_cast<float>(k)) * 150.f; q.yaw = DirYaw(h.pos - q.pos); q.mood = k == 1 ? Passer::Mood::Stand : Passer::Mood::Cower;
+			const float z = g.probe->Ground(q.pos + Vec3(0.f, 0.f, 110.f), 300.f); if (z > -1e8f) { q.pos.z = z; }
+			Walk(q, kRoadKey + kKeeper + 9000 + static_cast<int>(i) * 4 + k, false);
+		}
+	}
 
 	for (const Cart& c : g.carts)
 	{

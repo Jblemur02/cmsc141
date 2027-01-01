@@ -118,6 +118,7 @@ private:
 	void Stirrup(const Game& g);
 	void Traces(const Game& g);
 	void Sneak(const Game& g);
+	void Wards(const Game& g);           // ScreensWards.cpp
 	void Bars(const Game& g);
 	void Captions(const Game& g);        // this and the next in ScreensRoad.cpp
 	void Barter(const Game& g);

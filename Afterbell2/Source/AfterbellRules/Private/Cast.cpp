@@ -95,7 +95,7 @@ void Cast::Tick(float dt, const Game& g)
 	{
 		Body& b = Take(kHeroKey, Look::Ren);
 		b.pose = PoseOf(g.duel.hero, g.stride);
-		b.pose.horse = under; b.pose.loaded = g.load >= 0; b.pose.bears = !g.quests.hands.empty();
+		b.pose.horse = under; b.pose.loaded = g.load >= 0; b.pose.bears = !g.quests.hands.empty(); b.pose.low = b.pose.low || g.helping >= 0;
 		b.main = b.pose.main; b.off = b.pose.off; b.awake = g.duel.hero.awake;
 		b.halo = g.duel.hero.Awake(Weapon::TollGlaive);
 		const Wardrobe& k = g.prog.wardrobe;
@@ -188,6 +188,8 @@ void Cast::Tick(float dt, const Game& g)
 		b.pose.talking = g.prompt.thing == c.second && g.prompt.verb == Verb::Talk;
 		if (b.pose.talking && !moves) { b.pose.yaw += Clamp(turn, -60.f, 60.f); }
 		b.pose.look = c.first < 700.f && std::fabs(turn) < 110.f ? Clamp(turn, -65.f, 65.f) : 0.f;
+		b.pose.act = Act::Free;
+		if (const float lies = g.LiesThing(c.second); lies >= 0.f) { b.pose.act = Act::Dead; b.pose.t = lies; b.pose.vel = {}; b.pose.look = 0.f; }
 		b.veil = t.kind == ThingKind::LostSpirit || t.look == 23 ? Veil::Pale : Veil::None;
 		b.shadow = b.veil == Veil::None;
 		b.fade = b.veil == Veil::Pale ? 0.7f : 1.f;

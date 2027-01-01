@@ -8,7 +8,7 @@ namespace ab
 {
 namespace
 {
-constexpr int kEscort = 5000, kDefend = -20;     // names of allies and of the foes in the waves, out of the way of every encounter
+constexpr int kDefend = -20;                     // the foes in the waves, out of the way of every encounter
 constexpr float kArm = 230.f;                    // how near his hands reach
 constexpr float kWalkPace = 225.f, kFleePace = 430.f;
 int IndexOf(const QuestLog& q, const QuestDef& d) { return static_cast<int>(&d - q.defs.data()); }
@@ -98,6 +98,7 @@ bool Game::WorkEscort(const QuestDef& d, const QuestStep& s, float dt)
 	for (Ally& a : duel.allies) { if (a.id == id) { self = &a; } }
 	if (!self) { duel.allies.push_back({id, at, work.hp, true}); self = &duel.allies.back(); }
 	work.hp = self->hp;
+	if (self->hp <= 0.f && Fallen(id, dt)) { work.vel[0] = {}; return false; }
 	// The nearest one who means harm. Whoever lies in wait on this road is after him as much as after Ren.
 	const Fighter* near_ = nullptr;
 	for (Fighter& f : duel.foes)
@@ -108,6 +109,7 @@ bool Game::WorkEscort(const QuestDef& d, const QuestStep& s, float dt)
 		if (ambush && r < 1300.f && !f.aware) { duel.Rouse(f); }
 		if (f.aware && r < 1600.f && (!near_ || r < Dist(near_->pos, at))) { near_ = &f; }
 	}
+	if (Steady(id)) { near_ = nullptr; }
 	Vec3 to;
 	float pace = 0.f;
 	if (near_)
@@ -127,6 +129,7 @@ bool Game::WorkEscort(const QuestDef& d, const QuestStep& s, float dt)
 		// He goes when the road is quiet and Ren is with him, and not faster than Ren can follow.
 		if (gap < 1700.f && work.t > 0.8f) { to = Flat(s.way[static_cast<size_t>(std::min(save.along + 1, last))] - at); pace = kWalkPace * (gap > 1200.f ? 0.7f : 1.f); }
 	}
+	if (Kept(id)) { to = {}; pace = 0.f; }
 	const float left = Len(to), step = std::min(pace * dt, left);
 	if (near_) { work.left = 1e9f; work.stuck = 0.f; }
 	else if (pace > 0.f && work.stuck >= 0.f) { if (left < work.left - 40.f) { work.left = left; work.stuck = 0.f; } else if ((work.stuck += dt) > 5.f) { work.stuck = -3.f; } }
@@ -178,7 +181,7 @@ bool Game::WorkDefend(const QuestDef& d, const QuestStep& s, float dt)
 	if (!s.who.empty() && !self) { const Thing* t = world->FindThing(s.who); duel.allies.push_back({id, t ? t->pos : s.at, 140.f, true}); self = &duel.allies.back(); self->scent = 6000.f; }
 	work.away = gap > s.reach * 1.7f ? work.away + dt : 0.f;
 	if (work.away > 6.f) { Leave(); quests.Fail(d, "You left. They have taken what they wanted and will be back. Go there to try again."); return false; }
-	if (self && self->hp <= 0.f) { Leave(); quests.Fail(d, "They got through. Go back and hold it from that wave on."); return false; }
+	if (self && self->hp <= 0.f && !Fallen(id, dt)) { Leave(); quests.Fail(d, "They got through. Go back and hold it from that wave on."); return false; }
 	int alive = 0;
 	bool fallen = false;
 	for (Fighter& f : duel.foes)

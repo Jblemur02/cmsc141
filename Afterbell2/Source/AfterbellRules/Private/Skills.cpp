@@ -66,8 +66,43 @@ bool ParseGate(const std::string& text, SkillGate& gate)
 }
 } // namespace
 
-/** Repairs, ranged weapons and companions are built elsewhere. Their abilities start to act there. */
-bool Acts(Ability a) { return a < Ability::FieldKit; }
+/** Whether an ability does anything in the game yet. The first ninety do. Of the last thirty each has its own line, in the order of the enum, and is true from the day it is built. */
+bool Acts(Ability a)
+{
+	static constexpr bool built[] = {
+		false,                       // FieldKit
+		false,                       // OilFlask
+		false,                       // QuickSplice
+		false,                       // SpringWire
+		false,                       // DryPowder
+		false,                       // Splint
+		false,                       // MirrorPolish
+		false,                       // Counterweight
+		false,                       // Recast
+		false,                       // Masterwork
+		false,                       // SightLine
+		false,                       // Pinpoint
+		false,                       // ShallowArc
+		false,                       // ReturnFlight
+		false,                       // BellRinger
+		false,                       // CutCord
+		false,                       // VolleyStep
+		false,                       // Skyward
+		false,                       // BankShot
+		false,                       // ClearLane
+		true,                        // Rally
+		true,                        // SharedCover
+		true,                        // StayClose
+		true,                        // SecondChance
+		true,                        // DangerCall
+		true,                        // Steadfast
+		true,                        // LanternLine
+		true,                        // HoldFast
+		true,                        // Relief
+		true};                       // LastEscort
+	static_assert(sizeof(built) == static_cast<size_t>(Ability::Count) - static_cast<size_t>(Ability::FieldKit));
+	return a < Ability::FieldKit || (a < Ability::Count && built[static_cast<size_t>(a) - static_cast<size_t>(Ability::FieldKit)]);
+}
 
 int SkillGraph::Find(const std::string& id) const
 {

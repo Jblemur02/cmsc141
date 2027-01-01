@@ -522,7 +522,7 @@ void Screens::Hud(float dt, Game& g)
 	}
 	if (g.stride.gait == Gait::Cloud) { canvas.Box(w * 0.5f - 90.f, 700.f, 180.f, 6.f, kNight.Dim(0.7f)); canvas.Box(w * 0.5f - 90.f, 700.f, 180.f * Clamp01(g.stride.CloudLeft() / Tune().cloudWalkTime), 6.f, kSky); }
 
-	if (g.prompt.verb != Verb::None && !g.duel.InFight() && talk.b.empty() && g.wheel == 0)
+	if (g.prompt.verb != Verb::None && (!g.duel.InFight() || g.prompt.verb == Verb::Ward) && (talk.b.empty() || (g.duel.InFight() && g.prompt.verb == Verb::Ward)) && g.wheel == 0)
 	{
 		const float tw = canvas.Measure(g.prompt.text, 27.f, Face::Bold), kw = 58.f, x = std::min(w * 0.5f - (tw + kw + 34.f) * 0.5f, CardLeft(g) - tw - kw - 70.f), y = 770.f;
 		canvas.Box(x - 16.f, y - 10.f, tw + kw + 66.f, 56.f, kNight.Dim(0.72f));
@@ -531,6 +531,7 @@ void Screens::Hud(float dt, Game& g)
 	}
 	Reticle(g);
 	Sneak(g);
+	Wards(g);
 	Captions(g);
 	Barter(g);
 	Stirrup(g);

@@ -257,7 +257,7 @@ bool Game::Flees(const Fighter& f) const
 	if (!f.errand || !f.Alive() || f.encounter < 0) { return false; }
 	if (f.encounter < kCamps) { return f.role == Role::None; }
 	// Somebody of a camp who runs for the bell is not running away, and neither is a messenger.
-	return std::any_of(roads.errands.begin(), roads.errands.end(), [&](const Errand& e) { const Band b = roads.parties[static_cast<size_t>(e.party)].band; return e.fighter == f.id && !e.help && !GetBand(b).beasts && b != Band::Traveller; });
+	return std::any_of(roads.errands.begin(), roads.errands.end(), [&](const Errand& e) { const Band b = roads.parties[static_cast<size_t>(e.party)].band; return e.fighter == f.id && !e.help && !GetBand(b).beasts && b != Band::Traveller && b != Band::Wounded; });
 }
 
 void Game::Muster(const Encounter& e, int id)

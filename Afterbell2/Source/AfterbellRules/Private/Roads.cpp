@@ -37,7 +37,8 @@ const BandDef& GetBand(Band b)
 		{"merchant", "a merchant", "Selling along the road", 125.f, false, false, true},
 		{"caravan", "a caravan", "Going to market", 110.f, false, false, false},
 		{"traveller", "a traveler", "Going home", 120.f, false, false, false},
-		{"walkers", "farmers", "Going to the fields", 120.f, false, false, true}};
+		{"walkers", "farmers", "Going to the fields", 120.f, false, false, true},
+		{"wounded", "somebody hurt", "Looking for a safe place", 120.f, false, false, false}};
 	return defs[static_cast<int>(b)];
 }
 
@@ -249,8 +250,17 @@ void Traffic::Survey(const World& w)
 bool Traffic::WayTo(const Vec3& from, int camp, std::vector<Vec3>& out) const
 {
 	out.clear();
-	if (camp < 0 || camp >= static_cast<int>(gates.size()) || gates[static_cast<size_t>(camp)] < 0) { return false; }
-	const int a = Knot(from), b = gates[static_cast<size_t>(camp)];
+	if (camp < 0 || camp >= static_cast<int>(gates.size()) || gates[static_cast<size_t>(camp)] < 0 || !Route(from, gates[static_cast<size_t>(camp)], out)) { return false; }
+	const Outpost& o = world->outposts[static_cast<size_t>(camp)];
+	for (size_t i = 0; i < o.road.size() && i < 2; ++i) { out.push_back(o.road[i]); }
+	return out.size() > 1;
+}
+
+/** From knot to knot, the shortest way there is. */
+bool Traffic::Route(const Vec3& from, int b, std::vector<Vec3>& out) const
+{
+	const int a = Knot(from);
+	if (a < 0 || b < 0) { return false; }
 	std::vector<float> cost(knots.size(), 1e18f);
 	std::vector<int> back(knots.size(), -1);
 	using Item = std::pair<float, int>;
@@ -273,9 +283,7 @@ bool Traffic::WayTo(const Vec3& from, int camp, std::vector<Vec3>& out) const
 	if (cost[static_cast<size_t>(a)] > 1e17f) { return false; }
 	out.push_back(from);
 	for (int i = a; i >= 0; i = back[static_cast<size_t>(i)]) { if (Dist2D(out.back(), knots[static_cast<size_t>(i)]) > 60.f) { out.push_back(knots[static_cast<size_t>(i)]); } }
-	const Outpost& o = world->outposts[static_cast<size_t>(camp)];
-	for (size_t i = 0; i < o.road.size() && i < 2; ++i) { out.push_back(o.road[i]); }
-	return out.size() > 1;
+	return true;
 }
 
 int Traffic::NearestCamp(const Vec3& from, const std::set<std::string>& freed, float* gap) const
@@ -613,6 +621,7 @@ void Traffic::Plan(const World& w)
 		}
 		for (; bands < 3; ++bands) { Slot(id + "-watch-" + std::to_string(bands + 1), Band::Patrol, region, -1, -1); }
 	}
+	PlanHavens(w);
 }
 
 // ---- Tonight ----
@@ -646,6 +655,7 @@ void Traffic::Fill(Party& p, Band b, Rng& dice)
 	case Band::Merchant: Person(); if (dice.P(0.4f)) { Person(); } break;
 	case Band::Caravan: Person(); Person(); Add(Foe::Watchman); Add(Foe::Watchman); Add(Foe::Halberdier); break;
 	case Band::Traveller: Person(); Add(Foe::Hound, Role::None); Add(Foe::Hound, Role::None); if (dice.P(0.5f)) { Add(Foe::Hound, Role::None); } break;
+	case Band::Wounded: Person(); Add(Foe::Hound, Role::None); Add(Foe::Hound, Role::None); if (dice.P(0.4f)) { Add(Foe::Watchman, Role::None); } break;
 	case Band::Walkers: Person(); Person(); if (dice.P(0.5f)) { Person(); } break;
 	default: break;
 	}
@@ -698,6 +708,7 @@ void Traffic::Deal(int forNight, const std::set<std::string>& freed, const std::
 				}
 				Fill(p, b, dice);
 				p.on = on; p.turn = forNight; p.duty = Duty::Walk; p.wait = 0.f; p.trail.clear(); p.trailAt.clear(); p.told = 0u; p.hint = 0; p.shy = p.sent = false; p.held = p.spent = 0.f; p.seen = {};
+				if (b == Band::Wounded) { Waylay(p, dice); continue; }
 				const bool event = b == Band::Ambush || b == Band::Traveller || b == Band::Caravan;
 				if (!GetBand(b).beasts && b != Band::Hunter)
 				{

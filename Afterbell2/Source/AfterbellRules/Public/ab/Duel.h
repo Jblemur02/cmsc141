@@ -241,7 +241,8 @@ struct HeroInput
 };
 
 /** Somebody who stands in the way of blows. Foes go for one who is `hunted` when he is nearer than Ren. `raise` fills while Ren kneels by a fallen one. */
-struct Ally { int id = 0; Vec3 pos; float hp = 60.f; bool hunted = false; float raise = 0.f; uint64_t hitBy = 0; float scent = 1500.f; }; // scent: from how far they come for him
+struct Ally { int id = 0; Vec3 pos; float hp = 60.f; bool hunted = false; float raise = 0.f; uint64_t hitBy = 0; float scent = 1500.f; // scent: from how far they come for him
+	float soft = 1.f, full = 0.f; bool limps = false; };          // the share of a blow that reaches him, his health when he is well, and whether he came wounded
 
 struct Hero
 {
@@ -397,6 +398,8 @@ public:
 	std::vector<Later> later;
 	std::vector<Prop> props;
 	std::vector<Ally> allies;
+	int cleanEnds = 0;               // finishers that ended an unbroken chain, counted for Rally
+	float steadfast = 0.f, steadRest = 0.f;   // seconds in which a block beside somebody hurt costs half, and until it may again
 	std::vector<Event> events;
 	std::vector<Stuck> lodged;       // arrows, bolts and blades that can be pulled out again
 	BossFight boss;
@@ -632,6 +635,7 @@ private:
 	// Rider, in SkillsRider.cpp.
 	bool CatchFlank(const Strike& s, const Vec3& from, const Fighter* by, Shot* shot);
 	/** What a blow on the guard costs her, after her armor, her weapon and the saddle. */
+	float BesideHurt();              // Steadfast: the share of the guard that a block costs here
 	float GuardCost(float guard, bool shot) const { return hero.shield > 0.f ? 0.f : guard * (1.f - Perk(PerkKind::FirmGuard)) * (shot && Two(ArmorSet::PrismMail) ? 0.4f : 1.f) / (saddled ? Mul(Stat::MountedGuard) : 1.f); }
 	bool PastShield() const { return hero.act == Act::Attack && hero.mv && std::string_view(hero.mv->id) == "stirrup_cut"; }
 	void HurtHero(const Strike& s, const Vec3& from, Fighter* by, Shot* shot);
