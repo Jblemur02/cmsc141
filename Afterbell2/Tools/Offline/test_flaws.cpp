@@ -275,6 +275,28 @@ void Roof()
 	std::printf("  a watchman %.1f m above him is down after %.1f s, by %.0f cm a frame at most\n", (up.z - r.g.stride.pos.z) / kM, down, most);
 	CHECK(up.z > r.g.stride.pos.z + 300.f && down > 2.f && down < 6.f && most < 40.f);
 }
+/** Neither the rain nor the night leaves a whole town on the far shore with one sentence between them. */
+void Towns()
+{
+	Rig r; r.g.NewGame(); r.g.SkipIntro(); r.g.view = {}; r.Run(0.2f);
+	QuestLog& q = r.g.quests;
+	for (int k = kShoreRegions; k < kRegions; ++k)
+	{
+		struct Air { const char* name; float hour, rain; };
+		for (const Air& a : {Air{"a dry noon", 12.f, 0.f}, Air{"rain at noon", 12.f, 1.f}, Air{"a dry dusk", 19.f, 0.f}, Air{"a dry night", 23.f, 0.f}, Air{"rain at night", 23.f, 1.f}})
+		{
+			int folk = 0; std::set<std::string> lines;
+			for (const Thing& t : r.world.things)
+			{
+				if (t.kind != ThingKind::Resident || t.region != static_cast<Region>(k) || t.camp >= 0 || t.look >= 20 || t.id.find("-folk-") == std::string::npos || folk >= 8) { continue; }
+				++folk; q.hour = a.hour; q.rain = a.rain;
+				lines.insert(q.Speech(t));
+			}
+			if (std::getenv("AB_SAY")) { std::printf("  %s, %s: %d people, %zu sentences\n", GetRegion(static_cast<Region>(k)).name, a.name, folk, lines.size()); }
+			CHECKM(folk >= 6 && lines.size() >= 3, "%s, %s: %d people, %zu sentences", GetRegion(static_cast<Region>(k)).name, a.name, folk, lines.size());
+		}
+	}
+}
 /** 9. The sparring goes on when a foe falls off the roof. */
 void Partner()
 {
@@ -294,7 +316,7 @@ void Partner()
 }
 } // namespace
 
-// parts: bows saddle names thin sleep far partner roof
+// parts: bows saddle names thin sleep far partner roof towns
 int main(int n, char** v)
 {
 	const std::string part = n > 1 ? v[1] : "";
@@ -307,5 +329,6 @@ int main(int n, char** v)
 	if (On("far")) { Far(); }
 	if (On("partner")) { Partner(); }
 	if (On("roof")) { Roof(); }
+	if (On("towns")) { Towns(); }
 	return Done("flaws");
 }

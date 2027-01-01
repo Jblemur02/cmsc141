@@ -67,8 +67,11 @@ std::string QuestLog::Speech(const Thing& t)
 	if (!first) { return {}; }
 	// The hour and the weather are only half of what there is to say.
 	// After the ferry the same goes for what he decided before it: people talk about that, and about the other thing as well.
-	const auto Passing = [](const std::string& when)
+	// A whole town never has one sentence only: "rain !done:two-crews" passes there just as "rain" does.
+	const bool town = first->who[0] == '@';
+	const auto Passing = [town](const std::string& when)
 	{
+		if (town) { for (const char* word : {"night", "dusk", "rain"}) { if ((" " + when + " ").find(std::string(" ") + word + " ") != std::string::npos) { return true; } } }
 		return when == "night" || when == "dusk" || when == "rain" || when == "tide" || when == "!tide" ||
 			(when.find("chose:") != std::string::npos && (when.find("ending:keep") != std::string::npos || when.find("ending:take") != std::string::npos));
 	};
