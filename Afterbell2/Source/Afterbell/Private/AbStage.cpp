@@ -532,7 +532,7 @@ void AAbStage::Tick(float DeltaSeconds)
 		C.Fx.Tick(Step, C.Game, C.Troupe);
 		Cues();
 	}
-	else if (C.Game.phase != ab::Phase::Title) { C.Troupe.Redress(C.Game); }
+	else if (C.Game.phase != ab::Phase::Title) { C.Troupe.Redress(C.Game, FMath::Min(DeltaSeconds, 0.05f)); }
 	// The world slows while an element is being picked.
 	const float Rate = Host->Holding() ? 1.f : C.Game.TimeScale();
 	if (!FMath::IsNearlyEqual(GetWorldSettings()->TimeDilation, Rate, 0.001f)) { UGameplayStatics::SetGlobalTimeDilation(this, Rate); }

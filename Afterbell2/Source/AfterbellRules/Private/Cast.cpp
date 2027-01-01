@@ -78,9 +78,15 @@ const HorseRig* Cast::Animal(float dt, const Game& g, const Steed& s, int key)
 	return ridden ? b.steed.get() : nullptr;
 }
 
-void Cast::Redress(const Game& g)
+void Cast::Redress(const Game& g, float dt)
 {
-	for (const std::unique_ptr<Body>& b : bodies) { if (b->key == kHeroKey) { b->Clothe(g.prog.wardrobe); } }
+	for (const std::unique_ptr<Body>& b : bodies)
+	{
+		if (b->key != kHeroKey) { continue; }
+		b->Clothe(g.prog.wardrobe);
+		// What hangs from it hangs at once, and stirs a little while he looks at himself. He stands, however fast he was.
+		if (dt > 0.f) { PoseInput still = b->pose; still.vel = {}; b->cloth.Tick(dt, b->dress, b->fitting, b->anim, still); }
+	}
 }
 
 void Cast::Tick(float dt, const Game& g)

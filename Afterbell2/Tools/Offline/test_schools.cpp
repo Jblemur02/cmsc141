@@ -200,6 +200,15 @@ void Boxes()
 /** Everything that hangs: it belongs to a surface of its piece, hangs where it should, and stays out of him in any pose. */
 void Cloth()
 {
+	// In the mirror of the gear page, where nothing else moves, a scarf hangs as soon as it is put on.
+	{
+		Rig r; r.g.NewGame(); r.g.SkipIntro(); r.Run(0.3f); Cast c; r.g.prog.wardrobe = Wardrobe(); c.Tick(1.f / 60.f, r.g); const Body* him = c.Find(Cast::kHeroKey); CHECK(him && him->cloth.hung.empty());
+		r.g.prog.wardrobe.Grant(ArmorSet::Sumikage, GearSlot::Head); r.g.prog.wardrobe.Wear(ArmorSet::Sumikage, GearSlot::Head); c.Redress(r.g, 1.f / 60.f);
+		CHECK(him && !him->cloth.hung.empty()); if (!him || him->cloth.hung.empty()) { return; }
+		const Vec3 was = him->cloth.hung[0].p.back(); for (int i = 0; i < 40; ++i) { c.Redress(r.g, 1.f / 60.f); } const float went = Dist(was, him->cloth.hung[0].p.back());
+		CHECKM(went > 0.3f && went < 150.f, "the end of the scarf went %.1f cm", went);
+		r.g.prog.wardrobe.worn[0] = -1; c.Redress(r.g, 1.f / 60.f); CHECK(him->cloth.hung.empty());
+	}
 	std::set<int> moving; SkinBody ren = worn::Ren(); CutRen(ren); const ArmorForge forge(ren);
 	for (const DrapeDef& d : Drapes())
 	{
