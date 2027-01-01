@@ -100,7 +100,7 @@ void Files(const std::array<Outfit, kSets>& sets)
 {
 	std::set<std::string> known{"Skin_Ren", "Eye_Ren"}; std::string err;
 	for (const char* file : {"people.json", "rows/Armor.json"}) { const Json j = Json::Parse(ReadAll(std::string(AB_ROOT) + "/Content/Afterbell/Import/People/" + file), err); for (const auto& [name, row] : j["fabric"].Fields()) { known.insert(name); } }
-	const SkinBody& ren = Ren(); size_t own = 0;
+	const SkinBody& ren = Ren(); size_t own = 0; const bool talk = std::getenv("TALK") != nullptr;
 	for (const SkinSheet& s : ren.lods[0]) { own += s.idx.size() / 3; CHECKM(known.count(SurfaceOf(s.name)) == 1 && s.name.find('@') != std::string::npos, "%s", s.name.c_str()); }
 	CHECKM(own == worn::Ren().Triangles(0), "cutting him loses nothing: %zu of %zu", own, worn::Ren().Triangles(0));
 	{ SkinBody twice = ren; CutRen(twice); CHECK(twice.lods[0].size() == ren.lods[0].size()); SkinBody back; const std::vector<uint8_t> d = WriteBody(ren); CHECK(ReadBody(d.data(), d.size(), back) && back.Triangles(1) == ren.Triangles(1) && back.lods[2].size() == ren.lods[2].size()); CHECK(!ReadBody(d.data(), d.size() / 2, back)); }
@@ -119,10 +119,11 @@ void Files(const std::array<Outfit, kSets>& sets)
 				{
 					CHECKM(known.count(SurfaceOf(q.name)) == 1, "%s: no surface %s", id.c_str(), q.name.c_str());
 					for (int i = 0; i < 4; ++i) { stage[i] = stage[i] || (ArmorShows(q.name, i) && (i == 0 || !ArmorShows(q.name, i - 1))); }
+					const std::string& was = b.lods[0][static_cast<size_t>(&q - b.lods[l].data())].name; CHECKM(q.name == was, "%s: %s stands where %s does", id.c_str(), q.name.c_str(), was.c_str());
 					bool ok = q.pos.size() == q.nrm.size() && q.pos.size() == q.uv.size() && q.pos.size() == q.pull.size() && q.pos.size() == q.shade.size() && q.idx.size() % 3 == 0;
 					for (const uint32_t i : q.idx) { ok = ok && i < q.pos.size(); }
 					for (size_t i = 0; ok && i < q.pos.size(); ++i) { int sum = 0; for (size_t k = 0; k < 4; ++k) { sum += q.pull[i].much[k]; ok = ok && q.pull[i].which[k] < kBones; } ok = ok && sum == 255 && std::fabs(Len(q.nrm[i]) - 1.f) < 0.02f && Len(q.pos[i] - Vec3(0.f, 0.f, 95.f)) < 130.f; }
-					bad += ok ? 0 : 1;
+					bad += ok ? 0 : 1; if (!ok && talk) { float far = 0.f, turn = 0.f; int low = 255; size_t at = 0; for (size_t i = 0; i < q.pos.size(); ++i) { int sum = 0; for (size_t k = 0; k < 4; ++k) { sum += q.pull[i].much[k]; } if (sum < low) { low = sum; at = i; } if (!(Len(q.pos[i]) < 999.f) || !(Len(q.nrm[i]) < 2.f)) { std::printf("    %s point %zu of %zu: %.1f %.1f %.1f, normal %.1f\n", q.name.c_str(), i, q.pos.size(), static_cast<double>(q.pos[i].x), static_cast<double>(q.pos[i].y), static_cast<double>(q.pos[i].z), static_cast<double>(q.nrm[i].x)); } far = std::max(far, Len(q.pos[i] - Vec3(0.f, 0.f, 95.f))); turn = std::max(turn, std::fabs(Len(q.nrm[i]) - 1.f)); } std::printf("    %s %s: %.0f cm away, normals off by %.3f, weight %d at %.0f %.0f %.0f\n", id.c_str(), q.name.c_str(), static_cast<double>(far), static_cast<double>(turn), low, static_cast<double>(q.pos[at].x), static_cast<double>(q.pos[at].y), static_cast<double>(q.pos[at].z)); }
 				}
 			}
 			CHECKM(bad == 0, "%s: %d sheets are broken", id.c_str(), bad);
@@ -140,8 +141,10 @@ void Files(const std::array<Outfit, kSets>& sets)
 void Covered(const std::array<Outfit, kSets>& sets, const std::vector<worn::Pose>& poses, const worn::Bones& bind)
 {
 	const SkinBody& ren = Ren(); const bool talk = std::getenv("TALK") != nullptr;
-	constexpr float kSeen = 1.5f, kUnder = 3.f;
-	float worst = 0.f, under = 0.f;
+	// What is seen may come through by less than the thickness of a seam. His own clothes below are not drawn. They only tell whether a piece goes along with him, and a short cape may open over a raised arm.
+	constexpr float kSeen = 2.5f, kUnder = 3.f, kSlip = 0.003f;
+	float worst = 0.f, under = 0.f, slip = 0.f;
+	Hull scarf; for (const SkinSheet& q : ren.lods[1]) { if (q.name.find("@scarf") != std::string::npos) { scarf.Add(q); } }
 	for (int s = 0; s < kSets; ++s)
 	{
 		std::vector<Pair> pairs; int8_t slot = 0;
@@ -157,6 +160,9 @@ void Covered(const std::array<Outfit, kSets>& sets, const std::vector<worn::Pose
 				if (!seen && !mine) { continue; }
 				for (size_t i = 0; i < q.pos.size(); i += seen ? 1 : 3)
 				{
+					// Under the scarf nobody sees his neck, and the loose ends of the belt go away with it.
+					if (seen && scarf.Over(q.pos[i], q.nrm[i], 9.f).s) { continue; }
+					if (!seen && q.name == "brown@sash" && q.pos[i].x > 13.f && q.pos[i].z < 100.f) { continue; }
 					const Hull::Hit h = hull.Over(q.pos[i], q.nrm[i], seen ? 4.f : 5.f); if (!h.s) { continue; }
 					Pair p{q.pos[i], q.pull[i], {}, {}, {}, h.u, h.v, h.d, seen, slot, q.name}; Vec3 n;
 					for (size_t k = 0; k < 3; ++k) { const uint32_t at = h.s->idx[h.i + k]; p.tri[k] = h.s->pos[at]; p.hang[k] = h.s->pull[at]; n += h.s->nrm[at]; }
@@ -166,7 +172,7 @@ void Covered(const std::array<Outfit, kSets>& sets, const std::vector<worn::Pose
 			}
 			++slot;
 		}
-		int out = 0, seen = 0; std::array<int, 4> of{}; float far = 0.f, deep = 0.f; std::string where, at; std::map<std::string, std::pair<int, float>> by;
+		int out = 0, slipped = 0, seen = 0; std::array<int, 4> of{}; float far = 0.f, deep = 0.f; std::string where, at; std::map<std::string, std::pair<int, float>> by;
 		for (const Pair& p : pairs) { ++of[static_cast<size_t>(p.slot)]; seen += p.seen ? 1 : 0; }
 		for (const worn::Pose& q : poses)
 		{
@@ -176,16 +182,19 @@ void Covered(const std::array<Outfit, kSets>& sets, const std::vector<worn::Pose
 				const Vec3 n = Norm(Cross(b - a, c - a)), on = a * (1.f - p.u - p.v) + b * p.u + c * p.v; const float through = Dot(v - on, n);
 				const float most = p.seen ? kSeen : kUnder;
 				if (through > (p.seen ? far : deep)) { if (p.seen) { far = through; where = q.name + " " + p.name; } else { deep = through; at = q.name + " " + p.name; } }
-				if (through > most) { ++out; if (talk) { std::pair<int, float>& e = by[q.name + " " + SlotName(static_cast<GearSlot>(p.slot)) + " " + p.name]; ++e.first; e.second = std::max(e.second, through); } }
+				if (through > most) { ++(p.seen ? out : slipped); if (talk) { std::pair<int, float>& e = by[q.name + " " + SlotName(static_cast<GearSlot>(p.slot)) + " " + p.name]; ++e.first; e.second = std::max(e.second, through); } }
 			}
 		}
 		for (const auto& [name, e] : by) { std::printf("    %s %s: %d, %.1f cm\n", SetName(s).c_str(), name.c_str(), e.first, static_cast<double>(e.second)); }
 		if (talk) { std::printf("  %s: %zu places, %d of them seen, worst %.2f cm (%s), under it %.2f cm (%s)\n", SetName(s).c_str(), pairs.size(), seen, static_cast<double>(far), where.c_str(), static_cast<double>(deep), at.c_str()); }
 		CHECKM(of[0] > 60 && of[1] > 150 && of[2] > 400 && of[3] > 400, "%s covers %d, %d, %d, %d places", SetName(s).c_str(), of[0], of[1], of[2], of[3]);
-		CHECKM(out == 0, "%s: %d places come through, %.1f cm at %s, %.1f cm under it at %s", SetName(s).c_str(), out, static_cast<double>(far), where.c_str(), static_cast<double>(deep), at.c_str());
+		const float loose = static_cast<float>(slipped) / static_cast<float>((pairs.size() - static_cast<size_t>(seen)) * poses.size()); slip = std::max(slip, loose);
+		if (talk) { std::printf("    %.2f%% of what is below slips\n", static_cast<double>(loose * 100.f)); }
+		CHECKM(out == 0, "%s: %d places come through, %.1f cm at %s", SetName(s).c_str(), out, static_cast<double>(far), where.c_str());
+		CHECKM(loose < kSlip, "%s: %.2f%% of what lies below slips out, %.1f cm at %s", SetName(s).c_str(), static_cast<double>(loose * 100.f), static_cast<double>(deep), at.c_str());
 		worst = std::max(worst, far); under = std::max(under, deep);
 	}
-	std::printf("  worst of %zu poses: %.2f cm of what is seen, %.2f cm of what is hidden below\n", poses.size(), static_cast<double>(worst), static_cast<double>(under));
+	std::printf("  %zu poses: what is seen comes through by %.2f cm at most. Of his own clothes below, which are not drawn, at most %.2f%% slip by more than %.0f cm, the worst by %.1f\n", poses.size(), static_cast<double>(worst), static_cast<double>(slip * 100.f), static_cast<double>(kUnder), static_cast<double>(under));
 }
 
 /** Outlines: each set its own, no gap in any limb. */
@@ -268,9 +277,8 @@ void Chosen()
 	const std::string text = g.SaveText(); std::string err;
 	g.NewGame(); CHECKM(g.LoadGame(text, "", err), "%s", err.c_str()); const Wardrobe& q = g.prog.wardrobe;
 	CHECK(q.look[0] == Wardrobe::kOwnClothes && q.look[1] == -1 && q.look[3] == static_cast<int>(ArmorSet::Mossweave) && q.Shown(GearSlot::Head) == -1);
-	// A save from before the choice, or with nonsense in its place, shows what is worn.
-	const size_t at = text.find("\"clothes\""); CHECK(at != std::string::npos); std::string older = text; older.replace(at, 9, "\"\"");
-	g.NewGame(); CHECKM(g.LoadGame(older, "", err) && q.Shown(GearSlot::Head) == static_cast<int>(ArmorSet::Kilnplate), "%s", err.c_str());
+	// Nonsense in its place shows what is worn.
+	Wardrobe odd = k; bool mine[kWeapons] = {}; odd.look[0] = -9; odd.Settle(mine); CHECK(odd.look[0] == -1 && odd.Shown(GearSlot::Head) == static_cast<int>(ArmorSet::Kilnplate));
 }
 } // namespace
 

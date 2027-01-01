@@ -1,6 +1,7 @@
 // Bodies as data: reading, writing, and where Ren's own clothes give way to what he wears.
 #include "ab/Armor.h"
 #include "Tailor.h"
+#include <algorithm>
 #include <cstring>
 
 namespace ab
@@ -25,6 +26,25 @@ Under PlaceOf(const std::string& cloth, const Vec3& at, int bone)
 	if (cloth.compare(0, 4, "Eye_") == 0) { return Under::Face; }
 	if (arm) { return Under::Wrist; }
 	return cloth == "ink" && at.z < 110.3f && bone != 1 ? Under::Sash : Under::Top;
+}
+/** Gives every level of detail the same sheets in the same order, because the engine counts surfaces by their place. Where a level has nothing for a sheet, it gets a speck inside him. */
+void Align(SkinBody& b)
+{
+	std::vector<std::string> names;
+	for (const std::vector<SkinSheet>& lod : b.lods) { for (const SkinSheet& s : lod) { if (std::find(names.begin(), names.end(), s.name) == names.end()) { names.push_back(s.name); } } }
+	for (std::vector<SkinSheet>& lod : b.lods)
+	{
+		std::vector<SkinSheet> now;
+		for (const std::string& n : names)
+		{
+			const auto at = std::find_if(lod.begin(), lod.end(), [&n](const SkinSheet& s) { return s.name == n && !s.idx.empty(); });
+			if (at != lod.end()) { now.push_back(std::move(*at)); continue; }
+			SkinSheet speck; speck.name = n; Pull hip; hip.much[0] = 255;
+			for (const Vec3& p : {Vec3(0.f, 0.f, 104.f), Vec3(0.1f, 0.f, 104.f), Vec3(0.f, 0.1f, 104.f)}) { speck.pos.push_back(p); speck.nrm.push_back({0.f, 0.f, 1.f}); speck.uv.push_back({p.x, p.y}); speck.shade.push_back(128); speck.pull.push_back(hip); }
+			speck.idx = {0, 1, 2}; now.push_back(std::move(speck));
+		}
+		lod = std::move(now);
+	}
 }
 } // namespace
 
@@ -145,6 +165,7 @@ void CutRen(SkinBody& ren)
 			}
 		}
 	}
+	Align(ren);
 }
 
 // --- What the tools measure -----------------------------------------------------------------------------------------
@@ -245,6 +266,7 @@ SkinBody ArmorForge::Make(ArmorSet s, GearSlot g) const
 		switch (GetSet(s).weight) { case Weight::Light: SewLight(t, s, g); break; case Weight::Medium: SewMedium(t, s, g); break; default: SewHeavy(t, s, g); break; }
 		b.lods.push_back(std::move(t.sheets));
 	}
+	Align(b);
 	return b;
 }
 } // namespace ab
