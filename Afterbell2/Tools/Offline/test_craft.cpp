@@ -227,6 +227,16 @@ static void Weigh(Hands& r)
 			Cast cast; cast.Tick(1.f / 60.f, r.g); int packs = 0; for (const Model& o : cast.models) { packs += o.mesh == static_cast<int>(Piece::Sacks) && Dist2D(o.pos, r.C(p).pos) < 5.f ? 1 : 0; } CHECK(packs == 1);
 		}
 	}
+	// A gust from the Crown of Dust does the same without the skill.
+	for (int n = 0; n < 6; ++n)
+	{
+		const size_t p = r.Of(CraftKind::Plate, n);
+		r.Fresh(); r.Hold(Weapon::CrownOfDust);
+		CHECK(r.Beside(r.C(p).pos, r.C(p).yaw, 260.f, 340.f) && !r.g.CraftDone(p));
+		Pad heavy; heavy.heavy = heavy.heavyHeld = true; r.Step(heavy); heavy.heavy = false; r.For(0.45f, heavy); r.For(2.f);
+		CHECKM(r.g.CraftDone(p), "%s does not answer to the Crown of Dust", r.C(p).mark.c_str());
+		r.For(3.f); CHECK(r.g.marks.works[static_cast<size_t>(r.S(p).gate)] >= 1.f);
+	}
 }
 
 /** Masterwork: an edge on a trophy that is not mastered. */
