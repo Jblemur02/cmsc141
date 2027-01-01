@@ -219,7 +219,8 @@ void Cloth()
 				for (size_t i = n; i < h.p.size(); ++i)
 				{
 					const Vec3& q = h.p[i]; sound = sound && std::isfinite(q.x + q.y + q.z); far_ = std::max(far_, Dist(q, h.p[i % n]) / h.def->length); sway = std::max(sway, Len2D(q - h.p[i % n]) / h.def->length);
-					for (const Drape::Bar& bar : bars) { const Vec3 o = bar.b - bar.a; const Vec3 on = bar.a + o * Clamp01(Dot(q - bar.a, o) / std::max(Dot(o, o), 1e-3f)); deep = std::max(deep, bar.r - Dist(q, on)); }
+					// Where a raised thigh covers the very seam it hangs from, it can only be as deep as that seam.
+					for (const Drape::Bar& bar : bars) { const auto In = [&bar](const Vec3& v) { const Vec3 o = bar.b - bar.a; return bar.r - Dist(v, bar.a + o * Clamp01(Dot(v - bar.a, o) / std::max(Dot(o, o), 1e-3f))); }; deep = std::max(deep, In(q) - std::max(0.f, In(h.p[i % n]))); }
 				}
 			} } };
 		for (int i = 0; i < 420; ++i) { Pad p; p.move = i < 60 ? Vec3() : i < 240 ? Vec3(0.f, 1.f, 0.f) : Vec3(0.f, -1.f, 0.f); p.sprint = i > 120; p.dodge = i == 200 || i == 300; p.roll = i == 260; p.jump = i == 340; p.light = i == 380; Look(p); }
