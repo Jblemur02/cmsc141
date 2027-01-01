@@ -144,7 +144,7 @@ void Travellers(World& w)
 	static const Case at[] = {
 		{-1237.f, 180.f, {-1258.f, 119.f, 4.f}, "Osk, healer", "Bring me whoever lies along the salt road. I have the needles, but I am too old to carry anyone."},
 		{984.f, 569.f, {1054.f, 518.f, -144.f}, "Brid, healer", "Rope burns, mostly. And falls. If you find one who can still stand with a splint, walk slowly."},
-		{1373.f, -374.f, {1433.f, -301.f, -44.f}, "Tove, healer", "The cold does half my work for me. It keeps them from bleeding until somebody comes."},
+		{1373.f, -374.f, {1433.f, -301.f, -44.f}, "Yrsa, healer", "The cold does half my work for me. It keeps them from bleeding until somebody comes."},
 		{338.f, 3320.f, {333.f, 3414.f, 173.f}, "Sedge, healer", "Wet feet kill more people here than eels do. Sit down if you are bleeding, and talk if you are not."},
 		{-986.f, 2925.f, {-978.f, 2980.f, -168.f}, "Amar, healer", "There is shade here, and clean water. That is most of medicine."},
 		{1127.f, 2990.f, {1178.f, 3055.f, -38.f}, "Plum, healer", "I set bones and I graft branches. It is the same knot."},
