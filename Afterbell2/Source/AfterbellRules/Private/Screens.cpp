@@ -115,8 +115,10 @@ bool Screens::Button(int id, float x, float y, float bw, float h, std::string_vi
 	// A long label and a long note share the row. With large text both give way until they fit beside each other.
 	if (!side.empty()) { s *= Clamp((bw - 54.f) / std::max(1.f, canvas.Measure(label, s, Face::Bold) + canvas.Measure(side, s * 0.86f)), 0.6f, 1.f); }
 	const float ty = y + (h - s * canvas.textScale * 1.2f) * 0.5f;
-	canvas.Text(x + 22.f, ty, s, label, dead ? kFaint : kPaper, Align::Left, on || lit ? Face::Bold : Face::Body);
-	if (!side.empty()) { canvas.Text(x + bw - 18.f, ty + s * 0.08f, s * 0.86f, side, dead ? kFaint : kDim, Align::Right); }
+	// What cannot be pressed is faint, but not where he is: on the bright row nobody could read it.
+	const Ink faint = lit ? kDim : kFaint;
+	canvas.Text(x + 22.f, ty, s, label, dead ? faint : kPaper, Align::Left, on || lit ? Face::Bold : Face::Body);
+	if (!side.empty()) { canvas.Text(x + bw - 18.f, ty + s * 0.08f, s * 0.86f, side, dead ? faint : kDim, Align::Right); }
 	if (go) { Sound(dead ? "ui_back" : "ui_ok"); }
 	return go && !dead;
 }

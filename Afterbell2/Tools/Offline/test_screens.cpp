@@ -194,6 +194,39 @@ static void StoryPages(Desk& d)
 			g.choosing = true; for (const bool read : {false, true}) { if (read) { g.prog.notes.insert("note-manifest"); } s.Home(Page::Choice); d.Idle(); Look("the offer"); CHECK(d.Shows("Rika") == read); } g.prog.notes.erase("note-manifest"); g.choosing = false;
 		}
 	}
+	// What is sold out is still readable where the cursor stands on it.
+	{
+		static Desk shop; Game& o = shop.r.g; o.NewGame(); o.SkipIntro(); shop.s.Home(Page::Trophies); shop.Idle(); int lit = 0;
+		for (int i = 0; i < 40; ++i)
+		{
+			shop.Key("Down"); const std::vector<Canvas::Cmd>& all = shop.s.canvas.cmds;
+			for (size_t k = 1; k < all.size(); ++k) { if (all[k].kind != Canvas::Kind::Text || all[k - 1].kind != Canvas::Kind::Mesh || all[k - 1].v.empty() || all[k].face != Face::Bold) { continue; } const Ink strip = all[k - 1].v.back().c; if (strip.g < 0.6f || strip.r > 0.4f) { continue; } const float light = all[k].ink.r * 0.3f + all[k].ink.g * 0.6f + all[k].ink.b * 0.1f; ++lit; CHECKM(light > 0.55f, "'%s' is too dark to read on a bright row (%.2f)", all[k].text.c_str(), static_cast<double>(light)); }
+		}
+		CHECKM(lit >= 12, "%d rows were looked at", lit);
+	}
+	// The real ones: what every decision of the game asks, and every quest at every step of it in the journal.
+	int asked = 0, steps = 0;
+	for (const float a : {16.f / 9.f, 4.f / 3.f})
+	{
+		for (const float size : {0.8f, 1.f, 1.3f})
+		{
+			static Desk real; Game& o = real.r.g; Screens& p = real.s; o.NewGame(); o.SkipIntro(); o.notes.clear(); real.aspect = a; real.prefs.Set(Opt::TextScale, size);
+			const auto Look = [&](const std::string& what) { const int out = real.Outside(true), on = Clash(real, true); CHECKM(out == 0 && on == 0, "%s at aspect %.2f, text %.1f: %d outside, %d on each other", what.c_str(), static_cast<double>(a), static_cast<double>(size), out, on); };
+			for (const ChoiceDef& c : o.quests.choices) { for (int side = 0; side < 2; ++side) { o.asking = {c.id, side}; p.Home(Page::Choice); real.Idle(); Look(c.id + "=" + c.side[side].id); CHECKM(real.Shows("This cannot be taken back.") && real.Shows("Not yet"), "%s has no way back", c.id.c_str()); ++asked; } }
+			o.asking = {};
+			for (const QuestDef& q : o.quests.defs)
+			{
+				if (q.kind == QuestKind::Main || !q.part.empty()) { continue; }
+				o.prog.quests.clear(); o.prog.quests[q.id] = {}; o.prog.tracked = q.id;
+				for (size_t k = 0; k <= q.steps.size(); ++k)
+				{
+					QuestSave& at = o.prog.quests[q.id]; at.step = static_cast<int>(k); at.done = k == q.steps.size(); at.at = at.done ? std::string() : q.steps[k].id;
+					p.Home(Page::None); p.Open(Page::Journal); real.Idle(2); Look(q.id + " in the journal, step " + std::to_string(k)); ++steps;
+				}
+			}
+		}
+	}
+	CHECKM(asked >= 144 && steps > 1500, "%d decisions, %d pages of the journal", asked, steps);
 	d.aspect = 16.f / 9.f; d.prefs.Reset(); s.Home(Page::None); d.Idle();
 	// The decision opens by itself when he takes hold of one side. Each way of pressing can say no first and yes afterwards.
 	g.prog.quests["page-0"] = {}; g.prog.chosen.erase("page-water");

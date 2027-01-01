@@ -1,7 +1,7 @@
 // Every weapon that is won at a stone can be won by whoever comes along: with nothing to shoot with, and with one weapon of every style on his belt, however slow, loud or short it is. And every mark is where an
 // arrow can get to it. The mark on the stone is what he sees; a slow arrow goes up on its way there, and a lintel that is no trouble to the eye catches it.
-// parts: arcs purse spoils bows1 bows2 bows3
-#include "chapter.h"
+// parts: arcs purse spoils bare bows1 bows2 bows3
+#include "whole.h"
 #include <set>
 using namespace ab;
 
@@ -199,6 +199,29 @@ void Spoils(Chapter& r)
 	}
 	std::printf("  %d quests, %d groups gone, %d not given yet\n", n, cleared, shy); CHECK(n >= 110 && cleared >= 10 && shy >= 3);
 }
+/** Every other source of a weapon, won by somebody who has the blade he came with, no horse, no second element and not one skill. */
+void Bare(Chapter& r)
+{
+	Game& g = r.g; g.NewGame();
+	const std::vector<SourceDef> all = g.quests.sources; int won = 0;
+	for (const SourceDef& s : all)
+	{
+		// The hunter of the roads is fought in test_sources, and two smiths only come to a place that is free.
+		if (s.kind == Found::Marksman || !s.hunter.empty()) { continue; }
+		r.Fresh(r.world.FindThing("shrine-crownreach")->pos); g.prog.bells = (1u << kRegions) - 1u; g.prog.facts.insert("crossed"); g.prog.mounts = 0u;
+		const QuestDef d = *g.quests.Def(s.id);
+		for (const Outpost& o : r.world.outposts) { if (d.giver.rfind("freed-" + o.id + "-", 0) == 0) { g.prog.freed.insert(o.id); } }
+		std::string why; const bool loads = g.LoadGame(g.SaveText(), "", why); CHECKM(loads, "%s", why.c_str()); r.d.invincible = true; r.Run(0.3f);
+		CHECKM(!g.prog.Owns(s.prize) && g.prog.level == 0, "%s: he has it already", s.id.c_str());
+		if (d.giver.empty() || d.steps[0].goal == Goal::Trail) { g.quests.Start(s.id); }
+		for (int k = 0; k < 6 && !g.quests.State(s.id); ++k) { r.Touch(d.giver, Verb::Talk); r.Run(0.2f); }
+		// Whoever guards something may see him late, so he tries again.
+		for (int k = 0; k < 30 && g.quests.Active(s.id); ++k) { if (!whole::Next(r, s.id)) { r.Clear(60.f); } }
+		const bool ok = g.quests.Done(s.id);
+		CHECKM(ok && g.prog.Owns(s.prize), "%s cannot be won with bare hands", s.id.c_str()); won += ok ? 1 : 0;
+	}
+	std::printf("  %d sources won\n", won); CHECK(won >= 44);
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -208,6 +231,7 @@ int main(int argc, char** argv)
 	if (what == "all" || what == "arcs") { Arcs(r); }
 	if (what == "all" || what == "purse") { Purse(r); Beside(r); }
 	if (what == "all" || what == "spoils") { Spoils(r); }
+	if (what == "all" || what == "bare") { Bare(r); }
 	for (int k = 0; k < 3; ++k) { if (what == "all" || what == "bows" + std::to_string(k + 1)) { Bows(r, k); } }
 	return Done("fair");
 }
