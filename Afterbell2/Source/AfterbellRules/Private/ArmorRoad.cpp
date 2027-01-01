@@ -35,7 +35,7 @@ void NagaHead(Tailor& t)
 /** The coat of a wanderer: what is left of it. */
 void NagaChest(Tailor& t)
 {
-	Jacket(t, "naga_under", "naga_hakama", 0.15f); Sash(t, "naga_hakama", "naga_lace", 0.2f);
+	CloseJacket(t, "naga_under", "naga_hakama", 0.15f, 0.72f); Sash(t, "naga_hakama", "naga_lace", 0.2f);
 	const Coat c = Over(t, "naga_haori", "naga_hakama", 30.f, 97.f, 1.1f, 2.4f, 8, 0.55f, 6.0f, 0.82f); for (const float w : {0.775f, 0.815f}) { t.Trim("east_straw", c.body, w, 0.f, w, 1.f, 1.0f, 60); }
 	// The sign of his old house on the back, washed out.
 	Hoop(t, "naga_wrap", c.body, 0.28f, 0.5f, 0.35f, 7.4f, 1.1f); for (int i = 0; i < 3; ++i) { const float y = 2.9f - 2.9f * static_cast<float>(i); Inlay(t, "naga_wrap", c.body, 0.28f, 0.5f, 0.35f, 2, 18, [y](float u, float w) { const float x = 5.9f * (2.f * w - 1.f); return Vec2{x * std::sqrt(std::max(0.2f, 1.f - y * y / 50.f)), y + 0.9f * std::sin(w * 7.f) + 1.15f * (0.5f - u) * std::sin(0.15f + w * 2.85f)}; }); }
@@ -49,10 +49,10 @@ void NagaChest(Tailor& t)
 	// A rope for a belt.
 	Winding r; r.path = Level(106.5f, 101.f, 6); r.over = OverTorso | OverSash; r.cols = 60; r.rows = 7; r.lift = 1.0f; r.a0 = -34.f; r.a1 = 34.f; r.follow = OverSash | OverTorso; r.thick = 0.f; const Shell waist = ghost.Wind("ghost", r); t.Trim("east_straw", waist, 0.3f, 0.f, 0.3f, 1.f, 1.0f, 24); t.Trim("east_straw", waist, 0.85f, 0.f, 0.85f, 1.f, 1.0f, 24);
 	// Ranks: the gourd that goes everywhere with him, mail and studs on the guard, and the short sword he never sold.
-	const Vec3 hip{5.f, 22.2f, 101.f}; t.Solid(At("naga_lace", 1), {Mat3::From({0.f, 0.f, 8.f}), hip + Vec3(0.f, 0.6f, -14.f)}, Blend(Bone(0), Bone(12), 0.35f), [&](Builder& b) { b.Lathe(Mat::Bronze, {}, {{0.f, -0.2f}, {2.6f, 0.2f}, {4.3f, 2.6f}, {4.2f, 5.0f}, {2.3f, 7.4f}, {1.9f, 8.2f}, {2.7f, 9.8f}, {2.5f, 11.4f}, {1.0f, 12.6f}, {0.9f, 14.0f}, {0.f, 14.1f}}, t.lod == 0 ? 16 : 8); }); t.Horn(At("east_straw", 1), {hip + Vec3(0.f, -1.5f, 2.f), hip + Vec3(0.f, 0.2f, 0.f), hip + Vec3(0.f, 0.4f, -5.6f)}, 0.4f, 0.4f, Bone(0), 6);
+	const Vec3 hip{5.f, 22.2f, 101.f}; t.Solid(At("naga_lace", 1), {Mat3::From({0.f, 0.f, 8.f}), hip + Vec3(0.f, 0.6f, -14.f)}, Blend(Bone(0), Bone(12), 0.35f), [&](Builder& b) { b.Lathe(Mat::Bronze, {}, {{0.f, -0.2f}, {2.6f, 0.2f}, {4.3f, 2.6f}, {4.2f, 5.0f}, {2.3f, 7.4f}, {1.9f, 8.2f}, {2.7f, 9.8f}, {2.5f, 11.4f}, {1.0f, 12.6f}, {0.9f, 14.0f}, {0.f, 14.1f}}, t.lod == 0 ? 16 : 8); }); t.Horn(At("naga_lace", 1), {hip + Vec3(0.f, -1.5f, 2.f), hip + Vec3(0.f, 0.2f, 0.f), hip + Vec3(0.f, 0.4f, -5.6f)}, 0.4f, 0.4f, Bone(0), 6);
 	t.Studs(At("east_iron", 1), guard, 0.09f, 0.08f, 0.09f, 0.92f, 6, 0.8f);
-	Pauldron(t, 1, At("east_mail", 2), -0.14f, 0.40f, 100.f, 2.2f, 2.9f, 0.f, nullptr, 0.4f, 8, 24); { const Shell cap = Pauldron(t, 1, At("east_iron", 2), -0.16f, 0.16f, 66.f, 3.2f, 3.9f, 0.f, nullptr, 0.6f, 6, 16); t.Trim(At("east_gold", 2), cap, 1.f, 0.f, 1.f, 1.f, 0.4f, 20); } Crest(t, At("east_gold", 2), guard, 0.58f, 0.5f, 3.8f, 1.3f, 9);
-	const Vec3 a{17.f, -12.f, 108.f}, b{-16.f, -27.f, 92.f}, d = Norm(b - a); t.Horn(At("east_lacquer", 3), {a + d * 8.f, Mix(a, b, 0.5f) + Vec3(0.f, 0.f, -0.8f), b}, 1.5f, 1.25f, Bone(0), 10); t.Horn(At("naga_wrap", 3), {a - d * 7.f, a + d * 6.6f}, 1.25f, 1.3f, Bone(0), 10); { const Vec3 q = Norm(Cross(d, Vec3(0.f, 0.f, 1.f))); t.Solid(At("east_gold", 3), {{q, Cross(d, q), d}, a + d * 7.2f}, Bone(0), [&](Builder& k) { k.Lathe(Mat::Gold, {}, {{0.f, -0.3f}, {3.1f, -0.3f}, {3.1f, 0.3f}, {0.f, 0.3f}}, t.lod == 0 ? 16 : 8); }); }
+	Pauldron(t, 1, At("east_iron", 2), -0.14f, 0.40f, 100.f, 2.2f, 2.9f, 0.f, nullptr, 0.4f, 8, 24); { const Shell cap = Pauldron(t, 1, At("east_iron", 2), -0.16f, 0.16f, 66.f, 3.2f, 3.9f, 0.f, nullptr, 0.6f, 6, 16); t.Trim(At("east_gold", 2), cap, 1.f, 0.f, 1.f, 1.f, 0.4f, 20); } Crest(t, At("east_gold", 2), guard, 0.58f, 0.5f, 3.8f, 1.3f, 9);
+	const Vec3 a{17.f, -12.f, 108.f}, b{-16.f, -27.f, 92.f}, d = Norm(b - a); t.Horn(At("east_lacquer", 3), {a + d * 8.f, Mix(a, b, 0.5f) + Vec3(0.f, 0.f, -0.8f), b}, 1.5f, 1.25f, Bone(0), 10); t.Horn(At("east_lacquer", 3), {a - d * 7.f, a + d * 6.6f}, 1.25f, 1.3f, Bone(0), 10); { const Vec3 q = Norm(Cross(d, Vec3(0.f, 0.f, 1.f))); t.Solid(At("east_gold", 3), {{q, Cross(d, q), d}, a + d * 7.2f}, Bone(0), [&](Builder& k) { k.Lathe(Mat::Gold, {}, {{0.f, -0.3f}, {3.1f, -0.3f}, {3.1f, 0.3f}, {0.f, 0.3f}}, t.lod == 0 ? 16 : 8); }); }
 }
 void NagaArms(Tailor& t, int s)
 {
@@ -109,7 +109,7 @@ void HachiHead(Tailor& t)
 }
 void HachiChest(Tailor& t)
 {
-	Jacket(t, "hachi_robe", "hachi_cowl", 0.15f); Sash(t, "hachi_robe", "hachi_lace", 0.15f, false); Mantle(t, "hachi_cowl", 160.5f, [](float) { return 150.f; }, 0.f, 360.f, 0.8f, 1.8f, 0, 0.f, OverTorso | OverFace, 0.5f, 8, 48);
+	CloseJacket(t, "hachi_robe", "hachi_cowl", 0.15f, 0.72f); Sash(t, "hachi_robe", "hachi_lace", 0.15f, false); Mantle(t, "hachi_cowl", 160.5f, [](float) { return 150.f; }, 0.f, 360.f, 0.8f, 1.8f, 0, 0.f, OverTorso | OverFace, 0.5f, 8, 48);
 	// The cuirass in orange laces under an open robe.
 	const float top = 148.f, low = 107.f; const auto v = [=](float z) { return (top - z) / (top - low); };
 	const Shell body = Trunk(t, top, low, 0.9f, [](float u, float a, float r) { const float c = std::cos(a * kDeg); return std::max(r, 11.5f) + 1.3f * std::sin(Clamp01(u * 1.1f) * kPi) * (0.5f + 0.5f * c * c); });

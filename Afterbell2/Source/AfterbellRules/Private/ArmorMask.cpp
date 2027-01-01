@@ -51,7 +51,7 @@ void OniHead(Tailor& t)
 void Spike(Tailor& t, const std::string& bone, const std::string& ring, const Vec3& at, const Vec3& way, float length, float r, const Pull& p) { const Vec3 d = Norm(way), x = Norm(Cross(d, std::fabs(d.z) < 0.9f ? Vec3(0.f, 0.f, 1.f) : Vec3(1.f, 0.f, 0.f))); t.Horn(bone, {at - d * 0.6f, at + d * (length * 0.35f), at + d * (length * 0.7f) + Vec3(0.f, 0.f, length * 0.05f), at + d * length + Vec3(0.f, 0.f, length * 0.16f)}, r, 0.06f, p, 9); if (!ring.empty()) { Loop(t, ring, {{x, Cross(d, x), d}, at + d * 0.1f}, r + 0.1f, 0.35f, p); } }
 void OniChest(Tailor& t)
 {
-	Jacket(t, "oni_cloth", "oni_plate", 0.15f); Sash(t, "oni_cloth", "fit_hide", 0.2f, false); Mantle(t, "oni_cloth", 160.f, [](float) { return 149.f; }, 0.f, 360.f, 0.8f, 2.0f, 0, 0.f, OverTorso | OverFace, 0.5f, 8, 48);
+	CloseJacket(t, "oni_cloth", "oni_plate", 0.15f, 0.68f); Sash(t, "oni_cloth", "fit_hide", 0.2f, false); Mantle(t, "oni_cloth", 160.f, [](float) { return 149.f; }, 0.f, 360.f, 0.8f, 2.0f, 0, 0.f, OverTorso | OverFace, 0.5f, 8, 48);
 	const float top = 150.f, low = 106.f; const auto v = [=](float z) { return (top - z) / (top - low); };
 	// A barrel of four broad hoops, riveted, and ropes that hold them.
 	const Shell body = Trunk(t, top, low, 1.6f, [](float u, float a, float r) { const float c = std::cos(a * kDeg); return std::max(r, 12.f) + 3.4f * std::pow(std::max(0.f, std::sin(Clamp01(u) * kPi)), 0.8f) * (0.55f + 0.45f * c * c); });
@@ -67,14 +67,14 @@ void OniChest(Tailor& t)
 	{
 		const float e = static_cast<float>(s); const Pull sh = Bone(s < 0 ? 17 : 18);
 		// Three great plates on each shoulder, like the back of a beetle, with spikes.
-		Pauldron(t, s, "east_mail", 0.10f, 0.98f, 180.f, 0.4f, 0.5f, 0.f, nullptr, 0.3f, 8, 26);
+		Upper(t, s, "east_mail", 0.14f, 1.02f, 7.3f, 5.2f, 0.3f);
 		for (int i = 2; i >= 0; --i) { const float f = static_cast<float>(i); const Shell p = Pauldron(t, s, "oni_plate", -0.24f + 0.27f * f, 0.20f + 0.27f * f, 78.f - 4.f * f, 4.0f - 1.0f * f, 5.6f - 1.2f * f, -4.f, [](float u, float a, float r) { return r + 0.9f * std::sin(u * kPi) + 0.7f * Hump(a + 4.f, 10.f); }, 1.1f, 8, 24); t.Trim("east_iron", p, 1.f, 0.f, 1.f, 1.f, 0.55f, 28); t.Trim("oni_cord", p, 0.84f, 0.02f, 0.84f, 0.98f, 0.55f, 28, 0.2f); t.Studs("east_iron", p, 0.45f, 0.10f, 0.45f, 0.90f, 7, 0.9f);
-			if (i < 2) { for (const float h : {0.5f}) { Spike(t, "east_bone", "east_iron", p.At(0.5f, h), p.Out(0.5f, h) + Vec3(0.f, 0.f, 0.35f), 8.5f - 2.f * f, 1.7f, Blend(sh, Bone(s < 0 ? 3 : 6), 0.3f * f)); } } for (const float h : {0.24f, 0.76f}) { Spike(t, At("east_bone", 2), At("east_gold", 2), p.At(0.5f, h), p.Out(0.5f, h) + Vec3(0.f, 0.f, 0.35f), 6.5f - 1.5f * f, 1.3f, Blend(sh, Bone(s < 0 ? 3 : 6), 0.3f * f)); } t.Trim(At("east_gold", 1), p, 0.98f, 0.02f, 0.98f, 0.98f, 0.5f, 28, 0.4f); }
+			if (i < 2) { for (const float h : {0.5f}) { Spike(t, "east_bone", "east_iron", p.At(0.5f, h), p.Out(0.5f, h) + Vec3(0.f, 0.f, 0.35f), 8.5f - 2.f * f, 1.7f, Blend(sh, Bone(s < 0 ? 3 : 6), 0.3f * f)); } } for (const float h : {0.24f, 0.76f}) { Spike(t, At("east_bone", 2), At("east_bone", 2), p.At(0.5f, h), p.Out(0.5f, h) + Vec3(0.f, 0.f, 0.35f), 6.5f - 1.5f * f, 1.3f, Blend(sh, Bone(s < 0 ? 3 : 6), 0.3f * f)); } t.Trim(At("east_gold", 1), p, 0.98f, 0.02f, 0.98f, 0.98f, 0.5f, 28, 0.4f); }
 		for (int i = 0; i < 3; ++i) { const float f = static_cast<float>(i); const Shell k = Tasset(t, s, 104.f, 68.f + 2.f * f, 4.f + 59.f * f, 55.f + 60.f * f, 2.4f, 6.0f); Lacing l = kOni; Laced(t, k, 0.02f, 1.f, 0.f, 1.f, 3, l); t.Trim("east_iron", k, 1.f, 0.f, 1.f, 1.f, 0.6f, 18, 0.6f); t.Studs(At("east_gold", 1), k, 0.94f, 0.12f, 0.94f, 0.88f, 4, 0.9f); }
 		// The last rank: horns on the back, from the shoulder blades.
 		t.Horn(At("east_bone", 3), Curve3({{-12.f, e * 9.f, 143.f}, {-20.f, e * 12.f, 149.f}, {-25.f, e * 17.f, 159.f}, {-24.f, e * 21.f, 171.f}}, 14), 2.6f, 0.15f, Bone(1), 11); t.Horn(At("east_bone", 3), Curve3({{-13.5f, e * 7.f, 130.f}, {-21.f, e * 10.f, 134.f}, {-26.f, e * 14.f, 141.f}, {-26.5f, e * 17.f, 150.f}}, 12), 2.1f, 0.15f, Bone(1), 11); Loop(t, At("east_gold", 3), {Mat3::From({55.f, 0.f, 0.f}), {-14.f, e * 9.6f, 144.4f}}, 2.7f, 0.5f, Bone(1));
 	}
-	Crest(t, At("east_gold", 2), body, v(125.f), Round(0.f), 4.6f, 2.0f, 8); Crest(t, At("fit_light", 3), body, v(125.f), Round(0.f), 1.5f, 2.9f);
+	Crest(t, At("east_gold", 1), body, v(125.f), Round(0.f), 4.6f, 2.0f, 8); Crest(t, At("fit_light", 3), body, v(125.f), Round(0.f), 1.5f, 2.9f);
 }
 void OniArms(Tailor& t, int s)
 {
@@ -143,7 +143,7 @@ void Rope(Tailor& t, const std::string& rope, const Shell& on, float v, float h0
 void Shide(Tailor& t, const std::string& paper, const Vec3& at, const Vec3& out, float size, const Pull& p) { const Vec3 o = Norm(Flat(out)), side{-o.y, o.x, 0.f}; for (int i = 0; i < 4; ++i) { const float g = static_cast<float>(i), w = i % 2 ? -1.f : 1.f; const Vec3 c = at + Vec3(0.f, 0.f, -size * 0.27f * g) + side * (w * size * 0.13f) + o * (0.35f + 0.12f * g); t.Blade(paper, {c, c + Vec3(0.f, 0.f, -size * 0.17f) + o * 0.1f, c + Vec3(0.f, 0.f, -size * 0.34f)}, [size](float) { return size * 0.30f; }, o, 0.05f, p); } }
 void ShiraChest(Tailor& t)
 {
-	Jacket(t, "shira_white", "shira_red", 0.2f); Sash(t, "shira_red", "shira_rope", 0.2f, false); Mantle(t, "shira_white", 160.f, [](float) { return 150.f; }, 0.f, 360.f, 0.7f, 1.8f, 0, 0.f, OverTorso | OverFace, 0.5f, 8, 48);
+	CloseJacket(t, "shira_white", "shira_red", 0.15f, 0.70f); Sash(t, "shira_red", "shira_rope", 0.2f, false); Mantle(t, "shira_white", 160.f, [](float) { return 150.f; }, 0.f, 360.f, 0.7f, 1.8f, 0, 0.f, OverTorso | OverFace, 0.5f, 8, 48);
 	const Coat c = Over(t, "shira_white", "shira_red", 15.f, 99.f, 1.2f, 2.0f, 10, 0.45f); t.Trim("shira_red", c.yoke, 0.995f, 0.f, 0.995f, 1.f, 0.38f, 60);
 	// A red cord runs in and out of the cloth across the breast and the back, as at a shrine. On the back the sign of the fox's moon.
 	for (int side = 0; side < 2; ++side) { const float h0 = side ? 0.60f : 0.02f, h1 = side ? 0.98f : 0.40f; for (int i = 0; i < 8; ++i) { const float a = Lerp(h0, h1, (static_cast<float>(i) + 0.12f) / 8.f), b = Lerp(h0, h1, (static_cast<float>(i) + 0.62f) / 8.f); t.Trim("shira_red", c.body, 0.20f, a, 0.20f, b, 0.5f, 5, 0.35f); } }

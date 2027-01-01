@@ -335,12 +335,12 @@ inline Shell WideSleeve(Tailor& t, int s, const std::string& cloth, const char* 
 	w.at = [=](float u, float h)
 	{
 		const Vec3 go = Norm(mid(std::min(u + 0.12f, 1.f)) - mid(std::max(u - 0.12f, 0.f))), side = Norm(Vec3(1.f, 0.f, 0.f) - go * go.x + Vec3(0.f, -0.5f * e, 0.f) * Smooth(0.5f, 0.9f, u)), x = Norm(side - go * Dot(side, go)), up = Norm(Cross(go, x)) * (Cross(go, x).z < 0.f ? -1.f : 1.f);
-		const float a = 2.f * kPi * h, c = std::cos(a), q = std::sin(a), r = Lerp(8.9f, 6.6f, Smooth(0.1f, 0.55f, u)) + room + (0.3f + 2.4f * std::max(0.f, q)) * Hump(u - 0.60f, 0.14f) - (3.0f + room) * Smooth(0.16f, 0.f, u);
+		const float a = 2.f * kPi * h, c = std::cos(a), q = std::sin(a), r = Lerp(8.9f, 6.6f, Smooth(0.1f, 0.55f, u)) + room + (0.3f + 3.8f * std::max(0.f, q)) * Hump(u - 0.72f, 0.09f) - (3.0f + room) * Smooth(0.16f, 0.f, u);
 		// The lower half of each ring is pulled down by its weight.
 		const float down = Smooth(0.15f, -1.f, c) * drop * Smooth(0.25f, 1.f, u), crease = 0.55f * std::sin(h * 2.f * kPi * 6.f + u * 4.f) * Smooth(0.1f, 0.8f, u); return mid(u) + up * (c * (r + crease)) + x * (q * (r + crease) * (1.f - 0.25f * Smooth(0.f, drop + 0.1f, down))) - Vec3(0.f, 0.f, down);
 	};
 	w.out = [=](const Vec3& p) { float best = 1e9f; Vec3 at; for (int i = 0; i <= 10; ++i) { const Vec3 c = mid(static_cast<float>(i) * 0.1f); const float d = Dist(c, p); if (d < best) { best = d; at = c; } } return p - at; };
-	w.hang = [&m, s](float u, float, const Vec3& p) { return Blend(Blend(m.Near(p, OverSleeve | OverTorso, s), Bone(s < 0 ? 19 : 20), Smooth(0.38f, 0.62f, u)), Bone(s < 0 ? 4 : 7), Smooth(0.62f, 0.85f, u) * 0.85f); }; w.dark = [](float, float h) { return 0.8f + 0.2f * std::fabs(std::cos(h * kPi)); };
+	w.hang = [&m, s](float u, float, const Vec3& p) { return Blend(m.Near(p, u < 0.3f ? OverSleeve | OverTorso : OverSleeve | OverFore, s), Bone(s < 0 ? 4 : 7), Smooth(0.68f, 0.90f, u) * 0.85f); }; w.dark = [](float, float h) { return 0.8f + 0.2f * std::fabs(std::cos(h * kPi)); };
 	const Shell o = t.Skin(cloth, w); if (hem) { t.Trim(hem, o, 0.995f, 0.f, 0.995f, 1.f, 0.45f, 36); } return o;
 }
 /** The body of a coat that is open in front: over the shoulders and down to the hips. Its skirts are a matter for Drape.cpp. */

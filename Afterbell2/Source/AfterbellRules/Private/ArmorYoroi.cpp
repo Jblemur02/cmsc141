@@ -48,20 +48,20 @@ void BeniHead(Tailor& t)
 }
 void BeniChest(Tailor& t)
 {
-	Jacket(t, "beni_cloth", "beni_red", 0.2f); Sash(t, "beni_cloth", "beni_lace", 0.1f, false);
+	CloseJacket(t, "beni_cloth", "beni_red", 0.15f, 0.68f); Sash(t, "beni_cloth", "beni_lace", 0.1f, false);
 	// The collar that covers the throat where the scarf is tucked in.
 	const Shell neck = Mantle(t, "beni_cloth", 160.f, [](float) { return 149.f; }, 0.f, 360.f, 0.7f, 2.0f, 0, 0.f, OverTorso | OverFace, 0.5f, 8, 48); (void)neck;
 	const float top = 151.f, low = 106.f; const auto v = [=](float z) { return (top - z) / (top - low); };
 	const Shell body = Trunk(t, top, low, 1.5f, [](float u, float a, float r) { const float c = std::cos(a * kDeg); return std::max(r, 11.5f) + 1.9f * std::sin(Clamp01(u * 1.1f) * kPi) * (0.55f + 0.45f * c * c) + 1.4f * Smooth(0.85f, 1.f, u); });
 	// Breast and back, and under the arms all the way round.
-	Board(t, "beni_red", "east_gold", body, v(150.f), v(142.f), Round(-42.f), Round(42.f), 1.3f, 0.36f, 4, 20, 0.5f); Board(t, "east_lacquer", "east_gold", body, v(151.f), v(141.f), Round(136.f), Round(224.f), 1.2f, 0.36f, 4, 20, 0.4f);
+	Board(t, "beni_red", "east_gold", body, v(150.f), v(142.f), Round(-42.f), Round(42.f), 1.3f, 0.36f, 4, 20, 0.5f); Board(t, "east_lacquer", "east_gold", body, v(148.5f), v(139.f), Round(136.f), Round(224.f), 1.2f, 0.36f, 4, 20, 0.4f);
 	const Lacing open = Without(kBeni, false, "east_hair", nullptr), band = Without(kBeni, false, nullptr, nullptr);
 	Laced(t, body, v(141.6f), v(132.f), Round(-52.f), Round(52.f), 2, open); Laced(t, body, v(140.6f), v(132.f), Round(128.f), Round(232.f), 2, open);
 	Laced(t, body, v(132.f), v(107.f), Round(-90.f), Round(90.f), 5, band); Laced(t, body, v(132.f), v(107.f), Round(90.f), Round(270.f), 5, band);
 	for (const float z : {131.6f, 107.f}) { t.Trim("east_gold", body, v(z), Round(-90.f), v(z), Round(270.f), 0.4f, 90, 1.1f); }
 	for (const float s : {-1.f, 1.f}) { Crest(t, "east_gold", body, v(146.f), Round(s * 27.f), 2.2f, 1.9f, 8); }
 	// Shoulder straps, and the cloth between them and the sleeves.
-	const Shell yoke = Mantle(t, "beni_cloth", 157.f, [](float a) { return 147.f - 3.f * std::fabs(std::sin(a * kDeg)); }, 0.f, 360.f, 0.55f, 0.6f, 0, 0.f, OverTorso | OverSleeve, 0.5f, 8, 56); for (const float s : {-1.f, 1.f}) { const float h = s > 0.f ? 0.25f : 0.75f; Board(t, "east_lacquer", "east_gold", yoke, 0.05f, 0.92f, h - 0.055f, h + 0.055f, 0.9f, 0.3f, 4, 8); }
+	const Shell yoke = Mantle(t, "beni_cloth", 157.f, [](float a) { return 147.f - 3.f * std::fabs(std::sin(a * kDeg)); }, 0.f, 360.f, 0.55f, 0.6f, 0, 0.f, OverTorso | OverSleeve, 0.5f, 8, 56); for (const float s : {-1.f, 1.f}) { const float h = s > 0.f ? 0.25f : 0.75f; Board(t, "east_lacquer", "east_gold", yoke, 0.20f, 0.92f, h - 0.055f, h + 0.055f, 0.9f, 0.3f, 4, 8); }
 	Agemaki(t, "beni_lace", body.At(v(137.f), Round(180.f)) + Vec3(-2.6f, 0.f, 0.f), 5.6f, 0.62f, Bone(1)); Loop(t, "east_gold", {Mat3::From({90.f, 0.f, 0.f}), body.At(v(139.f), Round(180.f)) + Vec3(-2.2f, 0.f, 0.f)}, 1.9f, 0.4f, Bone(1));
 	for (const int s : {-1, 1})
 	{
@@ -71,7 +71,7 @@ void BeniChest(Tailor& t)
 		for (const float h : {0.2f, 0.5f, 0.8f}) { Crest(t, "east_gold", big, 0.065f, h, 1.25f, 1.5f); }
 		t.Horn("beni_lace", Curve3({yoke.At(0.3f, s > 0 ? 0.25f : 0.75f) + Vec3(0.f, 0.f, 1.3f), big.At(0.f, 0.5f) + Vec3(0.f, -e * 2.f, 2.2f), big.At(0.02f, 0.5f) + Vec3(0.f, e * 1.0f, 0.2f)}, 8), 0.5f, 0.5f, Bone(s < 0 ? 17 : 18), 6);
 		// The sleeve under it is mail.
-		Pauldron(t, s, "east_mail", 0.14f, 0.96f, 180.f, 0.5f, 0.5f, 0.f, nullptr, 0.3f, 8, 26);
+		Upper(t, s, "east_mail", 0.14f, 1.02f, 7.3f, 5.2f, 0.3f);
 		// Seven plates of the skirt: three for each leg, and one that hangs between them from the left.
 		for (int i = 0; i < 3; ++i) { const float f = static_cast<float>(i); const Shell k = Tasset(t, s, 107.f, 66.f + 1.5f * f, 3.f + 59.f * f, 57.f + 59.f * f, 1.9f + 0.2f * f, 5.5f); Laced(t, k, 0.02f, 1.f, 0.f, 1.f, 5, kBeni); }
 		// Ranks: crests, then a second layer of gilded boards, then a banner's worth of cords.
@@ -149,7 +149,7 @@ void TsukiHead(Tailor& t)
 }
 void TsukiChest(Tailor& t)
 {
-	Jacket(t, "tsuki_coat", "tsuki_gilt", 0.2f); Sash(t, "tsuki_coat", "tsuki_lace", 0.1f, false); Mantle(t, "tsuki_coat", 160.f, [](float) { return 149.f; }, 0.f, 360.f, 0.7f, 2.0f, 0, 0.f, OverTorso | OverFace, 0.5f, 8, 48);
+	CloseJacket(t, "tsuki_coat", "tsuki_gilt", 0.15f, 0.68f); Sash(t, "tsuki_coat", "tsuki_lace", 0.1f, false); Mantle(t, "tsuki_coat", 160.f, [](float) { return 149.f; }, 0.f, 360.f, 0.7f, 2.0f, 0, 0.f, OverTorso | OverFace, 0.5f, 8, 48);
 	const float top = 151.f, low = 106.f; const auto v = [=](float z) { return (top - z) / (top - low); };
 	const Shell body = Trunk(t, top, low, 1.0f, [](float u, float a, float r) { const float c = std::cos(a * kDeg); return std::max(r, 11.5f) + 1.9f * std::sin(Clamp01(u * 1.1f) * kPi) * (0.55f + 0.45f * c * c) + 0.5f * Hump(Wrap180(a), 9.f); });
 	// A smooth gilded breast over fine laces.
@@ -163,7 +163,7 @@ void TsukiChest(Tailor& t)
 		// Wings of stiff cloth over the shoulders.
 		const Shell wing = Pauldron(t, s, "tsuki_coat", -0.34f, 0.24f, 76.f, 3.4f, 7.4f, -6.f, [](float u, float a, float r) { return r + 0.5f * std::cos(a * kDeg * 6.f) * u; }, 0.6f, 9, 26); t.Trim("east_gold", wing, 1.f, 0.f, 1.f, 1.f, 0.48f, 28); t.Trim("east_gold", wing, 0.84f, 0.02f, 0.84f, 0.98f, 0.22f, 28, 0.1f);
 		const Shell guard = Sode(t, s, 0.02f, 0.94f, 9.0f, 11.2f, -0.5f, 1.2f); Laced(t, guard, 0.f, 1.f, 0.f, 1.f, 5, kTsuki);
-		Pauldron(t, s, "east_mail", 0.14f, 0.96f, 180.f, 0.5f, 0.5f, 0.f, nullptr, 0.3f, 8, 26);
+		Upper(t, s, "east_mail", 0.14f, 1.02f, 7.3f, 5.2f, 0.3f);
 		for (int i = 0; i < 3; ++i) { const float f = static_cast<float>(i); const Shell k = Tasset(t, s, 107.f, 69.f + 1.5f * f, 3.f + 59.f * f, 57.f + 59.f * f, 1.7f, 4.8f); Laced(t, k, 0.02f, 1.f, 0.f, 1.f, 5, kTsuki); }
 		// Ranks: crests on the wings, a layer of gilded boards, and a cloud of gold on the coat.
 		Moon(t, At("east_gold", 1), wing, 0.5f, 0.5f, 0.4f, 3.0f, 0.5f, 90.f); t.Studs(At("east_gold", 1), wing, 0.92f, 0.06f, 0.92f, 0.94f, 11, 0.55f);
