@@ -1,5 +1,6 @@
 // What stands between the camera and Ren without being in the way, and from how far each piece is still worth drawing.
 #include "ab/World.h"
+#include <array>
 
 namespace ab
 {

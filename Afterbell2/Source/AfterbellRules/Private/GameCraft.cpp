@@ -292,7 +292,7 @@ void Game::CraftWalk(float dt)
 	const Craftwork& c = world->crafts[i];
 	CraftRun::State& s = craft.works[i];
 	const auto Sits = [&](const char* why) { s.at = craft.pos; craft.walker = -1; craft.vel = {}; Say(NoteKind::Toast, "He has to sit down", why); };
-	if (Dist2D(craft.pos, stride.pos) > kLose) { Sits("Ren was too far ahead. He waits where he is."); return; }
+	if (Dist2D(craft.pos, stride.pos) > kLose) { Sits("He could not keep up. He waits where he is."); return; }
 	craft.splint -= dt;
 	if (craft.splint <= 0.f) { CraftSound("unbind", craft.pos, 0.7f); Sits("The splint has worked loose. Another one would hold again."); return; }
 	if (craft.splint < 20.f && craft.warned <= 0.f) { craft.warned = 1.f; Say(NoteKind::Hint, "The splint is working loose", "He can walk for twenty seconds more."); }
