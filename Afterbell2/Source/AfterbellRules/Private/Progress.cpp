@@ -160,6 +160,8 @@ std::string EncodeSave(const Progress& p, const SkillBook& book)
 	j.Set("shrines", Names(p.shrines)).Set("hidden", Names(p.hidden)).Set("lookouts", Names(p.lookouts)).Set("notes", Names(p.notes)).Set("buried", Names(p.buried));
 	j.Set("rescued", Names(p.rescued)).Set("trials", Names(p.trials)).Set("stops", Names(p.stops)).Set("cleared", Names(p.cleared));
 	if (!p.marks.empty()) { j.Set("marks", Names(p.marks)); }
+	if (!p.crafted.empty()) { j.Set("crafted", Names(p.crafted)); }
+	if (p.master != Weapon::Count) { j.Set("master", GetWeapon(p.master).id); }
 	Json arms = Json::Array();
 	for (int i = 0; i < kWeapons; ++i) { if (p.arms.test(static_cast<size_t>(i))) { arms.Push(GetWeapon(static_cast<Weapon>(i)).id); } }
 	j.Set("arms", arms);
@@ -239,9 +241,10 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 	p.bells = static_cast<uint32_t>(j["bells"].I()) & ((1u << kRegions) - 1u);
 	for (int r = 0; r < kRegions; ++r) { if (p.Rung(static_cast<Region>(r)) && !p.RegionBeaten(static_cast<Region>(r))) { p.bells &= ~(1u << r); } }
 	ReadNames(j["shrines"], p.shrines); ReadNames(j["hidden"], p.hidden); ReadNames(j["lookouts"], p.lookouts); ReadNames(j["notes"], p.notes); ReadNames(j["buried"], p.buried);
-	ReadNames(j["rescued"], p.rescued); ReadNames(j["trials"], p.trials); ReadNames(j["marks"], p.marks); ReadNames(j["stops"], p.stops); ReadNames(j["cleared"], p.cleared);
+	ReadNames(j["rescued"], p.rescued); ReadNames(j["trials"], p.trials); ReadNames(j["marks"], p.marks); ReadNames(j["crafted"], p.crafted); ReadNames(j["stops"], p.stops); ReadNames(j["cleared"], p.cleared);
 	// 3 to 4: the far shore and its weapons. Nothing of it is in an older save.
 	for (const Json& a : j["arms"].Items()) { for (int i = kBosses + 1; i < kWeapons; ++i) { if (a.S() == GetWeapon(static_cast<Weapon>(i)).id) { p.arms.set(static_cast<size_t>(i)); } } }
+	for (int i = 1; i < kWeapons; ++i) { const Weapon w = static_cast<Weapon>(i); if (p.Owns(w) && j["master"].S() == GetWeapon(w).id) { p.master = w; } }
 	while (p.hidden.size() > static_cast<size_t>(kHiddenShrines)) { p.hidden.erase(std::prev(p.hidden.end())); }
 	for (int i = 0; i < kWeapons; ++i)
 	{
@@ -251,7 +254,7 @@ bool DecodeSave(std::string_view text, Progress& out, SkillBook& book, std::stri
 		Mastery& t = p.mastery[i];
 		t.foes = std::clamp(m["foes"].I(), 0, kMasteryFoes); t.counter = m["counter"].B(); t.best = std::clamp(m["best"].I(), 0, 1000); t.alternate = m["alternate"].B(true);
 		t.kept = std::clamp(m["kept"].I(), 0, 1000000);
-		t.modifier = t.Done(w) ? std::clamp(m["modifier"].I(), 0, 2) : 0;
+		t.modifier = t.Done(w) || p.master == w ? std::clamp(m["modifier"].I(), 0, 2) : 0;
 	}
 	Weapon want[2] = {Weapon::Refrain, Weapon::Count};
 	for (size_t s = 0; s < 2 && s < j["slots"].Items().size(); ++s) { for (int i = 0; i < kWeapons; ++i) { if (j["slots"].Items()[s].S() == GetWeapon(static_cast<Weapon>(i)).id && p.Owns(static_cast<Weapon>(i))) { want[s] = static_cast<Weapon>(i); } } }

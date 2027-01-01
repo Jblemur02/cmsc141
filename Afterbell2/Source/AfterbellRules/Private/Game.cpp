@@ -77,7 +77,7 @@ void Game::ApplyLoadout()
 		const Mastery& m = prog.mastery[i];
 		h.masteryDone[i] = m.Done(static_cast<Weapon>(i));
 		h.altFinisher[i] = h.masteryDone[i] && m.alternate;
-		h.modifier[i] = h.masteryDone[i] ? m.modifier : 0;
+		h.modifier[i] = h.masteryDone[i] || (prog.master == static_cast<Weapon>(i) && book.Has(Ability::Masterwork)) ? m.modifier : 0;
 		duel.memory[i].kept = m.kept;
 	}
 	for (int i = 0; i < 4; ++i)
@@ -771,7 +771,7 @@ void Game::FindPrompt()
 	// With both hands full there is what he carries, and the brake of a car that takes them both.
 	if (StoryPrompt(best)) { if (prompt.verb == Verb::Drop) { CarPrompt(best); } return; }
 	// Everything else has the word by how near it is, whoever offers it.
-	CampPrompt(best); CarPrompt(best); MeetPrompt(best); RoadPrompt(best);
+	CampPrompt(best); CarPrompt(best); MeetPrompt(best); RoadPrompt(best); CraftPrompt(best);
 	for (const Fighter& f : duel.foes)
 	{
 		const float d = Dist(f.pos, stride.pos);
@@ -819,7 +819,7 @@ void Game::Rest(const Thing& t)
 	prog.safe = stride.pos; prog.safeYaw = stride.yaw;
 	duel.Rest();
 	duel.hero.heals += MoreDoses();
-	taken.clear();
+	taken.clear(); CraftRest();
 	lures = LureRoom(); lureT = 0.f;
 	Provision(t);
 	for (size_t i = 0; i < live.size(); ++i) { if (!live[i].out || Dist2D(world->encounters[i].pos, stride.pos) > 4000.f) { duel.ClearFoes(static_cast<int>(i)); live[i] = Live(); prog.broken.erase(world->encounters[i].id); } }
@@ -842,6 +842,7 @@ void Game::Interact()
 	if (prompt.verb == Verb::Greet) { Grant(meet.who); return; }
 	if (prompt.verb == Verb::Touch) { CourseTouch(prompt.thing); return; }
 	if (prompt.verb == Verb::Cut || prompt.verb == Verb::Key || prompt.verb == Verb::Open || prompt.verb == Verb::Arm) { CampUse(); return; }
+	if (CraftUse()) { return; }
 	if (RoadUse()) { return; }
 	if (prompt.verb == Verb::Asleep && prompt.thing < -1) { Say(NoteKind::Denied, prompt.text); return; }
 	if (prompt.verb == Verb::Use && prompt.thing < -1) { Release(-2 - prompt.thing); return; }
@@ -1397,6 +1398,7 @@ std::vector<Vec3> Game::MapEyes() const
 	std::vector<Vec3> out{{stride.pos.x, stride.pos.y, 12000.f}};
 	for (const std::string& id : prog.lookouts) { if (const Thing* t = world->FindThing(id)) { out.push_back({t->pos.x, t->pos.y, Survey(48000.f)}); } }
 	for (const std::string& id : prog.shrines) { if (const Thing* t = world->FindThing(id)) { out.push_back({t->pos.x, t->pos.y, 20000.f}); } }
+	for (size_t i = 0; i < world->crafts.size(); ++i) { const Craftwork& c = world->crafts[i]; if (c.kind == CraftKind::Beacon && CraftDone(i)) { out.push_back({c.pos.x, c.pos.y, Survey(30000.f)}); } }
 	return out;
 }
 
@@ -1629,6 +1631,7 @@ void Game::Tick(float dt, const Pad& pad)
 		Trials(dt);
 		Twists();
 		Story(dt);
+		CraftTick(dt);
 		Lesson();
 		quests.Tick(dt, stride.pos, duel.InFight(), tideHigh);
 		if (quests.changed) { quests.changed = false; ApplyWorld(); wantSave = true; }

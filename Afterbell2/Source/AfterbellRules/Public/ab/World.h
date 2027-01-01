@@ -1,6 +1,7 @@
 #pragma once
 #include "ab/Kit.h"
 #include "ab/Duel.h"
+#include "ab/Craft.h"
 #include "ab/Marks.h"
 #include "ab/Tables.h"
 #include <map>
@@ -145,6 +146,7 @@ public:
 	std::vector<Outpost> outposts;
 	std::vector<WorkMark> marks;              // what the elements work on
 	std::vector<Gatework> works;             // and what that moves
+	std::vector<Craftwork> crafts;            // what wants a tool, see Craft.h
 	Arena arenas[kBosses];
 	std::vector<Vec3> bars;               // swing bar tips, for hints
 	std::vector<Vec3> anchors;            // lit bell anchors for Sky Hook
@@ -228,6 +230,7 @@ public:
 	void BuildOutposts();
 	void BuildRanged();                   // who teaches, sells and carries what is fired
 	void BuildMarks();
+	void BuildCraft();
 	/** Fallen trees, shoals and the rest of the ground that asks for the right mount. */
 	void BuildByways();
 };

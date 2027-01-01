@@ -69,6 +69,8 @@ struct AFTERBELLRULES_API Progress
 	std::string post;                           // the safe post the horse was sent ahead to, if any
 	bool crossed = false;                       // has walked the aqueduct to the second shore
 	std::set<std::string> marks;                // bowls lit, gates raised and fords crossed for good
+	std::set<std::string> crafted;              // mended, opened, spliced and brought home, and the spare parts in between
+	Weapon master = Weapon::Count;              // the one trophy that has an edge from a field workshop without being mastered
 	std::set<std::string> looted, freed, keys;  // outposts: strongbox claimed, liberated, and strongbox keys in hand
 	std::set<std::string> racks;                // outposts whose own weapon is gone from its rack
 	std::set<std::string> met;                  // outposts he has been at. The collection then says where exactly their weapon is

@@ -34,7 +34,8 @@ struct Pad
 enum class Verb : uint8_t { None, Rest, Pray, Survey, Ring, Asleep, Talk, Use, Read, Take, Trial, Whistle, Choose, Wake, Carry, Drop, Cut, Key, Open, Hail, Loot, Study, Greet,
 	Lift, Place, Decide, Sit,                // a thing for both hands, where it belongs, one side of a choice, and waiting
 	Touch,                                   // a lamp of a trial
-	Arm };                                   // the weapon of an outpost, out of its rack
+	Arm,                                     // the weapon of an outpost, out of its rack
+	Craft };                                 // something for his hands, see Craft.h
 struct Prompt { Verb verb = Verb::None; int thing = -1; std::string text; };
 
 enum class Phase : uint8_t { Title, Intro, Play, Dead };
@@ -370,6 +371,12 @@ public:
 
 	// The elements out in the world: GameMarks.cpp.
 	MarkRun marks;
+	CraftRun craft;
+	/** Where the leaf of a craft gate stands now, and how it is turned. */
+	Vec3 LeafPos(size_t i, float& yaw) const;
+	bool CraftDone(size_t i) const;
+	/** What the prompt says in front of one of them. Verb::None when there is nothing left to do. */
+	Prompt CraftSays(size_t i) const;
 	int markNear = -1;                   // the nearest mark that still waits
 	static constexpr int kMarkKey = 100000;
 	static constexpr int kWorksKey = 200000;
@@ -621,6 +628,17 @@ private:
 	/** `p`, or the nearest standing room on top of or beside whatever has risen there since. */
 	Vec3 Roomy(const Vec3& p) const;
 	void MarksTick(float dt);
+	// GameCraft.cpp
+	void CraftReset();
+	void CraftRest();
+	void CraftSolid(size_t i);
+	void CraftPrompt(float& best);
+	bool CraftUse();
+	void CraftTick(float dt);
+	void CraftLine(size_t i, float dt);
+	void CraftBeam(float dt);
+	void CraftWalk(float dt);
+	void CraftSound(const char* id, const Vec3& at, float volume);
 	void MarkDone(size_t i);
 	bool Answers(size_t i, float dt);
 	void Freeze(size_t i);
@@ -752,4 +770,7 @@ private:
 };
 /** What a waiting mark tells someone who owns its element. */
 AFTERBELLRULES_API const char* MarkHint(const WorkMark& m);
+/** The deck of a spliced crossing: in how many pieces it hangs, and where it is at k from 0 to 1. */
+AFTERBELLRULES_API int SpanPieces(const Craftwork& c);
+AFTERBELLRULES_API Vec3 SpanAt(const Craftwork& c, float k);
 } // namespace ab

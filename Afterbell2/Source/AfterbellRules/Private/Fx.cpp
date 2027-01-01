@@ -588,6 +588,7 @@ void Effects::Build(const Vec3& eye, const Vec3& right, const Vec3& up, const Ga
 	}
 	for (const Bolt& l : bolts) { Forked(l, eye); }
 	PowerBuild(eye, right, up, g);
+	CraftBuild(eye, right, up, g);
 	// Where a called mount waits when it cannot come closer.
 	if (g.steed.marked && g.steed.Out() && !g.Riding()) { Circle(g.steed.goal + lift, flat, 110.f + 12.f * std::sin(clock * 3.f), 7.f, kGold, eye); Line(g.steed.goal, g.steed.goal + Vec3(0.f, 0.f, 700.f), 8.f, Fade(kGold, 0.35f), eye); }
 	for (const Loop& l : loops) { const float k = l.age / l.life; Circle(l.c, Norm(l.n, flat), Lerp(l.r0, l.r1, 1.f - (1.f - k) * (1.f - k)), l.width * (1.f - 0.6f * k), Fade(l.tint, 1.f - k * k), eye, l.gap, l.turn * k); }

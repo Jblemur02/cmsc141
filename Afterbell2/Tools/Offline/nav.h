@@ -10,6 +10,7 @@ struct Nav
 {
 	const ab::World& w;
 	float cell = 100.f;
+	float rise = 0.92f;        // the steepest way it takes. A walker slides on some of what this allows; 0.6 is safe for him
 	int expanded = 0;
 	ab::Vec3 best;             // closest point reached, for failure reports
 	float bestDist = 1e9f;
@@ -24,7 +25,7 @@ struct Nav
 		const float z = w.Ground({cx, cy, p.z + 78.f}, 330.f);
 		if (z < -1e8f || z < World::WaterAt(cx, cy) - 100.f) { return false; }
 		const float run = cell * (dx && dy ? 1.414f : 1.f);
-		if (z - p.z > std::max(48.f, run * 0.92f)) { return false; }
+		if (z - p.z > std::max(48.f, run * rise)) { return false; }
 		out = {cx, cy, z};
 		if (!w.Free(out + Vec3(0.f, 0.f, 30.f), 28.f, 148.f)) { return false; }
 		// Nothing thin between the two cells.

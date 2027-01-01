@@ -20,7 +20,7 @@ float Pick(const SignCall& c, int which, float none)
 {
 	const Hero& h = c.duel.hero;
 	const int w = static_cast<int>(c.weapon);
-	return h.Current() == c.weapon && h.masteryDone[w] && h.modifier[w] == which ? GetWeapon(c.weapon).mods[which - 1].value : none;
+	return h.Current() == c.weapon && h.modifier[w] == which ? GetWeapon(c.weapon).mods[which - 1].value : none;
 }
 void TrialRow(MeleeCall& c, const Fighter* f) { if (!f || f->kind != Foe::Dummy) { c.Trial(++c.Mem().row); } }
 void TrialEver(MeleeCall& c, const Fighter* f, int n) { if (!f || f->kind != Foe::Dummy) { c.Trial(c.Mem().kept += n); } }

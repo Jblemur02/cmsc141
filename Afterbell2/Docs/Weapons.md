@@ -2,7 +2,7 @@
 
 Written by `tool_weapons` from the tables and the code. Do not edit it by hand.
 
-Of 150 weapons 150 do what their line says, 0 wait for a thing in the world, and 0 still fight like the rest of their family. 150 have a shape of their own and 150 a colour, a habit and a sound of their own. 3 ask the world for something it does not have yet.
+Of 150 weapons 150 do what their line says, 0 wait for a thing in the world, and 0 still fight like the rest of their family. 150 have a shape of their own and 150 a color, a habit and a sound of their own. 0 ask the world for something it does not have yet.
 
 ## Refrain and the trophies
 
@@ -88,7 +88,7 @@ Of 150 weapons 150 do what their line says, 0 wait for a thing in the world, and
 | Quiet Summit | Gauntlets | White Crown | Regional trial | A caught punch becomes a shoulder throw on sloping terrain. | Works |  | own | own | own |
 | Kite Tail | Ribbon blade | The Hanging Court | Kite Perch | A falling attack redirects once toward a ledge within reach. | Works |  | own | own | own |
 | Winch Key | Hook sword | The Hanging Court | Cloud Winch | A turning strike operates a distant marked crank through a tether. | Works | crank | own | own | own |
-| Crown of Dust | War fan | The Hanging Court | Crown Vault | A low gust exposes pressure plates beneath loose debris. | Works | plate (not yet) | own | own | own |
+| Crown of Dust | War fan | The Hanging Court | Crown Vault | A low gust exposes pressure plates beneath loose debris. | Works | plate | own | own | own |
 | Archwalker | Staff | The Hanging Court | Local quest | A balanced guard lets Ren turn and counter on a narrow beam. | Works |  | own | own | own |
 | Pendulum | Chain hammer | The Hanging Court | Bounty hunt | Reverse a missed downward swing into an upward launch. | Works |  | own | own | own |
 | Sky Measure | Pike | The Hanging Court | Smith commission | An aerial thrust plants the tip and springs Ren safely backward. | Works |  | own | own | own |

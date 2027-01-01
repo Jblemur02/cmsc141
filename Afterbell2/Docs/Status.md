@@ -11,7 +11,7 @@
 | Quests | 116 in all twelve regions: the main story, 15 deeds, 42 side quests and 57 errands for a weapon. Every region has one decision that stays, see [Quests.md](Quests.md). **Packaged on the PC on 1 January; some of their places were looked at there, but nobody has played a quest in Unreal yet** |
 | Guardians | 24, each with its own mechanic and weapon |
 | Weapons | 150, each with its own moves or art, 44 of them ranged |
-| Skills | 1,200. 30 abilities of the paths Craft, Reach and Resolve can be bought and do nothing yet |
+| Skills | 1,200. 20 abilities of the paths Reach and Resolve can be bought and do nothing yet |
 | Fighting | Light, heavy, guard, parry, riposte, perfect dodge, roll, eight elements, stealth, bows and guns |
 | Mounts | Six |
 | Outposts | 48 |
@@ -38,7 +38,6 @@
 
 ## Known flaws
 
-- The Crown of Dust looks for pressure plates, and there are none in the open world yet. Everything else about it works
 - How hard the quests are for a person is not known. The tests play them with a hero who cannot die or with weakened foes
 - Potter's Wheel and Minnow may be too weak
 - Bows do not bend when drawn
