@@ -60,9 +60,9 @@ def splash(rng, k=1.0, top=9000):
 SLOT = 0.7
 
 
-def foot(who, take, k=1.0):
+def foot(who, take, k=1.0, kind="feet_"):
     """One whole step of somebody who really walked there: heel, toe, floor and place as the microphone had them. Slot after slot in one file."""
-    x = rec("feet_" + who)
+    x = rec(kind + who)
     n = int(SLOT * R)
     i = take % (len(x) // n)
     y = x[i * n:(i + 1) * n]
@@ -110,33 +110,36 @@ def step(floor, take, rng):
     return m.x, STEP
 
 
-def hoof(floor, rng):
-    m = Mix(0.62)
-    j = rng.uniform(0.92, 1.09)
+def horse(who, take, k=1.0):
+    return foot(who, take, k, "horse_")
+
+
+def hoof(floor, take, rng):
+    """One hoof of a real horse: a pair on cobbles, one that gallops over turf, one on a riding ground."""
+    m = Mix(SLOT)
     if floor in ("", "wet", "wood"):
-        knock = sole(rng, (0.6, 0.76), 3000)
-        m.add(through(knock, [590 * j, 1010 * j, 1620 * j, 2350 * j], [0.017, 0.012, 0.007, 0.004], rng, 0.5)).add(fade(hp(speed(rec("default_dig_metal"), 1.2), 2600), 0.001, 0.0, 0.018, 0.1), 0.0, -21)
-        if floor == "wood":
-            m.add(plank(knock, rng, 88, 0.1), 0.0, 1)
+        m.add(horse("75091", take) if floor != "wood" else lp(horse("75091", take, 0.86), 2400, 1))
         if floor == "wet":
-            m.add(drop(rng, 0.07), 0.008, -7)
-        x = room(m.x, 0.42, -24, rng, 3400)
+            m.add(hp(foot("194993", take), 700, 1), 0.006, -12)
+        if floor == "wood":
+            m.add(foot("273399", take, 0.72), 0.0, -4)
     elif floor == "soft":
-        x = m.add(sand(rng, (0.5, 0.62), 900)).add(twigs(rng, 0.03), 0.01, -20).x
+        m.add(horse("14618", take)).add(horse("321943", take), 0.0, -4)
     elif floor == "sand":
-        x = m.add(sand(rng, (0.55, 0.72), 2200)).x
+        m.add(lp(horse("321943", take, 0.95), 4500, 1)).add(lp(foot("319225", take, 0.8), 4000, 1), 0.0, -8)
     elif floor == "snow":
-        x = m.add(speed(rec(pick(rng, "default_snow_footstep", 5)), rng.uniform(0.66, 0.8))).add(sand(rng, (0.6, 0.7), 2400), 0.02, -8).x
+        m.add(foot("160605", take, 0.8)).add(lp(horse("321943", take), 2500, 1), 0.0, -3)
     else:
-        x = m.add(sand(rng, (0.45, 0.55), 900)).add(lp(drop(rng, 0.12, 160, 3000, (0.5, 0.65)), 1900), 0.012, -2).x
-    return Mix(len(x) / R).add(x).add(thud(rng.uniform(62, 74), 0.045, rng), 0.002, -13 if floor in ("", "wet", "wood") else -7).x, -13.0
+        m.add(lp(horse("321943", take, 0.9), 3200, 1)).add(foot("36362", take, 0.9), 0.0, -5)
+    return m.x, -17.0
 
 
-def paw(hard, rng):
-    m = Mix(0.4).add(lp(sand(rng, (0.6, 0.75), 1100), 800)).add(thud(rng.uniform(74, 92), 0.026, rng), 0.0, -4)
+def paw(hard, take, rng):
+    """Soft and heavy: a bare foot's weight, and on stone a hint of claws."""
+    m = Mix(0.5).add(lp(foot("319225", take, 1.1), 2200, 1))
     if hard:
-        m.add(hp(sole(rng, (1.5, 1.9), 5200), 1500), 0.0, -14).add(hp(sole(rng, (1.6, 2.0), 5200), 1700), 0.018, -18)
-    return m.x, -19.0
+        m.add(hp(foot("273117", take, 1.5), 1800, 1), 0.0, -15)
+    return m.x, -22.0
 
 
 def moves(rng, id):
@@ -628,6 +631,12 @@ def lips(seconds, rate, rng, low=300, high=2600):
 
 
 def voices(id, rng):
+    # Real animals, each in its own voice: two horses, a stag in the rut, a wolf, a ram and something large that growls.
+    real = {"call_sable": ("322445", 0.97, -13), "call_flint": ("321950", 0.9, -14), "call_bracken": ("169540", 0.95, -14), "call_rill": ("399186", 1.0, -15),
+            "call_slate": ("365408", 0.72, -15), "call_veil": ("338674", 1.25, -17), "howl": ("399186", 0.86, -15), "snort": ("392307", 1.0, -17), "breath": ("275388", 0.95, -20)}
+    if id in real:
+        who, k, level = real[id]
+        return speed(rec("beast_" + who), k), float(level)
     m = Mix(9.0)
     if id == "breath":
         m.add(sigh(0.36, 350, 1900, rng, (620, 1300, 2300)), 0.0, -3).add(sigh(0.40, 250, 1400, rng, (480, 1000, 2000), 0.2), 0.34, 0); return m.x, -15.0
@@ -713,11 +722,11 @@ def table():
         for i, c in enumerate(TAKES):
             t["step_%s_%s" % (f, c)] = (lambda rng, f=f, i=i: step(f, i, rng), SLOT)
     for f in ("", "soft", "wet", "wood", "sand", "snow", "mud"):
-        for c in "abcd":
-            t["hoof_%s%s" % (f + "_" if f else "", c)] = (lambda rng, f=f: hoof(f, rng), 0.8)
-    for c in "abcd":
-        t["paw_" + c] = (lambda rng: paw(False, rng), 0.5)
-        t["paw_hard_" + c] = (lambda rng: paw(True, rng), 0.5)
+        for i, c in enumerate(TAKES):
+            t["hoof_%s%s" % (f + "_" if f else "", c)] = (lambda rng, f=f, i=i: hoof(f, i, rng), SLOT)
+    for i, c in enumerate(TAKES):
+        t["paw_" + c] = (lambda rng, i=i: paw(False, i, rng), 0.5)
+        t["paw_hard_" + c] = (lambda rng, i=i: paw(True, i, rng), 0.5)
     for k in ("steel", "bronze", "wire", "wood", "wind", "porcelain", "iron", "stone", "glass", "ice", "string", "water", "sap", "wax", "coral", "paper", "coin", "reed", "flint"):
         t["hit_" + k] = (lambda rng, k=k: blow(k, rng, False), 0.9)
         t["finish_" + k] = (lambda rng, k=k: blow(k, rng, True), 2.2)

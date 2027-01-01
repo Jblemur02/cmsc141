@@ -562,7 +562,7 @@ std::vector<Item> MakeItems()
 	Loop("title", 48.f, 0.6f, [](Mix1& m, int) { const Land& l = kLand[0]; for (int i = 0; i < 4; ++i) { const float t = 12.f * static_cast<float>(i); Modes(m, t, l.root * 0.6674f, kBell, 0.35f, 1.f); Voices(m, t, 11.6f, l.root * (i % 2 ? 0.7492f : 1.f), 0.3f); const int tune[4][5] = {{5, 7, 6, 4, 5}, {5, 8, 7, 6, 7}, {9, 8, 7, 6, 4}, {5, 4, 3, 4, 5}}; float at = t + 2.f; for (int k = 0; k < 5; ++k) { const float len = k == 4 ? 2.8f : (k % 2 ? 0.9f : 1.4f); Flute(m, at, len, Note(l, tune[i][k]), 0.24f); Pluck(m, at, Note(l, tune[i][k] - 5), 0.4f, 2.6f); at += len + 0.12f; } } Room(m, 0.9f, 3.2f); });
 	// The horse and the elements. Added last, so that every sound before them keeps its own dice.
 	One("whistle", 1.3f, 0.7f, [](Mix1& m, int) { Tone(m, 0.f, 0.20f, 1480.f, 2350.f, 0.8f, 0.f, 0.02f, 0.006f, 7.f); Tone(m, 0.24f, 0.46f, 2350.f, 1620.f, 0.9f, 0.f, 0.03f, 0.012f, 6.f); Hiss(m, 0.f, 0.72f, 2600.f, 2100.f, 4.f, 0.10f, 1); Room(m, 0.7f, 1.8f); });
-	for (int take = 0; take < 4; ++take)
+	for (int take = 0; take < kTakes; ++take)
 	{
 		One(std::string("hoof_") + static_cast<char>('a' + take), 0.32f, 0.62f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Modes(m, 0.f, 330.f * j, kStone, 0.9f, 0.55f); Modes(m, 0.f, 1180.f * j, kWood, 0.45f, 0.35f); Tone(m, 0.f, 0.14f, 128.f * j, 62.f, 0.9f, 0.03f); Hiss(m, 0.f, 0.07f, 2400.f * j, 900.f, 1.1f, 0.6f, 0, 0.010f); });
 		One(std::string("hoof_soft_") + static_cast<char>('a' + take), 0.34f, 0.62f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Tone(m, 0.f, 0.22f, 104.f * j, 46.f, 1.1f, 0.05f); Hiss(m, 0.f, 0.13f, 900.f * j, 360.f, 0.9f, 0.7f, 0, 0.026f); });
@@ -669,7 +669,7 @@ std::vector<Item> MakeItems()
 	One("plate", 1.0f, 0.85f, [](Mix1& m, int) { Modes(m, 0.f, 196.f, kStone, 1.f, 0.9f); Modes(m, 0.16f, 165.f, kStone, 0.8f, 0.8f); Tone(m, 0.f, 0.5f, 70.f, 44.f, 0.9f, 0.12f); });
 	One("fades", 0.9f, 0.5f, [](Mix1& m, int) { Hiss(m, 0.f, 0.7f, 2400.f, 500.f, 0.9f, 0.7f, 0, 0.2f); Tone(m, 0.f, 0.5f, 330.f, 220.f, 0.35f, 0.15f); });
 	// The other mounts: what they walk on, how they breathe, and what each says when it comes.
-	for (int take = 0; take < 4; ++take)
+	for (int take = 0; take < kTakes; ++take)
 	{
 		const std::string t(1, static_cast<char>('a' + take));
 		One("hoof_wood_" + t, 0.42f, 0.66f, [](Mix1& m, int) { const float j = m.rng.R(0.86f, 1.16f); Modes(m, 0.f, 186.f * j, kWood, 1.1f, 2.2f); Tone(m, 0.f, 0.3f, 92.f * j, 78.f, 0.8f, 0.07f); Modes(m, 0.f, 940.f * j, kWood, 0.35f, 0.5f); });
@@ -749,7 +749,7 @@ int Layers(const Event& e, const Duel& d, Heard (&out)[3])
 	return n;
 }
 /** Any take but the last four, a little higher or lower, a little louder or softer: feet have no pattern. */
-static Heard OneStep(const char* floor, float volume, float pitch)
+static Heard OneTake(const std::string& what, float volume, float pitch)
 {
 	static uint32_t dice = 0x9e3779b9u; static int last[4] = {-1, -1, -1, -1}; static int turn = 0;
 	const auto Roll = [] { dice ^= dice << 13; dice ^= dice >> 17; dice ^= dice << 5; return dice; };
@@ -757,8 +757,9 @@ static Heard OneStep(const char* floor, float volume, float pitch)
 	while (take == last[0] || take == last[1] || take == last[2] || take == last[3]) { take = (take + 1) % kTakes; }
 	last[turn++ % 4] = take;
 	const float high = static_cast<float>(Roll() % 1000u) * 0.001f, loud = static_cast<float>(Roll() % 1000u) * 0.001f;
-	return H(std::string("step_") + floor + "_" + static_cast<char>('a' + static_cast<char>(take)), volume * (0.84f + 0.30f * loud), pitch * (0.96f + 0.08f * high));
+	return H(what + static_cast<char>('a' + static_cast<char>(take)), volume * (0.84f + 0.30f * loud), pitch * (0.96f + 0.08f * high));
 }
+static Heard OneStep(const char* floor, float volume, float pitch) { return OneTake(std::string("step_") + floor + "_", volume, pitch); }
 Heard Hear(const Event& e, const Duel& d)
 {
 	const Weapon w = d.hero.Current();
@@ -923,14 +924,12 @@ Heard Hear(const Event& e, const Duel& d)
 }
 Heard Hoofbeat(Mount who, Stuff on, float speed, float force)
 {
-	static uint32_t turn = 0; ++turn;
 	const bool paw = who == Mount::Rill || who == Mount::Veil;
 	static const char* const hoof[] = {"hoof_", "hoof_wood_", "hoof_soft_", "hoof_snow_", "hoof_sand_", "hoof_mud_", "hoof_wet_"};
 	static const char* const pad[] = {"paw_hard_", "paw_hard_", "paw_", "hoof_snow_", "hoof_sand_", "hoof_mud_", "hoof_wet_"};
 	// A small foot sounds higher than a big one, and a quiet animal is quiet here too.
 	static const float pitch[kMounts] = {1.f, 1.12f, 1.f, 0.86f, 1.08f, 1.06f};
-	return H(std::string((paw ? pad : hoof)[static_cast<int>(on)]) + static_cast<char>('a' + static_cast<char>(turn * 7u % 4u)),
-		Clamp(0.45f + speed * 0.00028f, 0.45f, 1.f) * Clamp(0.45f + 0.55f * force, 0.3f, 1.2f) * (0.25f + 0.75f * HabitOf(who).loud), (0.95f + 0.025f * static_cast<float>(turn * 3u % 5u)) * pitch[static_cast<int>(who)]);
+	return OneTake((paw ? pad : hoof)[static_cast<int>(on)], Clamp(0.45f + speed * 0.00028f, 0.45f, 0.85f) * Clamp(0.45f + 0.55f * force, 0.3f, 1.2f) * (0.25f + 0.75f * HabitOf(who).loud), pitch[static_cast<int>(who)]);
 }
 /** What a mount says: when it comes, and when something is not to its liking. */
 static Heard Voice(float v, bool cross)

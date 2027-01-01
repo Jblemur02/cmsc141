@@ -48,6 +48,17 @@ From Freesound, by way of the FSD50K collection (Fonseca and others, 2020):
 | feet_194993 | water, wet street: splashing footsteps.mp3 | soundmary | CC BY 3.0 | freesound.org/s/194993 |
 | feet_273117 | metal: paving_18c_trekkingboots_run.wav | sturmankin | CC0 | freesound.org/s/273117 |
 | feet_50724 | metal: Footsteps Metallic Muffled Louder.wav | RutgerMuller | CC0 | freesound.org/s/50724 |
+| horse_75091 | hooves on stone: bled_horseclops2.wav | LukeIRL | CC BY 3.0 | freesound.org/s/75091 |
+| horse_14618 | hooves on turf: cavallicorsa.aif | man | CC BY 3.0 | freesound.org/s/14618 |
+| horse_321943 | hooves on earth, sand, mud: Horse Gallop & Stop In Dirt.wav | n_audioman | CC BY 3.0 | freesound.org/s/321943 |
+| beast_322445 | Sable calls: Horse Whinny 1.wav | GoodListener | CC BY 3.0 | freesound.org/s/322445 |
+| beast_321950 | Flint calls: Horse_Neigh 01.wav | n_audioman | CC BY 3.0 | freesound.org/s/321950 |
+| beast_169540 | Bracken calls: Roaring male Deer in Mating season | jorickhoofd | CC BY 3.0 | freesound.org/s/169540 |
+| beast_399186 | Rill calls, howl: wolf 2.wav | genel | CC0 | freesound.org/s/399186 |
+| beast_365408 | Slate calls: sheep bleats 03 160830_0957.wav | klankbeeld | CC BY 3.0 | freesound.org/s/365408 |
+| beast_338674 | Veil calls: wolf-growl.wav | newagesoup | CC BY 3.0 | freesound.org/s/338674 |
+| beast_392307 | snort: 20170507_horse.snort.wav | dobroide | CC BY 3.0 | freesound.org/s/392307 |
+| beast_275388 | breath of a mount: Horse Breathing.wav | metaepitome | CC0 | freesound.org/s/275388 |
 
 Collected in Minetest Game:
 
